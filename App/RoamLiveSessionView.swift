@@ -79,6 +79,14 @@ import QuestifyCore
     /// ROAM-9a: MP `_runners` (pages/roam/index.js:2827-2842); a failed read keeps the previous rows.
     @Environment(\.playRoamGapService) private var roamGap
     @State private var runners: [RoamNearbyRunner] = []
+    /// V16 live map rail: currently tracked teammate ID (nil = self-tracking).
+    @State private var trackedRunnerID: Int?
+    /// V16 live map dock: compass heading follow mode for the center 追踪 / 领航 glass control.
+    @State private var headingFollowEnabled = false
+    /// Local ghost override when presenceSwitch is unavailable (pre-start or offline fixture).
+    @State private var localGhostOverride: Bool?
+    /// Haptic selection trigger shared by the right-edge teammate rail and bottom 3-button glass dock.
+    @State private var dockSelectionTick = 0
     @Environment(\.analyticsEventClient) private var analytics
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     @Environment(\.roamFinishedRecordsArchive) private var roamFinishedRecordsArchive
@@ -174,6 +182,35 @@ import QuestifyCore
 
     private var sessionContent: some View {
         liveMapGround
+        .overlay(alignment: .top) {
+            if let runner = trackedRunner {
+                CYLiveTrackingStatusPill(
+                    runner: runner,
+                    distanceText: CYLiveTeammateMapRail.distanceText(for: runner, from: playerCoordinate),
+                    onReturn: returnToSelfTracking
+                )
+                .padding(.top, CYDS.Space.x2)
+                .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .overlay(alignment: .trailing) {
+            if owner.phase != .unavailable {
+                CYLiveTeammateMapRail(
+                    runners: runners,
+                    trackedRunnerID: trackedRunnerID,
+                    playerCoordinate: playerCoordinate,
+                    reduceMotion: reduceMotion,
+                    onSelectRunner: toggleTrackRunner,
+                    onOpenTeamList: {
+                        dockSelectionTick += 1
+                        showTools = true
+                    },
+                    onRecenter: returnToSelfTracking
+                )
+                .padding(.trailing, CYDS.Space.x3)
+            }
+        }
+        .sensoryFeedback(.selection, trigger: dockSelectionTick)
         .modifier(RoamLiveMapWeather(latitude: weatherPoint?.latitude, longitude: weatherPoint?.longitude))
         .environment(\.aiGuideJournal, guideJournal)
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -503,11 +540,94 @@ import QuestifyCore
     }
     // MARK: - Floating Dark HUD (MP pcard + pbar)
 
+    private var trackedRunner: RoamNearbyRunner? {
+        guard let trackedRunnerID else { return nil }
+        return runners.first { $0.id == trackedRunnerID }
+    }
+
+    private var playerCoordinate: CLLocationCoordinate2D? {
+        guard let fix = owner.lastFix else { return nil }
+        return CLLocationCoordinate2D(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude)
+    }
+
+    private var isGhostActive: Bool {
+        if let localGhostOverride { return localGhostOverride }
+        if [.active, .paused].contains(owner.phase) { return !owner.presenceEnabled }
+        return !presenceAccepted
+    }
+
+    private func toggleTrackRunner(_ runner: RoamNearbyRunner) {
+        if trackedRunnerID == runner.id {
+            returnToSelfTracking()
+            return
+        }
+        withAnimation(CYMotion.resolve(CYMotion.snappy, reduceMotion: reduceMotion)) {
+            trackedRunnerID = runner.id
+            headingFollowEnabled = false
+        }
+        dockSelectionTick += 1
+        if let lat = runner.latitude, let lng = runner.longitude {
+            let region = MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: lat, longitude: lng),
+                latitudinalMeters: 500,
+                longitudinalMeters: 500
+            )
+            withAnimation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion)) {
+                mapCamera = .region(region)
+            }
+        }
+    }
+
+    private func returnToSelfTracking() {
+        withAnimation(CYMotion.resolve(CYMotion.snappy, reduceMotion: reduceMotion)) {
+            trackedRunnerID = nil
+        }
+        dockSelectionTick += 1
+        withAnimation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion)) {
+            mapCamera = .userLocation(followsHeading: headingFollowEnabled, fallback: .automatic)
+        }
+    }
+
+    private func toggleGhostMode() {
+        dockSelectionTick += 1
+        if let toggle = presenceSwitch {
+            let targetVisible = !owner.presenceEnabled
+            withAnimation(CYMotion.resolve(CYMotion.snappy, reduceMotion: reduceMotion)) {
+                localGhostOverride = !targetVisible
+            }
+            Task {
+                let saved = await toggle(targetVisible)
+                localGhostOverride = saved.map { !$0 }
+            }
+        } else {
+            let nextGhost = !isGhostActive
+            withAnimation(CYMotion.resolve(CYMotion.snappy, reduceMotion: reduceMotion)) {
+                localGhostOverride = nextGhost
+                presenceAccepted = !nextGhost
+            }
+        }
+    }
+
+    private func toggleTrackingMode() {
+        if trackedRunnerID != nil {
+            returnToSelfTracking()
+            return
+        }
+        withAnimation(CYMotion.resolve(CYMotion.snappy, reduceMotion: reduceMotion)) {
+            headingFollowEnabled.toggle()
+        }
+        dockSelectionTick += 1
+        withAnimation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion)) {
+            mapCamera = .userLocation(followsHeading: headingFollowEnabled, fallback: .automatic)
+        }
+    }
+
     private var floatingHUD: some View {
         VStack(spacing: CYDS.Space.x3) {
             floatingAlerts
             if owner.phase != .unavailable {
                 floatingStatCard
+                floatingGlassModeDock
                 floatingControlDock
             }
         }
@@ -515,6 +635,46 @@ import QuestifyCore
         .padding(.bottom, CYDS.Space.x2)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("roam.live.session")
+    }
+
+    /// V16 jacobrodri OLED dark liquid glass 3-button mode dock: 隐身 / 追踪 / 队伍.
+    private var floatingGlassModeDock: some View {
+        let trackingActive = trackedRunnerID != nil || headingFollowEnabled
+        let squadActive = showTools || !runners.isEmpty
+        return CYGlassMorphContainer {
+            HStack(spacing: CYDS.Space.x6) {
+                CYLiveGlassDockButton(
+                    systemImage: isGhostActive ? "eye.slash.fill" : "eye.fill",
+                    title: isGhostActive ? "已隐身" : "隐身",
+                    isActive: isGhostActive,
+                    activeTone: CYDS.Tone.accent,
+                    action: toggleGhostMode
+                )
+                .accessibilityIdentifier("roam.live.dock.ghost")
+
+                CYLiveGlassDockButton(
+                    systemImage: headingFollowEnabled ? "location.north.line.fill" : "location.fill",
+                    title: trackedRunnerID != nil ? "追踪中" : (headingFollowEnabled ? "领航中" : "追踪"),
+                    isActive: trackingActive,
+                    activeTone: CYDS.Tone.link,
+                    action: toggleTrackingMode
+                )
+                .accessibilityIdentifier("roam.live.dock.track")
+
+                CYLiveGlassDockButton(
+                    systemImage: "person.2.wave.2.fill",
+                    title: runners.isEmpty ? "队伍" : "队伍 · \(runners.count)",
+                    isActive: squadActive,
+                    activeTone: CYDS.Tone.success,
+                    action: {
+                        dockSelectionTick += 1
+                        showTools = true
+                    }
+                )
+                .accessibilityIdentifier("roam.live.dock.squad")
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder private var floatingAlerts: some View {
@@ -798,20 +958,15 @@ import QuestifyCore
     }
 
     private func dockCircleButton(systemImage: String, title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: CYDS.Space.x1) {
-                Image(systemName: systemImage)
-                    .cyText(.bodyMedium)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .frame(width: CYDS.Size.button, height: CYDS.Size.button)
-                    .background(CYDS.Tone.card.opacity(0.88), in: Circle())
-                    .cyGlass(in: Circle())
-                Text(verbatim: title)
-                    .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.text2)
-            }
+        CYLiveGlassDockButton(
+            systemImage: systemImage,
+            title: title,
+            isActive: false,
+            activeTone: CYDS.Tone.accent
+        ) {
+            dockSelectionTick += 1
+            action()
         }
-        .buttonStyle(.plain)
     }
 
     private var sessionList: some View {
@@ -2304,5 +2459,271 @@ struct RoamLiveOpeningOverlay: View {
         .accessibilityLabel(Text("roam.g1.opening.a11y"))
         .accessibilityAddTraits(.updatesFrequently)
         .accessibilityIdentifier("roam.live.opening")
+    }
+}
+
+// MARK: - V16 Live Multiplayer Map Rail & OLED Liquid Glass Controls
+
+/// Floating trailing-edge vertical teammate avatar rail over the dark live roam map.
+/// Displays nearby online teammates with colored status rings, compact distance/speed badges,
+/// and bottom circular glass buttons for team-list and recenter.
+@MainActor struct CYLiveTeammateMapRail: View {
+    let runners: [RoamNearbyRunner]
+    let trackedRunnerID: Int?
+    let playerCoordinate: CLLocationCoordinate2D?
+    let reduceMotion: Bool
+    let onSelectRunner: (RoamNearbyRunner) -> Void
+    let onOpenTeamList: () -> Void
+    let onRecenter: () -> Void
+
+    private static let maxVisibleRunners = 4
+
+    var body: some View {
+        CYGlassMorphContainer {
+            VStack(spacing: CYDS.Space.x3) {
+                ForEach(Array(runners.prefix(Self.maxVisibleRunners))) { runner in
+                    runnerAvatarItem(runner)
+                }
+
+                if !runners.isEmpty {
+                    Divider()
+                        .frame(width: CYDS.Space.x5)
+                        .overlay(CYDS.Tone.hairline)
+                }
+
+                railGlassActionButton(
+                    systemImage: "person.2.fill",
+                    badgeCount: runners.count,
+                    isActive: false,
+                    accessibilityLabel: "附近队友列表",
+                    action: onOpenTeamList
+                )
+                .accessibilityIdentifier("roam.live.rail.teamList")
+
+                railGlassActionButton(
+                    systemImage: trackedRunnerID == nil ? "location.fill" : "location.viewfinder",
+                    badgeCount: 0,
+                    isActive: trackedRunnerID != nil,
+                    accessibilityLabel: "回到当前位置",
+                    action: onRecenter
+                )
+                .accessibilityIdentifier("roam.live.rail.recenter")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("roam.live.teammateRail")
+    }
+
+    private func runnerAvatarItem(_ runner: RoamNearbyRunner) -> some View {
+        let isTracked = trackedRunnerID == runner.id
+        let ringColor = isTracked ? CYDS.Tone.accent : Self.ringTone(for: runner.id)
+        let badge = Self.badgeText(for: runner, from: playerCoordinate)
+        return Button {
+            onSelectRunner(runner)
+        } label: {
+            VStack(spacing: CYDS.Space.x1) {
+                ZStack(alignment: .bottomTrailing) {
+                    ZStack {
+                        Circle()
+                            .fill(CYDS.Tone.card)
+                        Text(verbatim: runner.initial.isEmpty ? "友" : runner.initial)
+                            .cyText(.label, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text)
+                        if let avatar = runner.avatarURL {
+                            BoundedMediaThumbnail(url: avatar) { Color.clear }
+                                .clipShape(Circle())
+                        }
+                    }
+                    .frame(width: CYDS.Size.glassIcon, height: CYDS.Size.glassIcon)
+                    .overlay(
+                        Circle()
+                            .stroke(ringColor, lineWidth: isTracked ? 2.5 : 1.75)
+                    )
+                    .shadow(color: isTracked ? CYDS.Tone.accent.opacity(0.45) : .clear, radius: 6, y: 0)
+
+                    Circle()
+                        .fill(CYDS.Tone.success)
+                        .frame(width: 10, height: 10)
+                        .overlay(Circle().stroke(CYDS.Tone.bg, lineWidth: 1.5))
+                }
+                .scaleEffect(isTracked && !reduceMotion ? 1.08 : 1.0)
+                .cyMotion(.snappy, value: isTracked)
+
+                if !badge.isEmpty {
+                    Text(verbatim: badge)
+                        .cyText(.caption, monospacedDigit: true)
+                        .foregroundStyle(isTracked ? CYDS.Tone.accent : CYDS.Tone.text)
+                        .lineLimit(1)
+                        .padding(.horizontal, CYDS.Space.x1)
+                        .padding(.vertical, 2)
+                        .background(
+                            CYDS.Tone.card.opacity(0.92),
+                            in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                        )
+                        .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: "\(runner.nickname) \(badge)"))
+        .accessibilityAddTraits(isTracked ? .isSelected : [])
+        .accessibilityIdentifier("roam.live.rail.runner.\(runner.id)")
+    }
+
+    private func railGlassActionButton(
+        systemImage: String,
+        badgeCount: Int,
+        isActive: Bool,
+        accessibilityLabel: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            ZStack(alignment: .topTrailing) {
+                Image(systemName: systemImage)
+                    .cyText(.label, weight: .semibold)
+                    .foregroundStyle(isActive ? CYDS.Tone.link : CYDS.Tone.text)
+                    .frame(width: CYDS.Size.glassIcon, height: CYDS.Size.glassIcon)
+                    .background(CYDS.Tone.card.opacity(0.88), in: Circle())
+                    .cyGlass(in: Circle())
+                    .overlay(
+                        Circle()
+                            .stroke(isActive ? CYDS.Tone.link : CYDS.Tone.hairline, lineWidth: isActive ? 1.5 : 0.75)
+                    )
+
+                if badgeCount > 0 {
+                    Text(verbatim: "\(min(badgeCount, 99))")
+                        .cyText(.caption, monospacedDigit: true)
+                        .foregroundStyle(CYDS.Tone.onAccent)
+                        .padding(.horizontal, CYDS.Space.x1)
+                        .background(
+                            CYDS.Tone.accent,
+                            in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                        )
+                        .offset(x: 4, y: -4)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: accessibilityLabel))
+    }
+
+    private static func ringTone(for runnerID: Int) -> Color {
+        switch abs(runnerID) % 4 {
+        case 0: return CYDS.Tone.success
+        case 1: return CYDS.Tone.link
+        case 2: return Color.orange
+        default: return Color.mint
+        }
+    }
+
+    static func distanceText(for runner: RoamNearbyRunner, from playerCoordinate: CLLocationCoordinate2D?) -> String? {
+        let meters: Int?
+        if let direct = runner.distanceMeters, direct >= 0 {
+            meters = direct
+        } else if let playerCoordinate, let lat = runner.latitude, let lng = runner.longitude {
+            let fromLoc = CLLocation(latitude: playerCoordinate.latitude, longitude: playerCoordinate.longitude)
+            let toLoc = CLLocation(latitude: lat, longitude: lng)
+            let computed = fromLoc.distance(from: toLoc)
+            meters = computed.isFinite && computed >= 0 ? Int(computed.rounded()) : nil
+        } else {
+            meters = nil
+        }
+        guard let meters else { return nil }
+        if meters < 1000 {
+            return "\(meters)m"
+        }
+        return String(format: "%.1fkm", Double(meters) / 1000.0)
+    }
+
+    private static func badgeText(for runner: RoamNearbyRunner, from playerCoordinate: CLLocationCoordinate2D?) -> String {
+        if let distance = distanceText(for: runner, from: playerCoordinate) {
+            return distance
+        }
+        if let explore = runner.explorePercent {
+            return "\(explore)%"
+        }
+        if !runner.elapsedLabel.isEmpty {
+            return runner.elapsedLabel
+        }
+        return "在线"
+    }
+}
+
+/// Top-center floating live status pill shown while tracking a teammate from `CYLiveTeammateMapRail`.
+@MainActor private struct CYLiveTrackingStatusPill: View {
+    let runner: RoamNearbyRunner
+    let distanceText: String?
+    let onReturn: () -> Void
+
+    private var statusLine: String {
+        if let distanceText, !distanceText.isEmpty {
+            return "正在追踪 · \(runner.nickname) · \(distanceText)"
+        }
+        return "正在追踪 · \(runner.nickname)"
+    }
+
+    var body: some View {
+        Button(action: onReturn) {
+            HStack(spacing: CYDS.Space.x2) {
+                Circle()
+                    .fill(CYDS.Tone.success)
+                    .frame(width: 8, height: 8)
+                Text(verbatim: statusLine)
+                    .cyText(.label, monospacedDigit: true)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+                Image(systemName: "arrow.uturn.backward.circle.fill")
+                    .cyText(.label)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+            .padding(.horizontal, CYDS.Space.x4)
+            .padding(.vertical, CYDS.Space.x2)
+            .background(
+                CYDS.Tone.card.opacity(0.92),
+                in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+            )
+            .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                    .stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: "\(statusLine)，轻点回到自己"))
+        .accessibilityIdentifier("roam.live.trackingPill")
+    }
+}
+
+/// Circular OLED dark liquid glass dock button with crisp active ring glow.
+@MainActor private struct CYLiveGlassDockButton: View {
+    let systemImage: String
+    let title: String
+    let isActive: Bool
+    let activeTone: Color
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: CYDS.Space.x1) {
+                Image(systemName: systemImage)
+                    .cyText(.bodyMedium)
+                    .foregroundStyle(isActive ? activeTone : CYDS.Tone.text)
+                    .frame(width: CYDS.Size.button, height: CYDS.Size.button)
+                    .background(CYDS.Tone.card.opacity(0.88), in: Circle())
+                    .cyGlass(in: Circle())
+                    .overlay(
+                        Circle()
+                            .stroke(isActive ? activeTone : CYDS.Tone.hairline, lineWidth: isActive ? 2 : 0.75)
+                    )
+                    .shadow(color: isActive ? activeTone.opacity(0.4) : .clear, radius: 8, y: 0)
+                    .cyMotion(.snappy, value: isActive)
+                Text(verbatim: title)
+                    .cyText(.caption)
+                    .foregroundStyle(isActive ? CYDS.Tone.text : CYDS.Tone.text2)
+                    .lineLimit(1)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 }
