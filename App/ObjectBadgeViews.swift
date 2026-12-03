@@ -367,32 +367,48 @@ struct ObjectBadgeWallBadgeLabel: View {
         case .medal(let value): return value.displayCondition
         }
     }
-    /// N-r11-5 (MP subpackageP3/pages/badge-3d 2D fallback): an inset-grouped List with the badge image row and
-    /// `LabeledContent` facts; no flip card, foil medal or bloom cover. The quiet success haptic stays.
+    private var collectorSerialNumber: String {
+        switch badge {
+        case .identity(let value):
+            let code = value.badgeCode.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !code.isEmpty { return "#\(code)" }
+        case .medal(let value):
+            if let templateID = value.templateID {
+                return String(format: "NO. %04d", templateID)
+            }
+            let code = value.badgeCode.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !code.isEmpty { return "#\(code)" }
+        }
+        let fallbackNumber = Int(CYCoverArt.stableHash(badge.seed) % 9999) + 1
+        return String(format: "NO. %04d", fallbackNumber)
+    }
+    private var turntableAccent: Color {
+        switch badge {
+        case .identity(let value):
+            return CYCollectiblePalette.accent(at: ObjectBadgePresentation.track(category: value.category))
+        case .medal(let value):
+            return value.isAchievement ? CYCollectiblePalette.gold : CYCollectiblePalette.sky
+        }
+    }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CYDS.Space.section) {
                 if !valid {
                     CYGroupedSectionCard { ObjectSessionChangedState() }
                 } else {
+                    CYTurntableCollectibleCard(
+                        title: displayName,
+                        serialNumber: collectorSerialNumber,
+                        categoryLabel: categoryLabel,
+                        isLocked: badge.isLocked,
+                        accentColor: turntableAccent,
+                        autoRotate: !badge.isLocked
+                    ) {
+                        artwork
+                    }
+                    .padding(.horizontal, CYDS.Space.pageX)
                     CYGroupedSectionCard {
-                        VStack(spacing: CYDS.Space.x3) {
-                            Group {
-                                if badge.isLocked {
-                                    badgeFrontArtwork
-                                        .cyLockedArt(true)
-                                } else {
-                                    CYFlipBadge(cornerRadius: CYRadius.card) {
-                                        badgeFrontArtwork
-                                    } back: {
-                                        badgeBackCard
-                                    }
-                                    .frame(width: 120, height: 120)
-                                }
-                            }
-                            .frame(maxWidth: .infinity)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(Text(verbatim: displayName))
+                        VStack(spacing: CYDS.Space.x2) {
                             Text(verbatim: displayName)
                                 .cyText(.pageTitle)
                                 .foregroundStyle(CYDS.Tone.text)
@@ -447,39 +463,6 @@ struct ObjectBadgeWallBadgeLabel: View {
         .onAppear { if valid, !badge.isLocked { celebrate = true } }
         .accessibilityIdentifier("objects.badge.detail")
     }
-    private var badgeFrontArtwork: some View {
-        ZStack {
-            if !badge.isLocked {
-                CYAmbientGlow(color: CYCollectiblePalette.gold, radius: 88, opacity: 0.30)
-                    .frame(width: 164, height: 164)
-            }
-            artwork
-                .frame(width: 120, height: 120)
-                .clipShape(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
-        }
-    }
-
-    private var badgeBackCard: some View {
-        VStack(spacing: CYSpacing.xs) {
-            Text(verbatim: categoryLabel)
-                .cyText(.caption, weight: .semibold)
-                .foregroundStyle(CYDS.Tone.text2)
-                .lineLimit(1)
-            Text(verbatim: displayName)
-                .cyText(.label, weight: .bold)
-                .foregroundStyle(CYDS.Tone.text)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-            Text(verbatim: obtained ?? "—")
-                .cyText(.caption)
-                .monospacedDigit()
-                .foregroundStyle(CYDS.Tone.text3)
-                .lineLimit(1)
-        }
-        .padding(CYSpacing.sm)
-        .frame(width: 120, height: 120)
-        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
-    }
 
     @ViewBuilder private var artwork: some View {
         if media == nil || badge.image.isEmpty {
@@ -489,6 +472,291 @@ struct ObjectBadgeWallBadgeLabel: View {
             ObjectCardArtwork(url: badge.image, label: badge.name, media: media,
                 expectedScope: mediaScope, currentScope: { valid ? mediaScope : expiredScope })
         }
+    }
+}
+
+/// Museum-grade OLED-dark 3D turntable collectible inspection card with horizontal drag-to-rotate
+/// perspective, reflective dark pedestal ellipse, synced specular rim light sweep, optional gentle
+/// idle turntable rotation (paused under Reduce Motion), and foil collector metadata footer.
+@MainActor struct CYTurntableCollectibleCard<Artwork: View>: View {
+    let title: String
+    let serialNumber: String
+    let categoryLabel: String
+    var isLocked: Bool = false
+    var accentColor: Color = CYCollectiblePalette.gold
+    var autoRotate: Bool = true
+    @ViewBuilder let artwork: () -> Artwork
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
+    @State private var baseAngle: Double = 0
+    @State private var dragAngle: Double = 0
+    @State private var tiltX: Double = 0
+    @State private var isDragging = false
+    @State private var idleAnchorDate: Date = .now
+    @State private var pausedIdleAngle: Double = 0
+    @State private var lastTurnBucket = 0
+    @State private var fullTurnTick = 0
+
+    private var shouldAutoSpin: Bool {
+        autoRotate && !reduceMotion && !isDragging && !isLocked
+    }
+
+    private func idleAngle(at date: Date) -> Double {
+        guard shouldAutoSpin else { return pausedIdleAngle }
+        let elapsed = max(0, date.timeIntervalSince(idleAnchorDate))
+        return pausedIdleAngle + elapsed * (360.0 / CYMotion.Duration.turntable)
+    }
+
+    private func normalizedDegrees(_ angle: Double) -> Int {
+        let mod = angle.truncatingRemainder(dividingBy: 360)
+        let positive = mod < 0 ? mod + 360 : mod
+        return Int(positive.rounded()) % 360
+    }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !shouldAutoSpin)) { context in
+            let currentAngle = baseAngle + dragAngle + idleAngle(at: context.date)
+            cardSurface(angle: currentAngle)
+        }
+        .onAppear {
+            idleAnchorDate = .now
+        }
+        .onChange(of: reduceMotion) { _, reduced in
+            if reduced {
+                pausedIdleAngle = idleAngle(at: .now)
+            } else {
+                idleAnchorDate = .now
+            }
+        }
+        .sensoryFeedback(.impact(weight: .medium), trigger: fullTurnTick)
+    }
+
+    private func cardSurface(angle: Double) -> some View {
+        let degrees = normalizedDegrees(angle)
+        return VStack(spacing: 0) {
+            turntableStage(angle: angle)
+            Divider().overlay(isLocked ? CYDS.Tone.hairline : accentColor.opacity(0.40))
+            metadataFooter(degrees: degrees)
+        }
+        .background(CYDS.Tone.bg)
+        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                .strokeBorder(
+                    isLocked ? CYDS.Tone.hairline : accentColor.opacity(0.32),
+                    lineWidth: CYDS.Size.hairline
+                )
+        }
+    }
+
+    private func turntableStage(angle: Double) -> some View {
+        let radians = angle * .pi / 180.0
+        let lightShift = sin(radians)
+        return ZStack {
+            RadialGradient(
+                colors: [
+                    CYCollectiblePalette.obsidianSurface,
+                    CYDS.Tone.bg
+                ],
+                center: .center,
+                startRadius: 16,
+                endRadius: 190
+            )
+            if !isLocked {
+                CYAmbientGlow(color: accentColor, radius: 112, opacity: 0.26)
+                    .offset(x: CGFloat(lightShift * 18), y: -14)
+                LinearGradient(
+                    colors: [
+                        .clear,
+                        CYCollectiblePalette.champagneLight.opacity(0.14),
+                        .clear
+                    ],
+                    startPoint: UnitPoint(x: 0.20 + lightShift * 0.28, y: 0),
+                    endPoint: UnitPoint(x: 0.80 + lightShift * 0.28, y: 1)
+                )
+                .allowsHitTesting(false)
+            }
+            VStack(spacing: 0) {
+                rotatingArtwork(angle: angle, lightShift: lightShift)
+                    .zIndex(1)
+                turntablePedestal(angle: angle, lightShift: lightShift)
+                    .padding(.top, -CYDS.Space.x2)
+            }
+            .padding(.top, CYDS.Space.x6)
+            .padding(.bottom, CYDS.Space.x4)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(minHeight: 248)
+        .contentShape(Rectangle())
+        .gesture(rotationDragGesture)
+        .onTapGesture(count: 2) {
+            CYMotion.animate(.smooth, reduceMotion: reduceMotion) {
+                baseAngle = 0
+                dragAngle = 0
+                pausedIdleAngle = 0
+                tiltX = 0
+                idleAnchorDate = .now
+                lastTurnBucket = 0
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: title))
+        .accessibilityValue(Text(verbatim: "\(normalizedDegrees(angle))°"))
+        .accessibilityHint(Text(verbatim: ChannelCopy.text("左右拖动可 360° 旋转观赏", "Drag horizontally to rotate 360 degrees", locale: locale)))
+    }
+
+    private func rotatingArtwork(angle: Double, lightShift: Double) -> some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        return artwork()
+            .frame(width: 136, height: 136)
+            .clipShape(shape)
+            .cyLockedArt(isLocked)
+            .overlay {
+                if !isLocked {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: CYCollectiblePalette.champagneLight.opacity(0.28), location: 0.5),
+                            .init(color: .clear, location: 1)
+                        ],
+                        startPoint: UnitPoint(x: 0.12 + lightShift * 0.35, y: 0),
+                        endPoint: UnitPoint(x: 0.88 + lightShift * 0.35, y: 1)
+                    )
+                    .clipShape(shape)
+                    .blendMode(.screen)
+                    .allowsHitTesting(false)
+                }
+            }
+            .overlay {
+                shape.strokeBorder(
+                    isLocked ? CYDS.Tone.hairline : accentColor.opacity(0.45),
+                    lineWidth: 1
+                )
+            }
+            .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.48)
+            .rotation3DEffect(.degrees(tiltX), axis: (x: 1, y: 0, z: 0), perspective: 0.60)
+    }
+
+    private func turntablePedestal(angle: Double, lightShift: Double) -> some View {
+        let rimColors: [Color] = isLocked
+            ? [CYDS.Tone.hairline, CYDS.Tone.text3.opacity(0.5), CYDS.Tone.hairline]
+            : [
+                accentColor.opacity(0.22),
+                CYCollectiblePalette.champagneLight.opacity(0.85),
+                accentColor.opacity(0.32),
+                CYDS.Tone.hairline,
+                accentColor.opacity(0.22)
+            ]
+        return ZStack {
+            Ellipse()
+                .fill(
+                    RadialGradient(
+                        colors: [
+                            (isLocked ? CYDS.Tone.text3 : accentColor).opacity(0.26),
+                            .clear
+                        ],
+                        center: .center,
+                        startRadius: 4,
+                        endRadius: 96
+                    )
+                )
+                .frame(width: 204, height: 42)
+                .offset(x: CGFloat(lightShift * 10), y: 4)
+            Ellipse()
+                .fill(
+                    LinearGradient(
+                        colors: [CYDS.Tone.raised, CYCollectiblePalette.obsidianSurface, CYDS.Tone.bg],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .frame(width: 184, height: 34)
+            Ellipse()
+                .strokeBorder(
+                    AngularGradient(colors: rimColors, center: .center, angle: .degrees(angle)),
+                    lineWidth: 1.5
+                )
+                .frame(width: 184, height: 34)
+            Ellipse()
+                .strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+                .frame(width: 138, height: 22)
+            Ellipse()
+                .fill(
+                    RadialGradient(
+                        colors: [
+                            (isLocked ? CYDS.Tone.text3 : CYCollectiblePalette.champagneLight).opacity(0.20),
+                            .clear
+                        ],
+                        center: .center,
+                        startRadius: 2,
+                        endRadius: 48
+                    )
+                )
+                .frame(width: 96, height: 14)
+                .offset(x: CGFloat(lightShift * 12))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func metadataFooter(degrees: Int) -> some View {
+        HStack(spacing: CYDS.Space.x3) {
+            HStack(spacing: CYDS.Space.x1) {
+                Image(systemName: isLocked ? "lock.fill" : "seal.fill")
+                    .accessibilityHidden(true)
+                Text(verbatim: categoryLabel)
+            }
+            .cyText(.caption, weight: .semibold)
+            .foregroundStyle(isLocked ? AnyShapeStyle(CYDS.Tone.text2) : AnyShapeStyle(CYCollectiblePalette.champagneMetallic))
+
+            Spacer(minLength: CYDS.Space.x2)
+
+            Text(verbatim: serialNumber)
+                .cyText(.caption, weight: .semibold)
+                .monospacedDigit()
+                .foregroundStyle(CYDS.Tone.text2)
+
+            HStack(spacing: CYDS.Space.x1) {
+                Image(systemName: "rotate.3d")
+                    .accessibilityHidden(true)
+                Text(verbatim: "\(degrees)°")
+                    .monospacedDigit()
+            }
+            .cyText(.caption, weight: .semibold)
+            .foregroundStyle(CYDS.Tone.text)
+        }
+        .padding(.horizontal, CYDS.Space.x4)
+        .padding(.vertical, CYDS.Space.x3)
+        .background(CYDS.Tone.card)
+    }
+
+    private var rotationDragGesture: some Gesture {
+        DragGesture(minimumDistance: 4)
+            .onChanged { value in
+                if !isDragging {
+                    pausedIdleAngle = idleAngle(at: .now)
+                    isDragging = true
+                }
+                let nextDrag = Double(value.translation.width) * 0.85
+                dragAngle = nextDrag
+                tiltX = min(max(Double(-value.translation.height) * 0.08, -10), 10)
+                let combined = baseAngle + nextDrag + pausedIdleAngle
+                let bucket = Int(floor(combined / 360.0))
+                if bucket != lastTurnBucket {
+                    lastTurnBucket = bucket
+                    fullTurnTick += 1
+                }
+            }
+            .onEnded { _ in
+                baseAngle += dragAngle
+                dragAngle = 0
+                isDragging = false
+                idleAnchorDate = .now
+                CYMotion.animate(.smooth, reduceMotion: reduceMotion) {
+                    tiltX = 0
+                }
+            }
     }
 }
 
