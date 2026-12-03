@@ -51,6 +51,7 @@ import UIKit
     @State private var topicQuery = ""
     @State private var localSelectedCity: String? = nil
     @State private var localIsNationwide: Bool = false
+    @State private var showsThemeEntryDeck = false
     private var hasHeroHeader: Bool { showsHeroBanners || viewerNickname != nil || selectedCity != nil || onActionBanner != nil }
     private var query: HomeFeedQuery { HomeFeedQuery(kind: kind, keyword: submittedKeyword, categoryID: categoryID) }
     var body: some View {
@@ -163,6 +164,17 @@ import UIKit
         .modifier(HomeFeedTitleChrome(usesFullBleedHero: hasHeroHeader))
         .task(id: binding) { await model.resume(reader: reader, query: query, available: unavailableMessageKey == nil, expectedBinding: binding) }
         .onDisappear { model.suspend() }
+        .sheet(isPresented: $showsThemeEntryDeck) {
+            CYThemeEntryDeckView(items: themeEntryDeckItems) { destination in
+                showsThemeEntryDeck = false
+                if let destination, model.canOpen(reader) {
+                    onDestination(destination)
+                }
+            }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+            .cyDomainScreen(.player)
+        }
         .cyDomainScreen(.player)
     }
     /// Items that already own a hero source higher on the screen (Today card, then each earlier rail), so a namespace
@@ -230,17 +242,38 @@ import UIKit
     @ViewBuilder private func sectionHeader(_ section: HomeFeedSection, items: [HomeFeedItem]?, failed: Bool) -> some View {
         switch section {
         case .recommended:
-            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                Text("homeFeed.editorsPicks")
-                    .cyText(.sectionTitle)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .accessibilityAddTraits(.isHeader)
-                if let items, !items.isEmpty, model.loading, !failed {
-                    Text("homeFeed.updating.recommended")
-                        .cyText(.meta)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .accessibilityIdentifier("homeFeed.updating.recommended")
+            HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text("homeFeed.editorsPicks")
+                        .cyText(.sectionTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .accessibilityAddTraits(.isHeader)
+                    if let items, !items.isEmpty, model.loading, !failed {
+                        Text("homeFeed.updating.recommended")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .accessibilityIdentifier("homeFeed.updating.recommended")
+                    }
                 }
+                Spacer(minLength: 0)
+                Button {
+                    CYHaptic.select()
+                    showsThemeEntryDeck = true
+                } label: {
+                    HStack(spacing: CYDS.Space.x1) {
+                        Image(systemName: "square.stack.3d.up.fill")
+                            .cyText(.caption)
+                        Text(verbatim: "主题展台")
+                            .cyText(.label)
+                    }
+                    .foregroundStyle(CYDS.Tone.text)
+                    .padding(.horizontal, CYDS.Space.x3)
+                    .frame(minHeight: CYDS.Size.chip)
+                    .cyGlass(in: Capsule())
+                }
+                .buttonStyle(CYPressableStyle(scale: CYMotion.Scale.press))
+                .accessibilityLabel(Text(verbatim: "主题展台"))
+                .accessibilityIdentifier("homeFeed.themeEntryDeck.trigger")
             }
         case .nearby:
             Text("homeFeed.nearbyActivities")
@@ -567,6 +600,22 @@ import UIKit
     private func retry(_ message: Text, id: String, action: @escaping () -> Void) -> some View {
         CYInlineError(text: message, retryTitle: "homeFeed.retry", retryIdentifier: "homeFeed.retry.\(id)", onRetry: action)
             .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    private var themeEntryDeckItems: [CYThemeEntryDeckItem] {
+        let recommended = model.sections[.recommended] ?? []
+        let source: [HomeFeedItem]
+        if !recommended.isEmpty {
+            source = Array(recommended.prefix(5))
+        } else {
+            let topics = model.pagination.items.filter { if case .topic = $0 { return true }; return false }
+            source = Array(topics.prefix(5))
+        }
+        guard !source.isEmpty else { return CYThemeEntryDeckItem.curatedFallback }
+        let fallbacks: [CYCarouselFallback] = [.recoHero, .routeCityCover, .homeRouteCityPlaceholder]
+        return source.enumerated().map { index, item in
+            let meta = railMeta(item, section: HomeFeedSection.recommended.rawValue)
+            return CYThemeEntryDeckItem.from(item, meta: meta, fallback: fallbacks[index % fallbacks.count])
+        }
     }
     private func submitFeedSearch() {
         submittedKeyword = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1691,5 +1740,512 @@ private struct HomeResumeContinuationBanner: View {
             label = label + Text(verbatim: "，") + Text(verbatim: subtitle)
         }
         return label
+    }
+}
+
+// MARK: - V17 Lane D: 3D Stacked Vertical Theme Entry Deck (03_uiuxjosh_theme_entry)
+
+/// Display model for one theme card in `CYThemeEntryDeckView`.
+struct CYThemeEntryDeckItem: Identifiable, Equatable {
+    let id: String
+    let destination: HomeFeedDestination?
+    let title: String
+    let subtitle: String
+    let category: String
+    let summary: String
+    let meta: String?
+    let imageURL: URL?
+    let fallback: CYCarouselFallback
+
+    static func from(_ item: HomeFeedItem, meta: String?, fallback: CYCarouselFallback) -> CYThemeEntryDeckItem {
+        let rawIntro = item.introduction?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let summary = rawIntro.isEmpty ? "走进真实街区与同伴协作，开启今晚的沉浸式城市剧本探索。" : rawIntro
+        let category = item.featuredCategoryTags.first ?? item.categoryNames.first ?? "城市主题"
+        let subtitle = item.featuredClubText ?? item.place ?? "CITY PLAY"
+        let trimmedMeta = meta?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return CYThemeEntryDeckItem(
+            id: "live-\(item.accessibilityKey)",
+            destination: item.id,
+            title: item.name,
+            subtitle: subtitle,
+            category: category,
+            summary: summary,
+            meta: trimmedMeta?.isEmpty == false ? trimmedMeta : item.place,
+            imageURL: QuestifyCardArtwork.safeURL(item.imageURL),
+            fallback: fallback
+        )
+    }
+
+    static let curatedFallback: [CYThemeEntryDeckItem] = [
+        CYThemeEntryDeckItem(
+            id: "curated-night-archive",
+            destination: nil,
+            title: "暗夜档案馆",
+            subtitle: "NIGHT ARCHIVE",
+            category: "都市悬疑",
+            summary: "循着街角霓虹与旧信封线索，在城市夜色中拼出失落的最后章节。",
+            meta: "沉浸探索 · 2 小时",
+            imageURL: nil,
+            fallback: .recoHero
+        ),
+        CYThemeEntryDeckItem(
+            id: "curated-harbor-signal",
+            destination: nil,
+            title: "港口回声",
+            subtitle: "HARBOR SIGNAL",
+            category: "实景推理",
+            summary: "码头雾气未散，三段匿名无线电指引你与同伴穿越老城街区。",
+            meta: "团队协作 · 90 分钟",
+            imageURL: nil,
+            fallback: .routeCityCover
+        ),
+        CYThemeEntryDeckItem(
+            id: "curated-alley-chronicle",
+            destination: nil,
+            title: "旧巷拾光",
+            subtitle: "ALLEY CHRONICLE",
+            category: "城市漫游",
+            summary: "放慢脚步走进老街与独立书店，收集只属于今晚的街头故事与印章。",
+            meta: "自由漫游 · 随时出发",
+            imageURL: nil,
+            fallback: .homeRouteCityPlaceholder
+        )
+    ]
+}
+
+/// 1:1 `03_uiuxjosh_theme_entry.mp4` ("Welcome to saudi mobile app") in OLED Dark:
+/// full-bleed atmospheric blurred backdrop synced to the active theme cover, centered editorial headline,
+/// overlapping vertical fanned 3D deck of theme cover cards, and fluid matched-geometry expansion into a
+/// full-screen editorial hero with a solid pure-white「进入主题」primary CTA pill.
+@MainActor
+struct CYThemeEntryDeckView: View {
+    let items: [CYThemeEntryDeckItem]
+    let onEnterTheme: (HomeFeedDestination?) -> Void
+
+    @QuestifyReduceMotion private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Namespace private var deckNamespace
+
+    @State private var focusedIndex: Int = 0
+    @State private var expandedID: String? = nil
+    @State private var dragOffsetY: CGFloat = 0
+
+    private var safeItems: [CYThemeEntryDeckItem] {
+        items.isEmpty ? CYThemeEntryDeckItem.curatedFallback : items
+    }
+
+    private var clampedFocusIndex: Int {
+        min(max(focusedIndex, 0), max(safeItems.count - 1, 0))
+    }
+
+    private var activeItem: CYThemeEntryDeckItem {
+        if let expandedID, let match = safeItems.first(where: { $0.id == expandedID }) {
+            return match
+        }
+        return safeItems[clampedFocusIndex]
+    }
+
+    var body: some View {
+        ZStack {
+            atmosphericBackdrop
+            if let expandedID, let expanded = safeItems.first(where: { $0.id == expandedID }) {
+                CYThemeEntryHeroExpandedView(
+                    item: expanded,
+                    namespace: deckNamespace,
+                    onBackToDeck: collapseToDeck,
+                    onEnter: { onEnterTheme(expanded.destination) }
+                )
+                .transition(.opacity)
+            } else {
+                deckStage
+                    .transition(.opacity)
+            }
+        }
+        .background(CYDS.Tone.bg)
+        .cyTransparentEdgeNav()
+        .accessibilityIdentifier("themeEntryDeck.root")
+    }
+
+    private var atmosphericBackdrop: some View {
+        ZStack {
+            CYDS.Tone.bg
+            CYThemeEntryArtwork(item: activeItem, maxPixel: 640)
+                .id(activeItem.id)
+                .scaledToFill()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .blur(radius: reduceTransparency ? 0 : 48)
+                .opacity(reduceTransparency ? 0.18 : 0.48)
+                .transition(.opacity)
+            LinearGradient(
+                colors: [
+                    CYDS.Tone.bg.opacity(0.32),
+                    CYDS.Tone.bg.opacity(0.68),
+                    CYDS.Tone.bg.opacity(0.94)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: activeItem.id)
+    }
+
+    private var deckStage: some View {
+        VStack(spacing: CYDS.Space.x5) {
+            editorialHeader
+                .padding(.top, CYDS.Space.x6)
+                .padding(.horizontal, CYDS.Space.pageX)
+
+            fannedDeckStack
+                .padding(.horizontal, CYDS.Space.pageX)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+
+            if safeItems.count > 1 {
+                deckDots
+                    .padding(.bottom, CYDS.Space.x6)
+            }
+        }
+    }
+
+    private var editorialHeader: some View {
+        VStack(spacing: CYDS.Space.x2) {
+            Text(verbatim: "探索城市主题")
+                .cyText(.display)
+                .foregroundStyle(CYDS.Tone.text)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("themeEntryDeck.headline")
+            Text(verbatim: "选一场今晚的城市剧本")
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text2)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var fannedDeckStack: some View {
+        let ordered = orderedDeckEntries()
+        return GeometryReader { proxy in
+            let cardHeight = min(max(proxy.size.height * 0.66, 300), 420)
+            let fanStep = min(max((proxy.size.height - cardHeight) / CGFloat(max(ordered.count, 1)), 28), 54)
+            ZStack(alignment: .top) {
+                ForEach(ordered, id: \.item.id) { entry in
+                    let isFront = entry.depth == 0
+                    let depthCG = CGFloat(entry.depth)
+                    let scale = max(0.84, 1.0 - depthCG * 0.045)
+                    let yOffset = CGFloat(ordered.count - 1 - entry.depth) * fanStep + (isFront ? dragOffsetY * 0.35 : 0)
+                    let tiltDegrees = reduceMotion ? 0 : -Double(entry.depth) * 3.5
+
+                    CYThemeEntryDeckCard(
+                        item: entry.item,
+                        isFront: isFront,
+                        height: cardHeight,
+                        namespace: deckNamespace
+                    ) {
+                        expandCard(entry.item, sourceIndex: entry.sourceIndex)
+                    }
+                    .scaleEffect(scale, anchor: .top)
+                    .rotation3DEffect(.degrees(tiltDegrees), axis: (x: 1, y: 0, z: 0), perspective: 0.45)
+                    .offset(y: yOffset)
+                    .opacity(max(0.55, 1.0 - Double(entry.depth) * 0.14))
+                    .zIndex(Double(ordered.count - entry.depth))
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+            .contentShape(Rectangle())
+            .gesture(deckDragGesture)
+            .animation(CYFluidSpring.bubbleExpand(reduceMotion: reduceMotion), value: clampedFocusIndex)
+            .animation(CYMotion.token(.snappy, reduceMotion: reduceMotion), value: dragOffsetY)
+        }
+    }
+
+    private var deckDragGesture: some Gesture {
+        DragGesture(minimumDistance: 16)
+            .onChanged { value in
+                dragOffsetY = max(-80, min(80, value.translation.height))
+            }
+            .onEnded { value in
+                let threshold: CGFloat = 44
+                if value.translation.height < -threshold || value.predictedEndTranslation.height < -120 {
+                    cycleFocus(by: 1)
+                } else if value.translation.height > threshold || value.predictedEndTranslation.height > 120 {
+                    cycleFocus(by: -1)
+                }
+                withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) {
+                    dragOffsetY = 0
+                }
+            }
+    }
+
+    private var deckDots: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            ForEach(Array(safeItems.enumerated()), id: \.element.id) { index, _ in
+                let active = index == clampedFocusIndex
+                Capsule()
+                    .fill(active ? CYDS.Tone.text : CYDS.Tone.text3)
+                    .frame(width: active ? 20 : 6, height: 6)
+            }
+        }
+        .animation(CYMotion.token(.snappy, reduceMotion: reduceMotion), value: clampedFocusIndex)
+        .accessibilityHidden(true)
+    }
+
+    private struct OrderedEntry {
+        let item: CYThemeEntryDeckItem
+        let sourceIndex: Int
+        let depth: Int
+    }
+
+    private func orderedDeckEntries() -> [OrderedEntry] {
+        let count = safeItems.count
+        let visibleCount = min(count, 4)
+        var entries: [OrderedEntry] = []
+        for depth in (0..<visibleCount).reversed() {
+            let sourceIndex = (clampedFocusIndex + depth) % count
+            entries.append(OrderedEntry(item: safeItems[sourceIndex], sourceIndex: sourceIndex, depth: depth))
+        }
+        return entries
+    }
+
+    private func cycleFocus(by delta: Int) {
+        guard safeItems.count > 1 else { return }
+        let count = safeItems.count
+        let next = (clampedFocusIndex + delta + count) % count
+        CYHaptic.snap()
+        withAnimation(CYFluidSpring.bubbleExpand(reduceMotion: reduceMotion)) {
+            focusedIndex = next
+        }
+    }
+
+    private func expandCard(_ item: CYThemeEntryDeckItem, sourceIndex: Int) {
+        CYHaptic.select()
+        withAnimation(CYFluidSpring.bubbleExpand(reduceMotion: reduceMotion)) {
+            focusedIndex = sourceIndex
+            expandedID = item.id
+            dragOffsetY = 0
+        }
+    }
+
+    private func collapseToDeck() {
+        CYHaptic.select()
+        withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) {
+            expandedID = nil
+        }
+    }
+}
+
+/// One stacked cover card inside `CYThemeEntryDeckView` with progressive blur, glass category tag, and bold title.
+private struct CYThemeEntryDeckCard: View {
+    let item: CYThemeEntryDeckItem
+    let isFront: Bool
+    let height: CGFloat
+    let namespace: Namespace.ID
+    let onTap: () -> Void
+
+    var body: some View {
+        let cardShape = RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous)
+        Button(action: onTap) {
+            ZStack {
+                CYThemeEntryArtwork(item: item, maxPixel: 960)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay {
+                        CYProgressiveBlur(start: 0.36) {
+                            CYThemeEntryArtwork(item: item, maxPixel: 960)
+                        }
+                    }
+                    .overlay(alignment: .topLeading) {
+                        categoryBadge
+                            .padding(CYDS.Space.x4)
+                    }
+                    .overlay(alignment: .bottomLeading) {
+                        cardCopy
+                            .padding(CYDS.Space.x5)
+                    }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .clipShape(cardShape)
+            .contentShape(cardShape)
+            .matchedGeometryEffect(id: "card-\(item.id)", in: namespace)
+        }
+        .buttonStyle(CYPressableStyle(scale: CYMotion.Scale.press))
+        .accessibilityLabel(Text(verbatim: "\(item.title)，\(item.category)"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("themeEntryDeck.card.\(item.id)")
+    }
+
+    private var categoryBadge: some View {
+        HStack(spacing: CYDS.Space.x1) {
+            Image(systemName: "sparkles")
+                .cyText(.caption)
+            Text(verbatim: item.category)
+                .cyText(.caption)
+        }
+        .foregroundStyle(CYDS.Tone.text)
+        .padding(.horizontal, CYDS.Space.x3)
+        .frame(minHeight: CYDS.Size.chip)
+        .cyGlass(in: Capsule())
+    }
+
+    private var cardCopy: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            Text(verbatim: item.subtitle)
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text.opacity(0.75))
+                .lineLimit(1)
+            Text(verbatim: item.title)
+                .cyText(.pageTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            if let meta = item.meta, !meta.isEmpty {
+                Text(verbatim: meta)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text.opacity(0.82))
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Full-screen editorial theme hero expanded smoothly from a tapped stacked deck card.
+private struct CYThemeEntryHeroExpandedView: View {
+    let item: CYThemeEntryDeckItem
+    let namespace: Namespace.ID
+    let onBackToDeck: () -> Void
+    let onEnter: () -> Void
+
+    var body: some View {
+        let heroShape = RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous)
+        ZStack(alignment: .bottom) {
+            CYThemeEntryArtwork(item: item, maxPixel: 1200)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay {
+                    CYProgressiveBlur(start: 0.3) {
+                        CYThemeEntryArtwork(item: item, maxPixel: 1200)
+                    }
+                }
+                .overlay {
+                    LinearGradient(
+                        colors: [Color.clear, CYDS.Tone.bg.opacity(0.55), CYDS.Tone.bg.opacity(0.95)],
+                        startPoint: .center,
+                        endPoint: .bottom
+                    )
+                }
+                .clipShape(heroShape)
+                .matchedGeometryEffect(id: "card-\(item.id)", in: namespace)
+                .ignoresSafeArea(edges: .bottom)
+
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                topBar
+                Spacer(minLength: 0)
+                editorialBody
+                Button {
+                    CYHaptic.primaryPress()
+                    onEnter()
+                } label: {
+                    Text(verbatim: "进入主题")
+                }
+                .buttonStyle(.cy(.primary))
+                .accessibilityIdentifier("themeEntryDeck.enterButton")
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, CYDS.Space.x5)
+            .padding(.bottom, CYDS.Space.x6)
+        }
+        .gesture(
+            DragGesture(minimumDistance: 24)
+                .onEnded { value in
+                    if value.translation.height > 72 {
+                        onBackToDeck()
+                    }
+                }
+        )
+        .accessibilityIdentifier("themeEntryDeck.expanded.\(item.id)")
+    }
+
+    private var topBar: some View {
+        HStack {
+            Button(action: onBackToDeck) {
+                HStack(spacing: CYDS.Space.x1) {
+                    Image(systemName: "chevron.down")
+                        .cyText(.caption)
+                    Text(verbatim: "返回展台")
+                        .cyText(.label)
+                }
+                .foregroundStyle(CYDS.Tone.text)
+                .padding(.horizontal, CYDS.Space.x3)
+                .frame(minHeight: CYDS.Size.chip)
+                .cyGlass(in: Capsule())
+            }
+            .buttonStyle(CYPressableStyle(scale: CYMotion.Scale.press))
+            .accessibilityLabel(Text(verbatim: "返回展台"))
+            .accessibilityIdentifier("themeEntryDeck.backButton")
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var editorialBody: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            HStack(spacing: CYDS.Space.x1) {
+                Image(systemName: "sparkles")
+                    .cyText(.caption)
+                Text(verbatim: item.category)
+                    .cyText(.caption)
+            }
+            .foregroundStyle(CYDS.Tone.text)
+            .padding(.horizontal, CYDS.Space.x3)
+            .frame(minHeight: CYDS.Size.chip)
+            .cyGlass(in: Capsule())
+
+            Text(verbatim: item.title)
+                .cyText(.display)
+                .foregroundStyle(CYDS.Tone.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+
+            if let meta = item.meta, !meta.isEmpty {
+                Text(verbatim: meta)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+
+            Text(verbatim: item.summary)
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text.opacity(0.88))
+                .lineLimit(4)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Shared cover artwork loader for `CYThemeEntryDeckView` with bundled fallback.
+private struct CYThemeEntryArtwork: View {
+    let item: CYThemeEntryDeckItem
+    let maxPixel: Int
+
+    var body: some View {
+        Group {
+            if let imageURL = item.imageURL {
+                PlayerFeedRemoteImage(
+                    url: imageURL,
+                    maxPixel: maxPixel,
+                    placeholder: { fallback },
+                    failure: { fallback }
+                )
+            } else {
+                fallback
+            }
+        }
+        .clipped()
+    }
+
+    private var fallback: some View {
+        item.fallback.image
+            .resizable()
+            .scaledToFill()
     }
 }
