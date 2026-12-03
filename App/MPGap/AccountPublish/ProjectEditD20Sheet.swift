@@ -40,51 +40,57 @@ import SwiftUI
     var body: some View {
         NavigationStack {
             Form {
-                if let errorKey {
+                Group {
+                    if let errorKey {
+                        Section {
+                            Label(LocalizedStringKey(errorKey), systemImage: "exclamationmark.circle")
+                                .foregroundStyle(CYColor.dangerText)
+                                .accessibilityIdentifier("projectEdit.d20.error")
+                        }
+                    }
                     Section {
-                        Label(LocalizedStringKey(errorKey), systemImage: "exclamationmark.circle")
-                            .foregroundStyle(CYColor.dangerText)
-                            .accessibilityIdentifier("projectEdit.d20.error")
-                    }
-                }
-                Section {
-                    Picker("mpPublish.d20.difficulty", selection: $rules.preset) {
-                        ForEach(ProjectEditD20Rules.Preset.allCases) { preset in
-                            Text(LocalizedStringKey(preset.labelKey)).tag(Optional(preset))
+                        Picker("mpPublish.d20.difficulty", selection: $rules.preset) {
+                            ForEach(ProjectEditD20Rules.Preset.allCases) { preset in
+                                Text(LocalizedStringKey(preset.labelKey)).tag(Optional(preset))
+                            }
                         }
+                        .cyAdaptiveSegmented()
+                        .labelsHidden()
+                        .accessibilityIdentifier("projectEdit.d20.preset")
+                    } header: {
+                        Text("mpPublish.d20.difficulty")
                     }
-                    .cyAdaptiveSegmented()
-                    .labelsHidden()
-                    .accessibilityIdentifier("projectEdit.d20.preset")
-                } header: {
-                    Text("mpPublish.d20.difficulty")
-                }
-                .disabled(readOnly)
-                Section {
-                    Toggle("mpPublish.d20.natAuto", isOn: $rules.natAuto)
-                        .accessibilityIdentifier("projectEdit.d20.natAuto")
-                    Toggle("mpPublish.d20.bargain", isOn: $rules.bargain)
-                        .accessibilityIdentifier("projectEdit.d20.bargain")
-                    Toggle("mpPublish.d20.momentum", isOn: $rules.momentum)
-                        .accessibilityIdentifier("projectEdit.d20.momentum")
-                } header: {
-                    Text("mpPublish.d20.rules")
-                }
-                .disabled(readOnly)
-                attributesSection
-                Section {
-                    NavigationLink {
-                        ProjectEditD20MoreRulesPage(rules: $rules, readOnly: readOnly)
-                    } label: {
-                        LabeledContent("mpPublish.d20.more") {
-                            Text("mpPublish.d20.more.value \(rules.clocks.count) \(rules.aspects.count)")
+                    .disabled(readOnly)
+                    Section {
+                        Toggle("mpPublish.d20.natAuto", isOn: $rules.natAuto)
+                            .accessibilityIdentifier("projectEdit.d20.natAuto")
+                        Toggle("mpPublish.d20.bargain", isOn: $rules.bargain)
+                            .accessibilityIdentifier("projectEdit.d20.bargain")
+                        Toggle("mpPublish.d20.momentum", isOn: $rules.momentum)
+                            .accessibilityIdentifier("projectEdit.d20.momentum")
+                    } header: {
+                        Text("mpPublish.d20.rules")
+                    }
+                    .disabled(readOnly)
+                    attributesSection
+                    Section {
+                        NavigationLink {
+                            ProjectEditD20MoreRulesPage(rules: $rules, readOnly: readOnly)
+                        } label: {
+                            LabeledContent("mpPublish.d20.more") {
+                                Text("mpPublish.d20.more.value \(rules.clocks.count) \(rules.aspects.count)")
+                            }
                         }
+                        .accessibilityIdentifier("projectEdit.d20.more")
                     }
-                    .accessibilityIdentifier("projectEdit.d20.more")
                 }
+                .listRowBackground(CYDS.Tone.card)
             }
+            .scrollContentBackground(.hidden)
+            .background(CYDS.Tone.bg)
             .navigationTitle(Text("mpPublish.d20.settings"))
             .navigationBarTitleDisplayMode(.inline)
+            .cyTransparentEdgeNav()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("action.cancel") { dismiss() }
@@ -99,18 +105,22 @@ import SwiftUI
                 Button("action.cancel", role: .cancel) { customName = "" }
                 Button("mpPublish.d20.attr.addAction") { addCustom() }
             }
-            .confirmationDialog(deleteTitle, isPresented: deleteDialogShown, titleVisibility: .visible) {
-                Button("mpPublish.d20.attr.delete", role: .destructive) { confirmDelete() }
-                Button("action.cancel", role: .cancel) { pendingDelete = nil }
-            } message: {
-                Text("mpPublish.d20.attr.deleteMessage")
-            }
             .onAppear {
                 guard !loaded else { return }
                 loaded = true
                 rules = ProjectEditD20Rules.model(in: model.draft)
             }
         }
+        .preferredColorScheme(.dark)
+        .cyRevolutConfirmModal(
+            isPresented: deleteDialogShown,
+            title: deleteTitleString,
+            message: String(localized: "mpPublish.d20.attr.deleteMessage"),
+            primaryTitle: String(localized: "mpPublish.d20.attr.delete"),
+            secondaryTitle: String(localized: "action.cancel"),
+            onPrimary: { confirmDelete() },
+            onSecondary: { pendingDelete = nil }
+        )
     }
 
     private var attributesSection: some View {
@@ -250,8 +260,8 @@ import SwiftUI
         Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })
     }
 
-    private var deleteTitle: Text {
-        Text("mpPublish.d20.attr.deleteTitle \(pendingDelete?.label ?? "")")
+    private var deleteTitleString: String {
+        String(localized: "mpPublish.d20.attr.deleteTitle \(pendingDelete?.label ?? "")")
     }
 
     private func confirmDelete() {
@@ -292,28 +302,41 @@ import SwiftUI
 
     var body: some View {
         List {
-            clocksSection
-            aspectsSection
+            Group {
+                clocksSection
+                aspectsSection
+            }
+            .listRowBackground(CYDS.Tone.card)
         }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
         .navigationTitle(Text("mpPublish.d20.more"))
         .navigationBarTitleDisplayMode(.inline)
+        .cyTransparentEdgeNav()
+        .preferredColorScheme(.dark)
         .alert("mpPublish.d20.clock.namePrompt", isPresented: $addingClock) {
             TextField("mpPublish.d20.clock.namePrompt", text: $clockName)
             Button("action.cancel", role: .cancel) { clockName = "" }
             Button("mpPublish.d20.clock.addAction") { addClock() }
         }
-        .confirmationDialog(clockDeleteTitle, isPresented: clockDialogShown, titleVisibility: .visible) {
-            Button("mpPublish.d20.clock.delete", role: .destructive) { confirmClockDelete() }
-            Button("action.cancel", role: .cancel) { pendingClock = nil }
-        } message: {
-            Text("mpPublish.d20.clock.deleteMessage")
-        }
-        .confirmationDialog(aspectRemoveTitle, isPresented: aspectDialogShown, titleVisibility: .visible) {
-            Button("mpPublish.d20.aspect.remove", role: .destructive) { confirmAspectRemove() }
-            Button("action.cancel", role: .cancel) { pendingAspect = nil }
-        } message: {
-            Text("mpPublish.d20.aspect.removeMessage")
-        }
+        .cyRevolutConfirmModal(
+            isPresented: clockDialogShown,
+            title: clockDeleteTitleString,
+            message: String(localized: "mpPublish.d20.clock.deleteMessage"),
+            primaryTitle: String(localized: "mpPublish.d20.clock.delete"),
+            secondaryTitle: String(localized: "action.cancel"),
+            onPrimary: { confirmClockDelete() },
+            onSecondary: { pendingClock = nil }
+        )
+        .cyRevolutConfirmModal(
+            isPresented: aspectDialogShown,
+            title: aspectRemoveTitleString,
+            message: String(localized: "mpPublish.d20.aspect.removeMessage"),
+            primaryTitle: String(localized: "mpPublish.d20.aspect.remove"),
+            secondaryTitle: String(localized: "action.cancel"),
+            onPrimary: { confirmAspectRemove() },
+            onSecondary: { pendingAspect = nil }
+        )
     }
 
     // MARK: 进度钟
@@ -410,8 +433,8 @@ import SwiftUI
         Binding(get: { pendingClock != nil }, set: { if !$0 { pendingClock = nil } })
     }
 
-    private var clockDeleteTitle: Text {
-        Text("mpPublish.d20.clock.deleteTitle \(pendingClock?.label ?? "")")
+    private var clockDeleteTitleString: String {
+        String(localized: "mpPublish.d20.clock.deleteTitle \(pendingClock?.label ?? "")")
     }
 
     private func confirmClockDelete() {
@@ -498,8 +521,8 @@ import SwiftUI
         Binding(get: { pendingAspect != nil }, set: { if !$0 { pendingAspect = nil } })
     }
 
-    private var aspectRemoveTitle: Text {
-        Text("mpPublish.d20.aspect.removeTitle \(pendingAspect?.label ?? "")")
+    private var aspectRemoveTitleString: String {
+        String(localized: "mpPublish.d20.aspect.removeTitle \(pendingAspect?.label ?? "")")
     }
 
     private func confirmAspectRemove() {

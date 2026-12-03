@@ -81,22 +81,28 @@ struct ProjectEditCastMemberEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                faceSection
-                nameSection
-                voiceSection
-                colorSection
-                cluesSection
-                endingSection
-                if !target.isNew {
-                    Section {
-                        Button(role: .destructive) { confirmingDelete = true } label: {
-                            Text("castMember.delete").frame(maxWidth: .infinity)
+                Group {
+                    faceSection
+                    nameSection
+                    voiceSection
+                    colorSection
+                    cluesSection
+                    endingSection
+                    if !target.isNew {
+                        Section {
+                            Button(role: .destructive) { confirmingDelete = true } label: {
+                                Text("castMember.delete").frame(maxWidth: .infinity)
+                            }
+                            .accessibilityIdentifier("projectEdit.castMember.delete")
                         }
-                        .accessibilityIdentifier("projectEdit.castMember.delete")
                     }
                 }
+                .listRowBackground(CYDS.Tone.card)
             }
+            .scrollContentBackground(.hidden)
+            .background(CYDS.Tone.bg)
             .cyPageTitle("castMember.title")
+            .cyTransparentEdgeNav()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("common.cancel") { stopUploads(); dismiss() }
@@ -112,19 +118,28 @@ struct ProjectEditCastMemberEditor: View {
                 startAvatarUpload(item)
             }
             .onDisappear { stopUploads() }
-            .confirmationDialog(deleteTitle, isPresented: $confirmingDelete, titleVisibility: .visible) {
-                Button("castMember.delete", role: .destructive) {
-                    onDelete()
-                    dismiss()
-                }
-                Button("common.cancel", role: .cancel) {}
-            }
         }
+        .preferredColorScheme(.dark)
+        .cyRevolutConfirmModal(
+            isPresented: $confirmingDelete,
+            title: deleteTitleString,
+            primaryTitle: String(localized: "castMember.delete"),
+            secondaryTitle: String(localized: "common.cancel"),
+            onPrimary: {
+                confirmingDelete = false
+                onDelete()
+                dismiss()
+            },
+            onSecondary: {
+                confirmingDelete = false
+            }
+        )
     }
 
-    private var deleteTitle: Text {
+    private var deleteTitleString: String {
         let name = member.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return name.isEmpty ? Text("castMember.deleteConfirm \(Text("castMember.untitled"))") : Text("castMember.deleteConfirm \(name)")
+        let display = name.isEmpty ? String(localized: "castMember.untitled") : name
+        return String(localized: "castMember.deleteConfirm \(display)")
     }
 
     // MARK: Sections (MP order)
