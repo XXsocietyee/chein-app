@@ -162,6 +162,199 @@ extension PlayKitScreen {
         }
     }
 
+    /// Ambient or standalone collectible sticker book bridge (`ambient === 'stickerBook'` / `playKit.stickerBook`).
+    @ViewBuilder var ambientStickerBookSection: some View {
+        let stickerNode = model.state?.playKit["stickerBook"] ?? .null
+        let isStickerBook = raw["ambient"].text?.lowercased() == "stickerbook"
+            || raw["mode"].text?.lowercased() == "stickerbook"
+            || raw["gameCode"].text?.lowercased() == "stickerbook"
+            || stickerNode.object != nil
+        if isStickerBook {
+            let titleText = stickerNode["title"].text ?? raw["title"].text ?? "我的城市贴纸"
+            let rawStickers = stickerNode["stickers"].array ?? raw["stickers"].array ?? []
+            let parsed: [CYPlayKitStickerBookView.StickerItem] = rawStickers.enumerated().compactMap { idx, item in
+                let label = item["title"].text ?? item["label"].text ?? item.text ?? ""
+                guard !label.isEmpty else { return nil }
+                let id = item["id"].text ?? "sticker-\(idx)"
+                let symbol = item["symbol"].text ?? "sparkles"
+                let sub = item["subtitle"].text ?? ""
+                return CYPlayKitStickerBookView.StickerItem(id: id, title: label, symbol: symbol, subtitle: sub)
+            }
+            CYPlayKitStickerBookView(
+                title: titleText,
+                stickers: parsed.isEmpty ? CYPlayKitStickerBookView.defaultStickers : parsed
+            ) { _ in
+                dirty = true
+            }
+        }
+    }
+
+    /// Interactive OLED-dark 3x3 Bingo grid wired to `PlayKitBingoBoard` cells and line reward.
+    @ViewBuilder var interactiveBingoForm: some View {
+        let board = PlayKitBingoBoard(raw)
+        let customCells = (0..<9).map { board.title(at: $0).trimmingCharacters(in: .whitespacesAndNewlines) }
+        let hasCustom = customCells.contains { !$0.isEmpty }
+        let titleText = projection.title.isEmpty ? "城市九宫格" : projection.title
+        let reward = (raw["lineReward"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let lineReward = reward.isEmpty ? "连成一线即可打卡解锁" : reward
+        if hasCustom {
+            CYPlayKitBingoView(
+                title: titleText,
+                cells: customCells.enumerated().map { $1.isEmpty ? "格 \($0 + 1)" : $1 },
+                lineReward: lineReward
+            ) { _ in
+                dirty = true
+            }
+        } else {
+            CYPlayKitBingoView(
+                title: titleText,
+                lineReward: lineReward
+            ) { _ in
+                dirty = true
+            }
+        }
+    }
+
+    /// High-contrast OLED-dark silent ordering display card for café/bar gameplay.
+    @ViewBuilder var interactiveSilentOrderForm: some View {
+        let eyebrow = raw["eyebrow"].text ?? "沉默点单 · 店员见证制"
+        let orderTitle = raw["orderTitle"].text ?? (projection.title.isEmpty ? "请给我一杯冰美式 · 少冰" : projection.title)
+        let detail = raw["rule"].text ?? raw["orderDetail"].text ?? "全程不出声，把这张高对比卡片举给店员看并配合手势点单"
+        let presets = (raw["presetOrders"].array ?? raw["presets"].array ?? []).compactMap(\.text).filter { !$0.isEmpty }
+        if presets.isEmpty {
+            CYPlayKitSilentOrderView(
+                eyebrow: eyebrow,
+                orderTitle: orderTitle,
+                orderDetail: detail
+            ) { _ in
+                dirty = true
+            }
+        } else {
+            CYPlayKitSilentOrderView(
+                eyebrow: eyebrow,
+                orderTitle: orderTitle,
+                orderDetail: detail,
+                presetOrders: presets
+            ) { _ in
+                dirty = true
+            }
+        }
+    }
+
+    /// OLED-dark sensory blind-taste note picker wired to `SUBMIT_BLIND_TASTE`.
+    @ViewBuilder var interactiveBlindTasteForm: some View {
+        let eyebrow = raw["eyebrow"].text ?? "闭眼味觉师 · 盲品挑战"
+        let titleText = projection.title.isEmpty ? "凭第一口直觉，勾选你尝到的风味" : projection.title
+        let optionLabels = projection.options.map(\.label).filter { !$0.isEmpty }
+        let rawNotes = (raw["notes"].array ?? []).compactMap(\.text).filter { !$0.isEmpty }
+        let notes = !rawNotes.isEmpty ? rawNotes : optionLabels
+        let mystery = raw["mysteryAnswer"].text ?? raw["answer"].text ?? "埃塞俄比亚 · 水洗白花与柑橘调"
+        let options = projection.options
+        let handleComplete: (String) -> Void = { summary in
+            dirty = true
+            let firstChoice = summary.split(separator: "、").first.map(String.init) ?? summary
+            let matchedKey = options.first(where: { $0.label == firstChoice || $0.id == firstChoice })?.id ?? firstChoice
+            guard enabled else { return }
+            prepare("SUBMIT_BLIND_TASTE", ["key": .string(matchedKey)])
+        }
+        if notes.isEmpty {
+            CYPlayKitBlindTasteView(
+                eyebrow: eyebrow,
+                title: titleText,
+                mysteryAnswer: mystery,
+                onComplete: handleComplete
+            )
+        } else {
+            CYPlayKitBlindTasteView(
+                eyebrow: eyebrow,
+                title: titleText,
+                notes: notes,
+                mysteryAnswer: mystery,
+                onComplete: handleComplete
+            )
+        }
+    }
+
+    /// OLED-dark ambient audio / vinyl mood card for music corner stations.
+    @ViewBuilder var interactiveMusicCornerForm: some View {
+        let eyebrow = raw["eyebrow"].text ?? "治愈音乐角"
+        let track = raw["trackName"].text ?? raw["trackTitle"].text ?? (projection.title.isEmpty ? "雨夜街角电台" : projection.title)
+        let artist = raw["artist"].text ?? raw["artistLine"].text ?? "店主私藏歌单"
+        let lyric = raw["lyricPrompt"].text ?? raw["prompt"].text ?? "戴上耳机，在窗边听完这一段旋律"
+        let duration = raw["durationSeconds"].integer ?? 168
+        CYPlayKitMusicCornerView(
+            eyebrow: eyebrow,
+            trackTitle: track,
+            artistLine: artist,
+            lyricPrompt: lyric,
+            durationSeconds: max(15, duration)
+        ) { _ in
+            dirty = true
+        }
+    }
+
+    /// OLED-dark Liquid Glass fortune shaker mini-game wired to `SUBMIT_BALL_SHAKE`.
+    @ViewBuilder var interactiveBallShakeForm: some View {
+        let titleText = projection.title.isEmpty ? "摇一摇 · 灵感签球" : projection.title
+        let subtitle = raw["subtitle"].text ?? raw["prompt"].text ?? "轻点或摇动签球，揭晓这一站的线索"
+        let fortunes = (raw["fortunes"].array ?? []).compactMap(\.text).filter { !$0.isEmpty }
+        let goal = max(1, raw["goal"].integer ?? raw["targetShakes"].integer ?? 3)
+        let handleComplete: (String) -> Void = { _ in
+            dirty = true
+            guard enabled else { return }
+            prepare("SUBMIT_BALL_SHAKE", ["hits": .int(goal)])
+        }
+        if fortunes.isEmpty {
+            CYPlayKitBallShakeView(
+                title: titleText,
+                subtitle: subtitle,
+                targetShakes: goal,
+                onComplete: handleComplete
+            )
+        } else {
+            CYPlayKitBallShakeView(
+                title: titleText,
+                subtitle: subtitle,
+                fortunes: fortunes,
+                targetShakes: goal,
+                onComplete: handleComplete
+            )
+        }
+    }
+
+    /// OLED-dark zen press-and-hold quiet progress ring mini-game wired to `SUBMIT_QUIET_HOLD`.
+    @ViewBuilder var interactiveQuietHoldForm: some View {
+        let titleText = projection.title.isEmpty ? "别出声 · 静默蓄力" : projection.title
+        let subtitle = raw["subtitle"].text ?? raw["prompt"].text ?? "按住中央圆环并保持安静，直到倒计时归零"
+        let rawSeconds = raw["seconds"].double ?? 0
+        let duration = rawSeconds > 0 ? rawSeconds : 8
+        CYPlayKitQuietHoldView(
+            title: titleText,
+            subtitle: subtitle,
+            durationSeconds: duration
+        ) { _ in
+            dirty = true
+            guard enabled else { return }
+            prepare("SUBMIT_QUIET_HOLD", ["heldSeconds": .number(max(3, duration))])
+        }
+    }
+
+    /// OLED-dark 3-state reflex test mini-game wired to `SUBMIT_REACTION`.
+    @ViewBuilder var interactiveReactionForm: some View {
+        let titleText = projection.title.isEmpty ? "变绿就点" : projection.title
+        let rounds = max(1, raw["rounds"].integer ?? raw["totalRounds"].integer ?? 3)
+        CYPlayKitReactionView(
+            title: titleText,
+            totalRounds: rounds
+        ) { result in
+            dirty = true
+            guard enabled else { return }
+            let digits = result.filter(\.isNumber)
+            let bestMs = max(1, Int(digits) ?? 250)
+            prepare("SUBMIT_REACTION", ["times": .array([.int(bestMs)])])
+        }
+    }
+
     /// Tactile 3D coin flip form wired to `FLIP_COIN` action and server-authoritative side.
     @ViewBuilder var tactileCoinFlipForm: some View {
         let side = (raw["side"].text ?? "").uppercased()
