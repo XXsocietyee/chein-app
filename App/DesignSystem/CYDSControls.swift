@@ -136,18 +136,19 @@ struct CYFloatingGlassTabBar<ID: Hashable>: View {
         self.isMinimized = isMinimized
     }
 
-    private var barHeight: CGFloat { isMinimized ? 46 : 60 }
-    private var itemHeight: CGFloat { isMinimized ? 38 : 52 }
-    private var combinedScale: CGFloat {
-        let minimizeScale: CGFloat = isMinimized ? 0.86 : 1.0
-        let pressScale: CGFloat = (isPressed && !reduceMotion) ? 0.96 : 1.0
-        return minimizeScale * pressScale
+    private var barHeight: CGFloat { isMinimized ? 44 : 60 }
+    private var itemHeight: CGFloat { isMinimized ? 36 : 52 }
+    private var outerHorizontalPadding: CGFloat {
+        isMinimized ? (CYDS.Space.x8 + CYDS.Space.x4) : CYDS.Space.pageX
     }
+    private var outerBottomPadding: CGFloat { isMinimized ? CYDS.Space.x1 : CYDS.Space.x2 }
+    private var rowSpacing: CGFloat { isMinimized ? 2 : CYDS.Space.x1 }
+    private var pressScale: CGFloat { (isPressed && !reduceMotion) ? 0.96 : 1.0 }
 
     var body: some View {
         glassContainer {
             barRow
-                .padding(4)
+                .padding(CYDS.Space.x1)
                 .frame(height: barHeight)
                 .modifier(CYFloatingGlassBarSurface(reduceTransparency: reduceTransparency))
         }
@@ -158,12 +159,12 @@ struct CYFloatingGlassTabBar<ID: Hashable>: View {
                     .onChange(of: proxy.size.width) { _, width in barWidth = width }
             }
         }
-        .scaleEffect(combinedScale)
+        .scaleEffect(pressScale)
         .simultaneousGesture(scrubGesture)
-        .padding(.horizontal, CYDS.Space.pageX)
-        .padding(.bottom, CYDS.Space.x2)
+        .padding(.horizontal, outerHorizontalPadding)
+        .padding(.bottom, outerBottomPadding)
         .animation(reduceMotion ? nil : CYMotion.snappy, value: selection)
-        .animation(reduceMotion ? nil : CYMotion.snappy, value: isMinimized)
+        .animation(reduceMotion ? nil : CYFluidSpring.bubble, value: isMinimized)
         .animation(reduceMotion ? nil : CYMotion.press, value: isPressed)
         .sensoryFeedback(.selection, trigger: selection)
     }
@@ -184,7 +185,7 @@ struct CYFloatingGlassTabBar<ID: Hashable>: View {
     }
 
     private var barRow: some View {
-        HStack(spacing: CYDS.Space.x1) {
+        HStack(spacing: rowSpacing) {
             ForEach(items) { item in
                 tabCell(item)
             }
@@ -207,10 +208,11 @@ struct CYFloatingGlassTabBar<ID: Hashable>: View {
                     labelText(item)
                         .cyText(.caption, weight: isSelected ? .semibold : .medium)
                         .lineLimit(1)
-                        .transition(.opacity.combined(with: .scale(scale: 0.85)))
+                        .transition(.opacity.combined(with: .scale(scale: 0.88, anchor: .top)))
                 }
             }
-            .foregroundStyle(isSelected ? Color.white : Color.white.opacity(0.66))
+            .foregroundStyle(isSelected ? CYDS.Tone.text : CYDS.Tone.text2)
+            .padding(.horizontal, isMinimized ? CYDS.Space.x1 : CYDS.Space.x2)
             .frame(maxWidth: .infinity)
             .frame(height: itemHeight)
             .background {
@@ -229,18 +231,18 @@ struct CYFloatingGlassTabBar<ID: Hashable>: View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *), !reduceTransparency {
             Capsule()
-                .fill(Color.white.opacity(0.18))
+                .fill(CYDS.Tone.text.opacity(0.18))
                 .glassEffect(.regular.interactive(), in: Capsule())
                 .glassEffectID("glassTabThumb", in: glassThumb)
                 .matchedGeometryEffect(id: "glassTabThumb", in: glassThumb)
         } else {
             Capsule()
-                .fill(Color.white.opacity(0.18))
+                .fill(CYDS.Tone.text.opacity(0.18))
                 .matchedGeometryEffect(id: "glassTabThumb", in: glassThumb)
         }
         #else
         Capsule()
-            .fill(Color.white.opacity(0.18))
+            .fill(CYDS.Tone.text.opacity(0.18))
             .matchedGeometryEffect(id: "glassTabThumb", in: glassThumb)
         #endif
     }
@@ -799,11 +801,13 @@ struct CYInviteCandidate: Identifiable, Hashable {
     }
 }
 
-/// Tactile avatar-bubble participant / invite picker (`@trymarked`):
-/// - Animated horizontal Selected Avatar Tray at top (`.scale.combined(with: .opacity)` spring, tap to remove)
-/// - Dark `CYRevolutField` search bar filtering candidates
-/// - Selectable dark candidate rows (`CYDS.Tone.card`) with animated checkmark circle
-/// - Floating bottom 52 pt solid white pill CTA (`发送邀请 (N)` / `确认选择`)
+/// Tactile avatar-bubble participant / invite picker (`@trymarked` / `@desdivj`):
+/// - Header row with title + live `.contentTransition(.numericText())` participant count (`3 人` → `4 人`)
+/// - Overlapping horizontal circular avatar capsule (`.cyGlass(in: Capsule())`, `-10 pt` overlap, `CYDS.Tone.bg` rings)
+///   ending with a morphing circular `+` / `×` toggle (`rotationEffect` 0° → 45°)
+/// - Frosted dark glass blur dropdown card (`CYFluidSpring.popover`) where tapping a candidate spring-slides
+///   their circular avatar into/out of the overlapping capsule (`matchedGeometryEffect`) with light impact haptics
+/// - Floating bottom 52 pt primary pill CTA (`发送邀请 (N)` / `确认选择`)
 struct CYParticipantInvitePicker: View {
     let candidates: [CYInviteCandidate]
     @Binding var selectedIDs: Set<String>
@@ -814,6 +818,9 @@ struct CYParticipantInvitePicker: View {
     let onConfirm: ([CYInviteCandidate]) -> Void
 
     @State private var query = ""
+    @State private var isDropdownOpen = false
+    @State private var impactTick = 0
+    @Namespace private var avatarNamespace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var selectedCandidates: [CYInviteCandidate] {
@@ -833,103 +840,172 @@ struct CYParticipantInvitePicker: View {
         selectedIDs.isEmpty ? emptyConfirmTitle : "\(confirmTitle) (\(selectedIDs.count))"
     }
 
+    private var countLabel: String {
+        "\(selectedIDs.count) 人"
+    }
+
+    private var springAnimation: Animation? {
+        reduceMotion ? nil : CYFluidSpring.popover
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            if !selectedCandidates.isEmpty {
-                selectedAvatarTray
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            headerRow
+            avatarCapsuleRow
+            if isDropdownOpen {
+                dropdownCard
+                    .transition(
+                        .opacity
+                            .combined(with: .scale(scale: 0.94, anchor: .top))
+                            .combined(with: .move(edge: .top))
+                    )
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.top, CYDS.Space.x4)
+        .padding(.bottom, CYDS.Size.button + CYDS.Space.x6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Button {
+                onConfirm(selectedCandidates)
+            } label: {
+                Text(verbatim: ctaTitle)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.cy(.primary, fullWidth: true))
+            .disabled(selectedIDs.isEmpty)
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.bottom, CYDS.Space.x3)
+        }
+        .animation(springAnimation, value: isDropdownOpen)
+        .animation(springAnimation, value: selectedIDs)
+        .sensoryFeedback(.impact(weight: .light), trigger: impactTick)
+    }
+
+    private var headerRow: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(verbatim: searchLabel)
+                .cyText(.cardTitle, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text)
+            Spacer(minLength: CYDS.Space.x2)
+            Text(verbatim: countLabel)
+                .cyText(.meta, weight: .semibold)
+                .foregroundStyle(selectedIDs.isEmpty ? CYDS.Tone.text2 : CYDS.Tone.text)
+                .monospacedDigit()
+                .contentTransition(.numericText())
+        }
+    }
+
+    private var avatarCapsuleRow: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            if selectedCandidates.isEmpty {
+                Text(verbatim: searchPlaceholder)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .lineLimit(1)
+                    .padding(.leading, CYDS.Space.x3)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    overlappingAvatarStack
+                        .padding(.leading, CYDS.Space.x1)
+                        .padding(.trailing, CYDS.Space.x2)
+                        .padding(.vertical, 2)
+                }
+                .scrollClipDisabled()
             }
 
-            CYRevolutField(
-                label: searchLabel,
-                text: $query,
-                placeholder: searchPlaceholder
-            )
-            .padding(.horizontal, CYDS.Space.pageX)
-            .padding(.top, CYDS.Space.x3)
-            .padding(.bottom, CYDS.Space.x3)
+            Spacer(minLength: 0)
+
+            morphToggleButton
+        }
+        .padding(.vertical, CYDS.Space.x1 + 2)
+        .padding(.horizontal, CYDS.Space.x1 + 2)
+        .frame(minHeight: CYDS.Size.button)
+        .cyGlass(in: Capsule())
+    }
+
+    private var overlappingAvatarStack: some View {
+        HStack(spacing: -10) {
+            ForEach(Array(selectedCandidates.enumerated()), id: \.element.id) { index, candidate in
+                Button {
+                    toggleCandidate(candidate.id)
+                } label: {
+                    avatarCircle(candidate, size: 38)
+                        .overlay(
+                            Circle()
+                                .strokeBorder(CYDS.Tone.bg, lineWidth: 2)
+                        )
+                        .matchedGeometryEffect(id: candidate.id, in: avatarNamespace)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .zIndex(Double(index))
+                .transition(.scale(scale: 0.45).combined(with: .opacity))
+                .accessibilityLabel(Text(verbatim: candidate.name))
+            }
+        }
+    }
+
+    private var morphToggleButton: some View {
+        Button {
+            impactTick += 1
+            withAnimation(springAnimation) {
+                isDropdownOpen.toggle()
+            }
+        } label: {
+            Image(systemName: "plus")
+                .cyText(.cardTitle, weight: .semibold)
+                .foregroundStyle(isDropdownOpen ? CYDS.Tone.onAccent : CYDS.Tone.text)
+                .rotationEffect(.degrees(isDropdownOpen ? 45 : 0))
+                .frame(width: 38, height: 38)
+                .background(
+                    isDropdownOpen ? CYDS.Tone.accent : CYDS.Tone.raised,
+                    in: Circle()
+                )
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: searchLabel))
+    }
+
+    private var dropdownCard: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous)
+        return VStack(spacing: CYDS.Space.x2) {
+            if candidates.count > 4 {
+                CYRevolutField(
+                    label: searchLabel,
+                    text: $query,
+                    placeholder: searchPlaceholder
+                )
+                .padding(.horizontal, CYDS.Space.x3)
+                .padding(.top, CYDS.Space.x3)
+            }
 
             ScrollView {
-                LazyVStack(spacing: CYDS.Space.x2) {
+                LazyVStack(spacing: CYDS.Space.x1) {
                     ForEach(filteredCandidates) { candidate in
                         candidateRow(candidate)
                     }
                 }
-                .padding(.horizontal, CYDS.Space.pageX)
-                .padding(.bottom, CYDS.Size.button + CYDS.Space.x8)
+                .padding(.horizontal, CYDS.Space.x2)
+                .padding(.vertical, CYDS.Space.x2)
             }
+            .frame(maxHeight: 320)
         }
-        .background(CYDS.Tone.bg.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-                Divider()
-                    .overlay(CYDS.Tone.hairline)
-                Button {
-                    onConfirm(selectedCandidates)
-                } label: {
-                    Text(verbatim: ctaTitle)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.cy(.primary, fullWidth: true))
-                .disabled(selectedIDs.isEmpty)
-                .padding(.horizontal, CYDS.Space.pageX)
-                .padding(.top, CYDS.Space.x2)
-                .padding(.bottom, CYDS.Space.x3)
-            }
-            .background(CYDS.Tone.bg)
-        }
-        .animation(reduceMotion ? nil : CYMotion.snappy, value: selectedIDs)
-        .sensoryFeedback(.selection, trigger: selectedIDs.count)
-    }
-
-    private var selectedAvatarTray: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: CYDS.Space.x3) {
-                ForEach(selectedCandidates) { candidate in
-                    selectedBubble(candidate)
-                        .transition(.scale.combined(with: .opacity))
-                }
-            }
-            .padding(.horizontal, CYDS.Space.pageX)
-            .padding(.vertical, CYDS.Space.x3)
-        }
-    }
-
-    private func selectedBubble(_ candidate: CYInviteCandidate) -> some View {
-        Button {
-            toggle(candidate.id)
-        } label: {
-            VStack(spacing: CYDS.Space.x1) {
-                ZStack(alignment: .topTrailing) {
-                    avatarCircle(candidate, size: 48)
-                    Image(systemName: "xmark")
-                        .cyText(.micro, weight: .bold)
-                        .foregroundStyle(CYDS.Tone.onAccent)
-                        .frame(width: 18, height: 18)
-                        .background(CYDS.Tone.accent, in: Circle())
-                        .overlay(Circle().strokeBorder(CYDS.Tone.bg, lineWidth: 1.5))
-                        .offset(x: 3, y: -3)
-                        .accessibilityHidden(true)
-                }
-                Text(verbatim: candidate.name)
-                    .cyText(.caption, weight: .medium)
-                    .foregroundStyle(CYDS.Tone.text2)
-                    .lineLimit(1)
-                    .frame(maxWidth: 56)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: "\(candidate.name)"))
+        .background(CYDS.Tone.card.opacity(0.65), in: shape)
+        .cyGlass(in: shape)
+        .overlay(shape.strokeBorder(CYDS.Tone.hairline.opacity(0.5), lineWidth: 0.5))
     }
 
     private func candidateRow(_ candidate: CYInviteCandidate) -> some View {
         let isSelected = selectedIDs.contains(candidate.id)
         return Button {
-            toggle(candidate.id)
+            toggleCandidate(candidate.id)
         } label: {
             HStack(spacing: CYDS.Space.x3) {
-                avatarCircle(candidate, size: 44)
+                candidateRowAvatar(candidate, isSelected: isSelected)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: candidate.name)
                         .cyText(.cardTitle)
@@ -945,16 +1021,27 @@ struct CYParticipantInvitePicker: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 checkmarkCircle(isSelected: isSelected)
             }
-            .padding(.horizontal, CYDS.Space.x4)
-            .padding(.vertical, CYDS.Space.x3)
+            .padding(.horizontal, CYDS.Space.x3)
+            .padding(.vertical, CYDS.Space.x2 + 2)
             .background(
-                isSelected ? CYDS.Tone.raised : CYDS.Tone.card,
+                isSelected ? CYDS.Tone.raised.opacity(0.85) : Color.clear,
                 in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
             )
             .contentShape(Rectangle())
         }
         .buttonStyle(CYListRowButtonStyle())
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private func candidateRowAvatar(_ candidate: CYInviteCandidate, isSelected: Bool) -> some View {
+        if isSelected {
+            avatarCircle(candidate, size: 38)
+                .opacity(0.55)
+        } else {
+            avatarCircle(candidate, size: 38)
+                .matchedGeometryEffect(id: candidate.id, in: avatarNamespace)
+        }
     }
 
     private func checkmarkCircle(isSelected: Bool) -> some View {
@@ -1012,8 +1099,9 @@ struct CYParticipantInvitePicker: View {
         }
     }
 
-    private func toggle(_ id: String) {
-        withAnimation(reduceMotion ? nil : CYMotion.snappy) {
+    private func toggleCandidate(_ id: String) {
+        impactTick += 1
+        withAnimation(springAnimation) {
             if selectedIDs.contains(id) {
                 selectedIDs.remove(id)
             } else {
@@ -1530,13 +1618,17 @@ enum CYFluidSpring {
     }
 
     /// 00:06–00:08 Popover · Unfold — "It lands past its size, then settles. Like jelly set on a plate."
+    static let popover: Animation = .interpolatingSpring(stiffness: 260, damping: 17)
+
     static func popoverUnfold(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .interpolatingSpring(stiffness: 260, damping: 17)
+        reduceMotion ? nil : popover
     }
 
     /// 00:09–00:11 Accordion · Expand — "It grows, and the others make room. Like a bubble among bubbles."
+    static let bubble: Animation = .spring(response: 0.45, dampingFraction: 0.82)
+
     static func bubbleExpand(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.82)
+        reduceMotion ? nil : bubble
     }
 
     /// 00:12–00:14 Accordion · Part as tiles — "A little past, then home. Like a weight on a spring."
