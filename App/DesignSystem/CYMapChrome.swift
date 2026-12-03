@@ -503,6 +503,7 @@ struct CYMapScaffold<Map: View, Controls: View, Floating: View, Panel: View>: Vi
                     UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
                         .fill(cyMapPanelFill(followsAppearance: panelFollowsAppearance))
                         .shadow(color: .black.opacity(panelFollowsAppearance ? 0.15 : 0.4), radius: 18, y: -4)
+                        .padding(.bottom, -geo.safeAreaInsets.bottom)
                         .ignoresSafeArea(edges: .bottom)
                 }
             }

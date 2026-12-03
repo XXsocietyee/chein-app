@@ -34,8 +34,11 @@ import SwiftUI
         }
         .frame(height: currentHeight, alignment: .top)
         .frame(maxWidth: .infinity)
-        .background(.background)
-        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 10, topTrailingRadius: 10, style: .continuous))
+        .background {
+            UnevenRoundedRectangle(topLeadingRadius: 20, topTrailingRadius: 20, style: .continuous)
+                .fill(.background)
+                .ignoresSafeArea(edges: .bottom)
+        }
         .animation(isDragging ? nil : settle, value: detent)
     }
 

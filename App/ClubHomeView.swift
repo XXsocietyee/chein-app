@@ -912,7 +912,9 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
 
     private func copyPromo(_ text: String) {
         #if canImport(UIKit)
-        UIPasteboard.general.string = text
+        UIPasteboard.general.setItems(
+            [["public.utf8-plain-text": text]],
+            options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
         #endif
         CYHaptics.selection.play()
         CYMotion.animate(.snappy, reduceMotion: reduceMotion) {

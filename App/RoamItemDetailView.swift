@@ -852,7 +852,9 @@ private struct RoamItemDetailStack<Content: View>: View {
         VStack(spacing: CYDS.Space.x3) {
             Button {
                 #if canImport(UIKit)
-                UIPasteboard.general.string = rawVerificationCode
+                UIPasteboard.general.setItems(
+                    [["public.utf8-plain-text": rawVerificationCode]],
+                    options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
                 #endif
                 CYHaptics.success.play()
                 withAnimation(reduceMotion ? nil : CYMotion.snappy) {

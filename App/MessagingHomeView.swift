@@ -36,7 +36,8 @@ struct MessagingHomeView: View {
         }
         .onChange(of: identity) { _, _ in box = .inbox; inboxUnread = 0 }
         .onPreferenceChange(MessagingInboxUnreadKey.self) { inboxUnread = $0 }
-        .cyPageTitle("messaging.title") // PC-D-8-2
+        .navigationTitle(isSignedOut ? Text("messaging.title") : Text(verbatim: ""))
+        .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
         .themeDomain(merchantChrome ? .merchant : .player)
         .cyHideTabBar()

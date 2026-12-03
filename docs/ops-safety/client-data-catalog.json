@@ -969,6 +969,33 @@
       "purpose": "Remembers whether the template editor's 高级设置 group is expanded (MP cy_temp_editor_advanced_open); one Bool, no user content",
       "retention": "until app deletion or the author toggles it",
       "deletion": "deleted with the app; toggling the group overwrites it"
+    },
+    {
+      "file": "App/AccountView.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Device-local saved participant/address profiles (CYParticipantAddressListView) until remote participant API sync is enabled; editable and deletable by the user",
+      "retention": "Until user deletes entries or uninstalls the app",
+      "deletion": "User can delete individual entries in UI; removed when app data is deleted"
+    },
+    {
+      "file": "App/PlayInPlayTools.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Device-local in-play tool preferences (BGM/narration/reduced-motion toggles) matching MP play tool settings; no personal data",
+      "retention": "Until toggled or app deletion",
+      "deletion": "Overwritten by toggle; removed with app data"
+    },
+    {
+      "file": "Core/PlayKitDraftStore.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Device-local PlayKit mini-game session drafts and local tool state; no credentials or tokens",
+      "retention": "Until cleared by user or app deletion",
+      "deletion": "Cleared on reset or app deletion"
     }
   ]
 }
