@@ -72,11 +72,16 @@ extension PlayKitScreen {
                     onDirty: { dirty = true })
             } else {
                 Section {
-                    ForEach(Array(projection.options.enumerated()), id: \.element.id) { index, option in
-                        let marker = PlayKitImageOption.letter(at: index)
-                        nativeChoiceRow(id: option.id, label: PlayKitImageOption.stripDuplicateKey(option.label, key: marker),
-                                        marker: marker, multi: multi, tags: nativeQATags(option.id))
+                    VStack(spacing: 10) {
+                        ForEach(Array(projection.options.enumerated()), id: \.element.id) { index, option in
+                            let marker = PlayKitImageOption.letter(at: index)
+                            nativeChoiceRow(id: option.id, label: PlayKitImageOption.stripDuplicateKey(option.label, key: marker),
+                                            marker: marker, multi: multi, tags: nativeQATags(option.id))
+                        }
                     }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    .listRowSeparator(.hidden)
                 }
             }
             }
@@ -186,31 +191,28 @@ extension PlayKitScreen {
         nativePrepare("SUBMIT_QA", ["input": .string(text)])
     }
 
-    /// A Settings-style selectable row: label on the left, checkmark on the right.
+    /// Tactile standalone option card for QA & Predict (`11-game-qa` & `11b-game-qa-result`).
     func nativeChoiceRow(id: String, label: String, marker: String? = nil, multi: Bool = false,
                          tags: [LocalizedStringKey] = []) -> some View {
         let on = selected.contains(id)
         let wrong = nativeQAWrong(id)
-        return Button { nativeToggle(id, multi: multi) } label: {
-            HStack(spacing: 12) {
-                if let marker { Text(verbatim: marker).foregroundStyle(.secondary).monospaced() }
-                Text(verbatim: label).foregroundStyle(wrong && !on ? CYColor.dangerText : Color.primary).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                if wrong && !on {
-                    // MP `is-wrong`: the option just judged wrong stays marked red while the question is open.
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(CYColor.dangerText)
-                        .accessibilityLabel(Text("playkit.qa.tag.chosen"))
-                }
-                ForEach(Array(tags.enumerated()), id: \.offset) { _, tag in
-                    Text(tag).font(.footnote).foregroundStyle(.secondary)
-                }
-                if on { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint).accessibilityHidden(true) }
-            }
-            .contentShape(Rectangle())
+        let isAnswer = projection.complete && !id.isEmpty && raw["judge"].bool != false
+            && ((raw["answerIds"].array ?? []).compactMap(\.text) + [raw["answerId"].text ?? ""]).contains(id)
+        let isChosen = projection.complete && !id.isEmpty
+            && ((raw["lastOptionIds"].array ?? []).compactMap(\.text) + [raw["lastOptionId"].text ?? ""]).contains(id)
+        return NativeQAChoiceCard(
+            id: id,
+            label: label,
+            marker: marker,
+            selected: on,
+            wrong: wrong && !on,
+            isAnswer: isAnswer,
+            isChosen: isChosen,
+            enabled: enabled
+        ) {
+            CYHaptics.selection.play()
+            nativeToggle(id, multi: multi)
         }
-        .disabled(!enabled)
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityIdentifier("playkit.choice." + id)
     }
 
     /// UG-02 picture option as a system button; the selected one is prominent.
@@ -977,5 +979,126 @@ extension PlayKitScreen {
         Self.order.removeAll { $0 == strikeKey }
         if struck.isEmpty { Self.memory[strikeKey] = nil } else { Self.memory[strikeKey] = struck; Self.order.append(strikeKey) }
         while Self.order.count > 40 { Self.memory[Self.order.removeFirst()] = nil }
+    }
+}
+
+/// Tactile standalone option card for QA & Predict (`11-game-qa` & `11b-game-qa-result`).
+@MainActor private struct NativeQAChoiceCard: View {
+    let id: String
+    let label: String
+    let marker: String?
+    let selected: Bool
+    let wrong: Bool
+    let isAnswer: Bool
+    let isChosen: Bool
+    let enabled: Bool
+    let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
+
+    private var borderColor: Color {
+        if isAnswer { return CYDS.Tone.success.opacity(0.55) }
+        if selected { return CYDS.Tone.accent }
+        if wrong { return CYDS.Tone.danger.opacity(0.55) }
+        return CYDS.Tone.hairline
+    }
+
+    private var borderWidth: CGFloat {
+        (isAnswer || selected || wrong) ? 1.5 : CYDS.Size.hairline
+    }
+
+    private var cardFill: Color {
+        if isAnswer { return CYDS.Tone.success.opacity(0.10) }
+        if wrong { return CYDS.Tone.danger.opacity(0.08) }
+        return CYDS.Tone.card
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: CYDS.Space.x3) {
+                if let marker {
+                    leadingBadge(marker: marker)
+                }
+                Text(verbatim: label)
+                    .cyText(.bodyMedium)
+                    .foregroundStyle(wrong ? CYDS.Tone.danger : CYDS.Tone.text)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                trailingAccessory
+            }
+            .padding(.horizontal, CYDS.Space.x4)
+            .padding(.vertical, CYDS.Space.x3 + 2)
+            .frame(minHeight: 58)
+            .background {
+                RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                    .fill(CYDS.Tone.card)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                            .fill(cardFill)
+                    }
+                    .overlay {
+                        RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                            .strokeBorder(borderColor, lineWidth: borderWidth)
+                    }
+            }
+            .scaleEffect(selected && !reduceMotion ? 1.012 : 1.0)
+            .animation(CYMotion.token(.snappy, reduceMotion: reduceMotion), value: selected)
+            .contentShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("playkit.choice." + id)
+    }
+
+    @ViewBuilder private func leadingBadge(marker: String) -> some View {
+        ZStack {
+            if isAnswer {
+                Circle().fill(CYDS.Tone.success)
+                Image(systemName: "checkmark")
+                    .cyText(.label, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.onAccent)
+            } else if selected {
+                Circle().fill(CYDS.Tone.accent)
+                Text(verbatim: marker)
+                    .cyText(.label, weight: .bold)
+                    .monospaced()
+                    .foregroundStyle(CYDS.Tone.onAccent)
+            } else if wrong {
+                Circle().fill(CYDS.Tone.danger.opacity(0.18))
+                Image(systemName: "xmark")
+                    .cyText(.label, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.danger)
+            } else {
+                Circle().fill(CYDS.Tone.raised)
+                Text(verbatim: marker)
+                    .cyText(.label, weight: .semibold)
+                    .monospaced()
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+        }
+        .frame(width: 32, height: 32)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var trailingAccessory: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            if isAnswer {
+                CYSemanticStatusBadge(.approved, title: appLocalized("playkit.qa.tag.answer", locale: locale))
+            }
+            if isChosen && !isAnswer {
+                CYSemanticStatusBadge(.neutral, title: appLocalized("playkit.qa.tag.chosen", locale: locale))
+            }
+            if wrong {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(CYDS.Tone.danger)
+                    .accessibilityLabel(Text("playkit.qa.tag.chosen"))
+            } else if selected && !isAnswer {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(CYDS.Tone.accent)
+                    .accessibilityHidden(true)
+            }
+        }
     }
 }

@@ -163,18 +163,21 @@ extension EnvironmentValues {
             Section {
                 PlayKitIssueReportMenu(nodeID: analyticsNodeID, kit: analyticsKit, subtle: true)
                     .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.top, CYDS.Space.x1)
+                    .padding(.bottom, CYDS.Space.x6)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                     .listRowSeparator(.hidden)
             }
         }
         .listStyle(.insetGrouped)
+        .safeAreaPadding(.bottom, CYDS.Space.x6)
         .modifier(NativeGameReorderMode(active: reorderable))
         .scrollDismissesKeyboard(.interactively)
         // G8-kits: the stage paints the kit's skin (or the route look) behind the native rows; system colours follow
         // the skin's light / dark (MP skins never flip with the phone theme: play-skins.wxss「不参与主题翻转」).
         .scrollContentBackground(.hidden)
-        .background(palette.bg.swiftUIColor.ignoresSafeArea())
+        .background { stageBackdrop }
         .overlay { wrongFlashRim }
         .modifier(NativeGameSkinScope(palette: palette))
         .toolbarBackground(palette.bg.swiftUIColor, for: .navigationBar)
@@ -228,6 +231,37 @@ extension EnvironmentValues {
 
     /// The kit's skin, or the route look when the stop is inside a themed route.
     private var palette: NativeGameSkin { NativeGameSkin.resolve(skin, look: look) }
+
+    /// Ambient atmospheric game stage: OLED dark ground with a soft top-center warm-gold / indigo radial wash.
+    private var stageBackdrop: some View {
+        ZStack {
+            palette.bg.swiftUIColor
+            if palette.colorScheme == .dark {
+                RadialGradient(
+                    colors: [
+                        CYDS.Tone.warning.opacity(0.14),
+                        CYDS.Tone.info.opacity(0.08),
+                        Color.clear
+                    ],
+                    center: UnitPoint(x: 0.5, y: 0.06),
+                    startRadius: 12,
+                    endRadius: 340
+                )
+                RadialGradient(
+                    colors: [
+                        CYDS.Tone.info.opacity(0.08),
+                        Color.clear
+                    ],
+                    center: UnitPoint(x: 0.85, y: 0.68),
+                    startRadius: 16,
+                    endRadius: 280
+                )
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
 
     /// MP `.st__flash`: inset light-red rim, on at once and faded out over 420 ms.
     private var wrongFlashRim: some View {

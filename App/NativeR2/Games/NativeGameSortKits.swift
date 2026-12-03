@@ -26,6 +26,7 @@ extension PlayKitScreen {
     /// Sort reuses `nativeIndex` (bingo / estimate own it on their own kinds) as the picked row.
     func nativeSortTap(_ index: Int) {
         guard enabled, !nativeReasoningPassed, nativeSortIDs.indices.contains(index) else { return }
+        CYHaptics.selection.play()
         guard let picked = nativeIndex, nativeSortIDs.indices.contains(picked) else { nativeIndex = index; return }
         nativeIndex = nil
         guard picked != index else { return }
@@ -137,12 +138,8 @@ extension PlayKitScreen {
             ForEach(Array(ids.enumerated()), id: \.element) { index, id in
                 let item = items.first { $0.id == id }
                 let picked = nativeIndex == index && !passed
-                HStack(spacing: 12) {
-                    // MP `so__no`: italic numeral in --sub; ink while picked (`is-pick`), success green once the order passed.
-                    Text(verbatim: String(index + 1))
-                        .font(.title3.weight(.heavy).italic())
-                        .monospacedDigit()
-                        .foregroundStyle(passed ? AnyShapeStyle(CYColor.successText) : (picked ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary)))
+                HStack(spacing: CYDS.Space.x3) {
+                    nativeSortNumberBadge(index: index, passed: passed, picked: picked)
                     if let image = item?.raw["img"].text, !image.isEmpty {
                         // MP `so__img` 72rpx (36pt).
                         PlayKitArtwork(source: image, approvedHosts: approvedArtworkHosts)
@@ -152,17 +149,28 @@ extension PlayKitScreen {
                     }
                     // MP `so__label`: two lines at most.
                     Text(verbatim: item?.label ?? id)
-                        .fontWeight(.semibold)
+                        .cyText(.bodyMedium)
+                        .foregroundStyle(CYDS.Tone.text)
                         .lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     if passed {
-                        Spacer(minLength: 0)
-                        Image(systemName: "checkmark").foregroundStyle(CYColor.successText).accessibilityHidden(true)
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(CYDS.Tone.success)
+                            .accessibilityHidden(true)
+                    } else if presentation == .inline || !enabled {
+                        Image(systemName: "line.3.horizontal")
+                            .cyText(.label)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .accessibilityHidden(true)
                     }
                 }
+                .frame(minHeight: 58)
+                .padding(.vertical, CYDS.Space.x1)
                 .contentShape(Rectangle())
                 .onTapGesture { nativeSortTap(index) }
-                // MP `is-right` (whole order passed): success soft row; `is-pick`: an ink ring round the picked row.
+                // Tactile standalone slot card (`12-game-sort`): rounded card fill + crisp hairline/selection border.
                 .listRowBackground(nativeSortRowBackground(passed: passed, picked: picked))
+                .listRowSeparator(.hidden)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(Text("playkit.sort.rowLabel \(index + 1) \(item?.label ?? id)"))
                 .accessibilityHint(passed ? Text(verbatim: "") : Text("playkit.sort.tapHint"))
@@ -185,11 +193,50 @@ extension PlayKitScreen {
         .sensoryFeedback(.selection, trigger: nativeIndex)
     }
 
-    /// Nil keeps the list's own row background.
-    func nativeSortRowBackground(passed: Bool, picked: Bool) -> AnyView? {
-        if passed { return AnyView(CYColor.successSoft) }
-        if picked { return AnyView(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous).strokeBorder(.primary, lineWidth: 2)) }
-        return nil
+    @ViewBuilder func nativeSortNumberBadge(index: Int, passed: Bool, picked: Bool) -> some View {
+        ZStack {
+            if passed {
+                Circle().fill(CYDS.Tone.success.opacity(0.20))
+                Circle().strokeBorder(CYDS.Tone.success.opacity(0.55), lineWidth: 1)
+                Text(verbatim: String(index + 1))
+                    .cyText(.label, weight: .bold)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.success)
+            } else if picked {
+                Circle().fill(CYDS.Tone.accent)
+                Text(verbatim: String(index + 1))
+                    .cyText(.label, weight: .bold)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.onAccent)
+            } else {
+                Circle().fill(CYDS.Tone.raised)
+                Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+                Text(verbatim: String(index + 1))
+                    .cyText(.label, weight: .bold)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.text)
+            }
+        }
+        .frame(width: 30, height: 30)
+        .accessibilityHidden(true)
+    }
+
+    /// Tactile standalone card surface for each sortable slot (`12-game-sort`).
+    func nativeSortRowBackground(passed: Bool, picked: Bool) -> some View {
+        let fill: Color = passed ? CYDS.Tone.success.opacity(0.12) : CYDS.Tone.card
+        let stroke: Color = passed ? CYDS.Tone.success.opacity(0.55) : (picked ? CYDS.Tone.accent : CYDS.Tone.hairline)
+        let strokeWidth: CGFloat = (passed || picked) ? 1.5 : CYDS.Size.hairline
+        return RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+            .fill(CYDS.Tone.card)
+            .overlay {
+                RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                    .fill(fill)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                    .strokeBorder(stroke, lineWidth: strokeWidth)
+            }
+            .padding(.vertical, 5)
     }
 
     func nativeMove(_ index: Int, by delta: Int) {

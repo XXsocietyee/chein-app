@@ -293,51 +293,86 @@ extension PlayKitScreen {
         // so the shell header leaves both out for them instead of drawing the title twice.
         if !nativeKitOwnsHeading {
         Section {
-            if let eyebrow = raw["eyebrow"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !eyebrow.isEmpty, eyebrow != projection.title {
-                Text(verbatim: eyebrow).font(.footnote).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("playkit.eyebrow." + kind.rawValue)
-            } else if let fallback = nativeDefaultEyebrow {
-                Text(fallback).font(.footnote).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("playkit.eyebrow." + kind.rawValue)
-            }
-            if !projection.title.isEmpty, !nativeQAHidesHeaderTitle {
-                nativeTitleText.font(.title2.bold())
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-            } else if kind == .scan {
-                // MP scan TITLE default 扫描这一站的二维码 for every kind, 显形 included (`titleText`; the server title wins).
-                Text("playkit.scan.title").font(.title2.bold())
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            if kind == .scan, !projection.complete, raw["kind"].text?.uppercased() == "OVERLAY" {
-                // MP 显形 pill before the scan: 对准这一站的码, then the match note.
-                Text("playkit.scan.aim").font(.subheadline).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("playkit.scan.aim")
-            }
-            if kind == .scan {
-                // MP `matchNote` right under the title: a code match, not an on-site check.
-                Text("playkit.scan.matchNote").font(.footnote).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("playkit.scan.matchNote")
-            }
-            ForEach(nativeHeaderTextKeys, id: \.self) { key in
-                if let value = raw[key].text, !value.isEmpty {
-                    if key == "prompt", nativePromptIsHeading {
-                        // G8: MP sort / match / classify / compare draw `prompt` as the stage heading (sheet title, 800).
-                        Text(verbatim: value).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
-                            .accessibilityAddTraits(.isHeader)
-                    } else {
-                        Text(verbatim: value).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                if let eyebrow = raw["eyebrow"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !eyebrow.isEmpty, eyebrow != projection.title {
+                    Text(verbatim: eyebrow).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("playkit.eyebrow." + kind.rawValue)
+                } else if let fallback = nativeDefaultEyebrow {
+                    Text(fallback).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("playkit.eyebrow." + kind.rawValue)
+                }
+                if !projection.title.isEmpty, !nativeQAHidesHeaderTitle {
+                    nativeTitleText.cyText(.pageTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                } else if kind == .scan {
+                    // MP scan TITLE default 扫描这一站的二维码 for every kind, 显形 included (`titleText`; the server title wins).
+                    Text("playkit.scan.title").cyText(.pageTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                if kind == .scan, !projection.complete, raw["kind"].text?.uppercased() == "OVERLAY" {
+                    // MP 显形 pill before the scan: 对准这一站的码, then the match note.
+                    Text("playkit.scan.aim").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("playkit.scan.aim")
+                }
+                if kind == .scan {
+                    // MP `matchNote` right under the title: a code match, not an on-site check.
+                    Text("playkit.scan.matchNote").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("playkit.scan.matchNote")
+                }
+                ForEach(nativeHeaderTextKeys, id: \.self) { key in
+                    if let value = raw[key].text, !value.isEmpty {
+                        if key == "prompt", nativePromptIsHeading {
+                            // G8: MP sort / match / classify / compare draw `prompt` as the stage heading (sheet title, 800).
+                            Text(verbatim: value).cyText(.pageTitle)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityAddTraits(.isHeader)
+                        } else {
+                            Text(verbatim: value).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
+                // G8: MP qa draws only the play-stage 限时条 for its deadline (`NativeGameLimitBar` below), no extra line.
+                // G8-kits: MP only builds `referenceUrl` for the qa family (playkit-view.js:624; qa / hangman wxml), which
+                // draw their own 实景参考图 link — no other kit shows a reference photo.
+                if let deadline = model.state?.deadlineAt, raw["writable"].bool != false, nativeTerminal == nil {
+                    // MP play-stage 限时条 (branch, qa, estimate, …): counts down to the server deadline; the server judges it.
+                    NativeGameLimitBar(deadlineAt: deadline)
+                }
             }
-            // G8: MP qa draws only the play-stage 限时条 for its deadline (`NativeGameLimitBar` below), no extra line.
-            // G8-kits: MP only builds `referenceUrl` for the qa family (playkit-view.js:624; qa / hangman wxml), which
-            // draw their own 实景参考图 link — no other kit shows a reference photo.
-            if let deadline = model.state?.deadlineAt, raw["writable"].bool != false, nativeTerminal == nil {
-                // MP play-stage 限时条 (branch, qa, estimate, …): counts down to the server deadline; the server judges it.
-                NativeGameLimitBar(deadlineAt: deadline)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(CYDS.Space.x5)
+            .background {
+                RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous)
+                    .fill(CYDS.Tone.card)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous)
+                            .fill(LinearGradient(
+                                colors: [Color.white.opacity(0.06), Color.clear],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ))
+                    }
+                    .overlay {
+                        RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous)
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(0.14), Color.white.opacity(0.03)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                ),
+                                lineWidth: 1
+                            )
+                    }
             }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+            .listRowSeparator(.hidden)
         }
         }
     }
@@ -601,17 +636,39 @@ extension PlayKitScreen {
         if accusationProjection == nil, !NativeGameKits.ownsOutcome.contains(kind),
            reasoningFeedback.showsResult(for: projection), let outcome = PlayGameOutcome.resolve(projection) {
             Section {
-                nativeVerdictLabel
-                PlayGameResultLine(outcome: outcome, open: !projection.complete)
-                if let feedback = projection.feedback, !feedback.isEmpty, nativeWrongReply == nil {
-                    Text(verbatim: feedback).fixedSize(horizontal: false, vertical: true)
+                NativeGameResultCard(
+                    outcome: outcome,
+                    open: !projection.complete,
+                    verdictTitle: nativeVerdictTitle,
+                    feedback: (nativeWrongReply == nil) ? projection.feedback : nil
+                ) {
+                    nativeOutcomeExtras
                 }
-                nativeOutcomeExtras
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowSeparator(.hidden)
             } header: {
                 Text("nativeGames.result.title")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
             }
             .accessibilityIdentifier("nativeGames.result")
         }
+    }
+
+    var nativeVerdictTitle: LocalizedStringKey? {
+        if kind == .qa, raw["judge"].bool != false, let passed = projection.reportedPass,
+           !PlayKitNoRightAnswer.applies(kind: kind, segment: raw) {
+            let shot = (raw["mode"].text ?? "").uppercased() == "SHOT"
+            return passed ? (shot ? "playkit.qa.head.shot" : "playkit.qa.head.ok") : "playkit.qa.head.no"
+        } else if PlayKitNoRightAnswer.applies(kind: kind, segment: raw) && projection.reportedPass != nil {
+            return "playkit.story.recorded"
+        } else if let passed = projection.reportedPass {
+            return passed ? "playkit.result.passed" : "playkit.result.notPassed"
+        } else if projection.complete {
+            return "playkit.result.recorded"
+        }
+        return nil
     }
 
     @ViewBuilder var nativeVerdictLabel: some View {
@@ -634,14 +691,20 @@ extension PlayKitScreen {
         if kind == .qa, let answer = raw["answerId"].text, !answer.isEmpty, projection.complete {
             LabeledContent {
                 Text(verbatim: projection.options.first { $0.id == answer }?.label ?? answer)
+                    .cyText(.bodyMedium)
+                    .foregroundStyle(CYDS.Tone.text)
             } label: {
                 Text("playkit.qa.revealedAnswer")
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text2)
             }
         }
         if kind == .qa, projection.complete,
            let answerText = PlayKitHandMark.strip(raw["answerText"].text)?.trimmingCharacters(in: .whitespacesAndNewlines), !answerText.isEmpty {
             // MP `qa__fb` {{answerText}} whenever the question is finished, as its own line.
             Text(verbatim: answerText)
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text2)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("playkit.qa.answerText")
         }
@@ -651,7 +714,108 @@ extension PlayKitScreen {
             }
         }
         if kind == .typeIn, let result = projection.typeInResultKey {
-            Text(LocalizedStringKey(result)).accessibilityIdentifier("playkit.type.result")
+            Text(LocalizedStringKey(result))
+                .cyText(.bodyCompact)
+                .accessibilityIdentifier("playkit.type.result")
+        }
+    }
+}
+
+/// Immersive result celebration card for in-stage verdicts (`11b-game-qa-result`).
+/// Renders passed states in crisp emerald green (`CYDS.Tone.success`) with a soft halo and snappy spring entrance.
+@MainActor private struct NativeGameResultCard<Extras: View>: View {
+    let outcome: PlayGameOutcome
+    let open: Bool
+    let verdictTitle: LocalizedStringKey?
+    let feedback: String?
+    @ViewBuilder let extras: () -> Extras
+    @State private var appeared = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var accentColor: Color {
+        switch outcome {
+        case .passed: return CYDS.Tone.success
+        case .notPassed: return CYDS.Tone.warning
+        case .recorded, .noVerdict: return CYDS.Tone.info
+        }
+    }
+
+    private var symbolName: String {
+        switch outcome {
+        case .passed: return "checkmark.circle.fill"
+        case .notPassed: return "arrow.uturn.backward.circle.fill"
+        case .recorded: return "bookmark.circle.fill"
+        case .noVerdict: return "ellipsis.circle.fill"
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            HStack(spacing: CYDS.Space.x3) {
+                ZStack {
+                    Circle()
+                        .fill(accentColor.opacity(0.16))
+                        .frame(width: 44, height: 44)
+                    Circle()
+                        .strokeBorder(accentColor.opacity(0.32), lineWidth: 1)
+                        .frame(width: 44, height: 44)
+                    Image(systemName: symbolName)
+                        .cyText(.sectionTitle)
+                        .foregroundStyle(accentColor)
+                }
+                .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    if let verdictTitle {
+                        Text(verdictTitle)
+                            .cyText(.cardTitle)
+                            .foregroundStyle(outcome == .passed ? CYDS.Tone.success : CYDS.Tone.text)
+                    }
+                    Text(LocalizedStringKey(outcome.key(open: open)))
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("playkit.result.story")
+                }
+                Spacer(minLength: 0)
+            }
+
+            if let feedback, !feedback.isEmpty {
+                Text(verbatim: feedback)
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            extras()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(CYDS.Space.x5)
+        .background {
+            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                .fill(CYDS.Tone.card)
+                .overlay {
+                    RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                        .fill(LinearGradient(
+                            colors: [accentColor.opacity(outcome == .passed ? 0.12 : 0.06), Color.clear],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ))
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                        .strokeBorder(
+                            outcome == .passed ? CYDS.Tone.success.opacity(0.45) : CYDS.Tone.hairline,
+                            lineWidth: outcome == .passed ? 1.5 : CYDS.Size.hairline
+                        )
+                }
+        }
+        .scaleEffect(appeared || reduceMotion ? 1 : 0.96)
+        .opacity(appeared || reduceMotion ? 1 : 0)
+        .onAppear {
+            guard !appeared else { return }
+            withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) { appeared = true }
+            if outcome == .passed { CYHaptics.success.play() }
         }
     }
 }
