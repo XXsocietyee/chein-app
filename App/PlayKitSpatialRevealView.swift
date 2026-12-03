@@ -112,21 +112,29 @@ import simd
     let prepared: PlayKitSpatialRevealButton.Prepared; let reduceMotion: Bool
     let close: () -> Void; let fallback: () -> Void
     @State private var phase = PlayKitSpatialPlacement.Phase.searching
+    private var pedestalSymbol: String {
+        switch phase {
+        case .searching: return "viewfinder"
+        case .surfaceFound: return "hand.tap"
+        case .placed: return "sparkles"
+        }
+    }
     var body: some View {
         NavigationStack {
             ZStack(alignment: .bottom) {
                 PlayKitARSurface(prepared: prepared, reduceMotion: reduceMotion, onPhase: { phase = $0 }, onFailure: fallback).ignoresSafeArea()
-                VStack(spacing: 10) {
-                    if phase != .placed {
-                        // MP `sc__pill-mk`: in marker mode the pill shows the picture to look for.
-                        if prepared.request.mode == .marker, let marker = prepared.marker {
-                            Image(uiImage: marker).resizable().scaledToFill()
-                                .frame(width: 56, height: 56).clipShape(.rect(cornerRadius: CYRadius.sm))
-                                .accessibilityLabel(Text("playkitSpatial.markerImage"))
-                        }
-                        Text(prepared.request.mode == .marker ? "playkitSpatial.findMarker" : phase == .surfaceFound ? "playkitSpatial.tapPlane" : "playkitSpatial.findPlane")
-                    } else if !prepared.request.reply.isEmpty { Text(verbatim: prepared.request.reply) }
-                }.padding().frame(maxWidth: .infinity).cyGlass(in: Rectangle()).allowsHitTesting(false)
+                LinearGradient(
+                    colors: [.clear, CYDS.Tone.bg.opacity(0.84)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 220)
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
+                pedestalHUD
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.bottom, CYDS.Space.x4)
+                    .allowsHitTesting(false)
             }
             // MP `sc__pill-t`: the scan title (default 扫描这一站的二维码), not a separate AR name.
             .navigationTitle(prepared.title.isEmpty ? Text("playkit.scan.title") : Text(verbatim: prepared.title))
@@ -138,11 +146,83 @@ import simd
                     }
                 }
         }
+        .cyPlainPlayer()
+        .cyMotion(.smooth, value: phase)
+        .cyHaptic(.success, trigger: phase == .placed, where: CYHapticTransition.turnedOn)
         .task {
             // MP `AR_GIVE_UP_MS`: 15 s without a placement falls back to the screen overlay.
             do { try await Task.sleep(for: .seconds(15)) } catch { return }
             if phase != .placed { fallback() }
         }
+    }
+
+    private var pedestalHUD: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        return VStack(spacing: CYDS.Space.x3) {
+            pedestalReticle
+            if phase != .placed {
+                // MP `sc__pill-mk`: in marker mode the pill shows the picture to look for.
+                if prepared.request.mode == .marker, let marker = prepared.marker {
+                    Image(uiImage: marker).resizable().scaledToFill()
+                        .frame(width: 56, height: 56)
+                        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                                .strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+                        }
+                        .accessibilityLabel(Text("playkitSpatial.markerImage"))
+                }
+                Text(prepared.request.mode == .marker ? "playkitSpatial.findMarker" : phase == .surfaceFound ? "playkitSpatial.tapPlane" : "playkitSpatial.findPlane")
+                    .cyText(.bodyCompact, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .multilineTextAlignment(.center)
+            } else if !prepared.request.reply.isEmpty {
+                Text(verbatim: prepared.request.reply)
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .padding(.horizontal, CYDS.Space.x4)
+        .padding(.vertical, CYDS.Space.x3)
+        .frame(maxWidth: .infinity)
+        .cyGlass(in: shape)
+        .overlay {
+            shape.strokeBorder(
+                phase == .placed ? CYCollectiblePalette.gold.opacity(0.45) : CYDS.Tone.hairline,
+                lineWidth: CYDS.Size.hairline
+            )
+        }
+    }
+
+    private var pedestalReticle: some View {
+        ZStack {
+            Ellipse()
+                .strokeBorder(
+                    phase == .placed ? CYCollectiblePalette.gold.opacity(0.65) : CYDS.Tone.hairline,
+                    lineWidth: 1
+                )
+                .frame(width: 56, height: 14)
+            Ellipse()
+                .fill(
+                    RadialGradient(
+                        colors: [
+                            (phase == .placed ? CYCollectiblePalette.gold : CYDS.Tone.text2).opacity(0.24),
+                            .clear
+                        ],
+                        center: .center,
+                        startRadius: 1,
+                        endRadius: 24
+                    )
+                )
+                .frame(width: 44, height: 10)
+            Image(systemName: pedestalSymbol)
+                .cyText(.caption, weight: .semibold)
+                .foregroundStyle(phase == .placed ? CYCollectiblePalette.gold : CYDS.Tone.text2)
+                .offset(y: -8)
+        }
+        .frame(height: 24)
+        .accessibilityHidden(true)
     }
 }
 
@@ -240,6 +320,7 @@ import simd
                     if hypot(delta.x, delta.z) > 0.0001 { body.eulerAngles.y = atan2(delta.x, delta.z) }
                 }
                 body.addChildNode(fitted); root.addChildNode(body)
+                root.addChildNode(makeTurntablePedestal(radius: CGFloat(max(0.06, prepared.request.modelLongestSideMeters * 0.56))))
                 view.scene.rootNode.addChildNode(root); content = root
                 view.autoenablesDefaultLighting = true
                 animate(body)
@@ -250,8 +331,37 @@ import simd
             board.materials = [material]
             let face = SCNNode(geometry: board); face.position.y = Float(height / 2)
             let billboard = SCNBillboardConstraint(); billboard.freeAxes = .Y; face.constraints = [billboard]
-            root.addChildNode(face); view.scene.rootNode.addChildNode(root); content = root
+            root.addChildNode(face)
+            root.addChildNode(makeTurntablePedestal(radius: CGFloat(max(0.06, prepared.request.cardWidthMeters * 0.58))))
+            view.scene.rootNode.addChildNode(root); content = root
             animate(face)
+        }
+        private func makeTurntablePedestal(radius: CGFloat) -> SCNNode {
+            let group = SCNNode()
+            let platter = SCNCylinder(radius: radius, height: 0.005)
+            platter.radialSegmentCount = 48
+            let platterMaterial = SCNMaterial()
+            platterMaterial.diffuse.contents = CYBadgeShowroomPalette.stageBackground
+            platterMaterial.lightingModel = .physicallyBased
+            platterMaterial.roughness.contents = NSNumber(value: 0.24)
+            platterMaterial.metalness.contents = NSNumber(value: 0.35)
+            platter.materials = [platterMaterial]
+            let platterNode = SCNNode(geometry: platter)
+            platterNode.position.y = 0.0025
+            group.addChildNode(platterNode)
+
+            let rim = SCNTorus(ringRadius: radius, pipeRadius: 0.0018)
+            rim.ringSegmentCount = 48
+            let rimMaterial = SCNMaterial()
+            rimMaterial.diffuse.contents = CYBadgeShowroomPalette.accent(style: "glow", rarity: 4)
+            rimMaterial.lightingModel = .physicallyBased
+            rimMaterial.roughness.contents = NSNumber(value: 0.18)
+            rimMaterial.metalness.contents = NSNumber(value: 0.85)
+            rim.materials = [rimMaterial]
+            let rimNode = SCNNode(geometry: rim)
+            rimNode.position.y = 0.0045
+            group.addChildNode(rimNode)
+            return group
         }
         private func animate(_ face: SCNNode) {
             guard !reduceMotion else { return }
