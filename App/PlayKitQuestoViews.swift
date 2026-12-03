@@ -629,10 +629,13 @@ typealias PlayKitAccusationWrite = (String) -> Void
         } label: {
             Text("playkit.letterPool.submit")
                 .cyText(.button)
-                .foregroundStyle(active ? CYDS.Tone.onAccent : CYDS.Tone.disabledText)
+                .foregroundStyle(active ? CYDS.Tone.onAccent : CYDS.Tone.text2)
                 .frame(maxWidth: .infinity)
                 .frame(height: CYDS.Size.button)
-                .background(active ? CYDS.Tone.accent : CYDS.Tone.disabledFill, in: Capsule())
+                .background(active ? CYDS.Tone.accent : CYDS.Tone.raised, in: Capsule())
+                .overlay(
+                    Capsule().strokeBorder(active ? Color.clear : CYDS.Tone.hairline, lineWidth: 0.5)
+                )
                 .shadow(color: active ? Color.white.opacity(0.22) : .clear, radius: 10, y: 2)
         }
         .buttonStyle(.plain)

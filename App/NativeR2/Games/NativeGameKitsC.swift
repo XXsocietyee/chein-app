@@ -333,15 +333,65 @@ extension PlayKitScreen {
     private var coverLabel: String? { segment["coverLabel"].text.flatMap { $0.isEmpty ? nil : $0 } }
     private var publishKey: String { "\(enabled)|\(busy)|\(isRevealed)" }
 
+    /// Brushed iridescent pearl-silver / champagne-gold metallic foil palette using DesignSystem tokens.
+    private static var foilStops: [Gradient.Stop] {
+        [
+            .init(color: CYChanceKitPalette.coinConic[3].0, location: 0.00),
+            .init(color: CYNight.lanternHot.opacity(0.92), location: 0.22),
+            .init(color: CYChanceKitPalette.coinConic[1].0, location: 0.44),
+            .init(color: CYChanceKitPalette.coinConic[0].0, location: 0.64),
+            .init(color: CYNight.lanternHot.opacity(0.88), location: 0.82),
+            .init(color: CYChanceKitPalette.coinConic[2].0, location: 1.00),
+        ]
+    }
+
     var body: some View {
+        let ticketShape = RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous)
+        let foilShape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
         Section {
             ZStack {
-                prize
-                    .frame(maxWidth: .infinity, minHeight: 140)
+                ZStack {
+                    foilShape
+                        .fill(
+                            LinearGradient(
+                                colors: [CYDS.Tone.card, CYNight.ink1],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                    foilShape
+                        .strokeBorder(CYNight.glassEdgeTop, lineWidth: 0.5)
+                    prize
+                        .frame(maxWidth: .infinity, minHeight: 168)
+                        .padding(CYSpacing.lg)
+                }
                 if !isRevealed {
                     cover.transition(.opacity)
                 }
             }
+            .padding(CYSpacing.sm)
+            .background {
+                ticketShape.fill(CYDS.Tone.card)
+                ticketShape.fill(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.06), Color.clear, Color.black.opacity(0.28)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+            }
+            .overlay(
+                ticketShape.strokeBorder(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.38), Color.white.opacity(0.08), Color.white.opacity(0.22)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 0.5
+                )
+            )
+            .listRowInsets(EdgeInsets(top: CYSpacing.xs, leading: 0, bottom: CYSpacing.xs, trailing: 0))
+            .listRowBackground(Color.clear)
             .animation(reduceMotion ? nil : .smooth, value: isRevealed)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(isRevealed ? Text("playkit.scratch.revealedPlaceholder")
@@ -367,38 +417,42 @@ extension PlayKitScreen {
                 PlayKitArtwork(source: url, approvedHosts: approvedHosts)
             }
         }
-        .motionR2HoloSheen(active: isRevealed, cornerRadius: CYRadius.card) // motion r2 R2: the prize shines once revealed
+        .motionR2HoloSheen(active: isRevealed, cornerRadius: CYDS.Radius.card) // motion r2 R2: the prize shines once revealed
         .accessibilityHidden(!isRevealed)
     }
 
     private var cover: some View {
-        GeometryReader { proxy in
-            Canvas { context, size in
-                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.gray))
-                context.blendMode = .destinationOut
-                let scaleX = size.width / max(1, tracker.width)
-                let scaleY = size.height / max(1, tracker.height)
-                for stroke in tracker.segments {
-                    var path = Path()
-                    path.move(to: CGPoint(x: stroke.from.x * scaleX, y: stroke.from.y * scaleY))
-                    path.addLine(to: CGPoint(x: stroke.to.x * scaleX, y: stroke.to.y * scaleY))
-                    context.stroke(path, with: .color(.black),
-                                   style: StrokeStyle(lineWidth: stroke.radius * 2 * max(scaleX, scaleY), lineCap: .round, lineJoin: .round))
+        let foilShape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        let promptOpacity = max(0.0, 1.0 - tracker.progress * 7.0)
+        return GeometryReader { proxy in
+            ZStack {
+                Canvas { context, size in
+                    drawFoil(in: &context, size: size)
+                    context.blendMode = .destinationOut
+                    let scaleX = size.width / max(1, tracker.width)
+                    let scaleY = size.height / max(1, tracker.height)
+                    for stroke in tracker.segments {
+                        var path = Path()
+                        path.move(to: CGPoint(x: stroke.from.x * scaleX, y: stroke.from.y * scaleY))
+                        path.addLine(to: CGPoint(x: stroke.to.x * scaleX, y: stroke.to.y * scaleY))
+                        context.stroke(path, with: .color(.black),
+                                       style: StrokeStyle(lineWidth: stroke.radius * 2 * max(scaleX, scaleY), lineCap: .round, lineJoin: .round))
+                    }
+                }
+                .compositingGroup()
+                .clipShape(foilShape)
+                .overlay(
+                    foilShape.strokeBorder(Color.white.opacity(0.35), lineWidth: 0.5)
+                )
+
+                if promptOpacity > 0.02 {
+                    foilPromptBadge
+                        .opacity(promptOpacity)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
             }
-            .compositingGroup()
-            .overlay {
-                Label {
-                    Text(verbatim: coverLabel ?? appLocalized("playkit.scratch.coverPrompt", locale: .current))
-                } icon: {
-                    Image(systemName: "hand.draw")
-                }
-                .font(.headline)
-                .foregroundStyle(.white)
-                .opacity(tracker.progress > 0.25 ? 0.35 : 1)
-                .allowsHitTesting(false)
-            }
-            .contentShape(Rectangle())
+            .contentShape(foilShape)
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
@@ -411,13 +465,84 @@ extension PlayKitScreen {
                         let p2 = CYScratchProgressTracker.Point(x: value.location.x * scaleX, y: value.location.y * scaleY)
                         if tracker.stamp(from: p1, to: p2, radius: 22) {
                             requestReview("SUBMIT_SCRATCH_CARD", ["progress": .number(max(threshold, tracker.progress))], {})
+                        } else {
+                            CYHaptics.selection.play()
                         }
                     }
                     .onEnded { _ in lastDragPoint = nil }
             )
         }
-        .frame(minHeight: 140)
+        .frame(minHeight: 168)
         .accessibilityHidden(true)
+    }
+
+    private func drawFoil(in context: inout GraphicsContext, size: CGSize) {
+        let rect = CGRect(origin: .zero, size: size)
+        let foilPath = Path(roundedRect: rect, cornerRadius: CYDS.Radius.card)
+        context.fill(
+            foilPath,
+            with: .linearGradient(
+                Gradient(stops: Self.foilStops),
+                startPoint: .zero,
+                endPoint: CGPoint(x: size.width, y: size.height)
+            )
+        )
+        context.fill(
+            foilPath,
+            with: .linearGradient(
+                Gradient(colors: [Color.clear, CYNight.foilC.opacity(0.08), Color.clear]),
+                startPoint: CGPoint(x: size.width, y: 0),
+                endPoint: CGPoint(x: 0, y: size.height)
+            )
+        )
+        context.drawLayer { layer in
+            layer.clip(to: foilPath)
+            var bandA = Path()
+            bandA.move(to: CGPoint(x: size.width * 0.14, y: 0))
+            bandA.addLine(to: CGPoint(x: size.width * 0.34, y: 0))
+            bandA.addLine(to: CGPoint(x: size.width * 0.10, y: size.height))
+            bandA.addLine(to: CGPoint(x: -size.width * 0.08, y: size.height))
+            bandA.closeSubpath()
+            layer.fill(bandA, with: .color(Color.white.opacity(0.24)))
+
+            var bandB = Path()
+            bandB.move(to: CGPoint(x: size.width * 0.66, y: 0))
+            bandB.addLine(to: CGPoint(x: size.width * 0.80, y: 0))
+            bandB.addLine(to: CGPoint(x: size.width * 0.54, y: size.height))
+            bandB.addLine(to: CGPoint(x: size.width * 0.40, y: size.height))
+            bandB.closeSubpath()
+            layer.fill(bandB, with: .color(CYNight.lanternHot.opacity(0.20)))
+
+            var x: CGFloat = -size.height
+            var step = 0
+            while x < size.width + size.height {
+                var grain = Path()
+                grain.move(to: CGPoint(x: x, y: 0))
+                grain.addLine(to: CGPoint(x: x - size.height * 0.72, y: size.height))
+                layer.stroke(
+                    grain,
+                    with: .color(step.isMultiple(of: 2) ? Color.white.opacity(0.10) : Color.black.opacity(0.05)),
+                    lineWidth: 0.75
+                )
+                x += 5.5
+                step += 1
+            }
+        }
+    }
+
+    private var foilPromptBadge: some View {
+        HStack(spacing: CYSpacing.xs) {
+            Image(systemName: "hand.draw.fill")
+                .cyText(.label, weight: .semibold)
+            Text(verbatim: coverLabel ?? appLocalized("playkit.scratch.coverPrompt", locale: .current))
+                .cyText(.label, weight: .semibold)
+        }
+        .foregroundStyle(Color.white)
+        .padding(.horizontal, CYSpacing.md)
+        .padding(.vertical, CYSpacing.sm)
+        .background(Color.black.opacity(0.52), in: Capsule())
+        .cyGlass(in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.32), lineWidth: 0.5))
     }
 
     private var primaryAction: NativeGameSubmit? {
