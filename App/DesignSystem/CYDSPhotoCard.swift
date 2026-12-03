@@ -21,21 +21,25 @@ struct CYProgressiveCardBlur<Content: View>: View {
 
     /// 6 exponentially stepped blur radii (0.6 → 1.6 → 3.2 → 6.0 → 10.5 → 17.0 pt) with overlapping vertical bands
     /// spanning 0.0...1.0 of the blur region (SHARP → CRISP → SOFT → SOFTER → BLURRY → BLURRED).
-    private static let progressiveBands: [BlurBand] = [
-        BlurBand(id: 0, radius: 0.6, beginFraction: 0.00, endFraction: 0.25),
-        BlurBand(id: 1, radius: 1.6, beginFraction: 0.16, endFraction: 0.42),
-        BlurBand(id: 2, radius: 3.2, beginFraction: 0.32, endFraction: 0.58),
-        BlurBand(id: 3, radius: 6.0, beginFraction: 0.48, endFraction: 0.74),
-        BlurBand(id: 4, radius: 10.5, beginFraction: 0.64, endFraction: 0.89),
-        BlurBand(id: 5, radius: 17.0, beginFraction: 0.78, endFraction: 1.00)
-    ]
+    private static var progressiveBands: [BlurBand] {
+        [
+            BlurBand(id: 0, radius: 0.6, beginFraction: 0.00, endFraction: 0.25),
+            BlurBand(id: 1, radius: 1.6, beginFraction: 0.16, endFraction: 0.42),
+            BlurBand(id: 2, radius: 3.2, beginFraction: 0.32, endFraction: 0.58),
+            BlurBand(id: 3, radius: 6.0, beginFraction: 0.48, endFraction: 0.74),
+            BlurBand(id: 4, radius: 10.5, beginFraction: 0.64, endFraction: 0.89),
+            BlurBand(id: 5, radius: 17.0, beginFraction: 0.78, endFraction: 1.00)
+        ]
+    }
 
     /// Lightweight 3-layer static fallback when Reduce Motion is enabled.
-    private static let reducedMotionBands: [BlurBand] = [
-        BlurBand(id: 1, radius: 1.6, beginFraction: 0.00, endFraction: 0.45),
-        BlurBand(id: 3, radius: 6.0, beginFraction: 0.34, endFraction: 0.74),
-        BlurBand(id: 5, radius: 17.0, beginFraction: 0.65, endFraction: 1.00)
-    ]
+    private static var reducedMotionBands: [BlurBand] {
+        [
+            BlurBand(id: 1, radius: 1.6, beginFraction: 0.00, endFraction: 0.45),
+            BlurBand(id: 3, radius: 6.0, beginFraction: 0.34, endFraction: 0.74),
+            BlurBand(id: 5, radius: 17.0, beginFraction: 0.65, endFraction: 1.00)
+        ]
+    }
 
     private let content: Content
     /// Where the progressive blur starts, as a fraction of the card height from the top (default `0.46`).
