@@ -731,3 +731,397 @@ private struct CYFlashlightConeShape: Shape {
         return path
     }
 }
+
+// MARK: - V18 Revolut iOS 26 Floating Confirm Card & Full-Screen Prompt
+
+/// Revolut iOS 26 12 pt-inset floating 4-corner confirmation card (`100.png` / `IMG_1692.PNG`):
+/// 32 pt continuous-corner (`CYDS.Radius.floatingSheet`) `#2C2C2E` (`CYDS.Tone.raised`) card
+/// with top 36×5 pt grabber bar, centered `checkmark` icon in `CYDS.Tone.info` or `CYDS.Tone.success`,
+/// and bold confirmation headline. No `✕` close button.
+struct CYRevolutFloatingConfirmCard: View {
+    let headline: String
+    let subtitle: String?
+    let systemImage: String
+    let tint: Color
+
+    init(
+        headline: String,
+        subtitle: String? = nil,
+        systemImage: String = "checkmark",
+        tint: Color = CYDS.Tone.success
+    ) {
+        self.headline = headline
+        self.subtitle = subtitle
+        self.systemImage = systemImage
+        self.tint = tint
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.floatingSheet, style: .continuous)
+        return VStack(spacing: CYDS.Space.x4) {
+            grabberBar
+            iconBadge
+            copyBlock
+        }
+        .padding(.horizontal, CYDS.Space.x5)
+        .padding(.top, CYDS.Space.x3)
+        .padding(.bottom, CYDS.Space.x6)
+        .frame(maxWidth: .infinity)
+        .foregroundStyle(CYDS.Tone.text)
+        .tint(CYDS.Tone.accent)
+        .background(CYDS.Tone.raised, in: shape)
+        .overlay {
+            shape
+                .strokeBorder(CYDS.Tone.text.opacity(0.10), lineWidth: CYDS.Size.hairline)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .clipShape(shape)
+        .environment(\.colorScheme, .dark)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isModal)
+    }
+
+    private var grabberBar: some View {
+        Capsule(style: .continuous)
+            .fill(CYDS.Tone.text.opacity(0.28))
+            .frame(width: CYDS.Size.grabWidth, height: CYDS.Size.grabHeight)
+            .accessibilityHidden(true)
+    }
+
+    private var iconBadge: some View {
+        ZStack {
+            Circle()
+                .fill(tint.opacity(0.16))
+            Image(systemName: systemImage)
+                .cyText(CYDS.TypeRole.title, weight: .bold)
+                .foregroundStyle(tint)
+        }
+        .frame(width: 56, height: 56)
+        .padding(.top, CYDS.Space.x1)
+        .accessibilityHidden(true)
+    }
+
+    private var copyBlock: some View {
+        VStack(spacing: CYDS.Space.x1) {
+            Text(verbatim: headline)
+                .cyText(CYDS.TypeRole.sheetTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if let subtitle, !subtitle.isEmpty {
+                Text(verbatim: subtitle)
+                    .cyText(CYDS.TypeRole.callout)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+extension View {
+    /// Presents `CYRevolutFloatingConfirmCard` 12 pt inset from the bottom edges with smooth spring
+    /// slide-up, `.success` haptic arrival, swipe-down / scrim tap dismissal, and optional auto-dismiss.
+    func cyRevolutFloatingConfirmCard(
+        isPresented: Binding<Bool>,
+        headline: String,
+        subtitle: String? = nil,
+        systemImage: String = "checkmark",
+        tint: Color = CYDS.Tone.success,
+        autoDismissAfter: TimeInterval? = 2.4,
+        onDismiss: (() -> Void)? = nil
+    ) -> some View {
+        modifier(
+            CYRevolutFloatingConfirmCardModifier(
+                isPresented: isPresented,
+                headline: headline,
+                subtitle: subtitle,
+                systemImage: systemImage,
+                tint: tint,
+                autoDismissAfter: autoDismissAfter,
+                onDismiss: onDismiss
+            )
+        )
+    }
+}
+
+private struct CYRevolutFloatingConfirmCardModifier: ViewModifier {
+    @Binding var isPresented: Bool
+    let headline: String
+    let subtitle: String?
+    let systemImage: String
+    let tint: Color
+    let autoDismissAfter: TimeInterval?
+    let onDismiss: (() -> Void)?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dismissTask: Task<Void, Never>?
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if isPresented {
+                    ZStack(alignment: .bottom) {
+                        CYDS.Tone.scrim
+                            .ignoresSafeArea()
+                            .onTapGesture { dismiss() }
+                            .accessibilityHidden(true)
+
+                        CYRevolutFloatingConfirmCard(
+                            headline: headline,
+                            subtitle: subtitle,
+                            systemImage: systemImage,
+                            tint: tint
+                        )
+                        .padding(.horizontal, CYDS.Space.x3)
+                        .padding(.bottom, CYDS.Space.x3)
+                        .gesture(swipeDownDismissGesture)
+                        .transition(cardTransition)
+                        .accessibilityAction(.escape) { dismiss() }
+                    }
+                }
+            }
+            .cyHaptic(.success, trigger: isPresented, where: CYHapticTransition.turnedOn)
+            .animation(animation, value: isPresented)
+            .onChange(of: isPresented) { _, presented in
+                scheduleAutoDismiss(presented: presented)
+            }
+            .onDisappear {
+                dismissTask?.cancel()
+            }
+    }
+
+    private var cardTransition: AnyTransition {
+        reduceMotion
+            ? .opacity
+            : .move(edge: .bottom).combined(with: .opacity)
+    }
+
+    private var animation: Animation? {
+        let token: CYMotion.Token = isPresented ? .morph : .exit
+        return token.resolved(reduceMotion: reduceMotion)
+    }
+
+    private var swipeDownDismissGesture: some Gesture {
+        DragGesture(minimumDistance: 10)
+            .onEnded { value in
+                if value.translation.height > 36 {
+                    dismiss()
+                }
+            }
+    }
+
+    private func scheduleAutoDismiss(presented: Bool) {
+        dismissTask?.cancel()
+        guard presented, let delay = autoDismissAfter, delay > 0 else { return }
+        dismissTask = Task { @MainActor in
+            let nanoseconds = UInt64(delay * 1_000_000_000)
+            try? await Task.sleep(nanoseconds: nanoseconds)
+            guard !Task.isCancelled else { return }
+            dismiss()
+        }
+    }
+
+    private func dismiss() {
+        guard isPresented else { return }
+        isPresented = false
+        onDismiss?()
+    }
+}
+
+/// Revolut iOS 26 pure OLED black full-screen prompt (`IMG_1688 / 1689 / 1691`):
+/// Subtle radial ambient glow, centered 56 pt icon, centered bold title (`CYDS.TypeRole.title`),
+/// gray subtitle, and bottom vertically stacked dual 52 pt full-width capsules (pure-white primary +
+/// raised dark-gray secondary, both supporting in-place centered `ProgressView` loading state).
+/// No `✕` close button.
+struct CYRevolutFullScreenPrompt: View {
+    let systemImage: String
+    let iconTint: Color
+    let glowTint: Color
+    let title: String
+    let subtitle: String?
+    let primaryTitle: String
+    let secondaryTitle: String?
+    let isPrimaryLoading: Bool
+    let isSecondaryLoading: Bool
+    let onPrimary: () -> Void
+    let onSecondary: (() -> Void)?
+
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    private var isAnyLoading: Bool {
+        isPrimaryLoading || isSecondaryLoading
+    }
+
+    init(
+        systemImage: String,
+        iconTint: Color = CYDS.Tone.text,
+        glowTint: Color = CYDS.Tone.info,
+        title: String,
+        subtitle: String? = nil,
+        primaryTitle: String,
+        secondaryTitle: String? = nil,
+        isPrimaryLoading: Bool = false,
+        isSecondaryLoading: Bool = false,
+        onPrimary: @escaping () -> Void,
+        onSecondary: (() -> Void)? = nil
+    ) {
+        self.systemImage = systemImage
+        self.iconTint = iconTint
+        self.glowTint = glowTint
+        self.title = title
+        self.subtitle = subtitle
+        self.primaryTitle = primaryTitle
+        self.secondaryTitle = secondaryTitle
+        self.isPrimaryLoading = isPrimaryLoading
+        self.isSecondaryLoading = isSecondaryLoading
+        self.onPrimary = onPrimary
+        self.onSecondary = onSecondary
+    }
+
+    var body: some View {
+        ZStack {
+            CYDS.Tone.bg
+                .ignoresSafeArea()
+            ambientGlow
+            VStack(spacing: 0) {
+                Spacer(minLength: CYDS.Space.x8)
+                heroBlock
+                Spacer(minLength: CYDS.Space.x8)
+                actionStack
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.bottom, CYDS.Space.x5)
+        }
+        .foregroundStyle(CYDS.Tone.text)
+        .tint(CYDS.Tone.accent)
+        .environment(\.colorScheme, .dark)
+    }
+
+    @ViewBuilder
+    private var ambientGlow: some View {
+        if !reduceTransparency {
+            RadialGradient(
+                stops: [
+                    .init(color: glowTint.opacity(0.22), location: 0.0),
+                    .init(color: glowTint.opacity(0.08), location: 0.45),
+                    .init(color: .clear, location: 1.0)
+                ],
+                center: UnitPoint(x: 0.5, y: 0.34),
+                startRadius: 8,
+                endRadius: 240
+            )
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private var heroBlock: some View {
+        VStack(spacing: CYDS.Space.x5) {
+            Image(systemName: systemImage)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 56, height: 56)
+                .foregroundStyle(iconTint)
+                .accessibilityHidden(true)
+
+            VStack(spacing: CYDS.Space.x2) {
+                Text(verbatim: title)
+                    .cyText(CYDS.TypeRole.title, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+
+                if let subtitle, !subtitle.isEmpty {
+                    Text(verbatim: subtitle)
+                        .cyText(CYDS.TypeRole.body)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.horizontal, CYDS.Space.x2)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var actionStack: some View {
+        VStack(spacing: 10) {
+            Button {
+                CYHaptics.impactMedium.play()
+                onPrimary()
+            } label: {
+                Text(verbatim: primaryTitle)
+            }
+            .buttonStyle(
+                CYDSButtonStyle(
+                    kind: .primary,
+                    size: .l,
+                    fullWidth: true,
+                    isLoading: isPrimaryLoading
+                )
+            )
+            .disabled(isAnyLoading)
+
+            if let secondaryTitle, !secondaryTitle.isEmpty, let onSecondary {
+                Button {
+                    CYHaptics.selection.play()
+                    onSecondary()
+                } label: {
+                    Text(verbatim: secondaryTitle)
+                }
+                .buttonStyle(
+                    CYDSButtonStyle(
+                        kind: .secondary,
+                        size: .l,
+                        fullWidth: true,
+                        isLoading: isSecondaryLoading
+                    )
+                )
+                .disabled(isAnyLoading)
+            }
+        }
+    }
+}
+
+extension View {
+    /// Presents `CYRevolutFullScreenPrompt` in an Apple-native `.fullScreenCover` on pure OLED black.
+    func cyRevolutFullScreenPrompt(
+        isPresented: Binding<Bool>,
+        systemImage: String,
+        iconTint: Color = CYDS.Tone.text,
+        glowTint: Color = CYDS.Tone.info,
+        title: String,
+        subtitle: String? = nil,
+        primaryTitle: String,
+        secondaryTitle: String? = nil,
+        isPrimaryLoading: Bool = false,
+        isSecondaryLoading: Bool = false,
+        onDismiss: (() -> Void)? = nil,
+        onPrimary: @escaping () -> Void,
+        onSecondary: (() -> Void)? = nil
+    ) -> some View {
+        cyHaptic(.impactLight, trigger: isPresented.wrappedValue, where: CYHapticTransition.turnedOn)
+            .fullScreenCover(isPresented: isPresented, onDismiss: onDismiss) {
+                CYRevolutFullScreenPrompt(
+                    systemImage: systemImage,
+                    iconTint: iconTint,
+                    glowTint: glowTint,
+                    title: title,
+                    subtitle: subtitle,
+                    primaryTitle: primaryTitle,
+                    secondaryTitle: secondaryTitle,
+                    isPrimaryLoading: isPrimaryLoading,
+                    isSecondaryLoading: isSecondaryLoading,
+                    onPrimary: onPrimary,
+                    onSecondary: onSecondary
+                )
+                .presentationBackground(CYDS.Tone.bg)
+            }
+    }
+}
