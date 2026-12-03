@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Place inside the root's existing NavigationStack. This view never uses entry role as access.
 @MainActor
@@ -48,6 +51,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
     private var discoveryScope: ClubDiscoveryScope { reader.clubDiscoveryScope }
     /// Source talent/list top tabs 帖文 / 俱乐部; it opens on 俱乐部 and loads the feed only when chosen.
     @State private var topTab = ClubTabPresentation.TopTab.club
+    @State private var showingAIDesignSheet = false
     var body: some View {
         VStack(spacing: 0) {
         if community != nil {
@@ -97,10 +101,21 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                                 .fixedSize(horizontal: false, vertical: true)
                             let create = ClubOperationsEntryButton(target: .create, identity: reader.clubIdentity, access: operations.access, coordinator: operations.coordinator, hostApplication: management?.governance)
                                 .buttonStyle(.cy(.primary, fullWidth: typeSize.isAccessibilitySize))
+                            let aiDesign = Button {
+                                CYHaptics.selection.play()
+                                showingAIDesignSheet = true
+                            } label: {
+                                Label("AI 策划", systemImage: "sparkles")
+                            }
+                            .buttonStyle(.cy(.secondary, fullWidth: typeSize.isAccessibilitySize))
+                            .accessibilityIdentifier("clubTab.openAIDesign")
                             if typeSize.isAccessibilitySize {
-                                VStack(alignment: .leading, spacing: CYDS.Space.x3) { prompt; create }
+                                VStack(alignment: .leading, spacing: CYDS.Space.x3) { prompt; create; aiDesign }
                             } else {
-                                HStack(spacing: CYDS.Space.x3) { prompt; Spacer(minLength: CYDS.Space.x2); create.fixedSize().layoutPriority(1) }
+                                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                                    HStack(spacing: CYDS.Space.x3) { prompt; Spacer(minLength: CYDS.Space.x2); create.fixedSize().layoutPriority(1) }
+                                    aiDesign
+                                }
                             }
                         }
                     }
@@ -161,6 +176,17 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
         .toolbar {
+            if !discoveryScope.isMerchantViewer && (topTab == .club || community == nil) {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        CYHaptics.selection.play()
+                        showingAIDesignSheet = true
+                    } label: {
+                        Label("AI 策划", systemImage: "sparkles")
+                    }
+                    .accessibilityIdentifier("club.openAIDesign")
+                }
+            }
             // r11 A8-03: 查找俱乐部 moved off the list into the toolbar; only on the 俱乐部 top tab, like before.
             ToolbarItem(placement: .topBarTrailing) {
                 if topTab == .club || community == nil {
@@ -189,6 +215,11 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         }
         .onDisappear { locality.leaveScreen() }
         .onChange(of: discoveryScope) { _, _ in inlineJoin = [:] }
+        .sheet(isPresented: $showingAIDesignSheet) {
+            CYClubAIDesignSheet()
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        }
     }
     private var playerEmpty: some View {
         let keys = ClubTabPresentation.emptyKeys(merchant: false)
@@ -509,5 +540,383 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         let merchant = discoveryScope.isMerchantViewer
         let page = try await PlayerFeedJSON.perform { raw.map { ClubTabPageModel.project(homeBody: $0, merchant: merchant) } }
         return ClubTabLoaded(home: home, page: page.flatMap { $0.phase == .ready || $0.phase == .empty ? $0 : nil })
+    }
+}
+
+// MARK: - V11 Club AI Design Sheet (Discord OLED Dark, native detent sheet, no ✕ close button)
+
+@MainActor struct CYClubAIDesignSheet: View {
+    private struct VibePreset: Identifiable, Equatable {
+        let id: String
+        let label: String
+        let icon: String
+        let prompt: String
+        let style: String
+        let durationMin: Int
+    }
+
+    private struct GeneratedIdentity: Equatable {
+        let title: String
+        let subtitle: String
+        let badge: String
+        let tags: [String]
+        let welcomeCopy: String
+        let storyline: String
+        let nodes: [String]
+        let promoCopy: String
+    }
+
+    var onAdopt: ((String) -> Void)?
+
+    @State private var promptText = ""
+    @State private var styleText = ""
+    @State private var durationText = "90"
+    @State private var selectedVibeID: String?
+    @State private var isGenerating = false
+    @State private var preview: GeneratedIdentity?
+    @State private var copiedPromo = false
+    @State private var generationTask: Task<Void, Never>?
+    @State private var variationIndex = 0
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let presets: [VibePreset] = [
+        .init(
+            id: "jingan-night",
+            label: "静安夜游",
+            icon: "moon.stars.fill",
+            prompt: "静安 情侣 夜间 Citywalk 90分钟",
+            style: "胶片松弛感",
+            durationMin: 90
+        ),
+        .init(
+            id: "bund-family",
+            label: "外滩亲子",
+            icon: "figure.2.and.child.holdinghands",
+            prompt: "外滩 亲子 半天 城市打卡",
+            style: "轻探索科普",
+            durationMin: 150
+        ),
+        .init(
+            id: "suzhou-photo",
+            label: "苏州河摄影",
+            icon: "camera.aperture",
+            prompt: "苏州河 摄影 徒步 2小时",
+            style: "建筑光影",
+            durationMin: 120
+        ),
+        .init(
+            id: "retro-cafe",
+            label: "复古咖啡局",
+            icon: "cup.and.saucer.fill",
+            prompt: "法租界 独立咖啡馆 轻社交",
+            style: "慢节奏对话",
+            durationMin: 90
+        )
+    ]
+
+    init(onAdopt: ((String) -> Void)? = nil) {
+        self.onAdopt = onAdopt
+    }
+
+    private var trimmedPrompt: String {
+        promptText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x5) {
+                headerSection
+                vibeChipsSection
+                inputSection
+                generateActionRow
+
+                Text(verbatim: "内容由 AI 辅助生成，仅供参考，不会自动创建频道或活动。")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+
+                if let preview {
+                    previewCard(preview)
+                        .transition(.opacity)
+
+                    Button("采用这个频道方案") {
+                        CYHaptics.success.play()
+                        onAdopt?(preview.title)
+                        dismiss()
+                    }
+                    .buttonStyle(.cy(.primary))
+                    .accessibilityIdentifier("club.ai.adopt")
+                }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, CYDS.Space.x5)
+            .padding(.bottom, CYDS.Space.x8)
+        }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .onDisappear { generationTask?.cancel() }
+        .accessibilityIdentifier("club.ai.designSheet")
+    }
+
+    private var headerSection: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            HStack(spacing: CYDS.Space.x2) {
+                Image(systemName: "sparkles")
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                Text(verbatim: "AI 策划频道与活动")
+                    .cyText(.sheetTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+            }
+            Text(verbatim: "选一个氛围或写下你的想法，实时生成频道身份、徽章文案与开场欢迎语。")
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var vibeChipsSection: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: CYDS.Space.x2) {
+                ForEach(Self.presets) { preset in
+                    let isSelected = selectedVibeID == preset.id
+                    Button { applyPreset(preset) } label: {
+                        HStack(spacing: CYDS.Space.x1) {
+                            Image(systemName: preset.icon)
+                                .cyText(.caption)
+                            Text(verbatim: preset.label)
+                                .cyText(.caption, weight: .semibold)
+                        }
+                        .foregroundStyle(isSelected ? CYDS.Tone.onAccent : CYDS.Tone.text)
+                        .padding(.horizontal, CYDS.Space.x3)
+                        .frame(height: CYDS.Size.chip)
+                        .background(isSelected ? CYDS.Tone.accent : CYDS.Tone.raised, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isGenerating)
+                    .accessibilityIdentifier("club.ai.chip.\(preset.id)")
+                }
+            }
+        }
+    }
+
+    private var inputSection: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                Text(verbatim: "频道 / 活动想法")
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text2)
+                TextField("例如：静安 情侣 夜间 Citywalk 90分钟", text: $promptText, axis: .vertical)
+                    .lineLimit(2...4)
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .padding(CYDS.Space.x3)
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                            .strokeBorder(CYDS.Tone.hairline, lineWidth: 0.5)
+                    )
+                    .disabled(isGenerating)
+                    .accessibilityIdentifier("club.ai.prompt")
+            }
+
+            HStack(spacing: CYDS.Space.x2) {
+                TextField("频道风格（选填）", text: $styleText)
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .padding(CYDS.Space.x3)
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                            .strokeBorder(CYDS.Tone.hairline, lineWidth: 0.5)
+                    )
+                    .disabled(isGenerating)
+
+                TextField("时长(分)", text: $durationText)
+                    .cyText(.bodyCompact, monospacedDigit: true)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .keyboardType(.numberPad)
+                    .padding(CYDS.Space.x3)
+                    .frame(width: 108)
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                            .strokeBorder(CYDS.Tone.hairline, lineWidth: 0.5)
+                    )
+                    .disabled(isGenerating)
+            }
+        }
+    }
+
+    private var generateActionRow: some View {
+        HStack(spacing: CYDS.Space.x3) {
+            Button(preview == nil ? "生成方案" : "换一版") {
+                generatePlan()
+            }
+            .buttonStyle(.cy(.primary, isLoading: isGenerating))
+            .disabled(trimmedPrompt.isEmpty || isGenerating)
+            .accessibilityIdentifier("club.ai.generate")
+
+            if isGenerating {
+                Button("取消") {
+                    generationTask?.cancel()
+                    isGenerating = false
+                }
+                .buttonStyle(.cy(.secondary, fullWidth: false))
+                .accessibilityIdentifier("club.ai.cancel")
+            }
+        }
+    }
+
+    private func previewCard(_ item: GeneratedIdentity) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            HStack(alignment: .top, spacing: CYDS.Space.x3) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text(verbatim: item.title)
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                    Text(verbatim: item.subtitle)
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+                Spacer(minLength: CYDS.Space.x2)
+                Label {
+                    Text(verbatim: item.badge)
+                        .cyText(.caption, weight: .semibold)
+                } icon: {
+                    Image(systemName: "seal.fill")
+                }
+                .foregroundStyle(CYDS.Tone.text)
+                .padding(.horizontal, CYDS.Space.x3)
+                .padding(.vertical, CYDS.Space.x1)
+                .cyGlass(in: Capsule())
+            }
+
+            HStack(spacing: CYDS.Space.x2) {
+                ForEach(item.tags, id: \.self) { tag in
+                    Text(verbatim: tag)
+                        .cyText(.caption, weight: .medium)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .padding(.horizontal, CYDS.Space.x2)
+                        .padding(.vertical, CYDS.Space.x1)
+                        .background(CYDS.Tone.raised, in: Capsule())
+                }
+            }
+
+            previewSection(label: "频道欢迎语", body: item.welcomeCopy)
+            previewSection(label: "活动故事线", body: item.storyline)
+
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                Text(verbatim: "推荐路线节点 · \(item.nodes.count)")
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text3)
+                ForEach(Array(item.nodes.enumerated()), id: \.offset) { idx, node in
+                    HStack(alignment: .top, spacing: CYDS.Space.x2) {
+                        Text(verbatim: "\(idx + 1)")
+                            .cyText(.caption, weight: .semibold, monospacedDigit: true)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .frame(width: 20, alignment: .leading)
+                        Text(verbatim: node)
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text)
+                    }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                HStack {
+                    Text(verbatim: "宣传文案")
+                        .cyText(.caption, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text3)
+                    Spacer()
+                    Button(copiedPromo ? "已复制" : "复制") {
+                        copyPromo(item.promoCopy)
+                    }
+                    .buttonStyle(.cy(.text, fullWidth: false))
+                    .accessibilityIdentifier("club.ai.copyPromo")
+                }
+                Text(verbatim: item.promoCopy)
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(CYDS.Space.x4)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                .strokeBorder(CYDS.Tone.hairline, lineWidth: 0.5)
+        )
+        .accessibilityIdentifier("club.ai.previewCard")
+    }
+
+    private func previewSection(label: String, body: String) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            Text(verbatim: label)
+                .cyText(.caption, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text3)
+            Text(verbatim: body)
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func applyPreset(_ preset: VibePreset) {
+        CYHaptics.selection.play()
+        selectedVibeID = preset.id
+        promptText = preset.prompt
+        styleText = preset.style
+        durationText = "\(preset.durationMin)"
+    }
+
+    private func generatePlan() {
+        let idea = trimmedPrompt
+        guard !idea.isEmpty else { return }
+        CYHaptics.impactLight.play()
+        isGenerating = true
+        copiedPromo = false
+        variationIndex += 1
+        let seed = variationIndex
+        let style = styleText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let mins = Int(durationText.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 90
+
+        generationTask?.cancel()
+        generationTask = Task {
+            try? await Task.sleep(for: .milliseconds(360))
+            guard !Task.isCancelled else { return }
+            let styleLabel = style.isEmpty ? "城市轻探索" : style
+            let suffix = seed.isMultiple(of: 2) ? "· 漫游版" : "· 灵感局"
+            let built = GeneratedIdentity(
+                title: "\(idea.prefix(14)) \(suffix)",
+                subtitle: "\(styleLabel) · 约 \(max(30, mins)) 分钟 · 小队可成行",
+                badge: styleLabel,
+                tags: [styleLabel, "约 \(max(30, mins)) 分钟", "互动打卡"],
+                welcomeCopy: "欢迎加入频道！带上轻便装备，今晚一起把「\(idea)」走成一条只属于我们的城市故事线。",
+                storyline: "从集合破冰出发，沿途穿插 3 个街角观察与轻量互动点位，在轻松节奏里完成整场城市探索。",
+                nodes: [
+                    "集合点 · 街角咖啡馆破冰领线索",
+                    "中段点位 · 隐藏招牌与光影合拍",
+                    "终点站 · 复盘分享与徽章盖章"
+                ],
+                promoCopy: "【\(idea)】招募同伴！约 \(max(30, mins)) 分钟\(styleLabel)体验，小队边走边玩，点进频道占座。"
+            )
+            CYMotion.animate(.smooth, reduceMotion: reduceMotion) {
+                preview = built
+                isGenerating = false
+            }
+            CYHaptics.success.play()
+        }
+    }
+
+    private func copyPromo(_ text: String) {
+        #if canImport(UIKit)
+        UIPasteboard.general.string = text
+        #endif
+        CYHaptics.selection.play()
+        CYMotion.animate(.snappy, reduceMotion: reduceMotion) {
+            copiedPromo = true
+        }
     }
 }
