@@ -507,7 +507,7 @@ struct MessagingHistoryView: View {
                                             Button {
                                                 beginReply(to: message, accountID: accountID)
                                             } label: {
-                                                Label(Text(verbatim: "回复"), systemImage: "arrowshape.turn.up.left")
+                                                Label { Text(verbatim: "回复") } icon: { Image(systemName: "arrowshape.turn.up.left") }
                                             }
                                         }
                                     }

@@ -153,6 +153,7 @@ import SwiftUI
             }
             .padding(.bottom, CYDS.Space.x8)
         }
+        .contentMargins(.top, CYDS.Space.x6, for: .scrollContent)
         .scrollIndicators(.hidden)
         .background(CYDS.Tone.bg.ignoresSafeArea())
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: detailLoading)
