@@ -70,191 +70,150 @@ import SwiftUI
     @QuestifyReduceMotion private var reduceMotion
     private struct Key: Hashable { let id: Int; let generation: SquareContentGeneration; let scope: UUID; let configured: Bool }
     private var key: Key { Key(id: id, generation: contentGeneration, scope: reader.scope, configured: reader.isConfigured) }
+    @ScaledMetric(relativeTo: .headline) private var verifiedSize: CGFloat = 13
+    @ScaledMetric(relativeTo: .body) private var actionIconSize: CGFloat = 18
+    @ScaledMetric(relativeTo: .footnote) private var commentLikeIconSize: CGFloat = 15
+    @State private var repostPulse = false
+    private static let disclosures: Set<String> = ["SPONSORED", "GIFTED", "MERCHANT_OWNER", "MERCHANT_EMPLOYEE"]
     var body: some View {
-        List {
-            if let governanceContext { SquareGovernanceEntryView(context: governanceContext) }
-            if let deletion { SquareDeletionStatusView(coordinator: deletion) { Task { await verifyDeletion() } } }
-            if reader.showsOfflineExampleNote { Text("square.offlineExample").font(.caption).foregroundStyle(.secondary) }
-            if !reader.isConfigured { SquareIssueView(error: APIError.notConfigured) }
-            else if loadedKey != key {
-                CYSkeleton(variant: .detail, label: "mpr3.square.detail.loading").listRowBackground(Color.clear)
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            }
-            else {
-                // P10: the loading state says what loads (MP shows the detail skeleton here).
-                if detailLoading {
-                    ProgressView { Text("mpr3.square.detail.loading").cyShimmer(active: true) }
-                        .frame(maxWidth: .infinity).listRowBackground(Color.clear)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if let governanceContext {
+                    SquareGovernanceEntryView(context: governanceContext)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.vertical, CYDS.Space.x2)
+                }
+                if let deletion {
+                    SquareDeletionStatusView(coordinator: deletion) { Task { await verifyDeletion() } }
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.vertical, CYDS.Space.x2)
+                }
+                if reader.showsOfflineExampleNote {
+                    Text("square.offlineExample")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.vertical, CYDS.Space.x2)
+                }
+                if !reader.isConfigured {
+                    SquareIssueView(error: APIError.notConfigured)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.vertical, CYDS.Space.x4)
+                } else if loadedKey != key {
+                    CYSkeleton(variant: .detail, label: "mpr3.square.detail.loading")
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.vertical, CYDS.Space.x4)
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                }
-                if legacyDeleted {
-                    // MP deleteDone 回执: the post is gone and the page falls to 这条帖文暂不可用 with a way back.
-                    Label("square.xcx.delete.postDone", systemImage: "checkmark.circle").foregroundStyle(.secondary)
-                        .accessibilityIdentifier("square.delete.postDone")
-                }
-                if let detailIssue {
-                    // C-S3 (MP square/detail index.wxml:12-27): the cause decides the title; a way back is always there.
-                    if post == nil {
-                        SquareDetailIssueView(error: detailIssue, retry: { Task { await reload() } }, back: { dismiss() })
-                    } else { SquareIssueView(error: detailIssue) { Task { await reload() } } }
-                }
-                if let post {
-                    UGCBlockedFilterContainer(memberID: post.memberID, authorName: post.nickname) {
-                        Section {
-                            // MP post-body order: text, then the play card, then the photo strip (index.wxml:56-99).
-                            SquarePostContent(post: post, showImages: false, mediaScope: reader.scope, showsCounts: actions?.identity.accountID == nil,
-                                              avatarMenuItems: avatarMenuItems(post), onAvatarPick: { pickAvatarItem($0, post: post) },
-                                              onFollow: inlineFollow(post), listFacts: false).accessibilityIdentifier("square.detailPost")
-                            let cardFacts = SquarePostCardFacts(post)
-                            if cardFacts.isCompletionShare {
-                                // MP cy-completion-share-card replaces the play card and the photo strip (index.wxml:57-92).
-                                SquareDetailCompletionCard(post: post, cover: cardFacts.playCover, showsTitleRow: !post.strava.showsActivity, scope: reader.scope)
-                                SquareRelatedTopicLink(post: post, source: .init(id: id, generation: contentGeneration), squareReader: reader) { relatedTopic = $0 }
-                            } else if post.isTopicTemplate || post.referenceTitle != nil {
-                                // C-S1: MP feed-play-card on the detail page (看看模板 / 试玩).
-                                SquareDetailPlayCard(post: post, source: .init(id: id, generation: contentGeneration), reader: reader) { openPlay($0) }
-                            } else {
-                                SquareRelatedTopicLink(post: post, source: .init(id: id, generation: contentGeneration), squareReader: reader) { relatedTopic = $0 }
-                            }
-                            if !cardFacts.isCompletionShare && !post.images.isEmpty {
-                                NativeMediaGalleryEntry(sources: post.images, scope: reader.scope, titleKey: "media.destination.squareImages")
-                            }
-                            if let routeImage = post.routeImage {
-                                NativeMediaGalleryEntry(sources: [routeImage], scope: reader.scope, titleKey: "media.destination.squareImages")
-                            }
-                            if !post.videos.isEmpty { SquarePostVideoList(videos: post.videos) }
-                            if !SquarePostCardFacts(post).isCompletionShare || post.strava.showsActivity {
-                                SquareDetailMedalPill(gold: post.medalGold, silver: post.medalSilver, bronze: post.medalBronze)
-                            }
-                            // Mini `components/route-map`: live route only with a provider; the post's own snapshot is already in the gallery.
-                            if let topicID = post.topicID, topicID > 0 { CYSquareRouteMapCard(topicID: topicID) }
-                            if let actions, actions.identity.accountID != nil {
-                                postActions(post, actions: actions)
-                            } else if let signIn = signedOutSignIn {
-                                signedOutPostActions(post, signIn: signIn)
-                            }
-                            if let instantMessage {
-                                Label(LocalizedStringKey(instantMessage), systemImage: "exclamationmark.circle")
-                                    .font(.footnote).foregroundStyle(CYColor.warningText)
-                                    .accessibilityIdentifier("square.detail.instantMessage")
-                            }
-                            // The MP detail has no 我的广场 list: the author deletes this post from the ⋯ menu (post-actions 删除).
-                            if legacyDeleteFailed {
-                                Label("square.xcx.delete.failed", systemImage: "exclamationmark.triangle").foregroundStyle(CYColor.dangerText)
-                                    .accessibilityIdentifier("square.delete.postFailed")
-                            }
-                            // Round 4 flow (MP square/detail goUserInfoClcik): the author's page opens from the avatar menu
-                            // (访问个人主页); the MP has no separate 查看作者主页 row.
+                } else {
+                    if detailLoading {
+                        ProgressView { Text("mpr3.square.detail.loading").cyShimmer(active: true) }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, CYDS.Space.x4)
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    }
+                    if legacyDeleted {
+                        Label("square.xcx.delete.postDone", systemImage: "checkmark.circle")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .padding(.horizontal, CYDS.Space.pageX)
+                            .padding(.vertical, CYDS.Space.x3)
+                            .accessibilityIdentifier("square.delete.postDone")
+                    }
+                    if let detailIssue {
+                        if post == nil {
+                            SquareDetailIssueView(error: detailIssue, retry: { Task { await reload() } }, back: { dismiss() })
+                                .padding(.horizontal, CYDS.Space.pageX)
+                                .padding(.vertical, CYDS.Space.x4)
+                        } else {
+                            SquareIssueView(error: detailIssue) { Task { await reload() } }
+                                .padding(.horizontal, CYDS.Space.pageX)
+                                .padding(.vertical, CYDS.Space.x3)
                         }
-                    } blockedPlaceholder: {
-                        Section {
+                    }
+                    if let post {
+                        UGCBlockedFilterContainer(memberID: post.memberID, authorName: post.nickname) {
+                            VStack(alignment: .leading, spacing: 0) {
+                                threadsPostSection(post)
+                                SquareThreadsHairline()
+                            }
+                        } blockedPlaceholder: {
                             UGCBlockedNoticeBanner(
                                 messageKey: "ugc.safety.blockedBanner.hidden",
                                 memberID: post.memberID,
                                 authorName: post.nickname
                             )
+                            .padding(.horizontal, CYDS.Space.pageX)
+                            .padding(.vertical, CYDS.Space.x4)
                         }
                     }
-                }
-                // Detail failure never renders orphan comments without their post context.
-                if let post, !(ugcSafety?.isBlocked(memberID: post.memberID, authorName: post.nickname) ?? false) {
-                    Section("square.comments") {
-                        if legacyCommentDeleteFailed {
-                            // MP toast 删除失败，请重试 stays visible in the thread it belongs to.
-                            Label("square.xcx.delete.failed", systemImage: "exclamationmark.triangle").foregroundStyle(CYColor.dangerText)
-                                .accessibilityIdentifier("square.delete.legacyCommentFailed")
-                        }
-                        if let commentIssue {
-                            // Round 4 copy (MP square/detail wxml): the comment section failure reads 评论加载失败 / 重试.
-                            SquareIssueView(error: commentIssue, retry: { Task { await loadComments(operation: generation, captured: key) } },
-                                            title: comments.items.isEmpty ? "fixr3.square.commentsFailed" : "fixr3.square.moreCommentsFailed")
-                        }
-                        if let commentRefreshIssue, !comments.items.isEmpty {
-                            SquareIssueView(error: commentRefreshIssue, retry: { Task { await refreshAfterWrite(comments: true) } },
-                                            title: "square.comments.refreshFailed")
-                                .accessibilityIdentifier("square.comments.refreshFailed")
-                        }
-                        ForEach(SquareComment.threaded(comments.items)) { comment in
-                            UGCBlockedFilterContainer(memberID: comment.memberID, authorName: comment.nickname) {
-                                commentRow(comment).accessibilityIdentifier("square.comment.\(comment.id)")
-                            }
-                        }
-                        if commentsLoading {
-                            // MP 正在加载更多评论… under the list; the first page says what loads too (P10).
-                            if comments.items.isEmpty {
-                                CYSkeleton(variant: .row, label: "club.discussion.loading")
-                                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                            } else {
-                                ProgressView { Text("mpr3.square.detail.loadingMoreComments").cyShimmer(active: true) }
-                                    .frame(maxWidth: .infinity)
-                                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                            }
-                        }
-                        else if comments.items.isEmpty && commentIssue == nil {
-                            Text(LocalizedStringKey(SquareDetailPageModel.emptyCommentsTitleKey))
-                                .foregroundStyle(.secondary)
-                                .accessibilityIdentifier("square.noComments")
-                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                        }
-                        if !commentsLoading && comments.hasMore && commentIssue == nil {
-                            // C-S9 (MP onReachBottom): reaching the end loads the next page; the button stays for VoiceOver.
-                            Button { Task { await loadComments(operation: generation, captured: key) } } label: { Text("square.moreComments").frame(maxWidth: .infinity) }
-                                .buttonStyle(.cy(.link))
-                                .accessibilityIdentifier("square.moreComments")
-                                .onAppear { Task { await loadComments(operation: generation, captured: key) } }
-                        }
+                    if let post, !(ugcSafety?.isBlocked(memberID: post.memberID, authorName: post.nickname) ?? false) {
+                        threadsCommentsSection(post)
                     }
                 }
             }
+            .padding(.bottom, CYDS.Space.x8)
         }
-        .listStyle(.insetGrouped)
+        .scrollIndicators(.hidden)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: detailLoading)
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: commentsLoading)
         .cyPushedChrome(domain: .player)
         .appNavigationTitle("square.detail").navigationBarTitleDisplayMode(.inline)
         .cyHideTabBar()
-        .toolbar {
-            // Mini-program `ph-more`: edit, delete and report live in one overflow menu.
-            if let post, let actions, actions.identity.accountID != nil, loadedKey == key {
-                ToolbarItem(placement: .topBarTrailing) { postMenu(post, actions: actions) }
-            }
-        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if post != nil, loadedKey == key, let signIn = signedOutSignIn {
                 VStack(spacing: 0) {
-                    Divider()
+                    SquareThreadsHairline()
                     Button(action: signIn) {
-                        Label("square.xcx.commentPlaceholder", systemImage: "text.bubble")
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        HStack(spacing: CYDS.Space.x2) {
+                            Image(systemName: "text.bubble")
+                                .foregroundStyle(CYDS.Tone.text3)
+                            Text("square.xcx.commentPlaceholder")
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(CYDS.Tone.text2)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, CYDS.Space.x4)
+                        .frame(minHeight: CYDS.Size.touch)
+                        .background(CYDS.Tone.card, in: Capsule())
+                        .overlay(Capsule().strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
                     }
-                    .buttonStyle(.cy(.secondary))
-                    .padding(.horizontal)
-                    .padding(.vertical, 8)
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.vertical, CYDS.Space.x2)
                     .accessibilityIdentifier("square.commentBar.signIn")
                 }
-                .background(.bar)
+                .background(CYDS.Tone.bg)
             }
             if let post, let actions, actions.identity.accountID != nil, loadedKey == key {
-                // Source sticky bar "留下你的评论"; opens the existing reviewed comment editor.
-                // r10 N-25: system bar material + divider instead of the custom CYFooterBar (square/detail/index.wxml).
-                // MP david_npl: the viewer's avatar sits left of the comment field (default avatar when none is known).
                 VStack(spacing: 0) {
-                    Divider()
-                    HStack(spacing: 12) {
+                    SquareThreadsHairline()
+                    HStack(spacing: CYDS.Space.x3) {
                         SquareAuthorAvatar(source: commentBarAvatar(actions), size: 32)
                             .accessibilityHidden(true)
-                        Button { editor = .init(purpose: .comment, target: .post(post.id), text: "") } label: {
-                            Label("square.xcx.commentPlaceholder", systemImage: "text.bubble")
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                        Button {
+                            CYHaptics.selection.play()
+                            editor = .init(purpose: .comment, target: .post(post.id), text: "")
+                        } label: {
+                            HStack(spacing: CYDS.Space.x2) {
+                                Text("square.xcx.commentPlaceholder")
+                                    .cyText(.bodyCompact)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, CYDS.Space.x4)
+                            .frame(minHeight: CYDS.Size.touch)
+                            .background(CYDS.Tone.card, in: Capsule())
+                            .overlay(Capsule().strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
                         }
-                        .buttonStyle(.cy(.secondary))
+                        .buttonStyle(.plain)
                         .disabled(!post.viewerCanComment)
                         .accessibilityIdentifier("square.commentBar")
                     }
-                    .padding(.horizontal)
-                    .padding(.vertical, 8)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.vertical, CYDS.Space.x2)
                 }
-                .background(.bar)
+                .background(CYDS.Tone.bg)
             }
         }
         .navigationDestination(item: $cloudProfile) { member in
@@ -380,85 +339,449 @@ import SwiftUI
             reportTarget = .init(target: target)
         }
     }
-    /// Like · comment · bookmark · share: four body-size labels with counts pass 375 pt at AX5, so they stack (same order).
+    // MARK: - Threads iOS Dark Post & Comments Layout
+
+    private func threadsPostSection(_ post: SquarePost) -> some View {
+        let cardFacts = SquarePostCardFacts(post)
+        let hasReplies = !comments.items.isEmpty || (post.commentCount ?? 0) > 0
+        return HStack(alignment: .top, spacing: CYDS.Space.x3) {
+            VStack(spacing: CYDS.Space.x2) {
+                detailAuthorAvatar(post)
+                if hasReplies {
+                    SquareThreadsConnectorLine()
+                }
+            }
+            .frame(width: 38)
+
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    detailHeaderLine(post)
+                    if let onFollow = inlineFollow(post), dynamicTypeSize.isAccessibilitySize {
+                        Button("fixr3.square.follow", action: onFollow)
+                            .buttonStyle(.cy(.text, fullWidth: false))
+                            .accessibilityIdentifier("square.detail.follow")
+                    }
+                    if let contents = post.contents, !contents.isEmpty {
+                        Text(verbatim: contents)
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
+                    }
+                    SquareCloudStravaSection(post: post)
+                    if Self.disclosures.contains(post.disclosureType) {
+                        Label(LocalizedStringKey("squareWorkspace.policy." + post.disclosureType), systemImage: "info.circle")
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text3)
+                    }
+                    ForEach(Array(post.safetyLabels.enumerated()), id: \.offset) { _, label in
+                        Label { SquareSafetyLabel(value: label) } icon: { Image(systemName: "exclamationmark.triangle") }
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.warning)
+                    }
+                }
+                .accessibilityIdentifier("square.detailPost")
+
+                if cardFacts.isCompletionShare {
+                    SquareDetailCompletionCard(post: post, cover: cardFacts.playCover, showsTitleRow: !post.strava.showsActivity, scope: reader.scope)
+                    SquareRelatedTopicLink(post: post, source: .init(id: id, generation: contentGeneration), squareReader: reader) { relatedTopic = $0 }
+                } else if post.isTopicTemplate || post.referenceTitle != nil {
+                    SquareDetailPlayCard(post: post, source: .init(id: id, generation: contentGeneration), reader: reader) { openPlay($0) }
+                } else {
+                    SquareRelatedTopicLink(post: post, source: .init(id: id, generation: contentGeneration), squareReader: reader) { relatedTopic = $0 }
+                }
+
+                if !cardFacts.isCompletionShare && !post.images.isEmpty {
+                    SquareThreadsMediaStrip(sources: post.images, scope: reader.scope, titleKey: "media.destination.squareImages")
+                }
+                if let routeImage = post.routeImage {
+                    SquareThreadsMediaStrip(sources: [routeImage], scope: reader.scope, titleKey: "media.destination.squareImages")
+                }
+                if !post.videos.isEmpty { SquarePostVideoList(videos: post.videos) }
+                if !cardFacts.isCompletionShare || post.strava.showsActivity {
+                    SquareDetailMedalPill(gold: post.medalGold, silver: post.medalSilver, bronze: post.medalBronze)
+                }
+                if let topicID = post.topicID, topicID > 0 { CYSquareRouteMapCard(topicID: topicID) }
+
+                if let actions, actions.identity.accountID != nil {
+                    postActions(post, actions: actions)
+                } else if let signIn = signedOutSignIn {
+                    signedOutPostActions(post, signIn: signIn)
+                } else {
+                    readOnlyDetailCounts(post)
+                }
+
+                if let instantMessage {
+                    Label(LocalizedStringKey(instantMessage), systemImage: "exclamationmark.circle")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.warning)
+                        .accessibilityIdentifier("square.detail.instantMessage")
+                }
+                if legacyDeleteFailed {
+                    Label("square.xcx.delete.failed", systemImage: "exclamationmark.triangle")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.danger)
+                        .accessibilityIdentifier("square.delete.postFailed")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.vertical, CYDS.Space.x4)
+    }
+
+    @ViewBuilder private func detailAuthorAvatar(_ post: SquarePost) -> some View {
+        let items = avatarMenuItems(post)
+        if items.isEmpty {
+            SquareAuthorAvatar(source: post.avatar, size: 36)
+        } else {
+            Menu {
+                ForEach(items) { item in
+                    Button { pickAvatarItem(item.id, post: post) } label: {
+                        if let symbol = item.systemImage {
+                            Label { Text(item.title, tableName: item.tableName) } icon: { Image(systemName: symbol) }
+                        } else {
+                            Text(item.title, tableName: item.tableName)
+                        }
+                    }
+                }
+            } label: {
+                SquareAuthorAvatar(source: post.avatar, size: 36)
+            }
+            .accessibilityLabel(Text("avatarMenu.open", tableName: "SocialParity"))
+            .accessibilityIdentifier("square.avatarMenu")
+        }
+    }
+
+    private func detailHeaderLine(_ post: SquarePost) -> some View {
+        HStack(alignment: .center, spacing: CYDS.Space.x1) {
+            HStack(spacing: CYDS.Space.x1) {
+                if let name = post.nickname, !name.isEmpty {
+                    Text(verbatim: name).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text).lineLimit(1)
+                } else {
+                    Text("square.unknownAuthor").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text).lineLimit(1)
+                }
+                if post.verified {
+                    MPAsset.FeatureIcon.iconRz.resizable().scaledToFit()
+                        .frame(width: verifiedSize, height: verifiedSize)
+                        .accessibilityLabel(Text("square.verified"))
+                }
+            }
+            Spacer(minLength: CYDS.Space.x2)
+            if !post.createTime.isEmpty {
+                SquareXcxRelativeTime(createTime: post.createTime, now: Date(), detailFormat: true)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            if let onFollow = inlineFollow(post), !dynamicTypeSize.isAccessibilitySize {
+                Button("fixr3.square.follow", action: onFollow)
+                    .buttonStyle(.cy(.text, fullWidth: false))
+                    .accessibilityIdentifier("square.detail.follow")
+            }
+            if let actions, actions.identity.accountID != nil {
+                postMenu(post, actions: actions)
+            }
+        }
+    }
+
+    private func readOnlyDetailCounts(_ post: SquarePost) -> some View {
+        HStack(spacing: CYDS.Space.x5) {
+            SquareThreadsActionIcon(
+                systemName: post.isLiked == 1 ? "heart.fill" : "heart",
+                countText: SquareCountDisplay.text(post.likeCount),
+                tint: post.isLiked == 1 ? CYDS.Tone.danger : CYDS.Tone.text2
+            )
+            SquareThreadsActionIcon(
+                systemName: "bubble.right",
+                countText: SquareCountDisplay.text(post.commentCount),
+                tint: CYDS.Tone.text2
+            )
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func threadsCommentsSection(_ post: SquarePost) -> some View {
+        let threaded = SquareComment.threaded(comments.items)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: CYDS.Space.x2) {
+                Text("square.comments")
+                    .cyText(.label)
+                    .foregroundStyle(CYDS.Tone.text2)
+                if let count = post.commentCount, count > 0 {
+                    Text(verbatim: "\(count)")
+                        .cyText(.meta)
+                        .monospacedDigit()
+                        .foregroundStyle(CYDS.Tone.text3)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x1)
+
+            if legacyCommentDeleteFailed {
+                Label("square.xcx.delete.failed", systemImage: "exclamationmark.triangle")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.danger)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.vertical, CYDS.Space.x2)
+                    .accessibilityIdentifier("square.delete.legacyCommentFailed")
+            }
+            if let commentIssue {
+                SquareIssueView(
+                    error: commentIssue,
+                    retry: { Task { await loadComments(operation: generation, captured: key) } },
+                    title: comments.items.isEmpty ? "fixr3.square.commentsFailed" : "fixr3.square.moreCommentsFailed"
+                )
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x3)
+            }
+            if let commentRefreshIssue, !comments.items.isEmpty {
+                SquareIssueView(
+                    error: commentRefreshIssue,
+                    retry: { Task { await refreshAfterWrite(comments: true) } },
+                    title: "square.comments.refreshFailed"
+                )
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x3)
+                .accessibilityIdentifier("square.comments.refreshFailed")
+            }
+
+            ForEach(Array(threaded.enumerated()), id: \.element.id) { index, comment in
+                let connectsToNext = Self.commentConnectsToNext(at: index, in: threaded)
+                UGCBlockedFilterContainer(memberID: comment.memberID, authorName: comment.nickname) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        commentRow(comment, connectsToNext: connectsToNext)
+                            .accessibilityIdentifier("square.comment.\(comment.id)")
+                        if !connectsToNext {
+                            SquareThreadsHairline()
+                        }
+                    }
+                }
+            }
+
+            if commentsLoading {
+                if comments.items.isEmpty {
+                    CYSkeleton(variant: .row, label: "club.discussion.loading")
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.vertical, CYDS.Space.x3)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else {
+                    ProgressView { Text("mpr3.square.detail.loadingMoreComments").cyShimmer(active: true) }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, CYDS.Space.x3)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                }
+            } else if comments.items.isEmpty && commentIssue == nil {
+                Text(LocalizedStringKey(SquareDetailPageModel.emptyCommentsTitleKey))
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.vertical, CYDS.Space.x4)
+                    .accessibilityIdentifier("square.noComments")
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            }
+
+            if !commentsLoading && comments.hasMore && commentIssue == nil {
+                Button { Task { await loadComments(operation: generation, captured: key) } } label: {
+                    Text("square.moreComments").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.cy(.link))
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x3)
+                .accessibilityIdentifier("square.moreComments")
+                .onAppear { Task { await loadComments(operation: generation, captured: key) } }
+            }
+        }
+    }
+
+    /// True when the next row in `threaded` is a nested child reply belonging to the same root thread.
+    private static func commentConnectsToNext(at index: Int, in threaded: [SquareComment]) -> Bool {
+        guard index + 1 < threaded.count else { return false }
+        let current = threaded[index]
+        let next = threaded[index + 1]
+        guard next.parentID != nil else { return false }
+        let currentRoot = current.parentID == nil ? current.id : (current.rootID ?? current.parentID)
+        let nextRoot = next.rootID ?? next.parentID
+        return currentRoot != nil && currentRoot == nextRoot
+    }
+
+    /// Like · comment · repost · bookmark · share: stacks at AX5 so no icon clips.
     private var postActionLayout: AnyLayout {
         dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
-            : AnyLayout(HStackLayout(spacing: 28))
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x2))
+            : AnyLayout(HStackLayout(spacing: CYDS.Space.x5))
     }
-    /// Signed out: the same counts as `postActions`; every tap asks for sign-in first (MP ensureLoginFor).
+
+    /// Signed out: the same minimal Threads action row; every tap asks for sign-in first (MP ensureLoginFor).
     private func signedOutPostActions(_ post: SquarePost, signIn: @escaping () -> Void) -> some View {
         postActionLayout {
-            Button(action: signIn) {
-                Label { Text(verbatim: SquareCountDisplay.text(post.likeCount)) } icon: { Image(systemName: "heart") }
+            Button {
+                CYHaptics.selection.play()
+                signIn()
+            } label: {
+                SquareThreadsActionIcon(systemName: "heart", countText: SquareCountDisplay.text(post.likeCount), tint: CYDS.Tone.text2)
             }
-            .tint(.primary)
             .accessibilityLabel(Text("square.like"))
             .accessibilityHint(Text("mp.common.signIn"))
             .accessibilityIdentifier("square.detail.like.signIn")
-            Button(action: signIn) {
-                Label { Text(verbatim: SquareCountDisplay.text(post.commentCount)) } icon: { Image(systemName: "bubble.right") }
+
+            Button {
+                CYHaptics.selection.play()
+                signIn()
+            } label: {
+                SquareThreadsActionIcon(systemName: "bubble.right", countText: SquareCountDisplay.text(post.commentCount), tint: CYDS.Tone.text2)
             }
-            .tint(.primary)
             .accessibilityLabel(post.commentCount.map { Text("square.xcx.commentsA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
             .accessibilityHint(Text("mp.common.signIn"))
             .accessibilityIdentifier("square.detail.comment.signIn")
-        }
-        .buttonStyle(.plain).font(.body).labelStyle(.titleAndIcon)
-    }
-    /// Mini-program `actions`: like, comment and favourite with their counts. Favourite only where it can work.
-    private func postActions(_ post: SquarePost, actions: SocialActionCoordinator) -> some View {
-        postActionLayout {
-            Button { likeTapped(post, actions: actions) } label: {
-                Label {
-                    Text(verbatim: SquareCountDisplay.text(post.likeCount))
-                        .cyNumericRoll(Double(post.likeCount ?? 0))
-                } icon: {
-                    Image(systemName: post.isLiked == 1 ? "heart.fill" : "heart")
-                        .cyIconSwap(value: post.isLiked == 1)
-                        .cySuccessBounce(trigger: post.isLiked == 1)
-                }
+
+            Button {
+                CYHaptics.selection.play()
+                signIn()
+            } label: {
+                SquareThreadsActionIcon(systemName: "arrow.2.squarepath", tint: CYDS.Tone.text2)
             }
-            .animation(CYMotion.token(.snappy, reduceMotion: reduceMotion), value: post.isLiked)
-            .tint(post.isLiked == 1 ? .red : .primary)
-            .disabled(instantBusy)
-            .accessibilityLabel(Text(post.isLiked == 1 ? LocalizedStringKey("square.unlike") : LocalizedStringKey("square.like")))
-            .accessibilityValue(post.likeCount.map { Text("square.xcx.likesA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark)).accessibilityAddTraits(post.isLiked == 1 ? .isSelected : []).accessibilityIdentifier("square.detail.like")
-            if post.viewerCanComment {
-                Button { editor = .init(purpose: .comment, target: .post(post.id), text: "") } label: {
-                    Label { Text(verbatim: SquareCountDisplay.text(post.commentCount)).cyNumericRoll(Double(post.commentCount ?? 0)) } icon: { Image(systemName: "bubble.right") }
-                }
-                .tint(.primary)
-                .accessibilityLabel(post.commentCount.map { Text("square.xcx.commentsA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark)).accessibilityIdentifier("square.detail.comment")
-            } else {
-                Label { Text(verbatim: SquareCountDisplay.text(post.commentCount)) } icon: { Image(systemName: "bubble.right") }
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel(post.commentCount.map { Text("square.xcx.commentsA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
-            }
-            if post.generation == .communityV1 {
-                Button { bookmarkTapped(post, actions: actions) } label: {
-                    Image(systemName: post.isBookmarked == 1 ? "star.fill" : "star")
-                        .cyIconSwap(value: post.isBookmarked == 1)
-                        .cySuccessBounce(trigger: post.isBookmarked == 1)
-                }
-                    .disabled(instantBusy)
-                    .tint(post.isBookmarked == 1 ? CYColor.warningText : .primary).accessibilityAddTraits(post.isBookmarked == 1 ? .isSelected : []) // C-S2: saved state shows
-                    .accessibilityLabel(Text(LocalizedStringKey(post.isBookmarked == 1 ? "square.bookmark.remove" : "square.bookmark.add"))).accessibilityHint(Text("social.editor.bookmark")).accessibilityIdentifier("square.detail.bookmark")
-            }
-            // Mini `act-share` sits right after the other actions (owner 2026-11-09, Threads-style).
-            // native-r2 N-24: the system share sheet straight from `ShareLink` (no custom half sheet in between).
+            .accessibilityLabel(Text("social.editor.createPost"))
+            .accessibilityHint(Text("mp.common.signIn"))
+
             if let route = makeShareRoute(for: post) {
-                ShareLink(item: route.url, preview: SharePreview(Self.sharePreviewTitle(route.payload.excerpt))) { Image(systemName: "paperplane") }
-                    .tint(.primary)
-                    .simultaneousGesture(TapGesture().onEnded {
-                        MiniProgramAnalytics.track(analytics, "content_share", bizType: "square", bizID: MiniProgramAnalytics.bizID(post.id), pagePath: "/pages/square/detail/index")
-                    })
-                    .accessibilityLabel(Text("share.entry", tableName: "SocialParity")).accessibilityIdentifier("square.detail.share")
+                ShareLink(item: route.url, preview: SharePreview(Self.sharePreviewTitle(route.payload.excerpt))) {
+                    Image(systemName: "paperplane")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: actionIconSize, height: actionIconSize)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .frame(minHeight: CYDS.Size.touch)
+                }
+                .accessibilityLabel(Text("share.entry", tableName: "SocialParity"))
+                .accessibilityIdentifier("square.detail.share")
             }
             Spacer(minLength: 0)
         }
-        .buttonStyle(.plain).font(.body).labelStyle(.titleAndIcon)
-        .frame(minHeight: 44)
+        .buttonStyle(.plain)
+    }
+
+    /// Threads minimal action bar: ♡ count · 💬 count · ↻ · (bookmark if v1) · ✈.
+    private func postActions(_ post: SquarePost, actions: SocialActionCoordinator) -> some View {
+        let canRepost = SquareShareCard.build(id: post.id, audience: post.audience, lifecycle: post.lifecycle, contents: post.contents, images: post.images).includesPost
+        return postActionLayout {
+            Button {
+                CYHaptics.selection.play()
+                likeTapped(post, actions: actions)
+            } label: {
+                HStack(spacing: CYDS.Space.x1) {
+                    Image(systemName: post.isLiked == 1 ? "heart.fill" : "heart")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: actionIconSize, height: actionIconSize)
+                        .cyIconSwap(value: post.isLiked == 1)
+                        .cySuccessBounce(trigger: post.isLiked == 1)
+                    Text(verbatim: SquareCountDisplay.text(post.likeCount))
+                        .cyText(.meta)
+                        .monospacedDigit()
+                        .cyNumericRoll(Double(post.likeCount ?? 0))
+                }
+                .foregroundStyle(post.isLiked == 1 ? CYDS.Tone.danger : CYDS.Tone.text2)
+                .frame(minHeight: CYDS.Size.touch)
+                .contentShape(Rectangle())
+            }
+            .animation(CYMotion.token(.snappy, reduceMotion: reduceMotion), value: post.isLiked)
+            .disabled(instantBusy)
+            .accessibilityLabel(Text(post.isLiked == 1 ? LocalizedStringKey("square.unlike") : LocalizedStringKey("square.like")))
+            .accessibilityValue(post.likeCount.map { Text("square.xcx.likesA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
+            .accessibilityAddTraits(post.isLiked == 1 ? .isSelected : [])
+            .accessibilityIdentifier("square.detail.like")
+
+            if post.viewerCanComment {
+                Button {
+                    CYHaptics.selection.play()
+                    editor = .init(purpose: .comment, target: .post(post.id), text: "")
+                } label: {
+                    HStack(spacing: CYDS.Space.x1) {
+                        Image(systemName: "bubble.right")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: actionIconSize, height: actionIconSize)
+                        Text(verbatim: SquareCountDisplay.text(post.commentCount))
+                            .cyText(.meta)
+                            .monospacedDigit()
+                            .cyNumericRoll(Double(post.commentCount ?? 0))
+                    }
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .frame(minHeight: CYDS.Size.touch)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel(post.commentCount.map { Text("square.xcx.commentsA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
+                .accessibilityIdentifier("square.detail.comment")
+            } else {
+                SquareThreadsActionIcon(
+                    systemName: "bubble.right",
+                    countText: SquareCountDisplay.text(post.commentCount),
+                    tint: CYDS.Tone.text3
+                )
+                .accessibilityLabel(post.commentCount.map { Text("square.xcx.commentsA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
+            }
+
+            if canRepost {
+                Button {
+                    CYHaptics.selection.play()
+                    CYMotion.animate(.snappy, reduceMotion: reduceMotion) { repostPulse.toggle() }
+                    detailCloudFeed.onRepost?(post)
+                } label: {
+                    SquareThreadsActionIcon(
+                        systemName: "arrow.2.squarepath",
+                        tint: CYDS.Tone.text2,
+                        bounceTrigger: repostPulse
+                    )
+                }
+                .accessibilityLabel(Text("social.editor.createPost"))
+            }
+
+            if post.generation == .communityV1 {
+                Button {
+                    CYHaptics.selection.play()
+                    bookmarkTapped(post, actions: actions)
+                } label: {
+                    Image(systemName: post.isBookmarked == 1 ? "star.fill" : "star")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: actionIconSize, height: actionIconSize)
+                        .cyIconSwap(value: post.isBookmarked == 1)
+                        .cySuccessBounce(trigger: post.isBookmarked == 1)
+                        .foregroundStyle(post.isBookmarked == 1 ? CYDS.Tone.warning : CYDS.Tone.text2)
+                        .frame(minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle())
+                }
+                .disabled(instantBusy)
+                .accessibilityAddTraits(post.isBookmarked == 1 ? .isSelected : [])
+                .accessibilityLabel(Text(LocalizedStringKey(post.isBookmarked == 1 ? "square.bookmark.remove" : "square.bookmark.add")))
+                .accessibilityHint(Text("social.editor.bookmark"))
+                .accessibilityIdentifier("square.detail.bookmark")
+            }
+
+            if let route = makeShareRoute(for: post) {
+                ShareLink(item: route.url, preview: SharePreview(Self.sharePreviewTitle(route.payload.excerpt))) {
+                    Image(systemName: "paperplane")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: actionIconSize, height: actionIconSize)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .frame(minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle())
+                }
+                .simultaneousGesture(TapGesture().onEnded {
+                    CYHaptics.selection.play()
+                    MiniProgramAnalytics.track(analytics, "content_share", bizType: "square", bizID: MiniProgramAnalytics.bizID(post.id), pagePath: "/pages/square/detail/index")
+                })
+                .accessibilityLabel(Text("share.entry", tableName: "SocialParity"))
+                .accessibilityIdentifier("square.detail.share")
+            }
+            Spacer(minLength: 0)
+        }
+        .buttonStyle(.plain)
         .cyHaptic(.impactLight, trigger: post.isLiked)
         .cyHaptic(.impactLight, trigger: post.isBookmarked)
     }
@@ -520,8 +843,6 @@ import SwiftUI
     private var legacyPostDeleteMessage: String {
         appLocalized("square.xcx.delete.postCascade", locale: locale) + "\n" + appLocalized("square.xcx.delete.postIrreversible", locale: locale)
     }
-    /// MP cy-post-actions (Figma 347:737): two grouped cards, reversible (编辑) then disposal (删除 / 举报).
-    /// Native `Menu` sections draw the same split; 屏蔽 (App Store UGC safety) closes the disposal group.
     private func postMenu(_ post: SquarePost, actions: SocialActionCoordinator) -> some View {
         Menu {
             if post.memberID == actions.identity.accountID, workspace != nil || contentGeneration != .communityV1 {
@@ -533,7 +854,11 @@ import SwiftUI
                 postDisposalItems(post, actions: actions)
             }
         } label: {
-            Label("social.actions", systemImage: "ellipsis.circle").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+            Label("social.actions", systemImage: "ellipsis")
+                .labelStyle(.iconOnly)
+                .foregroundStyle(CYDS.Tone.text3)
+                .frame(minWidth: 28, minHeight: 28)
+                .contentShape(Rectangle())
         }
         .accessibilityLabel(Text("social.actions"))
         .accessibilityIdentifier("social.post.actions")
@@ -568,12 +893,32 @@ import SwiftUI
                     .accessibilityIdentifier("square.block.postEntry")
             }
     }
-    @ViewBuilder private func commentRow(_ comment: SquareComment) -> some View {
+    @ViewBuilder private func commentRow(_ comment: SquareComment, connectsToNext: Bool) -> some View {
         if comment.lifecycle == "DELETED" {
-            // Source deleted-row placeholder; the removed body is never shown.
-            Text("square.xcx.commentDeleted").font(.subheadline).foregroundStyle(.secondary)
-                .padding(.leading, comment.parentID == nil ? 0 : 12)
-        } else { liveCommentRow(comment) }
+            HStack(alignment: .top, spacing: CYDS.Space.x3) {
+                VStack(spacing: CYDS.Space.x2) {
+                    Circle()
+                        .fill(CYDS.Tone.card)
+                        .frame(width: 32, height: 32)
+                        .overlay(Image(systemName: "minus").cyText(.caption).foregroundStyle(CYDS.Tone.text3))
+                        .accessibilityHidden(true)
+                    if connectsToNext {
+                        SquareThreadsConnectorLine()
+                    }
+                }
+                .frame(width: 38)
+                Text("square.xcx.commentDeleted")
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .padding(.top, CYDS.Space.x1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, connectsToNext ? CYDS.Space.x2 : CYDS.Space.x3)
+        } else {
+            liveCommentRow(comment, connectsToNext: connectsToNext)
+        }
     }
     /// MP square/detail wxml:133-135: the 加号 `icon_jia` on a commenter's avatar follows them. Shown only when the
     /// follow state is known to be "not following" and the commenter is not the viewer (same rule as the post avatar menu).
@@ -590,123 +935,186 @@ import SwiftUI
             .accessibilityIdentifier("square.comment.follow.\(comment.id)")
         }
     }
-    /// Like · reply · report · delete · ⋯ in one row; at AX text sizes they stack so no action is pushed off screen.
+    /// Like · reply · report · delete in one minimal row; stacks at AX sizes.
     private var commentActionLayout: AnyLayout {
         dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
-            : AnyLayout(HStackLayout(spacing: 20))
+            : AnyLayout(HStackLayout(spacing: CYDS.Space.x4))
     }
-    /// Mini-program comment row: avatar, name and time; the text; then like count, reply and the overflow actions.
-    private func liveCommentRow(_ comment: SquareComment) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            SquareAuthorAvatar(source: comment.avatar, size: 32)
-                .overlay(alignment: .bottomTrailing) { commentFollowBadge(comment) }
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline) {
+    /// Threads-style comment row: 38pt left avatar + vertical connector line linking parent to nested child replies.
+    private func liveCommentRow(_ comment: SquareComment, connectsToNext: Bool) -> some View {
+        HStack(alignment: .top, spacing: CYDS.Space.x3) {
+            VStack(spacing: CYDS.Space.x2) {
+                SquareAuthorAvatar(source: comment.avatar, size: 32)
+                    .overlay(alignment: .bottomTrailing) { commentFollowBadge(comment) }
+                if connectsToNext {
+                    SquareThreadsConnectorLine()
+                }
+            }
+            .frame(width: 38)
+
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                HStack(alignment: .center, spacing: CYDS.Space.x2) {
                     if let accountReader, comment.memberID > 0 {
-                        NavigationLink { SocialPublicProfileView(memberID: comment.memberID, reader: accountReader, squareReader: reader, actions: actions).cyPushedChrome(domain: .player) } label: { commentAuthor(comment) }
-                            .buttonStyle(.plain).tint(.primary)
+                        NavigationLink {
+                            SocialPublicProfileView(memberID: comment.memberID, reader: accountReader, squareReader: reader, actions: actions)
+                                .cyPushedChrome(domain: .player)
+                        } label: { commentAuthor(comment) }
+                        .buttonStyle(.plain)
                     } else {
                         commentAuthor(comment)
                     }
-                    Spacer(minLength: 8)
-                    if !comment.createTime.isEmpty { SquareXcxRelativeTime(createTime: comment.createTime, now: Date(), detailFormat: true).font(.caption).foregroundStyle(.secondary) }
-                }
-                if let name = comment.replyName(in: comments.items) {
-                    Text("square.replyingTo \(name)").font(.caption).foregroundStyle(.secondary)
-                }
-                if let contents = comment.contents { Text(verbatim: contents).textSelection(.enabled) }
-                NativeMediaGalleryEntry(sources: comment.images, scope: reader.scope, titleKey: "media.destination.squareImages")
-                commentActionLayout {
-                    let likeLabel = Label {
-                        Text(verbatim: SquareCountDisplay.text(comment.likeCount))
-                            .cyNumericRoll(Double(comment.likeCount ?? 0))
-                    } icon: {
-                        Image(systemName: comment.isLiked == 0 ? "heart" : "heart.fill")
-                            .cyIconSwap(value: comment.isLiked != 0)
-                            .cySuccessBounce(trigger: comment.isLiked != 0)
+                    Spacer(minLength: CYDS.Space.x2)
+                    if !comment.createTime.isEmpty {
+                        SquareXcxRelativeTime(createTime: comment.createTime, now: Date(), detailFormat: true)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .lineLimit(1)
+                            .fixedSize()
                     }
-                        .font(.caption).foregroundStyle(comment.isLiked == 0 ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
-                    if let actions, actions.identity.accountID != nil {
-                        // C-S4 (MP comment row): like and 回复 act inline; the ⋯ menu keeps block / delete.
-                        Button { commentLikeTapped(comment, actions: actions) } label: { likeLabel }
-                            .disabled(instantBusy)
-                            .buttonStyle(.plain)
-                            .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
-                            .accessibilityLabel(Text(comment.isLiked == 0 ? LocalizedStringKey("square.like") : LocalizedStringKey("square.unlike")))
-                            .accessibilityValue(comment.likeCount.map { Text("square.xcx.likesA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
-                            .accessibilityIdentifier("square.comment.like.\(comment.id)")
-                            .cyHaptic(.impactLight, trigger: comment.isLiked)
-                        if post?.viewerCanComment == true {
-                            Button { editor = .init(purpose: .comment, target: .comment(postID: id, commentID: comment.id), text: "") } label: {
-                                Text("social.reply").font(.caption).foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                            .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
-                            .accessibilityIdentifier("square.comment.reply.\(comment.id)")
-                        }
-                    } else {
-                        likeLabel
-                            .accessibilityLabel(comment.likeCount.map { Text("square.xcx.likesA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
-                    }
-                    // Mini-program comment row keeps 举报 visible beside the like count, not inside the overflow.
-                    if let actions, actions.identity.accountID != nil, comment.generation != .unknown {
-                        Button { reportComment(comment) } label: {
-                            Text(LocalizedStringKey(commentReported(comment) ? "social1128.reported" : "square.report"))
-                                .font(.caption).foregroundStyle(.secondary)
-                                .cyTextSwap(value: commentReported(comment))
-                        }
-                            .buttonStyle(.plain)
-                            .disabled(commentReported(comment))
-                            .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle()) // C-S5
-                            .accessibilityLabel(Text(LocalizedStringKey(commentReported(comment) ? "social1128.reported" : "square.report")))
-                            .accessibilityIdentifier("squareReport.commentEntry.\(comment.id)")
-                    }
-                    // MP A-04 (index.wxml:162-164): the author's own comment shows 删除 inline, right after 举报.
-                    if let actions, actions.identity.accountID != nil, comment.memberID == actions.identity.accountID, let post,
-                       let target = SquareDeletionTarget(post: post, comment: comment), deletion?.isAllowed(target) == true {
-                        Button(role: .destructive) { deletion?.prepare(target) } label: { Text("square.xcx.delete.comment").font(.caption) }
-                            .buttonStyle(.plain)
-                            .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
-                            .accessibilityLabel(Text("square.xcx.delete.commentConfirm"))
-                            .accessibilityIdentifier("square.delete.commentEntry.\(comment.id)")
-                    }
-                    if comment.generation == .legacySquare, let actions, let viewer = actions.identity.accountID, comment.memberID == viewer {
-                        Button(role: .destructive) { legacyCommentTarget = comment } label: { Text("square.xcx.delete.comment").font(.caption) }
-                            .buttonStyle(.plain)
-                            .disabled(legacyCommentDeleting)
-                            .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
-                            .accessibilityLabel(Text("square.xcx.delete.commentConfirm"))
-                            .accessibilityIdentifier("square.delete.legacyCommentEntry.\(comment.id)")
-                    }
-                    Spacer(minLength: 0)
                     if let actions, actions.identity.accountID != nil,
                        SquareAuthorSafety.showsBlockEntry(authorMemberID: comment.memberID, viewerMemberID: actions.identity.accountID) {
-                        // ⋯ holds only 屏蔽 (App Store UGC safety); like, 回复, 举报 and 删除 are inline as in the MP.
                         Menu {
                             Button("square.block", systemImage: "hand.raised") {
                                 blockTarget = .init(memberID: comment.memberID, authorName: comment.nickname)
                             }
-                                .accessibilityIdentifier("square.block.commentEntry.\(comment.id)")
+                            .accessibilityIdentifier("square.block.commentEntry.\(comment.id)")
                         } label: {
-                            Label("social.actions", systemImage: "ellipsis").labelStyle(.iconOnly).frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                            Label("social.actions", systemImage: "ellipsis")
+                                .labelStyle(.iconOnly)
+                                .foregroundStyle(CYDS.Tone.text3)
+                                .frame(minWidth: 28, minHeight: 28)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(Self.commentMoreLabel(comment.nickname))
                         .accessibilityIdentifier("social.comment.actions.\(comment.id)")
                     }
                 }
+                if let name = comment.replyName(in: comments.items) {
+                    Text("square.replyingTo \(name)")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                }
+                if let contents = comment.contents {
+                    Text(verbatim: contents)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+                if !comment.images.isEmpty {
+                    SquareThreadsMediaStrip(sources: comment.images, scope: reader.scope, titleKey: "media.destination.squareImages", compact: true)
+                        .padding(.top, CYDS.Space.x1)
+                }
+                commentActionRow(comment)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.leading, comment.parentID == nil ? 0 : 24)
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.top, CYDS.Space.x3)
+        .padding(.bottom, connectsToNext ? CYDS.Space.x2 : CYDS.Space.x3)
+    }
+
+    private func commentActionRow(_ comment: SquareComment) -> some View {
+        let likeLabel = HStack(spacing: CYDS.Space.x1) {
+            Image(systemName: comment.isLiked == 0 ? "heart" : "heart.fill")
+                .resizable()
+                .scaledToFit()
+                .frame(width: commentLikeIconSize, height: commentLikeIconSize)
+                .cyIconSwap(value: comment.isLiked != 0)
+                .cySuccessBounce(trigger: comment.isLiked != 0)
+            Text(verbatim: SquareCountDisplay.text(comment.likeCount))
+                .cyText(.caption)
+                .monospacedDigit()
+                .cyNumericRoll(Double(comment.likeCount ?? 0))
+        }
+        .foregroundStyle(comment.isLiked == 0 ? CYDS.Tone.text3 : CYDS.Tone.danger)
+
+        return commentActionLayout {
+            if let actions, actions.identity.accountID != nil {
+                Button {
+                    CYHaptics.selection.play()
+                    commentLikeTapped(comment, actions: actions)
+                } label: { likeLabel }
+                .disabled(instantBusy)
+                .buttonStyle(.plain)
+                .frame(minHeight: CYDS.Size.touch)
+                .contentShape(Rectangle())
+                .accessibilityLabel(Text(comment.isLiked == 0 ? LocalizedStringKey("square.like") : LocalizedStringKey("square.unlike")))
+                .accessibilityValue(comment.likeCount.map { Text("square.xcx.likesA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
+                .accessibilityIdentifier("square.comment.like.\(comment.id)")
+                .cyHaptic(.impactLight, trigger: comment.isLiked)
+
+                if post?.viewerCanComment == true {
+                    Button {
+                        CYHaptics.selection.play()
+                        editor = .init(purpose: .comment, target: .comment(postID: id, commentID: comment.id), text: "")
+                    } label: {
+                        Text("social.reply").cyText(.caption).foregroundStyle(CYDS.Tone.text3)
+                    }
+                    .buttonStyle(.plain)
+                    .frame(minHeight: CYDS.Size.touch)
+                    .contentShape(Rectangle())
+                    .accessibilityIdentifier("square.comment.reply.\(comment.id)")
+                }
+            } else {
+                likeLabel
+                    .frame(minHeight: CYDS.Size.touch)
+                    .accessibilityLabel(comment.likeCount.map { Text("square.xcx.likesA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
+            }
+
+            if let actions, actions.identity.accountID != nil, comment.generation != .unknown {
+                Button { reportComment(comment) } label: {
+                    Text(LocalizedStringKey(commentReported(comment) ? "social1128.reported" : "square.report"))
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .cyTextSwap(value: commentReported(comment))
+                }
+                .buttonStyle(.plain)
+                .disabled(commentReported(comment))
+                .frame(minHeight: CYDS.Size.touch)
+                .contentShape(Rectangle())
+                .accessibilityLabel(Text(LocalizedStringKey(commentReported(comment) ? "social1128.reported" : "square.report")))
+                .accessibilityIdentifier("squareReport.commentEntry.\(comment.id)")
+            }
+
+            if let actions, actions.identity.accountID != nil, comment.memberID == actions.identity.accountID, let post,
+               let target = SquareDeletionTarget(post: post, comment: comment), deletion?.isAllowed(target) == true {
+                Button(role: .destructive) { deletion?.prepare(target) } label: {
+                    Text("square.xcx.delete.comment").cyText(.caption).foregroundStyle(CYDS.Tone.danger)
+                }
+                .buttonStyle(.plain)
+                .frame(minHeight: CYDS.Size.touch)
+                .contentShape(Rectangle())
+                .accessibilityLabel(Text("square.xcx.delete.commentConfirm"))
+                .accessibilityIdentifier("square.delete.commentEntry.\(comment.id)")
+            }
+
+            if comment.generation == .legacySquare, let actions, let viewer = actions.identity.accountID, comment.memberID == viewer {
+                Button(role: .destructive) { legacyCommentTarget = comment } label: {
+                    Text("square.xcx.delete.comment").cyText(.caption).foregroundStyle(CYDS.Tone.danger)
+                }
+                .buttonStyle(.plain)
+                .disabled(legacyCommentDeleting)
+                .frame(minHeight: CYDS.Size.touch)
+                .contentShape(Rectangle())
+                .accessibilityLabel(Text("square.xcx.delete.commentConfirm"))
+                .accessibilityIdentifier("square.delete.legacyCommentEntry.\(comment.id)")
+            }
+            Spacer(minLength: 0)
+        }
     }
     private func reportComment(_ comment: SquareComment) {
         if comment.generation == .legacySquare { editor = .init(purpose: .report, target: .comment(postID: id, commentID: comment.id), text: "") }
         else if let post, let target = try? SquareReportTarget(post: post, comment: comment) { reportTarget = .init(target: target) }
     }
     @ViewBuilder private func commentAuthor(_ comment: SquareComment) -> some View {
-        if let nickname = comment.nickname, !nickname.isEmpty { Text(verbatim: nickname).font(.subheadline.weight(.semibold)) }
-        else { Text("square.unknownAuthor").font(.subheadline.weight(.semibold)) }
+        if let nickname = comment.nickname, !nickname.isEmpty {
+            Text(verbatim: nickname).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text).lineLimit(1)
+        } else {
+            Text("square.unknownAuthor").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text).lineLimit(1)
+        }
     }
     private struct DeletionRoute: Identifiable { let target: SquareDeletionTarget; var id: SquareDeletionTarget { target } }
     private var deletionBinding: Binding<DeletionRoute?> {
@@ -1013,13 +1421,13 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
         return url
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            HStack(spacing: CYSpacing.md) {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            HStack(spacing: CYDS.Space.x3) {
                 coverThumbnail
                 VStack(alignment: .leading, spacing: 2) {
                     if post.isTopicTemplate {
                         Text("square.xcx.templateBadge")
-                            .cyText(.label)
+                            .cyText(.caption)
                             .foregroundStyle(CYDS.Tone.text2)
                     }
                     if let title = post.referenceTitle {
@@ -1042,6 +1450,12 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
             }
             SquareRelatedTopicLink(post: post, source: source, squareReader: reader, titleKey: "square.play.try", onSelect: onSelectTopic)
         }
+        .padding(CYDS.Space.x3)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                .strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+        )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("square.detail.playCard")
         .navigationDestination(item: $copiedDraft) { draft in
@@ -1049,7 +1463,7 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
         }
     }
     @ViewBuilder private var coverThumbnail: some View {
-        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
         Group {
             if let coverURL {
                 AsyncImage(url: coverURL) { phase in
@@ -1097,98 +1511,95 @@ struct SquareDetailIssueView: View {
         }
     }
     var body: some View {
-        Section {
-            ContentUnavailableView {
-                Label {
-                    Text(titleKey).accessibilityIdentifier("square.error")
-                } icon: {
-                    // Round 4 image parity: MP `cy-empty kind="empty"` (社区暂未开放 / 这条帖文暂不可用) keeps the MP empty
-                    // art; 没有找到这条帖文 (missing-param) and 动态加载失败 keep their state glyphs.
-                    if kind == .closed || kind == .unavailable {
-                        CYEmptyIllustration(kind: .generic, size: 96)
-                    } else {
-                        Image(systemName: kind == .failed ? "exclamationmark.circle" : "info.circle")
-                    }
-                }
-            } description: {
-                // MP index.js:1040-1086 `detailError`: the server message, else 服务暂时无法提供这条动态; a dropped request reads
-                // 网络异常，请检查连接后重试 so the person knows what to do.
-                if kind == .failed {
-                    if let failure = error as? SquareReadFailure, case let .server(_, message) = failure {
-                        if let message, !message.isEmpty { Text(verbatim: message).textSelection(.enabled) }
-                        else { Text("mpr3.square.detail.serviceError") }
-                    } else {
-                        Text("mpr3.square.detail.networkError")
-                    }
-                }
-            } actions: { CYStateActions {
-                if kind == .failed {
-                    Button("square.retry", action: retry).buttonStyle(.cy(.primary, fullWidth: false)).accessibilityIdentifier("square.retry")
-                }
-                // MP gone state's CTA is 返回; every other shell says 返回上一页.
-                if kind == .gone {
-                    Button(LocalizedStringKey("common.back"), action: back).buttonStyle(.cy(.primary, fullWidth: false))
-                        .accessibilityIdentifier("square.detail.back")
+        ContentUnavailableView {
+            Label {
+                Text(titleKey).accessibilityIdentifier("square.error")
+            } icon: {
+                if kind == .closed || kind == .unavailable {
+                    CYEmptyIllustration(kind: .generic, size: 96)
                 } else {
-                    Button("square.detail.back", action: back).buttonStyle(.cy(.secondary, fullWidth: false))
-                        .accessibilityIdentifier("square.detail.back")
+                    Image(systemName: kind == .failed ? "exclamationmark.circle" : "info.circle")
                 }
-            } }
-        }
+            }
+        } description: {
+            if kind == .failed {
+                if let failure = error as? SquareReadFailure, case let .server(_, message) = failure {
+                    if let message, !message.isEmpty { Text(verbatim: message).textSelection(.enabled) }
+                    else { Text("mpr3.square.detail.serviceError") }
+                } else {
+                    Text("mpr3.square.detail.networkError")
+                }
+            }
+        } actions: { CYStateActions {
+            if kind == .failed {
+                Button("square.retry", action: retry).buttonStyle(.cy(.primary, fullWidth: false)).accessibilityIdentifier("square.retry")
+            }
+            if kind == .gone {
+                Button(LocalizedStringKey("common.back"), action: back).buttonStyle(.cy(.primary, fullWidth: false))
+                    .accessibilityIdentifier("square.detail.back")
+            } else {
+                Button("square.detail.back", action: back).buttonStyle(.cy(.secondary, fullWidth: false))
+                    .accessibilityIdentifier("square.detail.back")
+            }
+        } }
     }
 }
 
 /// MP components/cy/completion-share-card (square/detail/index.wxml:57-75) on the detail page.
-/// Title row (walk, title or 本次漫游, medals) and 路线节点 when no activity stats block already shows them,
-/// then the result image (roam results are a tall image: fit, not fill). Stats and kudos come from the activity block.
 struct SquareDetailCompletionCard: View {
     let post: SquarePost
     let cover: String?
     let showsTitleRow: Bool
     let scope: UUID
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             if showsTitleRow {
-                HStack(spacing: 10) {
-                    Image(systemName: "figure.walk").foregroundStyle(.secondary).accessibilityHidden(true)
-                    titleText.font(.headline)
+                HStack(spacing: CYDS.Space.x2) {
+                    Image(systemName: "figure.walk").foregroundStyle(CYDS.Tone.text2).accessibilityHidden(true)
+                    titleText.cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
                     Spacer(minLength: 0)
                     SquareDetailMedalPill(gold: post.medalGold, silver: post.medalSilver, bronze: post.medalBronze)
                 }
                 if post.dataType != 3 && post.nodeTotal > 0 {
                     LabeledContent {
-                        Text(verbatim: String(post.nodeTotal)).monospacedDigit()
+                        Text(verbatim: String(post.nodeTotal)).monospacedDigit().foregroundStyle(CYDS.Tone.text)
                     } label: {
-                        Text("mpr3.square.detail.routeStops")
+                        Text("mpr3.square.detail.routeStops").foregroundStyle(CYDS.Tone.text2)
                     }
+                    .cyText(.meta)
                     .accessibilityIdentifier("square.detail.completion.nodes")
                 }
             }
             if let cover {
-                NativeMediaGalleryEntry(sources: [cover], scope: scope, titleKey: "media.destination.squareImages")
+                SquareThreadsMediaStrip(sources: [cover], scope: scope, titleKey: "media.destination.squareImages", trailingBleed: 0)
             }
             commentPreview
         }
+        .padding(CYDS.Space.x3)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                .strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+        )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("square.detail.completionCard")
     }
-    /// MP CommentPreview (completion-share-card/index.wxml:63-70, tail defaults true on the detail page):
-    /// one comment (nick + text) unless the activity block already shows it, then 查看全部 N 条评论 when N > 0.
     @ViewBuilder private var commentPreview: some View {
         let count = post.commentCount ?? 0
         let author = post.strava.commentAuthor
         let line = post.strava.commentBody
         if showsTitleRow && (author != nil || line != nil) {
             HStack(alignment: .firstTextBaseline) {
-                if let author { Text(verbatim: author).font(.subheadline.weight(.medium)) }
-                if let line { Text(verbatim: line).font(.subheadline).foregroundStyle(.secondary).lineLimit(2) }
+                if let author { Text(verbatim: author).cyText(.label).foregroundStyle(CYDS.Tone.text) }
+                if let line { Text(verbatim: line).cyText(.meta).foregroundStyle(CYDS.Tone.text2).lineLimit(2) }
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("square.detail.completion.comment")
         }
         if count > 0 {
             Text("mpr3.square.detail.allComments \(count)")
-                .font(.footnote).foregroundStyle(.secondary)
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text3)
                 .accessibilityIdentifier("square.detail.completion.allComments")
         }
     }
@@ -1222,8 +1633,8 @@ struct SquareDetailMedalPill: View {
                 .frame(height: min(medalHeight, 40))
                 .accessibilityHidden(true)
             }
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .cyText(.meta)
+            .foregroundStyle(CYDS.Tone.text2)
             .accessibilityIdentifier("square.detail.medals")
         }
     }

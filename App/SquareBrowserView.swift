@@ -139,30 +139,41 @@ import SwiftUI
                                     .padding(.horizontal, CYDS.Space.pageX)
                             }
                         }
-                        ForEach(pagination.items) { post in
-                            UGCBlockedFilterContainer(memberID: post.memberID, authorName: post.nickname) {
-                                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                                    NavigationLink { postDetail(post.id) } label: {
-                                        SquareXcxPostCard(post: post, mediaScope: reader.scope, showsMedia: false)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityIdentifier("square.row.\(post.id)")
-                                    .contextMenu {
-                                        if actions?.identity.accountID != post.memberID, post.memberID > 0 {
-                                            UGCReviewSafetyFooter(
-                                                target: post.generation == .communityV1
-                                                    ? .community(targetType: .content, targetID: post.id)
-                                                    : .creativeSquarePost(id: post.id),
-                                                subjectTitle: post.contents,
-                                                authorMemberID: post.memberID,
-                                                authorName: post.nickname
-                                            )
+                        if !pagination.items.isEmpty {
+                            LazyVStack(alignment: .leading, spacing: 0) {
+                                SquareThreadsHairline()
+                                ForEach(pagination.items) { post in
+                                    UGCBlockedFilterContainer(memberID: post.memberID, authorName: post.nickname) {
+                                        VStack(alignment: .leading, spacing: 0) {
+                                            SquareThreadsFeedRow(
+                                                post: post,
+                                                mediaScope: reader.scope,
+                                                onLike: feedLikeAction(post),
+                                                onComment: { openedPost = post.id },
+                                                onRepost: feedRepostAction(post),
+                                                onActions: actions == nil ? nil : { presentActions(post) }
+                                            ) {
+                                                postDetail(post.id)
+                                            } safetyContextMenu: {
+                                                AnyView(
+                                                    Group {
+                                                        if actions?.identity.accountID != post.memberID, post.memberID > 0 {
+                                                            UGCReviewSafetyFooter(
+                                                                target: post.generation == .communityV1
+                                                                    ? .community(targetType: .content, targetID: post.id)
+                                                                    : .creativeSquarePost(id: post.id),
+                                                                subjectTitle: post.contents,
+                                                                authorMemberID: post.memberID,
+                                                                authorName: post.nickname
+                                                            )
+                                                        }
+                                                    }
+                                                )
+                                            }
+                                            SquareThreadsHairline()
                                         }
                                     }
-                                    NativeMediaGalleryEntry(sources: post.images, scope: reader.scope, titleKey: "media.destination.squareImages", compact: true)
-                                    Divider()
                                 }
-                                .padding(.horizontal, CYDS.Space.pageX)
                             }
                         }
                         if pagination.continuationInvalid {
@@ -438,6 +449,18 @@ import SwiftUI
         cloudEditor = nil
         actionPost = nil
         cloudReport = .init(target: target)
+    }
+    private func feedLikeAction(_ post: SquarePost) -> (() -> Void)? {
+        if actions != nil {
+            return { openCloudEditor(.like, .post(post.id), "", post.generation == .legacySquare ? .legacySquare : .communityV1) }
+        }
+        return rootSignIn.isAvailable ? { rootSignIn() } : nil
+    }
+    private func feedRepostAction(_ post: SquarePost) -> (() -> Void)? {
+        let card = SquareShareCard.build(id: post.id, audience: post.audience, lifecycle: post.lifecycle, contents: post.contents, images: post.images)
+        guard card.includesPost else { return nil }
+        if actions != nil { return { repost(post) } }
+        return rootSignIn.isAvailable ? { rootSignIn() } : nil
     }
     private func repost(_ post: SquarePost) {
         let card = SquareShareCard.build(id: post.id, audience: post.audience, lifecycle: post.lifecycle, contents: post.contents, images: post.images)

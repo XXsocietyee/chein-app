@@ -95,99 +95,599 @@ struct SquarePostContent: View {
     /// and the post body is text, the play / completion card and the photos. The detail passes false to drop the list
     /// card's extra fact rows (等级徽章 / 地点 / 俱乐部 / 关联 / 进度 / 已完成) and to use the detail time format.
     var listFacts = true
-    @ScaledMetric(relativeTo: .headline) private var verifiedSize: CGFloat = 12
+    /// Threads vertical connector line under the author avatar when replies follow.
+    var showsThreadLine = false
+    @ScaledMetric(relativeTo: .headline) private var verifiedSize: CGFloat = 13
     @Environment(\.dynamicTypeSize) private var typeSize
     private static let disclosures: Set<String> = ["SPONSORED", "GIFTED", "MERCHANT_OWNER", "MERCHANT_EMPLOYEE"]
+
     private func followButton(_ action: @escaping () -> Void) -> some View {
         Button("fixr3.square.follow", action: action)
             .buttonStyle(.cy(.text, fullWidth: false))
             .accessibilityIdentifier("square.detail.follow")
     }
-    /// Mini-program `post-head`: avatar, name, time; then the text, media and the post's own facts.
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center, spacing: 10) {
-                if avatarMenuItems.isEmpty || onAvatarPick == nil { SquareAuthorAvatar(source: post.avatar) }
-                else {
-                    Menu {
-                        ForEach(avatarMenuItems) { item in
-                            Button { onAvatarPick?(item.id) } label: {
-                                if let symbol = item.systemImage {
-                                    Label { Text(item.title, tableName: item.tableName) } icon: { Image(systemName: symbol) }
-                                } else {
-                                    Text(item.title, tableName: item.tableName)
-                                }
-                            }
-                        }
-                    } label: { SquareAuthorAvatar(source: post.avatar) }
-                        .accessibilityLabel(Text("avatarMenu.open", tableName: "SocialParity"))
-                        .accessibilityIdentifier("square.avatarMenu")
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 4) {
-                        if let name = post.nickname, !name.isEmpty { Text(verbatim: name).font(.headline) }
-                        else { Text("square.unknownAuthor").font(.headline) }
-                        if post.verified {
-                            // MP: components/cy/post-card/index.wxml:25 (icon_rz.png, .post-card__verified 24rpx)
-                            MPAsset.FeatureIcon.iconRz.resizable().scaledToFit().frame(width: verifiedSize, height: verifiedSize)
-                                .accessibilityLabel(Text("square.verified"))
+
+    @ViewBuilder private var avatarView: some View {
+        if avatarMenuItems.isEmpty || onAvatarPick == nil {
+            SquareAuthorAvatar(source: post.avatar, size: 36)
+        } else {
+            Menu {
+                ForEach(avatarMenuItems) { item in
+                    Button { onAvatarPick?(item.id) } label: {
+                        if let symbol = item.systemImage {
+                            Label { Text(item.title, tableName: item.tableName) } icon: { Image(systemName: symbol) }
+                        } else {
+                            Text(item.title, tableName: item.tableName)
                         }
                     }
-                    if !post.createTime.isEmpty { SquareXcxRelativeTime(createTime: post.createTime, now: Date(), detailFormat: !listFacts).font(.caption).foregroundStyle(.secondary) }
                 }
-                // a11y-dt r3: name, verified mark and time are one VoiceOver stop ("Mia, Verified, 5 min ago").
-                .accessibilityElement(children: .combine)
-                Spacer(minLength: 0)
-                if let onFollow, !typeSize.isAccessibilitySize { followButton(onFollow) }
+            } label: {
+                SquareAuthorAvatar(source: post.avatar, size: 36)
             }
-            // a11y-dt: at accessibility sizes 关注 squeezed the author name to a few letters per line beside the avatar,
-            // so it moves under the post head there.
-            if let onFollow, typeSize.isAccessibilitySize { followButton(onFollow) }
-            if listFacts, post.memberLevel > 0 || post.authorBadge != nil || post.noticeBadge != nil {
-                HStack(spacing: 8) {
-                    if post.memberLevel > 0 { Text("square.levelBadge \(post.memberLevel)") }
-                    if let badge = post.authorBadge { Text(verbatim: badge) }
-                    if let badge = post.noticeBadge { Text(verbatim: badge).bold() }
-                }
-                .font(.caption).foregroundStyle(.secondary)
-                .accessibilityElement(children: .combine)
-            }
-            if let contents = post.contents, !contents.isEmpty { Text(verbatim: contents).lineLimit(compact ? 3 : nil).textSelection(.enabled) }
-            SquareCloudStravaSection(post: post)
-            if showImages && !post.images.isEmpty {
-                NativeMediaGalleryEntry(sources: post.images, scope: mediaScope, titleKey: "media.destination.squareImages", compact: compact)
-            }
-            if showImages && !compact, let routeImage = post.routeImage {
-                NativeMediaGalleryEntry(sources: [routeImage], scope: mediaScope, titleKey: "media.destination.squareImages")
-            }
-            if listFacts, let address = post.address, !address.isEmpty { Label { Text(verbatim: address) } icon: { Image(systemName: "mappin") }.font(.subheadline) }
-            if listFacts, let club = post.clubName { LabeledContent("square.club", value: club) }
-            if listFacts, let title = post.referenceTitle { LabeledContent("square.reference", value: title) }
-            if listFacts, post.nodeTotal > 0 {
-                // a11y-dt r3: "3 / 6" read "slash"; spoken "3 of 6" / "3，共 6".
-                LabeledContent("square.routeProgress") {
-                    Text(verbatim: "\(post.nodeDoneCount) / \(post.nodeTotal)")
-                        .accessibilityLabel(Text("a11y.value.ofTotal \(post.nodeDoneCount) \(post.nodeTotal)"))
+            .accessibilityLabel(Text("avatarMenu.open", tableName: "SocialParity"))
+            .accessibilityIdentifier("square.avatarMenu")
+        }
+    }
+
+    /// Threads two-column layout: 38pt left avatar + thread line column, right header + body + media.
+    var body: some View {
+        HStack(alignment: .top, spacing: CYDS.Space.x3) {
+            VStack(spacing: CYDS.Space.x2) {
+                avatarView
+                if showsThreadLine {
+                    SquareThreadsConnectorLine()
                 }
             }
-            if listFacts, post.completed { Label("square.completed", systemImage: "checkmark.circle") }
-            if showsCounts {
-                HStack(spacing: 16) {
-                    Label { Text(verbatim: SquareCountDisplay.text(post.likeCount)) } icon: { Image(systemName: post.isLiked == 1 ? "heart.fill" : "heart") }
-                        .accessibilityLabel(post.likeCount.map { Text("square.xcx.likesA11y \($0)") } ?? Text("square.likes"))
-                        .accessibilityValue(post.likeCount == nil ? Text("topic.countUnknown") : Text(verbatim: ""))
-                    Label { Text(verbatim: SquareCountDisplay.text(post.commentCount)) } icon: { Image(systemName: "bubble.right") }
-                        .accessibilityLabel(post.commentCount.map { Text("square.xcx.commentsA11y \($0)") } ?? Text("square.comments"))
-                        .accessibilityValue(post.commentCount == nil ? Text("topic.countUnknown") : Text(verbatim: ""))
+            .frame(width: 38)
+
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                headerRow
+                if let onFollow, typeSize.isAccessibilitySize { followButton(onFollow) }
+                if listFacts, post.memberLevel > 0 || post.authorBadge != nil || post.noticeBadge != nil {
+                    HStack(spacing: CYDS.Space.x2) {
+                        if post.memberLevel > 0 { Text("square.levelBadge \(post.memberLevel)") }
+                        if let badge = post.authorBadge { Text(verbatim: badge) }
+                        if let badge = post.noticeBadge { Text(verbatim: badge).fontWeight(.semibold) }
+                    }
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .accessibilityElement(children: .combine)
                 }
-                .font(.subheadline).foregroundStyle(.secondary)
+                if let contents = post.contents, !contents.isEmpty {
+                    Text(verbatim: contents)
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(compact ? 3 : nil)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+                SquareCloudStravaSection(post: post)
+                if showImages && !post.images.isEmpty {
+                    SquareThreadsMediaStrip(sources: post.images, scope: mediaScope, titleKey: "media.destination.squareImages", compact: compact)
+                }
+                if showImages && !compact, let routeImage = post.routeImage {
+                    SquareThreadsMediaStrip(sources: [routeImage], scope: mediaScope, titleKey: "media.destination.squareImages")
+                }
+                if listFacts {
+                    extraFacts
+                }
+                if showsCounts {
+                    readOnlyCounts
+                }
+                if Self.disclosures.contains(post.disclosureType) {
+                    Label(LocalizedStringKey("squareWorkspace.policy." + post.disclosureType), systemImage: "info.circle")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                }
+                ForEach(Array(post.safetyLabels.enumerated()), id: \.offset) { _, label in
+                    Label { SquareSafetyLabel(value: label) } icon: { Image(systemName: "exclamationmark.triangle") }
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.warning)
+                }
             }
-            if Self.disclosures.contains(post.disclosureType) {
-                Label(LocalizedStringKey("squareWorkspace.policy." + post.disclosureType), systemImage: "info.circle").font(.caption).foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var headerRow: some View {
+        HStack(alignment: .center, spacing: CYDS.Space.x1) {
+            HStack(spacing: CYDS.Space.x1) {
+                if let name = post.nickname, !name.isEmpty {
+                    Text(verbatim: name).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text).lineLimit(1)
+                } else {
+                    Text("square.unknownAuthor").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text).lineLimit(1)
+                }
+                if post.verified {
+                    MPAsset.FeatureIcon.iconRz.resizable().scaledToFit().frame(width: verifiedSize, height: verifiedSize)
+                        .accessibilityLabel(Text("square.verified"))
+                }
             }
-            ForEach(Array(post.safetyLabels.enumerated()), id: \.offset) { _, label in
-                Label { SquareSafetyLabel(value: label) } icon: { Image(systemName: "exclamationmark.triangle") }
+            Spacer(minLength: CYDS.Space.x2)
+            if !post.createTime.isEmpty {
+                SquareXcxRelativeTime(createTime: post.createTime, now: Date(), detailFormat: !listFacts)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .lineLimit(1)
+                    .fixedSize()
             }
+            if let onFollow, !typeSize.isAccessibilitySize { followButton(onFollow) }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var extraFacts: some View {
+        if let address = post.address, !address.isEmpty {
+            Label { Text(verbatim: address) } icon: { Image(systemName: "mappin") }
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
+        }
+        if let club = post.clubName {
+            LabeledContent("square.club", value: club).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+        }
+        if let title = post.referenceTitle {
+            LabeledContent("square.reference", value: title).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+        }
+        if post.nodeTotal > 0 {
+            LabeledContent("square.routeProgress") {
+                Text(verbatim: "\(post.nodeDoneCount) / \(post.nodeTotal)")
+                    .monospacedDigit()
+                    .accessibilityLabel(Text("a11y.value.ofTotal \(post.nodeDoneCount) \(post.nodeTotal)"))
+            }
+            .cyText(.meta)
+            .foregroundStyle(CYDS.Tone.text2)
+        }
+        if post.completed {
+            Label("square.completed", systemImage: "checkmark.circle")
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.success)
+        }
+    }
+
+    private var readOnlyCounts: some View {
+        HStack(spacing: CYDS.Space.x4) {
+            Label { Text(verbatim: SquareCountDisplay.text(post.likeCount)) } icon: { Image(systemName: post.isLiked == 1 ? "heart.fill" : "heart") }
+                .foregroundStyle(post.isLiked == 1 ? CYDS.Tone.danger : CYDS.Tone.text2)
+                .accessibilityLabel(post.likeCount.map { Text("square.xcx.likesA11y \($0)") } ?? Text("square.likes"))
+                .accessibilityValue(post.likeCount == nil ? Text("topic.countUnknown") : Text(verbatim: ""))
+            Label { Text(verbatim: SquareCountDisplay.text(post.commentCount)) } icon: { Image(systemName: "bubble.right") }
+                .foregroundStyle(CYDS.Tone.text2)
+                .accessibilityLabel(post.commentCount.map { Text("square.xcx.commentsA11y \($0)") } ?? Text("square.comments"))
+                .accessibilityValue(post.commentCount == nil ? Text("topic.countUnknown") : Text(verbatim: ""))
+        }
+        .cyText(.meta)
+        .monospacedDigit()
+    }
+}
+
+// MARK: - Threads iOS Dark Editorial Primitives
+
+/// 0.5pt hairline separator between top-level posts and comment threads.
+struct SquareThreadsHairline: View {
+    var body: some View {
+        Rectangle()
+            .fill(CYDS.Tone.hairline)
+            .frame(height: CYDS.Size.hairline)
+            .accessibilityHidden(true)
+    }
+}
+
+/// 1.5pt vertical thread connector line extending down beneath an avatar.
+struct SquareThreadsConnectorLine: View {
+    var body: some View {
+        Rectangle()
+            .fill(Color.white.opacity(0.14))
+            .frame(width: 1.5)
+            .frame(maxHeight: .infinity)
+            .clipShape(Capsule())
+            .accessibilityHidden(true)
+    }
+}
+
+/// Full-bleed horizontal edge-to-edge media strip with 12pt rounded photos and subtle hairline border.
+@MainActor struct SquareThreadsMediaStrip: View {
+    let sources: [String]
+    var scope: UUID = UUID()
+    var titleKey: String = "media.destination.squareImages"
+    var compact: Bool = false
+    var trailingBleed: CGFloat = CYDS.Space.pageX
+    let reader: any RetainedPublicImageReading
+
+    init(
+        sources: [String],
+        scope: UUID = UUID(),
+        titleKey: String = "media.destination.squareImages",
+        compact: Bool = false,
+        trailingBleed: CGFloat = CYDS.Space.pageX,
+        reader: (any RetainedPublicImageReading)? = nil
+    ) {
+        self.sources = sources
+        self.scope = scope
+        self.titleKey = titleKey
+        self.compact = compact
+        self.trailingBleed = trailingBleed
+        self.reader = reader ?? RetainedPublicImageReader()
+    }
+
+    @State private var selection: Selection?
+    @State private var returnFocusIndex: Int?
+    @AccessibilityFocusState private var focusedImageIndex: Int?
+    private struct Selection: Identifiable { let id = UUID(); let snapshot: MediaGallerySnapshot }
+
+    private var tileWidth: CGFloat {
+        if compact { return 188 }
+        return sources.count == 1 ? 256 : 204
+    }
+
+    private var tileHeight: CGFloat {
+        compact ? 148 : 216
+    }
+
+    var body: some View {
+        Group {
+            if !sources.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: CYDS.Space.x2) {
+                        ForEach(Array(sources.prefix(100).enumerated()), id: \.offset) { index, source in
+                            Button {
+                                CYHaptics.selection.play()
+                                returnFocusIndex = index
+                                selection = Selection(snapshot: .init(sources: sources, selectedIndex: index))
+                            } label: {
+                                NativeMediaImage(raw: source, reader: reader, zoomable: false)
+                                    .frame(width: tileWidth, height: tileHeight)
+                                    .background(CYDS.Tone.card)
+                                    .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                                            .strokeBorder(Color.white.opacity(0.08), lineWidth: CYDS.Size.hairline)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text("media.destination.openImage"))
+                            .accessibilityValue(Text("carousel.position \(index + 1) \(min(sources.count, 100))"))
+                            .accessibilityIdentifier("media.gallery.open.\(index)")
+                            .accessibilityFocused($focusedImageIndex, equals: index)
+                        }
+                    }
+                    .padding(.trailing, trailingBleed)
+                }
+                .padding(.trailing, -trailingBleed)
+            }
+        }
+        .cyFullScreenCover(item: $selection, onDismiss: {
+            focusedImageIndex = returnFocusIndex
+            returnFocusIndex = nil
+        }) { selected in
+            NativeMediaGallery(snapshot: selected.snapshot, titleKey: titleKey, reader: reader)
+        }
+        .onChange(of: scope) { _, _ in invalidateSelection() }
+        .onChange(of: sources) { _, _ in invalidateSelection() }
+    }
+
+    private func invalidateSelection() {
+        returnFocusIndex = nil
+        focusedImageIndex = nil
+        selection = nil
+    }
+}
+
+/// Minimal Threads action icon with 18pt SF Symbol, optional count, subtle spring scale, and haptic feedback.
+struct SquareThreadsActionIcon: View {
+    let systemName: String
+    var countText: String? = nil
+    var tint: Color = CYDS.Tone.text2
+    var bounceTrigger: Bool = false
+    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 18
+
+    var body: some View {
+        HStack(spacing: CYDS.Space.x1) {
+            Image(systemName: systemName)
+                .resizable()
+                .scaledToFit()
+                .frame(width: iconSize, height: iconSize)
+                .cyIconSwap(value: bounceTrigger)
+                .cySuccessBounce(trigger: bounceTrigger)
+            if let countText, !countText.isEmpty {
+                Text(verbatim: countText)
+                    .cyText(.meta)
+                    .monospacedDigit()
+            }
+        }
+        .foregroundStyle(tint)
+        .frame(minHeight: CYDS.Size.touch)
+        .contentShape(Rectangle())
+    }
+}
+
+/// Threads iOS Dark feed row: pure OLED borderless canvas, 38pt left avatar + connector column,
+/// right editorial body + sleek template pill + full-bleed media strip + minimal action bar.
+@MainActor struct SquareThreadsFeedRow<DetailDestination: View>: View {
+    let post: SquarePost
+    let mediaScope: UUID
+    var now: Date = Date()
+    var onLike: (() -> Void)? = nil
+    var onComment: (() -> Void)? = nil
+    var onRepost: (() -> Void)? = nil
+    var onActions: (() -> Void)? = nil
+    @ViewBuilder var detailDestination: () -> DetailDestination
+    @ViewBuilder var safetyContextMenu: () -> AnyView
+
+    @ScaledMetric(relativeTo: .headline) private var verifiedSize: CGFloat = 13
+    @ScaledMetric(relativeTo: .body) private var actionIconSize: CGFloat = 18
+    @State private var likePulse = false
+    @State private var repostPulse = false
+    @QuestifyReduceMotion private var reduceMotion
+
+    private var facts: SquarePostCardFacts { SquarePostCardFacts(post) }
+
+    private var hasReplies: Bool { (post.commentCount ?? 0) > 0 }
+
+    private var mediaSources: [String] {
+        if !post.images.isEmpty { return post.images }
+        if !facts.strip.isEmpty { return facts.strip }
+        if let preview = facts.leadingRoutePreview { return [preview] }
+        return []
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: CYDS.Space.x3) {
+            VStack(spacing: CYDS.Space.x2) {
+                SquareAuthorAvatar(source: post.avatar, size: 36)
+                if hasReplies {
+                    SquareThreadsConnectorLine()
+                }
+            }
+            .frame(width: 38)
+
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                headerLine
+                NavigationLink { detailDestination() } label: {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        if let lifecycle = facts.lifecycle {
+                            Text(LocalizedStringKey("square.xcx.lifecycle." + lifecycle.rawValue))
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.warning)
+                                .accessibilityIdentifier("square.card.lifecycle")
+                        }
+                        if let contents = post.contents, !contents.isEmpty {
+                            Text(verbatim: contents)
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .lineLimit(6)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if facts.bodyExpandable {
+                                Text("square.xcx.expand")
+                                    .cyText(.meta)
+                                    .foregroundStyle(CYDS.Tone.link)
+                            }
+                        }
+                        SquareCloudStravaSection(post: post)
+                        if facts.isCompletionShare || facts.hasPlayCover {
+                            templateLaunchPill
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("square.row.\(post.id)")
+                .contextMenu { safetyContextMenu() }
+
+                if !mediaSources.isEmpty {
+                    SquareThreadsMediaStrip(
+                        sources: mediaSources,
+                        scope: mediaScope,
+                        titleKey: "media.destination.squareImages"
+                    )
+                    if facts.showsCountPill {
+                        Text("square.xcx.countPill \(facts.strip.count)")
+                            .cyText(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .accessibilityIdentifier("square.card.count")
+                    }
+                }
+
+                minimalActionBar
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.vertical, CYDS.Space.x3)
+    }
+
+    private var headerLine: some View {
+        HStack(alignment: .center, spacing: CYDS.Space.x1) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: CYDS.Space.x1) {
+                    if let name = post.nickname?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+                        Text(verbatim: name).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text).lineLimit(1)
+                    } else {
+                        Text("square.xcx.defaultName").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text).lineLimit(1)
+                    }
+                    if post.verified {
+                        MPAsset.FeatureIcon.iconRz.resizable().scaledToFit()
+                            .frame(width: verifiedSize, height: verifiedSize)
+                            .accessibilityLabel(Text("square.verified"))
+                    }
+                }
+                if let club = post.clubName {
+                    Text(verbatim: club)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .lineLimit(1)
+                } else if let badge = post.noticeBadge ?? post.authorBadge {
+                    Text(verbatim: badge)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .lineLimit(1)
+                } else if post.memberLevel > 0 {
+                    Text("square.xcx.level \(post.memberLevel)")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: CYDS.Space.x2)
+            SquareXcxRelativeTime(createTime: post.createTime, now: now)
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text3)
+                .lineLimit(1)
+                .fixedSize()
+            if let onActions {
+                Button {
+                    CYHaptics.selection.play()
+                    onActions()
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .frame(minWidth: 28, minHeight: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("social.actions"))
+            }
+        }
+    }
+
+    private var templateLaunchPill: some View {
+        HStack(spacing: CYDS.Space.x3) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                if post.isTopicTemplate {
+                    Text("square.xcx.templateBadge")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("square.card.templateBadge")
+                }
+                if let title = post.referenceTitle {
+                    Text(verbatim: title)
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(2)
+                } else if facts.isCompletionShare {
+                    Text("square.xcx.completionFallback")
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                }
+                playSubtitleView
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text3)
+                .accessibilityHidden(true)
+        }
+        .padding(CYDS.Space.x3)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                .strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("square.card.play")
+    }
+
+    @ViewBuilder private var playSubtitleView: some View {
+        switch facts.playSubtitle {
+        case .completedNodes(let total)?:
+            Text("square.xcx.play.completedNodes \(total)").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+        case .progress(let done, let total)?:
+            Text("square.xcx.play.progress \(done) \(total)").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                .accessibilityLabel(Text("square.xcx.play.progress.a11y \(done) \(total)"))
+        case .completed?:
+            Text("square.xcx.play.completed").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+        case .inProgress?:
+            Text("square.xcx.play.inProgress").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+        case nil:
+            EmptyView()
+        }
+    }
+
+    private var minimalActionBar: some View {
+        HStack(spacing: CYDS.Space.x5) {
+            likeAction
+            commentAction
+            repostAction
+            shareAction
+            Spacer(minLength: 0)
+        }
+    }
+
+    @ViewBuilder private var likeAction: some View {
+        let icon = SquareThreadsActionIcon(
+            systemName: post.isLiked == 1 ? "heart.fill" : "heart",
+            countText: SquareCountDisplay.text(post.likeCount),
+            tint: post.isLiked == 1 ? CYDS.Tone.danger : CYDS.Tone.text2,
+            bounceTrigger: post.isLiked == 1 || likePulse
+        )
+        if let onLike {
+            Button {
+                CYHaptics.selection.play()
+                CYMotion.animate(.snappy, reduceMotion: reduceMotion) { likePulse.toggle() }
+                onLike()
+            } label: { icon }
+            .buttonStyle(.plain)
+            .scaleEffect(likePulse ? 1.06 : 1.0)
+            .animation(CYMotion.token(.snappy, reduceMotion: reduceMotion), value: likePulse)
+            .accessibilityLabel(SquareCountDisplay.known(post.likeCount).map { Text("square.xcx.likesA11y \($0)") } ?? Text("square.xcx.likesUnknownA11y"))
+        } else {
+            icon
+                .accessibilityLabel(SquareCountDisplay.known(post.likeCount).map { Text("square.xcx.likesA11y \($0)") } ?? Text("square.xcx.likesUnknownA11y"))
+        }
+    }
+
+    @ViewBuilder private var commentAction: some View {
+        let icon = SquareThreadsActionIcon(
+            systemName: "bubble.right",
+            countText: SquareCountDisplay.text(post.commentCount),
+            tint: CYDS.Tone.text2
+        )
+        if let onComment {
+            Button {
+                CYHaptics.selection.play()
+                onComment()
+            } label: { icon }
+            .buttonStyle(.plain)
+            .accessibilityLabel(SquareCountDisplay.known(post.commentCount).map { Text("square.xcx.commentsA11y \($0)") } ?? Text("square.xcx.commentsUnknownA11y"))
+        } else {
+            icon
+                .accessibilityLabel(SquareCountDisplay.known(post.commentCount).map { Text("square.xcx.commentsA11y \($0)") } ?? Text("square.xcx.commentsUnknownA11y"))
+        }
+    }
+
+    @ViewBuilder private var repostAction: some View {
+        if let onRepost {
+            Button {
+                CYHaptics.selection.play()
+                CYMotion.animate(.snappy, reduceMotion: reduceMotion) { repostPulse.toggle() }
+                onRepost()
+            } label: {
+                SquareThreadsActionIcon(
+                    systemName: "arrow.2.squarepath",
+                    tint: CYDS.Tone.text2,
+                    bounceTrigger: repostPulse
+                )
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("social.editor.createPost"))
+        }
+    }
+
+    @ViewBuilder private var shareAction: some View {
+        if let shareURL = PublicContentShareLink.squarePost(PublicContentShareLink.l5Post(from: post)) {
+            ShareLink(item: shareURL) {
+                Image(systemName: "paperplane")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: actionIconSize, height: actionIconSize)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("mp.common.share"))
+            .accessibilityValue(Text(verbatim: post.nickname ?? ""))
+            .accessibilityIdentifier("square.card.share")
         }
     }
 }
