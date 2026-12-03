@@ -212,8 +212,9 @@ import UIKit
     }
 }
 
-/// Interactive vertical metallic foil booster pack (MP `.fx-pack`): drag right to tear the top crimp strip
-/// and reveal a jagged tear mouth + radial bloom & burst rays, or tap to open and deal store tiles.
+/// Interactive vertical metallic foil booster pack (MP `.fx-pack` + `PackOpeningIntro` cues):
+/// diagonal laser-foil shimmer sweep, tactile metallic crimps, graduated `UIImpactFeedbackGenerator`
+/// ratchet tear haptics, and clean top crimp-strip detachment.
 @MainActor private struct FreeExplorationFoilPack: View {
     let topicName: String
     let chapterCount: Int
@@ -224,12 +225,14 @@ import UIKit
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tearPct: CGFloat = 0
     @State private var isDragging = false
+    @State private var stripDetached = false
+    @State private var lastHapticStep = 0
 
     private let packWidth: CGFloat = 250
     private let packHeight: CGFloat = 430
     private var topStripHeight: CGFloat { packHeight * 0.12 }
     private var bottomStripHeight: CGFloat { packHeight * 0.05 }
-    private var effectiveTear: CGFloat { tearing ? 1 : tearPct }
+    private var effectiveTear: CGFloat { (tearing || stripDetached) ? 1 : tearPct }
     private var showBurst: Bool { effectiveTear > 0.55 }
 
     var body: some View {
@@ -237,15 +240,29 @@ import UIKit
             if showBurst && !reduceMotion {
                 burstRays
             }
-            Button(action: onOpen) {
+            Button {
+                triggerDetachHaptic()
+                if !reduceMotion {
+                    withAnimation(CYMotion.morph) { stripDetached = true }
+                } else {
+                    stripDetached = true
+                }
+                onOpen()
+            } label: {
                 ZStack(alignment: .top) {
                     packBody
                     if effectiveTear > 0.01 {
                         tearMouth
+                        tearEnergySeam
                     }
                     topCrimpStrip
                 }
                 .frame(width: packWidth, height: packHeight)
+                .rotation3DEffect(
+                    .degrees(reduceMotion ? 0 : Double(effectiveTear) * 8.5),
+                    axis: (x: 0, y: 1, z: 0),
+                    perspective: 0.45
+                )
                 .rotationEffect(.degrees(packRotation))
                 .scaleEffect(tearing && !reduceMotion ? 1.06 : (isDragging && !reduceMotion ? 1.02 : 1))
                 .opacity(tearing ? 0 : 1)
@@ -256,14 +273,12 @@ import UIKit
             .simultaneousGesture(tearDragGesture)
             .accessibilityLabel(Text("playFree.pack.open"))
             .accessibilityIdentifier("playFree.pack.open")
-            .sensoryFeedback(.impact(weight: .medium), trigger: tearing)
-            .sensoryFeedback(.selection, trigger: showBurst)
         }
     }
 
     private var packRotation: Double {
         guard !reduceMotion else { return 0 }
-        if tearing { return -1.5 }
+        if tearing || stripDetached { return -1.5 }
         if isDragging { return -1.0 + Double(tearPct) * 2.5 }
         return -3.2
     }
@@ -271,6 +286,8 @@ import UIKit
     private var packBody: some View {
         ZStack(alignment: .topLeading) {
             foilSurface
+            foilFoldLines
+            laserFoilShimmer
             metallicSheen
             VStack(alignment: .leading, spacing: CYDS.Space.x5) {
                 Text(verbatim: topicName)
@@ -305,27 +322,49 @@ import UIKit
         }
         .frame(width: packWidth, height: packHeight)
         .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(0.62),
+                            CYNight.foilC.opacity(0.42),
+                            CYNight.lanternHot.opacity(0.46),
+                            Color.white.opacity(0.28)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1.5
+                )
+        }
         .modifier(CYPackLiveDetail(active: !reduceMotion && !tearing && !isDragging))
     }
 
     private var topCrimpStrip: some View {
-        ZStack(alignment: .bottom) {
+        let detached = tearing || stripDetached
+        return ZStack(alignment: .bottom) {
             foilSurface
                 .frame(width: packWidth, height: packHeight, alignment: .top)
                 .frame(width: packWidth, height: topStripHeight, alignment: .top)
                 .clipped()
             LinearGradient(
-                colors: [Color.white.opacity(0.28), Color.clear, Color.black.opacity(0.14)],
+                colors: [Color.white.opacity(0.32), Color.clear, Color.black.opacity(0.18)],
                 startPoint: .top,
                 endPoint: .bottom
             )
+            crimpSeamLines(height: topStripHeight)
             tearPerforationLine
         }
         .frame(width: packWidth, height: topStripHeight)
         .clipShape(UnevenRoundedRectangle(topLeadingRadius: CYDS.Radius.inner, topTrailingRadius: CYDS.Radius.inner, style: .continuous))
-        .offset(x: effectiveTear * 240, y: -effectiveTear * 14)
-        .rotationEffect(.degrees(Double(effectiveTear) * 7))
-        .opacity(Double(max(0, 1 - effectiveTear * 0.9)))
+        .offset(
+            x: detached ? 290 : effectiveTear * 225,
+            y: detached ? -42 : -effectiveTear * 16
+        )
+        .rotationEffect(.degrees(detached ? 18 : Double(effectiveTear) * 9), anchor: .bottomTrailing)
+        .opacity(detached ? 0 : Double(max(0, 1 - effectiveTear * 0.72)))
+        .cyMotion(.exit, value: detached)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -333,9 +372,42 @@ import UIKit
     private var bottomCrimpStrip: some View {
         ZStack(alignment: .top) {
             Color.black.opacity(0.08)
+            crimpSeamLines(height: bottomStripHeight)
             Divider()
         }
         .frame(width: packWidth, height: bottomStripHeight)
+        .accessibilityHidden(true)
+    }
+
+    private func crimpSeamLines(height: CGFloat) -> some View {
+        Canvas { context, size in
+            var y: CGFloat = 5
+            while y < size.height - 3 {
+                var line = Path()
+                line.move(to: CGPoint(x: 4, y: y))
+                line.addLine(to: CGPoint(x: size.width - 4, y: y))
+                context.stroke(line, with: .color(Color.white.opacity(0.42)), lineWidth: 1)
+                y += 6
+            }
+        }
+        .frame(width: packWidth, height: height)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var foilFoldLines: some View {
+        Canvas { context, size in
+            var leftFold = Path()
+            leftFold.move(to: CGPoint(x: 8, y: topStripHeight))
+            leftFold.addLine(to: CGPoint(x: 22, y: size.height - bottomStripHeight))
+            var rightFold = Path()
+            rightFold.move(to: CGPoint(x: size.width - 8, y: topStripHeight))
+            rightFold.addLine(to: CGPoint(x: size.width - 22, y: size.height - bottomStripHeight))
+            let style = StrokeStyle(lineWidth: 4, lineCap: .round)
+            context.stroke(leftFold, with: .color(Color.black.opacity(0.10)), style: style)
+            context.stroke(rightFold, with: .color(Color.black.opacity(0.10)), style: style)
+        }
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
@@ -356,6 +428,28 @@ import UIKit
             .frame(width: max(0, packWidth * effectiveTear), height: 26, alignment: .leading)
             .clipped()
             .offset(y: topStripHeight - 6)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    private var tearEnergySeam: some View {
+        let glowStrength = min(1.0, Double(effectiveTear) * 1.4)
+        return Capsule()
+            .fill(
+                LinearGradient(
+                    colors: [
+                        CYNight.lanternHot.opacity(0.85 * glowStrength),
+                        Color.white.opacity(0.95 * glowStrength),
+                        CYNight.foilC.opacity(0.75 * glowStrength)
+                    ],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+            )
+            .frame(width: max(8, packWidth * effectiveTear), height: showBurst ? 4 : 2)
+            .blur(radius: showBurst ? 3.5 : 1.5)
+            .frame(width: packWidth, alignment: .leading)
+            .offset(y: topStripHeight - 2)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
@@ -381,6 +475,34 @@ import UIKit
             .accessibilityHidden(true)
     }
 
+    /// Diagonal laser-foil shimmer sweep inspired by holographic booster packs.
+    private var laserFoilShimmer: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || tearing)) { context in
+            let elapsed = context.date.timeIntervalSinceReferenceDate
+            let cycle = (elapsed.truncatingRemainder(dividingBy: 3.4)) / 3.4
+            let sweep = reduceMotion ? 0.42 : (isDragging ? Double(tearPct) : cycle)
+            let travel = -packWidth * 0.85 + CGFloat(sweep) * packWidth * 2.7
+            LinearGradient(
+                colors: [
+                    Color.clear,
+                    CYNight.foilC.opacity(isDragging ? 0.34 : 0.20),
+                    Color.white.opacity(isDragging ? 0.56 : 0.36),
+                    CYNight.lanternHot.opacity(isDragging ? 0.36 : 0.22),
+                    CYNight.ember.opacity(isDragging ? 0.20 : 0.10),
+                    Color.clear
+                ],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+            .frame(width: packWidth * 0.58, height: packHeight * 1.45)
+            .rotationEffect(.degrees(22))
+            .offset(x: travel)
+            .blendMode(.plusLighter)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
     private var metallicSheen: some View {
         LinearGradient(
             colors: [
@@ -399,10 +521,14 @@ import UIKit
     private var burstRays: some View {
         ZStack {
             RadialGradient(
-                colors: [Color.white.opacity(0.45), Color.white.opacity(0.12), Color.clear],
+                colors: [
+                    CYNight.lanternHot.opacity(0.42),
+                    Color.white.opacity(0.28),
+                    Color.clear
+                ],
                 center: .center,
                 startRadius: 20,
-                endRadius: 210
+                endRadius: 215
             )
             .frame(width: 360, height: 360)
             ForEach(0..<10, id: \.self) { index in
@@ -427,20 +553,59 @@ import UIKit
     private var tearDragGesture: some Gesture {
         DragGesture(minimumDistance: 4)
             .onChanged { value in
-                isDragging = true
+                if !isDragging {
+                    isDragging = true
+                    lastHapticStep = 0
+                    triggerTearTick(style: .light, intensity: 0.55)
+                }
                 let progress = max(0, min(1, value.translation.width / 170))
                 tearPct = progress
+                let step = tearHapticStep(for: progress)
+                if step > lastHapticStep {
+                    lastHapticStep = step
+                    if step >= 3 {
+                        triggerTearTick(style: .medium, intensity: 0.9)
+                    } else {
+                        triggerTearTick(style: .rigid, intensity: 0.55 + CGFloat(step) * 0.12)
+                    }
+                }
             }
             .onEnded { value in
                 let shouldTear = tearPct > 0.55 || abs(value.translation.width) > 96
                 isDragging = false
+                lastHapticStep = 0
                 if shouldTear {
-                    withAnimation(reduceMotion ? nil : CYMotion.morph) { tearPct = 1 }
+                    triggerDetachHaptic()
+                    withAnimation(reduceMotion ? nil : CYMotion.morph) {
+                        tearPct = 1
+                        stripDetached = true
+                    }
                     onOpen()
                 } else {
+                    triggerTearTick(style: .soft, intensity: 0.45)
                     withAnimation(reduceMotion ? nil : CYMotion.morph) { tearPct = 0 }
                 }
             }
+    }
+
+    private func tearHapticStep(for progress: CGFloat) -> Int {
+        if progress >= 0.78 { return 4 }
+        if progress >= 0.55 { return 3 }
+        if progress >= 0.36 { return 2 }
+        if progress >= 0.18 { return 1 }
+        return 0
+    }
+
+    private func triggerTearTick(style: UIImpactFeedbackGenerator.FeedbackStyle, intensity: CGFloat) {
+        let generator = UIImpactFeedbackGenerator(style: style)
+        generator.prepare()
+        generator.impactOccurred(intensity: intensity)
+    }
+
+    private func triggerDetachHaptic() {
+        let generator = UIImpactFeedbackGenerator(style: .heavy)
+        generator.prepare()
+        generator.impactOccurred(intensity: 0.95)
     }
 }
 
@@ -530,6 +695,430 @@ private struct FreeExplorationAmbientBackdrop: View {
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// 3D perspective collector card box (ported from Flutter `card_box_3d.dart` + `card_box_geometry.dart`):
+/// true 6 pt 3D spine edge bevel visible only when edge-on (8°..172°), drag-to-tilt specular foil sheen,
+/// subtle idle hover & micro-sway, and tap-or-drag flip snapping cleanly to 0° / 180°.
+/// Respects `@Environment(\.accessibilityReduceMotion)` (pauses idle motion and uses fade swap).
+@MainActor struct CYFreeExplore3DCardBox<Front: View, Back: View>: View {
+    let width: CGFloat
+    let height: CGFloat
+    var dimmed: Bool = false
+    private let front: Front
+    private let back: Back
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var ry: Double = 0
+    @State private var dragStartRy: Double?
+    @State private var tiltX: Double = 0
+    @State private var isDragging = false
+    @State private var lastShownBack = false
+
+    private let spineThickness: CGFloat = 6.0
+
+    init(
+        width: CGFloat = 240,
+        height: CGFloat = 310,
+        dimmed: Bool = false,
+        @ViewBuilder front: () -> Front,
+        @ViewBuilder back: () -> Back
+    ) {
+        self.width = width
+        self.height = height
+        self.dimmed = dimmed
+        self.front = front()
+        self.back = back()
+    }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || isDragging)) { context in
+            let t = (reduceMotion || isDragging) ? 0.0 : context.date.timeIntervalSinceReferenceDate
+            let idleBobY: CGFloat = (reduceMotion || isDragging) ? 0 : CGFloat(sin(t * 1.45) * 3.5)
+            let idleSwayY: Double = (reduceMotion || isDragging) ? 0 : sin(t * 0.95) * 2.4
+            let idleTiltX: Double = (reduceMotion || isDragging) ? 0 : cos(t * 0.85) * 1.4
+            let effectiveRy = reduceMotion ? ry : (ry + idleSwayY)
+            let effectiveTiltX = reduceMotion ? 0 : (tiltX + idleTiltX)
+            let showingBack = Self.showsBack(effectiveRy)
+            let showingSpine = !reduceMotion && Self.edgeOn(effectiveRy)
+            let sheenPhase = Self.sheenProgress(ry: effectiveRy, tiltX: effectiveTiltX, time: t, dragging: isDragging, reduceMotion: reduceMotion)
+
+            cardStage(
+                effectiveRy: effectiveRy,
+                effectiveTiltX: effectiveTiltX,
+                idleBobY: idleBobY,
+                showingBack: showingBack,
+                showingSpine: showingSpine,
+                sheenPhase: sheenPhase
+            )
+        }
+        .contentShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .onTapGesture { flipByTap() }
+        .gesture(dragFlipGesture)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { flipByTap() }
+    }
+
+    private func cardStage(
+        effectiveRy: Double,
+        effectiveTiltX: Double,
+        idleBobY: CGFloat,
+        showingBack: Bool,
+        showingSpine: Bool,
+        sheenPhase: CGFloat
+    ) -> some View {
+        let cardShape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        let rad = effectiveRy * .pi / 180.0
+        let spineVisibleWidth = max(2.0, spineThickness * CGFloat(abs(sin(rad))))
+        let spineOnLeading = sin(rad) >= 0
+
+        return ZStack {
+            if showingSpine {
+                spineEdgeBar(width: spineVisibleWidth)
+                    .frame(width: width + spineVisibleWidth, alignment: spineOnLeading ? .leading : .trailing)
+            }
+            ZStack {
+                if showingBack {
+                    back
+                        .frame(width: width, height: height)
+                        .scaleEffect(x: reduceMotion ? 1 : -1, y: 1)
+                } else {
+                    front
+                        .frame(width: width, height: height)
+                }
+                specularSheenOverlay(phase: sheenPhase, active: isDragging)
+            }
+            .frame(width: width, height: height)
+            .clipShape(cardShape)
+            .overlay {
+                cardShape.strokeBorder(
+                    bevelRimGradient(ry: effectiveRy),
+                    lineWidth: showingSpine ? 1.5 : 1.0
+                )
+            }
+        }
+        .shadow(
+            color: Color.black.opacity(isDragging ? 0.56 : 0.42),
+            radius: isDragging ? 22 : 16,
+            x: reduceMotion ? 0 : CGFloat(sin(rad)) * -8,
+            y: isDragging ? 14 : 10
+        )
+        .rotation3DEffect(
+            .degrees(reduceMotion ? 0 : effectiveRy),
+            axis: (x: 0, y: 1, z: 0),
+            perspective: 0.42
+        )
+        .rotation3DEffect(
+            .degrees(effectiveTiltX),
+            axis: (x: 1, y: 0, z: 0),
+            perspective: 0.42
+        )
+        .offset(y: idleBobY)
+        .saturation(dimmed ? 0 : 1)
+        .brightness(dimmed ? -0.18 : 0)
+    }
+
+    private func spineEdgeBar(width barWidth: CGFloat) -> some View {
+        Capsule()
+            .fill(
+                LinearGradient(
+                    colors: [
+                        Color.white.opacity(0.42),
+                        CYDS.Tone.raised,
+                        CYDS.Tone.card,
+                        CYNight.lanternHot.opacity(0.32),
+                        CYDS.Tone.bg
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+            .frame(width: barWidth, height: max(0, height - CYDS.Radius.card * 1.4))
+            .overlay {
+                Capsule()
+                    .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.5)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    private func bevelRimGradient(ry: Double) -> LinearGradient {
+        let shift = CGFloat(sin(ry * .pi / 180.0)) * 0.25
+        return LinearGradient(
+            colors: [
+                Color.white.opacity(isDragging ? 0.42 : 0.26),
+                CYNight.lanternHot.opacity(isDragging ? 0.34 : 0.16),
+                Color.white.opacity(0.08),
+                Color.white.opacity(0.20)
+            ],
+            startPoint: UnitPoint(x: 0.15 + shift, y: 0),
+            endPoint: UnitPoint(x: 0.85 - shift, y: 1)
+        )
+    }
+
+    private func specularSheenOverlay(phase: CGFloat, active: Bool) -> some View {
+        let travel = -width * 0.95 + phase * width * 2.9
+        return LinearGradient(
+            colors: [
+                Color.clear,
+                CYNight.lanternHot.opacity(active ? 0.24 : 0.11),
+                Color.white.opacity(active ? 0.40 : 0.20),
+                CYNight.passGold3.opacity(active ? 0.18 : 0.08),
+                Color.clear
+            ],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+        .frame(width: width * 0.48, height: height * 1.45)
+        .rotationEffect(.degrees(22))
+        .offset(x: travel)
+        .blendMode(.plusLighter)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var dragFlipGesture: some Gesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged { value in
+                if dragStartRy == nil {
+                    dragStartRy = ry
+                    isDragging = true
+                }
+                let start = dragStartRy ?? ry
+                let nextRy = Self.dragRy(startRy: start, dx: Double(value.translation.width))
+                let nextBack = Self.showsBack(nextRy)
+                if nextBack != lastShownBack {
+                    lastShownBack = nextBack
+                    triggerFlipHaptic(style: .light, intensity: 0.7)
+                }
+                ry = nextRy
+                if !reduceMotion {
+                    tiltX = max(-10, min(10, Double(-value.translation.height) * 0.08))
+                }
+            }
+            .onEnded { _ in
+                let snapped = Self.snapRy(ry)
+                dragStartRy = nil
+                isDragging = false
+                lastShownBack = Self.showsBack(snapped)
+                triggerFlipHaptic(style: .soft, intensity: 0.6)
+                withAnimation(reduceMotion ? CYMotion.fade : CYMotion.morph) {
+                    ry = snapped
+                    tiltX = 0
+                }
+            }
+    }
+
+    private func flipByTap() {
+        let snapped = Self.snapRy(ry)
+        let target = snapped + 180
+        lastShownBack = Self.showsBack(target)
+        triggerFlipHaptic(style: .light, intensity: 0.8)
+        withAnimation(reduceMotion ? CYMotion.fade : CYMotion.morph) {
+            ry = target
+            tiltX = 0
+        }
+    }
+
+    private func triggerFlipHaptic(style: UIImpactFeedbackGenerator.FeedbackStyle, intensity: CGFloat) {
+        let generator = UIImpactFeedbackGenerator(style: style)
+        generator.prepare()
+        generator.impactOccurred(intensity: intensity)
+    }
+
+    private static func dragRy(startRy: Double, dx: Double) -> Double {
+        startRy + dx * 0.8
+    }
+
+    private static func snapRy(_ ry: Double) -> Double {
+        (ry / 180.0).rounded() * 180.0
+    }
+
+    private static func norm360(_ ry: Double) -> Double {
+        let mod = ry.truncatingRemainder(dividingBy: 360.0)
+        return (mod + 360.0).truncatingRemainder(dividingBy: 360.0)
+    }
+
+    private static func showsBack(_ ry: Double) -> Bool {
+        let angle = norm360(ry)
+        return angle > 90 && angle < 270
+    }
+
+    private static func edgeOn(_ ry: Double) -> Bool {
+        let mod = ry.truncatingRemainder(dividingBy: 180.0)
+        let angle = (mod + 180.0).truncatingRemainder(dividingBy: 180.0)
+        return angle > 8 && angle < 172
+    }
+
+    private static func sheenProgress(
+        ry: Double,
+        tiltX: Double,
+        time: Double,
+        dragging: Bool,
+        reduceMotion: Bool
+    ) -> CGFloat {
+        if reduceMotion { return 0.38 }
+        if dragging {
+            let norm = (sin(ry * .pi / 180.0) * 0.45 + (tiltX / 10.0) * 0.15)
+            return CGFloat(max(0.05, min(0.95, 0.5 + norm)))
+        }
+        return CGFloat((time.truncatingRemainder(dividingBy: 5.5)) / 5.5)
+    }
+}
+
+/// Lightweight ambient champagne/gold micro-dust particle field (ported from Flutter `story_dust.dart`).
+/// Renders deterministic square/circle/triangle dust motes in a single `Canvas` driven by `TimelineView`,
+/// paused to a still atmospheric field whenever `@Environment(\.accessibilityReduceMotion)` is enabled.
+@MainActor struct CYStoryDustLayer: View {
+    enum Preset: Int {
+        case ambientBack = 1
+        case ambientNear = 2
+        case endingLetter = 3
+    }
+
+    private struct Particle {
+        let x: Double
+        let y: Double
+        let size: Double
+        let alpha: Double
+        let shape: Int
+        let vx: Double
+        let vy: Double
+        let toneIndex: Int
+    }
+
+    let preset: Preset
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let particles: [Particle]
+
+    init(preset: Preset) {
+        self.preset = preset
+        self.particles = Self.seedParticles(for: preset)
+    }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
+            let frames = reduceMotion ? 0.0 : context.date.timeIntervalSinceReferenceDate * 60.0
+            Canvas { context, size in
+                drawParticles(in: &context, size: size, frames: frames)
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func drawParticles(in context: inout GraphicsContext, size: CGSize, frames: Double) {
+        let w = Double(size.width)
+        let h = Double(size.height)
+        guard w > 0, h > 0 else { return }
+
+        for p in particles {
+            let nx = Self.wrapX(p.x + (p.vx / w) * frames)
+            let ny = Self.wrapY(p.y + (p.vy / h) * frames)
+            let px = nx * w
+            let py = ny * h
+            let s = p.size
+            let color = Self.toneColor(p.toneIndex).opacity(p.alpha)
+
+            switch p.shape {
+            case 0:
+                let rect = CGRect(x: px, y: py, width: s, height: s)
+                context.fill(Path(rect), with: .color(color))
+            case 1:
+                let rect = CGRect(x: px - s / 2, y: py - s / 2, width: s, height: s)
+                context.fill(Path(ellipseIn: rect), with: .color(color))
+            default:
+                var tri = Path()
+                tri.move(to: CGPoint(x: px, y: py - s / 2))
+                tri.addLine(to: CGPoint(x: px + s / 2, y: py + s / 2))
+                tri.addLine(to: CGPoint(x: px - s / 2, y: py + s / 2))
+                tri.closeSubpath()
+                context.fill(tri, with: .color(color))
+            }
+        }
+    }
+
+    private static func wrapX(_ x: Double) -> Double {
+        let shifted = (x + 0.05).truncatingRemainder(dividingBy: 1.1)
+        return ((shifted + 1.1).truncatingRemainder(dividingBy: 1.1)) - 0.05
+    }
+
+    private static func wrapY(_ y: Double) -> Double {
+        let shifted = (y + 0.05).truncatingRemainder(dividingBy: 1.1)
+        return ((shifted + 1.1).truncatingRemainder(dividingBy: 1.1)) - 0.05
+    }
+
+    private static func toneColor(_ index: Int) -> Color {
+        switch index {
+        case 0: return CYNight.passGold3
+        case 1: return CYNight.lanternHot
+        default: return Color.white
+        }
+    }
+
+    private static func hashUnit(_ seed: Int) -> Double {
+        var x = UInt64(bitPattern: Int64(seed &* 747_796_405 &+ 2_891_336_453))
+        x = ((x >> ((x >> 28) &+ 4)) ^ x) &* 277_803_737
+        x = (x >> 22) ^ x
+        return Double(x % 10_000) / 10_000.0
+    }
+
+    private static func seedParticles(for preset: Preset) -> [Particle] {
+        struct LayerSpec {
+            let seedOffset: Int
+            let count: Int
+            let radius: Double
+            let opacity: Double
+            let driftBiasY: Double
+        }
+
+        let specs: [LayerSpec]
+        switch preset {
+        case .ambientBack:
+            specs = [
+                LayerSpec(seedOffset: 70, count: 96, radius: 0.85, opacity: 0.72, driftBiasY: -0.06)
+            ]
+        case .ambientNear:
+            specs = [
+                LayerSpec(seedOffset: 150, count: 16, radius: 1.45, opacity: 0.88, driftBiasY: -0.10),
+                LayerSpec(seedOffset: 220, count: 10, radius: 2.05, opacity: 0.92, driftBiasY: -0.14)
+            ]
+        case .endingLetter:
+            specs = [
+                LayerSpec(seedOffset: 310, count: 32, radius: 1.05, opacity: 0.78, driftBiasY: -0.12),
+                LayerSpec(seedOffset: 390, count: 14, radius: 1.65, opacity: 0.86, driftBiasY: -0.18)
+            ]
+        }
+
+        var result: [Particle] = []
+        for spec in specs {
+            for i in 0..<spec.count {
+                let base = preset.rawValue * 10_000 + spec.seedOffset * 31 + i * 17
+                let x = hashUnit(base + 1)
+                let y = hashUnit(base + 2)
+                let size = (0.9 + hashUnit(base + 3) * 1.4) * spec.radius
+                let alpha = (0.16 + hashUnit(base + 4) * 0.28) * spec.opacity
+                let vx = (hashUnit(base + 5) - 0.5) * 0.42
+                let vy = (hashUnit(base + 6) - 0.5) * 0.30 + spec.driftBiasY
+                let tone = (i % 5 == 0) ? 2 : (i % 2)
+                result.append(
+                    Particle(
+                        x: x,
+                        y: y,
+                        size: size,
+                        alpha: alpha,
+                        shape: i % 3,
+                        vx: vx,
+                        vy: vy,
+                        toneIndex: tone
+                    )
+                )
+            }
+        }
+        return result
     }
 }
 /// MP `fx-tile__lock`: lock glyph + 前路未知 centred on the tile photo of a shop the route has not opened yet.
@@ -784,14 +1373,27 @@ struct FreeExplorationStoreName: View {
             }.padding(CYSpacing.pageHorizontal)
         }
         .background {
-            FreeExplorationAmbientBackdrop(
-                imageURL: ambientCoverURL,
-                opened: packOpen || themeFacts?.skipsCardPack == true
-            )
+            ZStack {
+                FreeExplorationAmbientBackdrop(
+                    imageURL: ambientCoverURL,
+                    opened: packOpen || themeFacts?.skipsCardPack == true
+                )
+                CYStoryDustLayer(preset: .ambientBack)
+            }
+        }
+        .overlay {
+            if !packOpen && themeFacts?.skipsCardPack != true {
+                CYStoryDustLayer(preset: .ambientNear)
+            }
         }
         .cyTransparentEdgeNav()
         .sheet(isPresented: $endingShown) {
-            if let ending = model.ending { FreeExplorationEndingLetter(ending: ending) }
+            if let ending = model.ending {
+                FreeExplorationEndingLetter(ending: ending)
+                    .overlay {
+                        CYStoryDustLayer(preset: .endingLetter)
+                    }
+            }
         }
         .onChange(of: model.ending) { _, ending in
             guard let ending, ending != endingAutoShown, FreeExplorationEndingLetter.hasVisibleContent(ending) else { return }
@@ -970,7 +1572,10 @@ struct FreeExplorationStoreName: View {
             .padding(.bottom, CYDS.Space.x8)
         }
         .background {
-            FreeExplorationAmbientBackdrop(imageURL: storePhotoURL, opened: true)
+            ZStack {
+                FreeExplorationAmbientBackdrop(imageURL: storePhotoURL, opened: true)
+                CYStoryDustLayer(preset: .ambientBack)
+            }
         }
         .cyTransparentEdgeNav()
         .safeAreaInset(edge: .bottom) {
@@ -1020,7 +1625,7 @@ struct FreeExplorationStoreName: View {
 
     private func heroFlipCard(node: PlayNode, snapshot: PlaySnapshot) -> some View {
         let introText = node.description ?? node.hookText ?? node.cardHookLong
-        return CY3DFlipCard(width: 240, height: 310) {
+        return CYFreeExplore3DCardBox(width: 240, height: 310, dimmed: node.done == true) {
             ZStack(alignment: .bottomLeading) {
                 MPAsset.BannerCover.feNight
                     .resizable()
@@ -1040,7 +1645,7 @@ struct FreeExplorationStoreName: View {
                         .cyText(.cardTitle)
                         .foregroundStyle(Color.white)
                         .lineLimit(2)
-                    Text(verbatim: W8Text.t("轻触翻转看章节引子", "Tap to flip for chapter intro"))
+                    Text(verbatim: W8Text.t("拖拽或轻触翻转看章节引子", "Drag or tap to flip for intro"))
                         .cyText(.micro)
                         .foregroundStyle(Color.white.opacity(0.74))
                 }
@@ -1067,7 +1672,7 @@ struct FreeExplorationStoreName: View {
                         .foregroundStyle(CYDS.Tone.text)
                 }
                 Spacer(minLength: 0)
-                Text(verbatim: W8Text.t("轻触翻回封面", "Tap to flip back"))
+                Text(verbatim: W8Text.t("拖拽或轻触翻回封面", "Drag or tap to flip back"))
                     .cyText(.micro)
                     .foregroundStyle(CYDS.Tone.text3)
             }
