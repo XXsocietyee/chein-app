@@ -112,18 +112,25 @@ struct HomeCityLocationSettingsPrompt: ViewModifier {
     let onGranted: @MainActor () -> Void
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
     @State private var awaitingReturn = false
 
     func body(content: Content) -> some View {
         content
-            .alert(Text("homeCity.settings.title"), isPresented: $isPresented) {
-                Button("homeCity.settings.open") { openSettings() }
-                    .accessibilityIdentifier("homeCity.settings.open")
-                Button("homeCity.settings.later", role: .cancel) {}
-                    .accessibilityIdentifier("homeCity.settings.later")
-            } message: {
-                Text("homeCity.settings.message")
-            }
+            .cyRevolutConfirmModal(
+                isPresented: $isPresented,
+                title: appLocalized("homeCity.settings.title", locale: locale),
+                message: appLocalized("homeCity.settings.message", locale: locale),
+                primaryTitle: appLocalized("homeCity.settings.open", locale: locale),
+                secondaryTitle: appLocalized("homeCity.settings.later", locale: locale),
+                onPrimary: {
+                    isPresented = false
+                    openSettings()
+                },
+                onSecondary: {
+                    isPresented = false
+                }
+            )
             .onChange(of: scenePhase) { _, phase in sceneChanged(phase) }
     }
 
