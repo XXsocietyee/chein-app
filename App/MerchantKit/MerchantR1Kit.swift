@@ -185,11 +185,19 @@ struct MerchantR1Today: Equatable {
     let pending: String
     var weekIncome: String = "—"
     var weekAverage: String = "—"
+    var cumulativeRevenue: String? = nil
 
     /// - todayRedemptions: a date-scoped count when the server sends one (it does not yet: nil → "—").
     static func make(revenue7d: [MerchantRevenuePoint], pendingOrders: Int?, todayRedemptions: Int? = nil,
+                     cumulativeRevenue: String? = nil,
                      now: Date = Date(), calendar: Calendar = Calendar(identifier: .gregorian)) -> MerchantR1Today {
-        MerchantR1Today(redemptions: todayRedemptions.map { "\(max(0, $0))" } ?? "—",
+        let formattedCumulative: String? = cumulativeRevenue.flatMap { raw in
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return nil }
+            let rendered = MerchantMoney.display(trimmed)
+            return rendered == "—" ? nil : rendered
+        }
+        return MerchantR1Today(redemptions: todayRedemptions.map { "\(max(0, $0))" } ?? "—",
                         income: todayIncome(revenue7d, now: now, calendar: calendar),
                         pending: pendingOrders.map { "\(max(0, $0))" } ?? "—",
                         weekIncome: weekTotal(revenue7d).map { MerchantMoney.display(NSDecimalNumber(decimal: $0).stringValue) } ?? "—",
@@ -199,7 +207,8 @@ struct MerchantR1Today: Equatable {
                             var rounded = Decimal()
                             NSDecimalRound(&rounded, &average, 2, .plain)
                             return MerchantMoney.display(NSDecimalNumber(decimal: rounded).stringValue)
-                        } ?? "—")
+                        } ?? "—",
+                        cumulativeRevenue: formattedCumulative)
     }
 
     /// verify-r1 2.8 / owner Q4: until the server has day-scoped counts, the card shows 7-day numbers.
@@ -239,47 +248,80 @@ struct MerchantR1TodayCard: View {
     @Environment(\.cyPalette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    // verify-r1 2.8 / N-07 / owner Q4: never a hero of dashes. 待处理 is the large number (it is the thing to act on);
-    // the two numbers under it are the last 7 days, labelled as such, until the server has day-scoped counts.
+    // MP pages/merchant/index/index.wxml:70-80: cumulative 累计收入 leads the hero when known;
+    // 待处理 · 近 7 天收入 · 近 7 天日均 sit below the hairline. Falls back to 待处理 when cumulative is unavailable.
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.md) {
-            VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-                Text(verbatim: merchantR1("today.pending", locale))
-                    .cyText(.sectionTitle)
-                    .foregroundStyle(palette.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
-                    Text(verbatim: today.pending)
+            if let formattedTotal = today.cumulativeRevenue {
+                VStack(alignment: .leading, spacing: CYSpacing.xxs) {
+                    Text(verbatim: merchantR1("ledger.cumulative", locale))
+                        .cyText(.label)
+                        .foregroundStyle(palette.textSecondary)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(verbatim: formattedTotal)
                         .cyText(.data2XL)
                         .foregroundStyle(palette.textPrimary)
                         .contentTransition(.numericText())
                         .monospacedDigit()
-                    if today.pending != "—" {
-                        Text(verbatim: merchantR1("today.pendingCaption", locale))
-                            .cyText(.label)
-                            .foregroundStyle(palette.textSecondary)
-                    }
+                        .lineLimit(1)
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("merchant.r1.today.pending")
-            }
-            Rectangle().fill(palette.borderSubtle).frame(height: 0.5).accessibilityHidden(true)
-            Group {
-                if typeSize.isAccessibilitySize {
-                    VStack(alignment: .leading, spacing: CYSpacing.md) {
-                        tile("week.income", today.weekIncome); tile("week.average", today.weekAverage)
-                    }
-                } else {
-                    HStack(alignment: .top, spacing: CYSpacing.md) {
-                        tile("week.income", today.weekIncome); tile("week.average", today.weekAverage)
+                .accessibilityIdentifier("merchant.r1.today.cumulative")
+                Rectangle().fill(palette.borderSubtle).frame(height: 0.5).accessibilityHidden(true)
+                Group {
+                    if typeSize.isAccessibilitySize {
+                        VStack(alignment: .leading, spacing: CYSpacing.md) {
+                            tile("today.pending", today.pending)
+                            tile("week.income", today.weekIncome)
+                            tile("week.average", today.weekAverage)
+                        }
+                    } else {
+                        HStack(alignment: .top, spacing: CYSpacing.md) {
+                            tile("today.pending", today.pending)
+                            tile("week.income", today.weekIncome)
+                            tile("week.average", today.weekAverage)
+                        }
                     }
                 }
-            }
-            if today.weekIncome == "—" && today.pending == "—" {
-                Text(verbatim: merchantR1("today.unknownReason", locale))
-                    .cyText(.meta)
-                    .foregroundStyle(palette.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                VStack(alignment: .leading, spacing: CYSpacing.xxs) {
+                    Text(verbatim: merchantR1("today.pending", locale))
+                        .cyText(.sectionTitle)
+                        .foregroundStyle(palette.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                    HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+                        Text(verbatim: today.pending)
+                            .cyText(.data2XL)
+                            .foregroundStyle(palette.textPrimary)
+                            .contentTransition(.numericText())
+                            .monospacedDigit()
+                        if today.pending != "—" {
+                            Text(verbatim: merchantR1("today.pendingCaption", locale))
+                                .cyText(.label)
+                                .foregroundStyle(palette.textSecondary)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("merchant.r1.today.pending")
+                }
+                Rectangle().fill(palette.borderSubtle).frame(height: 0.5).accessibilityHidden(true)
+                Group {
+                    if typeSize.isAccessibilitySize {
+                        VStack(alignment: .leading, spacing: CYSpacing.md) {
+                            tile("week.income", today.weekIncome); tile("week.average", today.weekAverage)
+                        }
+                    } else {
+                        HStack(alignment: .top, spacing: CYSpacing.md) {
+                            tile("week.income", today.weekIncome); tile("week.average", today.weekAverage)
+                        }
+                    }
+                }
+                if today.weekIncome == "—" && today.pending == "—" {
+                    Text(verbatim: merchantR1("today.unknownReason", locale))
+                        .cyText(.meta)
+                        .foregroundStyle(palette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .padding(CYSpacing.lg)
@@ -291,13 +333,11 @@ struct MerchantR1TodayCard: View {
 
     private func tile(_ key: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-            // Secondary to the 待处理 hero: one step down from the data type.
             Text(verbatim: value)
-                .cyText(.sectionTitle, monospacedDigit: true)
+                .cyText(.cardTitle, monospacedDigit: true)
                 .foregroundStyle(palette.textPrimary)
                 .contentTransition(.numericText())
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
             Text(verbatim: merchantR1(key, locale))
                 .cyText(.label)
                 .foregroundStyle(palette.textSecondary)

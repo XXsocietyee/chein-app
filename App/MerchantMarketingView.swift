@@ -66,26 +66,32 @@ import SwiftUI
                                 identifier: "merchantMarketing.signIn")
         } else {
         List {
-            // Figma 182:8065 · Merchant/Root Header: 营销 as the large leading title; refresh is a trailing glass circle.
+            // Figma 182:8065 · Merchant/Root Header: 营销 as the large leading title; compact surface menu + refresh circle trailing.
             MerchantRootHeader(OpsR3Text.text("r3merchant.root.marketing")) {
-                Button { refreshTask?.cancel(); refreshTask = Task { await loadSurface() } } label: {
-                    CYHeaderCircleLabel(systemImage: "arrow.clockwise")
+                HStack(spacing: CYSpacing.xs) {
+                    if surfaces.count > 1 {
+                        Picker("merchantMarketing.section", selection: $selected) {
+                            ForEach(surfaces) { item in Text(LocalizedStringKey(item.titleKey)).tag(item) }
+                        }
+                        .pickerStyle(.menu)
+                        .labelsHidden()
+                        .fixedSize()
+                        .tint(CYColor.textPrimary)
+                        .padding(.horizontal, CYSpacing.xs)
+                        .frame(minHeight: 36)
+                        .background(Capsule().fill(CYColor.bgSurface))
+                        .overlay(Capsule().stroke(CYColor.borderSubtle, lineWidth: 1))
+                        .accessibilityIdentifier("merchantMarketing.sectionPicker")
+                    }
+                    Button { refreshTask?.cancel(); refreshTask = Task { await loadSurface() } } label: {
+                        CYHeaderCircleLabel(systemImage: "arrow.clockwise")
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.busy)
+                    .accessibilityLabel(Text("merchantMarketing.refresh"))
                 }
-                .buttonStyle(.plain)
-                .disabled(model.busy)
-                .accessibilityLabel(Text("merchantMarketing.refresh"))
             }
             .merchantRootHeaderRow()
-            Section {
-                Picker("merchantMarketing.section", selection: $selected) {
-                    ForEach(surfaces) { item in Text(LocalizedStringKey(item.titleKey)).tag(item) }
-                }
-                .cyAdaptiveSegmented()
-                .labelsHidden()
-                .accessibilityIdentifier("merchantMarketing.sectionPicker")
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
             if model.isRefreshingKeptValues {
                 Label { Text("merchant.marketing.refreshing").cyText(.meta) } icon: { ProgressView().controlSize(.mini) }
                     .foregroundStyle(CYColor.textSecondary)

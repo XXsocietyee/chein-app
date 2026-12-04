@@ -96,6 +96,7 @@ struct MerchantWorkbenchProjectCards<Reader: MerchantReading>: View {
                 .padding(CYSpacing.xs)
             }
             .frame(width: 200, height: 150)
+            .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
             if let pending = project.pendingVerifyCount, pending > 0 {
                 Text("merchantR8.projects.pending \(pending > 99 ? "99+" : String(pending))")
                     .cyText(.caption).foregroundStyle(CYColor.brandStrong)

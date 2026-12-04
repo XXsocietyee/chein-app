@@ -101,6 +101,7 @@ import SwiftUI
             if phase == .active { refresh = UUID() }
         }
         .accessibilityIdentifier("cooperation.settlement.\(source.rawValue).\(id)")
+        .cyDomainScreen(.merchant)
     }
 
     @ViewBuilder private func content(_ detail: CoopSettlementDetailModel) -> some View {

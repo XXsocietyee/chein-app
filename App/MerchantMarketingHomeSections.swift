@@ -107,15 +107,61 @@ extension EnvironmentValues {
         }
         Section("merchantMarketing.coupons") {
             if home.hasCouponDeck {
-                VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    Text(verbatim: MerchantOpsCopy.text("merchantOps.marketing.coupon.live %lld", home.coupons.couponCount)).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
-                    Text(verbatim: MerchantOpsCopy.text("merchantOps.marketing.coupon.counts %lld %lld", home.coupons.received, home.coupons.verified)).cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                    if let rate = home.verifiedAfterReceivePercent {
-                        Text(verbatim: MerchantOpsCopy.text("merchantOps.marketing.coupon.rate %lld", rate)).cyText(.meta).foregroundStyle(CYColor.textTertiary)
-                            .accessibilityIdentifier("merchantOps.marketing.coupon.rate")
+                // MP pages/merchant/marketing/index.wxml:104-129: 3-layer stacked coupon deck (deck-ghost--2, deck-ghost--1, deck-card).
+                ZStack(alignment: .bottom) {
+                    RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous)
+                        .fill(CYColor.bgSurface.opacity(0.65))
+                        .overlay(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous).stroke(CYColor.borderSubtle, lineWidth: 1))
+                        .padding(.horizontal, CYSpacing.lg)
+                        .offset(y: -12)
+                        .accessibilityHidden(true)
+                    RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous)
+                        .fill(CYColor.bgSurface.opacity(0.85))
+                        .overlay(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous).stroke(CYColor.borderSubtle, lineWidth: 1))
+                        .padding(.horizontal, CYSpacing.sm)
+                        .offset(y: -6)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                        HStack {
+                            Text("merchantMarketing.coupons")
+                                .cyText(.caption, weight: .semibold)
+                                .foregroundStyle(CYColor.brandStrong)
+                                .padding(.horizontal, CYSpacing.sm)
+                                .padding(.vertical, CYSpacing.xxs)
+                                .background(Capsule().fill(CYColor.brandSoft))
+                            Spacer(minLength: CYSpacing.xs)
+                            Image(systemName: "chevron.right")
+                                .cyText(.meta, weight: .semibold)
+                                .foregroundStyle(CYColor.textTertiary)
+                                .accessibilityHidden(true)
+                        }
+                        Text(verbatim: MerchantOpsCopy.text("merchantOps.marketing.coupon.live %lld", home.coupons.couponCount))
+                            .cyText(.sectionTitle)
+                            .foregroundStyle(CYColor.textPrimary)
+                        HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+                            Text(verbatim: MerchantOpsCopy.text("merchantOps.marketing.coupon.counts %lld %lld", home.coupons.received, home.coupons.verified))
+                                .cyText(.meta)
+                                .monospacedDigit()
+                                .foregroundStyle(CYColor.textSecondary)
+                            Spacer(minLength: CYSpacing.xs)
+                            if let rate = home.verifiedAfterReceivePercent {
+                                Text(verbatim: MerchantOpsCopy.text("merchantOps.marketing.coupon.rate %lld", rate))
+                                    .cyText(.caption, weight: .medium)
+                                    .monospacedDigit()
+                                    .foregroundStyle(CYColor.textPrimary)
+                                    .padding(.horizontal, CYSpacing.sm)
+                                    .padding(.vertical, CYSpacing.xxs)
+                                    .background(Capsule().fill(CYColor.bgRaised))
+                                    .accessibilityIdentifier("merchantOps.marketing.coupon.rate")
+                            }
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(CYSpacing.lg)
+                    .background(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous).fill(CYColor.bgSurface))
+                    .overlay(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous).stroke(CYColor.borderSubtle, lineWidth: 1))
                 }
-                .cyCardSurface(variant: .accentTint, radius: CYRadius.lg, padding: CYSpacing.lg)
+                .padding(.top, CYSpacing.md)
                 .contentShape(Rectangle())
                 // Parity marketing P1: the deck opens coupon management (source coupon?scope=MERCHANT).
                 .onTapGesture { if links != nil { onPush(.coupons) } }
@@ -123,8 +169,6 @@ extension EnvironmentValues {
                 .listRowBackground(Color.clear)
                 .accessibilityElement(children: .combine).accessibilityIdentifier("merchantOps.marketing.couponDeck")
                 .accessibilityAddTraits(links != nil ? .isButton : [])
-                LabeledContent("merchantMarketing.claimed", value: String(home.coupons.received))
-                LabeledContent("merchantMarketing.redeemed", value: String(home.coupons.verified))
             } else {
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
                     Text(verbatim: MerchantOpsCopy.text("merchantOps.marketing.coupon.empty.title")).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
@@ -133,28 +177,60 @@ extension EnvironmentValues {
             }
         }
         Section(MerchantOpsCopy.text("merchantOps.marketing.coop.title")) {
-            // Parity marketing P1: the row's open-opportunity count comes from the coop center, so it opens there.
+            // MP pages/merchant/marketing/index.wxml:131-143: full-bleed photo banner + scrim + open-opportunity chip + bottom title/sub + arrow circle.
             Button { if links?.coopCenter != nil { onPush(.coopCenter) } else { onRoute(.topicCooperation) } } label: {
-              VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                // Round 2 MP asset (marketing/index.wxml:135): the coop entry leads with merchant_coop_banner.jpg.
-                Color.clear
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 96)
-                    .overlay { MPAsset.BannerCover.merchantCoopBanner.resizable().scaledToFill() }
-                    .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+                ZStack(alignment: .bottomLeading) {
+                    Color.clear
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 148)
+                        .overlay { MPAsset.BannerCover.merchantCoopBanner.resizable().scaledToFill() }
+                        .accessibilityHidden(true)
+                    LinearGradient(
+                        colors: [Color.black.opacity(0.12), Color.black.opacity(0.68)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
                     .accessibilityHidden(true)
-                LabeledContent {
-                    if home.recruiting.count > 0 {
-                        Text(verbatim: MerchantOpsCopy.text("merchantOps.marketing.coop.count %lld", home.recruiting.count))
-                            .cyText(.numericBody)
-                            .monospacedDigit()
-                            .foregroundStyle(CYColor.textPrimary)
+                    VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                        if home.recruiting.count > 0 {
+                            Text(verbatim: MerchantOpsCopy.text("merchantOps.marketing.coop.count %lld", home.recruiting.count))
+                                .cyText(.caption, weight: .semibold)
+                                .monospacedDigit()
+                                .foregroundStyle(Color.white)
+                                .padding(.horizontal, CYSpacing.sm)
+                                .padding(.vertical, CYSpacing.xxs)
+                                .background(Capsule().fill(Color.black.opacity(0.45)))
+                        }
+                        Spacer(minLength: CYSpacing.md)
+                        HStack(alignment: .bottom, spacing: CYSpacing.sm) {
+                            VStack(alignment: .leading, spacing: CYSpacing.xxs) {
+                                Text("merchant.marketing.enterCoop")
+                                    .cyText(.sectionTitle)
+                                    .foregroundStyle(Color.white)
+                                Text(verbatim: locale.language.languageCode?.identifier == "zh" ? "查看开放商机与发给我的邀约" : "Open opportunities & invites")
+                                    .cyText(.meta)
+                                    .foregroundStyle(Color.white.opacity(0.86))
+                                    .lineLimit(1)
+                            }
+                            Spacer(minLength: CYSpacing.xs)
+                            Image(systemName: "arrow.right")
+                                .cyText(.meta, weight: .semibold)
+                                .foregroundStyle(Color.black)
+                                .frame(width: 32, height: 32)
+                                .background(Circle().fill(Color.white))
+                                .accessibilityHidden(true)
+                        }
                     }
-                } label: {
-                    Text("merchant.marketing.enterCoop").cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
+                    .padding(CYSpacing.md)
                 }
-              }
-            }.accessibilityIdentifier("merchantOps.marketing.coop")
+                .frame(maxWidth: .infinity)
+                .frame(height: 148)
+                .clipShape(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .listRowInsets(EdgeInsets(top: CYSpacing.xs, leading: 0, bottom: CYSpacing.xs, trailing: 0))
+            .listRowBackground(Color.clear)
+            .accessibilityIdentifier("merchantOps.marketing.coop")
         }
     }
     /// MerchantOps copy is already resolved for the current language; wrap it for QuestifyRoundAction.

@@ -335,41 +335,49 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
             Section {
                 VStack(spacing: CYSpacing.md) {
                     let displayName = access.merchantName.flatMap { $0.isEmpty ? nil : $0 } ?? appLocalized("merchant.store", locale: locale)
-                    // Figma 182:7328 · Merchant/Root Header: the shop name as the 28 Bold title, 营业中 under it.
-                    MerchantRootHeader(Text(verbatim: displayName), id: "merchant.store.name") {
-                        if let businessStatus {
-                            let chip = CYStatusChip(
-                                LocalizedStringKey(businessStatus.titleKey),
-                                tone: businessStatus == .open ? .success : .neutral
-                            ).singleLine()
-                                // G6-a11y: "Business status, Open" — the status was spoken twice (label and value).
-                                .accessibilityLabel(Text("merchant.operations.businessStatus"))
-                                .accessibilityValue(Text(LocalizedStringKey(businessStatus.titleKey)))
-                            if canToggleStatusInPlace {
-                                // Parity merchant/index P1: 营业中/已打烊 toggles in place (source index.js:168-236):
-                                // closing asks once (暂停营业？), opening goes straight through; the value is read back.
-                                Button {
-                                    if businessStatus == .open { confirmsPause = true } else { Task { await setBusinessStatus(.open) } }
-                                } label: {
-                                    chip.opacity(statusBusy ? 0.5 : 1)
-                                }
-                                .buttonStyle(.plain)
-                                .disabled(statusBusy)
-                                .accessibilityHint(Text(businessStatus == .open ? "merchant.status.pauseHint" : "merchant.status.openHint"))
-                                .accessibilityIdentifier("merchant.store.businessStatus")
-                            } else if let operationsAccess, operationsAccess.allows(.businessStatus), let factory = operationsDestinationFactory {
-                                NavigationLink {
-                                    factory(.businessStatus, operationsAccess)
-                                        .onDisappear(perform: onChildReturn)
-                                } label: {
-                                    chip
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("merchant.store.businessStatus")
-                            } else {
-                                chip
+                    let isZh = locale.language.languageCode?.identifier == "zh"
+                    let greetingTitle = isZh ? "Hi，\(displayName)" : "Hi, \(displayName)"
+                    let greetingSub = isZh ? "欢迎回来，今天也加油吧" : "Welcome back"
+                    // MP pages/merchant/index/index.wxml:50-66: greeting + status pill + welcome line + right circular store avatar.
+                    MerchantRootHeader(Text(verbatim: greetingTitle), id: "merchant.store.name") {
+                        VStack(alignment: .leading, spacing: CYSpacing.xxs) {
+                            if let businessStatus {
+                                let chip = CYStatusChip(
+                                    LocalizedStringKey(businessStatus.titleKey),
+                                    tone: businessStatus == .open ? .success : .neutral
+                                ).singleLine()
+                                    // G6-a11y: "Business status, Open" — the status was spoken twice (label and value).
+                                    .accessibilityLabel(Text("merchant.operations.businessStatus"))
+                                    .accessibilityValue(Text(LocalizedStringKey(businessStatus.titleKey)))
+                                if canToggleStatusInPlace {
+                                    // Parity merchant/index P1: 营业中/已打烊 toggles in place (source index.js:168-236):
+                                    // closing asks once (暂停营业？), opening goes straight through; the value is read back.
+                                    Button {
+                                        if businessStatus == .open { confirmsPause = true } else { Task { await setBusinessStatus(.open) } }
+                                    } label: {
+                                        chip.opacity(statusBusy ? 0.5 : 1)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(statusBusy)
+                                    .accessibilityHint(Text(businessStatus == .open ? "merchant.status.pauseHint" : "merchant.status.openHint"))
                                     .accessibilityIdentifier("merchant.store.businessStatus")
+                                } else if let operationsAccess, operationsAccess.allows(.businessStatus), let factory = operationsDestinationFactory {
+                                    NavigationLink {
+                                        factory(.businessStatus, operationsAccess)
+                                            .onDisappear(perform: onChildReturn)
+                                    } label: {
+                                        chip
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("merchant.store.businessStatus")
+                                } else {
+                                    chip
+                                        .accessibilityIdentifier("merchant.store.businessStatus")
+                                }
                             }
+                            Text(verbatim: greetingSub)
+                                .cyText(.meta)
+                                .foregroundStyle(CYColor.textSecondary)
                         }
                     } trailing: {
                         // MC7-01-5: MP header store avatar (index.wxml:62) opens 品牌中心 for roles that can write the profile.
@@ -384,15 +392,16 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
                             .buttonStyle(.plain)
                             .accessibilityLabel(Text("merchant.operations.title"))
                             .accessibilityIdentifier("merchant.header.brandCenter")
+                        } else {
+                            CYAvatarView(name: displayName, size: .md)
+                                .accessibilityHidden(true)
                         }
                     }
                     if access.canReadDashboard {
-                        // MP index.wxml:82-85 收入没更新成功 + 重新加载此部分.
+                        // MP index.wxml:70-85 累计收入 + 收入没更新成功 + 重新加载此部分.
                         MerchantSectionState(model: dashboard, retry: { Task { await loadDashboard() } },
                                              failureTitle: "merchant.home.dashboardFailed", retryTitle: "merchant.home.reloadPart") { value in
-                            // HANDOFF-R1 MR-20 (owner Q-C): the hero is today — 今日核销 · 今日收入 · 待处理.
-                            // The cumulative 累计收入 moved to 账本 (MerchantLedgerSettlementOverview).
-                            MerchantR1TodayCard(today: .make(revenue7d: value.revenue7d, pendingOrders: value.pendingOrders))
+                            MerchantR1TodayCard(today: .make(revenue7d: value.revenue7d, pendingOrders: value.pendingOrders, cumulativeRevenue: value.revenue))
                                 .accessibilityIdentifier("merchant.dashboard.revenue")
                         }
                     }
@@ -430,6 +439,12 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
                 aftercareRoute: aftercareRoute,
                 predictionReader: predictionReader,
                 settlement: marketingModel?.service)
+            // MC8-01-1 / MC8-01-6: MP pages/merchant/index/index.wxml:134-200 puts 项目 cards right below reminders.
+            MerchantWorkbenchProjectCards(reader: reader, access: access, reloadKey: childReturnRevision) {
+                AnyView(MerchantProjectsView(reader: reader, contentService: contentService)
+                    .onDisappear(perform: onChildReturn)
+                    .cyPushedChrome(domain: .merchant))
+            }
             if access.isOwner || access.canReadAftercare {
                 Section("merchant.todo") {
                     MerchantSectionState(model: todo, retry: { Task { await loadTodo() } },
@@ -444,12 +459,6 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
                         if access.isOwner, value.verifiedCount > 0 { MerchantCountRow("merchant.todo.verified", value: value.verifiedCount) }
                     }
                 }
-            }
-            // MC8-01-1 / MC8-01-6: 项目 cards (first open projects, 待核销, 全部 N).
-            MerchantWorkbenchProjectCards(reader: reader, access: access, reloadKey: childReturnRevision) {
-                AnyView(MerchantProjectsView(reader: reader, contentService: contentService)
-                    .onDisappear(perform: onChildReturn)
-                    .cyPushedChrome(domain: .merchant))
             }
             if showsRecordLinks && (access.allows(.orders) || access.allows(.projects)) {
                 Section("merchant.records") {

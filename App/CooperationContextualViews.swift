@@ -556,7 +556,7 @@ import SwiftUI
                 .disabled(model.contexts(permit: permit) == nil || !termsReady || !stationsReady)
             }
             CoopFlowSafetyNotice()
-        }.cyMiniListScreen().navigationTitle("context.coop.new").navigationBarTitleDisplayMode(.inline).scrollDismissesKeyboard(.interactively)
+        }.cyMiniListScreen().cyDomainScreen(.merchant).navigationTitle("context.coop.new").navigationBarTitleDisplayMode(.inline).scrollDismissesKeyboard(.interactively)
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("action.done") { feeFocused = false } }
             }
