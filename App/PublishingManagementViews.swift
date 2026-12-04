@@ -13,7 +13,7 @@ import SwiftUI
     /// Design fixture only (DEBUG): "rows" | "empty" | "loading" bypasses the service read with synthetic projects.
     var designPreview: String? = nil
     #endif
-    @State private var type = "all"
+    @State private var type = "topic"
     @State private var appliedInitialType = false
     @State private var state = "all"
     @State private var owner = "all"
@@ -28,90 +28,129 @@ import SwiftUI
     @State private var message = ""
     @State private var generation = 0
     private var query: PublishingRead { .projects(type: type, state: state, ownerType: owner, scope: "", pageSize: 200) }
+    private static let typeTabs = ["topic", "activity", "template"]
     private static let typeFilters = ["all", "topic", "activity", "template"]
     private static let stateFilters = ["all", "draft", "pending", "rejected", "running", "notStarted", "offline", "completed"]
     private static let ownerFilters = ["all", "member", "club", "merchant"]
+    private var hasRowOps: Bool {
+        !readOnly && rows.contains { $0.canToggle || $0.canDelete }
+    }
     var body: some View {
-        // Mini-program subpackageA/pages/myproject: page title, type tabs (topic / activity / template),
-        // then the project list or an empty state. State and owner filters sit in quiet menu chips.
-        List {
-            Section {
-                Picker("publishModes.type", selection: $type) { ForEach(Self.typeFilters, id: \.self) { Text(LocalizedStringKey("publishModes.filter." + $0)).tag($0) } }
-                    .cyAdaptiveSegmented()
-                filterPicker("publishModes.state", selection: $state, options: Self.stateFilters)
-                filterPicker("publishModes.owner", selection: $owner, options: Self.ownerFilters)
-            }.disabled(busy)
-            if busy {
-                // k60-states row 76: page loader = kit skeleton rows (P42), clear row background.
-                Section { CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear) }
-            }
-            if failed {
-                ContentUnavailableView {
-                    Label("publishModes.readFailed", systemImage: "exclamationmark.triangle")
-                } actions: { CYStateActions {
-                    Button("publishModes.retry") { Task { await load() } }.buttonStyle(.cy(.secondary, .l))
-                } }.listRowBackground(Color.clear)
-            }
-            if rows.isEmpty && !busy && !failed { ContentUnavailableView("publishModes.empty", systemImage: "square.stack").listRowBackground(Color.clear) }
-            if requestAccount == account, service?.currentSession == account, !requests.isEmpty {
-                Section {
-                    ForEach(requests) { saved in
-                        // mp-publish (OWNER GOAL P1): player copy for a toggle / delete request whose result is still being confirmed.
-                        // MP myproject toasts 操作成功 / 操作失败 / 网络异常，请重试; no request IDs or writer/lock wording.
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(saved.title).font(.headline)
-                            Text(LocalizedStringKey(Self.requestActionKey(saved)))
-                                .font(.subheadline).foregroundStyle(.secondary)
-                            if let receipt = saved.receipt {
-                                Text(LocalizedStringKey(receipt.applied ? "publishModes.request.done" : receipt.terminal ? "publishModes.request.notApplied" : "publishModes.request.pending"))
-                                    .font(.subheadline).foregroundStyle(.secondary)
-                                if let reason = receipt.originalResult?.object?["msg"]?.text { Text(reason).font(.subheadline).foregroundStyle(.secondary) }
-                            } else { Text("publishModes.request.pending").font(.subheadline).foregroundStyle(.secondary) }
-                            Button("publishModes.request.check") { Task { await readOutcome(saved) } }
-                                .buttonStyle(.cy(.secondary, .l))
-                                .disabled(busy || service?.canReadStateReceipt != true)
-                        }
-                    }
-                } header: {
-                    Text("publishModes.request.header")
-                } footer: {
-                    Text("publishModes.request.footer")
+        // Mini-program subpackageA/pages/myproject: light creator surface, bold page title,
+        // 3 underline type tabs (主题 / 活动 / 模板), long-press hint, and compact white project cards.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("publishModes.projects")
+                    .cyText(.pageTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.top, CYDS.Space.x2)
+                    .padding(.bottom, CYDS.Space.x3)
+
+                CYTextTabBar(
+                    Self.typeTabs.map { CYTabBarItem($0, LocalizedStringKey("publishModes.filter." + $0)) },
+                    selection: $type
+                )
+                .padding(.horizontal, CYDS.Space.pageX)
+                .disabled(busy)
+                .accessibilityIdentifier("publishModes.projects.typeTabs")
+
+                Rectangle()
+                    .fill(CYDS.Tone.hairline.opacity(0.45))
+                    .frame(height: CYDS.Size.hairline)
+
+                if hasRowOps && !busy && !failed {
+                    Text(verbatim: "长按卡片可上下架 / 删除")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.top, CYDS.Space.x2)
                 }
-            }
-            if !rows.isEmpty {
-                Section {
-                    ForEach(rows) { project in
-                        VStack(alignment: .leading, spacing: 8) {
-                            if readOnly { projectHeader(project) }
-                            else { Button { openProject(project.resource) } label: { projectHeader(project) }.buttonStyle(.plain) }
-                            if project.signupCount > 0 {
-                                Text(appLocalized("publishModes.signupCount \(project.signupCount)", locale: locale)).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    if busy {
+                        // k60-states row 76: page loader = kit skeleton rows (P42).
+                        CYSkeleton(variant: .row, label: "cy.state.loading")
+                            .padding(.top, CYDS.Space.x2)
+                    }
+                    if failed {
+                        ContentUnavailableView {
+                            Label("publishModes.readFailed", systemImage: "exclamationmark.triangle")
+                        } actions: { CYStateActions {
+                            Button("publishModes.retry") { Task { await load() } }.buttonStyle(.cy(.secondary))
+                        } }
+                        .padding(.top, CYDS.Space.x6)
+                    }
+                    if rows.isEmpty && !busy && !failed {
+                        ContentUnavailableView("publishModes.empty", systemImage: "square.stack")
+                            .padding(.top, CYDS.Space.x6)
+                    }
+                    if requestAccount == account, service?.currentSession == account, !requests.isEmpty {
+                        pendingRequestsSection
+                    }
+                    if !rows.isEmpty {
+                        LazyVStack(spacing: CYDS.Space.x3) {
+                            ForEach(rows) { project in
+                                projectCard(project)
                             }
-                            if !readOnly && (project.canToggle || project.canDelete) {
-                                HStack(spacing: 8) {
-                                    if project.canToggle { Button(LocalizedStringKey(project.online ? "publishModes.takeOffline" : "publishModes.putOnline")) { Task { await prepare(project, action: .toggle) } }.buttonStyle(.cy(.secondary, .l)).disabled(busy || hasPendingRequest(project.resource)) }
-                                    if project.canDelete { Button("publishModes.remove", role: .destructive) { Task { await prepare(project, action: .remove) } }.buttonStyle(.cy(.destructive, .l)).disabled(busy || hasPendingRequest(project.resource)) }
+                        }
+                        if total > rows.count + unknown || unknown > 0 {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                                if total > rows.count + unknown {
+                                    Text("publishModes.truncated").cyText(.caption).foregroundStyle(CYDS.Tone.text3)
+                                }
+                                if unknown > 0 {
+                                    Text("publishModes.unknownTypes").cyText(.caption).foregroundStyle(CYDS.Tone.text3)
                                 }
                             }
-                            if !readOnly && project.canCancelWithRefund { Text("publishModes.refundHandoff").font(.footnote).foregroundStyle(.secondary) }
+                            .padding(.horizontal, CYDS.Space.x1)
                         }
                     }
-                } footer: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        if total > rows.count + unknown { Text("publishModes.truncated") }
-                        if unknown > 0 { Text("publishModes.unknownTypes") }
+                    if !message.isEmpty {
+                        Text(message)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .padding(.horizontal, CYDS.Space.x1)
+                            .accessibilityIdentifier("publishModes.management.message")
                     }
                 }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.top, CYDS.Space.x3)
+                .padding(.bottom, CYDS.Space.x6)
             }
-            if !message.isEmpty { Section { Text(message).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("publishModes.management.message") } }
         }
+        .cyCreatorAuthoringRoot()
+        .cyPageBackground()
         .navigationBarTitleDisplayMode(.inline)
-        .navigationTitle(Text("publishModes.projects"))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Picker("publishModes.state", selection: $state) {
+                        ForEach(Self.stateFilters, id: \.self) {
+                            Text(LocalizedStringKey("publishModes.filter." + $0)).tag($0)
+                        }
+                    }
+                    Picker("publishModes.owner", selection: $owner) {
+                        ForEach(Self.ownerFilters, id: \.self) {
+                            Text(LocalizedStringKey("publishModes.filter." + $0)).tag($0)
+                        }
+                    }
+                } label: {
+                    Image(systemName: (state == "all" && owner == "all") ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                        .foregroundStyle(CYDS.Tone.text)
+                }
+                .disabled(busy)
+                .accessibilityLabel(Text("publishModes.state"))
+            }
+        }
         .task {
-            if !appliedInitialType, let initialType, Self.typeFilters.contains(initialType) {
+            if !appliedInitialType, let initialType {
                 appliedInitialType = true
-                // The type change reloads through onChange(of: type).
-                if type != initialType { type = initialType; return }
+                let mapped = initialType == "club_activity" ? "activity" : (Self.typeTabs.contains(initialType) ? initialType : (initialType == "all" ? "topic" : nil))
+                if let mapped, type != mapped {
+                    type = mapped
+                    return
+                }
             }
             await load()
         }.refreshable { await load() }
@@ -131,28 +170,325 @@ import SwiftUI
             Button("publishModes.cancel", role: .cancel) { service?.cancel(snapshot); review = nil }
         }
     }
+    private var pendingRequestsSection: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text("publishModes.request.header")
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+                .padding(.horizontal, CYDS.Space.x1)
+            ForEach(requests) { saved in
+                // mp-publish (OWNER GOAL P1): player copy for a toggle / delete request whose result is still being confirmed.
+                // MP myproject toasts 操作成功 / 操作失败 / 网络异常，请重试; no request IDs or writer/lock wording.
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text(saved.title).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                    Text(LocalizedStringKey(Self.requestActionKey(saved)))
+                        .cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
+                    if let receipt = saved.receipt {
+                        Text(LocalizedStringKey(receipt.applied ? "publishModes.request.done" : receipt.terminal ? "publishModes.request.notApplied" : "publishModes.request.pending"))
+                            .cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
+                        if let reason = receipt.originalResult?.object?["msg"]?.text {
+                            Text(reason).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
+                        }
+                    } else {
+                        Text("publishModes.request.pending").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
+                    }
+                    Button("publishModes.request.check") { Task { await readOutcome(saved) } }
+                        .buttonStyle(.cy(.secondary))
+                        .disabled(busy || service?.canReadStateReceipt != true)
+                        .padding(.top, CYDS.Space.x1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(CYDS.Space.x3)
+                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                        .stroke(CYDS.Tone.hairline.opacity(0.35), lineWidth: CYDS.Size.hairline)
+                )
+            }
+            Text("publishModes.request.footer")
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text3)
+                .padding(.horizontal, CYDS.Space.x1)
+        }
+    }
     private func reviewQuestion(_ snapshot: PublishingReview?) -> Text {
         guard let snapshot else { return Text(verbatim: "") }
         if snapshot.action == .remove { return Text("publishModes.removeQuestion \(snapshot.baseline?.title ?? "")") }
         if snapshot.baseline?.online == true { return Text("publishModes.offlineQuestion \(snapshot.baseline?.title ?? "")") }
         return Text("publishModes.onlineQuestion \(snapshot.baseline?.title ?? "")")
     }
-    private func filterPicker(_ title: LocalizedStringKey, selection: Binding<String>, options: [String]) -> some View {
-        Picker(title, selection: selection) { ForEach(options, id: \.self) { Text(LocalizedStringKey("publishModes.filter." + $0)).tag($0) } }
-            .pickerStyle(.menu)
+    @ViewBuilder
+    private func projectCard(_ project: PublishingProject) -> some View {
+        let cardContent = projectCardBody(project)
+            .padding(CYDS.Space.x3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                    .stroke(CYDS.Tone.hairline.opacity(0.35), lineWidth: CYDS.Size.hairline)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .contextMenu {
+                projectActionButtons(project)
+            }
+
+        if readOnly {
+            cardContent
+        } else {
+            Button { openProject(project.resource) } label: { cardContent }
+                .buttonStyle(.plain)
+        }
     }
-    private func projectHeader(_ project: PublishingProject) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(project.title).font(.headline).foregroundStyle(.primary).multilineTextAlignment(.leading)
-                if let state = project.stateText {
-                    Text(state).font(.subheadline).foregroundStyle(.secondary)
+    private func projectCardBody(_ project: PublishingProject) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            // Top row: leading role & type pills, trailing semantic status capsule.
+            HStack(spacing: CYDS.Space.x2) {
+                cardTagPill(roleLabel(for: project))
+                cardTagPill(projectTypeLabel(for: project))
+                Spacer(minLength: CYDS.Space.x2)
+                statusBadge(for: project)
+            }
+
+            // Middle row: 80x80 rounded cover thumbnail + right metadata stack.
+            HStack(alignment: .center, spacing: CYDS.Space.x3) {
+                projectCover(project)
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    if let when = scheduleText(for: project) {
+                        Text(verbatim: when)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .lineLimit(1)
+                    }
+                    HStack(alignment: .center, spacing: 6) {
+                        if showsAttentionDot(for: project) {
+                            Circle()
+                                .fill(CYDS.Tone.danger)
+                                .frame(width: 7, height: 7)
+                                .accessibilityHidden(true)
+                        }
+                        Text(project.title)
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    }
+                    if let address = addressText(for: project) {
+                        Text(verbatim: address)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+
+            // Bottom meta row: signup · views · owner + subtle trailing actions menu.
+            HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                Text(verbatim: metaSummary(for: project))
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if !readOnly && (project.canToggle || project.canDelete) {
+                    Menu {
+                        projectActionButtons(project)
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .padding(.horizontal, CYDS.Space.x1)
+                            .padding(.vertical, CYDS.Space.x1)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(Text(project.title))
                 }
             }
-            Spacer(minLength: 8)
-            if !readOnly { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true) }
+
+            if !readOnly && project.canCancelWithRefund {
+                Text("publishModes.refundHandoff")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+            }
         }
-        .contentShape(Rectangle())
+    }
+    @ViewBuilder
+    private func projectActionButtons(_ project: PublishingProject) -> some View {
+        if !readOnly && (project.canToggle || project.canDelete) {
+            if project.canToggle {
+                Button {
+                    Task { await prepare(project, action: .toggle) }
+                } label: {
+                    Label(
+                        LocalizedStringKey(project.online ? "publishModes.takeOffline" : "publishModes.putOnline"),
+                        systemImage: project.online ? "arrow.down.circle" : "arrow.up.circle"
+                    )
+                }
+                .disabled(busy || hasPendingRequest(project.resource))
+            }
+            if project.canDelete {
+                Button(role: .destructive) {
+                    Task { await prepare(project, action: .remove) }
+                } label: {
+                    Label("publishModes.remove", systemImage: "trash")
+                }
+                .disabled(busy || hasPendingRequest(project.resource))
+            }
+        }
+    }
+    private func cardTagPill(_ text: String) -> some View {
+        Text(verbatim: text)
+            .cyText(.caption)
+            .foregroundStyle(CYDS.Tone.text2)
+            .padding(.horizontal, CYDS.Space.x2)
+            .padding(.vertical, 3)
+            .background(CYDS.Tone.raised.opacity(0.65), in: Capsule())
+    }
+    private func statusBadge(for project: PublishingProject) -> some View {
+        let style = statusAppearance(for: project.state)
+        let label = project.stateText ?? fallbackStateText(for: project.state)
+        return HStack(spacing: CYDS.Space.x1) {
+            if project.state == "pending" {
+                Image(systemName: "clock")
+                    .cyText(.caption)
+            }
+            Text(verbatim: label)
+                .cyText(.micro)
+        }
+        .foregroundStyle(style.foreground)
+        .padding(.horizontal, 10)
+        .padding(.vertical, CYDS.Space.x1)
+        .background(style.background, in: Capsule())
+    }
+    private func projectCover(_ project: PublishingProject) -> some View {
+        let url = coverURL(for: project)
+        return CYAsyncImage(url: url, maxPixel: 240) { phase in
+            if let image = phase.image {
+                image
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                ZStack {
+                    CYDS.Tone.raised.opacity(0.75)
+                    Image(systemName: fallbackCoverSymbol(for: project.resource.kind))
+                        .cyText(.sectionTitle)
+                        .foregroundStyle(CYDS.Tone.text3)
+                }
+            }
+        }
+        .frame(width: 80, height: 80)
+        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                .stroke(CYDS.Tone.hairline.opacity(0.25), lineWidth: CYDS.Size.hairline)
+        )
+    }
+    private func roleLabel(for project: PublishingProject) -> String {
+        if let rawRole = project.raw["roleText"]?.text, !rawRole.isEmpty { return rawRole }
+        if let rawRole = project.raw["role"]?.text, rawRole == "contractor" || rawRole == "undertaker" { return "承办" }
+        return "主办"
+    }
+    private func projectTypeLabel(for project: PublishingProject) -> String {
+        if let text = project.raw["projectTypeText"]?.text, !text.isEmpty { return text }
+        switch project.resource.kind {
+        case .topic: return "专业主题"
+        case .activity: return "活动"
+        case .template: return "模板"
+        }
+    }
+    private func fallbackStateText(for state: String) -> String {
+        switch state {
+        case "draft": return "草稿"
+        case "pending": return "审核中"
+        case "running": return "进行中"
+        case "notStarted": return "未开始"
+        case "offline": return "已下架"
+        case "rejected": return "已驳回"
+        case "completed": return "已完成"
+        default: return state
+        }
+    }
+    private func statusAppearance(for state: String) -> (foreground: Color, background: Color) {
+        switch state {
+        case "running":
+            return (CYDS.Tone.success, CYDS.Tone.success.opacity(0.12))
+        case "notStarted":
+            return (CYDS.Tone.info, CYDS.Tone.info.opacity(0.12))
+        case "pending":
+            return (CYDS.Tone.warning, CYDS.Tone.warning.opacity(0.14))
+        case "rejected":
+            return (CYDS.Tone.danger, CYDS.Tone.danger.opacity(0.12))
+        default:
+            return (CYDS.Tone.neutral, CYDS.Tone.raised.opacity(0.75))
+        }
+    }
+    private func showsAttentionDot(for project: PublishingProject) -> Bool {
+        ["draft", "pending", "rejected"].contains(project.state)
+    }
+    private func coverURL(for project: PublishingProject) -> URL? {
+        for key in ["cover", "imgUrl", "coverUrl", "coverImage"] {
+            if let text = project.raw[key]?.text?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !text.isEmpty,
+               let url = URL(string: text) {
+                return url
+            }
+        }
+        return nil
+    }
+    private func fallbackCoverSymbol(for kind: PublishedResource.Kind) -> String {
+        switch kind {
+        case .topic: return "map"
+        case .activity: return "calendar"
+        case .template: return "square.grid.2x2"
+        }
+    }
+    private func addressText(for project: PublishingProject) -> String? {
+        for key in ["addressName", "address", "location", "cityName"] {
+            if let text = project.raw[key]?.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
+                return text
+            }
+        }
+        return nil
+    }
+    private func scheduleText(for project: PublishingProject) -> String? {
+        let start = project.raw["startTime"]?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let end = project.raw["endTime"]?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !start.isEmpty, let startDay = Self.formatMonthDay(start) else { return nil }
+        let endDay = Self.formatMonthDay(end)
+        let startClock = Self.formatClock(start)
+        let endClock = Self.formatClock(end)
+        if let endDay, endDay != startDay {
+            return "\(startDay) – \(endDay)"
+        }
+        if let startClock, let endClock {
+            return "\(startDay) \(startClock)—\(endClock)"
+        }
+        return startClock.map { "\(startDay) \($0)" } ?? "\(startDay) 全天"
+    }
+    private static func formatMonthDay(_ raw: String) -> String? {
+        let parts = raw.prefix(10).split(separator: "-")
+        guard parts.count == 3, let month = Int(parts[1]), let day = Int(parts[2]) else { return nil }
+        return "\(month)月\(day)日"
+    }
+    private static func formatClock(_ raw: String) -> String? {
+        guard raw.count >= 16 else { return nil }
+        let sepIndex = raw.index(raw.startIndex, offsetBy: 10)
+        let sep = raw[sepIndex]
+        guard sep == " " || sep == "T" else { return nil }
+        let start = raw.index(after: sepIndex)
+        let end = raw.index(start, offsetBy: 5)
+        let clock = String(raw[start..<end])
+        return clock == "00:00" ? nil : clock
+    }
+    private func metaSummary(for project: PublishingProject) -> String {
+        let views = project.raw["viewCount"]?.integer ?? 0
+        let ownerLabel: String
+        switch project.ownerType {
+        case "club": ownerLabel = "俱乐部"
+        case "merchant": ownerLabel = "商家"
+        default: ownerLabel = "个人"
+        }
+        return "\(project.signupCount) 报名 · \(views) 浏览 · \(ownerLabel)"
     }
     /// The result destination must not escape into detail editors or lifecycle actions.
     func openProject(_ resource: PublishedResource) { guard !readOnly else { return }; openResource(resource) }

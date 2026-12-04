@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct ProfileEditReloadConfirmation: Identifiable {
     let id = UUID()
@@ -596,6 +597,7 @@ struct ProfileEditView: View {
     }
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -714,114 +716,268 @@ struct ProfileEditView: View {
         .background(CYDS.Tone.bg)
     }
 
-    @ViewBuilder private var loadedProfileSections: some View {
-        // Mini-program pages/gerenziliao order: avatar, nickname, phone, city signature, works, contact QR, route preferences.
-        CYGroupedSectionCard {
-            ProfileCurrentAvatarView(model: model, reader: savedMedia?.avatar)
-            if let localCoverReader {
-                ProfileLocalCoverSection(owner: localCoverOwner, reader: localCoverReader)
-            }
-            ProfileAvatarDraftSection(model: model, dependencies: avatarDependencies)
-            ProfileCurrentReviewNotice(model: model, reader: currentReviewReader, owner: currentReviewNotice)
-        }
-        // Mini-program order (gerenziliao @1c80c5a): [昵称, 个人介绍], then 手机号 in its own group.
-        CYGroupedSectionCard("profile.edit.details") {
-            textFieldRow(.name, value: model.displayedName).disabled(!model.canBeginTextEdit)
-            Divider().overlay(CYDS.Tone.hairline)
-            textFieldRow(.introduction, value: model.displayedIntroduction).disabled(!model.canBeginTextEdit)
-        }
-        if let mask = model.contractPhoneMask, !mask.isEmpty {
-            CYGroupedSectionCard {
-                LabeledContent("profile.phone.title") {
-                    Text(verbatim: mask).monospacedDigit().cyText(.body).foregroundStyle(CYDS.Tone.text2)
-                }
-                .cyText(.body)
+    private var citySignatureTitle: Text {
+        locale.language.languageCode?.identifier == "zh" ? Text(verbatim: "城市签名") : Text("profile.edit.introduction")
+    }
+
+    private var rowDivider: some View {
+        Divider().overlay(CYDS.Tone.hairline)
+    }
+
+    private var trailingPencilBadge: some View {
+        ZStack {
+            Circle()
+                .fill(CYDS.Tone.card)
+                .frame(width: 28, height: 28)
+                .overlay(Circle().strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+            Image(systemName: "pencil")
+                .cyText(.caption, weight: .semibold)
                 .foregroundStyle(CYDS.Tone.text)
-                .privacySensitive().accessibilityIdentifier("profile.phone.value")
+        }
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var loadedProfileSections: some View {
+        // Mini-program pages/gerenziliao 1:1 order: centered avatar hero, then borderless divider rows
+        // (昵称, 手机号, 城市签名, 探索作品, 联系二维码, 路线偏好).
+        ProfileAvatarHeroView(model: model, reader: savedMedia?.avatar)
+        if let avatarDependencies {
+            ProfileAvatarDraftSection(model: model, dependencies: avatarDependencies)
+                .padding(.horizontal, CYDS.Space.pageX)
+        }
+        ProfileCurrentReviewNotice(model: model, reader: currentReviewReader, owner: currentReviewNotice)
+
+        VStack(alignment: .leading, spacing: 0) {
+            // 1. 昵称
+            dividerTextFieldRow(.name, title: Text("profile.edit.name"), value: model.displayedName)
+                .disabled(!model.canBeginTextEdit)
+            rowDivider
+
+            // 2. 手机号
+            phoneRow
+            rowDivider
+
+            // 3. 城市签名
+            dividerTextFieldRow(.introduction, title: citySignatureTitle, value: model.displayedIntroduction)
+                .disabled(!model.canBeginTextEdit)
+            rowDivider
+
+            // 4. 探索作品
+            worksRow
+            rowDivider
+
+            // 5. 联系二维码
+            contactQRRow
+            rowDivider
+
+            // 6. 路线偏好
+            routePreferencesRow
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+    }
+
+    private var phoneRow: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text("profile.phone.title")
+                .cyText(.body, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text)
+            Group {
+                if let mask = model.contractPhoneMask, !mask.isEmpty {
+                    Text(verbatim: mask).monospacedDigit()
+                } else if let phone = model.coordinator.phoneDisplay {
+                    switch phone {
+                    case .masked(let value):
+                        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                        Text(verbatim: trimmed.isEmpty ? "—" : value).monospacedDigit()
+                            .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: trimmed.isEmpty ? nil : value))
+                    case .unbound:
+                        Text("profile.phone.unbound")
+                    case .unavailable:
+                        Text("profile.phone.unavailable")
+                    }
+                } else {
+                    Text("profile.phone.unbound")
+                }
             }
-        } else if let phone = model.coordinator.phoneDisplay {
-            CYGroupedSectionCard {
-                LabeledContent("profile.phone.title") {
-                    Group {
-                        switch phone {
-                        case .masked(let value):
-                            Text(verbatim: value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "—" : value).monospacedDigit()
-                                .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : value))
-                        case .unbound: Text("profile.phone.unbound")
-                        case .unavailable: Text("profile.phone.unavailable")
+            .cyText(.bodyCompact)
+            .foregroundStyle(CYDS.Tone.text2)
+        }
+        .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+        .padding(.vertical, CYDS.Space.x4)
+        .privacySensitive()
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("profile.phone.value")
+    }
+
+    private var worksRow: some View {
+        let description = (model.draft.caseIntroduction ?? model.coordinator.snapshot?.caseIntroduction ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let savedCount = ProfileCasePortfolio(casePics: model.coordinator.snapshot?.casePics ?? "").imageCount
+        let addedCount = model.draft.addedCasePictures.count
+        return VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            HStack(alignment: .center, spacing: CYDS.Space.x3) {
+                Button { model.beginTextEdit(.caseIntroduction) } label: {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        Text("profile.case.title")
+                            .cyText(.body, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text)
+                        if model.draft.removesCasePictures {
+                            Text("profile.caseRemoval.staged")
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        } else if let subset = model.draft.casePictureSubset {
+                            LabeledContent("profile.caseSubset.remaining", value: String(subset.retainedCount))
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .accessibilityIdentifier("profile.caseSubset.stagedCount")
+                        } else if !description.isEmpty {
+                            Text(verbatim: description)
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } else if savedCount + addedCount > 0 {
+                            Text(verbatim: "\(savedCount + addedCount)")
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        } else {
+                            Text("profile.fieldEdit.empty")
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(CYDS.Tone.text3)
                         }
                     }
-                    .cyText(.body)
-                    .foregroundStyle(CYDS.Tone.text2)
+                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .cyText(.body)
-                .foregroundStyle(CYDS.Tone.text)
-                .privacySensitive().accessibilityIdentifier("profile.phone.value")
-            }
-        }
-        CYGroupedSectionCard("profile.case.title") {
-            textFieldRow(.caseIntroduction, value: model.draft.caseIntroduction ?? model.coordinator.snapshot?.caseIntroduction ?? "")
+                .buttonStyle(.plain)
                 .disabled(!model.canBeginTextEdit)
-            Divider().overlay(CYDS.Tone.hairline)
-            Button("profile.caseRemoval.open") { model.beginTextEdit(.casePictures) }
-                .buttonStyle(.cy(.text, fullWidth: false))
-                .disabled(!model.canBeginTextEdit).accessibilityIdentifier("profile.caseRemoval.open")
-            if model.draft.removesCasePictures {
-                Text("profile.caseRemoval.staged").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-            } else if let subset = model.draft.casePictureSubset {
-                LabeledContent("profile.caseSubset.remaining", value: String(subset.retainedCount))
-                    .cyText(.body)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .accessibilityIdentifier("profile.caseSubset.stagedCount")
+                .accessibilityIdentifier("profile.fieldEdit.open.caseIntroduction")
+
+                Button { model.beginTextEdit(.casePictures) } label: {
+                    trailingPencilBadge
+                        .frame(width: CYDS.Size.touch, height: CYDS.Size.touch, alignment: .trailing)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!model.canBeginTextEdit)
+                .accessibilityLabel(Text("profile.caseRemoval.open"))
+                .accessibilityIdentifier("profile.caseRemoval.open")
             }
-            // A3-01: 添加作品图片 (≤ 9 in all) and the staged new pictures.
-            ProfileMediaUploadRows(model: model, dependencies: avatarDependencies, kind: .casePicture)
+            if let avatarDependencies {
+                ProfileMediaUploadRows(model: model, dependencies: avatarDependencies, kind: .casePicture)
+            }
         }
-        CYGroupedSectionCard {
-            ProfileContactQRSection(wechat: model.coordinator.snapshot?.wechat ?? "", removes: model.draft.removesContactQR,
-                                    replaced: model.draft.contactQRReplacement != nil) {
-                model.beginTextEdit(.contactQR)
-            } upload: {
-                // A3-01: 上传二维码 / 更换二维码 and the staged new code.
+        .padding(.vertical, CYDS.Space.x4)
+    }
+
+    private var contactQRRow: some View {
+        let hasSavedQR = !(model.coordinator.snapshot?.wechat.isEmpty ?? true)
+        let stagedPreviewImage: UIImage? = model.draft.contactQRReplacement.flatMap { replacement in
+            model.mediaPreviews[replacement.id].flatMap { UIImage(data: $0.jpeg) }
+        }
+        return VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Button { model.beginTextEdit(.contactQR) } label: {
+                HStack(alignment: .center, spacing: CYDS.Space.x3) {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        Text("profile.contactQR.title")
+                            .cyText(.body, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text)
+                        if let stagedPreviewImage {
+                            Image(uiImage: stagedPreviewImage)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 52, height: 52)
+                                .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                                .accessibilityLabel(Text("profile.contactQR.replaced"))
+                        } else if model.draft.contactQRReplacement != nil {
+                            Text("profile.contactQR.replaced")
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        } else if model.draft.removesContactQR {
+                            Text("profile.contactQR.staged")
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        } else if hasSavedQR {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                                    .fill(CYDS.Tone.accent)
+                                    .frame(width: 52, height: 52)
+                                Image(systemName: "qrcode")
+                                    .cyText(.sectionTitle)
+                                    .foregroundStyle(CYDS.Tone.onAccent)
+                            }
+                            .accessibilityLabel(Text("profile.contactQR.available"))
+                        } else {
+                            Text("profile.fieldEdit.empty")
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(CYDS.Tone.text3)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                    trailingPencilBadge
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!model.canBeginTextEdit)
+            .accessibilityIdentifier("profile.contactQR.open")
+
+            if let avatarDependencies {
                 ProfileMediaUploadRows(model: model, dependencies: avatarDependencies, kind: .contactQR)
-            }.disabled(!model.canBeginTextEdit)
-        }
-        CYGroupedSectionCard("context.preferences.title") {
-            LabeledContent("context.preferences.selected") {
-                Text(verbatim: selectedPreferences.map { String($0.count) } ?? "—")
-                    .cyText(.body)
-                    .foregroundStyle(CYDS.Tone.text2)
-                    .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: selectedPreferences.map { String($0.count) }))
-            }
-            .cyText(.body)
-            .foregroundStyle(CYDS.Tone.text)
-            // A3-09 (gerenziliao.wxml 路线偏好): the chosen preferences as chips; ids without a loaded name are skipped.
-            let named = (selectedPreferences ?? []).compactMap { preferenceNames[$0] }
-            if !named.isEmpty {
-                Text(verbatim: named.joined(separator: " · "))
-                    .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.text2)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("profile.edit.preferenceChips")
-            }
-            Divider().overlay(CYDS.Tone.hairline)
-            HStack(spacing: CYDS.Space.x4) {
-                Button("profile.preferenceRemoval.open") { model.beginTextEdit(.preferences) }
-                    .buttonStyle(.cy(.text, fullWidth: false))
-                    .disabled(!model.canBeginTextEdit)
-                    .accessibilityIdentifier("profile.preferenceRemoval.open")
-                Spacer(minLength: 0)
-                Button("context.preferences.edit") { model.beginPreferencePicker(reader: categoryReader) }
-                    .buttonStyle(.cy(.text, fullWidth: false))
-                    .disabled(!model.canBeginTextEdit).accessibilityIdentifier("profile.edit.preferences")
             }
         }
+        .padding(.vertical, CYDS.Space.x4)
+    }
+
+    private var routePreferencesRow: some View {
+        let named = (selectedPreferences ?? []).compactMap { preferenceNames[$0] }
+        let selectedCount = selectedPreferences?.count ?? 0
+        return HStack(alignment: .center, spacing: CYDS.Space.x3) {
+            Button { model.beginPreferencePicker(reader: categoryReader) } label: {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    Text("context.preferences.title")
+                        .cyText(.body, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                    if !named.isEmpty {
+                        Text(verbatim: named.joined(separator: " · "))
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("profile.edit.preferenceChips")
+                    } else if selectedCount > 0 {
+                        Text(verbatim: "\(selectedCount)")
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: String(selectedCount)))
+                    } else {
+                        Text("profile.fieldEdit.empty")
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text3)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!model.canBeginTextEdit)
+            .accessibilityIdentifier("profile.edit.preferences")
+
+            Button { model.beginTextEdit(.preferences) } label: {
+                trailingPencilBadge
+                    .frame(width: CYDS.Size.touch, height: CYDS.Size.touch, alignment: .trailing)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!model.canBeginTextEdit)
+            .accessibilityLabel(Text("profile.preferenceRemoval.open"))
+            .accessibilityIdentifier("profile.preferenceRemoval.open")
+        }
+        .padding(.vertical, CYDS.Space.x4)
     }
 
     @ViewBuilder private var editorStatusAndReloadSections: some View {
         let hasStatus = model.coordinator.messageKey != nil || savingProfile || model.coordinator.remoteMessage != nil || (saveFailed && !savingProfile)
         if hasStatus {
-            CYGroupedSectionCard {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                 if let key = model.coordinator.messageKey {
                     Text(LocalizedStringKey(key))
                         .cyText(.meta)
@@ -850,15 +1006,17 @@ struct ProfileEditView: View {
                     .accessibilityIdentifier("profile.edit.retrySave")
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CYDS.Space.pageX)
         }
         if !firstReadFailed {
             Button(action: reloadTapped) {
                 Text(LocalizedStringKey(model.coordinator.isLocked ? "profile.edit.check" : "profile.edit.reload"))
-                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.secondary))
+            .buttonStyle(.cy(.text, fullWidth: false))
             .disabled(model.busy || model.textEdit != nil)
             .accessibilityIdentifier("profile.edit.reload")
+            .frame(maxWidth: .infinity, alignment: .center)
             .padding(.horizontal, CYDS.Space.pageX)
         }
         if model.busy, model.coordinator.snapshot != nil {
@@ -968,25 +1126,28 @@ struct ProfileEditView: View {
         try? await Task.sleep(for: .milliseconds(900))
         if let onSaved { onSaved() } else { dismiss() }
     }
-    private func textFieldRow(_ field: ProfileTextField, value: String) -> some View {
+    private func dividerTextFieldRow(_ field: ProfileTextField, title: Text, value: String) -> some View {
         Button { model.beginTextEdit(field) } label: {
-            HStack(spacing: CYDS.Space.x2) {
-                LabeledContent {
-                    if field == .caseIntroduction, model.coordinator.snapshot?.caseIntroduction == nil {
-                        Text("profile.case.descriptionUnavailable").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-                    } else if value.isEmpty {
-                        Text("profile.fieldEdit.empty").cyText(.body).foregroundStyle(CYDS.Tone.text2)
+            HStack(alignment: .center, spacing: CYDS.Space.x3) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    title
+                        .cyText(.body, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                    if value.isEmpty {
+                        Text("profile.fieldEdit.empty")
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text3)
                     } else {
-                        Text(verbatim: value).cyText(.body).foregroundStyle(CYDS.Tone.text).fixedSize(horizontal: false, vertical: true)
+                        Text(verbatim: value)
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                } label: {
-                    Text(LocalizedStringKey(field.titleKey)).cyText(.body).foregroundStyle(CYDS.Tone.text)
                 }
-                // A3-09: the system disclosure glyph size (tertiary, footnote semibold), not a hand-sized caption.
-                Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3)
-                    .accessibilityHidden(true)
+                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                trailingPencilBadge
             }
-            .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+            .padding(.vertical, CYDS.Space.x4)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1075,5 +1236,97 @@ struct ProfileEditView: View {
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             }
+    }
+}
+
+/// Clean centered 88pt avatar hero matching mini-program pages/gerenziliao (no cover banner or helper clutter).
+@MainActor private struct ProfileAvatarHeroView: View {
+    @ObservedObject var model: ProfileEditModel
+    let reader: ProfileCurrentAvatarReader?
+    @State private var visibility = ProfileSavedMediaVisibility()
+    @State private var image: UIImage?
+    @State private var loadedKey: ProfileCurrentAvatarReadKey?
+    @Environment(\.scenePhase) private var scenePhase
+
+    private var key: ProfileCurrentAvatarReadKey? {
+        guard visibility.active, scenePhase == .active, let snapshot = model.savedAvatarReadSnapshot else { return nil }
+        return reader?.key(snapshot: snapshot, identity: model.coordinator.identity,
+                           viewerRevision: model.coordinator.viewerRevision)
+    }
+
+    private struct Load: Hashable {
+        let key: ProfileCurrentAvatarReadKey?
+        let lifetime: UUID
+    }
+
+    private var stagedPreview: UIImage? {
+        model.avatarPreview.flatMap { UIImage(data: $0.jpeg) }
+    }
+
+    private var editBadge: some View {
+        ZStack {
+            Circle()
+                .fill(CYDS.Tone.bg)
+                .frame(width: 26, height: 26)
+                .overlay(Circle().strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+            Image(systemName: "pencil")
+                .cyText(.caption, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text)
+        }
+        .accessibilityHidden(true)
+    }
+
+    var body: some View {
+        let load = Load(key: key, lifetime: visibility.lifetime)
+        VStack(spacing: 0) {
+            Group {
+                if let stagedPreview {
+                    Image(uiImage: stagedPreview)
+                        .resizable()
+                        .scaledToFill()
+                } else if let key, loadedKey == key, let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    MPAsset.AvatarDefault.dProfile
+                        .resizable()
+                        .scaledToFill()
+                }
+            }
+            .frame(width: 88, height: 88)
+            .clipShape(Circle())
+            .overlay(Circle().strokeBorder(CYDS.Tone.warning, lineWidth: 2))
+            .overlay(alignment: .bottomTrailing) { editBadge }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, CYDS.Space.x5)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("profile.currentAvatar.saved", tableName: "ProfileCurrentMediaUI"))
+        .accessibilityIdentifier("profile.avatar.current")
+        .privacySensitive()
+        .task(id: load) {
+            guard !Task.isCancelled, visibility.matches(load.lifetime), self.key == load.key else { return }
+            image = nil; loadedKey = nil
+            let lifetime = load.lifetime
+            guard visibility.matches(lifetime), let key, let reader, let snapshot = model.savedAvatarReadSnapshot else { return }
+            do {
+                let bytes = try await reader.image(snapshot: snapshot, key: key,
+                    currentSnapshot: { visibility.matches(lifetime) && self.key == key ? model.savedAvatarReadSnapshot : nil })
+                try Task.checkCancellation()
+                let clean = try RetainedImageSanitizer.sanitize(bytes)
+                guard !Task.isCancelled, visibility.matches(lifetime), self.key == key else { return }
+                guard let decoded = UIImage(data: clean.jpeg) else { throw RetainedImageFailure.invalid }
+                image = decoded; loadedKey = key
+            } catch {
+                // Keep default avatar cleanly on load failure.
+            }
+        }
+        .onAppear { visibility.appear(active: scenePhase == .active) }
+        .onChange(of: scenePhase) { _, phase in
+            visibility.scene(active: phase == .active); image = nil; loadedKey = nil
+        }
+        .onChange(of: key) { _, _ in image = nil; loadedKey = nil }
+        .onDisappear { visibility.disappear(); image = nil; loadedKey = nil }
     }
 }

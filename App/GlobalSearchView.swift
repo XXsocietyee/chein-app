@@ -89,8 +89,8 @@ import SwiftUI
     var body: some View {
         let hasSnapshot = retainedResults.snapshot(in: resultContext) != nil
         ScrollView {
-            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                filterControlCard
+            VStack(alignment: .leading, spacing: CYDS.Space.x5) {
+                topSearchHeader
                 // The primary action appears once a keyword or category can search. An empty Search key
                 // shows the prompt and does not start a request. MP `search2/result` has no search button:
                 // once this query's results (or its request) are on screen, the button steps away.
@@ -141,17 +141,11 @@ import SwiftUI
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
             }
-            .padding(.vertical, CYDS.Space.x3)
+            .padding(.top, CYDS.Space.x2)
+            .padding(.bottom, CYDS.Space.x6)
         }
         .background(CYDS.Tone.bg)
         .globalSearchPageChrome(hostsField ? ownSearchSession : nil)
-        .toolbar {
-            if hostsField {
-                ToolbarItem(placement: .topBarTrailing) {
-                    mapExplorerToolbarButton
-                }
-            }
-        }
         .sensoryFeedback(.selection, trigger: showsMapExplorer)
         .sheet(isPresented: $showsMapExplorer) {
             mapExplorerSheet
@@ -278,31 +272,22 @@ import SwiftUI
             categoryRecovery.loadIfNeeded(in: context)
         }
     }
-    private var filterControlCard: some View {
-        CYGroupedSectionCard {
-            // P-022: the keyword lives in the system search field (`.searchable`, drawn by `globalSearchField`);
-            // 筛选 is the first row, as Mail and Files put their filter under the field.
-            HStack(spacing: CYDS.Space.x2) {
-                Button { openFilters() } label: {
-                    HStack(spacing: CYDS.Space.x2) {
-                        Label("searchMap.filters", systemImage: "line.3.horizontal.decrease.circle")
-                            .cyText(.body)
-                            .foregroundStyle(CYDS.Tone.text)
-                        Spacer(minLength: 0)
-                        if hostsField {
-                            Image(systemName: "chevron.right")
-                                .cyText(.meta, weight: .semibold)
-                                .foregroundStyle(CYDS.Tone.text3)
-                                .accessibilityHidden(true)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
-                    .contentShape(Rectangle())
+    private var topSearchHeader: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            if hostsField {
+                Text("searchMap.title")
+                    .cyText(.display)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: CYDS.Space.x2) {
+                    inlineSearchField
+                    inlineFilterButton
                 }
-                .buttonStyle(.plain)
-                .pageTemplateControl(label: Text("searchMap.filters"), traits: .isButton)
-                .accessibilityIdentifier("searchMap.filters")
-                if !hostsField {
+            } else {
+                HStack(spacing: CYDS.Space.x2) {
+                    inlineFilterButton
+                    Spacer(minLength: 0)
                     mapExplorerCompactButton
                 }
             }
@@ -324,6 +309,75 @@ import SwiftUI
                     .foregroundStyle(CYDS.Tone.text2)
             }
         }
+        .padding(.horizontal, CYDS.Space.pageX)
+    }
+
+    private var inlineSearchField: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            Image(systemName: "magnifyingglass")
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text2)
+                .accessibilityHidden(true)
+            TextField(
+                "",
+                text: Binding(
+                    get: { searchModel.keyword },
+                    set: { searchModel.keyword = $0 }
+                ),
+                prompt: Text("searchMap.placeholder.player").foregroundStyle(CYDS.Tone.text2)
+            )
+            .cyText(.bodyCompact)
+            .foregroundStyle(CYDS.Tone.text)
+            .submitLabel(.search)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .onSubmit { searchModel.submit() }
+            .accessibilityIdentifier("searchMap.searchField")
+            if !searchModel.keyword.isEmpty {
+                Button { setKeyword("") } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("search.r3.history.clearAll"))
+            }
+        }
+        .padding(.horizontal, CYDS.Space.x3)
+        .frame(maxWidth: .infinity, minHeight: CYDS.Size.control)
+        .background(CYDS.Tone.raised, in: Capsule())
+    }
+
+    private var inlineFilterButton: some View {
+        Button { openFilters() } label: {
+            HStack(spacing: CYDS.Space.x1) {
+                Image(systemName: "square.grid.2x2")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .accessibilityHidden(true)
+                Text("searchMap.filters")
+                    .cyText(.meta, weight: .medium)
+                    .foregroundStyle(CYDS.Tone.text)
+            }
+            .padding(.horizontal, CYDS.Space.x3)
+            .frame(minHeight: CYDS.Size.control)
+            .background(CYDS.Tone.card, in: Capsule())
+            .overlay(Capsule().strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .fixedSize(horizontal: true, vertical: false)
+        .pageTemplateControl(label: Text("searchMap.filters"), traits: .isButton)
+        .accessibilityIdentifier("searchMap.filters")
+    }
+
+    private var categoryGridColumns: [GridItem] {
+        dynamicTypeSize.isAccessibilitySize
+            ? [GridItem(.flexible(), spacing: CYDS.Space.x3)]
+            : [
+                GridItem(.flexible(), spacing: CYDS.Space.x3),
+                GridItem(.flexible(), spacing: CYDS.Space.x3)
+            ]
     }
 
     @ViewBuilder private var suggestions: some View {
@@ -339,7 +393,7 @@ import SwiftUI
                         .accessibilityIdentifier("searchMap.clearHistory")
                         .accessibilityLabel(Text("searchMap.clearHistory.a11y"))
                 }
-                .padding(.horizontal, CYDS.Space.pageX + CYDS.Space.x1)
+                .padding(.horizontal, CYDS.Space.pageX)
                 CYGroupedSectionCard {
                     ForEach(Array(history.enumerated()), id: \.element) { index, keyword in
                         if index > 0 {
@@ -370,72 +424,98 @@ import SwiftUI
             }
         }
         if !recommendedKeywords.isEmpty {
-            CYGroupedSectionCard("searchMap.recommended") {
-                // MP `hot-keys .li` chips: one wrapping row of icon-bearing capsules (a column at accessibility sizes).
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                sectionTitle("searchMap.recommended")
+                // MP `hot-keys .li` chips: wrapping flow of individual dark rounded-rectangle outlined chips directly on canvas.
                 capsuleLayout {
                     ForEach(Array(recommendedKeywords.enumerated()), id: \.offset) { index, keyword in
-                        CYFilterChip(verbatim: keyword, systemImage: "magnifyingglass", isSelected: false) {
+                        Button {
                             setKeyword(keyword); Task { await search() }
+                        } label: {
+                            Text(verbatim: keyword)
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .lineLimit(1)
+                                .padding(.horizontal, CYDS.Space.x4)
+                                .padding(.vertical, CYDS.Space.x2 + 2)
+                                .background(CYDS.Tone.bg, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                                        .strokeBorder(CYDS.Tone.hairline, lineWidth: 1)
+                                )
+                                .contentShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                         }
+                        .buttonStyle(.plain)
                         .disabled(!reader.isConfigured)
                         .cyFluidSearchBead(index: index, isVisible: isVisible)
+                        .accessibilityLabel(Text(verbatim: keyword))
                         .accessibilityIdentifier("searchMap.recommended.\(index)")
                     }
                 }
             }
+            .padding(.horizontal, CYDS.Space.pageX)
         }
         // 类别 hides once the directory is known to be empty; loading and failure still show.
         if categoryPending || categoryFailed || !categories.isEmpty {
-            CYGroupedSectionCard("searchMap.categories") {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                sectionTitle("searchMap.categories")
                 if categoryPending {
-                    // MP search2 §3.12: the 类别 first load draws the capsules' own shape (skeleton), not loading text.
+                    // MP search2 §3.12: the 类别 first load draws the 2-column cards' own shape (skeleton), not loading text.
                     categorySkeleton
                 } else if categoryFailed {
                     SearchMapIssue(key: "searchMap.categoryFailed") {
                         guard !showsFilters, let context else { return }
                         _ = categoryRecovery.retry(in: context)
                     }
+                    .padding(CYDS.Space.x4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                 }
                 if !categories.isEmpty {
-                    // P18: category shortcuts as system capsules in one wrapping row (no cover art or scrim).
-                    capsuleLayout {
+                    // MP `type-list`: 2-column grid of individual dark card-tone rounded tiles with leading icon + name.
+                    LazyVGrid(columns: categoryGridColumns, spacing: CYDS.Space.x3) {
                         ForEach(Array(categories.enumerated()), id: \.element.id) { index, category in
-                            // MP 类别 tiles carry an icon beside the name (utils/category-icon.js): the DS chip, icon + name.
-                            CYFilterChip(
-                                verbatim: category.name,
-                                systemImage: SearchCategorySymbol.name(for: category.name),
-                                isSelected: filter.categoryID == category.id
-                            ) {
+                            let isSelected = filter.categoryID == category.id
+                            Button {
                                 guard !showsFilters, let context, categoryRecovery.accepts(context) else { return }
                                 var next = filter; next.categoryID = category.id; applyFilter(next)
+                            } label: {
+                                HStack(spacing: CYDS.Space.x3) {
+                                    Image(systemName: SearchCategorySymbol.name(for: category.name))
+                                        .cyText(.body)
+                                        .foregroundStyle(CYDS.Tone.text)
+                                        .frame(width: 24, alignment: .center)
+                                        .accessibilityHidden(true)
+                                    Text(verbatim: category.name)
+                                        .cyText(.bodyCompact, weight: .medium)
+                                        .foregroundStyle(CYDS.Tone.text)
+                                        .lineLimit(1)
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.horizontal, CYDS.Space.x4)
+                                .frame(maxWidth: .infinity, minHeight: CYDS.Size.row, alignment: .leading)
+                                .background(
+                                    isSelected ? CYDS.Tone.raised : CYDS.Tone.card,
+                                    in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                                        .strokeBorder(isSelected ? CYDS.Tone.accent : Color.clear, lineWidth: 1.5)
+                                )
+                                .contentShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                             }
+                            .buttonStyle(.plain)
                             .cyFluidSearchBead(index: index, isVisible: isVisible)
-                            .accessibilityAddTraits(filter.categoryID == category.id ? .isSelected : [])
+                            .accessibilityLabel(Text(verbatim: category.name))
+                            .accessibilityAddTraits(isSelected ? .isSelected : [])
                             .accessibilityIdentifier("searchMap.category.\(category.id)")
                         }
                     }
                 }
             }
+            .padding(.horizontal, CYDS.Space.pageX)
         }
     }
-    private var mapExplorerToolbarButton: some View {
-        Button { openMapExplorer() } label: {
-            HStack(spacing: CYDS.Space.x1) {
-                Image(systemName: "map.fill")
-                    .cyText(.meta, weight: .semibold)
-                Text(verbatim: "地图找局")
-                    .cyText(.meta, weight: .semibold)
-            }
-            .foregroundStyle(CYDS.Tone.text)
-            .padding(.horizontal, CYDS.Space.x3)
-            .padding(.vertical, CYDS.Space.x2)
-            .cyGlass(in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("globalSearch.mapExplorerEntry")
-        .accessibilityLabel(Text(verbatim: "地图找局"))
-    }
-
     private var mapExplorerCompactButton: some View {
         Button { openMapExplorer() } label: {
             HStack(spacing: CYDS.Space.x1) {
@@ -574,6 +654,10 @@ import SwiftUI
     }
     private func moreWaysMenu(includesNearby: Bool) -> some View {
         Menu {
+            if hostsField {
+                Button { openMapExplorer() } label: { Label { Text(verbatim: "地图找局") } icon: { Image(systemName: "map.fill") } }
+                    .accessibilityIdentifier("globalSearch.mapExplorerEntry")
+            }
             if includesNearby {
                 Button { mapRoute = .nearby } label: { Label("searchMap.nearby", systemImage: "location") }
             }
@@ -605,35 +689,35 @@ import SwiftUI
         )
         .accessibilityIdentifier("searchMap.more")
     }
-    /// P42: redacted capsules in the same wrapping row as the loaded 类别, no shimmer, not hittable.
+    /// P42: redacted 2-column cards in the same grid as the loaded 类别, no shimmer, not hittable.
     private var categorySkeleton: some View {
-        capsuleLayout {
+        LazyVGrid(columns: categoryGridColumns, spacing: CYDS.Space.x3) {
             ForEach(0..<4, id: \.self) { _ in
-                Label {
-                    Text(verbatim: "Category")
-                } icon: {
+                HStack(spacing: CYDS.Space.x3) {
                     Image(systemName: "square.grid.2x2")
+                        .cyText(.body)
+                        .frame(width: 24, alignment: .center)
+                    Text(verbatim: "Category")
+                        .cyText(.bodyCompact, weight: .medium)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
                 }
-                .labelStyle(.titleAndIcon)
-                .lineLimit(1)
-                .fixedSize()
-                .padding(.horizontal, CYSpacing.md)
-                .padding(.vertical, CYSpacing.sm)
-                .background(.fill.tertiary, in: Capsule())
+                .padding(.horizontal, CYDS.Space.x4)
+                .frame(maxWidth: .infinity, minHeight: CYDS.Size.row, alignment: .leading)
+                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
             }
         }
-        .padding(.vertical, CYDS.Space.x1)
         .redacted(reason: .placeholder)
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("search.r3.loading.categories"))
         .accessibilityIdentifier("globalSearch.category.loading")
     }
-    /// Wrapping capsule row; a plain column at accessibility sizes so no capsule is clipped (P12).
+    /// Wrapping chip row; a plain column at accessibility sizes so no chip is clipped (P12).
     private var capsuleLayout: AnyLayout {
         dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
-            : AnyLayout(TemplateChipFlow(spacing: CYSpacing.sm))
+            : AnyLayout(TemplateChipFlow(spacing: CYDS.Space.x2))
     }
     private func removeHistory(_ keyword: String) {
         history = historyStore.remove(keyword, namespace: historyNamespace, current: history)
@@ -641,7 +725,7 @@ import SwiftUI
     }
     private func sectionTitle(_ key: LocalizedStringKey) -> some View {
         Text(key)
-            .cyText(.meta, weight: .semibold)
+            .cyText(.bodyCompact, weight: .semibold)
             .foregroundStyle(CYDS.Tone.text2)
             .accessibilityAddTraits(.isHeader)
     }
@@ -917,38 +1001,18 @@ private let globalSearchRecentRoutesKey = "globalSearch.recentRoutes.v1"
 // MARK: - Page chrome (P-022)
 
 extension View {
-    /// A page that owns its search model draws the system field and its own native large title without the redundant
-    /// segmented `.searchScopes` bar (scopes live in the Tier-3 `CYFilterChip` rail); a hosted page (首页) leaves
-    /// the field, title and tab bar to the host.
+    /// Standalone search owns its own bold top-left `搜索` header and inline search+filter row (matching MP `search2`),
+    /// so navigation chrome stays minimal and transparent; a hosted page (首页) leaves chrome to the host.
     @MainActor @ViewBuilder fileprivate func globalSearchPageChrome(_ ownSession: GlobalSearchSession?) -> some View {
-        if let ownSession {
+        if ownSession != nil {
             self
-                .cyLargePageTitle("searchMap.title")
-                .modifier(GlobalSearchOwnFieldModifier(session: ownSession))
+                .navigationTitle("")
+                .navigationBarTitleDisplayMode(.inline)
+                .cyTransparentEdgeNav()
                 .cyHideTabBar()
         } else {
             self
         }
-    }
-}
-
-@MainActor private struct GlobalSearchOwnFieldModifier: ViewModifier {
-    @Bindable var session: GlobalSearchSession
-
-    func body(content: Content) -> some View {
-        content
-            .searchable(text: $session.keyword, isPresented: $session.isPresented,
-                        placement: .navigationBarDrawer(displayMode: .always),
-                        prompt: Text("searchMap.placeholder.player"))
-            .searchSuggestions {
-                ForEach(session.completions, id: \.self) { keyword in
-                    Label { Text(verbatim: keyword) } icon: { Image(systemName: "clock.arrow.circlepath") }
-                        .searchCompletion(keyword)
-                        .accessibilityIdentifier("searchMap.completion")
-                }
-            }
-            .onSubmit(of: .search) { session.submit() }
-            .textInputAutocapitalization(.never)
     }
 }
 

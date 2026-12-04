@@ -90,92 +90,73 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
     var openProfessional: (ProjectEditDraft) -> Void
     @StateObject private var simplePage = QuickPublishSimplePageOwner()
     @State private var didAutoOpenAI = false
+    @State private var promptInput = ""
+    @State private var showManualEditor = false
+
+    private static let inspirationPrompts: [String] = [
+        "老城建筑与咖啡",
+        "周末亲子探险",
+        "雨天室内漫游"
+    ]
+
     var body: some View {
         let _ = journey.bind(account: account)
         let draft = journey.draftBinding()
-        // Mini-program publish/simple order: AI draft, the draft (route type, name, story),
-        // the stops to confirm on the map, then one primary action into the editor.
-        Form {
-            Group {
-                // design-r2-play P4: where the draft stands, "n / 3" + ring (details → stops → editor), from the same
-                // QuickPublishValidation the footer and handoff use; nothing new is gated.
-                Section {
-                    CYStepProgressHeader(Text("publishModes.quick"), systemImage: "wand.and.stars",
-                                         done: Self.stepsDone(draft.wrappedValue), total: 3,
-                                         identifier: "publishModes.quick.steps")
+        let hasDraft = !draft.wrappedValue.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !draft.wrappedValue.nodes.isEmpty
+
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x5) {
+                headerRow
+                heroSection(draft: draft, hasDraft: hasDraft)
+
+                if !hasDraft {
+                    inspirationSection
                 }
-                Section {
-                    QuickPublishSimplePageStatus(owner: simplePage)
-                }
-                Section {
-                    Button(action: journey.openAIAction(makeClient: makeAIDraft)) {
-                        Label("contextPublish.ai.title", systemImage: "sparkles")
-                    }.accessibilityIdentifier("contextPublish.ai.open")
-                    if journey.draftBeforeAI != nil {
-                        Button(role: .destructive, action: journey.undoAIAction()) {
-                            Label("aiCreation.undoDraft", systemImage: "arrow.uturn.backward")
-                        }.accessibilityIdentifier("aiCreation.undoDraft")
+
+                if journey.draftBeforeAI != nil {
+                    Button(role: .destructive, action: journey.undoAIAction()) {
+                        Label("aiCreation.undoDraft", systemImage: "arrow.uturn.backward")
+                            .cyText(.label)
+                            .foregroundStyle(CYDS.Tone.danger)
+                            .padding(.horizontal, CYDS.Space.x4)
+                            .padding(.vertical, CYDS.Space.x2)
+                            .background(CYDS.Tone.card, in: Capsule())
+                            .overlay(Capsule().strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("aiCreation.undoDraft")
                 }
-                Section {
-                    Picker("publishModes.product", selection: draft.product) { Text("projectEdit.city").tag(ProjectEditProduct.city); Text("projectEdit.freeExplore").tag(ProjectEditProduct.freeExplore) }
-                    TextField("publishModes.name", text: draft.title).submitLabel(.next).accessibilityIdentifier("publishModes.quick.name")
-                    TextField("publishModes.description", text: draft.description, axis: .vertical).lineLimit(3...8)
-                } header: { Text("publishModes.details") }
-                ForEach(draft.nodes) { $node in
-                    let index = (draft.wrappedValue.nodes.firstIndex { $0.id == node.id } ?? 0) + 1
-                    Section {
-                        TextField("publishModes.name", text: $node.name).submitLabel(.next)
-                        TextField("publishModes.description", text: $node.description, axis: .vertical).lineLimit(2...6)
-                        Button(action: journey.openPlaceAction(node.id)) {
-                            LabeledContent {
-                                Text(verbatim: node.confirmedPlace.map { $0.address.isEmpty ? $0.name : $0.address } ?? "—")
-                            } label: {
-                                Label("publishModes.choosePlace", systemImage: node.confirmedPlace == nil ? "mappin.and.ellipse" : "checkmark.circle.fill")
-                            }
-                        }
-                        Button("publishModes.remove", role: .destructive, action: journey.removeNodeAction(node.id))
-                    } header: { Text("publishModes.stopNumber \(index)") }
-                }
-                Section {
-                    Button(action: journey.addNodeAction()) { Label("publishModes.addNode", systemImage: "plus.circle") }
-                        .accessibilityIdentifier("publishModes.quick.add")
-                } footer: {
-                    // Validation sits in the footer of the last stop section, above the bottom toolbar's one action.
-                    if journey.problem {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("publishModes.confirmEveryPlace")
-                            ForEach(Array(QuickPublishValidation.issues(draft.wrappedValue).enumerated()), id: \.offset) { _, issue in
-                                Text(verbatim: issue.message)
-                            }
-                        }
-                        .foregroundStyle(CYColor.dangerText)
-                    }
-                }
-                if account != nil && draftStore != nil {
-                    Section {
-                        Button("publishModes.saveLocal", action: journey.saveAction(store: draftStore))
-                        Button("publishModes.restoreLocal", action: journey.restoreAction(store: draftStore))
-                        if !journey.storageMessage.isEmpty { Text(LocalizedStringKey(journey.storageMessage)) }
-                    }
+
+                manualEditorToggle(hasDraft: hasDraft)
+
+                if showManualEditor || hasDraft {
+                    manualEditorContent(draft: draft)
                 }
             }
-            .listRowBackground(CYDS.Tone.card)
+            .padding(.horizontal, CYDS.Space.x5)
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x8)
         }
-        .scrollContentBackground(.hidden)
-        .background(CYDS.Tone.bg)
+        .background {
+            ZStack {
+                CYDS.Tone.bg.ignoresSafeArea()
+                LinearGradient(
+                    colors: [CYDS.Tone.info.opacity(0.05), CYDS.Tone.info.opacity(0.02), Color.clear],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea()
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            bottomPromptBar
+        }
         .publishFormChrome()
         .disabled(!journey.canEdit)
-        .navigationTitle(Text("publishModes.quick"))
+        .cyCreatorAuthoringRoot()
+        .navigationTitle(Text(verbatim: ""))
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
-        // G11 §6.3: the page's one primary floats over the content.
-        .cyPinnedPrimary {
-            Button(action: journey.handoffAction(openProfessional)) { Text("publishModes.continueEditor") }
-                .buttonStyle(.cy(.primary, .l))
-                .disabled(!journey.canEdit)
-                .accessibilityIdentifier("publishModes.quick.continue")
-        }
         .onAppear { journey.appear(active: scenePhase == .active) }
         .task(id: account?.epoch) { await simplePage.load(read: simplePageRead, draft: journey.draft) }
         .task { await autoOpenAIIfAsked() }
@@ -183,8 +164,346 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
         .background { QuickPublishingJourneyLifetime(owner: journey).frame(width: 0, height: 0) }
         .background {
             if let original = journey.presentation {
-                QuickPublishingJourneyPresenter(owner: journey, original: original, placeSearch: placeSearch).id(original.id)
+                QuickPublishingJourneyPresenter(
+                    owner: journey,
+                    original: original,
+                    placeSearch: placeSearch,
+                    initialIdea: promptInput
+                )
+                .id(original.id)
             }
+        }
+    }
+
+    private var headerRow: some View {
+        HStack(alignment: .center, spacing: CYDS.Space.x3) {
+            Text("publishModes.quick")
+                .cyText(.sectionTitle)
+                .foregroundStyle(CYDS.Tone.text)
+            Spacer(minLength: CYDS.Space.x2)
+            HStack(spacing: CYDS.Space.x1) {
+                Image(systemName: "clock")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.link)
+                    .accessibilityHidden(true)
+                Text(verbatim: "还可生成 \(simplePage.quotaText) 次")
+                    .cyText(.caption, monospacedDigit: true)
+                    .foregroundStyle(CYDS.Tone.text)
+            }
+            .padding(.horizontal, CYDS.Space.x3)
+            .padding(.vertical, CYDS.Space.x2)
+            .background(CYDS.Tone.card, in: Capsule())
+            .overlay(Capsule().strokeBorder(CYDS.Tone.info.opacity(0.18), lineWidth: CYDS.Size.hairline))
+            .accessibilityIdentifier("publishModes.quick.quota")
+        }
+    }
+
+    private func heroSection(draft: Binding<QuickPublishDraft>, hasDraft: Bool) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            Button {
+                draft.wrappedValue.product = draft.wrappedValue.product == .city ? .freeExplore : .city
+            } label: {
+                Text(verbatim: draft.wrappedValue.product == .freeExplore ? "自由探索 · 章节承接路线" : "城市定向 · 集合式路线")
+                    .cyText(.label)
+                    .foregroundStyle(CYDS.Tone.link)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("publishModes.quick.modeToggle")
+
+            Text(verbatim: hasDraft ? "这条路线，已经有了轮廓。" : "嗨，想做一条什么样的路线？")
+                .cyText(.display)
+                .foregroundStyle(CYDS.Tone.text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var inspirationSection: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            Text(verbatim: "可以从这些灵感开始")
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
+
+            QuickPublishChipFlow(spacing: CYDS.Space.x3) {
+                ForEach(Self.inspirationPrompts, id: \.self) { idea in
+                    Button {
+                        promptInput = idea
+                    } label: {
+                        HStack(spacing: CYDS.Space.x2) {
+                            Text(verbatim: idea)
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(CYDS.Tone.text)
+                            Image(systemName: "arrow.right")
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.link)
+                                .accessibilityHidden(true)
+                        }
+                        .padding(.horizontal, CYDS.Space.x4)
+                        .padding(.vertical, CYDS.Space.x3)
+                        .background(CYDS.Tone.card, in: Capsule())
+                        .overlay(Capsule().strokeBorder(CYDS.Tone.info.opacity(0.18), lineWidth: CYDS.Size.hairline))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(.top, CYDS.Space.x2)
+    }
+
+    private func manualEditorToggle(hasDraft: Bool) -> some View {
+        Button {
+            withAnimation(CYMotion.snappy) {
+                showManualEditor.toggle()
+            }
+        } label: {
+            HStack(spacing: CYDS.Space.x1) {
+                Text(verbatim: "手动填写或进入专业编辑器")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                Image(systemName: (showManualEditor || hasDraft) ? "chevron.down" : "chevron.right")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .accessibilityHidden(true)
+            }
+            .padding(.vertical, CYDS.Space.x1)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("publishModes.quick.manualToggle")
+    }
+
+    @ViewBuilder
+    private func manualEditorContent(draft: Binding<QuickPublishDraft>) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                CYStepProgressHeader(
+                    Text("publishModes.quick"),
+                    systemImage: "wand.and.stars",
+                    done: Self.stepsDone(draft.wrappedValue),
+                    total: 3,
+                    identifier: "publishModes.quick.steps"
+                )
+                Divider().overlay(CYDS.Tone.hairline)
+                QuickPublishSimplePageStatus(owner: simplePage)
+            }
+            .padding(CYDS.Space.x4)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous).strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                Text("publishModes.details")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                Picker("publishModes.product", selection: draft.product) {
+                    Text("projectEdit.city").tag(ProjectEditProduct.city)
+                    Text("projectEdit.freeExplore").tag(ProjectEditProduct.freeExplore)
+                }
+                .pickerStyle(.menu)
+                Divider().overlay(CYDS.Tone.hairline)
+                TextField("publishModes.name", text: draft.title)
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .submitLabel(.next)
+                    .accessibilityIdentifier("publishModes.quick.name")
+                Divider().overlay(CYDS.Tone.hairline)
+                TextField("publishModes.description", text: draft.description, axis: .vertical)
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(3...8)
+            }
+            .padding(CYDS.Space.x4)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous).strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+
+            ForEach(draft.nodes) { $node in
+                let index = (draft.wrappedValue.nodes.firstIndex { $0.id == node.id } ?? 0) + 1
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    HStack {
+                        Text("publishModes.stopNumber \(index)")
+                            .cyText(.label)
+                            .foregroundStyle(CYDS.Tone.text2)
+                        Spacer()
+                        Button("publishModes.remove", role: .destructive, action: journey.removeNodeAction(node.id))
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.danger)
+                            .buttonStyle(.plain)
+                    }
+                    TextField("publishModes.name", text: $node.name)
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .submitLabel(.next)
+                    Divider().overlay(CYDS.Tone.hairline)
+                    TextField("publishModes.description", text: $node.description, axis: .vertical)
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(2...6)
+                    Divider().overlay(CYDS.Tone.hairline)
+                    Button(action: journey.openPlaceAction(node.id)) {
+                        HStack {
+                            Label("publishModes.choosePlace", systemImage: node.confirmedPlace == nil ? "mappin.and.ellipse" : "checkmark.circle.fill")
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(node.confirmedPlace == nil ? CYDS.Tone.link : CYDS.Tone.success)
+                            Spacer()
+                            Text(verbatim: node.confirmedPlace.map { $0.address.isEmpty ? $0.name : $0.address } ?? "—")
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .lineLimit(1)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(CYDS.Space.x4)
+                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous).strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+            }
+
+            Button(action: journey.addNodeAction()) {
+                Label("publishModes.addNode", systemImage: "plus.circle")
+                    .cyText(.label)
+                    .foregroundStyle(CYDS.Tone.link)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(CYDS.Space.x4)
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous).strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("publishModes.quick.add")
+
+            if journey.problem {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text("publishModes.confirmEveryPlace")
+                        .cyText(.label)
+                    ForEach(Array(QuickPublishValidation.issues(draft.wrappedValue).enumerated()), id: \.offset) { _, issue in
+                        Text(verbatim: issue.message)
+                            .cyText(.meta)
+                    }
+                }
+                .foregroundStyle(CYColor.dangerText)
+            }
+
+            if account != nil && draftStore != nil {
+                HStack(spacing: CYDS.Space.x3) {
+                    Button("publishModes.saveLocal", action: journey.saveAction(store: draftStore))
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.link)
+                        .buttonStyle(.plain)
+                    Button("publishModes.restoreLocal", action: journey.restoreAction(store: draftStore))
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.link)
+                        .buttonStyle(.plain)
+                    if !journey.storageMessage.isEmpty {
+                        Text(LocalizedStringKey(journey.storageMessage))
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                }
+            }
+
+            Button(action: journey.handoffAction(openProfessional)) {
+                Text("publishModes.continueEditor")
+            }
+            .buttonStyle(.cy(.primary))
+            .disabled(!journey.canEdit)
+            .accessibilityIdentifier("publishModes.quick.continue")
+        }
+    }
+
+    private var bottomPromptBar: some View {
+        VStack(spacing: CYDS.Space.x3) {
+            Capsule()
+                .fill(CYDS.Tone.info.opacity(0.22))
+                .frame(width: CYDS.Size.grabWidth, height: CYDS.Size.grabHeight)
+                .accessibilityHidden(true)
+
+            HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                Image(systemName: "star")
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.link)
+                    .accessibilityHidden(true)
+
+                Text(verbatim: "*")
+                    .cyText(.label)
+                    .foregroundStyle(CYDS.Tone.danger)
+                    .accessibilityHidden(true)
+
+                TextField("描述你想做的路线", text: $promptInput, axis: .vertical)
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1...3)
+                    .submitLabel(.send)
+                    .onSubmit {
+                        journey.openAIAction(makeClient: makeAIDraft)()
+                    }
+                    .accessibilityIdentifier("publishModes.quick.promptInput")
+
+                Button(action: journey.openAIAction(makeClient: makeAIDraft)) {
+                    Text(verbatim: "生成")
+                        .cyText(.label)
+                        .foregroundStyle(CYDS.Tone.onAccent)
+                        .padding(.horizontal, CYDS.Space.x5)
+                        .padding(.vertical, CYDS.Space.x3)
+                        .background(CYDS.Tone.link, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(!journey.canEdit)
+                .accessibilityIdentifier("contextPublish.ai.open")
+            }
+            .padding(.leading, CYDS.Space.x4)
+            .padding(.trailing, CYDS.Space.x2)
+            .padding(.vertical, CYDS.Space.x2)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.floatingSheet, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: CYDS.Radius.floatingSheet, style: .continuous)
+                    .strokeBorder(CYDS.Tone.info.opacity(0.18), lineWidth: CYDS.Size.hairline)
+            )
+        }
+        .padding(.horizontal, CYDS.Space.x4)
+        .padding(.top, CYDS.Space.x3)
+        .padding(.bottom, CYDS.Space.x3)
+        .background(
+            UnevenRoundedRectangle(
+                topLeadingRadius: CYDS.Radius.sheet,
+                bottomLeadingRadius: 0,
+                bottomTrailingRadius: 0,
+                topTrailingRadius: CYDS.Radius.sheet,
+                style: .continuous
+            )
+            .fill(CYDS.Tone.card)
+            .ignoresSafeArea(edges: .bottom)
+        )
+    }
+}
+
+private struct QuickPublishChipFlow: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, maxX: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0 && x + size.width > width {
+                x = 0
+                y += row + spacing
+                row = 0
+            }
+            x += size.width + spacing
+            row = max(row, size.height)
+            maxX = max(maxX, x - spacing)
+        }
+        return CGSize(width: maxX, height: y + row)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX && x + size.width > bounds.maxX {
+                x = bounds.minX
+                y += row + spacing
+                row = 0
+            }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            row = max(row, size.height)
         }
     }
 }

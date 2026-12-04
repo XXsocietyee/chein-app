@@ -16,10 +16,10 @@ enum PublishDesignFixtures {
                                     makeProfessional: { _ in AnyView(EmptyView()) }, makeTemplateAuthoring: { AnyView(EmptyView()) })
             })
         case "publish-projects":
-            return wrap(NavigationStack { PublishingProjectsView(service: nil, account: nil, openResource: { _ in }) })
+            return wrapCreator(NavigationStack { PublishingProjectsView(service: nil, account: nil, openResource: { _ in }) })
         case "publish-projects-rows", "publish-projects-empty", "publish-projects-loading":
             let mode = name.hasSuffix("rows") ? "rows" : name.hasSuffix("empty") ? "empty" : "loading"
-            return wrap(NavigationStack { PublishingProjectsView(service: nil, account: nil, openResource: { _ in }, designPreview: mode) })
+            return wrapCreator(NavigationStack { PublishingProjectsView(service: nil, account: nil, openResource: { _ in }, designPreview: mode) })
         case "publish-quick":
             return wrapCreator(NavigationStack { QuickPublishingView(placeSearch: nil, account: nil, openProfessional: { _ in }) })
         case "publish-activity":
