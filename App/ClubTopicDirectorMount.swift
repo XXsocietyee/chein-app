@@ -66,6 +66,7 @@ extension EnvironmentValues {
                                           onConfirmUnknownWrite: { Task { await model.recover() } },
                                           onRetryUnknownWrite: { Task { await model.retryExact() } },
                                           onOpenTool: { openingTool = true },
+                                          onSubmitCommand: { command in Task { await model.submit(command) } },
                                           onToggleLeaderboard: { toggleLeaderboard(model) },
                                           onExportRecap: { Task { if let text = await model.exportRecap() { LocalPasteboard.copy(text) } } })
         } else if model.phase == "loading" {
@@ -303,6 +304,7 @@ struct ClubTopicMoreRoute: Hashable {
     let onConfirmUnknownWrite: () -> Void
     let onRetryUnknownWrite: () -> Void
     let onOpenTool: () -> Void
+    var onSubmitCommand: ((PlayDirectorCommand) -> Void)? = nil
     let onToggleLeaderboard: () -> Void
     /// CLB-r11-topic-detail-03 (MP director.js:1440-1466 copyRecap): copies the privacy-filtered recap export.
     var onExportRecap: () -> Void = {}
@@ -311,11 +313,15 @@ struct ClubTopicMoreRoute: Hashable {
     private var actions: Set<String> { projection.availableActions }
     private var canUnlockChapter: Bool { actions.contains("UNLOCK_CHAPTER") && !projection.chapterOptions.isEmpty }
     private var hasTeams: Bool { !projection.teams.isEmpty }
-    @State private var showingTeams = false
     private var canAssignRoles: Bool { actions.contains("ASSIGN_ROLES") && !projection.roleOptions.isEmpty && !projection.roles.isEmpty }
+    private var canBroadcast: Bool { actions.contains("BROADCAST") }
+    private var incidentRows: [PlayDirectorIncidents.Row] { PlayDirectorIncidents.rows(projection) }
     private var hasIncidents: Bool {
-        projection.stations.contains { ($0["status"].text ?? "").uppercased() == "PAUSED" } || !projection.submissions.isEmpty
+        !incidentRows.isEmpty || projection.stations.contains { ($0["status"].text ?? "").uppercased() == "PAUSED" } || !projection.submissions.isEmpty
     }
+    @State private var showingTeams = false
+    @State private var showingIncidents = false
+    @State private var activeEditor: PlayDirectorAction?
     private var leaderboard: PlayWireValue { projection.club["leaderboard"] }
     private var leaderboardRows: [PlayWireValue] { leaderboard["rows"].array ?? [] }
     private var finished: Bool { ["FINISHED", "CANCELLED"].contains(projection.status.uppercased()) }
@@ -349,24 +355,94 @@ struct ClubTopicMoreRoute: Hashable {
                 Text("club.director.stationsAfterPrepare").foregroundStyle(.secondary)
             }
         }
-        if canUnlockChapter || hasTeams || canAssignRoles || hasIncidents {
+        if canUnlockChapter || hasTeams || canAssignRoles || hasIncidents || canBroadcast {
+            let isReady = phase == "ready"
             Section {
-                if canUnlockChapter { tool("club.director.tool.chapterRelease", "lock.open", id: "chapterRelease") }
-                if hasTeams {
-                    // MP D5 (topic-detail wxml:277, 366-370): 队伍进度 opens its own read-only half sheet.
-                    Button { showingTeams = true } label: { Label("club.director.tool.teamProgress", systemImage: "flag.2.crossed") }
-                        .accessibilityIdentifier("club.topic.director.tool.teamProgress")
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: CYDS.Space.x3), GridItem(.flexible(), spacing: CYDS.Space.x3)], spacing: CYDS.Space.x3) {
+                    if canUnlockChapter {
+                        directorEmbeddedTile(
+                            key: "club.director.tool.chapterRelease",
+                            symbol: "lock.open.fill",
+                            tint: CYDS.Tone.accent,
+                            disabled: !isReady,
+                            id: "chapterRelease"
+                        ) {
+                            if onSubmitCommand != nil { activeEditor = .unlock } else { onOpenTool() }
+                        }
+                    }
+                    if hasTeams {
+                        // MP D5 (topic-detail wxml:277, 366-370): 队伍进度 opens its own read-only half sheet.
+                        directorEmbeddedTile(
+                            key: "club.director.tool.teamProgress",
+                            symbol: "flag.2.crossed.fill",
+                            tint: CYDS.Tone.text,
+                            disabled: false,
+                            id: "teamProgress"
+                        ) { showingTeams = true }
+                    }
+                    if canAssignRoles {
+                        // MP D6 (topic-detail wxml:356-382): 角色分配 + 角色接管 half sheet.
+                        directorEmbeddedTile(
+                            key: "club.director.tool.roleAssignment",
+                            symbol: "person.2.badge.gearshape.fill",
+                            tint: CYDS.Tone.text,
+                            disabled: !isReady,
+                            id: "roleAssignment"
+                        ) {
+                            if onSubmitCommand != nil { activeEditor = .assign } else { onOpenTool() }
+                        }
+                    }
+                    if hasIncidents {
+                        // MP D8 (topic-detail wxml:397-404): 现场事件 half sheet.
+                        directorEmbeddedTile(
+                            key: "club.director.tool.liveEvents",
+                            symbol: "bolt.badge.clock.fill",
+                            tint: CYDS.Tone.warning,
+                            disabled: !isReady,
+                            id: "liveEvents"
+                        ) {
+                            if onSubmitCommand != nil { showingIncidents = true } else { onOpenTool() }
+                        }
+                    }
                 }
-                if canAssignRoles { tool("club.director.tool.roleAssignment", "person.2.badge.gearshape", id: "roleAssignment") }
-                if hasIncidents { tool("club.director.tool.liveEvents", "bolt.badge.clock", id: "liveEvents") }
+                .listRowInsets(EdgeInsets(top: CYDS.Space.x2, leading: 0, bottom: CYDS.Space.x2, trailing: 0))
+                .listRowBackground(Color.clear)
+                if canBroadcast {
+                    Button {
+                        if onSubmitCommand != nil { activeEditor = .broadcast } else { onOpenTool() }
+                    } label: {
+                        Label("club.topic.broadcast", systemImage: "megaphone.fill")
+                    }
+                    .disabled(!isReady)
+                    .accessibilityIdentifier("club.topic.director.tool.broadcast")
+                }
             } header: {
                 Text("club.director.tools")
             } footer: {
                 if canUnlockChapter { Text("club.director.unlockNote") }
             }
-            .sheet(isPresented: $showingTeams) {
+            .cySheet(isPresented: $showingTeams) {
                 ClubDirectorTeamSheet(teams: ClubDirectorTeamSheetRows.teams(projection),
                                       broadcasts: ClubDirectorTeamSheetRows.broadcasts(projection))
+                    .presentationDragIndicator(.visible)
+            }
+            .cySheet(item: $activeEditor) { action in
+                NavigationStack {
+                    PlayDirectorCommandEditor(projection: projection, action: action) { command in
+                        activeEditor = nil
+                        onSubmitCommand?(command)
+                    }
+                }
+                .cyDomainSheet(detents: [.half, .full])
+            }
+            .cySheet(isPresented: $showingIncidents) {
+                NavigationStack {
+                    PlayDirectorIncidentEditor(projection: projection) { command in
+                        showingIncidents = false
+                        onSubmitCommand?(command)
+                    }
+                }
+                .cyDomainSheet(detents: [.half, .full])
             }
         }
         if let visible = projection.leaderboardVisible, !finished {
@@ -503,6 +579,40 @@ struct ClubTopicMoreRoute: Hashable {
         if let fallback = station["fallbackCompletedCount"].integer, fallback > 0 { parts.append(appLocalized("club.director.recap.fallback \(fallback)", locale: locale)) }
         if let rejected = station["rejectedCount"].integer, rejected > 0 { parts.append(appLocalized("club.director.recap.rejected \(rejected)", locale: locale)) }
         return parts.joined(separator: " · ")
+    }
+
+    private func directorEmbeddedTile(
+        key: LocalizedStringKey,
+        symbol: String,
+        tint: Color,
+        disabled: Bool,
+        id: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: CYDS.Space.x2) {
+                Image(systemName: symbol)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(tint)
+                Text(key)
+                    .cyText(.bodyCompact, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch)
+            .padding(.horizontal, CYDS.Space.x3)
+            .padding(.vertical, CYDS.Space.x2)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                    .strokeBorder(CYDS.Tone.hairline, lineWidth: 1)
+            )
+            .opacity(disabled ? 0.45 : 1)
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .accessibilityIdentifier("club.topic.director.tool." + id)
     }
 
     private func tool(_ key: LocalizedStringKey, _ symbol: String, id: String) -> some View {

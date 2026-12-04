@@ -896,52 +896,62 @@ struct ClubCommunityPostTile: View {
                         .accessibilityValue(Text(verbatim: post.nickname ?? ""))
                         .accessibilityIdentifier("club.community.share.\(post.id)")
                     }
-                }
-                Menu {
-                    if allows(.update(content: post.content, images: post.images, requestID: "display")) { Button("club.community.edit") { editing = true } }
-                    if allows(.pin(!post.pinned, requestID: "display")) { Button(post.pinned ? "club.community.unpin" : "club.community.pin") { Task { await model.prepare(.pin(!post.pinned, requestID: UUID().uuidString), clubID: clubID, post: post) } } }
-                    if allows(.delete) { Button("club.community.delete", role: .destructive) { Task { await model.prepare(.delete, clubID: clubID, post: post) } } }
-                    if allows(.report) {
-                        Button("club.community.report") { Task { await model.prepare(.report, clubID: clubID, post: post) } }
-                            .accessibilityLabel(Text("club.community.report"))
+                    Spacer(minLength: 0)
+                    Menu {
+                        if allows(.update(content: post.content, images: post.images, requestID: "display")) { Button("club.community.edit") { editing = true } }
+                        if allows(.pin(!post.pinned, requestID: "display")) { Button(post.pinned ? "club.community.unpin" : "club.community.pin") { Task { await model.prepare(.pin(!post.pinned, requestID: UUID().uuidString), clubID: clubID, post: post) } } }
+                        if allows(.delete) { Button("club.community.delete", role: .destructive) { Task { await model.prepare(.delete, clubID: clubID, post: post) } } }
+                        if allows(.report) {
+                            Button("club.community.report") { Task { await model.prepare(.report, clubID: clubID, post: post) } }
+                                .accessibilityLabel(Text("club.community.report"))
+                        }
+                    } label: {
+                        Label("club.community.actions", systemImage: "ellipsis").labelStyle(.iconOnly)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                            .contentShape(Rectangle())
                     }
-                } label: {
-                    Label("club.community.actions", systemImage: "ellipsis").labelStyle(.iconOnly)
-                        .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
-                        .contentShape(Rectangle())
-                }
                     .disabled(!identity.isSignedIn || model.busy || model.context.coordinator?.permitsInjectedWrites != true)
+                }
             }
-            tileActions {
-                if let openDetail {
-                    Button(action: openDetail) {
-                        Text("club.community.detail")
-                            .frame(minHeight: CYSpacing.minTouchTarget)
-                            .contentShape(Rectangle())
-                    }
+            if openDetail != nil || post.version > 0 || post.authorMemberID != identity.accountID {
+                Divider().overlay(CYDS.Tone.hairline)
+                tileActions {
+                    if let openDetail {
+                        Button(action: openDetail) {
+                            Text("club.community.detail")
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .frame(minHeight: 32)
+                                .contentShape(Rectangle())
+                        }
                         .accessibilityIdentifier("club.community.detail.\(post.id)")
-                }
-                // CLB-detail-17: MP shows 历史 only for an edited post (version > 0).
-                if post.version > 0 {
-                    Button(action: openHistory) {
-                        Text("club.community.history")
-                            .frame(minHeight: CYSpacing.minTouchTarget)
-                            .contentShape(Rectangle())
                     }
+                    // CLB-detail-17: MP shows 历史 only for an edited post (version > 0).
+                    if post.version > 0 {
+                        Button(action: openHistory) {
+                            Text("club.community.history")
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .frame(minHeight: 32)
+                                .contentShape(Rectangle())
+                        }
                         .accessibilityIdentifier("club.community.history.\(post.id)")
-                }
-                if post.authorMemberID != identity.accountID {
-                    UGCSafetyMenuButton(
-                        presentation: UGCReportPresentationTarget(
-                            target: .clubPost(clubID: post.clubID ?? clubID ?? 0, postID: post.id),
-                            subjectTitle: post.content,
-                            authorMemberID: post.authorMemberID,
-                            authorName: post.nickname,
-                            clubID: post.clubID ?? clubID
-                        ),
-                        compactLabel: true
-                    )
-                    .accessibilityIdentifier("club.community.safety.\(post.id)")
+                    }
+                    Spacer(minLength: 0)
+                    if post.authorMemberID != identity.accountID {
+                        UGCSafetyMenuButton(
+                            presentation: UGCReportPresentationTarget(
+                                target: .clubPost(clubID: post.clubID ?? clubID ?? 0, postID: post.id),
+                                subjectTitle: post.content,
+                                authorMemberID: post.authorMemberID,
+                                authorName: post.nickname,
+                                clubID: post.clubID ?? clubID
+                            ),
+                            compactLabel: true
+                        )
+                        .accessibilityIdentifier("club.community.safety.\(post.id)")
+                    }
                 }
             }
         }

@@ -6,6 +6,7 @@ import UIKit
     @Environment(\.locale) private var locale
     @Environment(\.popupCloseActions) private var popupCloseActions
     @State private var editor: PlayDirectorAction?
+    @State private var showingTeams = false
     @State private var showingIncidents = false
     @State private var showingPlanFallbackSheet = false
     @State private var planFallbackReason = ""
@@ -17,12 +18,18 @@ import UIKit
         List {
             Section {
                 LabeledContent("playx.state") { PlayRuntimePhaseText(phase: model.phase) }
-                CYPillButton("playx.refresh", style: .secondary) { Task { await model.load() } }.listRowBackground(Color.clear).disabled(model.phase == "submitting")
+                Button {
+                    Task { await model.load() }
+                } label: {
+                    Label("playx.refresh", systemImage: "arrow.clockwise")
+                }
+                .disabled(model.phase == "submitting")
                 if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
                 if model.phase == "unknown" {
                     Text("playx.unknown.body")
-                    CYPillButton("playx.reconcile", style: .secondary) { Task { await model.recover() } }.listRowBackground(Color.clear)
-                    CYPillButton("playx.retryExact", style: .tertiary) { Task { await model.retryExact() } }.listRowBackground(Color.clear)
+                        .foregroundStyle(CYDS.Tone.text2)
+                    Button("playx.reconcile") { Task { await model.recover() } }
+                    Button("playx.retryExact") { Task { await model.retryExact() } }
                 }
             }
             if model.projection == nil, model.phase == "loading" {
@@ -34,49 +41,88 @@ import UIKit
                 projectionSections(projection)
             }
         }.cyGroupedSurface().privacySensitive().cyPageTitle("playx.director.title").accessibilityIdentifier("playx.director.view")
-            .task { await model.load() }
+            .task {
+                await model.load()
+                #if DEBUG
+                let args = ProcessInfo.processInfo.arguments
+                if let idx = args.firstIndex(of: "--uitesting-director-sheet"), args.indices.contains(idx + 1) {
+                    switch args[idx + 1] {
+                    case "unlock": editor = .unlock
+                    case "teams": showingTeams = true
+                    case "assign": editor = .assign
+                    case "incidents": showingIncidents = true
+                    case "broadcast": editor = .broadcast
+                    default: break
+                    }
+                }
+                #endif
+            }
             .cySheet(item: $editor) { action in
                 if let projection = model.projection {
                     NavigationStack { PlayDirectorCommandEditor(projection: projection, action: action) { command in editor = nil; Task { await model.submit(command) } } }
                         .cyDomainSheet(detents: [.half, .full])
                 }
             }
+            .cySheet(isPresented: $showingTeams) {
+                if let projection = model.projection {
+                    ClubDirectorTeamSheet(
+                        teams: ClubDirectorTeamSheetRows.teams(projection),
+                        broadcasts: ClubDirectorTeamSheetRows.broadcasts(projection)
+                    )
+                    .presentationDragIndicator(.visible)
+                }
+            }
             .cySheet(isPresented: $showingIncidents) { incidentSheet }
             .cySheet(isPresented: $showingPlanFallbackSheet) {
                 if let projection = model.projection {
-                    PlayCloseSheetHost(
-                        title: PlayCloseCopy.text("默认结局收尾", "Default Ending Fallback", locale),
-                        detents: [.half],
-                        onClose: { showingPlanFallbackSheet = false }
-                    ) {
-                        VStack(alignment: .leading, spacing: CYSpacing.md) {
+                    NavigationStack {
+                        Form {
                             if planFallbackStatus?.available == false {
-                                Text(verbatim: PlayCloseCopy.text("当前暂无待处理的 Plan Fallback", "No active Plan Fallback state.", locale))
-                                    .cyText(.caption)
-                                    .foregroundStyle(CYColor.textSecondary)
-                            }
-                            CYField(
-                                label: PlayCloseCopy.text("收尾原因", "Fallback reason", locale),
-                                placeholder: PlayCloseCopy.text("说明默认结局收尾原因（最多 500 字）", "Reason (up to 500 chars)", locale),
-                                text: $planFallbackReason,
-                                maxLength: 500,
-                                multiline: true
-                            )
-                            Button {
-                                guard (try? PlayPlanFallbackStatus.validatedReason(planFallbackReason)) != nil else {
-                                    toastMessage = PlayCloseCopy.text("请填写 1–500 字收尾原因", "Enter 1–500 chars reason", locale)
-                                    return
+                                Section {
+                                    Text(verbatim: PlayCloseCopy.text("当前暂无待处理的 Plan Fallback", "No active Plan Fallback state.", locale))
+                                        .cyText(.caption)
+                                        .foregroundStyle(CYDS.Tone.text2)
                                 }
-                                showingPlanFallbackSheet = false
-                                showingPlanFallbackConfirm = true
-                            } label: {
-                                Text(verbatim: PlayCloseCopy.text("提交默认结局收尾", "Submit default wrap-up", locale))
                             }
-                            .buttonStyle(CYPrimaryButtonStyle(isFullWidth: true))
+                            Section {
+                                TextField(
+                                    PlayCloseCopy.text("说明默认结局收尾原因（最多 500 字）", "Reason (up to 500 chars)", locale),
+                                    text: $planFallbackReason,
+                                    axis: .vertical
+                                )
+                                .lineLimit(3...8)
+                                .onChange(of: planFallbackReason) { _, newValue in
+                                    if newValue.count > 500 { planFallbackReason = String(newValue.prefix(500)) }
+                                }
+                            } header: {
+                                Text(verbatim: PlayCloseCopy.text("收尾原因", "Fallback reason", locale))
+                            }
+                            Section {
+                                Button {
+                                    guard (try? PlayPlanFallbackStatus.validatedReason(planFallbackReason)) != nil else {
+                                        toastMessage = PlayCloseCopy.text("请填写 1–500 字收尾原因", "Enter 1–500 chars reason", locale)
+                                        return
+                                    }
+                                    showingPlanFallbackSheet = false
+                                    showingPlanFallbackConfirm = true
+                                } label: {
+                                    Text(verbatim: PlayCloseCopy.text("提交默认结局收尾", "Submit default wrap-up", locale))
+                                }
+                                .buttonStyle(.cy(.primary, fullWidth: true))
+                                .listRowBackground(Color.clear)
+                                .listRowInsets(EdgeInsets())
+                            }
                         }
-                        .padding(CYSpacing.pageHorizontal)
-                        .padding(.bottom, CYSpacing.lg)
+                        .cyGroupedSurface()
+                        .cyPageTitle(verbatim: PlayCloseCopy.text("默认结局收尾", "Default Ending Fallback", locale))
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("playx.cancel") { showingPlanFallbackSheet = false }
+                            }
+                        }
                     }
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
                 }
             }
             .cyModalOverlay(isPresented: showingPlanFallbackConfirm) {
@@ -161,20 +207,89 @@ import UIKit
     @ViewBuilder
     private func directorActionsSection(_ projection: PlayDirectorProjection) -> some View {
         let incidentActions: [PlayDirectorAction] = [.pause, .resume, .reject]
-        let actions: [PlayDirectorAction] = PlayDirectorAction.allCases.filter { Self.listsAction($0, projection: projection, hidden: incidentActions) }
-        let hasIncidents = !PlayDirectorIncidents.rows(projection).isEmpty && incidentActions.contains { projection.availableActions.contains($0.rawValue) }
-        Section("playx.director.actions") {
-            ForEach(actions) { action in
-                CYPillButton(LocalizedStringKey("playx.director.action." + action.rawValue), style: .secondary) { editor = action }
-                    .listRowBackground(Color.clear)
-                    .disabled(model.phase != "ready" || (action == .start && !projection.canStart))
-                    .accessibilityIdentifier("playx.director.action.\(action.rawValue)")
+        let coreActions: Set<PlayDirectorAction> = [.unlock, .assign, .takeover]
+        let otherActions: [PlayDirectorAction] = PlayDirectorAction.allCases.filter {
+            Self.listsAction($0, projection: projection, hidden: incidentActions) && !coreActions.contains($0)
+        }
+        let canUnlock = Self.listsAction(.unlock, projection: projection, hidden: []) && !projection.chapterOptions.isEmpty
+        let hasTeams = !projection.teams.isEmpty
+        let canAssign = Self.listsAction(.assign, projection: projection, hidden: []) && !projection.roles.isEmpty
+        let incidentRows = PlayDirectorIncidents.rows(projection)
+        let hasIncidents = !incidentRows.isEmpty && incidentActions.contains { projection.availableActions.contains($0.rawValue) }
+        let isReady = model.phase == "ready"
+
+        if canUnlock || hasTeams || canAssign || hasIncidents {
+            Section("club.director.tools") {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: CYDS.Space.x3), GridItem(.flexible(), spacing: CYDS.Space.x3)], spacing: CYDS.Space.x3) {
+                    if canUnlock {
+                        directorToolTile(
+                            title: LocalizedStringKey("club.director.tool.chapterRelease"),
+                            subtitle: PlayCloseCopy.text("\(projection.chapterOptions.count) 章可放行", "\(projection.chapterOptions.count) chapters", locale),
+                            systemImage: "lock.open.fill",
+                            tint: CYDS.Tone.accent,
+                            disabled: !isReady,
+                            id: "playx.director.action.\(PlayDirectorAction.unlock.rawValue)"
+                        ) { editor = .unlock }
+                    }
+                    if hasTeams {
+                        directorToolTile(
+                            title: LocalizedStringKey("club.director.tool.teamProgress"),
+                            subtitle: PlayCloseCopy.text("\(projection.teams.count) 支队伍", "\(projection.teams.count) teams", locale),
+                            systemImage: "flag.2.crossed.fill",
+                            tint: CYDS.Tone.text,
+                            disabled: false,
+                            id: "playx.director.action.teams"
+                        ) { showingTeams = true }
+                    }
+                    if canAssign {
+                        directorToolTile(
+                            title: LocalizedStringKey("club.director.tool.roleAssignment"),
+                            subtitle: PlayCloseCopy.text("\(projection.roles.count) 名成员", "\(projection.roles.count) members", locale),
+                            systemImage: "person.2.badge.gearshape.fill",
+                            tint: CYDS.Tone.text,
+                            disabled: !isReady,
+                            id: "playx.director.action.\(PlayDirectorAction.assign.rawValue)"
+                        ) { editor = .assign }
+                    }
+                    if hasIncidents {
+                        directorToolTile(
+                            title: LocalizedStringKey("playx.director.incident.title"),
+                            subtitle: PlayCloseCopy.text("\(incidentRows.count) 条待处理", "\(incidentRows.count) active", locale),
+                            systemImage: "bolt.badge.clock.fill",
+                            tint: CYDS.Tone.warning,
+                            disabled: !isReady,
+                            id: "playx.director.action.incidents"
+                        ) { showingIncidents = true }
+                    }
+                }
+                .listRowInsets(EdgeInsets(top: CYDS.Space.x2, leading: 0, bottom: CYDS.Space.x2, trailing: 0))
+                .listRowBackground(Color.clear)
             }
-            if hasIncidents {
-                CYPillButton("playx.director.incident.title", style: .secondary) { showingIncidents = true }
-                    .listRowBackground(Color.clear)
-                    .disabled(model.phase != "ready")
-                    .accessibilityIdentifier("playx.director.action.incidents")
+        }
+
+        Section("playx.director.actions") {
+            ForEach(otherActions) { action in
+                Button {
+                    editor = action
+                } label: {
+                    HStack(spacing: CYDS.Space.x3) {
+                        Image(systemName: directorActionSymbol(action))
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(action == .finish ? CYDS.Tone.danger : CYDS.Tone.text)
+                            .frame(width: 24)
+                        Text(LocalizedStringKey("playx.director.action." + action.rawValue))
+                            .foregroundStyle(action == .finish ? CYDS.Tone.danger : CYDS.Tone.text)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text3)
+                    }
+                    .frame(minHeight: CYDS.Size.touch)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!isReady || (action == .start && !projection.canStart))
+                .accessibilityIdentifier("playx.director.action.\(action.rawValue)")
             }
             Button {
                 showingPlanFallbackSheet = true
@@ -184,10 +299,80 @@ import UIKit
                     }
                 }
             } label: {
-                Text(verbatim: PlayCloseCopy.text("默认结局收尾（Plan Fallback）", "Default ending fallback", locale))
+                HStack(spacing: CYDS.Space.x3) {
+                    Image(systemName: "checkmark.shield.fill")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .frame(width: 24)
+                    Text(verbatim: PlayCloseCopy.text("默认结局收尾（Plan Fallback）", "Default ending fallback", locale))
+                        .foregroundStyle(CYDS.Tone.text)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                }
+                .frame(minHeight: CYDS.Size.touch)
+                .contentShape(Rectangle())
             }
-            .disabled(model.phase != "ready")
+            .buttonStyle(.plain)
+            .disabled(!isReady)
             .accessibilityIdentifier("playx.director.action.planFallback")
+        }
+    }
+
+    private func directorToolTile(
+        title: LocalizedStringKey,
+        subtitle: String,
+        systemImage: String,
+        tint: Color,
+        disabled: Bool,
+        id: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                HStack {
+                    Image(systemName: systemImage)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(tint)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(1)
+                    Text(verbatim: subtitle)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
+            .padding(CYDS.Space.x3)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                    .strokeBorder(CYDS.Tone.hairline, lineWidth: 1)
+            )
+            .opacity(disabled ? 0.45 : 1)
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .accessibilityIdentifier(id)
+    }
+
+    private func directorActionSymbol(_ action: PlayDirectorAction) -> String {
+        switch action {
+        case .broadcast: return "megaphone.fill"
+        case .prepare: return "checklist"
+        case .start: return "play.fill"
+        case .finish: return "flag.checkered"
+        case .visibility: return "list.number"
+        default: return "slider.horizontal.3"
         }
     }
 
@@ -273,7 +458,7 @@ import UIKit
         }
     }
 }
-@MainActor private struct PlayDirectorCommandEditor: View {
+@MainActor struct PlayDirectorCommandEditor: View {
     let projection: PlayDirectorProjection
     let action: PlayDirectorAction
     let submit: (PlayDirectorCommand) -> Void
@@ -328,12 +513,11 @@ import UIKit
     @ViewBuilder private var broadcastBody: some View {
         PlayDirectorBroadcastSections(projection: projection, targetType: $targetType, teamID: $teamID, roleCode: $roleCode, content: $content)
         Section {
-            if invalid { Text("playx.director.invalid").foregroundStyle(CYColor.dangerText) }
+            if invalid { Text("playx.director.invalid").foregroundStyle(CYDS.Tone.danger) }
             Button { prepare() } label: {
-                broadcastSendTitle.frame(maxWidth: .infinity)
+                broadcastSendTitle
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, fullWidth: true))
             .disabled(!broadcastReady)
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
@@ -344,12 +528,11 @@ import UIKit
     @ViewBuilder private var chapterBody: some View {
         PlayDirectorChapterSections(projection: projection, chapterID: $chapterID, reason: $reason)
         Section {
-            if invalid { Text("playx.director.invalid").foregroundStyle(CYColor.dangerText) }
+            if invalid { Text("playx.director.invalid").foregroundStyle(CYDS.Tone.danger) }
             Button { prepare() } label: {
-                Text("playx.director.chapter.confirm").frame(maxWidth: .infinity)
+                Text("playx.director.chapter.confirm")
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, fullWidth: true))
             .disabled(chapterID <= 0)
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
@@ -363,12 +546,11 @@ import UIKit
                                  teamID: $teamID, memberID: $memberID, roleCode: $roleCode,
                                  takeoverSource: $takeoverSource, takeoverTarget: $takeoverTarget, reason: $reason)
         Section {
-            if invalid { Text("playx.director.invalid").foregroundStyle(CYColor.dangerText) }
+            if invalid { Text("playx.director.invalid").foregroundStyle(CYDS.Tone.danger) }
             Button { prepareRole() } label: {
-                roleConfirmTitle.frame(maxWidth: .infinity)
+                roleConfirmTitle
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary, fullWidth: true))
             .disabled(!roleReady)
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())

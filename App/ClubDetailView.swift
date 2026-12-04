@@ -678,7 +678,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                             Image(systemName: "chevron.right").cyText(.caption).accessibilityHidden(true)
                         }
                         .cyText(.meta)
-                        .foregroundStyle(CYDS.Tone.link)
+                        .foregroundStyle(CYDS.Tone.text2)
                     }
                     .accessibilityIdentifier("club.detail.inviteMembers")
                 }

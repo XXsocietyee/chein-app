@@ -143,10 +143,9 @@ enum PlayDirectorIncidents {
             }
             Section {
                 Button { prepare() } label: {
-                    Text("playx.director.incident.confirm").frame(maxWidth: .infinity)
+                    Text("playx.director.incident.confirm")
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary, fullWidth: true))
                 .disabled(!ready)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())

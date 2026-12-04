@@ -136,6 +136,7 @@ struct ClubDirectorTeamSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
         .accessibilityIdentifier("club.topic.director.teamSheet")
     }
 
