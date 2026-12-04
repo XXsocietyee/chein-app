@@ -323,7 +323,7 @@ struct SettingsView: View {
 
     private var settingsScrollBody: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
                 // Mini-program pages/shezhi order: 个人资料, 成为俱乐部主理人/成为商家, 城瘾玩法, 我的收藏.
                 accountHeader
                 if let profile = readyAccountProfile, SettingsIdentityApplications.isOffered(toRole: profile.role, isClubLeader: profile.isClubLeader) {

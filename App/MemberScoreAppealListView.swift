@@ -14,7 +14,16 @@ func playerFactOrDash(_ raw: String?) -> String {
         SettingsEntrySection {
             NavigationLink { MemberScoreAppealListView(session: session) } label: {
                 // MP shezhi 我的申诉 = icon_privacy.
-                Label { memberScoreText("score.mine.title") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconPrivacy) }
+                HStack(spacing: CYDS.Space.x2) {
+                    Label { memberScoreText("score.mine.title") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconPrivacy) }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .cyText(.meta, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                .contentShape(Rectangle())
             }.accessibilityIdentifier("settings.scoreAppeals")
         }
     }

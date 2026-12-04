@@ -192,10 +192,14 @@ private struct PlayerPreviewTaskPage: View {
     let draft: TemplateAuthoringDraft
     let isCurrent: Bool
     let resolved: (_ correct: Bool) -> Void
+    @Environment(\.locale) private var locale
     @State private var picked: String?
+    @State private var typedAnswer = ""
+    @State private var simulatedActionDone = false
     @State private var correctTicks = 0
     @State private var wrongTicks = 0
 
+    private var isChinese: Bool { locale.identifier.lowercased().hasPrefix("zh") }
     private struct Option: Identifiable { let letter: String; let text: String; var id: String { letter } }
 
     private var options: [Option] {
@@ -209,6 +213,13 @@ private struct PlayerPreviewTaskPage: View {
     private var answer: String? {
         guard let raw = draft.correctAnswer?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(), !raw.isEmpty else { return nil }
         return raw
+    }
+
+    private var ruleLines: [String] {
+        draft.ruleInstructions
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
     }
 
     var body: some View {
@@ -229,34 +240,167 @@ private struct PlayerPreviewTaskPage: View {
                         .cyText(.caption)
                         .foregroundStyle(CYDS.Tone.text3)
                     ForEach(options) { option in tile(option) }
+                } else if draft.validationMethod == .text {
+                    textAnswerStage
+                } else if draft.validationMethod == .photo {
+                    photoCheckStage
                 } else {
-                    HStack(spacing: CYDS.Space.x2) {
-                        Button { resolved(true) } label: {
-                            ConfigR4Text.text("config.preview.task.showSuccess")
-                                .cyText(.bodyCompact, weight: .semibold)
-                                .foregroundStyle(CYDS.Tone.text)
-                                .frame(maxWidth: .infinity)
-                                .frame(minHeight: CYDS.Size.touch)
-                                .background(CYDS.Tone.raised, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        Button { resolved(false) } label: {
-                            ConfigR4Text.text("config.preview.task.showFailure")
-                                .cyText(.bodyCompact, weight: .semibold)
-                                .foregroundStyle(CYDS.Tone.text2)
-                                .frame(maxWidth: .infinity)
-                                .frame(minHeight: CYDS.Size.touch)
-                                .background(CYDS.Tone.raised, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                    }
+                    universalGameStage
                 }
             }
             Spacer(minLength: 0)
         }
         .sensoryFeedback(.success, trigger: correctTicks)
         .sensoryFeedback(.error, trigger: wrongTicks)
-        .onChange(of: isCurrent) { _, current in if current { picked = nil } }
+        .onChange(of: isCurrent) { _, current in
+            if current {
+                picked = nil
+                typedAnswer = ""
+                simulatedActionDone = false
+            }
+        }
+    }
+
+    private var textAnswerStage: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            TextField(isChinese ? "输入你的答案试试…" : "Type your answer…", text: $typedAnswer)
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
+                .padding(.horizontal, CYDS.Space.x3)
+                .padding(.vertical, CYDS.Space.x3)
+                .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+            Button {
+                let input = typedAnswer.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                let pass = answer.map { input == $0 } ?? !input.isEmpty
+                if pass { correctTicks += 1 } else { wrongTicks += 1 }
+                resolved(pass)
+            } label: {
+                Text(verbatim: isChinese ? "提交答案" : "Submit Answer")
+                    .cyText(.bodyMedium)
+                    .foregroundStyle(CYDS.Tone.onAccent)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: CYDS.Size.touch)
+                    .background(CYDS.Tone.accent, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(typedAnswer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            quickOutcomeRow
+        }
+    }
+
+    private var photoCheckStage: some View {
+        VStack(spacing: CYDS.Space.x3) {
+            ZStack {
+                RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                    .fill(CYDS.Tone.raised)
+                    .frame(height: 150)
+                VStack(spacing: CYDS.Space.x2) {
+                    Image(systemName: simulatedActionDone ? "checkmark.circle.fill" : "camera.viewfinder")
+                        .cyText(.display)
+                        .foregroundStyle(simulatedActionDone ? CYDS.Tone.success : CYDS.Tone.text2)
+                    Text(verbatim: simulatedActionDone
+                         ? (isChinese ? "已模拟拍摄并提交核验" : "Photo captured")
+                         : (isChinese ? "对准目标物体或场景拍照打卡" : "Frame the target and capture"))
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+            }
+            Button {
+                simulatedActionDone = true
+                correctTicks += 1
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 500_000_000)
+                    if isCurrent { resolved(true) }
+                }
+            } label: {
+                Label {
+                    Text(verbatim: isChinese ? "模拟拍照打卡" : "Simulate Photo Check-in")
+                        .cyText(.bodyMedium)
+                } icon: {
+                    Image(systemName: "camera.fill")
+                }
+                .foregroundStyle(CYDS.Tone.onAccent)
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: CYDS.Size.touch)
+                .background(CYDS.Tone.accent, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            quickOutcomeRow
+        }
+    }
+
+    private var universalGameStage: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            if !ruleLines.isEmpty {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    ForEach(Array(ruleLines.prefix(3).enumerated()), id: \.offset) { idx, line in
+                        HStack(alignment: .top, spacing: CYDS.Space.x2) {
+                            Text(verbatim: "\(idx + 1)")
+                                .cyText(.caption, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.onAccent)
+                                .frame(width: 20, height: 20)
+                                .background(CYDS.Tone.accent, in: Circle())
+                            Text(verbatim: line)
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
+                    }
+                }
+                .padding(CYDS.Space.x3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+            }
+            Button {
+                simulatedActionDone = true
+                correctTicks += 1
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 450_000_000)
+                    if isCurrent { resolved(true) }
+                }
+            } label: {
+                Label {
+                    Text(verbatim: isChinese ? "模拟完成此玩法" : "Simulate Completion")
+                        .cyText(.bodyMedium)
+                } icon: {
+                    Image(systemName: TemplateGameplayPickerSheet.symbol(draft.validationMethod))
+                }
+                .foregroundStyle(CYDS.Tone.onAccent)
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: CYDS.Size.touch)
+                .background(CYDS.Tone.accent, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            quickOutcomeRow
+        }
+    }
+
+    private var quickOutcomeRow: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            Button {
+                correctTicks += 1
+                resolved(true)
+            } label: {
+                ConfigR4Text.text("config.preview.task.showSuccess")
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: CYDS.Size.chip)
+                    .background(CYDS.Tone.raised, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            Button {
+                wrongTicks += 1
+                resolved(false)
+            } label: {
+                ConfigR4Text.text("config.preview.task.showFailure")
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: CYDS.Size.chip)
+                    .background(CYDS.Tone.raised, in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     private func tile(_ option: Option) -> some View {
