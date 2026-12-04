@@ -114,7 +114,7 @@ public struct CYConfirmSheet: View {
                     }
                 }
                 .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
+                .listRowInsets(EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16))
             }
             if !consequences.isEmpty {
                 Section {

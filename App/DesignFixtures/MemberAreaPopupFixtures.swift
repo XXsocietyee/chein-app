@@ -51,10 +51,7 @@ enum MemberAreaPopupFixtures {
             return player(MemberOrientScoreConfirmSheet {})
         // Round 3 (fix/r3-member-b): PLY-25-3 board, PLY-25-5 review sheets, PLY-29-4 appeal sheet phases.
         case "member-popup-orient-board":
-            return player(OrientScoreLeaderboardSheetView(rows: [
-                OrientScoreLeaderboardItem(id: "1", rank: 1, isMine: false, scoreText: "128.50", elapsedText: "5400000 毫秒"),
-                OrientScoreLeaderboardItem(id: "2", rank: 2, isMine: true, scoreText: "96.00", elapsedText: "用时待确认")
-            ], myRow: OrientScoreLeaderboardItem(id: "2", rank: 2, isMine: true, scoreText: "96.00", elapsedText: "用时待确认"), onClose: {}))
+            return player(MemberOrientBoardFixtureHost())
         case "member-popup-orient-appeal-row":
             return player(OrientScoreAppealSheetView(kind: .appeal, entryID: "12", onSubmit: { _, _ in }, onClose: {}))
         case "member-popup-orient-appeal-missing":
@@ -130,6 +127,24 @@ enum MemberAreaPopupFixtures {
 
     @MainActor private static func merchant<V: View>(_ view: V) -> AnyView {
         AnyView(view.themeDomain(.merchant))
+    }
+}
+
+@MainActor private struct MemberOrientBoardFixtureHost: View {
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let elapsed1 = appLocalized("orientScore.board.elapsedMs \(5_400_000)", locale: locale)
+        let elapsedUnknown = appLocalized("orientScore.board.elapsedUnknown", locale: locale)
+        let me = OrientScoreLeaderboardItem(id: "2", rank: 2, isMine: true, scoreText: "96.00", elapsedText: elapsedUnknown)
+        OrientScoreLeaderboardSheetView(
+            rows: [
+                OrientScoreLeaderboardItem(id: "1", rank: 1, isMine: false, scoreText: "128.50", elapsedText: elapsed1),
+                me
+            ],
+            myRow: me,
+            onClose: {}
+        )
     }
 }
 #endif
