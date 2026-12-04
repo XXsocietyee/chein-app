@@ -185,11 +185,13 @@ extension View {
     }
 
     /// Creator authoring root (主题编辑 `fabu` & 玩法模板编辑 `temp`): forced light white/grey canvas matching MP `theme-topic-editor`.
+    /// Resets `.tint(nil)` so native `Toggle` switches preserve Apple's system green `#34C759` instead of inheriting black merchant tint.
     func cyCreatorAuthoringRoot() -> some View {
         self
             .roleTheme(.merchant)
             .preferredColorScheme(.light)
             .environment(\.colorScheme, .light)
+            .tint(nil)
     }
 
     /// Page background of the current scheme (or of the look inside theme play).
