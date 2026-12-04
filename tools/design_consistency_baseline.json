@@ -86,6 +86,15 @@
     "App/DesignSystem/CYCoverArt.swift": {
       "raw font": "procedural art: SF Symbol / numeral sized as a fraction of its own drawn frame (badge, medal, cover), not reading text"
     },
+    "App/DesignSystem/CYDSButton.swift": {
+      "tracking": "G11: the one button takes the route look letter spacing inside theme play (look.js --lk-ls); 0 outside a look"
+    },
+    "App/DesignSystem/CYDSPopups.swift": {
+      "card shadow": "G11 v2 owner verdict (DESIGN-SYSTEM.md §6.8): the PAPER look pop-up has a corner curl with a soft shadow; theme play only"
+    },
+    "App/DesignSystem/CYDesignComponents.swift": {
+      "all caps": "G11 owner spec (DESIGN-SYSTEM.md §2): section headers are small grey caps; one place, CYSectionHeader"
+    },
     "App/DesignSystem/CYGoHold.swift": {
       "card shadow": "map chrome (level A): the GO hold-to-start control floating over the roam map and its lantern glow"
     },
@@ -135,6 +144,9 @@
     "App/DesignSystem/CYThemeLook.swift": {
       "card shadow": "per-theme game look (story-flow, out of scope): the cyber theme glow, clear for every other theme",
       "tracking": "per-theme game look (story-flow / theme looks are out of scope for round 3)"
+    },
+    "App/DesignSystem/CYThemeMotion.swift": {
+      "card shadow": "theme text effect, not a card: the glow / neon story text effects of look.js (`.fx-glow`, `.fx-neon`) are a text-shadow in the look accent (DESIGN-MOTION-SPEC §6.4)"
     },
     "App/DesignSystem/CYTicketPass.swift": {
       "effect on clean page": "cyCodeReveal: one silver sweep as a pass / code tile lands after payment (OWNER RULE 3 item 3, payment moment); no call site on a clean page",
@@ -209,6 +221,10 @@
     "App/NativeGallery/NativeGalleryScreens.swift": {
       "locale money": "DEBUG native component gallery: static Chinese sample prices showing the zh look; not a player screen, never localized"
     },
+    "App/NativeMotionReminderViews.swift": {
+      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)",
+      "status capsule": "G8-kits: mini-program walk step panel pill (playkit-walk/index.wxss)"
+    },
     "App/NativeNotificationDeliveryLogView.swift": {
       "manual paging": "replace paging, not append: \"Next page\" resets the stored page (read() drops the previous rows), so an auto-load on appear would chain through every page of a short log; an explicit Next page button is the right control"
     },
@@ -217,6 +233,30 @@
     },
     "App/NativeR2/FreeExplore/NativeStampCaptureView.swift": {
       "section failure": "stamp exchange command failed (a write), the Section button itself becomes 重试; not a section load (run 69)"
+    },
+    "App/NativeR2/Games/ChanceKits.swift": {
+      "font design": "G8-kits: mini-program kit face (serif / rounded type on coin, dice and slip art per kit wxss)",
+      "line spacing": "G8-kits: mini-program kit paper slip / card copy (line-height from the kit wxss)",
+      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)",
+      "tracking": "G8-kits: mini-program kit lettering (letter-spacing from the kit wxss: coin / dice / ticket / HUD numerals)"
+    },
+    "App/NativeR2/Games/ChoiceKits.swift": {
+      "font design": "G8-kits: mini-program kit face (serif / rounded type on coin, dice and slip art per kit wxss)",
+      "line spacing": "G8-kits: mini-program kit paper slip / card copy (line-height from the kit wxss)"
+    },
+    "App/NativeR2/Games/NativeGameBarterMixerKits.swift": {
+      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
+    },
+    "App/NativeR2/Games/NativeGameSensorKit.swift": {
+      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)",
+      "tracking": "G8-kits: mini-program kit lettering (letter-spacing from the kit wxss: coin / dice / ticket / HUD numerals)"
+    },
+    "App/NativeR2/Games/NativeGameSortKits.swift": {
+      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
+    },
+    "App/NativeR2/Games/NativeGameTimedKit.swift": {
+      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)",
+      "tracking": "G8-kits: mini-program kit lettering (letter-spacing from the kit wxss: coin / dice / ticket / HUD numerals)"
     },
     "App/NativeR2/Motion/MotionR2Rewards.swift": {
       "raw radius": "procedural reward art: postage stamp with a 6 pt paper margin and dashed perforation edge (P8), not a card"
@@ -265,9 +305,6 @@
     },
     "App/ProfileEditView.swift": {
       "page spinner": "P10 status, not a page loader: save/reload busy row under the loaded form (snapshot != nil; reviewed run 100)"
-    },
-    "App/ProfileInviteHistoryIssueView.swift": {
-      "section failure": "page issue view with a title + detail sentence and an optional retry per issue kind (signed out / forbidden have none); not a section rail"
     },
     "App/ProfileParticipantsView.swift": {
       "monogram avatar": "saved registration participant (a contact card, not an app account; no avatar field). MP pages/address lists name + phone only: mp-mine may drop the disc"
@@ -353,46 +390,6 @@
     },
     "App/WorkshopCreatorPendingView.swift": {
       "section failure": "workshop submission issue (a write) with the saved attempt and its own retry below; not a section load (run 69)"
-    },
-    "App/NativeMotionReminderViews.swift": {
-      "status capsule": "G8-kits: mini-program walk step panel pill (playkit-walk/index.wxss)",
-      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
-    },
-    "App/NativeR2/Games/ChanceKits.swift": {
-      "tracking": "G8-kits: mini-program kit lettering (letter-spacing from the kit wxss: coin / dice / ticket / HUD numerals)",
-      "line spacing": "G8-kits: mini-program kit paper slip / card copy (line-height from the kit wxss)",
-      "font design": "G8-kits: mini-program kit face (serif / rounded type on coin, dice and slip art per kit wxss)",
-      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
-    },
-    "App/NativeR2/Games/ChoiceKits.swift": {
-      "line spacing": "G8-kits: mini-program kit paper slip / card copy (line-height from the kit wxss)",
-      "font design": "G8-kits: mini-program kit face (serif / rounded type on coin, dice and slip art per kit wxss)"
-    },
-    "App/NativeR2/Games/NativeGameBarterMixerKits.swift": {
-      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
-    },
-    "App/NativeR2/Games/NativeGameSensorKit.swift": {
-      "tracking": "G8-kits: mini-program kit lettering (letter-spacing from the kit wxss: coin / dice / ticket / HUD numerals)",
-      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
-    },
-    "App/NativeR2/Games/NativeGameSortKits.swift": {
-      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
-    },
-    "App/NativeR2/Games/NativeGameTimedKit.swift": {
-      "tracking": "G8-kits: mini-program kit lettering (letter-spacing from the kit wxss: coin / dice / ticket / HUD numerals)",
-      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
-    },
-    "App/DesignSystem/CYDSButton.swift": {
-      "tracking": "G11: the one button takes the route look letter spacing inside theme play (look.js --lk-ls); 0 outside a look"
-    },
-    "App/DesignSystem/CYDesignComponents.swift": {
-      "all caps": "G11 owner spec (DESIGN-SYSTEM.md §2): section headers are small grey caps; one place, CYSectionHeader"
-    },
-    "App/DesignSystem/CYDSPopups.swift": {
-      "card shadow": "G11 v2 owner verdict (DESIGN-SYSTEM.md §6.8): the PAPER look pop-up has a corner curl with a soft shadow; theme play only"
-    },
-    "App/DesignSystem/CYThemeMotion.swift": {
-      "card shadow": "theme text effect, not a card: the glow / neon story text effects of look.js (`.fx-glow`, `.fx-neon`) are a text-shadow in the look accent (DESIGN-MOTION-SPEC §6.4)"
     }
   },
   "baseline": {
