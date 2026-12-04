@@ -460,105 +460,163 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             .padding(.horizontal, CYDS.Space.pageX)
         }
     }
-    /// MP `components/cy/club-card`: full-width progressive-blur photo card with top logo + joined badge + city pill,
-    /// and bottom club name, member/topic data line, tags, and trailing chevron.
+    /// MP `mp-23-club-list` 1:1 full-bleed 16:10 progressive-blur club cover card (`height: 210`,
+    /// `CYDS.Radius.card`, `0.5pt` specular hairline rim): top-right dark glass city badge,
+    /// bottom-left bold title + member/recent-group count + compact dark glass tag pills + trailing chevron.
     private func clubPhotoCard(_ club: ClubRecord, action: CYClubCardAction,
                                section: ClubTabPresentation.Section, page: ClubTabPageModel?) -> some View {
         let coverURL = QuestifyCardArtwork.safeURL(club.cover) ?? QuestifyCardArtwork.safeURL(club.logo)
-        let logoURL = QuestifyCardArtwork.safeURL(club.logo)
         let topicCount: ClubTabPageModel.Count? = section == .nearby ? nil
             : page?.rows.first(where: { $0.id == club.id && $0.section == section })?.topicCount
-        return CYPhotoCard(aspectRatio: typeSize.isAccessibilitySize ? 1.15 : 16 / 10) {
-            ZStack {
-                MPAsset.BannerCover.clubCoverDefault
-                    .resizable()
-                    .scaledToFill()
-                if let coverURL {
-                    CYAsyncImage(url: coverURL) { phase in
-                        if let image = phase.image {
-                            image.resizable().scaledToFill()
-                        }
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        return ZStack {
+            clubCoverArtwork(url: coverURL)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+            CYProgressiveCardBlur(start: 0.36) {
+                clubCoverArtwork(url: coverURL)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(minHeight: 210, maxHeight: typeSize.isAccessibilitySize ? nil : 210)
+        .overlay(alignment: .top) {
+            clubCardTopBar(club, action: action, section: section)
+        }
+        .overlay(alignment: .bottomLeading) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                ClubName(value: club.name)
+                    .cyText(.sectionTitle)
+                    .foregroundStyle(Color.white)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                    .multilineTextAlignment(.leading)
+                if let data = clubDataLine(club, topicCount: topicCount) {
+                    HStack(spacing: CYDS.Space.x1) {
+                        Image(systemName: "person.2")
+                            .cyText(.caption)
+                            .accessibilityHidden(true)
+                        data
+                            .cyText(.meta)
+                            .monospacedDigit()
+                    }
+                    .foregroundStyle(Color.white.opacity(0.86))
+                }
+                HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                    clubTagPillRow(club, section: section)
+                    Spacer(minLength: CYDS.Space.x2)
+                    Image(systemName: "chevron.right")
+                        .cyText(.caption, weight: .semibold)
+                        .foregroundStyle(Color.white.opacity(0.82))
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(CYDS.Space.x4)
+        }
+        .clipShape(shape)
+        .overlay {
+            shape.strokeBorder(Color.white.opacity(0.10), lineWidth: CYDS.Size.hairline)
+        }
+        .contentShape(shape)
+        .cyPressTracking()
+    }
+
+    @ViewBuilder
+    private func clubCoverArtwork(url: URL?) -> some View {
+        ZStack {
+            MPAsset.BannerCover.clubCoverDefault
+                .resizable()
+                .scaledToFill()
+            if let url {
+                CYAsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
                     }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .clipped()
-        } caption: {
-            ClubName(value: club.name)
-                .cyText(.cardTitle)
-                .multilineTextAlignment(.leading)
-            if let data = clubDataLine(club, topicCount: topicCount) {
-                HStack(spacing: CYDS.Space.x1) {
-                    Image(systemName: "person.2")
-                        .cyText(.caption)
-                        .accessibilityHidden(true)
-                    data
-                        .cyText(.meta)
-                        .monospacedDigit()
-                }
-                .opacity(0.88)
-            }
-            HStack(alignment: .center, spacing: CYDS.Space.x2) {
-                ClubTabTagLine(club: club, section: section)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .cyText(.caption)
-                    .opacity(0.82)
-                    .accessibilityHidden(true)
-            }
-        }
-        .overlay(alignment: .top) {
-            clubCardTopBar(club, logoURL: logoURL, action: action, section: section)
         }
     }
-    private func clubCardTopBar(_ club: ClubRecord, logoURL: URL?, action: CYClubCardAction,
-                                section: ClubTabPresentation.Section) -> some View {
-        HStack(alignment: .center, spacing: CYDS.Space.x2) {
-            ZStack {
-                RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
-                    .fill(CYDS.Tone.card.opacity(0.88))
-                if let logoURL {
-                    CYAsyncImage(url: logoURL) { phase in
-                        if let image = phase.image {
-                            image.resizable().scaledToFit().padding(CYDS.Space.x1)
-                        } else {
-                            MPAsset.BrandLogo.dLogo.resizable().scaledToFit().padding(CYDS.Space.x1)
+
+    @ViewBuilder
+    private func clubTagPillRow(_ club: ClubRecord, section: ClubTabPresentation.Section) -> some View {
+        let pills = clubTagPillLabels(club, section: section)
+        if !pills.isEmpty {
+            HStack(spacing: CYDS.Space.x2) {
+                ForEach(pills, id: \.self) { label in
+                    Text(verbatim: label)
+                        .cyText(.caption, weight: .medium)
+                        .foregroundStyle(Color.white.opacity(0.92))
+                        .lineLimit(1)
+                        .padding(.horizontal, CYDS.Space.x2 + 2)
+                        .padding(.vertical, CYDS.Space.x1)
+                        .background(Capsule().fill(Color.black.opacity(0.52)))
+                        .overlay {
+                            Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: CYDS.Size.hairline)
                         }
-                    }
-                } else {
-                    MPAsset.BrandLogo.dLogo.resizable().scaledToFit().padding(CYDS.Space.x1)
                 }
             }
-            .frame(width: 36, height: 36)
-            .accessibilityHidden(true)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("clubTab.tags.\(club.id)")
+        }
+    }
+
+    private func clubTagPillLabels(_ club: ClubRecord, section: ClubTabPresentation.Section) -> [String] {
+        let tags = ClubTabPresentation.tags(club, in: section)
+        var labels = tags.labels
+        if tags.freeToJoin {
+            labels.append(String(localized: LocalizedStringResource("club.tab.freeToJoin", locale: locale)))
+        }
+        if club.prioritySignupEnabled == true {
+            labels.append(String(localized: LocalizedStringResource("club.tab.prioritySignup", locale: locale)))
+        }
+        return Array(labels.prefix(4))
+    }
+
+    private func clubCardTopBar(_ club: ClubRecord, action: CYClubCardAction,
+                                section: ClubTabPresentation.Section) -> some View {
+        HStack(alignment: .center, spacing: CYDS.Space.x2) {
             if section == .owned {
                 Text("club.role.creator")
-                    .cyText(.caption)
+                    .cyText(.caption, weight: .semibold)
                     .foregroundStyle(Color.white)
-                    .padding(.horizontal, CYDS.Space.x2)
+                    .padding(.horizontal, CYDS.Space.x2 + 2)
                     .padding(.vertical, CYDS.Space.x1)
+                    .background(Capsule().fill(Color.black.opacity(0.45)))
                     .cyGlass(in: Capsule())
+                    .overlay {
+                        Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: CYDS.Size.hairline)
+                    }
             } else if action == .joined || section == .joined {
                 Text("club.membership.joined")
-                    .cyText(.caption)
+                    .cyText(.caption, weight: .semibold)
                     .foregroundStyle(Color.white)
-                    .padding(.horizontal, CYDS.Space.x2)
+                    .padding(.horizontal, CYDS.Space.x2 + 2)
                     .padding(.vertical, CYDS.Space.x1)
+                    .background(Capsule().fill(Color.black.opacity(0.45)))
                     .cyGlass(in: Capsule())
+                    .overlay {
+                        Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: CYDS.Size.hairline)
+                    }
             }
             Spacer(minLength: CYDS.Space.x2)
             if let place = clubPlace(club) {
-                Label {
-                    Text(verbatim: place)
-                } icon: {
+                HStack(spacing: CYDS.Space.x1) {
                     Image(systemName: "mappin")
+                        .cyText(.caption)
+                        .accessibilityHidden(true)
+                    Text(verbatim: place)
+                        .cyText(.caption, weight: .medium)
+                        .lineLimit(1)
                 }
-                .cyText(.caption)
                 .foregroundStyle(Color.white)
-                .padding(.horizontal, CYDS.Space.x2)
-                .padding(.vertical, CYDS.Space.x1)
+                .padding(.horizontal, CYDS.Space.x2 + 2)
+                .padding(.vertical, CYDS.Space.x1 + 1)
+                .background(Capsule().fill(Color.black.opacity(0.45)))
                 .cyGlass(in: Capsule())
+                .overlay {
+                    Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: CYDS.Size.hairline)
+                }
             }
         }
         .padding(CYDS.Space.x3)

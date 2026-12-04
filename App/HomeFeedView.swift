@@ -414,7 +414,7 @@ import UIKit
         return ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(alignment: .top, spacing: CYSpacing.md) {
                 ForEach(capped) { item in
-                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                    let cardColumn = VStack(alignment: .leading, spacing: CYSpacing.xs) {
                         row(item, section: section.rawValue, style: .shelf)
                         // R7-PC-A1-3: MP index.wxml:107-120 club / Beta / category / status are the card's featured facts
                         // (`HomeFeedFeaturedFacts`); mp-home r3 drops the second caption line that repeated them.
@@ -430,17 +430,25 @@ import UIKit
                             Group {
                                 if let countdown = upcomingCountdown(item) { Text(verbatim: countdown) } else { Text("homeFeed.startingSoon") }
                             }
-                                .font(.footnote)
+                                .cyText(.meta)
                                 .foregroundStyle(.secondary)
                                 .accessibilityIdentifier("homeFeed.upcoming.countdown.\(item.accessibilityKey)")
                         }
                     }
-                    .containerRelativeFrame(.horizontal) { width, _ in
-                        let fullContentWidth = max(280, width - CYDS.Space.pageX * 2)
-                        return usesFullWidth ? fullContentWidth : min(fullContentWidth, floor(width * 0.86))
+                    if section == .recommended {
+                        // MP 推荐主题 / 编辑精选: 4:5 editorial portrait card (288×360) so the next card peeks on the trailing edge.
+                        cardColumn
+                            .frame(width: 288)
+                            .cyScrollReveal()
+                    } else {
+                        cardColumn
+                            .containerRelativeFrame(.horizontal) { width, _ in
+                                let fullContentWidth = max(280, width - CYDS.Space.pageX * 2)
+                                return usesFullWidth ? fullContentWidth : min(fullContentWidth, floor(width * 0.86))
+                            }
+                            // OWNER RULE 3 level B quiet motion: cards ease in from 0.96 / 0.6 at the rail edges; static under Reduce Motion.
+                            .cyScrollReveal()
                     }
-                    // OWNER RULE 3 level B quiet motion: cards ease in from 0.96 / 0.6 at the rail edges; static under Reduce Motion.
-                    .cyScrollReveal()
                 }
             }
             .scrollTargetLayout()
@@ -1008,12 +1016,210 @@ struct HomeFeedShelfCard: View {
         let price: String? = HomeFeedMoney.display(item.amount, currencyCode: item.currencyCode, locale: locale)
             .map { appLocalized("activity.pinned.price \($0)", locale: locale) }
         let line = railMeta ?? [QuestifyCardText.metaLine(date: date, place: item.place), price].compactMap { $0 }.joined(separator: " · ")
-        // G11 §3.3: photo fills the card with progressive blur on the bottom 45%; facts + title + meta sit over it.
-        let facts: AnyView? = showsFeaturedFacts && HomeFeedFeaturedFacts.hasAny(item)
-            ? AnyView(HomeFeedFeaturedFacts(item: item, onArtwork: !dynamicTypeSize.isAccessibilitySize)) : nil
-        let aspectRatio: CGFloat = showsFeaturedFacts ? 1.2 : 16.0 / 10.0
-        HomeFeedShelfLockup(title: item.name, meta: line, imageURL: QuestifyCardArtwork.safeURL(item.imageURL),
-                            fallback: fallback.image, style: style, aspectRatio: aspectRatio, facts: facts)
+        if showsFeaturedFacts, !dynamicTypeSize.isAccessibilitySize {
+            HomeFeedEditorialPortraitCard(
+                item: item,
+                meta: line,
+                imageURL: QuestifyCardArtwork.safeURL(item.imageURL),
+                fallback: fallback.image,
+                style: style
+            )
+        } else {
+            let facts: AnyView? = showsFeaturedFacts && HomeFeedFeaturedFacts.hasAny(item)
+                ? AnyView(HomeFeedFeaturedFacts(item: item, onArtwork: !dynamicTypeSize.isAccessibilitySize)) : nil
+            let aspectRatio: CGFloat = showsFeaturedFacts ? 0.8 : 16.0 / 10.0
+            HomeFeedShelfLockup(title: item.name, meta: line, imageURL: QuestifyCardArtwork.safeURL(item.imageURL),
+                                fallback: fallback.image, style: style, aspectRatio: aspectRatio, facts: facts)
+        }
+    }
+}
+
+/// MP `mp-01-home` 1:1 4:5 editorial portrait card (`288×360`) for 编辑精选:
+/// `CYDS.Radius.sheet` corners, `0.5pt` white specular hairline rim, `CYProgressiveCardBlur` bottom scrim,
+/// top-left dark glass host/club pill, and bottom-left stacked category + live status pills above bold title & meta.
+private struct HomeFeedEditorialPortraitCard: View {
+    let item: HomeFeedItem
+    let meta: String
+    let imageURL: URL?
+    let fallback: Image
+    let style: CYImageCard.Style
+    @Environment(\.locale) private var locale
+
+    private var clubLabel: String {
+        item.featuredClubText ?? "城瘾编辑部"
+    }
+
+    private var categoryPills: [String] {
+        if !item.featuredCategoryTags.isEmpty { return item.featuredCategoryTags }
+        switch item.productType {
+        case 1: return [appLocalized("homeFeed.type.orienteering", locale: locale)]
+        case 2: return [appLocalized("homeFeed.type.freeExplore", locale: locale)]
+        default: return []
+        }
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous)
+        ZStack {
+            coverArtwork
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+            CYProgressiveCardBlur(start: 0.42) {
+                coverArtwork
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 360)
+        .overlay(alignment: .topLeading) {
+            hostClubPill
+                .padding(CYDS.Space.x4)
+        }
+        .overlay(alignment: .bottomLeading) {
+            bottomOverlay
+                .padding(CYDS.Space.x4)
+        }
+        .clipShape(shape)
+        .overlay {
+            shape.strokeBorder(Color.white.opacity(0.10), lineWidth: CYDS.Size.hairline)
+        }
+        .contentShape(shape)
+        .accessibilityElement(children: .combine)
+        .cyPressTracking()
+    }
+
+    private var hostClubPill: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            Group {
+                if item.featuredClubText != nil {
+                    MPAsset.AvatarDefault.dProfile
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    MPAsset.BrandLogo.dLogo
+                        .resizable()
+                        .scaledToFit()
+                        .padding(3)
+                        .background(CYDS.Tone.card)
+                }
+            }
+            .frame(width: 22, height: 22)
+            .clipShape(Circle())
+            .overlay {
+                Circle().strokeBorder(Color.white.opacity(0.24), lineWidth: CYDS.Size.hairline)
+            }
+            .accessibilityHidden(true)
+
+            Text(verbatim: clubLabel)
+                .cyText(.caption, weight: .semibold)
+                .foregroundStyle(Color.white)
+                .lineLimit(1)
+        }
+        .padding(.leading, CYDS.Space.x1)
+        .padding(.trailing, CYDS.Space.x3)
+        .padding(.vertical, CYDS.Space.x1)
+        .background(Capsule().fill(Color.black.opacity(0.55)))
+        .cyGlass(in: Capsule())
+        .overlay {
+            Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: CYDS.Size.hairline)
+        }
+        .accessibilityIdentifier("homeFeed.featured.club")
+    }
+
+    private var bottomOverlay: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            if item.isBeta || !categoryPills.isEmpty || item.featuredStatusText != nil {
+                badgeRow
+            }
+            Text(verbatim: item.name)
+                .cyText(.pageTitle)
+                .foregroundStyle(Color.white)
+                .lineLimit(style == .shelf ? 2 : nil)
+                .fixedSize(horizontal: false, vertical: true)
+            if !meta.isEmpty {
+                Text(verbatim: meta)
+                    .cyText(.meta)
+                    .monospacedDigit()
+                    .foregroundStyle(Color.white.opacity(0.85))
+                    .lineLimit(style == .shelf ? 1 : nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(PageTemplateVoiceOver.spoken(meta, locale: locale))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityIdentifier("homeFeed.featured.facts")
+    }
+
+    private var badgeRow: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            if item.isBeta {
+                Text("topic.source.betaBadge")
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(Color.white)
+                    .lineLimit(1)
+                    .padding(.horizontal, CYDS.Space.x2 + 2)
+                    .padding(.vertical, CYDS.Space.x1)
+                    .background(Capsule().fill(Color.black.opacity(0.45)))
+                    .overlay {
+                        Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75)
+                    }
+            }
+            ForEach(categoryPills, id: \.self) { category in
+                Text(verbatim: category)
+                    .cyText(.caption, weight: .medium)
+                    .foregroundStyle(Color.white)
+                    .lineLimit(1)
+                    .padding(.horizontal, CYDS.Space.x2 + 2)
+                    .padding(.vertical, CYDS.Space.x1)
+                    .background(Capsule().fill(Color.black.opacity(0.45)))
+                    .overlay {
+                        Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75)
+                    }
+            }
+            if let status = item.featuredStatusText {
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(statusDotColor(for: status))
+                        .frame(width: 6, height: 6)
+                        .accessibilityHidden(true)
+                    Text(verbatim: status)
+                        .cyText(.caption, weight: .semibold)
+                        .foregroundStyle(Color.white)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, CYDS.Space.x2 + 2)
+                .padding(.vertical, CYDS.Space.x1)
+                .background(Capsule().fill(Color.black.opacity(0.55)))
+                .overlay {
+                    Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: CYDS.Size.hairline)
+                }
+            }
+        }
+        .accessibilityIdentifier("homeFeed.featured.tags")
+    }
+
+    private func statusDotColor(for status: String) -> Color {
+        if status.contains("进行") || status.contains("报名") || status.contains("开放")
+            || status.localizedCaseInsensitiveContains("live") || status.localizedCaseInsensitiveContains("open") {
+            return CYDS.Tone.success
+        }
+        return CYDS.Tone.warning
+    }
+
+    @ViewBuilder private var coverArtwork: some View {
+        if let imageURL {
+            PlayerFeedRemoteImage(url: imageURL, maxPixel: style == .shelf ? 960 : 1200,
+                                  placeholder: { placeholder }, failure: { placeholder })
+        } else {
+            placeholder
+        }
+    }
+
+    private var placeholder: some View {
+        Rectangle().fill(.fill.tertiary)
+            .overlay { fallback.resizable().scaledToFill() }
+            .clipped()
     }
 }
 
@@ -1025,7 +1231,7 @@ struct HomeFeedShelfLockup: View {
     let imageURL: URL?
     let fallback: Image
     let style: CYImageCard.Style
-    /// Width / height ratio: 编辑精选 uses bold 1.2 (~288–308 pt tall), 附近活动 / 即将上线 use 16:10 (~220–231 pt tall).
+    /// Width / height ratio: 附近活动 / 即将上线 use 16:10 (~220–231 pt tall).
     var aspectRatio: CGFloat = 16.0 / 10.0
     /// MP 编辑精选 club + tag row, drawn above the title (nil on the other rails).
     var facts: AnyView? = nil
@@ -1046,7 +1252,8 @@ struct HomeFeedShelfLockup: View {
     }
 
     private var progressiveBlurCard: some View {
-        CYPhotoCard(aspectRatio: aspectRatio) {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        return CYPhotoCard(aspectRatio: aspectRatio) {
             cover
         } caption: {
             if let facts { facts }
@@ -1065,6 +1272,9 @@ struct HomeFeedShelfLockup: View {
                     .accessibilityLabel(PageTemplateVoiceOver.spoken(meta, locale: locale))
             }
         }
+        .overlay {
+            shape.strokeBorder(Color.white.opacity(0.10), lineWidth: CYDS.Size.hairline)
+        }
     }
 
     private var stackedCard: some View {
@@ -1073,6 +1283,10 @@ struct HomeFeedShelfLockup: View {
                 .aspectRatio(aspectRatio, contentMode: .fit)
                 .overlay { cover }
                 .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.10), lineWidth: CYDS.Size.hairline)
+                }
                 .accessibilityHidden(true)
             if let facts { facts }
             Text(verbatim: title)
@@ -1175,31 +1389,19 @@ struct HomeFeedCard: View {
         default: return nil
         }
     }
-    /// Mini-program `v2-fcard` + `v2-status`: cover and title, then 价格 / 时间 / 地点.
+    /// Mini-program `v2-fcard` + `v2-status`: progressive-blur photo cover and title, then 价格 / 时间 / 地点.
     /// A missing price or place is an em dash. A missing time is the source fallback 长期开放.
     var body: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            // mp-home r3 (continue 53): MP `v2-fcard-l` (index.wxml:216-223) draws eyebrow → title → ≤2 category
-            // chips together on the cover's bottom gradient (owner 10-28 "名字一行压在底部渐变上"), then `v2-status`.
-            QuestifyImageEntityCard(imageSource: safeImageSource, title: item.name, fallbackSymbol: typeSymbol,
-                                    minimumHeight: dynamicTypeSize.isAccessibilitySize ? 300 : 260) {
-                if !item.feedTags.isEmpty {
-                    Text(verbatim: item.feedTags.joined(separator: " · "))
-                        .font(.footnote)
-                        .foregroundStyle(.white.opacity(0.85))
-                        .accessibilityIdentifier("homeFeed.stream.tags")
-                }
-            }
-            .eyebrow(eyebrow)
-            // Round 4 image parity: MP stream card default (index.wxml:216/253).
-            .fallbackArtwork(MPAsset.BannerCover.homeRouteCityPlaceholder)
-            .cachingFeedImage()
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            // Unified Home card treatment: CYDS.Radius.card, CYDS.Space.x4 internal padding,
+            // CYProgressiveCardBlur bottom scrim, and 0.5pt specular hairline rim.
+            streamCoverCard
             // MP wave2 stats line under the title: {time} · {km} · {tier} · ★{rating}.
             if case .topic(let topic) = item, let stats = topic.feedFacts.statsLine {
-                Text(verbatim: stats).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                Text(verbatim: stats).cyText(.meta).foregroundStyle(CYDS.Tone.text2).monospacedDigit()
                     .accessibilityIdentifier("homeFeed.stream.stats")
             }
-            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                 priceRow
                 timeRow
                 // MP `v2-status` 地点 is `addressName || address || ''`: no place, no value. Native hides the row then
@@ -1208,6 +1410,96 @@ struct HomeFeedCard: View {
             }
             .accessibilityIdentifier("homeFeed.stream.status")
         }
+    }
+
+    private var streamCoverCard: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        let cardHeight: CGFloat = dynamicTypeSize.isAccessibilitySize ? 300 : 250
+        return ZStack {
+            streamCoverArtwork
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+            CYProgressiveCardBlur(start: 0.44) {
+                streamCoverArtwork
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: cardHeight)
+        .overlay(alignment: .topLeading) {
+            if let eyebrow {
+                Text(eyebrow)
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(Color.white)
+                    .lineLimit(1)
+                    .padding(.horizontal, CYDS.Space.x3)
+                    .padding(.vertical, CYDS.Space.x1)
+                    .background(Capsule().fill(Color.black.opacity(0.50)))
+                    .cyGlass(in: Capsule())
+                    .overlay {
+                        Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: CYDS.Size.hairline)
+                    }
+                    .padding(CYDS.Space.x4)
+            }
+        }
+        .overlay(alignment: .bottomLeading) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                if !item.feedTags.isEmpty {
+                    HStack(spacing: CYDS.Space.x2) {
+                        ForEach(item.feedTags, id: \.self) { tag in
+                            Text(verbatim: tag)
+                                .cyText(.caption, weight: .medium)
+                                .foregroundStyle(Color.white.opacity(0.92))
+                                .lineLimit(1)
+                                .padding(.horizontal, CYDS.Space.x2 + 2)
+                                .padding(.vertical, CYDS.Space.x1)
+                                .background(Capsule().fill(Color.black.opacity(0.48)))
+                                .overlay {
+                                    Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: CYDS.Size.hairline)
+                                }
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("homeFeed.stream.tags")
+                }
+                if item.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text("homeFeed.untitled")
+                        .cyText(.pageTitle)
+                        .foregroundStyle(Color.white)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text(verbatim: item.name)
+                        .cyText(.pageTitle)
+                        .foregroundStyle(Color.white)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(CYDS.Space.x4)
+        }
+        .clipShape(shape)
+        .overlay {
+            shape.strokeBorder(Color.white.opacity(0.10), lineWidth: CYDS.Size.hairline)
+        }
+        .contentShape(shape)
+    }
+
+    @ViewBuilder private var streamCoverArtwork: some View {
+        if let url = QuestifyCardArtwork.safeURL(safeImageSource) {
+            PlayerFeedRemoteImage(url: url, maxPixel: 1200,
+                                  placeholder: { streamCoverPlaceholder },
+                                  failure: { streamCoverPlaceholder })
+        } else {
+            streamCoverPlaceholder
+        }
+    }
+
+    private var streamCoverPlaceholder: some View {
+        MPAsset.BannerCover.homeRouteCityPlaceholder
+            .resizable()
+            .scaledToFill()
     }
     private var priceRow: some View {
         statusRow("homeFeed.status.price", tabular: true) {
@@ -1727,9 +2019,12 @@ private struct HomeResumeContinuationBanner: View {
             .foregroundStyle(CYDS.Tone.text)
             .accessibilityHidden(true)
         }
-        .padding(CYDS.Space.x3)
+        .padding(CYDS.Space.x4)
         .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
         .cyGlass(in: cardShape)
+        .overlay {
+            cardShape.strokeBorder(Color.white.opacity(0.10), lineWidth: CYDS.Size.hairline)
+        }
         .contentShape(cardShape)
     }
 
