@@ -271,7 +271,7 @@ final class Cur2Transport: HTTPTransport, @unchecked Sendable {
 @MainActor private struct Cur2EditorHost: View {
     @StateObject private var model: Cur2EditorModel
     init(full: Bool) { _model = StateObject(wrappedValue: Cur2EditorModel(full: full)) }
-    var body: some View { ProjectEditView(coordinator: model.coordinator, sessionRevision: 1) }
+    var body: some View { NavigationStack { ProjectEditView(coordinator: model.coordinator, sessionRevision: 1) } }
 }
 
 @MainActor private final class Cur2EditorModel: ObservableObject {

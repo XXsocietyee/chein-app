@@ -79,7 +79,7 @@ enum PublishDesignFixtures {
                 .compactMap { try? ActivityTemplateChoice(JSONDecoder().decode(ProjectEditJSON.self, from: Data(#"{"id":\#($0.0),"title":"\#($0.1)"\#($0.2)}"#.utf8))) }
             owner.designPreviewRows(rows, selected: 1)
             return wrap(NavigationStack { Form { ActivityTemplateSelectionSection(owner: owner, apply: { _ in true }, createAvailable: true) }
-                .navigationTitle(Text(verbatim: "模板选择（设计预览）")).navigationBarTitleDisplayMode(.inline) })
+                .navigationTitle(Text("title", tableName: "ActivityTemplateSelection")).navigationBarTitleDisplayMode(.inline) })
         // fix/r3-account-publish-b: the pass reveal with the MP key frame sheets (paid plays the full intro every time).
         case "fr3-pass-reveal-paid":
             return wrap(NavigationStack { PassRevealView(paid: PassRevealPaidFacts(count: 12, untilText: "2027-11-24"), accountKey: "fixture") })

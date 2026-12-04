@@ -17,6 +17,7 @@ struct TemplateAuthoringCoverHeader: View {
     var onTapCover: (() -> Void)? = nil
     var onClearCover: (() -> Void)? = nil
     @FocusState private var editingTitle: Bool
+    @Environment(\.locale) private var locale
     /// MP `cg-title-input` `maxlength="20"`.
     static let titleLimit = 20
 
@@ -117,7 +118,7 @@ struct TemplateAuthoringCoverHeader: View {
                     .frame(width: 52, height: 52)
                     .background(CYDS.Tone.raised, in: Circle())
                     .accessibilityHidden(true)
-                Text(verbatim: "上传玩法封面")
+                Text(verbatim: locale.pick("上传玩法封面", "Upload cover"))
                     .cyText(.bodyMedium, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text)
             }

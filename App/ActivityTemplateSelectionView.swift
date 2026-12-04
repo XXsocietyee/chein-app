@@ -111,9 +111,6 @@ import UIKit
             // A search field inside a Form section (`.searchable` belongs to a whole navigation page, not one section).
             CYFormSearchRow(prompt: Text("search", tableName: "ActivityTemplateSelection"), text: owner.keywordBinding(),
                             identifier: "activityTemplate.search", onSubmit: { owner.requestRead(expected: stamp) })
-            Button { owner.requestRead(expected: stamp) } label: {
-                Label { Text("search", tableName: "ActivityTemplateSelection") } icon: { Image(systemName: "magnifyingglass") }
-            }
             // mp-states r3 (MP publish/activity wxml:237-238): loading in words, 模板加载失败 · reason · 重试, and
             // 还没有可用模板 as the one state pattern (ContentUnavailableView); other phases keep the status line.
             switch owner.status {

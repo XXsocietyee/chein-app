@@ -30,8 +30,8 @@ import UIKit
                 }
             }
             .frame(maxWidth: .infinity)
-            // Dynamic Island iPhones: the hardware island's top edge (11 pt); others: just under the status bar.
-            .padding(.top, hasIsland ? 11 : max(proxy.safeAreaInsets.top, 20) + 4)
+            // Always clear the status bar / Dynamic Island safe area so the capsule never collides with 9:41 or battery.
+            .padding(.top, max(proxy.safeAreaInsets.top, 20) + 4)
             .ignoresSafeArea(edges: .top)
         }
         .animation(CYMotion.token(.morph, reduceMotion: reduceMotion), value: center.current?.id)

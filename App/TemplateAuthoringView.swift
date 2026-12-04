@@ -466,7 +466,7 @@ extension EnvironmentValues {
                     case .edit: editor(proxy)
                     }
                 }
-                if let key = model.coordinator.messageKey {
+                if let key = model.coordinator.messageKey, !(model.coordinator.session == nil && key == "templateAuthor.signIn") {
                     TemplateGlassModuleCard {
                         VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                             Text(LocalizedStringKey(key))
@@ -593,10 +593,11 @@ extension EnvironmentValues {
                             HStack(spacing: CYDS.Space.x1) {
                                 Image(systemName: "play.circle")
                                     .cyText(.bodyMedium)
-                                Text(verbatim: "查看预览")
+                                Text(verbatim: locale.pick("查看预览", "Preview"))
                                     .cyText(.bodyCompact, weight: .semibold)
                                     .lineLimit(1)
                             }
+                            .fixedSize(horizontal: true, vertical: false)
                             .foregroundStyle(CYDS.Tone.text)
                             .padding(.horizontal, CYDS.Space.x3)
                             .frame(minHeight: CYDS.Size.button)
@@ -849,7 +850,7 @@ extension EnvironmentValues {
     }
 
     private var venueDisplayText: String {
-        guard let raw = model.draft.usageLocation, !raw.isEmpty else { return "请选择" }
+        guard let raw = model.draft.usageLocation, !raw.isEmpty else { return locale.pick("请选择", "Select") }
         if let preset = TemplateVenuePreset(storedValue: raw) {
             return appLocalized(String.LocalizationValue(stringLiteral: preset.labelKey), locale: locale)
         }
@@ -972,13 +973,13 @@ extension EnvironmentValues {
         )
         return TemplateGlassModuleCard {
             VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                TemplateSectionTitle(title: "模板信息")
+                TemplateSectionTitle(title: locale.pick("模板信息", "Template info"))
 
                 // 玩法看点 * + 0/30 counter + light-gray rounded multi-line textarea
                 VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                     HStack(alignment: .firstTextBaseline) {
                         HStack(spacing: CYDS.Space.x1) {
-                            Text(verbatim: "玩法看点")
+                            Text(verbatim: locale.pick("玩法看点", "Highlights"))
                                 .cyText(.bodyMedium, weight: .semibold)
                                 .foregroundStyle(CYDS.Tone.text)
                             Text(verbatim: "*")
@@ -1021,7 +1022,7 @@ extension EnvironmentValues {
                 // 2-column row: 所需材料 + 商铺类型
                 HStack(alignment: .top, spacing: CYDS.Space.x3) {
                     VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                        Text(verbatim: "所需材料")
+                        Text(verbatim: locale.pick("所需材料", "Materials"))
                             .cyText(.bodyMedium, weight: .semibold)
                             .foregroundStyle(CYDS.Tone.text)
                         TextField(
@@ -1040,7 +1041,7 @@ extension EnvironmentValues {
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                     VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                        Text(verbatim: "商铺类型")
+                        Text(verbatim: locale.pick("商铺类型", "Venue type"))
                             .cyText(.bodyMedium, weight: .semibold)
                             .foregroundStyle(CYDS.Tone.text)
                         Button { venueSheet = true } label: {
@@ -1072,7 +1073,7 @@ extension EnvironmentValues {
                 // 玩法类别 * chips + `+ 添加类别`
                 VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                     HStack(spacing: CYDS.Space.x1) {
-                        Text(verbatim: "玩法类别")
+                        Text(verbatim: locale.pick("玩法类别", "Categories"))
                             .cyText(.bodyMedium, weight: .semibold)
                             .foregroundStyle(CYDS.Tone.text)
                         Text(verbatim: "*")
@@ -1085,7 +1086,7 @@ extension EnvironmentValues {
                         HStack(spacing: CYDS.Space.x2) {
                             ForEach(selectedCategoryIDs, id: \.self) { id in
                                 HStack(spacing: CYDS.Space.x1) {
-                                    Text(verbatim: categoryNames[id] ?? "类别 #\(id)")
+                                    Text(verbatim: categoryNames[id] ?? locale.pick("类别 #\(id)", "Category #\(id)"))
                                         .cyText(.caption, weight: .medium)
                                         .foregroundStyle(CYDS.Tone.text)
                                     Button { removeCategoryID(id) } label: {
@@ -1094,7 +1095,7 @@ extension EnvironmentValues {
                                             .foregroundStyle(CYDS.Tone.text2)
                                     }
                                     .buttonStyle(.plain)
-                                    .accessibilityLabel(Text(verbatim: "删除类别"))
+                                    .accessibilityLabel(Text(verbatim: locale.pick("删除类别", "Remove category")))
                                 }
                                 .padding(.horizontal, CYDS.Space.x3)
                                 .frame(minHeight: CYDS.Size.chip)
@@ -1105,7 +1106,7 @@ extension EnvironmentValues {
                                 HStack(spacing: CYDS.Space.x1) {
                                     Image(systemName: "plus")
                                         .cyText(.micro, weight: .semibold)
-                                    Text(verbatim: "添加类别")
+                                    Text(verbatim: locale.pick("添加类别", "Add category"))
                                         .cyText(.caption, weight: .semibold)
                                 }
                                 .foregroundStyle(CYDS.Tone.text)
@@ -1130,7 +1131,7 @@ extension EnvironmentValues {
     private var ruleStepsCard: some View {
         TemplateGlassModuleCard {
             VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                TemplateSectionTitle(title: "玩法规则")
+                TemplateSectionTitle(title: locale.pick("玩法规则", "Game rules"))
 
                 if !model.ruleSteps.isEditable {
                     VStack(alignment: .leading, spacing: CYDS.Space.x2) {
@@ -1234,7 +1235,7 @@ extension EnvironmentValues {
     @ViewBuilder
     private func gameplayModulesSection(activeCatalog: TemplateGameplayPickerSheet.CatalogItem) -> some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            Text(verbatim: "玩法模块")
+            Text(verbatim: locale.pick("玩法模块", "Gameplay modules"))
                 .cyText(.cardTitle, weight: .bold)
                 .foregroundStyle(CYDS.Tone.text)
                 .padding(.top, CYDS.Space.x1)
@@ -1253,7 +1254,7 @@ extension EnvironmentValues {
                                 .accessibilityHidden(true)
 
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: "玩家怎么参与")
+                                Text(verbatim: locale.pick("玩家怎么参与", "How players join"))
                                     .cyText(.bodyMedium, weight: .semibold)
                                     .foregroundStyle(CYDS.Tone.text)
                                 Text(verbatim: activeParticipationMode.rawValue)
@@ -1264,7 +1265,7 @@ extension EnvironmentValues {
                             Spacer(minLength: CYDS.Space.x2)
 
                             HStack(spacing: CYDS.Space.x1) {
-                                Text(verbatim: "选择")
+                                Text(verbatim: locale.pick("选择", "Choose"))
                                     .cyText(.caption, weight: .semibold)
                                 Image(systemName: "chevron.right")
                                     .cyText(.micro, weight: .semibold)
@@ -1298,11 +1299,11 @@ extension EnvironmentValues {
                             .background(CYDS.Tone.accent, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                             .accessibilityHidden(true)
 
-                        Text(verbatim: "玩法")
+                        Text(verbatim: locale.pick("玩法", "Gameplay"))
                             .cyText(.cardTitle, weight: .bold)
                             .foregroundStyle(CYDS.Tone.text)
 
-                        Text(verbatim: "核心")
+                        Text(verbatim: locale.pick("核心", "Core"))
                             .cyText(.micro, weight: .semibold)
                             .foregroundStyle(CYDS.Tone.text2)
                             .padding(.horizontal, CYDS.Space.x2)
@@ -1340,7 +1341,7 @@ extension EnvironmentValues {
                             Spacer(minLength: CYDS.Space.x2)
 
                             Button { gameplayPicker = true } label: {
-                                Text(verbatim: "更换")
+                                Text(verbatim: locale.pick("更换", "Change"))
                                     .cyText(.caption, weight: .semibold)
                                     .foregroundStyle(CYDS.Tone.text)
                                     .padding(.horizontal, CYDS.Space.x3)
@@ -1429,7 +1430,7 @@ extension EnvironmentValues {
 
                 Spacer(minLength: CYDS.Space.x2)
 
-                Text(verbatim: isOn ? "已开启" : "未开启")
+                Text(verbatim: isOn ? locale.pick("已开启", "On") : locale.pick("未开启", "Off"))
                     .cyText(.caption, weight: isOn ? .semibold : .regular)
                     .foregroundStyle(isOn ? CYDS.Tone.success : CYDS.Tone.text2)
 
@@ -1496,7 +1497,7 @@ extension EnvironmentValues {
                 .padding(.bottom, CYDS.Space.x6)
             }
             .background(CYDS.Tone.bg.ignoresSafeArea())
-            .navigationTitle(Text(verbatim: "玩家怎么参与"))
+            .navigationTitle(Text(verbatim: locale.pick("玩家怎么参与", "How players join")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -1632,7 +1633,7 @@ extension EnvironmentValues {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button { activeModuleSheet = nil } label: {
-                        Text(verbatim: "完成")
+                        Text(verbatim: locale.pick("完成", "Done"))
                             .cyText(.bodyMedium, weight: .semibold)
                             .foregroundStyle(CYDS.Tone.link)
                     }

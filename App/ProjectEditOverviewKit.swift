@@ -55,12 +55,13 @@ struct ProjectEditTopicCard: View {
     let missing: Int
     var tint: Color = CYDS.Tone.card
     let action: () -> Void
+    @Environment(\.locale) private var locale
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: CYDS.Space.x3) {
                 VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                    Text(verbatim: "主题详情")
+                    Text(verbatim: locale.pick("主题详情", "Topic details"))
                         .cyText(.cardTitle, weight: .bold)
                         .foregroundStyle(CYDS.Tone.text)
                     if missing > 0 {
