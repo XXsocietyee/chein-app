@@ -352,8 +352,7 @@ struct SquareCloudJoinedActivityList: View {
         .toolbar(.visible, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button(action: onClose) { Image(systemName: "xmark") }
-                    .accessibilityLabel(Text("action.close"))
+                Button("action.close", action: onClose)
                     .accessibilityIdentifier("square.cloud.activity.close")
             }
         }
@@ -456,7 +455,7 @@ struct SquareCloudCompletedActivityPicker: View {
         .toolbar(.visible, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button(action: onClose) { Image(systemName: "xmark") }
+                Button("action.close", action: onClose)
                     .accessibilityLabel(Text("square.cloud.closeActivityPicker"))
                     .accessibilityIdentifier("square.cloud.completed.close")
             }

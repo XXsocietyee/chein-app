@@ -91,7 +91,8 @@ import SwiftUI
             "pages/publish/fabu/index", "pages/publish/topicadd/topicadd", "pages/publish/simple/index",
             "pages/publish/activity/index":
             screenBand1
-        case "pages/publish/template-intro/index", "pages/publish/temp/index", "pages/club/detail/index",
+        case "pages/publish/template-intro/index", "pages/publish/temp/index", "pages/publish/templateadd/templateadd",
+            "pages/club/detail/index", "pages/club/settlement/index",
             "pages/club/workbench/index", "pages/club/apply/index", "pages/club/create/index", "pages/club/edit/index",
             "pages/club/badges/index", "pages/club/customers/index", "pages/club/customer-detail/index",
             "pages/club/checkin-detail/index", "pages/club/enroll/index", "pages/club/event-ops/index",
@@ -108,6 +109,7 @@ import SwiftUI
             screenBand3
         case "pages/merchant/verify-records/index", "pages/merchant/aftercare/index",
             "pages/merchant/aftercare/detail/index", "pages/merchant/reviews/index", "pages/merchant/customer/index",
+            "pages/merchant/customer/detail/index",
             "pages/merchant/crm-campaigns/index", "pages/merchant/marketing/index",
             "pages/merchant/marketing/ai-insight/index", "pages/merchant/predict/index", "pages/merchant/team/index",
             "pages/coop/finance/index", "pages/coop/list/index", "pages/coop/invite-detail/index",
@@ -119,7 +121,8 @@ import SwiftUI
         case "pages/merchant/coop-center/index", "pages/coop/nearby/index", "pages/square/list/index",
             "pages/shezhi/shezhi", "pages/shezhi/marketing/index", "pages/gerenziliao/gerenziliao",
             "pages/mylike/mylike", "pages/addressinfo/addressinfo", "pages/shezhi/about/index", "pages/address/address",
-            "subpackageMember/order/order", "subpackageMember/signup/index", "subpackageMember/signupInfo/signupInfo",
+            "subpackageMember/order/order", "subpackageA/pages/myproject/index", "subpackageMember/mytemplate/mytemplate",
+            "subpackageMember/signup/index", "subpackageMember/signupInfo/signupInfo",
             "subpackageMember/signupInfo2/signupInfo2", "subpackageMember/mycanyuinfo/mycanyuinfo",
             "subpackageMember/character/index", "subpackageMember/mycanyu/mycanyu", "subpackageMember/myinvite/myinvite",
             "subpackageMember/report-mine/index", "subpackageMember/appeal-mine/index", "subpackageMember/invoice/index",
@@ -448,8 +451,8 @@ import SwiftUI
     /// Same pages as the `screenBand2` arm of `screen`. Split so this switch type-checks alone.
     @ViewBuilder private var screenBand2: some View {
         switch page {
-        case "pages/publish/template-intro/index":
-            // C-I1: the intro → name → editor flow the 发布 tab opens.
+        case "pages/publish/template-intro/index", "pages/publish/templateadd/templateadd":
+            // C-I1 / templateadd: the intro → name → editor flow the 发布 tab opens.
             sessionTemplateAuthoringEntry(session, scope: releasedPublishScope(query["scope"]))
         case "pages/publish/temp/index":
             // C-T1: `?id=` opens that template's own editor; the bare path opens the editor, not the intro.
@@ -461,6 +464,18 @@ import SwiftUI
                                      sessionRevision: session.sessionRevision, metadataReader: session,
                                      makeCoverService: { session.makeActivityCoverService() }, coverSession: { session.publishingSession },
                                      startsInEditor: true, from: query["from"])
+            }
+        case "pages/club/settlement/index":
+            if let clubID = clubQueryID(query) {
+                ClubGovernanceReadView(operation: .settlement, scope: .init(clubID: clubID),
+                                       identity: session.clubIdentity, access: session.clubGovernanceAccess,
+                                       coordinator: session.clubGovernanceCoordinator)
+            } else {
+                ClubSingleOwnedEntry(reader: session, single: { clubID in
+                    ClubGovernanceReadView(operation: .settlement, scope: .init(clubID: clubID),
+                                           identity: session.clubIdentity, access: session.clubGovernanceAccess,
+                                           coordinator: session.clubGovernanceCoordinator)
+                }, fallback: { ownedClubs })
             }
         case "pages/club/detail/index":
             // MP detail onLoad: `tab` = manage | overview; `owner` without an id resolves my own club.
@@ -722,7 +737,7 @@ import SwiftUI
         case "pages/merchant/reviews/index":
             MerchantBusinessPage(reader: session.merchantBusinessReader, journal: session.merchantBusinessJournal, query: .reviews(page: 1))
                 .cyPushedChrome(domain: .merchant)
-        case "pages/merchant/customer/index":
+        case "pages/merchant/customer/index", "pages/merchant/customer/detail/index":
             MerchantBusinessPage(reader: session.merchantBusinessReader, journal: session.merchantBusinessJournal,
                                  query: .customers(MerchantCustomerQuery()))
                 .cyPushedChrome(domain: .merchant)
@@ -933,6 +948,8 @@ import SwiftUI
             // A5-02: the link gets the same coordinator as 我的 › 参与人信息, so add / edit / delete stay available.
             ProfileParticipantsView(reader: session.participantReader, coordinator: session.participantCoordinator,
                                     boundPhoneLoader: { await session.participantBoundPhone() })
+        case "subpackageA/pages/myproject/index", "subpackageMember/mytemplate/mytemplate":
+            SubscribeMessageProjectsEntry(session: session, entryScope: releasedPublishScope(query["scope"]))
         case "subpackageMember/order/order":
             // Round 4: MP order.js:20-21 redirects to myproject?scope=MERCHANT.
             if PlayerLaunch.merchantCenterEnabled, session.account?.effectiveRole == "merchant" { SubscribeMessageProjectsEntry(session: session, entryScope: "MERCHANT") }

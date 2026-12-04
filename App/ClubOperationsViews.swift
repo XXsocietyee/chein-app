@@ -345,10 +345,9 @@ struct ClubOperationsWorkspaceView: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 // verify-r1 2.2 (Figma `204:24591`): a round ✕, not a grey 关闭 text pill; the system draws the glass.
-                Button {
+                Button("club.ops.close") {
                     if dirty || state.locksForm { showDiscard = true } else { dismiss() }
-                } label: { Image(systemName: "xmark") }
-                .accessibilityLabel(Text("club.ops.close"))
+                }
                 .accessibilityIdentifier("club.ops.close")
             }
             // CLB-r9-create-03 (MP create wxml:6-8): 「n / 4」 at the bar's trailing end while a wizard step shows.

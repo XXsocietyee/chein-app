@@ -46,7 +46,7 @@ import SwiftUI
         .onDisappear { model.close() }
         .cySheet(isPresented: Binding(get: { model.cardSessionID != nil }, set: { if !$0 { model.closeCard() } })) { Group {
             NavigationStack { cardContent.toolbar { ToolbarItem(placement: .cancellationAction) {
-                Button { model.closeCard() } label: { Image(systemName: "xmark") }
+                Button("action.close") { model.closeCard() }
                     .accessibilityLabel(Text("playx.themeRecords.backToList")).accessibilityIdentifier("playx.themeRecords.closeCard")
             } } }
         }.cySheet(detents: [.large]) }
