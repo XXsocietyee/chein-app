@@ -750,10 +750,12 @@ struct MerchantGameNodeCivilDateField: View {
         let c = model.coordinator
         VStack(spacing: 18) {
             HStack { Spacer(); Button { c.closeCheckin() } label: {
-                    Image(systemName: "xmark").font(.title3)
+                    MerchantGameNodeCopy.text("merchantGameNode.checkin.close")
+                        .cyText(.bodyCompact, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
                 }
-                .accessibilityLabel(MerchantGameNodeCopy.string("merchantGameNode.checkin.close")).accessibilityIdentifier("gameNode.checkin.close") }
+                .accessibilityIdentifier("gameNode.checkin.close") }
             MerchantGameNodeCopy.text("merchantGameNode.checkin.title").cyText(.sheetTitle).accessibilityAddTraits(.isHeader)
             MerchantGameNodeCopy.text("merchantGameNode.checkin.desc").font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
             switch c.checkinState {

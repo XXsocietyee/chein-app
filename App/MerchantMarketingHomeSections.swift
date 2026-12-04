@@ -36,6 +36,7 @@ extension EnvironmentValues {
 /// no funnel percentage is shown; the only ratio is the same-batch "verified after receiving" coupon rate.
 @MainActor struct MerchantMarketingHomeSections: View {
     let home: MerchantMarketingHome
+    @Environment(\.locale) private var locale
     let access: MerchantMarketingAccess
     var onRetry: () -> Void = {}
     var onInsight: () -> Void = {}
@@ -183,7 +184,13 @@ extension EnvironmentValues {
     /// Hero number. MP marketing/index.js:54,556 (2026-09-19 owner ruling): number slots on this page never show a dash —
     /// an unread value is 0; the analytics-unavailable sub line still says the data did not load.
     private var heroDisplay: String {
-        home.analytics?.stage("SIGNUP") == nil ? "0" : home.heroValue
+        guard let count = home.analytics?.stage("SIGNUP")?.currentCount else { return "0" }
+        if locale.language.languageCode?.identifier == "zh" {
+            return home.heroValue
+        }
+        return count >= 10_000
+            ? count.formatted(.number.notation(.compactName).locale(locale))
+            : String(count)
     }
     /// Source `.hero`: left-aligned label, one large tabular number, quiet sub line.
     @ViewBuilder private var hero: some View {

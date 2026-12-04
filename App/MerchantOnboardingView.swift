@@ -780,8 +780,7 @@ struct MerchantOnboardingIdentitySection: View {
                                                 RegionalLaunchConfiguration.composition.reviewed?.legalCatalogApproved == true))
                         .toolbar {
                             ToolbarItem(placement: .topBarTrailing) {
-                                Button { showsRule = false } label: { Image(systemName: "xmark") }
-                                    .accessibilityLabel(Text("action.close"))
+                                Button("action.close") { showsRule = false }
                             }
                         }
                 }

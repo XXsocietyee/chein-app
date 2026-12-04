@@ -196,8 +196,6 @@ struct MerchantCRMFilterFields: View {
             Text("merchant.business.segment.all").tag(0); Text("merchant.business.state.TOPIC").tag(1); Text("merchant.business.state.ACTIVITY").tag(2)
         }
         TextField("merchant.engagement.tagID", text: Binding(get: { filter.tagID.map(String.init) ?? "" }, set: { filter.tagID = Int($0) })).keyboardType(.numberPad)
-        TextField("merchant.business.sourceStart", text: Binding(get: { filter.sourceStart ?? "" }, set: { filter.sourceStart = $0.isEmpty ? nil : $0 }))
-        TextField("merchant.business.sourceEnd", text: Binding(get: { filter.sourceEnd ?? "" }, set: { filter.sourceEnd = $0.isEmpty ? nil : $0 }))
         MerchantCRMDateRangePicker(context: dateContext, start: filter.sourceStart ?? "", end: filter.sourceEnd ?? "") { value in
             if value.start != (filter.sourceStart ?? "") { filter.sourceStart = value.start.isEmpty ? nil : value.start }
             if value.end != (filter.sourceEnd ?? "") { filter.sourceEnd = value.end.isEmpty ? nil : value.end }

@@ -23,8 +23,7 @@ struct MerchantGamePlayerView: View {
         .navigationTitle(copy("Store content and original reply", "店内内容与原回复"))
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button(role: .cancel) { dismiss() } label: { Image(systemName: "xmark") }
-                    .accessibilityLabel(copy("Close", "关闭"))
+                Button(role: .cancel) { dismiss() } label: { copy("Close", "关闭") }
                     .accessibilityIdentifier("merchant.game.player.close")
             }
         }

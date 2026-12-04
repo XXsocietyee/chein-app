@@ -11,6 +11,7 @@ struct CYLiveCounter: View {
     private let tint: Color
     private let labelKey: LocalizedStringKey?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
 
     init(
         _ value: Int,
@@ -58,7 +59,9 @@ struct CYLiveCounter: View {
     }
 
     private var formatted: String {
-        compact ? value.formatted(.number.notation(.compactName)) : value.formatted(.number)
+        compact
+            ? value.formatted(.number.notation(.compactName).locale(locale))
+            : value.formatted(.number.locale(locale))
     }
 }
 

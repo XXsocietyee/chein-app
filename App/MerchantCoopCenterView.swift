@@ -410,9 +410,9 @@ struct MerchantCoopCenterRouteCard: View {
                 if route.topicID != nil {
                     Text(mcc("merchantCoopCenter.detail", locale))
                         .cyText(.label, weight: .semibold)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(CYDS.Tone.onAccent)
                         .padding(.horizontal, CYSpacing.md).padding(.vertical, CYSpacing.xs)
-                        .background(Color.accentColor, in: Capsule())
+                        .background(CYDS.Tone.accent, in: Capsule())
                         .accessibilityHidden(true)
                         .accessibilityIdentifier("merchantCoopCenter.route.detail." + route.id)
                 }

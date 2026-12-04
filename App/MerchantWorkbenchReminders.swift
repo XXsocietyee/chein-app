@@ -10,6 +10,14 @@ import SwiftUI
     let aftercareRoute: MerchantWorkbenchBusinessRoute?
     let predictionReader: MerchantPredictionReader?
     var settlement: MerchantMarketingService? = nil
+    @Environment(\.locale) private var locale
+
+    private func aftercareReminderText(_ count: Int) -> Text {
+        if count == 1, locale.language.languageCode?.identifier != "zh" {
+            return Text(verbatim: "1 after-sales request awaits your response")
+        }
+        return Text("merchant.workbench.aftercareReminder \(count)")
+    }
 
     static func aftercareCount(_ todo: MerchantTodo?, access: MerchantAccess, isLoading: Bool, errorKey: String? = nil) -> Int? {
         guard !isLoading, errorKey == nil, let todo, access.canReadAftercare, todo.refundCount > 0 else { return nil }
@@ -27,10 +35,10 @@ import SwiftUI
             Section {
                 if let aftercare {
                     if let aftercareRoute {
-                        NavigationLink(value: aftercareRoute) { reminder(Text("merchant.workbench.aftercareReminder \(aftercare)")) }
+                        NavigationLink(value: aftercareRoute) { reminder(aftercareReminderText(aftercare)) }
                             .accessibilityIdentifier("merchant.workbench.reminder.aftercare")
                     } else {
-                        unavailable(Text("merchant.workbench.aftercareReminder \(aftercare)"), id: "aftercare")
+                        unavailable(aftercareReminderText(aftercare), id: "aftercare")
                     }
                 }
                 if let predict {

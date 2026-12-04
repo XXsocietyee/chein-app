@@ -53,11 +53,14 @@ import UIKit
             .accessibilityIdentifier("cooperation.detail.contactNote")
     }
     private func partnerLine(_ row: CooperationInvite) -> some View {
-        HStack(spacing: CYSpacing.xs) {
-            Text(LocalizedStringKey(key.direction == .received ? "cooperation.detail.from" : "cooperation.detail.to"))
-            if let name = row.partner?.name, !name.isEmpty { Text(verbatim: name) } else { Text("cooperation.detail.counterparty") }
-            // MP invite-detail wxml:52: 来自 X · {timeText}; the creation time lives on this line, not in a field.
-            if let time = partnerTime(row.createTime) { Text(verbatim: "· " + time) }
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: CYSpacing.xs) {
+                Text(LocalizedStringKey(key.direction == .received ? "cooperation.detail.from" : "cooperation.detail.to"))
+                if let name = row.partner?.name, !name.isEmpty { Text(verbatim: name) } else { Text("cooperation.detail.counterparty") }
+            }
+            if let time = partnerTime(row.createTime) {
+                Text(verbatim: time).monospacedDigit()
+            }
         }.font(.subheadline).foregroundStyle(.secondary).accessibilityElement(children: .combine)
             .accessibilityIdentifier("cooperation.detail.partner")
     }

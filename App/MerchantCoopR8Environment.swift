@@ -83,9 +83,9 @@ struct MerchantInsightPoolCardsSection: View {
                         if case .success(let image) = phase { image.resizable().scaledToFill() } else { Color.clear }
                     }
                 }
-                Text("merchantInsight.pool.open").cyText(.caption).foregroundStyle(.white)
+                Text("merchantInsight.pool.open").cyText(.caption).foregroundStyle(CYDS.Tone.onAccent)
                     .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(Capsule().fill(CYColor.brand))
+                    .background(Capsule().fill(CYDS.Tone.accent))
                     .padding(4)
             }
             .frame(width: 72, height: 72).clipShape(RoundedRectangle(cornerRadius: 10))

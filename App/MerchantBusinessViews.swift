@@ -994,10 +994,30 @@ import SwiftUI
         }
         if case .aftercare(let bucket, _) = query {
             Section {
-                Picker("merchant.business.bucket", selection: Binding(get: { bucket }, set: { query = .aftercare($0, page: 1); Task { await reload() } })) {
-                    ForEach(MerchantAftercareBucket.allCases, id: \.self) { Text(LocalizedStringKey("merchant.business.bucket." + String($0.rawValue))).tag($0) }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: CYDS.Space.x2) {
+                        ForEach(MerchantAftercareBucket.allCases, id: \.self) { option in
+                            let selected = bucket == option
+                            Button {
+                                guard bucket != option else { return }
+                                query = .aftercare(option, page: 1); Task { await reload() }
+                            } label: {
+                                Text(LocalizedStringKey("merchant.business.bucket." + String(option.rawValue)))
+                                    .cyText(.meta, weight: selected ? .semibold : .regular)
+                                    .foregroundStyle(selected ? CYDS.Tone.onAccent : CYDS.Tone.text)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .padding(.horizontal, CYDS.Space.x3)
+                                    .padding(.vertical, CYDS.Space.x2)
+                                    .background(selected ? CYDS.Tone.accent : CYDS.Tone.card, in: Capsule())
+                                    .overlay(Capsule().strokeBorder(selected ? Color.clear : CYDS.Tone.hairline, lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                        }
+                    }
+                    .padding(.vertical, 2)
                 }
-                .pickerStyle(.segmented)
                 .accessibilityIdentifier("merchant.business.bucket")
                 TextField("merchant.business.aftercare.search", text: $model.listFilters.aftercareKeyword)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
@@ -1021,13 +1041,30 @@ import SwiftUI
         }
         if reviewSource == nil, case .reviews = query {
             Section {
-                Picker("merchant.business.reviews.filter", selection: $model.listFilters.review) {
-                    ForEach(MerchantReviewFilter.allCases, id: \.self) { filter in
-                        // MC7-13-3 (reviews/index.wxml:84-98): the tab label carries the server `filterCounts` value when the
-                        // manage read sent a complete tab object; unknown counts keep the bare label (never a local count).
-                        Text(verbatim: reviewFilterLabel(filter)).tag(filter)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: CYDS.Space.x2) {
+                        ForEach(MerchantReviewFilter.allCases, id: \.self) { filter in
+                            let selected = model.listFilters.review == filter
+                            Button {
+                                model.listFilters.review = filter
+                            } label: {
+                                Text(verbatim: reviewFilterLabel(filter))
+                                    .cyText(.meta, weight: selected ? .semibold : .regular)
+                                    .foregroundStyle(selected ? CYDS.Tone.onAccent : CYDS.Tone.text)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .padding(.horizontal, CYDS.Space.x3)
+                                    .padding(.vertical, CYDS.Space.x2)
+                                    .background(selected ? CYDS.Tone.accent : CYDS.Tone.card, in: Capsule())
+                                    .overlay(Capsule().strokeBorder(selected ? Color.clear : CYDS.Tone.hairline, lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                        }
                     }
-                }.pickerStyle(.segmented).accessibilityIdentifier("merchant.business.reviews.filter")
+                    .padding(.vertical, 2)
+                }
+                .accessibilityIdentifier("merchant.business.reviews.filter")
                     .onChange(of: model.listFilters.review) { _, selected in
                         // 全部 stays the loaded `.reviews` page. Other tabs reload through MerchantReviewManageRead.
                         guard selected != .all, case .reviews(let page) = query else { return }
@@ -1040,18 +1077,30 @@ import SwiftUI
             }
         }
         if case .redemptions(let filter, _) = query {
-            Picker("merchant.business.filter", selection: Binding(get: { filter }, set: { raw in
-                guard let selected = MerchantRedemptionFilter(rawValue: raw), raw != filter else { return }
-                query = .redemptions(filter: selected.rawValue, page: 1); Task { await reload() }
-            })) {
-                ForEach(MerchantRedemptionFilter.allCases, id: \.rawValue) { option in
-                    Text(LocalizedStringKey(option.titleKey)).tag(option.rawValue)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: CYDS.Space.x2) {
+                    ForEach(MerchantRedemptionFilter.allCases, id: \.rawValue) { option in
+                        let selected = filter == option.rawValue
+                        Button {
+                            guard option.rawValue != filter else { return }
+                            query = .redemptions(filter: option.rawValue, page: 1); Task { await reload() }
+                        } label: {
+                            Text(LocalizedStringKey(option.titleKey))
+                                .cyText(.meta, weight: selected ? .semibold : .regular)
+                                .foregroundStyle(selected ? CYDS.Tone.onAccent : CYDS.Tone.text)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .padding(.horizontal, CYDS.Space.x3)
+                                .padding(.vertical, CYDS.Space.x2)
+                                .background(selected ? CYDS.Tone.accent : CYDS.Tone.card, in: Capsule())
+                                .overlay(Capsule().strokeBorder(selected ? Color.clear : CYDS.Tone.hairline, lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
                 }
-                if MerchantRedemptionFilter(rawValue: filter) == nil {
-                    Text("merchant.redemptionFilter.unknown").tag(filter).disabled(true)
-                }
+                .padding(.vertical, 2)
             }
-            .pickerStyle(.segmented)
             .accessibilityIdentifier("merchant.business.redemptions.filter")
         }
     }
