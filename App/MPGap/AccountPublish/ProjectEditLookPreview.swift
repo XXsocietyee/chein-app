@@ -6,27 +6,51 @@ import SwiftUI
 /// `CYThemeLook`, the same tokens the play screens use.
 struct ProjectEditLookPreview: View {
     let look: CYThemeLook
+    @Environment(\.locale) private var locale
+
+    private var isChinese: Bool { locale.identifier.lowercased().hasPrefix("zh") }
+
+    private var sampleCopy: (kick: String, title: String, story: String, option: String) {
+        switch look.style {
+        case .paper:
+            return isChinese
+                ? ("第一章 · 纸本手记", "旧书店的泛黄信封", "推开木门，柜台角落留着一枚火漆印章与半张手绘地图。", "翻开信封背面")
+                : ("Chapter 1 · Paper", "The Bookshop Envelope", "A wax-sealed note and half a hand-drawn map wait on the counter.", "Inspect the seal")
+        case .survival:
+            return isChinese
+                ? ("第一章 · 末世电台", "第 7 号补给站信号", "雾气漫过江岸，对讲机里断续传来下一处避难点的坐标。", "校准电台频率")
+                : ("Chapter 1 · Survival", "Outpost 7 Broadcast", "Fog rolls over the pier as a faint coordinate breaks through static.", "Tune the radio")
+        case .cyber:
+            return isChinese
+                ? ("第一章 · 夜城终端", "霓虹雨夜的加密接入", "街角全息屏闪烁着一串未完成的门禁序列，倒计时正在跳动。", "破解接入节点")
+                : ("Chapter 1 · Cyber", "Neon Terminal Breach", "A corner holo-sign flashes an incomplete access sequence in the rain.", "Decrypt the node")
+        default:
+            return isChinese
+                ? ("第一章 · 星尘微光", "码头灯塔的微光暗号", "夜色降临后，灯塔窗口每隔七秒亮起一次，指向旧船坞深处。", "沿着灯塔线索前行")
+                : ("Chapter 1 · Stardust", "Lantern Signal at the Pier", "After dusk, the lighthouse blinks every seven seconds toward the old dock.", "Follow the lantern clue")
+        }
+    }
 
     var body: some View {
         let colors = look.colors
-        let key = look.style.rawValue.lowercased()
+        let copy = sampleCopy
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            Text(LocalizedStringKey("mpPublish.look.preview.\(key).kick"))
-                .font(.caption)
+            Text(verbatim: copy.kick)
+                .cyText(.caption)
                 .foregroundStyle(colors.a.swiftUIColor)
-            Text(LocalizedStringKey("mpPublish.look.preview.\(key).title"))
-                .font(.title2)
+            Text(verbatim: copy.title)
+                .cyText(.pageTitle)
                 .cyLookTitle()
-            Text(LocalizedStringKey("mpPublish.look.preview.\(key).story"))
-                .font(.body)
+            Text(verbatim: copy.story)
+                .cyText(.body)
                 .foregroundStyle(colors.ink.swiftUIColor)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
                 Text(verbatim: "A")
-                    .font(.headline)
+                    .cyText(.cardTitle)
                     .foregroundStyle(colors.a.swiftUIColor)
-                Text(LocalizedStringKey("mpPublish.look.preview.\(key).option"))
-                    .font(.callout)
+                Text(verbatim: copy.option)
+                    .cyText(.bodyCompact)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .cyLookCard(pop: true, padding: CYSpacing.md)

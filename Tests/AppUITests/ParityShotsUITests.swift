@@ -123,6 +123,17 @@ final class ParityShotsUITests: XCTestCase {
         Shot(id: "roam-history", fixture: "r3-roam-history"),
         Shot(id: "roam-poi", fixture: "r3-roam-poi"),
         Shot(id: "roam-nearby", fixture: "r3-roam-nearby"),
+        // V34: Live opened interactive popups & nested sub-sheets verification.
+        Shot(id: "popup-fabu-mode", fixture: "t11-fabu", tap: ["contextPublish.mode.open"]),
+        Shot(id: "popup-fabu-chapter", fixture: "t11-fabu", tap: ["The first clue"]),
+        Shot(id: "popup-fabu-node", fixture: "t11-fabu", tap: ["Lighthouse"]),
+        Shot(id: "popup-fabu-map-full", fixture: "t11-fabu", tapSequence: ["地图", "projectEdit.map.open"]),
+        Shot(id: "popup-fabu-look", fixture: "t11-fabu", tapSequence: ["projectEdit.topicCard", "画面风格"]),
+        Shot(id: "popup-temp-preview", fixture: "t11-template-author", tap: ["templateAuthor.preview"]),
+        Shot(id: "popup-temp-modules", fixture: "t11-template-author", swipeUp: true),
+        Shot(id: "popup-topic-route", fixture: "e1-topic-detail", tap: ["路线"]),
+        Shot(id: "popup-topic-story", fixture: "e1-topic-detail", tap: ["故事"]),
+        Shot(id: "popup-roam-layers", fixture: "d2-roam", tap: ["roam.mapHome.mapModes"]),
     ]
 
     override func setUpWithError() throws {

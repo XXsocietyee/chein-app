@@ -301,8 +301,8 @@ struct RoamMapHomeDependencies {
             .navigationTitle(Text(isChinese ? "选择地图图层" : "Map Layers"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { showsLayersSheet = false } label: { Label("action.close", systemImage: "xmark") }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(isChinese ? "完成" : "Done") { showsLayersSheet = false }
                 }
             }
         }

@@ -67,7 +67,14 @@ import SwiftUI
         ) ?? CYThemeLook(style: .stardust)
     }
     private var authoringPalette: CYGlassAuthoringPalette {
-        CYGlassAuthoringPalette.forLook(activeThemeLook)
+        CYGlassAuthoringPalette(
+            base: CYDS.Tone.bg,
+            topGlow: CYDS.Tone.bg,
+            bottomGlow: CYDS.Tone.bg,
+            glassTint: CYDS.Tone.card,
+            accent: CYDS.Tone.info,
+            onAccent: CYDS.Tone.onAccent
+        )
     }
     private var isChinese: Bool { storyImageLocale.language.languageCode?.identifier == "zh" }
     private var usesPendingNodeRemoval: Bool {
@@ -87,7 +94,7 @@ import SwiftUI
         ProjectCityStoryNodeRemovalHost(model: model, chapterID: chapterID) { cityRemoval in
         let cityRemovalCapture = handlesCityNodeRemoval ? cityRemoval.capture() : nil
         ZStack {
-            CYGlassAuthoringBackdrop(look: activeThemeLook)
+            CYDS.Tone.bg.ignoresSafeArea()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
                     if exists {
@@ -902,7 +909,14 @@ import SwiftUI
         ) ?? CYThemeLook(style: .stardust)
     }
     private var authoringPalette: CYGlassAuthoringPalette {
-        CYGlassAuthoringPalette.forLook(activeThemeLook)
+        CYGlassAuthoringPalette(
+            base: CYDS.Tone.bg,
+            topGlow: CYDS.Tone.bg,
+            bottomGlow: CYDS.Tone.bg,
+            glassTint: CYDS.Tone.card,
+            accent: CYDS.Tone.info,
+            onAccent: CYDS.Tone.onAccent
+        )
     }
     private var targetChapter: Binding<ProjectEditChapter> { chapterOverride ?? starterLease.map { model.starterChapter($0) } ?? model.chapter(chapterID) }
     private var node: Binding<ProjectEditNode> {
@@ -920,7 +934,7 @@ import SwiftUI
         let currentNode = node.wrappedValue
         let hasCoordinates = !currentNode.longitude.isEmpty && !currentNode.latitude.isEmpty
         ZStack {
-            CYGlassAuthoringBackdrop(look: activeThemeLook)
+            CYDS.Tone.bg.ignoresSafeArea()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: CYDS.Space.x3) {
                     // Centered Trip Way Create Activity header
@@ -965,22 +979,30 @@ import SwiftUI
                     .id("project-issue-anchor-coordinates")
 
                     if allowExtensions {
-                        CYGlassConfigRow(
-                            systemImage: "photo.on.rectangle",
-                            verbatimTitle: isChinese ? "站点封面" : "Stop Cover",
-                            subtitle: currentNode.imgUrl.isEmpty ? nil : (isChinese ? "已设置封面" : "Cover set"),
-                            tint: authoringPalette.glassTint
-                        ) {
-                            HStack(spacing: CYDS.Space.x2) {
+                        CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                                HStack(spacing: CYDS.Space.x2) {
+                                    Image(systemName: "photo.on.rectangle")
+                                        .foregroundStyle(CYDS.Tone.text2)
+                                        .accessibilityHidden(true)
+                                    Text(verbatim: isChinese ? "站点封面" : "Stop Cover")
+                                        .cyText(.bodyMedium)
+                                        .foregroundStyle(CYDS.Tone.text)
+                                    Spacer(minLength: 0)
+                                    if !currentNode.imgUrl.isEmpty {
+                                        Text(verbatim: isChinese ? "已设置封面" : "Cover set")
+                                            .cyText(.caption)
+                                            .foregroundStyle(CYDS.Tone.text2)
+                                    }
+                                }
                                 if chapterOverride == nil && starterLease == nil {
                                     ProjectNodeImageAuthorField(model: model, chapterID: chapterID, nodeID: nodeID)
                                         .id(ProjectNodeImageHostIdentity(owner: ObjectIdentifier(model), chapter: Data(chapterID.utf8), node: Data(nodeID.utf8)))
-                                        .cyText(.caption, weight: .semibold)
-                                        .foregroundStyle(authoringPalette.accent)
+                                        .cyText(.meta)
                                 }
                                 ProjectNodePhotoRemovalField(model: model, chapterID: chapterID, nodeID: nodeID)
                                     .id([Data(chapterID.utf8), Data(nodeID.utf8)])
-                                    .cyText(.caption)
+                                    .cyText(.meta)
                             }
                         }
                     }
@@ -1020,15 +1042,20 @@ import SwiftUI
                     .id("project-issue-anchor-gameplay")
 
                     if allowExtensions {
-                        CYGlassConfigRow(
-                            systemImage: "clock",
-                            verbatimTitle: isChinese ? "营业时间" : "Open Hours",
-                            tint: authoringPalette.glassTint
-                        ) {
-                            ProjectNodeBusinessHoursField(model: model, chapterID: chapterID, nodeID: nodeID)
-                                .id(ProjectNodeBusinessHoursHostIdentity(owner: ObjectIdentifier(model), chapter: Data(chapterID.utf8), node: Data(nodeID.utf8)))
-                                .cyText(.caption, weight: .semibold)
-                                .foregroundStyle(authoringPalette.accent)
+                        CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                                HStack(spacing: CYDS.Space.x2) {
+                                    Image(systemName: "clock")
+                                        .foregroundStyle(CYDS.Tone.text2)
+                                        .accessibilityHidden(true)
+                                    Text(verbatim: isChinese ? "营业时间" : "Open Hours")
+                                        .cyText(.bodyMedium)
+                                        .foregroundStyle(CYDS.Tone.text)
+                                }
+                                ProjectNodeBusinessHoursField(model: model, chapterID: chapterID, nodeID: nodeID)
+                                    .id(ProjectNodeBusinessHoursHostIdentity(owner: ObjectIdentifier(model), chapter: Data(chapterID.utf8), node: Data(nodeID.utf8)))
+                                    .cyText(.meta)
+                            }
                         }
 
                         CYGlassConfigRow(
