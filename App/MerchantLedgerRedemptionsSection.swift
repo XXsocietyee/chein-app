@@ -147,12 +147,32 @@ struct MerchantLedgerRedemptionsSections: View {
         }
         if model.canReadFinance {
             Section {
-                Picker("merchant.business.filter", selection: Binding(get: { model.filter }, set: { model.select($0) })) {
-                    ForEach(MerchantRedemptionFilter.allCases, id: \.rawValue) { option in
-                        Text(LocalizedStringKey(option.titleKey)).tag(option)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: CYDS.Space.x2) {
+                        ForEach(MerchantRedemptionFilter.allCases, id: \.rawValue) { option in
+                            let selected = model.filter == option
+                            Button {
+                                model.select(option)
+                            } label: {
+                                Text(LocalizedStringKey(option.titleKey))
+                                    .cyText(.meta, weight: selected ? .semibold : .regular)
+                                    .foregroundStyle(selected ? CYDS.Tone.onAccent : CYDS.Tone.text)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .padding(.horizontal, CYDS.Space.x3)
+                                    .padding(.vertical, CYDS.Space.x2)
+                                    .background(selected ? CYDS.Tone.accent : CYDS.Tone.card, in: Capsule())
+                                    .overlay(
+                                        Capsule()
+                                            .strokeBorder(selected ? Color.clear : CYDS.Tone.hairline, lineWidth: 1)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                        }
                     }
+                    .padding(.vertical, 2)
                 }
-                .pickerStyle(.segmented)
                 .accessibilityIdentifier("merchant.ledger.redemptions.filter")
             }
             .listRowBackground(Color.clear)

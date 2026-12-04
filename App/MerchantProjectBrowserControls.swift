@@ -11,8 +11,6 @@ struct MerchantProjectBrowserControls: View {
             }.pickerStyle(.segmented).disabled(!canSelect).accessibilityIdentifier("merchant.projectBrowser.tabs")
             LabeledContent("merchant.projectBrowser.loadedCount", value: String(browser.count(browser.tab)))
                 .accessibilityIdentifier("merchant.projectBrowser.loadedCount")
-            Text("merchant.projectBrowser.loadedOnly").cyText(.bodyCompact).foregroundStyle(.secondary)
-            Text("merchant.projectBrowser.orderHint").cyText(.bodyCompact).foregroundStyle(.secondary)
         }
     }
 }

@@ -187,9 +187,6 @@ import SwiftUI
                     .frame(minHeight: CYSpacing.minTouchTarget)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityHint(Text("cooperation.topicFilter.loadedOnly"))
-                Text("cooperation.topicFilter.loadedOnly").cyText(.meta).foregroundStyle(CYColor.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityHidden(true)
                 if selected != nil {
                     Button("cooperation.topicFilter.clear") {
                         guard ObjectIdentifier(reader) == owner, reader.scope == scope else { return }
@@ -237,14 +234,13 @@ import SwiftUI
                                         .accessibilityHidden(true)
                                 }
                                 VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                                    // AX sizes (a11y-dt r3): status above "From X" instead of both squeezed into one line.
-                                    axStack(alignment: .center) {
+                                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                                         CooperationStatus(key: row.statusKey, symbol: row.status == 0 ? "clock" : row.status == 1 ? "checkmark.circle" : row.status == 2 ? "xmark.circle" : "circle")
                                             .cyTextSwap(value: row.statusKey)
-                                        if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
+                                            .fixedSize(horizontal: true, vertical: false)
                                         HStack(spacing: CYSpacing.xs) {
                                             Text(LocalizedStringKey(direction == .received ? "cooperation.detail.from" : "cooperation.detail.to"))
-                                            CooperationName(name: row.partner?.name).lineLimit(2).truncationMode(.tail).fixedSize(horizontal: false, vertical: true)
+                                            CooperationName(name: row.partner?.name).lineLimit(1).truncationMode(.tail)
                                         }.cyText(.label).foregroundStyle(CYColor.textTertiary)
                                     }
                                     CooperationInviteCardDetails(view: CooperationInvitePresentation(invite: row, direction: direction))

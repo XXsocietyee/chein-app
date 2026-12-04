@@ -301,6 +301,8 @@ struct MerchantR1TodayCard: View {
             Text(verbatim: merchantR1(key, locale))
                 .cyText(.label)
                 .foregroundStyle(palette.textSecondary)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)

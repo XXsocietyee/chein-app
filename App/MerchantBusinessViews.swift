@@ -970,7 +970,8 @@ import SwiftUI
                             }
                         }
                     }
-                    .presentationDetents([.medium, .large])
+                    .presentationDetents([.fraction(0.62), .large])
+                    .presentationDragIndicator(.visible)
                 }
                 if let expected = state.snapshot, expected.document.query == query, state.isCurrent,
                    case .customers(let applied) = query,
