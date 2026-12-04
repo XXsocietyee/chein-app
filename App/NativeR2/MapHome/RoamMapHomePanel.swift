@@ -35,8 +35,10 @@ import SwiftUI
         .frame(height: currentHeight, alignment: .top)
         .frame(maxWidth: .infinity)
         .background {
-            UnevenRoundedRectangle(topLeadingRadius: 20, topTrailingRadius: 20, style: .continuous)
-                .fill(.background)
+            let shape = UnevenRoundedRectangle(topLeadingRadius: CYDS.Radius.sheet, topTrailingRadius: CYDS.Radius.sheet, style: .continuous)
+            shape
+                .fill(CYDS.Tone.bg)
+                .overlay(shape.strokeBorder(CYDS.Tone.hairline.opacity(0.4), lineWidth: CYDS.Size.hairline))
                 .ignoresSafeArea(edges: .bottom)
         }
         .animation(isDragging ? nil : settle, value: detent)

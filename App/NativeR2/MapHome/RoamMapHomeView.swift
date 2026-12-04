@@ -51,11 +51,19 @@ struct RoamMapHomeDependencies {
     @State private var model = RoamMapHomeModel()
     @State private var position: MapCameraPosition = .userLocation(fallback: .automatic)
     @State private var cameraArea: RoamSearchArea?
+    @State private var showsLayersSheet = false
+    @State private var showsStartRoamSheet = false
     @ObservedObject private var cityLinks = CityDeepLinks.shared
+    @Environment(\.locale) private var locale
     /// P-035: the peek grows with Dynamic Type so the search field is never clipped.
     @ScaledMetric(relativeTo: .body) private var peekHeight: CGFloat = RoamMapHomeModel.peekHeight
 
     private var area: RoamSearchArea? { dependencies.entryReader?.searchArea ?? dependencies.roamReader.searchArea }
+    private var isChinese: Bool { locale.language.languageCode?.identifier.hasPrefix("zh") ?? true }
+    private var isPeeking: Bool { model.detent == RoamMapHomeModel.peek && model.path.isEmpty && !model.searchActive }
+    private var roamTitle: String { appLocalized(String.LocalizationValue(stringLiteral: RootTab.roam.titleKey), locale: locale) }
+    private var searchPlaceholder: String { isChinese ? "搜索活动或地点" : "Search activities or places" }
+    private var historyLabel: String { isChinese ? "记录" : "History" }
 
     private struct PlacesKey: Equatable {
         let area: RoamSearchArea?
@@ -73,15 +81,39 @@ struct RoamMapHomeDependencies {
 
     var body: some View {
         GeometryReader { proxy in
-            map
-                // fix/1128c-ai-weather: live weather, day / night light and the condition chip over the map home.
-                .modifier(OwnedMapSceneWeather(latitude: area?.coordinate.latitude, longitude: area?.coordinate.longitude))
-                .safeAreaPadding(.bottom, RoamMapHomePanelMetrics.mapInset(detent: model.detent, available: proxy.size.height, peek: peekHeight))
-                .overlay(alignment: .bottom) {
-                    RoamMapHomePanel(detent: $model.detent, available: proxy.size.height, peekHeight: peekHeight) {
-                        RoamMapHomeSheet(model: model, dependencies: dependencies)
-                    }
+            let panelHeight = RoamMapHomePanelMetrics.height(of: model.detent, available: proxy.size.height, peek: peekHeight)
+            ZStack(alignment: .bottom) {
+                map
+                    // fix/1128c-ai-weather: live weather, day / night light and the condition chip over the map home.
+                    .modifier(OwnedMapSceneWeather(latitude: area?.coordinate.latitude, longitude: area?.coordinate.longitude))
+                    .safeAreaPadding(.top, isPeeking ? 112 : 0)
+                    .safeAreaPadding(.bottom, RoamMapHomePanelMetrics.mapInset(detent: model.detent, available: proxy.size.height, peek: peekHeight))
+                    .ignoresSafeArea(edges: .top)
+
+                if isPeeking {
+                    topFloatingOverlay
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+
+                    bottomRightFloatingActions
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                        .padding(.trailing, CYDS.Space.pageX)
+                        .padding(.bottom, panelHeight + CYDS.Space.x3)
                 }
+
+                RoamMapHomePanel(detent: $model.detent, available: proxy.size.height, peekHeight: peekHeight) {
+                    RoamMapHomeSheet(model: model, dependencies: dependencies)
+                }
+            }
+        }
+        .cySheet(isPresented: $showsLayersSheet) {
+            layersSheet
+                .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
+        }
+        .cySheet(isPresented: $showsStartRoamSheet) {
+            startRoamSheet
+                .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
         }
         .onChange(of: model.selectedPinID) { _, id in model.open(pinID: id) }
         .onChange(of: model.path) { _, _ in model.pathChanged() }
@@ -107,6 +139,244 @@ struct RoamMapHomeDependencies {
         }
     }
 
+    /// MP `pages/roam/index.wxml:26-29`: transparent floating chrome directly over the full-bleed map:
+    /// bold `漫游` title on top-left, then a pill search bar + circular map-layers button below it.
+    private var topFloatingOverlay: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            Text(verbatim: roamTitle)
+                .cyText(.display)
+                .foregroundStyle(CYDS.Tone.text)
+                .accessibilityAddTraits(.isHeader)
+
+            HStack(spacing: CYDS.Space.x3) {
+                Button {
+                    model.detent = .large
+                    model.searchActive = true
+                } label: {
+                    HStack(spacing: CYDS.Space.x2) {
+                        Image(systemName: "magnifyingglass")
+                            .cyText(.body, weight: .medium)
+                            .foregroundStyle(CYDS.Tone.text2)
+                        Text(verbatim: searchPlaceholder)
+                            .cyText(.body, weight: .medium)
+                            .foregroundStyle(CYDS.Tone.onAccent)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, CYDS.Space.x4)
+                    .frame(height: 46)
+                    .background(CYDS.Tone.accent, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("roam.mapHome.searchBar")
+
+                Button {
+                    showsLayersSheet = true
+                } label: {
+                    Image(systemName: "map")
+                        .cyText(.body, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.onAccent)
+                        .frame(width: 46, height: 46)
+                        .background(CYDS.Tone.accent, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("nativeR2.mapHome.mapModes"))
+                .accessibilityIdentifier("roam.mapHome.mapModes")
+            }
+        }
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.top, CYDS.Space.x2)
+        .padding(.bottom, CYDS.Space.x4)
+        .background(alignment: .top) {
+            LinearGradient(
+                colors: [CYDS.Tone.bg.opacity(0.72), CYDS.Tone.bg.opacity(0)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea(edges: .top)
+            .allowsHitTesting(false)
+        }
+    }
+
+    /// MP `pages/roam/index.wxml:30-33`: trailing-aligned vertical stack of `记录` and `↗ 开始漫游` pills above the peek tray.
+    private var bottomRightFloatingActions: some View {
+        VStack(alignment: .trailing, spacing: CYDS.Space.x2) {
+            Button {
+                if dependencies.passportDestination != nil {
+                    model.showsPassport = true
+                } else if dependencies.myTeamsDestination != nil {
+                    model.push(.myTeams)
+                } else {
+                    model.detent = .medium
+                }
+            } label: {
+                Text(verbatim: historyLabel)
+                    .cyText(.label, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .frame(minWidth: 112)
+                    .padding(.horizontal, CYDS.Space.x4)
+                    .frame(height: 44)
+                    .background(CYDS.Tone.card.opacity(0.92), in: Capsule())
+                    .overlay(Capsule().strokeBorder(CYDS.Tone.hairline.opacity(0.6), lineWidth: CYDS.Size.hairline))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("roam.mapHome.historyPill")
+
+            Button {
+                if dependencies.nearbyTeamsDestination != nil || dependencies.myTeamsDestination != nil {
+                    showsStartRoamSheet = true
+                } else {
+                    startRoam()
+                }
+            } label: {
+                HStack(spacing: CYDS.Space.x2) {
+                    Image(systemName: "arrow.up.right")
+                        .cyText(.label, weight: .semibold)
+                    Text("nativeR2.mapHome.start")
+                        .cyText(.label, weight: .semibold)
+                }
+                .foregroundStyle(CYDS.Tone.text)
+                .frame(minWidth: 112)
+                .padding(.horizontal, CYDS.Space.x4)
+                .frame(height: 44)
+                .background(CYDS.Tone.card.opacity(0.92), in: Capsule())
+                .overlay(Capsule().strokeBorder(CYDS.Tone.hairline.opacity(0.6), lineWidth: CYDS.Size.hairline))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("roam.mapHome.startPill")
+        }
+    }
+
+    private func startRoam() {
+        let model = model
+        if let gate = dependencies.signInToStart { gate { model.showsLive = true } } else { model.showsLive = true }
+    }
+
+    private var layersSheet: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Picker("nativeR2.mapHome.mapModes", selection: $model.satellite) {
+                        Label("nativeR2.mapHome.mapStyle.explore", systemImage: "map").tag(false)
+                        Label("nativeR2.mapHome.mapStyle.satellite", systemImage: "globe.asia.australia").tag(true)
+                    }
+                    .accessibilityIdentifier("roam.layer")
+
+                    Picker("nativeR2.mapHome.range", selection: $model.radius) {
+                        ForEach(RoamMapHomeModel.radiusOptions, id: \.self) { meters in
+                            Text(Measurement(value: Double(meters) / 1000, unit: UnitLength.kilometers),
+                                 format: .measurement(width: .abbreviated)).tag(meters)
+                        }
+                    }
+                    .accessibilityIdentifier("roam.radius")
+
+                    Picker(isChinese ? "显示内容" : "Layer", selection: $model.category) {
+                        ForEach(RoamMapHomeCategory.allCases) { category in
+                            Text(category.titleKey).tag(category)
+                        }
+                    }
+                }
+                if dependencies.cityBoardDestination != nil || dependencies.onChooseArea != nil {
+                    Section {
+                        if dependencies.cityBoardDestination != nil {
+                            Button {
+                                showsLayersSheet = false
+                                model.showsCityBoard = true
+                            } label: {
+                                Label("nativeR2.mapHome.cityBoard", systemImage: "square.grid.3x3")
+                            }
+                        }
+                        if let onChooseArea = dependencies.onChooseArea {
+                            Button {
+                                showsLayersSheet = false
+                                onChooseArea()
+                            } label: {
+                                Label("roam.area.title", systemImage: "mappin.and.ellipse")
+                            }
+                        }
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle(Text(isChinese ? "选择地图图层" : "Map Layers"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { showsLayersSheet = false } label: { Label("action.close", systemImage: "xmark") }
+                }
+            }
+        }
+    }
+
+    private var startRoamSheet: some View {
+        NavigationStack {
+            List {
+                Section {
+                    if dependencies.liveDestination != nil {
+                        Button {
+                            showsStartRoamSheet = false
+                            startRoam()
+                        } label: {
+                            Label("nativeR2.mapHome.start", systemImage: "figure.walk")
+                        }
+                        .accessibilityIdentifier("roam.go.sheet")
+                    }
+                    if dependencies.nearbyTeamsDestination != nil {
+                        Button {
+                            showsStartRoamSheet = false
+                            model.push(.nearbyTeams)
+                        } label: {
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("roam.w208.intro.map")
+                                    Text("roam.w208.intro.map.sub").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                                }
+                            } icon: {
+                                Image(systemName: "map")
+                            }
+                        }
+                    }
+                    if dependencies.myTeamsDestination != nil {
+                        Button {
+                            showsStartRoamSheet = false
+                            model.push(.myTeams)
+                        } label: {
+                            Label("nativeR2.mapHome.myTeams", systemImage: "person.crop.circle.badge.checkmark")
+                        }
+                    }
+                }
+                if dependencies.passportDestination != nil || dependencies.officialRouteReader != nil {
+                    Section {
+                        if dependencies.passportDestination != nil {
+                            Button {
+                                showsStartRoamSheet = false
+                                model.showsPassport = true
+                            } label: {
+                                Label("nativeR2.mapHome.passport", systemImage: "book.closed")
+                            }
+                        }
+                        if dependencies.officialRouteReader != nil {
+                            Button {
+                                showsStartRoamSheet = false
+                                model.push(.officialRoutes)
+                            } label: {
+                                Label("nativeR2.mapHome.officialRoutes", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                            }
+                        }
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle(Text("nativeR2.mapHome.start"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { showsStartRoamSheet = false } label: { Label("action.close", systemImage: "xmark") }
+                }
+            }
+        }
+    }
+
     private func pinSelectionBinding(_ pin: RoamMapHomePin) -> Binding<RoamMapHomePin?> {
         Binding(
             get: { model.selectedPinID == pin.id ? pin : nil },
@@ -123,7 +393,7 @@ struct RoamMapHomeDependencies {
             systemImage: pin.systemImage,
             selected: picked,
             dimmed: hasSelection && !picked,
-            showsLabel: !hasSelection
+            showsLabel: false
         )
         .cyMotion(.morph, value: model.selectedPinID)
         .cyPinPopOut(item: pinSelectionBinding(pin), anchor: .bottom, alignment: .bottom) { selectedPin in

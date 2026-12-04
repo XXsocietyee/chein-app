@@ -193,6 +193,15 @@ import SwiftUI
 }
 @MainActor struct TemplateAuthoringRewardStoryFields: View {
     @ObservedObject var model: TemplateAuthoringModel
+    var body: some View {
+        TemplateAuthoringRewardCardView(model: model)
+        TemplateAuthoringStoryCardView(model: model)
+        TemplateAuthoringVoiceCardView(model: model)
+    }
+}
+
+@MainActor struct TemplateAuthoringRewardCardView: View {
+    @ObservedObject var model: TemplateAuthoringModel
     @StateObject private var rewards: TemplateRewardKindEditor
     @Environment(\.rewardCouponSource) private var couponSource
     @State private var couponName = ""
@@ -270,7 +279,13 @@ import SwiftUI
         .onChange(of: model.mediaReviewGeneration) { _, _ in rewards.reload() }
         .onChange(of: model.draft.rewardEnabled) { _, _ in rewards.reload() }
         .id(EditorOutlineSection.reward.anchor)
+    }
+}
 
+@MainActor struct TemplateAuthoringStoryCardView: View {
+    @ObservedObject var model: TemplateAuthoringModel
+    var body: some View {
+        let cardShape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             Text("templateAuthor.story")
                 .cyText(.cardTitle)
@@ -319,8 +334,15 @@ import SwiftUI
         .padding(CYDS.Space.x4)
         .background(CYDS.Tone.card, in: cardShape)
         .overlay(cardShape.strokeBorder(CYDS.Tone.hairline.opacity(0.35), lineWidth: CYDS.Size.hairline))
+        .disabled(!model.canEdit)
         .id(EditorOutlineSection.feedback.anchor)
+    }
+}
 
+@MainActor struct TemplateAuthoringVoiceCardView: View {
+    @ObservedObject var model: TemplateAuthoringModel
+    var body: some View {
+        let cardShape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             Text("templateAuthor.voice")
                 .cyText(.cardTitle)
@@ -343,6 +365,7 @@ import SwiftUI
         .padding(CYDS.Space.x4)
         .background(CYDS.Tone.card, in: cardShape)
         .overlay(cardShape.strokeBorder(CYDS.Tone.hairline.opacity(0.35), lineWidth: CYDS.Size.hairline))
+        .disabled(!model.canEdit)
     }
 }
 @MainActor struct TemplateAuthoringStoryView: View {
@@ -419,6 +442,7 @@ import SwiftUI
         .onDisappear { editor.retire() }
         .onDisappear { media.retire() }
         .modifier(TemplateMediaReviewPresentation(controller: media))
+        .cyCreatorAuthoringRoot()
     }
 }
 
@@ -495,6 +519,7 @@ import SwiftUI
         .disabled(!model.canEdit)
         .navigationTitle("templateAuthor.advanced")
         .navigationBarTitleDisplayMode(.inline)
+        .cyCreatorAuthoringRoot()
     }
     private func field(_ section: String, _ key: String) -> some View {
         TemplateAuthoringField(key, text: .init(get: { model.draft.advanced.text(section, key) }, set: { model.draft.advanced.set(section, key, .string($0)) }))

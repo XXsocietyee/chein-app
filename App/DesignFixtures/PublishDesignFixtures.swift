@@ -120,7 +120,7 @@ enum PublishDesignFixtures {
     }
 
     @MainActor private static func wrapCreator<V: View>(_ view: V) -> AnyView {
-        AnyView(view.themeDomain(.topicEditor).cyDomainPageBackground())
+        AnyView(view.cyCreatorAuthoringRoot().cyPageBackground())
     }
 }
 

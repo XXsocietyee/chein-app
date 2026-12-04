@@ -119,7 +119,7 @@ struct ProjectEditCastMemberEditor: View {
             }
             .onDisappear { stopUploads() }
         }
-        .preferredColorScheme(.dark)
+        .cyCreatorAuthoringRoot()
         .cyRevolutConfirmModal(
             isPresented: $confirmingDelete,
             title: deleteTitleString,

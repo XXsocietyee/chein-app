@@ -21,13 +21,13 @@ enum ProjectEditCanvas: String, CaseIterable, Identifiable {
     var key: String { "editor.canvas." + rawValue }
 }
 
-/// The row under the topic title: frosted glass save chip leading + compact summary metadata trailing.
+/// The row under the topic title: compact save chip leading + optional summary metadata trailing.
 struct ProjectEditOverviewBar: View {
     let saveState: EditorSaveState
     var saveDetail: Text? = nil
     @Binding var canvas: ProjectEditCanvas
     var summaryText: String? = nil
-    var tint: Color = CYDS.Tone.card.opacity(0.5)
+    var tint: Color = CYDS.Tone.card
 
     var body: some View {
         HStack(spacing: CYDS.Space.x2) {
@@ -40,8 +40,7 @@ struct ProjectEditOverviewBar: View {
                     .padding(.horizontal, CYDS.Space.x3)
                     .padding(.vertical, CYDS.Space.x1)
                     .background(tint, in: Capsule())
-                    .cyGlass(in: Capsule())
-                    .overlay(Capsule().strokeBorder(CYDS.Tone.hairline, lineWidth: 1))
+                    .overlay(Capsule().strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
             }
             Spacer(minLength: 0)
         }
@@ -49,46 +48,41 @@ struct ProjectEditOverviewBar: View {
     }
 }
 
-/// `主题详情` entry (MP fabu wxml:126-133): frosted glass module card with cover thumbnail and status line.
+/// `主题详情` entry (MP fabu wxml:101-109): clean white row card with title, missing count summary, and trailing chevron.
 struct ProjectEditTopicCard: View {
     let name: String
     let cover: String
     let missing: Int
-    var tint: Color = CYDS.Tone.card.opacity(0.5)
+    var tint: Color = CYDS.Tone.card
     let action: () -> Void
-    @ScaledMetric(relativeTo: .body) private var coverWidth: CGFloat = 44
 
     var body: some View {
         Button(action: action) {
-            CYGlassModuleCard(tint: tint, padding: CYDS.Space.x4) {
-                HStack(spacing: CYDS.Space.x3) {
-                    CYCachedAsyncImage(cover.isEmpty ? nil : cover, role: .cover)
-                        .frame(width: coverWidth, height: coverWidth * 58 / 44)
-                        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                        Text(verbatim: "主题详情")
-                            .cyText(.cardTitle)
-                            .foregroundStyle(CYDS.Tone.text)
-                        if missing > 0 {
-                            Label { Text("mpPublish.topicDetail.missing \(missing)") }
-                                icon: { Image(systemName: "exclamationmark.circle.fill") }
-                                .cyText(.meta)
-                                .foregroundStyle(CYDS.Tone.danger)
-                        } else {
-                            Text("mpPublish.topicDetail.complete")
-                                .cyText(.meta)
-                                .foregroundStyle(CYDS.Tone.text2)
-                        }
+            HStack(spacing: CYDS.Space.x3) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text(verbatim: "主题详情")
+                        .cyText(.cardTitle, weight: .bold)
+                        .foregroundStyle(CYDS.Tone.text)
+                    if missing > 0 {
+                        Text("mpPublish.topicDetail.missing \(missing)")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    } else {
+                        Text("mpPublish.topicDetail.complete")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
                     }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .cyText(.caption, weight: .semibold)
-                        .foregroundStyle(CYDS.Tone.text3)
-                        .accessibilityHidden(true)
                 }
-                .contentShape(Rectangle())
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .accessibilityHidden(true)
             }
+            .padding(CYDS.Space.x4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
@@ -180,6 +174,8 @@ struct ProjectEditNodeMap<Destination: View>: View {
     /// r4 (`237:32444`): `false` in the Form is a still preview (no pan, no pins to tap, so a drag over it scrolls the
     /// page) that opens the full-bleed page; `true` is that page: edge to edge under the bars, every gesture on.
     var fullBleed: Bool = false
+    /// When `true` in Page 1 map mode (MP `fabu/index.wxml:37-52`), renders edge-to-edge at the top above the sheet.
+    var edgeToEdge: Bool = false
     @ViewBuilder let destination: (_ chapterID: String, _ nodeID: String) -> Destination
     @State private var selection: String?
     @State private var editing: Pin?
@@ -248,9 +244,9 @@ struct ProjectEditNodeMap<Destination: View>: View {
         .onChange(of: pins.map(\.id)) { _, _ in position = Self.camera(for: pins) }
         .mapControls { if fullBleed { MapCompass(); MapScaleView() } }
         .frame(maxWidth: .infinity)
-        .frame(height: fullBleed ? nil : 220)
+        .frame(height: fullBleed ? nil : (edgeToEdge ? 280 : 220))
         .frame(maxHeight: fullBleed ? .infinity : nil)
-        .ignoresSafeArea(.container, edges: fullBleed ? [.top, .bottom] : [])
+        .ignoresSafeArea(.container, edges: fullBleed ? [.top, .bottom] : (edgeToEdge ? [.top] : []))
         .overlay {
             if pins.isEmpty {
                 ContentUnavailableView {
@@ -266,7 +262,7 @@ struct ProjectEditNodeMap<Destination: View>: View {
                 NavigationLink { ProjectEditNodeMapPage(chapters: chapters, destination: destination) } label: {
                     Label { OpsR3Text.text("editor.map.open") } icon: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
                 }
-                .buttonStyle(.cy(.secondary, .l))
+                .buttonStyle(.cy(.secondary))
                 .padding(CYSpacing.sm)
                 .accessibilityIdentifier("projectEdit.map.open")
             }
@@ -276,13 +272,14 @@ struct ProjectEditNodeMap<Destination: View>: View {
                                     set: { if !$0 { selection = nil } })) {
             if let pin = pins.first(where: { $0.id == selection }) {
                 nodeSheet(pin)
+                    .cyCreatorAuthoringRoot()
                     .presentationDetents([.height(nodePeek), .medium, .large])
                     .presentationBackgroundInteraction(.enabled(upThrough: .height(nodePeek)))
             }
         }
-        .navigationDestination(item: $editing) { pin in destination(pin.chapterID, pin.id) }
+        .navigationDestination(item: $editing) { pin in destination(pin.chapterID, pin.id).cyCreatorAuthoringRoot() }
 
-        if fullBleed {
+        if fullBleed || edgeToEdge {
             mapView
         } else {
             mapView
@@ -290,7 +287,7 @@ struct ProjectEditNodeMap<Destination: View>: View {
                 .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-                        .strokeBorder(CYDS.Tone.hairline, lineWidth: 1)
+                        .strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
                 )
         }
     }
@@ -307,10 +304,10 @@ struct ProjectEditNodeMap<Destination: View>: View {
             Circle()
                 .fill(pinColor(for: pin, total: total))
             Circle()
-                .strokeBorder(CYDS.Tone.text, lineWidth: isSelected ? 2.5 : 2)
+                .strokeBorder(CYDS.Tone.onAccent, lineWidth: isSelected ? 2.5 : 2)
             Text(verbatim: "\(pin.ordinal)")
                 .cyText(.caption, weight: .bold)
-                .foregroundStyle(CYDS.Tone.text)
+                .foregroundStyle(CYDS.Tone.onAccent)
                 .monospacedDigit()
         }
         .frame(width: size, height: size)
@@ -351,7 +348,7 @@ struct ProjectEditNodeMap<Destination: View>: View {
             Button { editing = pin; selection = nil } label: {
                 OpsR3Text.text("editor.map.editNode").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.primary, .l))
+            .buttonStyle(.cy(.primary))
             .accessibilityIdentifier("projectEdit.map.editNode")
         }
         .padding()
@@ -368,7 +365,7 @@ struct ProjectEditNodeMapPage<Destination: View>: View {
 
     var body: some View {
         ProjectEditNodeMap(chapters: chapters, fullBleed: true, destination: destination)
-            .preferredColorScheme(.dark)
+            .cyCreatorAuthoringRoot()
             .navigationTitle(OpsR3Text.text("editor.map.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.hidden, for: .navigationBar)

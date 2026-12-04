@@ -274,7 +274,7 @@ import QuestifyCore
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .cyCreatorAuthoringRoot()
         .cyRevolutConfirmModal(
             isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
             title: deleteTitleString,

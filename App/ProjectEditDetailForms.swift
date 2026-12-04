@@ -206,7 +206,7 @@ import SwiftUI
                 .padding(.vertical, CYDS.Space.x4)
             }
         }
-        .preferredColorScheme(.dark)
+        .cyCreatorAuthoringRoot()
         .modifier(ProjectEditIssueInitialScroll(anchor: initialIssueAnchor)).disabled(exists && !model.fullEdit)
             .appNavigationTitle(key: starterLease == nil && chapterOverride == nil ? "projectEdit.chapterDetails" : "projectEdit.storyFlow").navigationBarTitleDisplayMode(.inline)
             .cyTransparentEdgeNav()
@@ -461,7 +461,7 @@ import SwiftUI
                         }
                         .scrollContentBackground(.hidden)
                         .background(CYDS.Tone.bg)
-                        .preferredColorScheme(.dark)
+                        .cyCreatorAuthoringRoot()
                         .navigationTitle(Text("projectEdit.add.gallery")).navigationBarTitleDisplayMode(.inline)
                         .cyTransparentEdgeNav()
                         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { showsGalleryLayouts = false } } }
@@ -485,7 +485,7 @@ import SwiftUI
                         }
                         .scrollContentBackground(.hidden)
                         .background(CYDS.Tone.bg)
-                        .preferredColorScheme(.dark)
+                        .cyCreatorAuthoringRoot()
                         .navigationTitle(Text("projectEdit.add.speakerTitle")).navigationBarTitleDisplayMode(.inline)
                         .cyTransparentEdgeNav()
                         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { showsSpeakers = false } } }
@@ -1119,7 +1119,7 @@ import SwiftUI
                 .padding(.vertical, CYDS.Space.x4)
             }
         }
-        .preferredColorScheme(.dark)
+        .cyCreatorAuthoringRoot()
         .modifier(ProjectEditIssueInitialScroll(anchor: initialIssueAnchor)).disabled(!model.fullEdit).appNavigationTitle("projectEdit.nodeDetails")
             .navigationBarTitleDisplayMode(.inline)
             .cyTransparentEdgeNav()
@@ -1312,7 +1312,7 @@ import SwiftUI
         }
         .scrollContentBackground(.hidden)
         .background(CYDS.Tone.bg)
-        .preferredColorScheme(.dark)
+        .cyCreatorAuthoringRoot()
         .modifier(ProjectEditIssueInitialScroll(anchor: initialIssueAnchor)).disabled(!model.fullEdit).appNavigationTitle("projectEdit.ticketDetails")
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
@@ -1452,7 +1452,7 @@ struct ProjectEditReviewView: View {
             }
             .scrollContentBackground(.hidden)
             .background(CYDS.Tone.bg)
-            .preferredColorScheme(.dark)
+            .cyCreatorAuthoringRoot()
             .appNavigationTitle("projectEdit.reviewTitle").navigationBarTitleDisplayMode(.inline)
             .cyTransparentEdgeNav()
                 .toolbar {

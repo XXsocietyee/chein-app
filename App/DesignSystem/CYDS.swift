@@ -184,6 +184,14 @@ extension View {
         roleTheme(.merchant)
     }
 
+    /// Creator authoring root (主题编辑 `fabu` & 玩法模板编辑 `temp`): forced light white/grey canvas matching MP `theme-topic-editor`.
+    func cyCreatorAuthoringRoot() -> some View {
+        self
+            .roleTheme(.merchant)
+            .preferredColorScheme(.light)
+            .environment(\.colorScheme, .light)
+    }
+
     /// Page background of the current scheme (or of the look inside theme play).
     func cyPageBackground() -> some View {
         modifier(CYDSPageBackground())

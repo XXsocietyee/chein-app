@@ -167,6 +167,7 @@ struct TemplateGameplayPickerSheet: View {
             }
             .sensoryFeedback(.selection, trigger: selectTick)
         }
+        .cyCreatorAuthoringRoot()
     }
 
     private var categoryRail: some View {
@@ -205,7 +206,11 @@ struct TemplateGameplayPickerSheet: View {
         }
         .padding(.horizontal, CYDS.Space.x4)
         .padding(.vertical, CYDS.Space.x3)
-        .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                .strokeBorder(CYDS.Tone.hairline.opacity(0.35), lineWidth: CYDS.Size.hairline)
+        )
     }
 
     private func gameCard(_ item: CatalogItem) -> some View {
@@ -259,11 +264,11 @@ struct TemplateGameplayPickerSheet: View {
             }
             .padding(CYDS.Space.x3)
             .frame(maxWidth: .infinity, minHeight: 124, alignment: .topLeading)
-            .cyGlass(in: cardShape)
+            .background(CYDS.Tone.card, in: cardShape)
             .overlay(
                 cardShape.strokeBorder(
-                    isSelected ? CYDS.Tone.text.opacity(0.85) : CYDS.Tone.hairline.opacity(0.45),
-                    lineWidth: isSelected ? 1.5 : 0.5
+                    isSelected ? CYDS.Tone.accent : CYDS.Tone.hairline.opacity(0.35),
+                    lineWidth: isSelected ? 1.5 : CYDS.Size.hairline
                 )
             )
             .opacity(isDisabled ? 0.55 : 1)

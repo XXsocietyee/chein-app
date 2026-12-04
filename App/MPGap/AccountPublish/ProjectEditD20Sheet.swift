@@ -111,7 +111,7 @@ import SwiftUI
                 rules = ProjectEditD20Rules.model(in: model.draft)
             }
         }
-        .preferredColorScheme(.dark)
+        .cyCreatorAuthoringRoot()
         .cyRevolutConfirmModal(
             isPresented: deleteDialogShown,
             title: deleteTitleString,
@@ -313,7 +313,7 @@ import SwiftUI
         .navigationTitle(Text("mpPublish.d20.more"))
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
-        .preferredColorScheme(.dark)
+        .cyCreatorAuthoringRoot()
         .alert("mpPublish.d20.clock.namePrompt", isPresented: $addingClock) {
             TextField("mpPublish.d20.clock.namePrompt", text: $clockName)
             Button("action.cancel", role: .cancel) { clockName = "" }

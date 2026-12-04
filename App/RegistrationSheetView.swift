@@ -104,6 +104,7 @@ struct RegistrationSheetView: View {
     private var flow: RegistrationUIFlow { model.flow }
     private let couponUsability: (() async throws -> [CouponUsabilityRow])?
     @State private var couponPhase: CouponUsabilityPhase = .loading
+    @State private var ticketQuantity: Int = 1
     var body: some View {
         // Observe the controller notification even though its fields live in a reference type.
         let _ = model.revision
@@ -158,14 +159,15 @@ struct RegistrationSheetView: View {
                     }
                     recoveredOrderSection
                 } else {
-                    // Source order (MP baoming.wxml top-to-bottom): 参与人信息 → 活动信息 → 报名已截止 →
-                    // 优惠 → 费用明细 (票种 → 儿童年龄 → 订单金额 → 权益 → 原价/减免 → 通行证 → 积分 → 总计) →
-                    // 包含内容 → 退款规则 → 主持预约 → 候补 → 底栏 (商家暂停营业 → 支付方式 → 信息共享同意 → 提交).
+                    // Sheet hierarchy: header & activity summary → tactile ticket/session cards & quantity stepper →
+                    // participant selector → signup-closed notice → promotions → fee & discount details →
+                    // delivery / refund tiers / host reservation / waitlist / readiness / merchant closed / compliance.
                     if flow.activity.tickets.isEmpty {
                         noTicketsBlock
                     } else {
-                        participantSection
                         activitySection
+                        ticketCardsSection
+                        participantSection
                         signupClosedBlock
                         if flow.selectedTicket != nil {
                             G6PromotionCatalogSection(activityID: flow.activity.summary.id,
@@ -186,6 +188,7 @@ struct RegistrationSheetView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .modifier(G6PromotionCatalogLoader(activityID: flow.activity.summary.id))
+        .task(id: flow.identity) { await reloadCoupons() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if showsCheckoutBar {
                 VStack(spacing: 0) {
@@ -236,23 +239,37 @@ struct RegistrationSheetView: View {
         .accessibilityIdentifier("registration.form.sheet")
         .cyDomainScreen(.player)
     }
-    /// R10-PC-C-N8: 选择票种 is a system `List` in a `.sheet` (MP baoming.wxml ticket sheet, `openTicketSheet`); it commits on tap.
+    /// R10-PC-C-N8: 选择票种 in an OLED Dark sheet (MP `cy-session-picker` + `baoming.wxml` `openTicketSheet`); commits on tap.
     private var ticketSheetContent: some View {
         NavigationStack {
-            List {
-                ForEach(ReleaseCommerce.selectableTickets(flow.activity.tickets, paymentOpen: paymentsOpen)) { ticket in
-                    Button {
-                        showingTicketSheet = false
-                        if flow.selectTicket(id: ticket.id) { Task { await flow.requestQuote() } }
-                    } label: {
-                        RegistrationPickerRow(title: ticket.name, subtitle: ticketPriceText(ticket.price),
-                                              selected: ticket.id == flow.selectedTicketID)
+            ScrollView {
+                LazyVStack(spacing: CYDS.Space.x3) {
+                    ForEach(ReleaseCommerce.selectableTickets(flow.activity.tickets, paymentOpen: paymentsOpen)) { ticket in
+                        let selected = ticket.id == flow.selectedTicketID
+                        Button {
+                            showingTicketSheet = false
+                            if flow.selectTicket(id: ticket.id) { Task { await flow.requestQuote() } }
+                        } label: {
+                            RegistrationTicketCard(
+                                title: ticket.name,
+                                sessionMeta: ticketSessionMeta(ticket),
+                                remainingSpots: ticket.remainingInventory,
+                                isSoldOut: ticket.isSoldOut,
+                                formattedAmount: ticketPriceText(ticket.price),
+                                selected: selected,
+                                isLocked: false,
+                                locale: locale
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("registration.ticketSheet.row.\(ticket.id)")
                     }
-                    .accessibilityIdentifier("registration.ticketSheet.row.\(ticket.id)")
                 }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x4)
             }
-            .listStyle(.insetGrouped)
-            .navigationTitle(PlayCloseCopy.text("选择票种", "Select ticket", locale))
+            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .navigationTitle(PlayCloseCopy.text("选择票种与场次", "Select ticket & session", locale))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -261,9 +278,10 @@ struct RegistrationSheetView: View {
                 }
             }
         }
+        .themeDomain(.player)
         .presentationDetents([.medium, .large])
     }
-    /// R10-PC-C-N8: 选择参与人信息 as a system `List` in a `.sheet`.
+    /// R10-PC-C-N8: 选择参与人信息 as an OLED Dark sheet.
     /// MP baoming.wxml:283-309 order: loading / 加载失败 + 重试 → rows → 还没有参与人信息 (新增参与人信息) → footer 管理参与人信息.
     private var participantSheetContent: some View {
         NavigationStack {
@@ -292,9 +310,12 @@ struct RegistrationSheetView: View {
                         RegistrationPickerRow(title: row.fullName, subtitle: row.mobilePhone,
                                               selected: row.id == flow.selectedParticipantID)
                     }
+                    .listRowBackground(CYDS.Tone.card)
                 }
             }
             .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(CYDS.Tone.bg)
             .overlay {
                 if flow.participantsState == .received && flow.participants.isEmpty {
                     ContentUnavailableView {
@@ -318,6 +339,7 @@ struct RegistrationSheetView: View {
                 }
             }
         }
+        .themeDomain(.player)
         .presentationDetents([.medium, .large])
     }
     private var canAddParticipant: Bool {
@@ -402,8 +424,7 @@ struct RegistrationSheetView: View {
             }
         }
     }
-    /// Activity card: cover tile, activity name, date + venue. MP baoming.wxml (费用明细 note): the ticket row moved
-    /// out of this card into 票种 / 费用明细, so the card only answers which activity this is.
+    /// Clean sheet header (`选择票种与场次`) + OLED Dark activity summary card (cover, title, date/time, meeting point, venue).
     private var activitySection: some View {
         let checkout = RegistrationCheckoutFacts(activity: flow.activity, ticket: flow.selectedTicket)
         let summary = flow.activity.summary
@@ -411,8 +432,13 @@ struct RegistrationSheetView: View {
         let start = summary.startDate.flatMap { $0.isEmpty ? nil : $0 }
         let dateText = QuestifyCardText.date(start, locale: locale, displayTimeZone: .current) ?? start
         return Section {
-            VStack(spacing: 0) {
-                HStack(alignment: .top, spacing: CYSpacing.md) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                Text(verbatim: PlayCloseCopy.text("选择票种与场次", "Select ticket & session", locale))
+                    .cyText(.sectionTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityIdentifier("registration.sheet.headerTitle")
+
+                HStack(alignment: .top, spacing: CYDS.Space.x3) {
                     Color.clear.frame(width: 72, height: 72)
                         .overlay {
                             if QuestifyCardArtwork.safeURL(summary.imageURL) == nil, let fixtureCover {
@@ -422,25 +448,36 @@ struct RegistrationSheetView: View {
                                            fallbackImage: MPAsset.BannerCover.coverRoute, fallbackFills: false) // MP baoming.wxml:85
                             }
                         }
-                        .clipShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
-                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                        if name.isEmpty { Text("registrationParity.activityNamePending").cyText(.cardTitle) }
-                        else { Text(verbatim: name).cyText(.cardTitle).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2) }
+                        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        if name.isEmpty {
+                            Text("registrationParity.activityNamePending")
+                                .cyText(.cardTitle)
+                                .foregroundStyle(CYDS.Tone.text)
+                        } else {
+                            Text(verbatim: name)
+                                .cyText(.cardTitle)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                        }
                         if let dateText {
                             Label { Text(verbatim: dateText) } icon: { Image(systemName: "calendar") }
-                                .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
                         }
                         // Source: the session's 集合点 row appears only when the selected ticket supplies it.
                         if let meetingPoint = checkout.meetingPoint {
                             Label { Text("registrationParity.meetingPointValue \(meetingPoint)") } icon: { Image(systemName: "flag") }
-                                .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
                                 .accessibilityIdentifier("registration.activity.meetingPoint")
                         }
                         // MP baoming.wxml:100 `onAddressTap`: the venue line opens the map when the activity has a place.
                         if let venue = checkout.venue, let mapURL = venueMapURL(venue) {
                             Link(destination: mapURL) {
                                 Label { Text(verbatim: venue) } icon: { Image(systemName: "mappin.and.ellipse") }
-                                    .cyText(.meta).foregroundStyle(CYDS.Tone.link)
+                                    .cyText(.meta)
+                                    .foregroundStyle(CYDS.Tone.link)
                             }
                             .buttonStyle(.plain)
                             .accessibilityHint(Text(verbatim: appLocalized("registration.sheet.opensInMaps", locale: locale)))
@@ -449,17 +486,142 @@ struct RegistrationSheetView: View {
                             Label {
                                 if let venue = checkout.venue { Text(verbatim: venue) } else { Text("activityParity.header.meetingPointUnconfirmed") }
                             } icon: { Image(systemName: "mappin.and.ellipse") }
-                                .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
                                 .accessibilityIdentifier("registration.activity.venue")
                         }
                     }
                     Spacer(minLength: 0)
                 }
-                .padding(CYSpacing.lg)
+                .padding(CYDS.Space.x4)
+                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                        .stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+                )
             }
-            .cyDomainCard(radius: CYRadius.lg, padding: 0)
-            .listRowInsets(EdgeInsets(top: CYSpacing.xs, leading: 0, bottom: CYSpacing.xs, trailing: 0)).listRowBackground(Color.clear)
-        } header: { E1IconHeader(systemImage: "calendar", title: appLocalized("registration.sheet.activityHeader", locale: locale)) }
+            .listRowInsets(EdgeInsets(top: CYDS.Space.x2, leading: 0, bottom: CYDS.Space.x1, trailing: 0))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+        }
+    }
+
+    /// MP `cy-session-picker` tactile selectable ticket/session cards + compact `- 1 +` quantity stepper.
+    private var ticketCardsSection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                ForEach(flow.activity.tickets) { ticket in
+                    let isSelected = ticket.id == flow.selectedTicketID
+                    let isLockedPaid = !paymentsOpen && (ticket.price.map { $0 > .zero } ?? true)
+                    let canSelect = flow.canEdit && flow.waitlistStatus?.state != .offered && !isLockedPaid
+                    Button {
+                        focusedField = nil
+                        guard canSelect else { return }
+                        if flow.selectTicket(id: ticket.id) {
+                            ticketQuantity = 1
+                            Task { await flow.requestQuote() }
+                        }
+                    } label: {
+                        RegistrationTicketCard(
+                            title: ticket.name,
+                            sessionMeta: ticketSessionMeta(ticket),
+                            remainingSpots: ticket.remainingInventory,
+                            isSoldOut: ticket.isSoldOut,
+                            formattedAmount: ticketPriceText(ticket.price),
+                            selected: isSelected,
+                            isLocked: isLockedPaid,
+                            locale: locale
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!canSelect && !isSelected)
+                    .accessibilityIdentifier("registration.ticketCard.\(ticket.id)")
+                }
+
+                // Compact quantity stepper (`- 1 +`), aligned with single-ticket-per-registration server flow.
+                quantityStepperRow
+            }
+            .listRowInsets(EdgeInsets(top: CYDS.Space.x1, leading: 0, bottom: CYDS.Space.x2, trailing: 0))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+        } header: {
+            E1IconHeader(systemImage: "ticket", title: PlayCloseCopy.text("票种与场次", "Tickets & sessions", locale))
+        }
+    }
+
+    /// Compact `- 1 +` quantity stepper in OLED Dark (`CYDS.Tone.card` + `CYDS.Tone.raised` capsule controls).
+    private var quantityStepperRow: some View {
+        let maxQty = 1
+        return HStack(spacing: CYDS.Space.x3) {
+            Text(verbatim: PlayCloseCopy.text("数量", "Quantity", locale))
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
+            Spacer(minLength: CYDS.Space.x2)
+            HStack(spacing: 0) {
+                Button {
+                    if ticketQuantity > 1 { ticketQuantity -= 1 }
+                } label: {
+                    Image(systemName: "minus")
+                        .cyText(.caption, weight: .semibold)
+                        .foregroundStyle(ticketQuantity > 1 ? CYDS.Tone.text : CYDS.Tone.text3)
+                        .frame(width: 34, height: 32)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(ticketQuantity <= 1 || !flow.canEdit)
+                .accessibilityLabel(Text(verbatim: PlayCloseCopy.text("减少数量", "Decrease quantity", locale)))
+
+                Text(verbatim: String(ticketQuantity))
+                    .cyText(.numericBody, weight: .semibold)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.text)
+                    .frame(minWidth: 32)
+
+                Button {
+                    if ticketQuantity < maxQty { ticketQuantity += 1 }
+                } label: {
+                    Image(systemName: "plus")
+                        .cyText(.caption, weight: .semibold)
+                        .foregroundStyle(ticketQuantity < maxQty ? CYDS.Tone.text : CYDS.Tone.text3)
+                        .frame(width: 34, height: 32)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(ticketQuantity >= maxQty || !flow.canEdit)
+                .accessibilityLabel(Text(verbatim: PlayCloseCopy.text("增加数量", "Increase quantity", locale)))
+            }
+            .background(CYDS.Tone.raised, in: Capsule())
+            .overlay(Capsule().stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+        }
+        .padding(.horizontal, CYDS.Space.x4)
+        .padding(.vertical, CYDS.Space.x3)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                .stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("registration.form.quantityStepper")
+    }
+
+    /// Formats time / session meta for a ticket card from its session timestamps, meeting point, or description.
+    private func ticketSessionMeta(_ ticket: ActivityTicket) -> String? {
+        var parts: [String] = []
+        if let start = ticket.startTime?.trimmingCharacters(in: .whitespacesAndNewlines), !start.isEmpty {
+            let formattedStart = QuestifyCardText.date(start, locale: locale, displayTimeZone: .current) ?? start
+            if let end = ticket.endTime?.trimmingCharacters(in: .whitespacesAndNewlines), !end.isEmpty {
+                let formattedEnd = QuestifyCardText.date(end, locale: locale, displayTimeZone: .current) ?? end
+                parts.append("\(formattedStart) – \(formattedEnd)")
+            } else {
+                parts.append(formattedStart)
+            }
+        }
+        if let point = ticket.meetingPoint, !point.isEmpty {
+            parts.append(point)
+        } else if parts.isEmpty, let desc = ticket.description?.trimmingCharacters(in: .whitespacesAndNewlines), !desc.isEmpty {
+            parts.append(desc)
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
     /// Apple Maps link for the venue: the activity's coordinate when valid, else an address search (MP `openAddress`).
     private func venueMapURL(_ venue: String) -> URL? {
@@ -746,23 +908,37 @@ struct RegistrationSheetView: View {
             }
         }
     }
+    /// Total price text shown on the left of the sticky checkout bar (`合计 ¥...` or `免费`).
+    private var checkoutTotalDisplayText: String {
+        if let quote = flow.quoteState.quoteValue, let pay = quote.payAmount {
+            if pay == .zero { return appLocalized("registration.sheet.free", locale: locale) }
+            return RegistrationUIMoney.display(
+                pay,
+                locale: locale,
+                currencyCode: RegistrationUIMoney.quoteDisplayCode(quote.currency) ?? RegistrationUIMoney.yuanCurrencyCode
+            ) ?? ticketPriceText(flow.selectedTicket?.price)
+        }
+        return ticketPriceText(flow.selectedTicket?.price)
+    }
+
     private var checkoutBarControls: some View {
         let copy = CoreLoopCopy(locale: locale)
         return Group {
-            VStack(spacing: CYSpacing.sm) {
+            VStack(spacing: CYDS.Space.x3) {
                 payMethodBarRow
-                // MP baoming.wxml:325-328 bmbottom_box: the separate, unticked sharing consent (PIPL Art. 23) sits
-                // in the bottom bar directly above the button, so "tick it first" points at something in view.
+                // MP baoming.wxml:325-328 bmbottom_box / cy-consent-check: separate, never pre-checked sharing consent (PIPL Art. 23).
                 if flow.creationPolicy.permitsCreation {
                     Toggle(LocalizedStringKey("registration.r3.hostShareConsent"), isOn: Binding(get: { flow.consented }, set: flow.setConsent))
-                        .font(.footnote)
-                        .disabled(!flow.canEdit).accessibilityIdentifier("registration.form.consent")
+                        .toggleStyle(RegistrationConsentCheckboxStyle())
+                        .disabled(!flow.canEdit)
+                        .accessibilityIdentifier("registration.form.consent")
                 }
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     // Sweep 04:50: the reason sits above the disabled button (footnote), never as the button label.
                     if let reason = footnoteReason(copy) {
                         Label { Text(verbatim: reason) } icon: { Image(systemName: "info.circle") }
-                            .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityIdentifier("registration.form.blockReason")
                     }
@@ -774,36 +950,54 @@ struct RegistrationSheetView: View {
                         .accessibilityIdentifier("registration.form.retryQuote")
                     }
                 }
-                CurA11yActions {
-                    TimelineView(.periodic(from: .now, by: 1)) { _ in
-                        let blocked = flow.confirmationBlock != nil
-                        let titleKey: LocalizedStringKey = submitLabelText(copy, blocked: blocked).map { LocalizedStringKey($0) } ?? "registration.form.review"
-                        CYSubmitButton(titleKey, phase: submitPhase, kind: .primary, fullWidth: true) {
-                            focusedField = nil
-                            if blocked { blockedTaps += 1; return }
-                            if flow.prepareConfirmation() {
-                                if paymentsOpen,
-                                   flow.confirmation?.quote.requiresNonRefundableConfirmation == true,
-                                   !nonRefundableConfirmed {
-                                    showingNonRefundable = true
-                                } else {
-                                    showingConfirmation = true
+                // MP `cy-session-picker` `.sp-foot` sticky bottom checkout bar: left total price, right full-pill primary CTA.
+                HStack(alignment: .center, spacing: CYDS.Space.x4) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: PlayCloseCopy.text("合计", "Total", locale))
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                        Text(verbatim: checkoutTotalDisplayText)
+                            .cyText(.numericTitle, weight: .bold)
+                            .monospacedDigit()
+                            .foregroundStyle(CYDS.Tone.text)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("registration.form.checkoutBarTotal")
+
+                    CurA11yActions {
+                        TimelineView(.periodic(from: .now, by: 1)) { _ in
+                            let blocked = flow.confirmationBlock != nil
+                            let titleKey: LocalizedStringKey = submitLabelText(copy, blocked: blocked).map { LocalizedStringKey($0) } ?? "registration.form.review"
+                            CYSubmitButton(titleKey, phase: submitPhase, kind: .primary, fullWidth: true) {
+                                focusedField = nil
+                                if blocked { blockedTaps += 1; return }
+                                if flow.prepareConfirmation() {
+                                    if paymentsOpen,
+                                       flow.confirmation?.quote.requiresNonRefundableConfirmation == true,
+                                       !nonRefundableConfirmed {
+                                        showingNonRefundable = true
+                                    } else {
+                                        showingConfirmation = true
+                                    }
                                 }
                             }
+                            // MP baoming.wxml:329 `disabled="{{!canPay}}"`: blocked draws the system disabled state; the reason sits above.
+                            .disabled(blocked)
+                            .cyHaptic(.warning, trigger: blockedTaps)
+                            .onChange(of: blockedTaps) { _, _ in toastMessage = blockReason(copy) }
+                            .accessibilityHint(blockReason(copy) ?? "")
+                            // The spoken name is the visible title (e.g. "Pay ¥12.50 with WeChat Pay"), so VoiceOver and Voice Control match the screen.
+                            .pageTemplateControl(
+                                label: submitLabelText(copy, blocked: blocked).map { Text(verbatim: $0) } ?? Text("registration.form.review"),
+                                hint: blockReason(copy).map { Text(verbatim: $0) },
+                                traits: .isButton
+                            )
+                            .pageTemplateReadingOrder(1)
+                            .accessibilityIdentifier("registration.form.review")
                         }
-                        // MP baoming.wxml:329 `disabled="{{!canPay}}"`: blocked draws the system disabled state; the reason sits above.
-                        .disabled(blocked)
-                        .cyHaptic(.warning, trigger: blockedTaps)
-                        .onChange(of: blockedTaps) { _, _ in toastMessage = blockReason(copy) }
-                        .accessibilityHint(blockReason(copy) ?? "")
-                        // The spoken name is the visible title (e.g. "Pay ¥12.50 with WeChat Pay"), so VoiceOver and Voice Control match the screen.
-                        .pageTemplateControl(
-                            label: submitLabelText(copy, blocked: blocked).map { Text(verbatim: $0) } ?? Text("registration.form.review"),
-                            hint: blockReason(copy).map { Text(verbatim: $0) },
-                            traits: .isButton
-                        )
-                        .pageTemplateReadingOrder(1)
-                        .accessibilityIdentifier("registration.form.review")
                     }
                 }
             }
@@ -1004,8 +1198,8 @@ struct RegistrationSheetView: View {
                             HStack(spacing: 6) {
                                 ticketPriceLabel(ticket)
                                 Image(systemName: "chevron.right")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(.tertiary)
+                                    .cyText(.caption, weight: .semibold)
+                                    .foregroundStyle(CYDS.Tone.text3)
                                     .accessibilityHidden(true)
                             }
                         } label: { Text(verbatim: ticket.name).foregroundStyle(.primary) }
@@ -1238,6 +1432,19 @@ struct RegistrationSheetView: View {
                     }
                     if Self.positive(quote.couponDeductYuan) {
                         RegistrationAmountRow(key: "registration.form.couponDiscount", amount: quote.couponDeductYuan, deduction: true, currencyCode: RegistrationUIMoney.yuanCurrencyCode)
+                    } else if case .ready(let coupons) = couponPhase {
+                        let usableCoupons = coupons.filter(\.usable)
+                        if !usableCoupons.isEmpty {
+                            LabeledContent {
+                                Text(verbatim: usableCoupons.first?.faceText ?? PlayCloseCopy.text("\(usableCoupons.count) 张可用", "\(usableCoupons.count) available", locale))
+                                    .cyText(.bodyCompact)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                            } label: {
+                                Text(verbatim: PlayCloseCopy.text("优惠券", "Coupons", locale))
+                                    .foregroundStyle(CYDS.Tone.text)
+                            }
+                            .accessibilityIdentifier("registration.form.couponAvailable")
+                        }
                     }
                     // Source R11 p1 F-10 / P-32: no points (or a ¥0 ticket) means no points row at all, never "−¥0".
                     if showsPointsRow(quote) {
@@ -1342,20 +1549,127 @@ struct RegistrationSheetView: View {
     }
 }
 
-/// R10-PC-C-N8: a system list row with a trailing checkmark for the picked value.
-/// Hosted in a `Button`, where `.primary` / `.secondary` resolve to the tint: explicit `Color` keeps the title black, the checkmark tinted.
+/// Tactile selectable ticket/session card matching MP `cy-session-picker` (`.sp-ticket`) in OLED Dark.
+private struct RegistrationTicketCard: View {
+    let title: String
+    let sessionMeta: String?
+    let remainingSpots: Int?
+    let isSoldOut: Bool
+    let formattedAmount: String
+    let selected: Bool
+    let isLocked: Bool
+    let locale: Locale
+
+    var body: some View {
+        HStack(alignment: .top, spacing: CYDS.Space.x3) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                Text(verbatim: title)
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+
+                if let sessionMeta, !sessionMeta.isEmpty {
+                    Text(verbatim: sessionMeta)
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
+
+                if isSoldOut {
+                    spotsBadge(PlayCloseCopy.text("已售罄", "Sold out", locale), tone: CYDS.Tone.text3)
+                } else if let remainingSpots, remainingSpots > 0 {
+                    let badgeText = PlayCloseCopy.text("余 \(remainingSpots) 席", "\(remainingSpots) left", locale)
+                    spotsBadge(badgeText, tone: remainingSpots <= 5 ? CYDS.Tone.warning : CYDS.Tone.text2)
+                }
+            }
+
+            Spacer(minLength: CYDS.Space.x2)
+
+            VStack(alignment: .trailing, spacing: CYDS.Space.x2) {
+                Text(verbatim: formattedAmount)
+                    .cyText(.numericTitle, weight: .bold)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .cyText(.body)
+                    .foregroundStyle(selected ? CYDS.Tone.text : CYDS.Tone.hairline)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(CYDS.Space.x4)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                .stroke(selected ? CYDS.Tone.text : CYDS.Tone.hairline, lineWidth: selected ? 1.5 : 1)
+        )
+        .opacity((isSoldOut || isLocked) && !selected ? 0.45 : 1)
+        .contentShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func spotsBadge(_ text: String, tone: Color) -> some View {
+        Text(verbatim: text)
+            .cyText(.caption, weight: .medium)
+            .foregroundStyle(tone)
+            .padding(.horizontal, CYDS.Space.x2)
+            .padding(.vertical, 3)
+            .background(CYDS.Tone.raised, in: Capsule())
+            .padding(.top, 2)
+    }
+}
+
+/// Explicit consent checkbox row matching MP `cy-consent-check` (never pre-checked, full-row 44pt+ tap target,
+/// keeps SwiftUI `Toggle` switch accessibility role for `registration.form.consent`).
+private struct RegistrationConsentCheckboxStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            configuration.isOn.toggle()
+        } label: {
+            HStack(alignment: .top, spacing: CYDS.Space.x2) {
+                Image(systemName: configuration.isOn ? "checkmark.circle.fill" : "circle")
+                    .cyText(.body)
+                    .foregroundStyle(configuration.isOn ? CYDS.Tone.text : CYDS.Tone.text3)
+                    .accessibilityHidden(true)
+                configuration.label
+                    .cyText(.caption)
+                    .foregroundStyle(configuration.isOn ? CYDS.Tone.text : CYDS.Tone.text2)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(minHeight: CYDS.Size.touch, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// R10-PC-C-N8: an OLED Dark list row with a trailing checkmark for the picked value.
 private struct RegistrationPickerRow: View {
     let title: String
     let subtitle: String?
     let selected: Bool
     var body: some View {
-        HStack {
+        HStack(spacing: CYDS.Space.x3) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: title).foregroundStyle(Color.primary)
-                if let subtitle, !subtitle.isEmpty { Text(verbatim: subtitle).font(.subheadline).foregroundStyle(Color.secondary) }
+                Text(verbatim: title)
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                if let subtitle, !subtitle.isEmpty {
+                    Text(verbatim: subtitle)
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
             }
             Spacer()
-            if selected { Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true) }
+            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                .cyText(.body)
+                .foregroundStyle(selected ? CYDS.Tone.text : CYDS.Tone.hairline)
+                .accessibilityHidden(true)
         }
         .contentShape(Rectangle())
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -1704,22 +2018,25 @@ private struct RegistrationChoiceRow: View {
             HStack(spacing: 6) {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(verbatim: value)
-                        .foregroundStyle(.secondary)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text2)
                     if let detail, !detail.isEmpty {
                         Text(verbatim: detail)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
                             .monospacedDigit()
                     }
                 }
                 .multilineTextAlignment(.trailing)
                 Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text3)
                     .accessibilityHidden(true)
             }
         } label: {
-            Text(title).foregroundStyle(.primary)
+            Text(title)
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
         }
         .contentShape(Rectangle())
     }

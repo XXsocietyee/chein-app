@@ -304,7 +304,7 @@ extension EnvironmentValues {
             }
             .scrollContentBackground(.hidden)
             .background(CYDS.Tone.bg)
-            .preferredColorScheme(.dark)
+            .cyCreatorAuthoringRoot()
             .navigationBarTitleDisplayMode(.inline)
             .navigationTitle(Text("projectPlace.title", tableName: "ProjectNodePlacePicker"))
             .cyTransparentEdgeNav()

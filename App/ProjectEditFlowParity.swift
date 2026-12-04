@@ -226,7 +226,7 @@ extension EnvironmentValues {
             subtitle: MerchantCloseCopy.text("NPC设定已写入当前节点。", "NPC configuration saved to this node.", locale)
         )
         .task { await load() }
-        .preferredColorScheme(.dark)
+        .cyCreatorAuthoringRoot()
     }
     private func load() async {
         phase = .loading

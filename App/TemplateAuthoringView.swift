@@ -292,7 +292,7 @@ extension EnvironmentValues {
     private enum Step { case intro, name, edit }
     @StateObject private var model: TemplateAuthoringModel
     @StateObject private var media: TemplateMediaReviewController
-    @State private var step: Step = .intro
+    @State private var step: Step = .edit
     @State private var preview = false
     @State private var discard = false
     @State private var toastMessage: String?
@@ -311,7 +311,26 @@ extension EnvironmentValues {
     @StateObject private var undoCenter = ProjectEditUndoCenter()
     @Environment(\.undoManager) private var undoManager
     @State private var gameplayPicker = false
+    @State private var participationSheet = false
+    @State private var venueSheet = false
+    @State private var categorySheet = false
+    @State private var categoryNames: [Int: String] = [:]
+    @State private var activeModuleSheet: OptionalModuleSheet?
     @State private var showsSignIn = false
+
+    private enum OptionalModuleSheet: String, Identifiable {
+        case reward, story, voice, feedback, tools
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .reward: return "完成奖励"
+            case .story: return "节点剧情"
+            case .voice: return "语音播报"
+            case .feedback: return "结果反馈"
+            case .tools: return "工具与高级设置"
+            }
+        }
+    }
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let makeCoverService: (() -> ActivityCoverService?)?
@@ -336,12 +355,13 @@ extension EnvironmentValues {
          canReturnSavedDraft: @escaping (TemplateAuthoringSavedDraft) -> Bool = { _ in false },
          makeCoverService: (() -> ActivityCoverService?)? = nil,
          coverSession: @escaping () -> PublishingSession? = { nil },
-         startsInEditor: Bool = false,
+         startsInEditor: Bool = true,
          from: String? = nil) {
         self.makeCoverService = makeCoverService; self.coverSession = coverSession
         self.from = from
-        // MP `pages/publish/temp/index` opens on the editor (the intro is its own page, template-intro).
-        _step = State(initialValue: startsInEditor ? .edit : .intro)
+        // MP `pages/publish/temp/index` lands directly on the full single-page editor form.
+        _ = startsInEditor
+        _step = State(initialValue: .edit)
         let value = TemplateAuthoringModel(coordinator: coordinator)
         value.mediaImageSelectionApproved = imageSelectionApproved; value.mediaFixtureMode = mediaFixtureMode
         _model = StateObject(wrappedValue: value)
@@ -400,9 +420,10 @@ extension EnvironmentValues {
         let otherInfo = issues.contains { !$0.hasPrefix("templateHint.") && EditorOutline.section(forIssue: $0) == .info }
         return hint && !otherInfo
     }
-    /// verify-r2 N-01: the topic-editor domain wraps the whole page (ground, section bar, bottom bar), not only the Form.
+    /// White/light creator palette matching MP `theme-topic-editor` (`temp` page).
     var body: some View {
-        pageBody.cyDomainScreen(.topicEditor)
+        pageBody
+            .cyCreatorAuthoringRoot()
             .cySheet(isPresented: $showsSignIn) { LoginView(intent: .player) }
     }
     @ViewBuilder private var pageBody: some View {
@@ -545,58 +566,74 @@ extension EnvironmentValues {
         .editorToast($undoCenter.toast)
         .navigationTitle(model.coordinator.session != nil && step == .edit ? appLocalized("templateAuthor.editNavTitle", locale: locale) : appLocalized("templateAuthor.title", locale: locale))
         .navigationBarTitleDisplayMode(.inline)
-        .cyPushedChrome(domain: .topicEditor)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if model.coordinator.session != nil, step == .edit {
-                EditorSectionBar(outline: outline) { jump(to: $0, proxy) }
-            }
-        }
+        .cyPushedChrome(domain: .merchant)
         .toolbar {
             if model.coordinator.session != nil, step == .edit {
-                // r10 C-T5: MP temp/index.wxml:1492-1494 has 保存草稿 + 发布 in the floating bottom bar;
-                // 预览 and the app-only 保存到此设备 live in the top-right bar.
                 ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: CYDS.Space.x2) {
-                        Button { if model.draft.publishIssues.isEmpty { preview = true } else { previewMissing = true } } label: {
-                            Label { EditorKitText.text("editorKit.preview") } icon: { Image(systemName: "play.circle") }
-                        }
-                        .disabled(!model.canEdit || model.draft.validationMethod == .preference)
-                        .accessibilityIdentifier("templateAuthor.preview")
-                        Menu {
-                            Button { model.save() } label: { Text("templateAuthor.saveLocal") }
-                                .disabled(!model.canEdit)
-                                .accessibilityIdentifier("templateAuthor.saveLocal")
-                        } label: {
-                            Label("fixr10.ap.moreActions", systemImage: "ellipsis.circle")
-                        }
-                        .accessibilityIdentifier("templateEditorMenu.more")
+                    Menu {
+                        Button { model.save() } label: { Text("templateAuthor.saveLocal") }
+                            .disabled(!model.canEdit)
+                            .accessibilityIdentifier("templateAuthor.saveLocal")
+                    } label: {
+                        Label("fixr10.ap.moreActions", systemImage: "ellipsis.circle")
                     }
+                    .accessibilityIdentifier("templateEditorMenu.more")
                 }
             }
         }
-        .cyPinnedPrimary {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             if model.coordinator.session != nil, step == .edit {
-                HStack(spacing: CYDS.Space.x3) {
-                    // C-T5 (MP temp wxml:1479): 保存草稿 is hidden for citynode/fabu; otherwise sits in the floating bottom bar as secondary 52pt pill.
-                    if from != "citynode" && from != "fabu" {
-                        Button { model.prepare(.saveDraft) } label: { Text("templateAuthor.reviewDraft") }
+                VStack(spacing: 0) {
+                    Divider()
+                        .overlay(CYDS.Tone.hairline.opacity(0.45))
+                    HStack(spacing: CYDS.Space.x2) {
+                        Button {
+                            if model.draft.publishIssues.isEmpty { preview = true } else { previewMissing = true }
+                        } label: {
+                            HStack(spacing: CYDS.Space.x1) {
+                                Image(systemName: "play.circle")
+                                    .cyText(.bodyMedium)
+                                Text(verbatim: "查看预览")
+                                    .cyText(.bodyCompact, weight: .semibold)
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(CYDS.Tone.text)
+                            .padding(.horizontal, CYDS.Space.x3)
+                            .frame(minHeight: CYDS.Size.button)
+                            .background(CYDS.Tone.raised, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!model.canEdit || model.draft.validationMethod == .preference)
+                        .accessibilityIdentifier("templateAuthor.preview")
+
+                        // C-T5 (MP temp wxml:1479): 保存草稿 is hidden for citynode/fabu.
+                        if from != "citynode" && from != "fabu" {
+                            Button { model.prepare(.saveDraft) } label: {
+                                Text("templateAuthor.reviewDraft")
+                                    .lineLimit(1)
+                            }
                             .buttonStyle(.cy(.secondary, .l))
                             .disabled(!model.canEdit || !model.draft.canSave || model.draft.validationMethod.isLocalConfigurationOnly)
                             .accessibilityIdentifier("templateAuthor.reviewDraft")
-                    }
-                    if onSavedDraft == nil {
-                        // CF-17: the primary stays enabled for missing data and jumps to the first problem.
-                        Button {
-                            if model.draft.publishIssues.isEmpty { model.prepare(.publish) } else { jumpToFirstError(proxy) }
-                        } label: {
-                            // C-T6b: merchant scope reads 保存并绑定 / 保存玩法 (template-intro/index.js:296).
-                            Text(publishLabelKey)
                         }
-                        .buttonStyle(.cy(.primary, .l))
-                        .disabled(!model.canEdit || model.draft.validationMethod.isLocalConfigurationOnly)
-                        .accessibilityIdentifier("templateAuthor.reviewPublish")
+                        if onSavedDraft == nil {
+                            // CF-17: the primary stays enabled for missing data and jumps to the first problem.
+                            Button {
+                                if model.draft.publishIssues.isEmpty { model.prepare(.publish) } else { jumpToFirstError(proxy) }
+                            } label: {
+                                Text(publishLabelKey)
+                                    .lineLimit(1)
+                            }
+                            .buttonStyle(.cy(.primary, .l))
+                            .disabled(!model.canEdit || model.draft.validationMethod.isLocalConfigurationOnly)
+                            .accessibilityIdentifier("templateAuthor.reviewPublish")
+                        }
                     }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.top, CYDS.Space.x2)
+                    .padding(.bottom, CYDS.Space.x2)
                 }
+                .background(CYDS.Tone.card)
             }
         }
         .onChange(of: pendingJump) { _, jumpNow in
@@ -614,13 +651,13 @@ extension EnvironmentValues {
                     accessibilityID: "editorKit.templatePreviewMissing"
                 ) { previewMissing = false; pendingJump = true }
             }
-            .themeDomain(.topicEditor)
+            .cyCreatorAuthoringRoot()
         }
         .modifier(TemplateAuthoringExitGuard(model: model, overlaysOpen: { preview || discard || previewMissing || media.review != nil }))
         .disabled(model.busy)
         .task { model.load(); media.reload() }
         .onChange(of: model.draft) { _, _ in model.changed() }
-        .onChange(of: sessionRevision) { _, _ in preview = false; step = .intro; model.load(); media.reload() }
+        .onChange(of: sessionRevision) { _, _ in preview = false; step = .edit; model.load(); media.reload() }
         .onDisappear { if !cover.hasNativeSelection { cover.disappear() } }
         .onDisappear { if !questionImage.hasNativeSelection { questionImage.disappear() } }
         .onDisappear { media.retire(); model.leave() }
@@ -631,7 +668,7 @@ extension EnvironmentValues {
         .background { RetainedImagePresenterHost(host: cover.pickerHost).frame(width: 0, height: 0) }
         .background { ActivityCoverLifetime(owner: questionImage, departure: {}).frame(width: 0, height: 0) }
         .background { RetainedImagePresenterHost(host: questionImage.pickerHost).frame(width: 0, height: 0) }
-        // Categorized Liquid Glass Gameplay Picker exposing all 5 MP categories and ~30+ game types.
+        // Categorized Gameplay Picker exposing all 5 MP categories and 37 game types.
         .editorSheet(isPresented: $gameplayPicker, family: .gameplayPicker) {
             TemplateGameplayPickerSheet(
                 current: model.draft.validationMethod,
@@ -642,7 +679,27 @@ extension EnvironmentValues {
                 commitD20: { model.selectCatalogD20() },
                 activeKey: TemplateGameplayPickerSheet.activeItem(for: model.draft).id
             )
-            .themeDomain(.topicEditor)
+            .cyCreatorAuthoringRoot()
+        }
+        .cySheet(isPresented: $participationSheet) {
+            participationPickerSheet
+                .cyCreatorAuthoringRoot()
+        }
+        .cySheet(isPresented: $venueSheet) {
+            venuePickerSheet
+                .cyCreatorAuthoringRoot()
+        }
+        .cySheet(isPresented: $categorySheet) {
+            TemplateCategoryInlineSheet(model: model, reader: metadataReader) { rows in
+                var names: [Int: String] = [:]
+                for row in rows where names[row.id] == nil { names[row.id] = row.name }
+                categoryNames = names
+            }
+            .cyCreatorAuthoringRoot()
+        }
+        .cySheet(item: $activeModuleSheet) { sheet in
+            optionalModuleSheetView(sheet)
+                .cyCreatorAuthoringRoot()
         }
         .preference(key: TemplateAuthoringSavedResultPreferenceKey.self, value: TemplateAuthoringSavedResultObservation.capture(model: model, eligible: onSavedDraft == nil))
         .preference(key: TemplateAuthoringPublishResultPreferenceKey.self, value: TemplateAuthoringPublishResultObservation.capture(model: model, eligible: onSavedDraft == nil))
@@ -650,12 +707,12 @@ extension EnvironmentValues {
         .cySheet(isPresented: $preview) {
             TemplateConfiguredRehearsalPreview(model: model) { TemplateAuthoringPreviewView(draft: model.draft) }
                 .cyDomainSheet(detents: [.half, .full])
-                .themeDomain(.topicEditor)
+                .cyCreatorAuthoringRoot()
         }
         .cySheet(item: $model.review, onDismiss: { model.cancel() }) { value in
             NavigationStack { TemplateAuthoringReviewView(review: value, canSimulate: model.coordinator.canSimulate, canSubmit: model.coordinator.canSubmit, busy: model.busy, confirm: { model.startConfirm(value) }, cancel: { model.cancel() }) }
                 .cyDomainSheet(detents: [.half, .full])
-                .themeDomain(.topicEditor)
+                .cyCreatorAuthoringRoot()
         }
         // G11: the discard confirm is the design-system centred modal (MP cy-modal), buttons pinned.
         .cyModalConfirm(
@@ -738,9 +795,23 @@ extension EnvironmentValues {
 
     private enum QuickParticipationMode: String, CaseIterable, Identifiable {
         case direct = "直接进入"
-        case gps = "GPS 到点"
-        case scan = "扫码触发"
+        case scan = "扫码参与"
+        case gps = "到达定位"
         var id: String { rawValue }
+        var subtitle: String {
+            switch self {
+            case .direct: return "玩家点开节点即可直接开始"
+            case .scan: return "扫描现场二维码后触发玩法"
+            case .gps: return "到达指定定位范围后解锁"
+            }
+        }
+        var systemImage: String {
+            switch self {
+            case .direct: return "checkmark.circle"
+            case .scan: return "qrcode.viewfinder"
+            case .gps: return "location.circle"
+            }
+        }
     }
 
     private var activeParticipationMode: QuickParticipationMode {
@@ -777,309 +848,98 @@ extension EnvironmentValues {
         model.changed()
     }
 
-    private var activeRewardXPText: String {
-        if let game = model.draft.advanced.enabledGames.first {
-            let raw = model.draft.advanced.text(game.section, "xp")
-            return raw.isEmpty ? "0 积分" : "+\(raw) 积分"
+    private var venueDisplayText: String {
+        guard let raw = model.draft.usageLocation, !raw.isEmpty else { return "请选择" }
+        if let preset = TemplateVenuePreset(storedValue: raw) {
+            return appLocalized(String.LocalizationValue(stringLiteral: preset.labelKey), locale: locale)
         }
-        if let family = model.draft.advanced.enabledCreatorFamilies.first {
-            let raw = model.draft.advanced.text(family.rawValue, "xp")
-            return raw.isEmpty ? "0 积分" : "+\(raw) 积分"
-        }
-        return model.draft.rewardEnabled ? "已开启" : "未开启"
+        return raw
     }
 
-    private var activeMaxTriesText: String {
-        if let game = model.draft.advanced.enabledGames.first {
-            let raw = model.draft.advanced.text(game.section, game == .stopwatch ? "tries" : "maxAttempts")
-            return (raw.isEmpty || raw == "0") ? "不限" : "\(raw) 次"
-        }
-        if let family = model.draft.advanced.enabledCreatorFamilies.first {
-            let key = family == .typeIn ? "tries" : "maxTries"
-            let raw = model.draft.advanced.text(family.rawValue, key)
-            return (raw.isEmpty || raw == "0") ? "不限" : "\(raw) 次"
-        }
-        return "不限"
+    private var selectedCategoryIDs: [Int] {
+        let selection = TemplateMetadataCategorySelection(raw: model.draft.activityCategoryids)
+        return selection.isSupported ? selection.selectedIDs : []
     }
 
-    /// Mini-program publish/temp order (index.wxml:1213): gameplay and its settings, participation, rules, cover and
-    /// name, template info, then the optional groups (reward and story, tools); then save draft, preview and publish.
+    private func removeCategoryID(_ id: Int) {
+        guard model.canEdit else { return }
+        var selection = TemplateMetadataCategorySelection(raw: model.draft.activityCategoryids)
+        guard selection.isSupported else { return }
+        selection.toggle(id)
+        model.draft.activityCategoryids = selection.savedValue
+        model.changed()
+    }
+
+    private var hasOutcomeFeedbackConfigured: Bool {
+        TemplateR5Authoring.rows(model.draft.advanced).contains {
+            TemplateAuthoringOutcomeFeedbackSection.hasContent($0.value)
+        }
+    }
+
+    private var hasToolsConfigured: Bool {
+        model.draft.advanced.enabled("timer")
+            || model.draft.advanced.hasRootAuthoringConfiguration
+            || !TemplateCreatorAnswerRules.families(model.draft.advanced).isEmpty
+            || !(model.draft.hint1 ?? "").isEmpty
+            || !(model.draft.hint2 ?? "").isEmpty
+            || !(model.draft.answerReveal ?? "").isEmpty
+    }
+
+    /// Exact Mini-Program `pages/publish/temp/index.wxml` single-page white-card flow:
+    /// 1. Hero Cover + Title unified white card (`cg-hero`)
+    /// 2. `| 模板信息` white card (hidden when `from == "fabu"`)
+    /// 3. `| 玩法规则` white card
+    /// 4. `玩法模块` section (Participation card + Core Gameplay card with inline config + Optional Modules popup rows)
     @ViewBuilder private func editor(_ proxy: ScrollViewProxy) -> some View {
         let activeCatalog = TemplateGameplayPickerSheet.activeItem(for: model.draft)
         Group {
-            // CF-22: one save status, an icon plus two characters; details on tap.
-            HStack {
-                EditorSaveChip(
-                    state: model.coordinator.locked ? .failed : .saved,
-                    detail: EditorKitText.text(model.coordinator.locked ? "editorKit.save.detail.pending" : "editorKit.save.detail.local")
+            // 1. Hero Cover + Title Unified White Card (`cg-hero`)
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                TemplateAuthoringCoverHeader(
+                    imageURL: model.draft.imgUrl,
+                    title: $model.draft.title,
+                    editable: model.canEdit,
+                    defaultCover: TemplateInteractionDefaultCover.image(title: model.draft.title, advanced: model.draft.advanced),
+                    showsTitleField: true,
+                    onTapCover: {
+                        if makeCoverService != nil || environmentCover != nil {
+                            cover.openAction()()
+                        }
+                    },
+                    onClearCover: {
+                        guard model.canEdit else { return }
+                        model.draft.imgUrl = nil
+                        model.changed()
+                    }
                 )
-                Spacer(minLength: 0)
-            }
-
-            // Top centered glass header: canonical editable 玩法名称 + selected game badge with [更换玩法] pill.
-            TemplateGlassModuleCard {
-                VStack(spacing: CYDS.Space.x3) {
-                    let limitedTitle = Binding(
-                        get: { model.draft.title },
-                        set: { model.draft.title = EditorCounter.clamp($0, limit: TemplateAuthoringCoverHeader.titleLimit) }
-                    )
-                    HStack(spacing: CYDS.Space.x2) {
-                        TextField(
-                            "",
-                            text: limitedTitle,
-                            prompt: Text("templateAuthor.prompt.title").foregroundStyle(CYDS.Tone.text3)
-                        )
-                        .cyText(.sectionTitle)
-                        .foregroundStyle(CYDS.Tone.text)
-                        .multilineTextAlignment(.center)
-                        .submitLabel(.done)
-                        .accessibilityIdentifier("templateAuthor.field.title")
-                        .accessibilityHint(model.canEdit ? EditorKitText.text("editorKit.cover.editTitleHint") : Text(verbatim: ""))
-                        TemplateBasicFieldClearButton(model: model, field: .title)
-                    }
-
-                    HStack(spacing: CYDS.Space.x2) {
-                        Image(systemName: activeCatalog.systemImage)
-                            .cyText(.bodyMedium, weight: .semibold)
-                            .foregroundStyle(CYDS.Tone.text)
-                            .accessibilityHidden(true)
-                        Text(verbatim: activeCatalog.title)
-                            .cyText(.bodyMedium, weight: .semibold)
-                            .foregroundStyle(CYDS.Tone.text)
-                        Text(verbatim: activeCatalog.category.rawValue)
-                            .cyText(.micro, weight: .medium)
-                            .foregroundStyle(CYDS.Tone.text2)
-                            .padding(.horizontal, CYDS.Space.x2)
-                            .padding(.vertical, CYDS.Space.x1)
-                            .background(CYDS.Tone.raised, in: Capsule())
-
-                        Spacer(minLength: CYDS.Space.x2)
-
-                        Button { gameplayPicker = true } label: {
-                            HStack(spacing: CYDS.Space.x1) {
-                                Text(verbatim: "更换玩法")
-                                    .cyText(.caption, weight: .semibold)
-                                Image(systemName: "chevron.right")
-                                    .cyText(.micro, weight: .semibold)
-                            }
-                            .foregroundStyle(CYDS.Tone.onAccent)
-                            .padding(.horizontal, CYDS.Space.x3)
-                            .frame(minHeight: 32)
-                            .background(CYDS.Tone.accent, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("templateAuthor.method")
-                    }
-                    .padding(.horizontal, CYDS.Space.x3)
-                    .padding(.vertical, CYDS.Space.x2)
-                    .cyGlass(in: Capsule())
-
-                    Toggle("templateAuthor.moduleEnabled", isOn: $model.draft.finishEnabled)
-                        .cyText(.bodyCompact)
-                        .foregroundStyle(CYDS.Tone.text2)
-                }
-            }
-            .id(EditorOutlineSection.gameplay.anchor)
-
-            // Stacked Trip Way Liquid Glass capsule rows: Participation, Cover, Reward XP, Max Tries.
-            if model.draft.finishEnabled {
-                VStack(spacing: CYDS.Space.x2) {
-                    TemplateGlassConfigRow(icon: "location.circle", label: "参与方式") {
-                        Menu {
-                            ForEach(QuickParticipationMode.allCases) { mode in
-                                Button {
-                                    setParticipationMode(mode)
-                                } label: {
-                                    if activeParticipationMode == mode {
-                                        Label(mode.rawValue, systemImage: "checkmark")
-                                    } else {
-                                        Text(verbatim: mode.rawValue)
-                                    }
-                                }
-                            }
-                        } label: {
-                            HStack(spacing: CYDS.Space.x1) {
-                                Text(verbatim: activeParticipationMode.rawValue)
-                                    .cyText(.caption, weight: .semibold)
-                                Image(systemName: "chevron.up.chevron.down")
-                                    .cyText(.micro)
-                            }
-                            .foregroundStyle(CYDS.Tone.text)
-                            .padding(.horizontal, CYDS.Space.x3)
-                            .padding(.vertical, CYDS.Space.x1)
-                            .background(CYDS.Tone.raised, in: Capsule())
-                        }
-                    }
-
-                    TemplateGlassConfigRow(icon: "photo", label: "封面图") {
-                        Button {
-                            jump(to: .info, proxy)
-                        } label: {
-                            Text(verbatim: (model.draft.imgUrl?.isEmpty == false) ? "已设置" : "去上传")
-                                .cyText(.caption, weight: .semibold)
-                                .foregroundStyle((model.draft.imgUrl?.isEmpty == false) ? CYDS.Tone.success : CYDS.Tone.link)
-                                .padding(.horizontal, CYDS.Space.x3)
-                                .padding(.vertical, CYDS.Space.x1)
-                                .background(CYDS.Tone.raised, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                    }
-
-                    TemplateGlassConfigRow(icon: "star.circle", label: "奖励积分") {
-                        Text(verbatim: activeRewardXPText)
-                            .cyText(.caption, weight: .semibold)
-                            .monospacedDigit()
-                            .foregroundStyle(CYDS.Tone.text)
-                            .padding(.horizontal, CYDS.Space.x3)
-                            .padding(.vertical, CYDS.Space.x1)
-                            .background(CYDS.Tone.raised, in: Capsule())
-                    }
-
-                    TemplateGlassConfigRow(icon: "arrow.counterclockwise.circle", label: "尝试次数") {
-                        Text(verbatim: activeMaxTriesText)
-                            .cyText(.caption, weight: .semibold)
-                            .monospacedDigit()
-                            .foregroundStyle(CYDS.Tone.text2)
-                            .padding(.horizontal, CYDS.Space.x3)
-                            .padding(.vertical, CYDS.Space.x1)
-                            .background(CYDS.Tone.raised, in: Capsule())
-                    }
-                }
-
-                TemplateAuthoringGapRound4Section(model: model, part: .participation)
-
-                // Directly inline the active game's per-game configuration module(s).
-                ForEach(model.draft.advanced.enabledGames) { activeGame in
-                    TemplateAdvancedGameConfigurationView(model: model, game: activeGame, embedded: true)
-                }
-                ForEach(model.draft.advanced.enabledCreatorFamilies) { activeFamily in
-                    TemplateCreatorConfigurationView(model: model, family: activeFamily, embedded: true)
-                }
-
-                // Legacy/base validationMethod fields + multi-module advanced composition link.
-                TemplateGlassModuleCard {
-                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                        TemplateAuthoringCompletionFields(model: model)
-                        Divider()
-                        NavigationLink {
-                            TemplateAuthoringAdvancedView(model: model)
-                        } label: {
-                            HStack(spacing: CYDS.Space.x2) {
-                                Image(systemName: "slider.horizontal.3")
-                                    .cyText(.bodyMedium)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                                Text("templateAuthor.advanced")
-                                    .cyText(.bodyMedium, weight: .medium)
-                                    .foregroundStyle(CYDS.Tone.text)
-                                Spacer(minLength: 0)
-                                Image(systemName: "chevron.right")
-                                    .cyText(.caption, weight: .semibold)
-                                    .foregroundStyle(CYDS.Tone.text3)
-                            }
-                            .padding(.vertical, CYDS.Space.x1)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("creatorComposition.open")
-                    }
-                }
-
-                TemplateAuthoringGapRound4Section(model: model, part: .afterSettings)
-                // mp-publish-b: MP temp/index.wxml:1090 结果反馈 sits after 玩法设置 and before 玩法规则.
-                TemplateAuthoringOutcomeFeedbackSection(model: model)
-            }
-
-            // MP temp/index.wxml:1213: 玩法规则
-            TemplateGlassModuleCard {
-                TemplateAuthoringRuleFields(model: model)
-            }
-            .id(EditorOutlineSection.rules.anchor)
-
-            // Cover header + cover upload section
-            TemplateGlassModuleCard {
-                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                    TemplateAuthoringCoverHeader(
-                        imageURL: model.draft.imgUrl,
-                        title: $model.draft.title,
-                        editable: model.canEdit,
-                        defaultCover: TemplateInteractionDefaultCover.image(title: model.draft.title, advanced: model.draft.advanced),
-                        showsTitleField: false
-                    )
-                    if makeCoverService != nil || environmentCover != nil {
+                if (makeCoverService != nil || environmentCover != nil) && cover.isOpen {
+                    TemplateGlassModuleCard {
                         ActivityCoverAuthoringSection(owner: cover, kind: .template)
                             .accessibilityIdentifier("templateCover.section")
-                    } else if model.draft.imgUrl?.isEmpty == false {
-                        HStack {
-                            Text("template.set", tableName: "ActivityCoverAuthoring")
-                                .cyText(.bodyCompact)
-                                .foregroundStyle(CYDS.Tone.text2)
-                            Spacer(minLength: 8)
-                            TemplateBasicFieldClearButton(model: model, field: .cover)
-                        }
                     }
                 }
             }
             .id(EditorOutlineSection.info.anchor)
 
-            // MP temp/index.wxml:1265 `wx:if="{{from !== 'fabu'}}"`: 模板信息
+            // 2. `| 模板信息` White Card (MP temp/index.wxml:84 `wx:if="{{from !== 'fabu'}}"`)
             if from != "fabu" {
-                TemplateGlassModuleCard(titleKey: "templateAuthor.basics") {
-                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                        HStack(alignment: .bottom) {
-                            TemplateAuthoringField("description", text: $model.draft.description, multiline: true)
-                            TemplateBasicFieldClearButton(model: model, field: .description)
-                        }
-                        TemplateAuthoringVenueField(model: model)
-                        TemplateAuthoringMetadataFields(model: model, reader: metadataReader)
-                        TemplateAuthoringField("difficulty", text: model.optional(\.difficulty))
-                        Toggle("templateAuthor.sync", isOn: .init(get: { model.draft.isSync == 1 }, set: { model.draft.isSync = $0 ? 1 : 0 }))
-                            .cyText(.body)
-                            .foregroundStyle(CYDS.Tone.text)
-                        if model.draft.publishIssues.contains("templateAuthor.validation.descriptionLength") {
-                            Text("templateAuthor.validation.descriptionLength")
-                                .cyText(.caption)
-                                .foregroundStyle(CYDS.Tone.danger)
-                        }
-                    }
-                }
+                templateInfoCard
             }
 
-            // Folded 高级设置 group
-            TemplateGlassModuleCard {
-                TemplateAuthoringAdvancedGroupHeader(isExpanded: $advancedOpen)
-            }
-            if advancedOpen {
-                TemplateAuthoringAnswerRuleFields(model: model)
-                TemplateAuthoringAdvancedHintFields(model: model)
-                TemplateAuthoringRewardStoryFields(model: model)
-                TemplateGlassModuleCard {
-                    NavigationLink {
-                        TemplateOptionalModuleManager(model: model)
-                    } label: {
-                        HStack {
-                            Text("templateModules.title")
-                                .cyText(.body)
-                                .foregroundStyle(CYDS.Tone.text)
-                            Spacer(minLength: 0)
-                            Image(systemName: "chevron.right")
-                                .cyText(.caption, weight: .semibold)
-                                .foregroundStyle(CYDS.Tone.text3)
-                        }
-                        .padding(.vertical, CYDS.Space.x1)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("templateModules.open")
-                }
-                .id(EditorOutlineSection.tools.anchor)
+            // 3. `| 玩法规则` White Card
+            ruleStepsCard
+                .id(EditorOutlineSection.rules.anchor)
 
-                TemplateGlassModuleCard {
-                    TemplateAuthoringField("requiredMaterials", text: model.optional(\.requiredMaterials))
-                }
-            }
+            // 4. `玩法模块` Section
+            gameplayModulesSection(activeCatalog: activeCatalog)
+                .id(EditorOutlineSection.gameplay.anchor)
+
             #if DEBUG
             TemplateGlassModuleCard(titleVerbatim: String(localized: LocalizedStringResource("templateMedia.title", defaultValue: "Media", locale: locale))) {
                 TemplateMediaReviewFields(controller: media)
             }
             #endif
+
             if !model.draft.publishIssues.isEmpty {
                 TemplateGlassModuleCard(titleKey: "templateAuthor.validationTitle") {
                     VStack(alignment: .leading, spacing: CYDS.Space.x2) {
@@ -1091,6 +951,7 @@ extension EnvironmentValues {
                     }
                 }
             }
+
             if model.draft.validationMethod.isLocalConfigurationOnly {
                 TemplateGlassModuleCard {
                     Label("templateAuthor.localConfigurationOnly", systemImage: "info.circle")
@@ -1102,6 +963,787 @@ extension EnvironmentValues {
         .disabled(!model.canEdit)
     }
 
+    // MARK: - 2. 模板信息 White Card
+
+    private var templateInfoCard: some View {
+        let descriptionBinding = Binding(
+            get: { model.draft.description },
+            set: { model.draft.description = EditorCounter.clamp($0, limit: 30) }
+        )
+        return TemplateGlassModuleCard {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                TemplateSectionTitle(title: "模板信息")
+
+                // 玩法看点 * + 0/30 counter + light-gray rounded multi-line textarea
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    HStack(alignment: .firstTextBaseline) {
+                        HStack(spacing: CYDS.Space.x1) {
+                            Text(verbatim: "玩法看点")
+                                .cyText(.bodyMedium, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text)
+                            Text(verbatim: "*")
+                                .cyText(.bodyMedium, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.danger)
+                                .accessibilityHidden(true)
+                        }
+                        Spacer(minLength: 0)
+                        Text(verbatim: "\(model.draft.description.count)/30")
+                            .cyText(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+
+                    TextField(
+                        text: descriptionBinding,
+                        prompt: Text("templateAuthor.prompt.description").foregroundStyle(CYDS.Tone.text3),
+                        axis: .vertical
+                    ) {
+                        Text("templateAuthor.field.description")
+                    }
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(3...5)
+                    .padding(CYDS.Space.x3)
+                    .frame(minHeight: 84, alignment: .topLeading)
+                    .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                    .accessibilityIdentifier("templateAuthor.field.description")
+
+                    if model.draft.publishIssues.contains("templateAuthor.validation.descriptionLength") {
+                        Text("templateAuthor.validation.descriptionLength")
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.danger)
+                    }
+                }
+
+                Divider()
+                    .overlay(CYDS.Tone.hairline.opacity(0.35))
+
+                // 2-column row: 所需材料 + 商铺类型
+                HStack(alignment: .top, spacing: CYDS.Space.x3) {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        Text(verbatim: "所需材料")
+                            .cyText(.bodyMedium, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text)
+                        TextField(
+                            text: model.optional(\.requiredMaterials),
+                            prompt: Text("templateAuthor.prompt.requiredMaterials").foregroundStyle(CYDS.Tone.text3)
+                        ) {
+                            Text("templateAuthor.field.requiredMaterials")
+                        }
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .padding(.horizontal, CYDS.Space.x3)
+                        .frame(minHeight: CYDS.Size.control)
+                        .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                        .accessibilityIdentifier("templateAuthor.field.requiredMaterials")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        Text(verbatim: "商铺类型")
+                            .cyText(.bodyMedium, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text)
+                        Button { venueSheet = true } label: {
+                            HStack(spacing: CYDS.Space.x1) {
+                                Text(verbatim: venueDisplayText)
+                                    .cyText(.bodyCompact)
+                                    .foregroundStyle((model.draft.usageLocation?.isEmpty == false) ? CYDS.Tone.text : CYDS.Tone.text3)
+                                    .lineLimit(1)
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.down")
+                                    .cyText(.micro, weight: .semibold)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .accessibilityHidden(true)
+                            }
+                            .padding(.horizontal, CYDS.Space.x3)
+                            .frame(minHeight: CYDS.Size.control)
+                            .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!model.canEdit || model.busy || model.coordinator.review != nil)
+                        .accessibilityIdentifier("templateVenue.open")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                Divider()
+                    .overlay(CYDS.Tone.hairline.opacity(0.35))
+
+                // 玩法类别 * chips + `+ 添加类别`
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    HStack(spacing: CYDS.Space.x1) {
+                        Text(verbatim: "玩法类别")
+                            .cyText(.bodyMedium, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text)
+                        Text(verbatim: "*")
+                            .cyText(.bodyMedium, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.danger)
+                            .accessibilityHidden(true)
+                    }
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: CYDS.Space.x2) {
+                            ForEach(selectedCategoryIDs, id: \.self) { id in
+                                HStack(spacing: CYDS.Space.x1) {
+                                    Text(verbatim: categoryNames[id] ?? "类别 #\(id)")
+                                        .cyText(.caption, weight: .medium)
+                                        .foregroundStyle(CYDS.Tone.text)
+                                    Button { removeCategoryID(id) } label: {
+                                        Image(systemName: "xmark")
+                                            .cyText(.micro, weight: .bold)
+                                            .foregroundStyle(CYDS.Tone.text2)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel(Text(verbatim: "删除类别"))
+                                }
+                                .padding(.horizontal, CYDS.Space.x3)
+                                .frame(minHeight: CYDS.Size.chip)
+                                .background(CYDS.Tone.raised, in: Capsule())
+                            }
+
+                            Button { categorySheet = true } label: {
+                                HStack(spacing: CYDS.Space.x1) {
+                                    Image(systemName: "plus")
+                                        .cyText(.micro, weight: .semibold)
+                                    Text(verbatim: "添加类别")
+                                        .cyText(.caption, weight: .semibold)
+                                }
+                                .foregroundStyle(CYDS.Tone.text)
+                                .padding(.horizontal, CYDS.Space.x3)
+                                .frame(minHeight: CYDS.Size.chip)
+                                .background(CYDS.Tone.bg, in: Capsule())
+                                .overlay(
+                                    Capsule().strokeBorder(CYDS.Tone.hairline.opacity(0.6), lineWidth: CYDS.Size.hairline)
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("templateMetadata.open.categories")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - 3. 玩法规则 White Card
+
+    private var ruleStepsCard: some View {
+        TemplateGlassModuleCard {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                TemplateSectionTitle(title: "玩法规则")
+
+                if !model.ruleSteps.isEditable {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        Text("templateRules.historical")
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .accessibilityIdentifier("templateRules.historical")
+                        Text(verbatim: model.ruleSteps.storedText ?? "")
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .textSelection(.enabled)
+                            .accessibilityIdentifier("templateRules.original")
+                    }
+                } else {
+                    let count = model.ruleSteps.rows.count
+                    VStack(spacing: CYDS.Space.x2) {
+                        ForEach(Array(model.ruleSteps.rows.enumerated()), id: \.element.id) { index, row in
+                            HStack(alignment: .top, spacing: CYDS.Space.x2) {
+                                Text(verbatim: "\(index + 1)")
+                                    .cyText(.caption, weight: .bold)
+                                    .monospacedDigit()
+                                    .foregroundStyle(CYDS.Tone.onAccent)
+                                    .frame(width: 24, height: 24)
+                                    .background(CYDS.Tone.accent, in: Circle())
+                                    .padding(.top, CYDS.Space.x2)
+                                    .accessibilityHidden(true)
+
+                                HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                                    TextField(
+                                        text: model.ruleStep(row.id),
+                                        prompt: Text("templateRules.stepPrompt \(index + 1)").foregroundStyle(CYDS.Tone.text3),
+                                        axis: .vertical
+                                    ) {
+                                        Text("templateRules.prompt")
+                                    }
+                                    .cyText(.body)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                    .lineLimit(1...5)
+                                    .accessibilityIdentifier("templateRules.input.\(index)")
+                                    .accessibilityLabel(Text("templateRules.stepNumber \(index + 1)"))
+
+                                    if model.ruleSteps.canRemove {
+                                        Button { model.removeRuleStep(row.id) } label: {
+                                            Image(systemName: "xmark")
+                                                .cyText(.micro, weight: .semibold)
+                                                .foregroundStyle(CYDS.Tone.text2)
+                                                .frame(width: 28, height: 28)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityIdentifier("templateRules.remove.\(index)")
+                                        .accessibilityLabel(Text("templateRules.removeNumber \(index + 1)"))
+                                    }
+                                }
+                                .padding(.horizontal, CYDS.Space.x3)
+                                .padding(.vertical, CYDS.Space.x2)
+                                .frame(minHeight: CYDS.Size.control)
+                                .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                            }
+                            .editorReorderAccessibility(index: index, count: count) { model.ruleStepAction($0, at: index) }
+                        }
+                    }
+
+                    Button { model.addRuleStep() } label: {
+                        HStack(spacing: CYDS.Space.x1) {
+                            Image(systemName: "plus")
+                                .cyText(.caption, weight: .semibold)
+                            Text("templateRules.add")
+                                .cyText(.bodyCompact, weight: .medium)
+                            Spacer(minLength: 0)
+                            Text(verbatim: "\(count)/\(TemplateAuthoringRuleSteps.maximumRows)")
+                                .cyText(.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
+                        .foregroundStyle(CYDS.Tone.text)
+                        .padding(.horizontal, CYDS.Space.x3)
+                        .frame(minHeight: CYDS.Size.control)
+                        .background(CYDS.Tone.bg, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                                .strokeBorder(CYDS.Tone.hairline.opacity(0.55), lineWidth: CYDS.Size.hairline)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!model.ruleSteps.canAdd || count >= TemplateAuthoringRuleSteps.maximumRows)
+                    .accessibilityIdentifier("templateRules.add")
+                }
+
+                if let key = model.ruleStepIssue {
+                    Text(LocalizedStringKey(key))
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.danger)
+                        .accessibilityIdentifier("templateRules.issue")
+                }
+            }
+        }
+    }
+
+    // MARK: - 4. 玩法模块 Section
+
+    @ViewBuilder
+    private func gameplayModulesSection(activeCatalog: TemplateGameplayPickerSheet.CatalogItem) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            Text(verbatim: "玩法模块")
+                .cyText(.cardTitle, weight: .bold)
+                .foregroundStyle(CYDS.Tone.text)
+                .padding(.top, CYDS.Space.x1)
+                .accessibilityAddTraits(.isHeader)
+
+            // 4a. Participation White Card (`玩家怎么参与`)
+            TemplateGlassModuleCard {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    Button { participationSheet = true } label: {
+                        HStack(spacing: CYDS.Space.x3) {
+                            Image(systemName: activeParticipationMode.systemImage)
+                                .cyText(.bodyMedium, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .frame(width: 36, height: 36)
+                                .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                                .accessibilityHidden(true)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: "玩家怎么参与")
+                                    .cyText(.bodyMedium, weight: .semibold)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                Text(verbatim: activeParticipationMode.rawValue)
+                                    .cyText(.caption)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                            }
+
+                            Spacer(minLength: CYDS.Space.x2)
+
+                            HStack(spacing: CYDS.Space.x1) {
+                                Text(verbatim: "选择")
+                                    .cyText(.caption, weight: .semibold)
+                                Image(systemName: "chevron.right")
+                                    .cyText(.micro, weight: .semibold)
+                            }
+                            .foregroundStyle(CYDS.Tone.text)
+                            .padding(.horizontal, CYDS.Space.x3)
+                            .frame(minHeight: CYDS.Size.chip)
+                            .background(CYDS.Tone.raised, in: Capsule())
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("templateAuthor.participation")
+
+                    if activeParticipationMode == .scan {
+                        Divider()
+                            .overlay(CYDS.Tone.hairline.opacity(0.35))
+                        TemplateAuthoringGapRound4Section(model: model, part: .participation)
+                    }
+                }
+            }
+
+            // 4b. Core Gameplay White Card (`玩法 核心` + selected game + inline config)
+            TemplateGlassModuleCard {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    HStack(spacing: CYDS.Space.x2) {
+                        Image(systemName: "gamecontroller.fill")
+                            .cyText(.bodyMedium, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.onAccent)
+                            .frame(width: 32, height: 32)
+                            .background(CYDS.Tone.accent, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                            .accessibilityHidden(true)
+
+                        Text(verbatim: "玩法")
+                            .cyText(.cardTitle, weight: .bold)
+                            .foregroundStyle(CYDS.Tone.text)
+
+                        Text(verbatim: "核心")
+                            .cyText(.micro, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .padding(.horizontal, CYDS.Space.x2)
+                            .padding(.vertical, 3)
+                            .background(CYDS.Tone.raised, in: Capsule())
+
+                        Spacer(minLength: 0)
+
+                        Toggle("templateAuthor.moduleEnabled", isOn: $model.draft.finishEnabled)
+                            .labelsHidden()
+                    }
+
+                    if model.draft.finishEnabled {
+                        Divider()
+                            .overlay(CYDS.Tone.hairline.opacity(0.35))
+
+                        HStack(spacing: CYDS.Space.x3) {
+                            Image(systemName: activeCatalog.systemImage)
+                                .cyText(.bodyMedium, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .frame(width: 36, height: 36)
+                                .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                                .accessibilityHidden(true)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: activeCatalog.title)
+                                    .cyText(.bodyMedium, weight: .semibold)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                Text(verbatim: activeCatalog.summary)
+                                    .cyText(.caption)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .lineLimit(1)
+                            }
+
+                            Spacer(minLength: CYDS.Space.x2)
+
+                            Button { gameplayPicker = true } label: {
+                                Text(verbatim: "更换")
+                                    .cyText(.caption, weight: .semibold)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                    .padding(.horizontal, CYDS.Space.x3)
+                                    .frame(minHeight: CYDS.Size.chip)
+                                    .background(CYDS.Tone.raised, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("templateAuthor.method")
+                        }
+
+                        // Inline selected game config parameters directly inside the core card
+                        ForEach(model.draft.advanced.enabledGames) { activeGame in
+                            Divider()
+                                .overlay(CYDS.Tone.hairline.opacity(0.35))
+                            TemplateAdvancedGameConfigurationView(model: model, game: activeGame, embedded: true)
+                        }
+                        ForEach(model.draft.advanced.enabledCreatorFamilies) { activeFamily in
+                            Divider()
+                                .overlay(CYDS.Tone.hairline.opacity(0.35))
+                            TemplateCreatorConfigurationView(model: model, family: activeFamily, embedded: true)
+                        }
+                        if model.draft.advanced.enabledGames.isEmpty && model.draft.advanced.enabledCreatorFamilies.isEmpty {
+                            Divider()
+                                .overlay(CYDS.Tone.hairline.opacity(0.35))
+                            TemplateAuthoringCompletionFields(model: model)
+                        }
+                    }
+                }
+            }
+
+            // 4c. Compact Optional Modules White Card (tap row -> light sheet popup)
+            TemplateGlassModuleCard {
+                VStack(alignment: .leading, spacing: 0) {
+                    optionalModuleRow(
+                        sheet: .reward,
+                        icon: "gift",
+                        title: "完成奖励",
+                        isOn: model.draft.rewardEnabled
+                    )
+                    Divider().overlay(CYDS.Tone.hairline.opacity(0.35))
+                    optionalModuleRow(
+                        sheet: .story,
+                        icon: "book.pages",
+                        title: "节点剧情",
+                        isOn: model.draft.storyEnabled
+                    )
+                    Divider().overlay(CYDS.Tone.hairline.opacity(0.35))
+                    optionalModuleRow(
+                        sheet: .voice,
+                        icon: "waveform",
+                        title: "语音播报",
+                        isOn: model.draft.voiceEnabled
+                    )
+                    Divider().overlay(CYDS.Tone.hairline.opacity(0.35))
+                    optionalModuleRow(
+                        sheet: .feedback,
+                        icon: "bubble.left.and.bubble.right",
+                        title: "结果反馈",
+                        isOn: hasOutcomeFeedbackConfigured
+                    )
+                    Divider().overlay(CYDS.Tone.hairline.opacity(0.35))
+                    optionalModuleRow(
+                        sheet: .tools,
+                        icon: "wrench.and.screwdriver",
+                        title: "工具与高级设置",
+                        isOn: hasToolsConfigured
+                    )
+                }
+            }
+            .id(EditorOutlineSection.tools.anchor)
+        }
+    }
+
+    private func optionalModuleRow(sheet: OptionalModuleSheet, icon: String, title: String, isOn: Bool) -> some View {
+        Button { activeModuleSheet = sheet } label: {
+            HStack(spacing: CYDS.Space.x3) {
+                Image(systemName: icon)
+                    .cyText(.bodyMedium)
+                    .foregroundStyle(isOn ? CYDS.Tone.text : CYDS.Tone.text2)
+                    .frame(width: 24)
+                    .accessibilityHidden(true)
+
+                Text(verbatim: title)
+                    .cyText(.bodyMedium, weight: .medium)
+                    .foregroundStyle(CYDS.Tone.text)
+
+                Spacer(minLength: CYDS.Space.x2)
+
+                Text(verbatim: isOn ? "已开启" : "未开启")
+                    .cyText(.caption, weight: isOn ? .semibold : .regular)
+                    .foregroundStyle(isOn ? CYDS.Tone.success : CYDS.Tone.text2)
+
+                Image(systemName: "chevron.right")
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: CYDS.Size.row)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("templateAuthor.module." + sheet.rawValue)
+    }
+
+    // MARK: - Light Popup Sheets
+
+    private var participationPickerSheet: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: CYDS.Space.x3) {
+                    ForEach(QuickParticipationMode.allCases) { mode in
+                        let selected = activeParticipationMode == mode
+                        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                        Button {
+                            setParticipationMode(mode)
+                            participationSheet = false
+                        } label: {
+                            HStack(spacing: CYDS.Space.x3) {
+                                Image(systemName: mode.systemImage)
+                                    .cyText(.cardTitle, weight: .semibold)
+                                    .foregroundStyle(selected ? CYDS.Tone.onAccent : CYDS.Tone.text)
+                                    .frame(width: 40, height: 40)
+                                    .background(selected ? CYDS.Tone.accent : CYDS.Tone.raised, in: Circle())
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(verbatim: mode.rawValue)
+                                        .cyText(.bodyMedium, weight: .semibold)
+                                        .foregroundStyle(CYDS.Tone.text)
+                                    Text(verbatim: mode.subtitle)
+                                        .cyText(.caption)
+                                        .foregroundStyle(CYDS.Tone.text2)
+                                }
+                                Spacer(minLength: 0)
+                                if selected {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .cyText(.cardTitle)
+                                        .foregroundStyle(CYDS.Tone.accent)
+                                }
+                            }
+                            .padding(CYDS.Space.x4)
+                            .background(CYDS.Tone.card, in: shape)
+                            .overlay(
+                                shape.strokeBorder(
+                                    selected ? CYDS.Tone.accent : CYDS.Tone.hairline.opacity(0.35),
+                                    lineWidth: selected ? 1.5 : CYDS.Size.hairline
+                                )
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.top, CYDS.Space.x3)
+                .padding(.bottom, CYDS.Space.x6)
+            }
+            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .navigationTitle(Text(verbatim: "玩家怎么参与"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { participationSheet = false } label: {
+                        Text("templateAuthor.close")
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                }
+            }
+        }
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+    }
+
+    private var venuePickerSheet: some View {
+        NavigationStack {
+            List {
+                ForEach(TemplateVenuePreset.allCases) { preset in
+                    let isSelected = model.draft.usageLocation == preset.storedValue
+                    Button {
+                        if model.canEdit {
+                            model.draft.usageLocation = preset.storedValue
+                            model.changed()
+                        }
+                        venueSheet = false
+                    } label: {
+                        HStack {
+                            Text(LocalizedStringKey(preset.labelKey))
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text)
+                            Spacer()
+                            if isSelected {
+                                Image(systemName: "checkmark")
+                                    .foregroundStyle(CYDS.Tone.accent)
+                            }
+                        }
+                        .frame(minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .listRowBackground(CYDS.Tone.card)
+                    .accessibilityIdentifier("templateVenue.option." + preset.id)
+                }
+            }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .navigationTitle("templateAuthor.field.usageLocation")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("templateAuthor.cancel") { venueSheet = false }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func optionalModuleSheetView(_ sheet: OptionalModuleSheet) -> some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                    switch sheet {
+                    case .reward:
+                        TemplateAuthoringRewardCardView(model: model)
+                    case .story:
+                        TemplateAuthoringStoryCardView(model: model)
+                    case .voice:
+                        TemplateAuthoringVoiceCardView(model: model)
+                    case .feedback:
+                        TemplateAuthoringOutcomeFeedbackSection(model: model)
+                        TemplateAuthoringGapRound4Section(model: model, part: .afterSettings)
+                    case .tools:
+                        TemplateAuthoringAnswerRuleFields(model: model)
+                        TemplateAuthoringAdvancedHintFields(model: model)
+                        TemplateGlassModuleCard {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                                NavigationLink {
+                                    TemplateOptionalModuleManager(model: model)
+                                } label: {
+                                    HStack {
+                                        Text("templateModules.title")
+                                            .cyText(.body)
+                                            .foregroundStyle(CYDS.Tone.text)
+                                        Spacer(minLength: 0)
+                                        Image(systemName: "chevron.right")
+                                            .cyText(.caption, weight: .semibold)
+                                            .foregroundStyle(CYDS.Tone.text3)
+                                    }
+                                    .padding(.vertical, CYDS.Space.x1)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("templateModules.open")
+
+                                Divider().overlay(CYDS.Tone.hairline.opacity(0.35))
+
+                                NavigationLink {
+                                    TemplateAuthoringAdvancedView(model: model)
+                                } label: {
+                                    HStack {
+                                        Text("templateAuthor.advanced")
+                                            .cyText(.body)
+                                            .foregroundStyle(CYDS.Tone.text)
+                                        Spacer(minLength: 0)
+                                        Image(systemName: "chevron.right")
+                                            .cyText(.caption, weight: .semibold)
+                                            .foregroundStyle(CYDS.Tone.text3)
+                                    }
+                                    .padding(.vertical, CYDS.Space.x1)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("creatorComposition.open")
+
+                                Divider().overlay(CYDS.Tone.hairline.opacity(0.35))
+
+                                TemplateAuthoringField("difficulty", text: model.optional(\.difficulty))
+                                Toggle("templateAuthor.sync", isOn: .init(get: { model.draft.isSync == 1 }, set: { model.draft.isSync = $0 ? 1 : 0 }))
+                                    .cyText(.body)
+                                    .foregroundStyle(CYDS.Tone.text)
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.top, CYDS.Space.x3)
+                .padding(.bottom, CYDS.Space.x8)
+            }
+            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .navigationTitle(Text(verbatim: sheet.title))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button { activeModuleSheet = nil } label: {
+                        Text(verbatim: "完成")
+                            .cyText(.bodyMedium, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.link)
+                    }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+}
+
+/// Section header with a vertical black accent bar matching MP `cg-card-head` (`| 模板信息` / `| 玩法规则`).
+private struct TemplateSectionTitle: View {
+    let title: String
+    var body: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            Capsule()
+                .fill(CYDS.Tone.accent)
+                .frame(width: 4, height: 16)
+                .accessibilityHidden(true)
+            Text(verbatim: title)
+                .cyText(.cardTitle, weight: .bold)
+                .foregroundStyle(CYDS.Tone.text)
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+}
+
+/// Light sheet for selecting 玩法类别 chips backed by `TemplateAuthoringMetadataEditor`.
+@MainActor private struct TemplateCategoryInlineSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var model: TemplateAuthoringModel
+    @StateObject private var editor: TemplateAuthoringMetadataEditor
+    let onCategories: ([DiscoveryCategory]) -> Void
+
+    init(model: TemplateAuthoringModel, reader: (any DiscoveryReading)?, onCategories: @escaping ([DiscoveryCategory]) -> Void) {
+        self.model = model
+        self.onCategories = onCategories
+        _editor = StateObject(wrappedValue: .init(model: model, reader: reader, field: .categories))
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                switch editor.visibleState {
+                case .idle, .loading:
+                    CYSkeleton(variant: .row, label: "templateMetadata.loading")
+                        .listRowBackground(Color.clear)
+                case .empty:
+                    Text("templateMetadata.empty")
+                        .listRowBackground(CYDS.Tone.card)
+                case .failed:
+                    CYSectionFailure {
+                        Text("templateMetadata.failed")
+                    } actions: {
+                        Button("action.retry") { Task { await editor.load() } }
+                    }
+                    .listRowBackground(CYDS.Tone.card)
+                case .unavailable:
+                    Text("templateMetadata.unavailable")
+                        .listRowBackground(CYDS.Tone.card)
+                case .loaded:
+                    ForEach(editor.visibleCategories) { row in
+                        let selected = editor.visibleSelectedIDs.contains(row.id)
+                        Button { editor.toggleCategory(row.id) } label: {
+                            HStack {
+                                Text(verbatim: row.name)
+                                    .cyText(.body)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                Spacer()
+                                if selected {
+                                    Image(systemName: "checkmark")
+                                        .foregroundStyle(CYDS.Tone.accent)
+                                }
+                            }
+                            .frame(minHeight: CYDS.Size.touch)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!editor.canSaveCategories)
+                        .listRowBackground(CYDS.Tone.card)
+                        .accessibilityIdentifier("templateMetadata.category.\(row.id)")
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .navigationTitle("templateAuthor.field.activityCategoryids")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("templateAuthor.cancel") { editor.close(); dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("templateMetadata.save") {
+                        if editor.saveCategories() { dismiss() }
+                    }
+                    .disabled(!editor.canSaveCategories)
+                }
+            }
+            .task { await editor.load() }
+            .onChange(of: editor.categories) { _, rows in
+                if !rows.isEmpty { onCategories(rows) }
+            }
+            .onDisappear { editor.close() }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
 }
 
 struct TemplateAuthoringField: View {
@@ -1238,7 +1880,7 @@ struct TemplateAuthoringReviewView: View {
         .cyTransparentEdgeNav()
         .navigationTitle(Text("templateAuthor.reviewTitle"))
         .navigationBarTitleDisplayMode(.inline)
-        .cyDomainScreen(.topicEditor)
+        .cyCreatorAuthoringRoot()
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("templateAuthor.cancel", action: cancel).accessibilityIdentifier("templateAuthor.cancelReview") }
             ToolbarItem(placement: .confirmationAction) {
@@ -1331,7 +1973,7 @@ struct TemplateAuthoringReviewView: View {
         .background(CYDS.Tone.bg)
         .cyTransparentEdgeNav()
         .navigationTitle(ConfigR4Text.text("config.preview.title")).navigationBarTitleDisplayMode(.inline)
-        .cyDomainScreen(.topicEditor)
+        .cyCreatorAuthoringRoot()
         .toolbar { ToolbarItem(placement: .cancellationAction) { if let configuredRehearsals {
             TemplateConfiguredRehearsalCloseButton(controller: configuredRehearsals)
         } else { Button("templateAuthor.close") { dismiss() } } } }
@@ -1575,11 +2217,12 @@ struct TemplateGlassConfigRow<Trailing: View>: View {
         }
         .padding(.horizontal, CYDS.Space.x4)
         .frame(minHeight: CYDS.Size.row)
-        .cyGlass(in: Capsule())
+        .background(CYDS.Tone.card, in: Capsule())
+        .overlay(Capsule().strokeBorder(CYDS.Tone.hairline.opacity(0.35), lineWidth: CYDS.Size.hairline))
     }
 }
 
-/// Frosted Liquid Glass module card for grouping per-game authoring controls.
+/// Crisp white module card (`CYDS.Tone.card`) for grouping creator authoring controls.
 struct TemplateGlassModuleCard<Content: View>: View {
     let titleKey: String?
     let titleVerbatim: String?
@@ -1613,7 +2256,7 @@ struct TemplateGlassModuleCard<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(CYDS.Space.x4)
-        .cyGlass(in: shape)
+        .background(CYDS.Tone.card, in: shape)
         .overlay(shape.strokeBorder(CYDS.Tone.hairline.opacity(0.35), lineWidth: CYDS.Size.hairline))
     }
 }

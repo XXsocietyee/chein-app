@@ -122,6 +122,8 @@ import QuestifyCore
         return rows.filter { $0.category == .activities || $0.category == .places }
     }
     private var isSearching: Bool { !model.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var isPeeking: Bool { model.detent == RoamMapHomeModel.peek && !model.searchActive }
+    private var isChinese: Bool { locale.language.languageCode?.identifier.hasPrefix("zh") ?? true }
     private var locationDenied: Bool {
         guard let location else { return false }
         return !location.servicesEnabled || location.authorization == .denied || location.authorization == .restricted
@@ -134,6 +136,114 @@ import QuestifyCore
     }
 
     var body: some View {
+        Group {
+            if isPeeking {
+                peekTray
+            } else {
+                expandedList
+            }
+        }
+        .task { await syncLocation(automatic: true) }
+        .onAppear {
+            recoveryEntry.appear(reader: dependencies.experienceReader, foreground: scenePhase == .active, hasDestination: hasLiveDestination)
+        }
+        .onDisappear { recoveryEntry.disappear() }
+        .onChange(of: scenePhase) { _, phase in
+            recoveryEntry.setForeground(phase == .active, reader: dependencies.experienceReader, hasDestination: hasLiveDestination)
+            // MP `_syncRoamPermission` on onShow: back from Settings, re-read the status (and locate if now allowed).
+            if phase == .active { Task { await syncLocation(automatic: true) } }
+        }
+        // Closing the live cover can finish or leave a walk: re-read so 继续漫游 / 走起 is current.
+        .onChange(of: model.showsLive) { _, showing in
+            if !showing { recoveryEntry.reload(reader: dependencies.experienceReader, hasDestination: hasLiveDestination) }
+        }
+        .accessibilityIdentifier("roam.mapHome.sheet")
+    }
+
+    /// MP `pages/roam/index.wxml:37-50` (`entry-peek`): `附近活动` header + horizontal scrollable row of rich cover cards.
+    private var peekTray: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            HStack {
+                Text("roam.w208.entry.title")
+                    .cyText(.sectionTitle, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.text)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, CYDS.Space.x1)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("city.roam.nearby")
+
+            if !pins.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: CYDS.Space.x3) {
+                        ForEach(pins) { pin in
+                            RoamMapHomePeekCard(pin: pin, isChinese: isChinese) {
+                                model.selectedPinID = pin.id
+                            }
+                        }
+                    }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                }
+                .frame(height: RoamMapHomePeekCard.height)
+            } else if isLoading {
+                CYSkeleton(variant: .row, label: "nativeR2.mapHome.loading")
+                    .padding(.horizontal, CYDS.Space.pageX)
+            } else if readFailed {
+                Button { model.reloadGeneration += 1 } label: {
+                    VStack(spacing: CYDS.Space.x1) {
+                        Text("nativeR2.mapHome.nearby.failed")
+                            .cyText(.body, weight: .medium)
+                            .foregroundStyle(CYDS.Tone.text)
+                        Text("action.retry")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: RoamMapHomePeekCard.height)
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, CYDS.Space.pageX)
+                .accessibilityIdentifier("roam.home.peek.refresh")
+            } else if area == nil {
+                Button { model.detent = .medium } label: {
+                    VStack(spacing: CYDS.Space.x1) {
+                        Text(locationDenied ? "nativeR2.mapHome.location.denied" : "nativeR2.mapHome.location.prime.title")
+                            .cyText(.body, weight: .medium)
+                            .foregroundStyle(CYDS.Tone.text)
+                        Text(locationDenied ? "nativeR2.mapHome.location.openSettings" : "nativeR2.city.enableLocation")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: RoamMapHomePeekCard.height)
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, CYDS.Space.pageX)
+            } else {
+                VStack(spacing: CYDS.Space.x1) {
+                    Text("roam.w208.entry.empty")
+                        .cyText(.body, weight: .medium)
+                        .foregroundStyle(CYDS.Tone.text)
+                    Text(isChinese ? "移动地图看看其他区域" : "Move the map to explore other areas")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: RoamMapHomePeekCard.height)
+                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                .padding(.horizontal, CYDS.Space.pageX)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(CYDS.Tone.bg)
+    }
+
+    private var expandedList: some View {
         List {
             if isSearching {
                 searchSections
@@ -155,7 +265,12 @@ import QuestifyCore
         .searchable(text: $model.query, isPresented: $model.searchActive,
                     placement: .navigationBarDrawer(displayMode: .always),
                     prompt: Text("nativeR2.mapHome.search.prompt"))
-        .onChange(of: model.searchActive) { _, active in if active { model.detent = .large } }
+        .onChange(of: model.searchActive) { _, active in
+            if active { model.detent = .large }
+            else if model.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && model.path.isEmpty {
+                model.detent = RoamMapHomeModel.peek
+            }
+        }
         // P-037: submit searches the map's area and drops the results as pins on the home map (Maps' search).
         .onSubmit(of: .search) { submitSearch() }
         .onChange(of: model.query) { _, text in
@@ -166,21 +281,6 @@ import QuestifyCore
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { mapMenu }
         }
-        .task { await syncLocation(automatic: true) }
-        .onAppear {
-            recoveryEntry.appear(reader: dependencies.experienceReader, foreground: scenePhase == .active, hasDestination: hasLiveDestination)
-        }
-        .onDisappear { recoveryEntry.disappear() }
-        .onChange(of: scenePhase) { _, phase in
-            recoveryEntry.setForeground(phase == .active, reader: dependencies.experienceReader, hasDestination: hasLiveDestination)
-            // MP `_syncRoamPermission` on onShow: back from Settings, re-read the status (and locate if now allowed).
-            if phase == .active { Task { await syncLocation(automatic: true) } }
-        }
-        // Closing the live cover can finish or leave a walk: re-read so 继续漫游 / 走起 is current.
-        .onChange(of: model.showsLive) { _, showing in
-            if !showing { recoveryEntry.reload(reader: dependencies.experienceReader, hasDestination: hasLiveDestination) }
-        }
-        .accessibilityIdentifier("roam.mapHome.sheet")
     }
 
     // MARK: Sections
@@ -645,5 +745,100 @@ import QuestifyCore
             }
         }
         .accessibilityIdentifier("city.nearby." + pin.id)
+    }
+}
+
+/// MP `pages/roam/index.wxml:41-47` (`entry-card`): ~230×140pt cover card with dark bottom scrim,
+/// glass tag pill, bold title, and distance/meta line (`距你 1.1km`).
+@MainActor private struct RoamMapHomePeekCard: View {
+    let pin: RoamMapHomePin
+    let isChinese: Bool
+    let onTap: () -> Void
+
+    static let width: CGFloat = 230
+    static let height: CGFloat = 140
+
+    private var metaText: String {
+        if let meters = pin.distanceMeters, meters.isFinite, meters >= 0 {
+            let formatted: String
+            if meters < 1000 {
+                formatted = "\(Int(meters.rounded()))m"
+            } else {
+                formatted = String(format: "%.1fkm", meters / 1000)
+            }
+            return isChinese ? "距你 \(formatted)" : "\(formatted) away"
+        }
+        if let address = pin.address { return address }
+        return isChinese ? "查看活动详情" : "View details"
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        Button(action: onTap) {
+            ZStack(alignment: .bottomLeading) {
+                coverLayer
+
+                LinearGradient(
+                    colors: [.clear, CYDS.Tone.bg.opacity(0.35), CYDS.Tone.bg.opacity(0.88)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text(pin.kindKey)
+                        .cyText(.caption, weight: .medium)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .padding(.horizontal, CYDS.Space.x2)
+                        .padding(.vertical, 3)
+                        .background(CYDS.Tone.bg.opacity(0.65), in: Capsule())
+
+                    Text(verbatim: pin.title)
+                        .cyText(.cardTitle, weight: .bold)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(1)
+
+                    Text(verbatim: metaText)
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .lineLimit(1)
+                }
+                .padding(CYDS.Space.x3)
+            }
+            .frame(width: Self.width, height: Self.height)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(CYDS.Tone.hairline.opacity(0.45), lineWidth: CYDS.Size.hairline))
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("city.nearby." + pin.id)
+    }
+
+    @ViewBuilder private var coverLayer: some View {
+        if let url = pin.imageURL {
+            CYAsyncImage(url: url, maxPixel: 480) { image in
+                image.resizable().scaledToFill()
+            } placeholder: {
+                placeholderSurface
+            }
+            .frame(width: Self.width, height: Self.height)
+            .clipped()
+        } else {
+            placeholderSurface
+        }
+    }
+
+    private var placeholderSurface: some View {
+        ZStack(alignment: .topTrailing) {
+            LinearGradient(
+                colors: [CYDS.Tone.raised, CYDS.Tone.card],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            Image(systemName: pin.systemImage)
+                .cyText(.display)
+                .foregroundStyle(CYDS.Tone.text3.opacity(0.35))
+                .padding(CYDS.Space.x4)
+        }
+        .frame(width: Self.width, height: Self.height)
     }
 }
