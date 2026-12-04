@@ -317,6 +317,7 @@ struct MerchantAftercareEvidenceDraft: Equatable {
                 }
             }
             .navigationTitle("merchant.engagement.evidence").navigationBarTitleDisplayMode(.inline)
+            .cyDomainScreen(.merchant)
             .toolbar { ToolbarItem(placement: .cancellationAction) {
                 Button("action.cancel") { model.retire(); dismiss() }.disabled(model.busy)
             } }

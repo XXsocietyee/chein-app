@@ -95,6 +95,7 @@ import SwiftUI
         }
         .navigationTitle("merchantKnowledge.title")
         .navigationBarTitleDisplayMode(.inline)
+        .cyDomainScreen(.merchant)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("action.cancel") { requestClose() }

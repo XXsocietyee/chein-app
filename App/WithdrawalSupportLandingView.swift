@@ -93,7 +93,6 @@ struct WithdrawalOrderLookupRequest {
                 NavigationLink("bank.withdrawal.title") { if let bankDestination { bankDestination() } else { BankWithdrawalView(reader: reader) } }
                     .accessibilityIdentifier("bank.withdrawal.entry")
                 }
-                CYPillButton("withdrawal.support.contact", style: .secondary) { showContact = true }.accessibilityIdentifier("withdrawal.support.contact")
                 NavigationLink("wallet.withdrawals") { WithdrawalHistoryView(reader: reader) }
                     .accessibilityIdentifier("withdrawal.apply.history")
             }
@@ -116,7 +115,8 @@ struct WithdrawalOrderLookupRequest {
     private func amount(_ value: WalletAmount, currency: String?) -> String {
         let format = WalletFormatting(locale: locale)
         let money = WalletNumberLocalization.money(value.text, locale: locale)
-        return format.symbolMoney(money, currency: currency) ?? format.amount(value, currency: currency)
+        let resolvedCurrency = (currency?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false) ? currency : "CNY"
+        return format.symbolMoney(money, currency: resolvedCurrency) ?? format.amount(value, currency: resolvedCurrency)
     }
     /// Appearance records the entry only. It does not look up and does not send.
     private func appearOrderLookup() {

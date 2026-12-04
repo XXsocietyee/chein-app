@@ -121,6 +121,7 @@ struct MerchantManualCaseDetailView: View {
         }
         .navigationTitle(Text(verbatim: MerchantOpsCopy.text("merchantOps.aftercare.manualCase.title")))
         .navigationBarTitleDisplayMode(.inline)
+        .cyDomainScreen(.merchant)
         .accessibilityIdentifier("merchantOps.aftercare.manualCase.\(row.id)")
         .task { await loadCase() }
     }

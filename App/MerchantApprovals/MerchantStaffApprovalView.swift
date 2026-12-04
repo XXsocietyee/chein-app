@@ -64,6 +64,7 @@ import SwiftUI
             }
         }
         .navigationTitle("merchant.approvals.title")
+        .cyDomainScreen(.merchant)
         .task { await load() }
     }
 

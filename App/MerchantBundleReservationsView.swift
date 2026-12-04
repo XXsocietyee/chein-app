@@ -20,6 +20,7 @@ struct MerchantBundleReservationsView: View {
         content
             .navigationTitle(Text("merchant.bundleReservations.title"))
             .navigationBarTitleDisplayMode(.inline)
+            .cyDomainScreen(.merchant)
             .task(id: reader.scope) { await load(pull: false) }
             .confirmationDialog(Text("merchant.bundleReservations.noShow.confirmTitle"),
                                 isPresented: Binding(get: { pendingNoShow != nil }, set: { if !$0 { pendingNoShow = nil } }),
