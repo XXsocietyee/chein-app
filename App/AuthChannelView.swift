@@ -128,21 +128,25 @@ struct PhoneSignInForm<AppleContent: View>: View {
     /// False when the page is pushed inside the sign-in sheet, whose first screen already carries the legal note.
     var showsLegalFootnote = true
     @ViewBuilder var apple: () -> AppleContent
+    @Environment(\.locale) private var locale
     @FocusState private var focus: Field?
     @State private var shakes = 0
     private enum Field { case phone, code }
 
-    /// Native r2: a grouped Form. Phone and code are system text fields (`.telephoneNumber`, `.oneTimeCode`);
+    /// Native r2: a grouped Form on OLED dark canvas with Revolut 4-state phone field and 3+3 OTP boxes;
     /// validation and status sit in the section footer; the page title is the navigation bar's.
     var body: some View {
         Form {
             if phoneEnabled {
                 Section {
-                    HStack {
+                    HStack(alignment: .top, spacing: CYDS.Space.x2) {
                         countryMenu
                         phoneInput
                     }
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
                     sendButton
+                        .listRowBackground(CYDS.Tone.card)
                 } header: {
                     Text("auth.phone.subtitle").textCase(nil)
                 } footer: {
@@ -151,6 +155,8 @@ struct PhoneSignInForm<AppleContent: View>: View {
                 if smsSent || !code.isEmpty || issueKey != nil {
                     Section {
                         codeField
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
                     } header: {
                         Text("auth.phone.codeHint").textCase(nil)
                     } footer: {
@@ -177,13 +183,18 @@ struct PhoneSignInForm<AppleContent: View>: View {
             }
             if notConfigured {
                 Section {
-                    Label("auth.notConfigured", systemImage: "info.circle").foregroundStyle(.secondary)
+                    Label("auth.notConfigured", systemImage: "info.circle")
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .listRowBackground(CYDS.Tone.card)
                 }
             }
             if showsLegalFootnote {
                 Section {} footer: { legalFootnote }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
+        .cyTransparentEdgeNav()
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(Text("auth.channels.phoneTitle"))
         .navigationBarTitleDisplayMode(.inline)
@@ -219,11 +230,15 @@ struct PhoneSignInForm<AppleContent: View>: View {
                 Text("auth.phone.countryCode")
             }
         } label: {
-            HStack(spacing: 2) {
-                Text(verbatim: country.wrappedValue.dialCode).monospacedDigit()
+            HStack(spacing: CYDS.Space.x1) {
+                Text(verbatim: country.wrappedValue.dialCode)
+                    .cyText(.body, weight: .medium, monospacedDigit: true)
                 Image(systemName: "chevron.up.chevron.down").imageScale(.small).accessibilityHidden(true)
             }
-            .foregroundStyle(.secondary)
+            .foregroundStyle(CYDS.Tone.text)
+            .padding(.horizontal, CYDS.Space.x3)
+            .frame(minHeight: 58)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
             .fixedSize()
         }
         .disabled(locked)
@@ -232,15 +247,24 @@ struct PhoneSignInForm<AppleContent: View>: View {
         .accessibilityIdentifier("auth.phone.countryCode")
     }
 
+    private var phoneLabel: String {
+        appLocalized(country.wrappedValue == .china ? "auth.channels.phone" : "auth.channels.phone.us", locale: locale)
+    }
+
     private var phoneInput: some View {
-        TextField(LocalizedStringKey(country.wrappedValue == .china ? "auth.channels.phone" : "auth.channels.phone.us"), text: $phone)
-            .monospacedDigit()
-            .keyboardType(.phonePad).textContentType(.telephoneNumber)
-            .textInputAutocapitalization(.never).autocorrectionDisabled()
-            .submitLabel(.next)
-            .focused($focus, equals: .phone)
-            .disabled(locked)
-            .accessibilityIdentifier("auth.channels.phone")
+        CYRevolutField(
+            label: phoneLabel,
+            text: $phone,
+            keyboard: .phonePad
+        )
+        .monospacedDigit()
+        .textContentType(.telephoneNumber)
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
+        .submitLabel(.next)
+        .focused($focus, equals: .phone)
+        .disabled(locked)
+        .accessibilityIdentifier("auth.channels.phone")
     }
 
     private var sendButton: some View {
@@ -262,15 +286,10 @@ struct PhoneSignInForm<AppleContent: View>: View {
     private var hasError: Bool { issueKey != nil && !issueIsSoft }
 
     private var codeField: some View {
-        TextField("auth.channels.code", text: $code)
-            .monospacedDigit()
-            .keyboardType(.numberPad).textContentType(.oneTimeCode)
-            .textInputAutocapitalization(.never).autocorrectionDisabled()
-            .submitLabel(.go)
+        CYRevolutOTPField(code: $code, length: 6)
             .focused($focus, equals: .code)
             .disabled(locked)
             .accessibilityIdentifier("auth.channels.code")
-            .sensoryFeedback(.selection, trigger: code)
     }
 
     @ViewBuilder private var status: some View {
@@ -289,13 +308,10 @@ struct PhoneSignInForm<AppleContent: View>: View {
 
     private var primary: some View {
         Button { focus = nil; onSignIn() } label: {
-            HStack(spacing: 8) {
-                if isSigningIn { ProgressView() }
-                Text(isSigningIn ? "auth.phone.verifying" : "auth.signIn")
-            }
-            .frame(maxWidth: .infinity)
+            Text(isSigningIn ? "auth.phone.verifying" : "auth.signIn")
+                .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.cy(.primary))
+        .buttonStyle(.cy(.primary, busy: isSigningIn))
         .disabled(!canStart || !validPhone || !validCode || isSigningIn)
         .accessibilityIdentifier("auth.channels.phoneSignIn")
     }

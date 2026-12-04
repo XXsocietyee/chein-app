@@ -17,7 +17,11 @@ import SwiftUI
         // Native r2: an inset-grouped Form with a system inline title; the CTA stays sticky.
         Form {
             phaseBody
+                .listRowBackground(CYDS.Tone.card)
         }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
+        .cyTransparentEdgeNav()
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) { bottomAction }
         .navigationTitle(Text(verbatim: screenTitle))

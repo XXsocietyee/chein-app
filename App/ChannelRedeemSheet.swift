@@ -16,32 +16,38 @@ struct ChannelRedeemSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("channelRedeem.code", text: $code)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .accessibilityIdentifier("channelRedeem.code")
-                } footer: {
-                    Text("channelRedeem.note")
-                        .accessibilityIdentifier("channelRedeem.note")
-                }
-                Section {
-                    Button { startRedeem() } label: {
-                        HStack {
-                            Text("channelRedeem.submit")
-                            if working {
-                                Spacer()
-                                ProgressView()
+                Group {
+                    Section {
+                        TextField("channelRedeem.code", text: $code)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .accessibilityIdentifier("channelRedeem.code")
+                    } footer: {
+                        Text("channelRedeem.note")
+                            .accessibilityIdentifier("channelRedeem.note")
+                    }
+                    Section {
+                        Button { startRedeem() } label: {
+                            HStack {
+                                Text("channelRedeem.submit")
+                                if working {
+                                    Spacer()
+                                    ProgressView()
+                                }
                             }
                         }
+                        .disabled(working)
+                        .accessibilityIdentifier("channelRedeem.submit")
                     }
-                    .disabled(working)
-                    .accessibilityIdentifier("channelRedeem.submit")
+                    Section {
+                        result
+                    }
                 }
-                Section {
-                    result
-                }
+                .listRowBackground(CYDS.Tone.card)
             }
+            .scrollContentBackground(.hidden)
+            .background(CYDS.Tone.bg)
+            .cyTransparentEdgeNav()
             .navigationTitle(Text("channelRedeem.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { dismiss() } } }

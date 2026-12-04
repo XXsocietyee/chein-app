@@ -14,24 +14,30 @@ import SwiftUI
     var body: some View {
         // Native r2: an inset-grouped Form with a system inline title.
         Form {
-            switch model.phase {
-            case .claimed:
-                Section { claimed }
-            case .unavailable:
-                Section {
-                    ContentUnavailableView {
-                        Label {
-                            text("transfer.unavailable").accessibilityIdentifier("bundleTransfer.unavailable")
-                        } icon: {
-                            Image(systemName: "wifi.slash")
+            Group {
+                switch model.phase {
+                case .claimed:
+                    Section { claimed }
+                case .unavailable:
+                    Section {
+                        ContentUnavailableView {
+                            Label {
+                                text("transfer.unavailable").accessibilityIdentifier("bundleTransfer.unavailable")
+                            } icon: {
+                                Image(systemName: "wifi.slash")
+                            }
                         }
                     }
+                default:
+                    claimForm
+                    Section { phaseNote }
                 }
-            default:
-                claimForm
-                Section { phaseNote }
             }
+            .listRowBackground(CYDS.Tone.card)
         }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
+        .cyTransparentEdgeNav()
         .navigationTitle(Text(verbatim: ChannelCopy.text("领取转赠", "Claim a transfer", locale: locale)))
         .navigationBarTitleDisplayMode(.inline)
         .themeDomain(.player)
