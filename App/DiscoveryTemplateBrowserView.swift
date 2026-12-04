@@ -589,22 +589,23 @@ struct DiscoveryTemplateBrowserView: View {
     /// smoothly crossfading and melting cleanly into OLED `CYDS.Tone.bg`.
     @ViewBuilder private var ambientBackdrop: some View {
         if let active = activeAmbientArtwork {
-            ZStack {
-                DiscoveryShelfHeaderImage(
-                    art: active.art,
-                    fallbackArt: active.fallbackArt,
-                    imageSource: active.imageSource
-                )
-                .id(active.id)
-                .scaleEffect(1.18)
-                .blur(radius: 54)
-                .saturation(1.35)
-                .opacity(reduceTransparency ? 0.24 : 0.62)
-                .transition(.opacity)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 420)
-            .clipped()
+            Color.clear
+                .frame(maxWidth: .infinity)
+                .frame(height: 420)
+                .overlay {
+                    DiscoveryShelfHeaderImage(
+                        art: active.art,
+                        fallbackArt: active.fallbackArt,
+                        imageSource: active.imageSource
+                    )
+                    .id(active.id)
+                    .scaleEffect(1.18)
+                    .blur(radius: 54)
+                    .saturation(1.35)
+                    .opacity(reduceTransparency ? 0.24 : 0.62)
+                    .transition(.opacity)
+                }
+                .clipped()
             .mask(
                 LinearGradient(
                     stops: [
