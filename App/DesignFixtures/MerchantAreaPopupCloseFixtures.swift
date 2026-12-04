@@ -54,7 +54,7 @@ enum MerchantAreaPopupCloseFixtures {
     }
 
     @MainActor private static func merchant<V: View>(_ view: V) -> AnyView {
-        AnyView(view.themeDomain(.merchant))
+        AnyView(view.cyDomainScreen(.merchant))
     }
 }
 #endif

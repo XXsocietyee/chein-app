@@ -13,7 +13,7 @@ enum MerchantCloseCopy {
     }
 }
 
-/// Reusable `CYSheetContainer` + `.cyDomainSheet` wrapper for merchant sheets.
+/// Reusable native sheet wrapper for merchant sheets (no `✕` close icon; native Done pill + light merchant chrome).
 struct MerchantCloseSheetHost<Content: View>: View {
     let title: String
     var detents: [CYSheetDetent] = [.half, .full]
@@ -22,10 +22,26 @@ struct MerchantCloseSheetHost<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        CYSheetContainer(title: title, closeIdentifier: closeIdentifier, onClose: onClose) {
-            content()
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYSpacing.md) {
+                    content()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(CYSpacing.lg)
+            }
+            .navigationTitle(Text(verbatim: title))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    CYTextPill("action.done", action: onClose)
+                        .accessibilityIdentifier(closeIdentifier ?? "merchantClose.sheetHost.done")
+                }
+            }
+            .cyDomainScreen(.merchant)
         }
         .cyDomainSheet(detents: detents)
+        .cyDomainScreen(.merchant)
     }
 }
 

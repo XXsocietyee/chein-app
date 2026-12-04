@@ -18,6 +18,17 @@ struct CYNativeSwitchToggleStyle: ToggleStyle {
     }
 }
 
+private struct CYDomainEnvironmentColorSchemeModifier: ViewModifier {
+    let scheme: ColorScheme?
+    @ViewBuilder func body(content: Content) -> some View {
+        if let scheme {
+            content.environment(\.colorScheme, scheme)
+        } else {
+            content
+        }
+    }
+}
+
 struct CYScreenStyle: ViewModifier {
     @Environment(\.themeDomain) private var domain
 
@@ -57,13 +68,16 @@ extension View {
     /// Apply a role/template domain explicitly to any pushed or root screen, forcing its domain palette
     /// regardless of the device's system appearance.
     func cyDomainScreen(_ domain: ThemeDomain) -> some View {
-        themeDomain(domain)
+        let isLightDomain = domain == .merchant || domain == .topicEditor
+        return themeDomain(domain)
             // verify-r2 N-01: the ground is this domain's page colour. `cyDomainPageBackground()` here read the palette
             // from outside `themeDomain`, i.e. the pushing stack's (black under the player shell).
             .background(CYDomainPalette(domain).bgPage.ignoresSafeArea())
             .tint(CYDomainPalette(domain).brand)
             .toggleStyle(CYNativeSwitchToggleStyle())
-            .cyApplyColorScheme(domain == .merchant ? .light : domain.forcedColorScheme)
+            .cyApplyColorScheme(isLightDomain ? .light : domain.forcedColorScheme)
+            .toolbarColorScheme(isLightDomain ? .light : domain.forcedColorScheme, for: .navigationBar)
+            .modifier(CYDomainEnvironmentColorSchemeModifier(scheme: isLightDomain ? .light : domain.forcedColorScheme))
     }
 
     /// Standard chrome for L2+ pushed screens: hides the root tab bar and optionally switches domain.

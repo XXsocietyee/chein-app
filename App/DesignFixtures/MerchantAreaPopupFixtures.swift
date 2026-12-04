@@ -28,6 +28,7 @@ enum MerchantAreaPopupFixtures {
     @MainActor private static func lightWrap<V: View>(_ domain: ThemeDomain, _ view: V) -> AnyView {
         AnyView(
             view
+                .roleTheme(.merchant)
                 .themeDomain(domain)
                 .preferredColorScheme(.light)
                 .environment(\.locale, Locale(identifier: "zh-Hans"))

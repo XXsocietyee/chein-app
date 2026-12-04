@@ -228,7 +228,8 @@ struct MerchantChoiceOptionSheet: View {
             onClose: onClose
         )
         .cyDomainSheet(detents: [.half, .full])
-        .themeDomain(domain)
+        .cyDomainScreen(domain == .topicEditor ? .merchant : domain)
+        .environment(\.roleTheme, (domain == .merchant || domain == .topicEditor) ? .merchant : .player)
     }
 }
 
