@@ -74,6 +74,7 @@ private struct RoleThemeRootModifier: ViewModifier {
             .environment(\.cyInsideRoleRoot, true)
             .environment(\.colorScheme, scheme)
             .preferredColorScheme(scheme)
+            .toggleStyle(CYNativeSwitchToggleStyle())
             #if canImport(UIKit)
             // G11: the player is always dark and the merchant always light. `preferredColorScheme` stops at this
             // presentation, so sheets and covers used to follow the device appearance; the outermost role root

@@ -8,6 +8,16 @@ import UIKit
 // Violet stays on the selected tab (`CYTabBarAppearance`); every other tint is the domain brand.
 // Controls, identifiers, and copy are left in place. One primary action is not a reason to remove a button.
 
+/// Preserves Apple's native green switch track (`#34C759` / `#30D158`) even when an ancestor view applies
+/// `.tint(palette.brand)` (white in dark player screens, black in light merchant screens).
+struct CYNativeSwitchToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Toggle(configuration)
+            .toggleStyle(.switch)
+            .tint(nil)
+    }
+}
+
 struct CYScreenStyle: ViewModifier {
     @Environment(\.themeDomain) private var domain
 
@@ -17,6 +27,7 @@ struct CYScreenStyle: ViewModifier {
             .cyApplyColorScheme(domain.forcedColorScheme)
             // Unstyled system buttons inherit this. Primary / secondary / tertiary actions stay `CYPillButton`.
             .tint(palette.brand)
+            .toggleStyle(CYNativeSwitchToggleStyle())
             // Native restyle r1 (spec §3.2, §3.6): system bordered buttons are capsules; lists and forms show the
             // system grouped background (no `.scrollContentBackground(.hidden)`), 24 pt between sections.
             .buttonBorderShape(.capsule)
@@ -51,6 +62,7 @@ extension View {
             // from outside `themeDomain`, i.e. the pushing stack's (black under the player shell).
             .background(CYDomainPalette(domain).bgPage.ignoresSafeArea())
             .tint(CYDomainPalette(domain).brand)
+            .toggleStyle(CYNativeSwitchToggleStyle())
             .cyApplyColorScheme(domain == .merchant ? .light : domain.forcedColorScheme)
     }
 
