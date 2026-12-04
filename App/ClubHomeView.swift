@@ -779,6 +779,12 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
 
                     Button("采用这个频道方案") {
                         CYHaptics.success.play()
+                        CYGlobalToast.post(
+                            title: "已采用 AI 频道方案",
+                            subtitle: preview.title,
+                            icon: "sparkles",
+                            tone: .success
+                        )
                         onAdopt?(preview.title)
                         dismiss()
                     }
@@ -1055,6 +1061,12 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
         #endif
         CYHaptics.selection.play()
+        CYGlobalToast.post(
+            title: "已复制宣传文案",
+            subtitle: "可直接粘贴到频道或社交平台",
+            icon: "doc.on.doc.fill",
+            tone: .success
+        )
         CYMotion.animate(.snappy, reduceMotion: reduceMotion) {
             copiedPromo = true
         }

@@ -490,10 +490,17 @@ struct SessionRootView: View {
         let resume = resumeAfterSignIn
         resumeAfterSignIn = nil
         guard session.account != nil else { return }
+        let signedInTitle = appLocalized("nativeR2.shell.signedIn", locale: Locale.current)
+        CYGlobalToast.post(
+            title: signedInTitle,
+            subtitle: session.account?.nickname,
+            icon: "checkmark.circle.fill",
+            tone: .success
+        )
         if IslandCenter.isEnabled {
             IslandCenter.shared.status(.key("nativeR2.shell.signedIn"), tone: .success)
         } else {
-            AccessibilityNotification.Announcement(appLocalized("nativeR2.shell.signedIn", locale: Locale.current)).post()
+            AccessibilityNotification.Announcement(signedInTitle).post()
         }
         resume?()
     }
@@ -561,6 +568,7 @@ struct SessionRootView: View {
                     TopicPlaySetupSource(ownerKey: String(runtime.session.accountID), make: { CreatorEditorProduction.topicEditor(session: session) })
                 })
                 .sessionOfflineBanner(reachability: reachability, session: session)
+                .modifier(CYGlobalDynamicIslandToastHost())
                 .cyScreenStyle()
                 .cyTabBarAccessibilityIdentifiers(["rootTabBar.tab.player.0", "rootTabBar.tab.player.1", "rootTabBar.tab.player.2", "rootTabBar.tab.player.3", "rootTabBar.tab.player.4"])
                 .environment(\.cyTabBarHidden, isTabBarHidden)
@@ -1002,3 +1010,92 @@ private func fixtureArgument(_ flag: String) -> String? {
     return args[index + 1]
 }
 #endif
+
+// MARK: - Global Dynamic Island Toast Bus
+
+extension Notification.Name {
+    static let cyGlobalDynamicIslandToast = Notification.Name("cy.globalDynamicIslandToast")
+}
+
+/// Global Dynamic Island toast dispatcher so any player view can trigger `CYDynamicIslandToast`
+/// without prop drilling through navigation stacks or sheets.
+enum CYGlobalToast {
+    enum Tone: String {
+        case success
+        case info
+        case warning
+        case danger
+
+        var color: Color {
+            switch self {
+            case .success: return CYDS.Tone.success
+            case .info: return CYDS.Tone.accent
+            case .warning: return CYDS.Tone.warning
+            case .danger: return CYDS.Tone.danger
+            }
+        }
+    }
+
+    static func post(
+        title: String,
+        subtitle: String? = nil,
+        icon: String = "checkmark.circle.fill",
+        tone: Tone = .success
+    ) {
+        var info: [String: Any] = [
+            "title": title,
+            "icon": icon,
+            "tone": tone.rawValue
+        ]
+        if let subtitle, !subtitle.isEmpty {
+            info["subtitle"] = subtitle
+        }
+        NotificationCenter.default.post(
+            name: .cyGlobalDynamicIslandToast,
+            object: nil,
+            userInfo: info
+        )
+    }
+}
+
+private struct CYGlobalDynamicIslandToastHost: ViewModifier {
+    @State private var isPresented = false
+    @State private var title = ""
+    @State private var subtitle: String?
+    @State private var icon = "checkmark.circle.fill"
+    @State private var tone: CYGlobalToast.Tone = .success
+
+    func body(content: Content) -> some View {
+        content
+            .cyDynamicIslandToast(
+                isPresented: $isPresented,
+                title: title,
+                subtitle: subtitle,
+                systemImage: icon,
+                tint: tone.color,
+                trailingSystemImage: nil
+            )
+            .onReceive(NotificationCenter.default.publisher(for: .cyGlobalDynamicIslandToast).receive(on: RunLoop.main)) { notification in
+                guard let userInfo = notification.userInfo,
+                      let nextTitle = userInfo["title"] as? String,
+                      !nextTitle.isEmpty else { return }
+                title = nextTitle
+                subtitle = userInfo["subtitle"] as? String
+                icon = (userInfo["icon"] as? String) ?? "checkmark.circle.fill"
+                if let rawTone = userInfo["tone"] as? String,
+                   let parsedTone = CYGlobalToast.Tone(rawValue: rawTone) {
+                    tone = parsedTone
+                } else {
+                    tone = .success
+                }
+                if isPresented {
+                    isPresented = false
+                    DispatchQueue.main.async {
+                        isPresented = true
+                    }
+                } else {
+                    isPresented = true
+                }
+            }
+    }
+}

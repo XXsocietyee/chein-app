@@ -857,6 +857,12 @@ private struct RoamItemDetailStack<Content: View>: View {
                     options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
                 #endif
                 CYHaptics.success.play()
+                CYGlobalToast.post(
+                    title: "已复制核销码",
+                    subtitle: formattedVerificationCode,
+                    icon: "doc.on.doc.fill",
+                    tone: .success
+                )
                 withAnimation(reduceMotion ? nil : CYMotion.snappy) {
                     copied = true
                 }

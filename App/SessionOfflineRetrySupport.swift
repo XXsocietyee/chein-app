@@ -481,6 +481,7 @@ struct SessionOfflineBannerModifier: ViewModifier {
     let reachability: NetworkReachability
     @ObservedObject var session: AppSession
     @State private var syncModel = SessionOfflineSyncModel.shared
+    @State private var showsFlashlightRecovery = false
 
     private var showsBanner: Bool {
         reachability.isOffline || syncModel.queuedCount > 0 || syncModel.lockedUnknownCount > 0 || syncModel.blockedMoneyWarningVisible
@@ -507,6 +508,11 @@ struct SessionOfflineBannerModifier: ViewModifier {
                                     }
                                 }
                             )
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                CYHaptics.selection.play()
+                                showsFlashlightRecovery = true
+                            }
                         }
                         if syncModel.queuedCount > 0 {
                             offlineQueueStatusCard
@@ -529,6 +535,16 @@ struct SessionOfflineBannerModifier: ViewModifier {
                     .padding(.bottom, CYSpacing.xs)
                 }
             }
+            .sheet(isPresented: $showsFlashlightRecovery) {
+                SessionFlashlightOfflineRecoverySheet(
+                    reachability: reachability,
+                    session: session,
+                    syncModel: syncModel,
+                    onConnected: { showsFlashlightRecovery = false }
+                )
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+            }
             .onAppear {
                 syncModel.bind(session: session)
             }
@@ -537,6 +553,15 @@ struct SessionOfflineBannerModifier: ViewModifier {
             }
             .onChange(of: reachability.isOffline) { wasOffline, nowOffline in
                 if wasOffline && !nowOffline {
+                    showsFlashlightRecovery = false
+                    CYGlobalToast.post(
+                        title: "网络已重新连接",
+                        subtitle: syncModel.queuedCount > 0
+                            ? "正在同步 \(syncModel.queuedCount) 条离线记录"
+                            : "已恢复实时数据连接",
+                        icon: "wifi",
+                        tone: .success
+                    )
                     Task { await syncModel.flushIfOnline(session: session, isOnline: { !reachability.isOffline }) }
                 }
             }
@@ -578,5 +603,139 @@ struct SessionOfflineBannerModifier: ViewModifier {
 extension View {
     func sessionOfflineBanner(reachability: NetworkReachability, session: AppSession) -> some View {
         modifier(SessionOfflineBannerModifier(reachability: reachability, session: session))
+    }
+}
+
+/// Interactive OLED flashlight offline recovery sheet layered on top of `CYFlashlightOfflineView`
+/// with a finger-draggable spotlight beam, retry action, and optional cached ticket preview.
+private struct SessionFlashlightOfflineRecoverySheet: View {
+    let reachability: NetworkReachability
+    @ObservedObject var session: AppSession
+    let syncModel: SessionOfflineSyncModel
+    let onConnected: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @State private var beamLocation: CGPoint?
+    @State private var cachedTicket: TicketWalletTicket?
+
+    var body: some View {
+        ZStack {
+            CYFlashlightOfflineView(
+                headline: "暂无网络连接",
+                message: recoveryMessage,
+                retryTitle: "重试",
+                onRetry: retryConnection
+            ) {
+                if let cachedTicket {
+                    cachedTicketCard(cachedTicket)
+                }
+            }
+            if !reduceMotion, !reduceTransparency, let beamLocation {
+                fingerFlashlightBeam(at: beamLocation)
+                    .allowsHitTesting(false)
+            }
+        }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { value in
+                    guard !reduceMotion else { return }
+                    beamLocation = value.location
+                }
+                .onEnded { _ in
+                    CYMotion.animate(.smooth, reduceMotion: reduceMotion) {
+                        beamLocation = nil
+                    }
+                }
+        )
+        .task {
+            await loadCachedTicket()
+        }
+        .accessibilityIdentifier("cy.offlineRecovery.flashlight")
+    }
+
+    private var recoveryMessage: String {
+        if reachability.stillOfflineAfterRecheck {
+            return "仍处于离线状态，请检查网络设置后重试"
+        }
+        return "手指拖动可移动手电筒光束，请检查网络后重试"
+    }
+
+    private func fingerFlashlightBeam(at point: CGPoint) -> some View {
+        RadialGradient(
+            colors: [
+                CYDS.Tone.text.opacity(0.22),
+                CYDS.Tone.text.opacity(0.08),
+                Color.clear
+            ],
+            center: .center,
+            startRadius: 12,
+            endRadius: 156
+        )
+        .frame(width: 312, height: 312)
+        .position(point)
+        .blur(radius: 16)
+    }
+
+    private func cachedTicketCard(_ ticket: TicketWalletTicket) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            HStack(spacing: CYDS.Space.x2) {
+                Image(systemName: "ticket.fill")
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.accent)
+                Text(verbatim: "离线票夹缓存")
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text2)
+                Spacer(minLength: CYDS.Space.x2)
+                if let code = ticket.registrationNumber, !code.isEmpty {
+                    Text(verbatim: code)
+                        .cyText(.caption, monospacedDigit: true)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .lineLimit(1)
+                }
+            }
+            if let title = ticket.title, !title.isEmpty {
+                Text(verbatim: title)
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(2)
+            }
+            if let venue = ticket.addressName, !venue.isEmpty {
+                Label(venue, systemImage: "mappin.and.ellipse")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .lineLimit(1)
+            }
+            if let start = ticket.startDate, !start.isEmpty {
+                Label(start, systemImage: "calendar")
+                    .cyText(.caption, monospacedDigit: true)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .lineLimit(1)
+            }
+        }
+        .padding(CYDS.Space.x4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                .strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+        )
+        .accessibilityIdentifier("cy.offlineRecovery.cachedTicket")
+    }
+
+    private func retryConnection() {
+        if reachability.recheck() {
+            onConnected()
+            Task { await syncModel.flushIfOnline(session: session, isOnline: { !reachability.isOffline }) }
+        }
+    }
+
+    private func loadCachedTicket() async {
+        let reader = session.ticketWalletReader
+        guard reader.isConfigured, reader.isAuthenticated else { return }
+        guard let snapshot = try? await reader.ticketWallet(), !Task.isCancelled else { return }
+        cachedTicket = snapshot.tickets.first {
+            ($0.status == .ready || $0.status == .pending) && ($0.title?.isEmpty == false)
+        }
     }
 }
