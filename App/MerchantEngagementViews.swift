@@ -134,6 +134,7 @@ import SwiftUI
             model.invalidate(); await model.load()
             if let command = pending, !Task.isCancelled { pending = nil; await model.prepare(command) }
         }
+        .cyDomainScreen(.merchant)
         .task(id: state.exportTicket?.task.isRunning == true ? "\(state.exportTicket?.task.id ?? 0)-\(model.exportPollEpoch)" : nil) { await model.pollExportsWhileVisible() }
         .onChange(of: reader.scope) { _, _ in pending = nil; editor = nil; model.invalidate() }
         .onDisappear { model.cancel(); model.clearReceipt() }

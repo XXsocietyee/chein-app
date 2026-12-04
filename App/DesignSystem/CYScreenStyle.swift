@@ -51,6 +51,7 @@ extension View {
             // from outside `themeDomain`, i.e. the pushing stack's (black under the player shell).
             .background(CYDomainPalette(domain).bgPage.ignoresSafeArea())
             .tint(CYDomainPalette(domain).brand)
+            .cyApplyColorScheme(domain == .merchant ? .light : domain.forcedColorScheme)
     }
 
     /// Standard chrome for L2+ pushed screens: hides the root tab bar and optionally switches domain.
@@ -302,11 +303,13 @@ private struct CYPushedChromeModifier: ViewModifier {
     func body(content: Content) -> some View {
         let base = content.cyHideTabBar(true)
         if let domain {
+            let effectiveScheme = domain == .merchant ? .light : domain.forcedColorScheme
             base.themeDomain(domain)
                 .tint(CYDomainPalette(domain).brand)
+                .cyApplyColorScheme(effectiveScheme)
                 // verify-r2 N-01: the navigation bar belongs to the NavigationStack, which inherits the shell's scheme.
                 // While this page is on top, the bar (and its back button) takes the page's scheme.
-                .toolbarColorScheme(domain.forcedColorScheme, for: .navigationBar)
+                .toolbarColorScheme(effectiveScheme, for: .navigationBar)
         } else {
             base
         }
