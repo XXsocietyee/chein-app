@@ -62,17 +62,11 @@ import SwiftUI
                 VStack(spacing: CYDS.Space.x4) {
                     // MP pages/member/index/index: Full-bleed blurred gradient atmospheric header + 关注|粉丝 + full-width white 票夹 capsule.
                     memberAtmosphericHeader
-                    // mp-mine r3: MP cy-profile tabs — 项目 · 帖文 · 成就 · 关于, directly beneath 票夹.
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        CYTextTabBar(
-                            mineTabs.map { CYTabBarItem($0, $0.titleKey) },
-                            selection: $mineTab
-                        )
-                        .padding(.horizontal, CYDS.Space.pageX)
-                    }
-                    .accessibilityElement(children: .contain)
-                    .accessibilityLabel(Text("social.profileSection"))
-                    .accessibilityIdentifier("account.mine.tabs")
+                    // mp-mine r3: MP cy-profile 4-segment underline tabs — 我的 | 推文 | 成就 | 关于, directly beneath 票夹.
+                    memberUnderlineTabBar
+                        .accessibilityElement(children: .contain)
+                        .accessibilityLabel(Text("social.profileSection"))
+                        .accessibilityIdentifier("account.mine.tabs")
                     // MP loadUsageCounts (1121 N5): the 账户余额 ledger count, re-read on every pull.
                     .modifier(MemberAssetsLedgerCountTask(reader: session.walletHistoryReader, refreshToken: memberRefreshToken, count: $assetsLedgerCount))
                     Group {
@@ -104,6 +98,7 @@ import SwiftUI
             .cyDomainPageBackground()
             // Design hand-off r1 PL-11: the root title is the tab's label (我的), not 主页 / 护照; 消息 then 设置 at the right.
             .cyRootHeader(.mine)
+            .cyTransparentEdgeNav()
             .modifier(SessionMessagingToolbarEntry(session: session))
             // Stamp grid cells zoom into the stamp detail (Passport tab only draws the cells).
             .cyPassportStampHost()
@@ -259,25 +254,33 @@ import SwiftUI
     }
 
     private var headerIdentityRow: some View {
-        HStack(alignment: .center, spacing: CYDS.Space.x3) {
+        HStack(alignment: .center, spacing: 14) {
             headerAvatarButton
-            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: headerDisplayName)
-                    .cyText(.sectionTitle, weight: .bold)
+                    .cyText(.pageTitle, weight: .bold)
                     .foregroundStyle(CYDS.Tone.text)
                     .lineLimit(1)
                     .accessibilityIdentifier("member.card.name")
-                HStack(spacing: CYDS.Space.x1) {
-                    if let badge = AccountPublishLevelBadge.image(levelID: aboutSnapshot?.levelID) {
-                        badge.resizable().scaledToFit().frame(height: 16).accessibilityHidden(true)
+                HStack(spacing: CYDS.Space.x2) {
+                    Text(verbatim: headerRoleBadgeText)
+                        .cyText(.micro, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .padding(.horizontal, CYDS.Space.x2)
+                        .padding(.vertical, 3)
+                        .background(CYDS.Tone.link.opacity(0.9), in: Capsule())
+                    HStack(spacing: CYDS.Space.x1) {
+                        if let badge = AccountPublishLevelBadge.image(levelID: aboutSnapshot?.levelID) {
+                            badge.resizable().scaledToFit().frame(height: 15).accessibilityHidden(true)
+                        }
+                        Text(verbatim: CYLevelText.text(headerResolvedLevel))
+                            .cyText(.label, weight: .semibold)
+                            .monospacedDigit()
+                        Text("member.card.levelTitle", tableName: "MemberProfile")
+                            .cyText(.label, weight: .semibold)
                     }
-                    Text(verbatim: CYLevelText.text(headerResolvedLevel))
-                        .cyText(.label, weight: .semibold)
-                        .monospacedDigit()
-                    Text("member.card.levelTitle", tableName: "MemberProfile")
-                        .cyText(.label, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text.opacity(0.92))
                 }
-                .foregroundStyle(CYDS.Tone.text2)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("member.card.level")
                 headerStreakCaption
@@ -294,8 +297,15 @@ import SwiftUI
         .padding(.horizontal, CYDS.Space.pageX)
     }
 
+    private var headerRoleBadgeText: String {
+        ChannelCopy.text("玩家", "Player", locale: locale)
+    }
+
     private var headerAvatarButton: some View {
-        Button { showsEditProfile = true } label: {
+        Button {
+            CYHaptics.selection.play()
+            showsEditProfile = true
+        } label: {
             ZStack {
                 MPAsset.AvatarDefault.dProfile
                     .resizable()
@@ -308,18 +318,34 @@ import SwiftUI
                     }
                 }
             }
-            .frame(width: 64, height: 64)
+            .frame(width: 68, height: 68)
             .clipShape(Circle())
             .overlay(
                 Circle()
-                    .strokeBorder(CYDS.Tone.text.opacity(0.28), lineWidth: 1.5)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [CYColor.avatarRing, CYColor.medalGold.opacity(0.88), CYColor.avatarRing.opacity(0.65)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 2.5
+                    )
             )
-            .overlay(alignment: .bottomTrailing) {
-                AccountPublishMPGlyph(MPAsset.FeatureIcon.iconPen, side: 14)
+            .overlay(alignment: .topTrailing) {
+                AccountPublishMPGlyph(MPAsset.FeatureIcon.iconPen, side: 12)
                     .foregroundStyle(CYDS.Tone.text)
-                    .padding(CYDS.Space.x1)
+                    .frame(width: 22, height: 22)
                     .background(CYDS.Tone.card, in: Circle())
                     .overlay(Circle().strokeBorder(CYDS.Tone.hairline, lineWidth: 0.5))
+                    .offset(x: 2, y: -2)
+                    .accessibilityHidden(true)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                Circle()
+                    .fill(CYDS.Tone.text)
+                    .frame(width: 14, height: 14)
+                    .overlay(Circle().strokeBorder(CYDS.Tone.bg, lineWidth: 2))
+                    .offset(x: 1, y: 1)
                     .accessibilityHidden(true)
             }
             .contentShape(Circle())
@@ -333,21 +359,28 @@ import SwiftUI
 
     private var headerStreakCaption: some View {
         HStack(spacing: CYDS.Space.x2) {
+            Image(systemName: "paperplane")
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+                .accessibilityHidden(true)
             if let city = aboutSnapshot?.city.trimmingCharacters(in: .whitespacesAndNewlines), !city.isEmpty, city != "—" {
-                Label { Text(verbatim: city) } icon: { Image(systemName: "location").accessibilityHidden(true) }
+                Text(verbatim: city)
                     .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.text.opacity(0.86))
+                    .foregroundStyle(CYDS.Tone.text2)
                     .accessibilityIdentifier("member.card.city")
+            } else {
+                Text(verbatim: "—")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .accessibilityHidden(true)
             }
             HStack(spacing: 2) {
                 Text("member.card.streak", tableName: "MemberProfile")
-                if let days = heroStreakDays {
-                    Text(verbatim: "\(days)").monospacedDigit()
-                    Text("member.card.days", tableName: "MemberProfile")
-                }
+                Text(verbatim: "\(heroStreakDays ?? 0)").monospacedDigit()
+                Text("member.card.days", tableName: "MemberProfile")
             }
             .cyText(.caption)
-            .foregroundStyle(CYDS.Tone.text.opacity(0.86))
+            .foregroundStyle(CYDS.Tone.text.opacity(0.88))
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("member.card.streak")
         }
@@ -358,7 +391,7 @@ import SwiftUI
             headerStatColumn(value: aboutSnapshot?.followCountText ?? "0", labelKey: "member.card.following", id: "member.card.following")
             Divider()
                 .frame(height: 26)
-                .overlay(CYDS.Tone.hairline)
+                .overlay(CYDS.Tone.text.opacity(0.28))
                 .accessibilityHidden(true)
             headerStatColumn(value: aboutSnapshot?.fansCountText ?? "0", labelKey: "member.card.fans", id: "member.card.fans")
         }
@@ -373,7 +406,7 @@ import SwiftUI
                 .foregroundStyle(CYDS.Tone.text)
             Text(labelKey, tableName: "MemberProfile")
                 .cyText(.caption)
-                .foregroundStyle(CYDS.Tone.text.opacity(0.84))
+                .foregroundStyle(CYDS.Tone.text2)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
@@ -382,6 +415,7 @@ import SwiftUI
 
     private var headerTicketButton: some View {
         Button {
+            CYHaptics.selection.play()
             showsTicketPass = true
         } label: {
             HStack(spacing: CYDS.Space.x2) {
@@ -396,9 +430,20 @@ import SwiftUI
         .accessibilityIdentifier("member.card.tickets")
     }
 
+    private var memberUnderlineTabBar: some View {
+        CYTextTabBar(
+            mineTabs.map { CYTabBarItem($0, $0.titleKey) },
+            selection: $mineTab
+        )
+        .padding(.horizontal, CYDS.Space.pageX)
+        .onChange(of: mineTab) { _, _ in
+            CYHaptics.selection.play()
+        }
+    }
+
     private var headerDisplayName: String {
         let nick = (aboutSnapshot?.nickname ?? account.nickname).trimmingCharacters(in: .whitespacesAndNewlines)
-        return nick.isEmpty ? ChannelCopy.text("探索者", "Explorer", locale: locale) : nick
+        return nick.isEmpty ? ChannelCopy.text("城市探索者", "City Explorer", locale: locale) : nick
     }
 
     private var headerResolvedLevel: Int {
@@ -439,7 +484,6 @@ import SwiftUI
         assetsPreviewSection
         // App-only rows after the MP sections (MP 我的发票 is a 设置 row: SettingsInvoiceEntry, MP shezhi.js goInvoice).
         CYGroupedSectionCard {
-            memberQuickAccessLinks
             PlayerJourneyAccountLinks()
             if !showsPassportOverview { AccountRoleSections() } // Passport hosts these in Settings instead
             MPParityAccountLinks(part: .extras) // host tips, channel redeem, content landing
@@ -448,15 +492,11 @@ import SwiftUI
 
     @ViewBuilder private var memberQuickAccessLinks: some View {
         NavigationLink {
-            AccountCollectionCouponsView(reader: session.accountCollectionReader)
-                .id(session.accountCollectionReader.scope)
-                .environment(\.couponCodeFactory, { session.makeCouponCodeCoordinator(historyID: $0) })
-                .cyPushedChrome()
+            SessionMessagingHome(session: session).cyPushedChrome()
         } label: {
-            memberQuickAccessRow(title: "我的优惠券", systemImage: "ticket")
+            memberQuickAccessRow(title: ChannelCopy.text("消息", "Messages", locale: locale), systemImage: "bubble.left.and.bubble.right")
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("account.memberCoupons")
 
         Divider().overlay(CYDS.Tone.hairline)
 
@@ -473,10 +513,47 @@ import SwiftUI
                     .cyPushedChrome()
             }
         } label: {
-            memberQuickAccessRow(title: "常用参与人", systemImage: "person.text.rectangle")
+            memberQuickAccessRow(title: ChannelCopy.text("常用参与人", "Participants", locale: locale), systemImage: "person.text.rectangle")
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("account.participantAddresses")
+
+        Divider().overlay(CYDS.Tone.hairline)
+
+        NavigationLink {
+            AccountCollectionCouponsView(reader: session.accountCollectionReader)
+                .id(session.accountCollectionReader.scope)
+                .environment(\.couponCodeFactory, { session.makeCouponCodeCoordinator(historyID: $0) })
+                .cyPushedChrome()
+        } label: {
+            memberQuickAccessRow(title: ChannelCopy.text("我的优惠券", "My Coupons", locale: locale), systemImage: "ticket")
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("account.memberCoupons")
+
+        Divider().overlay(CYDS.Tone.hairline)
+
+        NavigationLink {
+            AccountCollectionFavoritesView(
+                reader: session.accountCollectionReader,
+                onOpenTopic: {
+                    guard let selected = session.profileFavoritesReader.selectTopic($0, renderedScope: session.profileFavoritesReader.scope) else { return }
+                    _ = savedTopicOwner.open(selected, scope: session.profileFavoritesReader.scope)
+                },
+                onOpenPost: {
+                    guard let selected = session.profileFavoritesReader.selectPost($0, renderedScope: session.profileFavoritesReader.scope) else { return }
+                    _ = savedPostOwner.open(selected, scope: session.profileFavoritesReader.scope)
+                },
+                favoriteRemoval: session.makeProfileFavoriteRemovalController(scope: session.profileFavoritesReader.scope),
+                communityGate: session.squareReader
+            )
+            .environment(\.topicUnlikeController, session.makeTopicUnlikeController())
+            .id(session.accountCollectionReader.scope)
+            .cyPushedChrome()
+        } label: {
+            memberQuickAccessRow(title: ChannelCopy.text("收藏", "Saved", locale: locale), systemImage: "bookmark")
+        }
+        .buttonStyle(.plain)
     }
 
     private func memberQuickAccessRow(title: String, systemImage: String) -> some View {
@@ -512,7 +589,7 @@ import SwiftUI
                     HStack(spacing: CYDS.Space.x1) {
                         Text(verbatim: ChannelCopy.text("查看详情", "Details", locale: locale))
                             .cyText(.label, weight: .medium)
-                        Image(systemName: "chevron.right")
+                        Image(systemName: "arrow.right")
                             .cyText(.caption, weight: .semibold)
                     }
                     .foregroundStyle(CYDS.Tone.text2)
@@ -540,11 +617,15 @@ import SwiftUI
                         MPAsset.BannerCover.routeCityCover
                             .resizable()
                             .scaledToFill()
-                            .frame(width: 56, height: 56)
+                            .frame(width: 68, height: 68)
                             .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                     }
                     .padding(CYDS.Space.x4)
                     .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                            .strokeBorder(CYDS.Tone.hairline, lineWidth: 0.5)
+                    )
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal, CYDS.Space.pageX)
@@ -572,26 +653,31 @@ import SwiftUI
         let subtitle = order.participateDate ?? order.createTime ?? order.statusText ?? ChannelCopy.text("已报名", "Booked", locale: locale)
         let cover = index.isMultiple(of: 2) ? MPAsset.BannerCover.routeCityCover : MPAsset.BannerCover.feNight
         return HStack(spacing: CYDS.Space.x3) {
-            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                 Text(verbatim: displayTitle)
                     .cyText(.bodyMedium, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text)
                     .lineLimit(1)
                 Text(verbatim: subtitle)
                     .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.text2)
-                    .lineLimit(2)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .lineLimit(1)
             }
             Spacer(minLength: 0)
             cover
                 .resizable()
                 .scaledToFill()
-                .frame(width: 56, height: 56)
+                .frame(width: 68, height: 68)
                 .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
         }
         .padding(CYDS.Space.x4)
-        .frame(width: 280, alignment: .leading)
+        .frame(width: 292, alignment: .leading)
         .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                .strokeBorder(CYDS.Tone.hairline, lineWidth: 0.5)
+        )
     }
 
     private var projectsPreviewSection: some View {
@@ -604,17 +690,17 @@ import SwiftUI
                     if pendingProjectCount > 0 {
                         Text(verbatim: ChannelCopy.text("待处理 \(pendingProjectCount)", "\(pendingProjectCount) Pending", locale: locale))
                             .cyText(.caption, weight: .semibold)
-                            .foregroundStyle(CYDS.Tone.text2)
+                            .foregroundStyle(CYDS.Tone.bg)
                             .padding(.horizontal, CYDS.Space.x2)
-                            .padding(.vertical, CYDS.Space.x1)
-                            .background(CYDS.Tone.raised, in: Capsule())
+                            .padding(.vertical, 3)
+                            .background(CYDS.Tone.text, in: Capsule())
                     } else if !previewProjects.isEmpty {
                         Text(verbatim: "\(previewProjects.count)")
                             .cyText(.caption, weight: .semibold)
                             .monospacedDigit()
                             .foregroundStyle(CYDS.Tone.text2)
                             .padding(.horizontal, CYDS.Space.x2)
-                            .padding(.vertical, CYDS.Space.x1)
+                            .padding(.vertical, 3)
                             .background(CYDS.Tone.raised, in: Capsule())
                     }
                 }
@@ -625,7 +711,7 @@ import SwiftUI
                     HStack(spacing: CYDS.Space.x1) {
                         Text(verbatim: ChannelCopy.text("管理全部", "Manage All", locale: locale))
                             .cyText(.label, weight: .medium)
-                        Image(systemName: "chevron.right")
+                        Image(systemName: "arrow.right")
                             .cyText(.caption, weight: .semibold)
                     }
                     .foregroundStyle(CYDS.Tone.text2)
@@ -679,7 +765,7 @@ import SwiftUI
                     }
                 }
             }
-            .frame(width: 56, height: 56)
+            .frame(width: 64, height: 64)
             .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                 Text(verbatim: titleText)
@@ -688,13 +774,13 @@ import SwiftUI
                     .lineLimit(1)
                 Text(verbatim: statusLine.isEmpty ? (project.projectTypeText ?? ChannelCopy.text("进行中", "Active", locale: locale)) : statusLine)
                     .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.text2)
+                    .foregroundStyle(CYDS.Tone.text3)
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
         }
         .padding(CYDS.Space.x4)
-        .frame(width: 280, alignment: .leading)
+        .frame(width: 292, alignment: .leading)
         .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
     }
 
@@ -711,7 +797,7 @@ import SwiftUI
                     HStack(spacing: CYDS.Space.x1) {
                         Text(verbatim: ChannelCopy.text("查看详情", "Details", locale: locale))
                             .cyText(.label, weight: .medium)
-                        Image(systemName: "chevron.right")
+                        Image(systemName: "arrow.right")
                             .cyText(.caption, weight: .semibold)
                     }
                     .foregroundStyle(CYDS.Tone.text2)
@@ -721,32 +807,45 @@ import SwiftUI
             .padding(.horizontal, CYDS.Space.pageX)
 
             VStack(spacing: CYDS.Space.x2) {
-                if !MemberAssetsBalanceRow.folds(balanceText: aboutSnapshot?.balanceText, ledgerCount: assetsLedgerCount) {
-                    NavigationLink {
-                        SessionWalletCommerceView().id(session.walletCommerceScope).cyPushedChrome()
-                    } label: {
-                        HStack(spacing: CYDS.Space.x3) {
-                            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                                Text("member.card.balance", tableName: "MemberProfile")
-                                    .cyText(.caption)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                                Text(verbatim: MemberBalanceDisplay.text(aboutSnapshot?.balanceText ?? "0", locale: locale))
-                                    .cyText(.sectionTitle, weight: .bold)
-                                    .monospacedDigit()
+                VStack(spacing: 0) {
+                    if !MemberAssetsBalanceRow.folds(balanceText: aboutSnapshot?.balanceText, ledgerCount: assetsLedgerCount) {
+                        NavigationLink {
+                            SessionWalletCommerceView().id(session.walletCommerceScope).cyPushedChrome()
+                        } label: {
+                            HStack(spacing: CYDS.Space.x3) {
+                                Image(systemName: "creditcard")
+                                    .cyText(.bodyMedium)
                                     .foregroundStyle(CYDS.Tone.text)
+                                    .frame(width: 22)
+                                    .accessibilityHidden(true)
+                                Text("member.card.balance", tableName: "MemberProfile")
+                                    .cyText(.body)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                Spacer(minLength: 0)
+                                Text(verbatim: MemberBalanceDisplay.text(aboutSnapshot?.balanceText ?? "0", locale: locale))
+                                    .cyText(.bodyMedium, weight: .semibold)
+                                    .monospacedDigit()
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                Image(systemName: "chevron.right")
+                                    .cyText(.meta, weight: .semibold)
+                                    .foregroundStyle(CYDS.Tone.text3)
+                                    .accessibilityHidden(true)
                             }
-                            Spacer(minLength: 0)
-                            Image(systemName: "chevron.right")
-                                .cyText(.caption, weight: .semibold)
-                                .foregroundStyle(CYDS.Tone.text3)
+                            .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
-                        .padding(CYDS.Space.x4)
-                        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("account.wallet")
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+
+                        Divider().overlay(CYDS.Tone.hairline)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("account.wallet")
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    memberQuickAccessLinks
                 }
+                .padding(.horizontal, CYDS.Space.x4)
+                .padding(.vertical, CYDS.Space.x1)
+                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+
                 ModSettlementAccountLink(makeReader: { session.makeModSettlementReader() })
                 MPPassAssetsLink()
             }

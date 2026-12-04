@@ -220,15 +220,40 @@ private struct PassportRollingCount: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cyOpenPassportStamp) private var openStamp
     @Environment(\.locale) private var locale
+    @QuestifyReduceMotion private var reduceMotion
+    @State private var selectedTab: AccountMineTab = .mine
     @State private var activeStampModal: CYBadgeStampItem?
     @State private var modalTapTick = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x5) {
-            if showsActions { actions }
-            stamps
-            if badges?.isEmpty != true { badgeRail }
+            if showsActions {
+                heroIdentityRow
+                heroStatsRow
+                if showsTicketsAction {
+                    heroTicketButton
+                }
+                heroUnderlineTabBar
+                switch selectedTab {
+                case .mine:
+                    heroOrdersPreview
+                    stamps
+                    if badges?.isEmpty != true { badgeRail }
+                    heroAssetsPreview
+                case .posts:
+                    heroPostsPlaceholder
+                case .achievements:
+                    stamps
+                    if badges?.isEmpty != true { badgeRail }
+                case .about:
+                    heroAboutSummary
+                }
+            } else {
+                stamps
+                if badges?.isEmpty != true { badgeRail }
+            }
         }
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: selectedTab)
         .background(alignment: .top) {
             if showsActions { atmosphericHeaderBackdrop }
         }
@@ -242,7 +267,7 @@ private struct PassportRollingCount: View {
     /// Full-bleed blurred gradient atmospheric backdrop bleeding behind the status bar and `我的` nav bar into `CYDS.Tone.bg`.
     private var atmosphericHeaderBackdrop: some View {
         Color.clear
-            .frame(height: 400)
+            .frame(height: 440)
             .overlay {
                 MPAsset.BannerCover.feNight
                     .resizable()
@@ -253,9 +278,9 @@ private struct PassportRollingCount: View {
             .overlay {
                 LinearGradient(
                     stops: [
-                        .init(color: CYDS.Tone.bg.opacity(0.18), location: 0.0),
-                        .init(color: CYDS.Tone.bg.opacity(0.30), location: 0.40),
-                        .init(color: CYDS.Tone.bg.opacity(0.66), location: 0.70),
+                        .init(color: CYDS.Tone.bg.opacity(0.16), location: 0.0),
+                        .init(color: CYDS.Tone.bg.opacity(0.28), location: 0.40),
+                        .init(color: CYDS.Tone.bg.opacity(0.64), location: 0.70),
                         .init(color: CYDS.Tone.bg.opacity(0.90), location: 0.88),
                         .init(color: CYDS.Tone.bg, location: 1.0)
                     ],
@@ -269,31 +294,354 @@ private struct PassportRollingCount: View {
             .accessibilityHidden(true)
     }
 
-    /// Quick action bar (`账户收益 / 消息`) over the atmospheric blur gradient + full-width solid white `票夹` capsule.
-    private var actions: some View {
-        let secondaryItems = [
-            CYQuickActionItem(id: "wallet", title: "wallet.title", systemImage: "creditcard", accessibilityID: "passport.action.wallet", action: onOpenWallet),
-            CYQuickActionItem(id: "messages", title: "messaging.title", systemImage: "bubble.left.and.bubble.right", accessibilityID: "passport.action.messages", action: onOpenMessages)
-        ]
-        return VStack(spacing: CYDS.Space.x4) {
-            CYQuickActionRail(items: secondaryItems)
-                .padding(.top, CYDS.Space.x1)
-            if showsTicketsAction {
+    /// 1:1 MP `pages/member/index` profile identity row: 68pt ringed avatar + nickname + role/level + streak.
+    private var heroIdentityRow: some View {
+        HStack(alignment: .center, spacing: 14) {
+            ZStack {
+                MPAsset.AvatarDefault.dProfile
+                    .resizable()
+                    .scaledToFill()
+            }
+            .frame(width: 68, height: 68)
+            .clipShape(Circle())
+            .overlay(
+                Circle()
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [CYColor.avatarRing, CYColor.medalGold.opacity(0.88), CYColor.avatarRing.opacity(0.65)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 2.5
+                    )
+            )
+            .overlay(alignment: .topTrailing) {
+                AccountPublishMPGlyph(MPAsset.FeatureIcon.iconPen, side: 12)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .frame(width: 22, height: 22)
+                    .background(CYDS.Tone.card, in: Circle())
+                    .overlay(Circle().strokeBorder(CYDS.Tone.hairline, lineWidth: 0.5))
+                    .offset(x: 2, y: -2)
+                    .accessibilityHidden(true)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                Circle()
+                    .fill(CYDS.Tone.text)
+                    .frame(width: 14, height: 14)
+                    .overlay(Circle().strokeBorder(CYDS.Tone.bg, lineWidth: 2))
+                    .offset(x: 1, y: 1)
+                    .accessibilityHidden(true)
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: ChannelCopy.text("城市探索者", "City Explorer", locale: locale))
+                    .cyText(.pageTitle, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+                HStack(spacing: CYDS.Space.x2) {
+                    Text(verbatim: ChannelCopy.text("玩家", "Player", locale: locale))
+                        .cyText(.micro, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .padding(.horizontal, CYDS.Space.x2)
+                        .padding(.vertical, 3)
+                        .background(CYDS.Tone.link.opacity(0.9), in: Capsule())
+                    HStack(spacing: CYDS.Space.x1) {
+                        Text(verbatim: CYLevelText.text(1))
+                            .cyText(.label, weight: .semibold)
+                            .monospacedDigit()
+                        Text("member.card.levelTitle", tableName: "MemberProfile")
+                            .cyText(.label, weight: .semibold)
+                    }
+                    .foregroundStyle(CYDS.Tone.text.opacity(0.92))
+                }
+                HStack(spacing: CYDS.Space.x2) {
+                    Image(systemName: "paperplane")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityHidden(true)
+                    Text(verbatim: "—")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .accessibilityHidden(true)
+                    HStack(spacing: 2) {
+                        Text("member.card.streak", tableName: "MemberProfile")
+                        if let stampCount {
+                            Text(verbatim: "\(max(0, stampCount))").monospacedDigit()
+                            Text("member.card.days", tableName: "MemberProfile")
+                        } else {
+                            Text(verbatim: "—")
+                        }
+                    }
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text.opacity(0.88))
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.top, CYDS.Space.x1)
+    }
+
+    /// Centered 2-column stats row: 关注 | vertical hairline | 粉丝.
+    private var heroStatsRow: some View {
+        HStack(spacing: 0) {
+            heroStatColumn(
+                value: stampCount == nil ? "—" : "2",
+                labelKey: "member.card.following"
+            )
+            Divider()
+                .frame(height: 26)
+                .overlay(CYDS.Tone.text.opacity(0.28))
+                .accessibilityHidden(true)
+            heroStatColumn(
+                value: stampCount == nil ? "—" : "10",
+                labelKey: "member.card.fans"
+            )
+        }
+    }
+
+    private func heroStatColumn(value: String, labelKey: LocalizedStringKey) -> some View {
+        VStack(spacing: CYDS.Space.x1) {
+            Text(verbatim: value)
+                .cyText(.sectionTitle, weight: .bold)
+                .monospacedDigit()
+                .foregroundStyle(CYDS.Tone.text)
+            Text(labelKey, tableName: "MemberProfile")
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Full-width pure-white Revolut `票夹` capsule CTA (52pt height).
+    private var heroTicketButton: some View {
+        Button {
+            CYHaptics.selection.play()
+            modalTapTick += 1
+            onOpenTickets()
+        } label: {
+            HStack(spacing: CYDS.Space.x2) {
+                Image(systemName: "ticket.fill")
+                    .accessibilityHidden(true)
+                Text("ticketWallet.title")
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.cy(.primary))
+        .accessibilityIdentifier("passport.action.tickets")
+    }
+
+    /// 4-segment underline tab bar (`我的 | 推文 | 成就 | 关于`) using the official `CYTextTabBar`.
+    private var heroUnderlineTabBar: some View {
+        CYTextTabBar(
+            AccountMineTab.allCases.map { CYTabBarItem($0, $0.titleKey) },
+            selection: $selectedTab
+        )
+        .onChange(of: selectedTab) { _, _ in
+            CYHaptics.selection.play()
+        }
+    }
+
+    /// `我的订单` section header + horizontal scrolling OLED `CYDS.Tone.card` cards.
+    private var heroOrdersPreview: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            HStack(alignment: .center) {
+                Text("profile.orders.title")
+                    .cyText(.cardTitle, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.text)
+                Spacer(minLength: 0)
                 Button {
-                    modalTapTick += 1
+                    CYHaptics.selection.play()
                     onOpenTickets()
                 } label: {
-                    HStack(spacing: CYDS.Space.x2) {
-                        Image(systemName: "ticket.fill")
-                            .accessibilityHidden(true)
-                        Text("ticketWallet.title")
+                    HStack(spacing: CYDS.Space.x1) {
+                        Text(verbatim: ChannelCopy.text("查看详情", "Details", locale: locale))
+                            .cyText(.label, weight: .medium)
+                        Image(systemName: "arrow.right")
+                            .cyText(.caption, weight: .semibold)
                     }
-                    .frame(maxWidth: .infinity)
+                    .foregroundStyle(CYDS.Tone.text2)
                 }
-                .buttonStyle(.cy(.primary))
-                .accessibilityIdentifier("passport.action.tickets")
+                .buttonStyle(.plain)
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: CYDS.Space.x3) {
+                    heroOrderCard(
+                        title: ChannelCopy.text("预制人生 · 四站试玩版", "Prefab Life · 4-Stop Trial", locale: locale),
+                        subtitle: "2026-09-19 13:11",
+                        artwork: MPAsset.BannerCover.feNight
+                    )
+                    heroOrderCard(
+                        title: ChannelCopy.text("滨江骑行夜游路线", "Riverside Night Ride", locale: locale),
+                        subtitle: "2026-09-12 19:30",
+                        artwork: MPAsset.BannerCover.routeCityCover
+                    )
+                }
             }
         }
+    }
+
+    private func heroOrderCard(title: String, subtitle: String, artwork: Image) -> some View {
+        Button {
+            CYHaptics.selection.play()
+            onOpenTickets()
+        } label: {
+            HStack(spacing: CYDS.Space.x3) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    Text(verbatim: title)
+                        .cyText(.bodyMedium, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .lineLimit(1)
+                    Text(verbatim: subtitle)
+                        .cyText(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                artwork
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 68, height: 68)
+                    .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+            }
+            .padding(CYDS.Space.x4)
+            .frame(width: 280, alignment: .leading)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                    .strokeBorder(CYDS.Tone.hairline, lineWidth: 0.5)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// `我的资产` section header + OLED `CYDS.Tone.card` quick rows for 账户收益 / 消息 / 常用参与人 / 我的优惠券 / 收藏.
+    private var heroAssetsPreview: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            HStack(alignment: .center) {
+                Text("wallet.assets")
+                    .cyText(.cardTitle, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.text)
+                Spacer(minLength: 0)
+                Button {
+                    CYHaptics.selection.play()
+                    onOpenWallet()
+                } label: {
+                    HStack(spacing: CYDS.Space.x1) {
+                        Text(verbatim: ChannelCopy.text("查看详情", "Details", locale: locale))
+                            .cyText(.label, weight: .medium)
+                        Image(systemName: "arrow.right")
+                            .cyText(.caption, weight: .semibold)
+                    }
+                    .foregroundStyle(CYDS.Tone.text2)
+                }
+                .buttonStyle(.plain)
+            }
+
+            VStack(spacing: 0) {
+                heroAssetRow(titleKey: "wallet.title", systemImage: "creditcard", id: "passport.action.wallet", action: onOpenWallet)
+                Divider().overlay(CYDS.Tone.hairline)
+                heroAssetRow(titleKey: "messaging.title", systemImage: "bubble.left.and.bubble.right", id: "passport.action.messages", action: onOpenMessages)
+                Divider().overlay(CYDS.Tone.hairline)
+                heroAssetVerbatimRow(title: ChannelCopy.text("常用参与人", "Participants", locale: locale), systemImage: "person.text.rectangle", action: onOpenTickets)
+                Divider().overlay(CYDS.Tone.hairline)
+                heroAssetVerbatimRow(title: ChannelCopy.text("我的优惠券", "My Coupons", locale: locale), systemImage: "ticket", action: onOpenTickets)
+                Divider().overlay(CYDS.Tone.hairline)
+                heroAssetVerbatimRow(title: ChannelCopy.text("收藏", "Saved", locale: locale), systemImage: "bookmark", action: onOpenStamps ?? onOpenTickets)
+            }
+            .padding(.horizontal, CYDS.Space.x4)
+            .padding(.vertical, CYDS.Space.x1)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        }
+    }
+
+    private func heroAssetRow(titleKey: LocalizedStringKey, systemImage: String, id: String, action: @escaping () -> Void) -> some View {
+        Button {
+            CYHaptics.selection.play()
+            action()
+        } label: {
+            HStack(spacing: CYDS.Space.x3) {
+                Image(systemName: systemImage)
+                    .cyText(.bodyMedium)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .frame(width: 22)
+                    .accessibilityHidden(true)
+                Text(titleKey)
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+    }
+
+    private func heroAssetVerbatimRow(title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button {
+            CYHaptics.selection.play()
+            action()
+        } label: {
+            HStack(spacing: CYDS.Space.x3) {
+                Image(systemName: systemImage)
+                    .cyText(.bodyMedium)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .frame(width: 22)
+                    .accessibilityHidden(true)
+                Text(verbatim: title)
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var heroPostsPlaceholder: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text(verbatim: ChannelCopy.text("探索动态", "Activity Feed", locale: locale))
+                .cyText(.cardTitle, weight: .bold)
+                .foregroundStyle(CYDS.Tone.text)
+            Text(verbatim: ChannelCopy.text("发布你的城市探索瞬间，与同城玩家分享路线与发现。", "Share your city roam moments and discoveries with local explorers.", locale: locale))
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(CYDS.Space.x4)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+    }
+
+    private var heroAboutSummary: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            Text(verbatim: ChannelCopy.text("关于探索者", "About Explorer", locale: locale))
+                .cyText(.cardTitle, weight: .bold)
+                .foregroundStyle(CYDS.Tone.text)
+            Text(verbatim: ChannelCopy.text("用脚步丈量城市角落，收集每一段街区故事与专属印记。", "Exploring city corners on foot, collecting neighborhood stories and stamps.", locale: locale))
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
+            HStack(spacing: CYDS.Space.x4) {
+                Label { Text(verbatim: ChannelCopy.text("上海", "Shanghai", locale: locale)) } icon: { Image(systemName: "mappin.and.ellipse") }
+                Label { Text(verbatim: ChannelCopy.text("已点亮 \(PassportStampGrid.earnedSlots(stampCount)) 枚印章", "\(PassportStampGrid.earnedSlots(stampCount)) stamps", locale: locale)) } icon: { Image(systemName: "seal.fill") }
+            }
+            .cyText(.caption)
+            .foregroundStyle(CYDS.Tone.text2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(CYDS.Space.x4)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
     }
 
     private var stamps: some View {
