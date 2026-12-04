@@ -312,7 +312,7 @@ struct CYTextTabBar<ID: Hashable>: View {
     }
 
     var body: some View {
-        HStack(spacing: CYDS.Space.x5) {
+        HStack(spacing: items.count >= 4 ? CYDS.Space.x4 : CYDS.Space.x5) {
             ForEach(items) { item in
                 let isSelected = item.id == selection
                 Button {
@@ -323,6 +323,7 @@ struct CYTextTabBar<ID: Hashable>: View {
                             .cyText(.bodyMedium, weight: isSelected ? .semibold : .regular)
                             .foregroundStyle(isSelected ? CYDS.Tone.text : CYDS.Tone.text3)
                             .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                         ZStack {
                             Color.clear.frame(height: 2)
                             if isSelected {

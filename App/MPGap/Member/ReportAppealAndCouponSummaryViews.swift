@@ -28,8 +28,7 @@ public struct ReportAppealSheetView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            CYSheetHeader(title: Text(sheetTitle), style: .player, onClose: onClose)
+        NavigationStack {
             Form {
                 switch phase {
                 case .form:
@@ -115,6 +114,13 @@ public struct ReportAppealSheetView: View {
                         Button("reportAppeal.checkLater", action: onClose)
                             .frame(maxWidth: .infinity)
                     }
+                }
+            }
+            .navigationTitle(sheetTitle)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("action.close", action: onClose)
                 }
             }
         }

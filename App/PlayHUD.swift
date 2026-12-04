@@ -243,6 +243,8 @@ struct PlayHUDCompactAction: View {
             Label(titleKey, systemImage: systemImage)
                 .cyText(.label)
                 .fontDesign(look?.buttonDesign ?? .default)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
                 .foregroundStyle(prominent ? surface.onAccent : surface.text)
                 .padding(.horizontal, CYDS.Space.x4)
                 .frame(minHeight: CYDS.Size.touch)
