@@ -41,6 +41,7 @@ import SwiftUI
         }
         .navigationTitle("projectEdit.title")
         .navigationBarTitleDisplayMode(.inline)
-        .cyDomainScreen(.topicEditor)
+        .cyCreatorAuthoringRoot()
+        .cyPageBackground()
     }
 }

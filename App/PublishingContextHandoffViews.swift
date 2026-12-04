@@ -132,7 +132,8 @@ struct PublishingFormSurface: ViewModifier {
             }.modifier(PublishingFormSurface())
                 .navigationTitle(Text("contextPublish.mode.choose"))
                 .navigationBarTitleDisplayMode(.inline)
-                .cyDomainScreen(.topicEditor)
+                .cyCreatorAuthoringRoot()
+        .cyPageBackground()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("action.cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("contextPublish.mode.use") { confirm(selection) } }
@@ -191,7 +192,8 @@ struct PublishingFormSurface: ViewModifier {
                 }
             }
             .listStyle(.insetGrouped)
-            .cyDomainScreen(.topicEditor)
+            .cyCreatorAuthoringRoot()
+        .cyPageBackground()
             .accessibilityIdentifier("projectSubmission.receipt")
             .interactiveDismissDisabled()
         } else { legacyResult(capture: capture) }
@@ -223,7 +225,8 @@ struct PublishingFormSurface: ViewModifier {
             }
         }
         .listStyle(.insetGrouped)
-        .cyDomainScreen(.topicEditor)
+        .cyCreatorAuthoringRoot()
+        .cyPageBackground()
         .interactiveDismissDisabled()
     }
 }

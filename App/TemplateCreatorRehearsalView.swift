@@ -33,7 +33,7 @@ import SwiftUI
             }
         }.formStyle(.grouped)
             .accessibilityIdentifier("creator.rehearsal." + family.rawValue)
-        .themeDomain(.topicEditor)
+        .cyCreatorAuthoringRoot()
     }
     @ViewBuilder private var interaction: some View {
         switch family {

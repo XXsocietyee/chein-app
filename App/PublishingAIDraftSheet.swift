@@ -138,7 +138,8 @@ import SwiftUI
                 }
             }.navigationTitle("contextPublish.ai.title").navigationBarTitleDisplayMode(.inline)
             .modifier(PublishingAIPromptLifetime(controller:inspiration))
-            .cyDomainScreen(.topicEditor)
+            .cyCreatorAuthoringRoot()
+        .cyPageBackground()
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.cancel") { model.flow.close(); dismiss() } } }
             .task { await model.flow.loadQuota() }.onDisappear { model.flow.close() }
             // `.success` once when a draft lands (not on re-render, not when it is cleared).

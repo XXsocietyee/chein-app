@@ -122,7 +122,7 @@ struct EditorSheetPage<Content: View>: View {
             ToolbarItem(placement: .cancellationAction) {
                 if leading == .close {
                     Button { leadingTapped() } label: {
-                        Label { EditorKitText.text("editorKit.close") } icon: { Image(systemName: "xmark") }
+                        EditorKitText.text("editorKit.close")
                     }
                     .accessibilityIdentifier("editorKit.sheet.close")
                 }

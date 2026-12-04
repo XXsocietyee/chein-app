@@ -595,9 +595,8 @@ struct PlayCloseResultSheet: View {
             .navigationTitle(Text(verbatim: PlayCloseCopy.text("我的签到码", "My check-in code", locale)))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { showingMyCode = false } label: { Image(systemName: "xmark") }
-                        .accessibilityLabel(Text(verbatim: PlayCloseCopy.close(locale)))
+                ToolbarItem(placement: .confirmationAction) {
+                    Button { showingMyCode = false } label: { Text(verbatim: PlayCloseCopy.close(locale)) }
                         .accessibilityIdentifier("attendance.code.close")
                 }
             }

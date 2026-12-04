@@ -2299,7 +2299,7 @@ struct ProjectEditorField<Content: View>: View {
 private extension View {
     func cyCreatorLightSheet() -> some View {
         self
-            .themeDomain(.topicEditor)
+            .cyCreatorAuthoringRoot()
     }
 }
 

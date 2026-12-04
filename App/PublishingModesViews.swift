@@ -623,7 +623,7 @@ extension QuickPublishingView {
                     if resultProjectsAvailable { openProjectsAfterResult = true }
                 }
             )
-            .themeDomain(.topicEditor)
+            .cyCreatorAuthoringRoot()
         }
         .navigationDestination(isPresented: $openProjectsAfterResult) {
             if let makeProjects {
@@ -636,7 +636,7 @@ extension QuickPublishingView {
         }
         .cyToast(verbatimMessage: $toastMessage)
         // C-A7: one creator domain for the whole activity form and its sheets.
-        .themeDomain(.topicEditor)
+        .cyCreatorAuthoringRoot()
         .background {
             if let original = timeRange.presentation {
                 ActivityPublishingTimeRangePresenter(owner: timeRange, original: original) { selected in
@@ -648,7 +648,7 @@ extension QuickPublishingView {
         .cySheet(isPresented: Binding(get: { picker != nil }, set: { if !$0 { picker = nil } })) {
             pickerSheet
                 .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
-                .themeDomain(.topicEditor)
+                .cyCreatorAuthoringRoot()
         }
         .cySheet(isPresented: $localReview) {
             let snapshot = review
@@ -680,7 +680,7 @@ extension QuickPublishingView {
                 }
             }
             .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
-            .themeDomain(.topicEditor)
+            .cyCreatorAuthoringRoot()
         }
     }
     private var selectedTimeRangeText: String {

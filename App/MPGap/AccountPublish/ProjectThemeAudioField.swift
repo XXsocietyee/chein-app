@@ -104,7 +104,7 @@ import SwiftUI
                 ProjectThemeAudioUploadView(original: original, picker: model.storyAudioPicker?(),
                                             apply: { uploads.apply($0) }, close: { uploads.close(original) })
                     .cyDomainSheet(detents: [.half, .full])
-                    .themeDomain(.topicEditor)
+                    .cyCreatorAuthoringRoot()
             }
             .onChange(of: model.editorIncarnation) { _, _ in uploads.retire() }
             .onDisappear { uploads.retire() }

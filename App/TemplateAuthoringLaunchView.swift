@@ -55,7 +55,8 @@ extension AppSession {
                     .environment(\.rewardCouponSource, .session(session))
                     .id(visit)
             }
-        .cyDomainScreen(.topicEditor)
+        .cyCreatorAuthoringRoot()
+        .cyPageBackground()
     }
 }
 
