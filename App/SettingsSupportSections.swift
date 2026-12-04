@@ -163,6 +163,7 @@ import UIKit
             ))
             .labelsHidden()
             .toggleStyle(.switch)
+            .tint(nil)
             .fixedSize()
             .disabled(model.state.isBusy)
             .accessibilityLabel(Text(LocalizedStringKey(key.titleKey)))

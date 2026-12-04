@@ -577,6 +577,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                     }
                     // Source content stays exact; availability is not release approval.
                     Toggle("fixr3.deregister.agreeNotice", isOn: $agreement)
+                        .tint(nil)
                         .disabled(!model.state.localCancellationConsent.allowsNewConsent)
                         .accessibilityIdentifier("compliance.agreeNotice")
                 } else { Text("compliance.legalMissing") }
@@ -881,6 +882,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                             // B-MK-02: MP rows are the channel name and the switch only.
                             Text(LocalizedStringKey("compliance.channel." + channel.rawValue))
                         }
+                        .tint(nil)
                         .disabled(!designModeAllowsToggles && model.coordinator.reviewMarketing(row, channel: channel, optedIn: !row.value(channel)) == nil)
                         .accessibilityIdentifier("compliance.marketing.\(row.id).\(channel.rawValue)")
                     }
@@ -948,6 +950,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                 if let sourceText, !sourceText.isEmpty {
                     Text(sourceText).accessibilityIdentifier("compliance.scope.document")
                     Toggle("compliance.scope.agree", isOn: $agreed)
+                        .tint(nil)
                     Button("compliance.scope.confirm") {
                         Task {
                             guard !busy, agreed else { return }; busy = true; defer { busy = false }

@@ -379,6 +379,7 @@ struct OwnMediaRow: View {
             Text("member.privacy.homeCity.title", tableName: "MemberProfile")
                 .foregroundStyle(CYDS.Tone.text)
         }
+        .tint(nil)
         .disabled(busy)
         .accessibilityIdentifier("member.privacy.homeCity.toggle")
         .accessibilityHint(Text("member.privacy.sheetBody", tableName: "MemberProfile"))

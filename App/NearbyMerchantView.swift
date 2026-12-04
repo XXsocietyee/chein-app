@@ -58,6 +58,7 @@ extension EnvironmentValues {
                 // Mini opens with the privacy gate, then the result cards: purpose + consent stay one quiet block.
                 Text("nearbyMerchant.purpose").cyText(.meta).foregroundStyle(CYColor.textSecondary)
                 Toggle("nearbyMerchant.consent", isOn: $purposeAccepted)
+                    .tint(nil)
                 Button("nearbyMerchant.search") { operation = Task { await model.search(purposeAccepted: purposeAccepted) } }
                     .buttonStyle(.cyPrimary).listRowBackground(Color.clear)
                     .disabled(!purposeAccepted || !model.available || model.isBusy)
