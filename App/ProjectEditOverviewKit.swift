@@ -32,11 +32,6 @@ struct ProjectEditOverviewBar: View {
     var body: some View {
         HStack(spacing: CYDS.Space.x2) {
             EditorSaveChip(state: saveState, detail: saveDetail)
-                .padding(.horizontal, CYDS.Space.x3)
-                .padding(.vertical, CYDS.Space.x1)
-                .background(tint, in: Capsule())
-                .cyGlass(in: Capsule())
-                .overlay(Capsule().strokeBorder(CYDS.Tone.hairline, lineWidth: 1))
             if let summaryText, !summaryText.isEmpty {
                 Text(verbatim: summaryText)
                     .cyText(.caption, weight: .medium)

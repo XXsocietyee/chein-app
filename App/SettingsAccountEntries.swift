@@ -36,7 +36,15 @@ import SwiftUI
                 if PlayerLaunch.merchantCenterEnabled { // Lane G: 成为商家 (merchant onboarding) is hidden in Release
                 NavigationLink {
                     MerchantOnboardingView(session: session, coordinator: session.merchantOnboardingCoordinator)
-                } label: { Label { Text("settings.becomeMerchant") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconShop) } }
+                } label: {
+                    HStack(spacing: CYDS.Space.x2) {
+                        Label { Text("settings.becomeMerchant") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconShop) }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
                     .accessibilityIdentifier("settings.becomeMerchant")
                 }
             }

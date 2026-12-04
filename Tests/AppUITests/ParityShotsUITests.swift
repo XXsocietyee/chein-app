@@ -11,6 +11,8 @@ final class ParityShotsUITests: XCTestCase {
         let fixture: String
         /// Optional best-effort step after launch (opens a sheet). A miss still saves the launch frame.
         var tap: [String] = []
+        /// Optional ordered tap sequence (every listed element is tapped in order).
+        var tapSequence: [String] = []
         var swipeUp = false
         /// Extra launch arguments (a fixture scenario or a feature flag) for this shot only.
         var arguments: [String] = []
@@ -75,6 +77,14 @@ final class ParityShotsUITests: XCTestCase {
         Shot(id: "29-monopoly-board", fixture: "shots-monopoly-board"),
         Shot(id: "30-monopoly-property", fixture: "shots-monopoly-property"),
         Shot(id: "31-monopoly-panel", fixture: "shots-monopoly-panel"),
+        // V30: Topic Editor (fabu list + map), Gameplay Template Editor (temp), Club List, Template Games, Settings, Auth OTP, Publish Menu.
+        Shot(id: "publish-fabu", fixture: "t11-fabu"),
+        Shot(id: "publish-fabu-map", fixture: "t11-fabu", tap: ["地图"], swipeUp: true),
+        Shot(id: "publish-temp", fixture: "t11-template-author", tapSequence: ["开始创建", "继续编辑"]),
+        Shot(id: "publish-menu", fixture: "publish-menu"),
+        Shot(id: "23-club-list", fixture: "shots-club_home"),
+        Shot(id: "settings-home", fixture: "e4-settings"),
+        Shot(id: "auth-phone-otp", fixture: "e4-auth-phone"),
     ]
 
     override func setUpWithError() throws {
@@ -135,9 +145,17 @@ final class ParityShotsUITests: XCTestCase {
                 break
             }
         }
-        if shot.swipeUp, step == "launch" {
+        for identifier in shot.tapSequence {
+            let element = app.descendants(matching: .any)[identifier].firstMatch
+            if element.waitForExistence(timeout: 4), element.isHittable {
+                element.tap()
+                step += "+tap:" + identifier
+                Thread.sleep(forTimeInterval: 2)
+            }
+        }
+        if shot.swipeUp {
             app.swipeUp()
-            step = "swipeUp"
+            step += "+swipeUp"
             Thread.sleep(forTimeInterval: 2)
         }
         let unknown = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Unknown design fixture")).firstMatch.exists

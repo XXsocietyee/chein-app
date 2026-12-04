@@ -469,19 +469,19 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         let topicCount: ClubTabPageModel.Count? = section == .nearby ? nil
             : page?.rows.first(where: { $0.id == club.id && $0.section == section })?.topicCount
         let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-        return ZStack {
-            clubCoverArtwork(url: coverURL)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipped()
-            CYProgressiveCardBlur(start: 0.36) {
-                clubCoverArtwork(url: coverURL)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipped()
+        return Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: 210, maxHeight: typeSize.isAccessibilitySize ? nil : 210)
+            .overlay {
+                ZStack {
+                    clubCoverArtwork(url: coverURL)
+                    CYProgressiveCardBlur(start: 0.36) {
+                        clubCoverArtwork(url: coverURL)
+                    }
+                }
             }
-        }
-        .frame(maxWidth: .infinity)
-        .frame(minHeight: 210, maxHeight: typeSize.isAccessibilitySize ? nil : 210)
-        .overlay(alignment: .top) {
+            .clipped()
+            .overlay(alignment: .top) {
             clubCardTopBar(club, action: action, section: section)
         }
         .overlay(alignment: .bottomLeading) {

@@ -376,8 +376,6 @@ struct SettingsView: View {
                 // mp-mine r3 (ADA e4-settings): one group for feedback, appeals, reports and invoices.
                 CYGroupedSectionCard {
                     // MP V1-P53 (B-SZ-01): 投诉建议 sits in Settings, after 帖文处置与申诉.
-                    ProfileComplaintPreparationLink(session: session)
-                        .environment(\.settingsTileTint, SettingsTint.teal)
                     NavigationLink {
                         if session.isSignedIn && session.isConfigured {
                             let _ = WP06ComplaintWrite.install()

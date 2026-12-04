@@ -715,7 +715,7 @@ struct CYRevolutOTPField: View {
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
             ZStack {
                 hiddenInput
-                HStack(spacing: CYDS.Space.x2) {
+                HStack(spacing: CYDS.Space.x1 + 2) {
                     ForEach(0..<splitPoint, id: \.self) { index in
                         otpBox(at: index)
                     }
@@ -727,6 +727,7 @@ struct CYRevolutOTPField: View {
                         otpBox(at: index)
                     }
                 }
+                .frame(maxWidth: .infinity)
             }
             .contentShape(Rectangle())
             .onTapGesture { isFocused = true }
