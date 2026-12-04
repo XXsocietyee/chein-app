@@ -1,3 +1,4 @@
+import MapKit
 import SwiftUI
 
 @MainActor
@@ -34,6 +35,7 @@ struct TopicDetailView: View {
     @State private var showingSelfPlay = false
     @State private var showingTickets = false
     @State private var showingSessionSelection = false
+    @State private var inAppNavTarget: TopicInAppNavTarget?
     /// R7-PC-B1-13: MP `sessionPreferName` (pages/topic/index/index.js:1319-1321): the tapped session row's ticket name.
     @State private var sessionPreferName: String?
     /// Continuity r1 (6): which bar button opened the self-play / tickets / pricing sheet now up; nil for every other opener.
@@ -239,6 +241,12 @@ struct TopicDetailView: View {
             }
             .cyPlayerSheetGlass()
             .cyDomainSheet(detents: [.half, .full])
+        }
+        .cySheet(item: $inAppNavTarget) { target in
+            TopicInAppMapNavigationSheet(target: target)
+                .cyPlayerRoot()
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
         }
         .cySheet(isPresented: $showingContactSheet) {
             NavigationStack {
@@ -945,9 +953,18 @@ struct TopicDetailView: View {
 
         CYGroupedSectionCard {
             if let mapURL {
-                Link(destination: mapURL) {
+                Button {
+                    inAppNavTarget = TopicInAppNavTarget(
+                        name: venue.name,
+                        address: venue.address,
+                        latitude: nil,
+                        longitude: nil,
+                        externalMapURL: mapURL
+                    )
+                } label: {
                     cardContent
                 }
+                .buttonStyle(.plain)
                 .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
                 .accessibilityIdentifier("topic.venue")
             } else {
@@ -1646,14 +1663,23 @@ struct TopicDetailView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if let mapURL {
-                    Link(destination: mapURL) {
-                        Image(systemName: "map.fill")
+                if mapURL != nil || (node.latitude != nil && node.longitude != nil) {
+                    Button {
+                        inAppNavTarget = TopicInAppNavTarget(
+                            name: node.name,
+                            address: node.address,
+                            latitude: node.latitude,
+                            longitude: node.longitude,
+                            externalMapURL: mapURL
+                        )
+                    } label: {
+                        Image(systemName: "location.north.fill")
                             .cyText(.bodyCompact)
                             .foregroundStyle(CYDS.Tone.link)
                             .frame(width: 36, height: 36)
                             .background(CYDS.Tone.card, in: Circle())
                     }
+                    .buttonStyle(.plain)
                     .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
                 }
             }
@@ -2094,5 +2120,209 @@ private struct TopicFavoriteHaptics: ViewModifier {
         content
             .cyHaptic(.success, trigger: sent)
             .cyHaptic(.warning, trigger: failed)
+    }
+}
+
+private struct TopicInAppNavTarget: Identifiable, Equatable {
+    let id = UUID()
+    let name: String
+    let address: String?
+    let latitude: Double?
+    let longitude: Double?
+    let externalMapURL: URL?
+}
+
+/// Native in-app Apple MapKit walking navigation sheet (`MKDirections` walking polyline + distance/ETA + turn-by-turn steps)
+/// so players never have to bounce out of the app when tapping a venue or route node.
+@MainActor
+private struct TopicInAppMapNavigationSheet: View {
+    let target: TopicInAppNavTarget
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
+    @State private var camera: MapCameraPosition = .automatic
+    @State private var resolvedCoord: CLLocationCoordinate2D?
+    @State private var route: MKRoute?
+    @State private var loadingRoute = false
+    @State private var routeNote: String?
+
+    private var isChinese: Bool { locale.identifier.lowercased().hasPrefix("zh") }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                Map(position: $camera) {
+                    UserAnnotation()
+                    if let coord = resolvedCoord {
+                        Marker(target.name, systemImage: "flag.fill", coordinate: coord)
+                            .tint(CYDS.Tone.danger)
+                    }
+                    if let route {
+                        MapPolyline(route.polyline)
+                            .stroke(CYDS.Tone.link, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                    }
+                }
+                .mapStyle(.standard(emphasis: .muted))
+                .mapControls {
+                    MapUserLocationButton()
+                    MapCompass()
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 320)
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                        CYGroupedSectionCard {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                                Text(verbatim: target.name)
+                                    .cyText(.sectionTitle)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                if let addr = target.address, !addr.isEmpty {
+                                    Text(verbatim: addr)
+                                        .cyText(.meta)
+                                        .foregroundStyle(CYDS.Tone.text2)
+                                }
+                                if let route {
+                                    HStack(spacing: CYDS.Space.x3) {
+                                        Label {
+                                            Text(verbatim: formatDistance(route.distance))
+                                                .cyText(.bodyMedium)
+                                                .monospacedDigit()
+                                        } icon: {
+                                            Image(systemName: "figure.walk")
+                                        }
+                                        .foregroundStyle(CYDS.Tone.link)
+                                        Text(verbatim: "·").foregroundStyle(CYDS.Tone.text3)
+                                        Text(verbatim: formatETA(route.expectedTravelTime))
+                                            .cyText(.bodyMedium)
+                                            .foregroundStyle(CYDS.Tone.text)
+                                            .monospacedDigit()
+                                    }
+                                    .padding(.top, CYDS.Space.x1)
+                                } else if loadingRoute {
+                                    HStack(spacing: CYDS.Space.x2) {
+                                        ProgressView()
+                                        Text(verbatim: isChinese ? "正在规划 App 内步行路线…" : "Calculating walking route…")
+                                            .cyText(.meta)
+                                            .foregroundStyle(CYDS.Tone.text2)
+                                    }
+                                } else if let routeNote {
+                                    Text(verbatim: routeNote)
+                                        .cyText(.meta)
+                                        .foregroundStyle(CYDS.Tone.text2)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+
+                        if let steps = route?.steps.filter({ !$0.instructions.isEmpty }), !steps.isEmpty {
+                            CYGroupedSectionCard {
+                                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                                    Text(verbatim: isChinese ? "步行指引" : "Walking Directions")
+                                        .cyText(.cardTitle)
+                                        .foregroundStyle(CYDS.Tone.text)
+                                    ForEach(Array(steps.enumerated()), id: \.offset) { idx, step in
+                                        HStack(alignment: .top, spacing: CYDS.Space.x2) {
+                                            Text(verbatim: "\(idx + 1)")
+                                                .cyText(.caption, weight: .semibold)
+                                                .foregroundStyle(CYDS.Tone.onAccent)
+                                                .frame(width: 22, height: 22)
+                                                .background(CYDS.Tone.accent, in: Circle())
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(verbatim: step.instructions)
+                                                    .cyText(.bodyCompact)
+                                                    .foregroundStyle(CYDS.Tone.text)
+                                                if step.distance > 0 {
+                                                    Text(verbatim: formatDistance(step.distance))
+                                                        .cyText(.caption)
+                                                        .foregroundStyle(CYDS.Tone.text2)
+                                                        .monospacedDigit()
+                                                }
+                                            }
+                                        }
+                                        if idx < steps.count - 1 {
+                                            Divider().overlay(CYDS.Tone.hairline)
+                                        }
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+
+                        if let externalURL = target.externalMapURL {
+                            Link(destination: externalURL) {
+                                HStack {
+                                    Spacer(minLength: 0)
+                                    Label {
+                                        Text(verbatim: isChinese ? "在外部 Apple 地图中打开" : "Open in Apple Maps")
+                                    } icon: {
+                                        Image(systemName: "arrow.up.right.square")
+                                    }
+                                    .cyText(.bodyMedium)
+                                    Spacer(minLength: 0)
+                                }
+                                .frame(minHeight: CYDS.Size.touch)
+                            }
+                            .buttonStyle(.cy(.secondary))
+                        }
+                    }
+                    .padding(CYDS.Space.pageX)
+                }
+            }
+            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .navigationTitle(Text(verbatim: isChinese ? "App 内步行导航" : "In-App Navigation"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(isChinese ? "完成" : "Done") { dismiss() }
+                }
+            }
+            .task { await resolveAndRoute() }
+        }
+    }
+
+    private func resolveAndRoute() async {
+        loadingRoute = true
+        defer { loadingRoute = false }
+        var coord: CLLocationCoordinate2D?
+        if let lat = target.latitude, let lon = target.longitude, lat != 0 || lon != 0 {
+            coord = CLLocationCoordinate2D(latitude: lat, longitude: lon)
+        } else {
+            let query = [target.address, target.name].compactMap { $0 }.first(where: { !$0.isEmpty }) ?? target.name
+            let req = MKLocalSearch.Request()
+            req.naturalLanguageQuery = query
+            if let resp = try? await MKLocalSearch(request: req).start(), let item = resp.mapItems.first {
+                coord = item.placemark.coordinate
+            }
+        }
+        guard let destCoord = coord else {
+            routeNote = isChinese ? "暂未获取到该地点的精确坐标，可点击下方在外部地图查看。" : "Exact coordinates unavailable."
+            return
+        }
+        resolvedCoord = destCoord
+        camera = .region(MKCoordinateRegion(center: destCoord, latitudinalMeters: 900, longitudinalMeters: 900))
+
+        let directionsReq = MKDirections.Request()
+        directionsReq.source = MKMapItem.forCurrentLocation()
+        directionsReq.destination = MKMapItem(placemark: MKPlacemark(coordinate: destCoord))
+        directionsReq.transportType = .walking
+        if let resp = try? await MKDirections(request: directionsReq).calculate(), let best = resp.routes.first {
+            route = best
+            let rect = best.polyline.boundingMapRect
+            camera = .rect(rect.insetBy(dx: -rect.size.width * 0.25, dy: -rect.size.height * 0.25))
+        } else {
+            routeNote = isChinese ? "已定位到目标点（开启定位权限后自动规划步行路线）。" : "Destination pinned. Enable location for turn-by-turn route."
+        }
+    }
+
+    private func formatDistance(_ meters: CLLocationDistance) -> String {
+        if meters >= 1000 {
+            return String(format: isChinese ? "%.1f 公里" : "%.1f km", meters / 1000)
+        }
+        return isChinese ? "\(Int(meters.rounded())) 米" : "\(Int(meters.rounded())) m"
+    }
+
+    private func formatETA(_ seconds: TimeInterval) -> String {
+        let mins = max(1, Int((seconds / 60).rounded()))
+        return isChinese ? "步行约 \(mins) 分钟" : "~\(mins) min walk"
     }
 }
