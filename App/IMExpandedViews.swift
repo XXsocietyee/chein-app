@@ -213,7 +213,13 @@ func imShownName(_ name: String) -> String {
     private var hasPendingState: Bool { if case .idle = model.state { return false }; return true }
     private var displayedMuted: Bool? { acknowledgedMuted ?? isMuted }
     var body: some View {
-        Form { controlsSections }
+        Form {
+            controlsSections
+                .listRowBackground(CYDS.Tone.card)
+        }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
+        .cyTransparentEdgeNav()
         .disabled(identity != model.owner.scope.identity || !isConversationCurrent())
         .cySheet(isPresented: $showingTopics) {
             if permitsReply, let topicReader {
@@ -540,7 +546,14 @@ struct IMMutationSummary: View {
         _model = StateObject(wrappedValue: IMStartViewModel(owner)); self.identity = identity; self.onStarted = onStarted
     }
     var body: some View {
-        Form { startSections }.disabled(identity != model.owner.identity || !model.owner.writer.isConfigured)
+        Form {
+            startSections
+                .listRowBackground(CYDS.Tone.card)
+        }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
+        .cyTransparentEdgeNav()
+        .disabled(identity != model.owner.identity || !model.owner.writer.isConfigured)
         .navigationTitle(Text("d7.newChat.title")).navigationBarTitleDisplayMode(.inline)
         .privacySensitive().accessibilityIdentifier("im.full.start")
         .onAppear { model.observe() }
@@ -641,7 +654,14 @@ struct IMUploadSubmission: Equatable {
         if selectsOnAppear, old == .selecting, new == .idle { onPickerCancel?() }
     }
     var body: some View {
-        Form { photoSections }.disabled(identity != model.owner.scope.identity || !model.owner.isConfigured || !canReply())
+        Form {
+            photoSections
+                .listRowBackground(CYDS.Tone.card)
+        }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
+        .cyTransparentEdgeNav()
+        .disabled(identity != model.owner.scope.identity || !model.owner.isConfigured || !canReply())
         .navigationTitle(Text("d7.imPhoto.title")).navigationBarTitleDisplayMode(.inline)
         .privacySensitive().accessibilityIdentifier("im.full.imageCompose")
         .onAppear { model.observe(); if selectsOnAppear, model.state == .idle { submit(.select) } }
@@ -709,7 +729,15 @@ private extension IMOutgoingPayload {
     init(owner: IMExpandedCoordinator,current:@escaping ()->Bool) { _model=StateObject(wrappedValue:IMExpandedViewModel(owner));self.current=current }
     private var available: Bool { phase == .active && current() && model.owner.isCurrent }
     var body: some View {
-        Form { locationSections }.imFlowForm().navigationTitle(Text("d7.imLocation.title")).navigationBarTitleDisplayMode(.inline).privacySensitive()
+        Form {
+            locationSections
+                .listRowBackground(CYDS.Tone.card)
+        }
+        .imFlowForm()
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
+        .cyTransparentEdgeNav()
+        .navigationTitle(Text("d7.imLocation.title")).navigationBarTitleDisplayMode(.inline).privacySensitive()
          .toolbar { ToolbarItem(placement:.cancellationAction) { Button("action.close") { dismiss() } } }
          .onChange(of:latitude) { _,_ in if pickedMapSignature != latitude+"|"+longitude { confirmedDatum=false;pickedMapSignature=nil } }
          .onChange(of:longitude) { _,_ in if pickedMapSignature != latitude+"|"+longitude { confirmedDatum=false;pickedMapSignature=nil } }
@@ -819,7 +847,15 @@ private extension IMOutgoingPayload {
     private var available:Bool { phase == .active && current() && model.owner.isCurrent }
     private var canShare:Bool { model.owner.writer.canReadRouteShareSource && model.owner.writer.canSendRoute }
     var body:some View {
-        Form { routeSections }.imFlowForm().navigationTitle(Text("d7.imRoute.title")).navigationBarTitleDisplayMode(.inline).privacySensitive()
+        Form {
+            routeSections
+                .listRowBackground(CYDS.Tone.card)
+        }
+        .imFlowForm()
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg)
+        .cyTransparentEdgeNav()
+        .navigationTitle(Text("d7.imRoute.title")).navigationBarTitleDisplayMode(.inline).privacySensitive()
         .toolbar { ToolbarItem(placement:.cancellationAction) { Button("action.close") { dismiss() } } }
         .cySheet(isPresented:$picking) {
             if available { NavigationStack { ContextualTopicPicker(reader:reader) { row in
@@ -933,7 +969,15 @@ private extension IMOutgoingPayload {
     }
     var body:some View {
         NavigationStack {
-            Form { mapSections }.imFlowForm().navigationTitle(Text("d7.imMap.title")).navigationBarTitleDisplayMode(.inline).privacySensitive()
+            Form {
+                mapSections
+                    .listRowBackground(CYDS.Tone.card)
+            }
+            .imFlowForm()
+            .scrollContentBackground(.hidden)
+            .background(CYDS.Tone.bg)
+            .cyTransparentEdgeNav()
+            .navigationTitle(Text("d7.imMap.title")).navigationBarTitleDisplayMode(.inline).privacySensitive()
             .toolbar { ToolbarItem(placement:.cancellationAction) { Button("action.cancel") { dismiss() } } }
             .onDisappear { retire() }
             .onChange(of:available) { _,valid in if !valid { retire() } }

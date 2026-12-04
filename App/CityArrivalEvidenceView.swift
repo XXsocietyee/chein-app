@@ -79,12 +79,19 @@ enum CityArrivalCopy {
         .cySheet(item: Binding(get: { controller.current && scenePhase == .active ? controller.confirmation : nil }, set: { if $0 == nil { controller.cancelConfirmation() } })) { captured in Group {
             NavigationStack {
                 Form {
-                    Text(verbatim: captured.pointTitle); CityArrivalCopy.text("confirm." + captured.command.kind.rawValue)
-                    if let reason = captured.command.reason { row("reason", reason) }
-                    CityArrivalCopy.text("noAutomaticEffects")
-                    Button { Task { await controller.confirm(captured) } } label: { CityArrivalCopy.text("confirmNow") }.disabled(!controller.canWrite)
-                    Button { controller.cancelConfirmation() } label: { CityArrivalCopy.text("cancel") }
-                }.cyGroupedSurface().navigationTitle(CityArrivalCopy.text("confirmTitle")).navigationBarTitleDisplayMode(.inline)
+                    Group {
+                        Text(verbatim: captured.pointTitle); CityArrivalCopy.text("confirm." + captured.command.kind.rawValue)
+                        if let reason = captured.command.reason { row("reason", reason) }
+                        CityArrivalCopy.text("noAutomaticEffects")
+                        Button { Task { await controller.confirm(captured) } } label: { CityArrivalCopy.text("confirmNow") }.disabled(!controller.canWrite)
+                        Button { controller.cancelConfirmation() } label: { CityArrivalCopy.text("cancel") }
+                    }
+                    .listRowBackground(CYDS.Tone.card)
+                }
+                .scrollContentBackground(.hidden)
+                .background(CYDS.Tone.bg)
+                .cyTransparentEdgeNav()
+                .navigationTitle(CityArrivalCopy.text("confirmTitle")).navigationBarTitleDisplayMode(.inline)
             }
         }.cySheet(detents: [.large]) }
     }
