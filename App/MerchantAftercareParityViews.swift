@@ -48,7 +48,7 @@ struct MerchantAftercareDayHeader: View {
         layout {
             Text(verbatim: Self.label(group.label)).cyText(.label)
             if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
-            if let total = group.total { Text(verbatim: total).cyText(.numericBody).monospacedDigit() }
+            if group.rows.count > 1, let total = group.total { Text(verbatim: total).cyText(.numericBody).monospacedDigit() }
         }.foregroundStyle(CYColor.textSecondary).accessibilityIdentifier("merchantOps.aftercare.day.\(group.id)")
     }
     static func label(_ label: MerchantAftercareParity.DayLabel) -> String {

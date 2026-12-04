@@ -212,7 +212,7 @@ extension EnvironmentValues {
                     }
                 }
                 .cyDomainSheet(detents: [.half, .full])
-                .themeDomain(.player)
+                .themeDomain(.merchant)
             }
             // A sheet leaves the browser mounted; exiting the browser always retires it.
             .onDisappear { cancel() }
@@ -220,7 +220,7 @@ extension EnvironmentValues {
             .onChange(of: scenePhase) { _, phase in if phase == .background { cancel() } }
             .onChange(of: model.available) { _, available in if !available { cancel() } }
         .cyToast(verbatimMessage: $toastMessage)
-        .cyDomainScreen(.player)
+        .cyDomainScreen(.merchant)
         .onAppear(perform: applyStartingConsent)
     }
     private func applyStartingConsent() {

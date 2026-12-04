@@ -145,10 +145,22 @@ import SwiftUI
                                                     .cyText(.caption)
                                                     .foregroundStyle(CYDS.Tone.text2)
                                                 }
-                                                Text("\(CouponValidityTime.display(row.startTime) ?? "—") – \(CouponValidityTime.display(row.endTime) ?? "—")")
-                                                    .cyText(.caption)
-                                                    .monospacedDigit()
-                                                    .foregroundStyle(CYDS.Tone.text2)
+                                                if let start = CouponValidityTime.display(row.startTime), let end = CouponValidityTime.display(row.endTime) {
+                                                    Text("\(start) – \(end)")
+                                                        .cyText(.caption)
+                                                        .monospacedDigit()
+                                                        .foregroundStyle(CYDS.Tone.text2)
+                                                } else if let start = CouponValidityTime.display(row.startTime) {
+                                                    Text("\(start) –")
+                                                        .cyText(.caption)
+                                                        .monospacedDigit()
+                                                        .foregroundStyle(CYDS.Tone.text2)
+                                                } else if let end = CouponValidityTime.display(row.endTime) {
+                                                    Text("– \(end)")
+                                                        .cyText(.caption)
+                                                        .monospacedDigit()
+                                                        .foregroundStyle(CYDS.Tone.text2)
+                                                }
                                             }
                                             .frame(maxWidth: .infinity, alignment: .leading)
                                             .contentShape(Rectangle())
@@ -219,6 +231,7 @@ import SwiftUI
         }
         .onChange(of: sessionKey) { _, _ in creating = false; detailItem = nil; model.synchronize() }
         .onChange(of: isSourceVisible) { _, visible in if !visible { creating = false; detailItem = nil; model.core.leave(); model.revision += 1 } }
+        .cyDomainScreen(.merchant)
     }
 }
 extension CouponManagementView {

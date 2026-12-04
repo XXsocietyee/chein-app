@@ -149,7 +149,13 @@ struct MerchantProjectsView<Reader: MerchantReading>: View {
         .onChange(of: context) { _, _ in presentation.invalidate(); tab = .topic }
         .onChange(of: model.value?.id) { _, _ in
             presentation.invalidate()
-            if tab == .other, let page = model.value?.page, !MerchantProjectBrowser(page: page, tab: tab).tabs.contains(.other) { tab = .topic }
+            if let page = model.value?.page {
+                let current = MerchantProjectBrowser(page: page, tab: tab)
+                if tab == .other, !current.tabs.contains(.other) { tab = .topic }
+                if current.rows.isEmpty, let firstNonEmpty = current.alternatives.first {
+                    tab = firstNonEmpty
+                }
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { presentation.activate() } else { presentation.retire() }

@@ -80,7 +80,7 @@ struct CoopNearbyDesignFixture: View {
         NavigationStack {
             NearbyMerchantView(model: model, startsConsented: true)
         }
-        .themeDomain(.player)
+        .themeDomain(.merchant)
         .cyDomainPageBackground()
         .task { await model.search(purposeAccepted: true) }
     }

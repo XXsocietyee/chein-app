@@ -1016,9 +1016,14 @@ import SwiftUI
                             .accessibilityAddTraits(selected ? .isSelected : [])
                         }
                     }
+                    .padding(.horizontal, CYDS.Space.x4)
                     .padding(.vertical, 2)
                 }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
                 .accessibilityIdentifier("merchant.business.bucket")
+            }
+            Section {
                 TextField("merchant.business.aftercare.search", text: $model.listFilters.aftercareKeyword)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
                     .focused($aftercareSearchFocused).onSubmit { aftercareSearchFocused = false }
@@ -1062,8 +1067,11 @@ import SwiftUI
                             .accessibilityAddTraits(selected ? .isSelected : [])
                         }
                     }
+                    .padding(.horizontal, CYDS.Space.x4)
                     .padding(.vertical, 2)
                 }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
                 .accessibilityIdentifier("merchant.business.reviews.filter")
                     .onChange(of: model.listFilters.review) { _, selected in
                         // 全部 stays the loaded `.reviews` page. Other tabs reload through MerchantReviewManageRead.
