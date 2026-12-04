@@ -216,7 +216,7 @@ private struct PlayerPreviewTaskPage: View {
     }
 
     private var ruleLines: [String] {
-        draft.ruleInstructions
+        (draft.ruleInstructions ?? "")
             .split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
