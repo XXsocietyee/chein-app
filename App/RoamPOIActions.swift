@@ -318,20 +318,61 @@ struct RoamPOIActionRows: View {
                 .accessibilityIdentifier("roam.poi.checkin.success")
         }
         }
-        .alert("roam.poi.answer.title", isPresented: $answerPrompt) {
-            TextField("roam.poi.answer.placeholder", text: $answerText)
-            Button("action.cancel", role: .cancel) { model.disarmReverify() }
-            Button("roam.poi.answer.submit") { submit(.init(answer: answerText, photoURL: challengePhoto)) }
-        }
-        // N-RPOI (r10): the quiz choice is a system confirmation dialog (MP subpackageRoam/poi-detail action sheet).
-        .confirmationDialog(Text(verbatim: node.questionName ?? appLocalized("roam.poi.answer.title", locale: locale)),
-                            isPresented: $choiceSheet, titleVisibility: .visible) {
-            ForEach(node.quizOptions, id: \.id) { option in
-                Button { submit(.init(answer: option.id, photoURL: challengePhoto)) } label: {
-                    Text(verbatim: option.id + ". " + option.text)
+        .cyModal(isPresented: answerPrompt, onDismiss: {
+            answerPrompt = false
+            model.disarmReverify()
+        }) {
+            CYModalPanel("roam.poi.answer.title") {
+                CYRevolutField(
+                    label: appLocalized("roam.poi.answer.placeholder", locale: locale),
+                    text: $answerText
+                )
+            } footer: {
+                VStack(spacing: 10) {
+                    Button {
+                        answerPrompt = false
+                        submit(.init(answer: answerText, photoURL: challengePhoto))
+                    } label: {
+                        Text("roam.poi.answer.submit")
+                    }
+                    .buttonStyle(.cy(.primary))
+
+                    Button {
+                        answerPrompt = false
+                        model.disarmReverify()
+                    } label: {
+                        Text("action.cancel")
+                    }
+                    .buttonStyle(.cy(.secondary))
                 }
             }
-            Button("action.cancel", role: .cancel) { model.disarmReverify() }
+        }
+        // N-RPOI (r10): the quiz choice modal (MP subpackageRoam/poi-detail action sheet).
+        .cyModal(isPresented: choiceSheet, onDismiss: {
+            choiceSheet = false
+            model.disarmReverify()
+        }) {
+            CYModalPanel(verbatim: node.questionName ?? appLocalized("roam.poi.answer.title", locale: locale)) {
+                VStack(spacing: 10) {
+                    ForEach(node.quizOptions, id: \.id) { option in
+                        Button {
+                            choiceSheet = false
+                            submit(.init(answer: option.id, photoURL: challengePhoto))
+                        } label: {
+                            Text(verbatim: option.id + ". " + option.text)
+                        }
+                        .buttonStyle(.cy(.secondary))
+                    }
+                }
+            } footer: {
+                Button {
+                    choiceSheet = false
+                    model.disarmReverify()
+                } label: {
+                    Text("action.cancel")
+                }
+                .buttonStyle(.cy(.secondary))
+            }
         }
         .cySheet(isPresented: $photoSheet) { Group {
             NavigationStack {

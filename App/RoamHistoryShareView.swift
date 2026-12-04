@@ -484,17 +484,38 @@ enum RoamShareVisibility: String, CaseIterable, Identifiable {
     }
 }
 
-/// ROAM-r11-9: MP `cyModal` 发到广场 (editable, placeholder 说点什么…, confirm 发布), as a system alert.
+/// ROAM-r11-9: MP `cyModal` 发到广场 (editable, placeholder 说点什么…, confirm 发布).
 private struct RoamShareSquareCompose: ViewModifier {
     @Binding var isPresented: Bool
     @Binding var text: String
     let onPublish: () -> Void
+    @Environment(\.locale) private var locale
     func body(content: Content) -> some View {
-        content.alert("roam.share.square.title", isPresented: $isPresented) {
-            TextField("roam.share.square.placeholder", text: $text)
+        content.cyModal(isPresented: isPresented, onDismiss: { isPresented = false }) {
+            CYModalPanel("roam.share.square.title") {
+                CYRevolutField(
+                    label: appLocalized("roam.share.square.placeholder", locale: locale),
+                    text: $text
+                )
                 .accessibilityIdentifier("roam.share.square.text")
-            Button("roam.share.square.publish") { onPublish() }
-            Button("action.cancel", role: .cancel) {}
+            } footer: {
+                VStack(spacing: 10) {
+                    Button {
+                        isPresented = false
+                        onPublish()
+                    } label: {
+                        Text("roam.share.square.publish")
+                    }
+                    .buttonStyle(.cy(.primary))
+
+                    Button {
+                        isPresented = false
+                    } label: {
+                        Text("action.cancel")
+                    }
+                    .buttonStyle(.cy(.secondary))
+                }
+            }
         }
     }
 }

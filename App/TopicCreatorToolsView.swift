@@ -186,24 +186,38 @@ import QuestifyCore
         .disabled(model.busy)
         .task { await model.load() }
         .refreshable { await model.load() }
-        .alert(
-            Text("creatorEditor.keys.rename", tableName: "CreatorEditorUI"),
-            isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })
-        ) {
-            TextField(text: $renameText) { Text("creatorEditor.keys.name", tableName: "CreatorEditorUI") }
-            Button(role: .cancel) { renaming = nil } label: { Text("creatorEditor.cancel", tableName: "CreatorEditorUI") }
-            Button {
-                let trimmed = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !trimmed.isEmpty else { return }
-                if let row = renaming {
-                    Task { await model.rename(row, to: renameText) }
+        .cyModal(isPresented: renaming != nil, onDismiss: { renaming = nil }) {
+            CYModalPanel(verbatim: String(localized: LocalizedStringResource("creatorEditor.keys.rename", table: "CreatorEditorUI", locale: locale))) {
+                CYRevolutField(
+                    label: String(localized: LocalizedStringResource("creatorEditor.keys.name", table: "CreatorEditorUI", locale: locale)),
+                    text: $renameText,
+                    helper: renameText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        ? MerchantAreaCopy.text("请输入名称", "Enter a name", locale)
+                        : nil
+                )
+            } footer: {
+                VStack(spacing: 10) {
+                    Button {
+                        let trimmed = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !trimmed.isEmpty else { return }
+                        if let row = renaming {
+                            Task { await model.rename(row, to: renameText) }
+                        }
+                        renaming = nil
+                        toastMessage = MerchantCloseCopy.text("已重命名", "Renamed", locale)
+                    } label: {
+                        Text("creatorEditor.save", tableName: "CreatorEditorUI")
+                    }
+                    .buttonStyle(.cy(.primary))
+                    .disabled(renameText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                    Button {
+                        renaming = nil
+                    } label: {
+                        Text("creatorEditor.cancel", tableName: "CreatorEditorUI")
+                    }
+                    .buttonStyle(.cy(.secondary))
                 }
-                renaming = nil
-                toastMessage = MerchantCloseCopy.text("已重命名", "Renamed", locale)
-            } label: { Text("creatorEditor.save", tableName: "CreatorEditorUI") }
-        } message: {
-            if renameText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text(verbatim: MerchantAreaCopy.text("请输入名称", "Enter a name", locale))
             }
         }
         .cyToast(verbatimMessage: $toastMessage)

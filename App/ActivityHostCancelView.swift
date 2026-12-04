@@ -226,21 +226,21 @@ import SwiftUI
                 }
             }
             .task { await model.loadPreview() }
-            .alert(Text(verbatim: s("activity.hostCancel.alertTitle")),
-                   isPresented: Binding(get: { confirming && ActivityHostCancelRefundGate.open }, set: { if !$0 { confirming = false } })) {
-                Button(role: .cancel) { confirming = false } label: {
-                    Text(verbatim: s("activity.hostCancel.alertKeep"))
-                }
-                Button(role: .destructive) {
+            .cyRevolutConfirmModal(
+                isPresented: Binding(get: { confirming && ActivityHostCancelRefundGate.open }, set: { if !$0 { confirming = false } }),
+                title: s("activity.hostCancel.alertTitle"),
+                message: confirmMessage,
+                primaryTitle: s("activity.hostCancel.alertConfirm"),
+                secondaryTitle: s("activity.hostCancel.alertKeep"),
+                isBusy: model.busy,
+                onPrimary: {
                     confirming = false
                     Task { _ = await model.submit() }
-                } label: {
-                    Text(verbatim: s("activity.hostCancel.alertConfirm"))
+                },
+                onSecondary: {
+                    confirming = false
                 }
-                .accessibilityIdentifier("activity.hostCancel.confirmDialog")
-            } message: {
-                Text(verbatim: confirmMessage)
-            }
+            )
         }
         .accessibilityIdentifier("activity.hostCancel.sheet")
     }
