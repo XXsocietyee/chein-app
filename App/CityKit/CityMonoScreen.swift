@@ -76,6 +76,7 @@ struct CityMonoPin: View {
     let label: String
     let action: () -> Void
     @QuestifyReduceMotion private var reduceMotion
+    @Environment(\.locale) private var locale
 
     private var shop: CityMonoShop { item.shop }
 
