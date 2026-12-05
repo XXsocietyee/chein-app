@@ -553,7 +553,7 @@ struct JourneyReportView: View {
             .cyPlainPlayer()
             .onAppear(perform: onLoadMemory)
         }
-        .cySheet(isPresented: $feedbackShown) { Group {
+        .cyCardSheet(isPresented: $feedbackShown, expandable: true) { Group {
             if case .ready(let report) = phase {
                 JourneyFeedbackSheet(nodes: report.nodes, state: feedback, onSubmit: onSubmitFeedback,
                                      onRecheck: onRecheckFeedback, onReset: onResetFeedback, onClose: { feedbackShown = false })

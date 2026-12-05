@@ -53,6 +53,7 @@ enum DesignFixtureReleaseExclusionAudit {
         "CoreGapPageFixtures",
         "Cur2",
         "Cur2AIGCHost",
+        "Cur2CardSheetHost",
         "Cur2CatalogHost",
         "Cur2CharactersHost",
         "Cur2EditorHost",

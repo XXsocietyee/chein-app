@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // G11 design system v2, NATIVE FIRST (owner, DESIGN-SYSTEM.md §7 and docs/design-ref/DESIGN-LANGUAGE.md).
 //
@@ -988,6 +989,675 @@ struct CYPopupTabs<ID: Hashable, Pane: View>: View {
 
     private func position(_ id: ID) -> Int {
         segments.firstIndex { $0.id == id } ?? 0
+    }
+}
+
+// MARK: - Floating card with live-height pages (owner rule 2026-12-05, second instruction)
+//
+// "All pop-ups that include a toggle function should look like this." References: Kavsoft "Resizable scrollable
+// sheets" (the main one) and the "paywall sheet that grows into a page". A pop-up whose content switches (tabs,
+// segments, steps, pages) is a card floating 12 pt inside the left, right and bottom screen edges: top corners
+// 24 pt, bottom corners concentric with the display (iOS 26) or 44 pt before it, the kit's dark surface, no border.
+// Its pages move sideways inside the card, under the finger or by a button, and the card's height follows the
+// paging progress at every frame. Dragged up (when `expandable`) it grows into a full page on one spring; dragged
+// down it shrinks back or closes. Pop-ups that do not switch keep the native `CYSheet`.
+//
+//     .cyCardSheet(isPresented: $shown) {
+//         CYFloatingCard("title") {
+//             CYCardTabs(segments, selection: $tab) { id in … }      // or CYCardPager(ids, selection: $step) { … }
+//         } footer: {
+//             Button { … } label: { … }                                // pinned, never moves with the height
+//         }
+//     }
+
+/// The numbers of the floating card. No views, so the unit tests can check them.
+enum CYCardSheetMetrics {
+    /// Gap between the card and the left, right and bottom screen edges.
+    static let inset: CGFloat = 12
+    /// Top corners of the resting card.
+    static let topRadius: CGFloat = 24
+    /// Bottom corners before iOS 26, where the display radius cannot be read.
+    static let bottomRadiusFallback: CGFloat = 44
+    /// A drag of this share of the screen height takes the card from resting to a full page.
+    static let growTravelFraction: CGFloat = 0.5
+    /// A drag down past this distance, or projected past `dismissProjected`, closes the card.
+    static let dismissDistance: CGFloat = 120
+    static let dismissProjected: CGFloat = 260
+    /// A swipe that ends, or is projected to end, past half a page turns the page.
+    static let pageCommitFraction: CGFloat = 0.5
+    /// Share of the finger's travel the content follows past the first or last page, or above a card that cannot grow.
+    static let edgeResistance: CGFloat = 0.3
+    /// Extra darkness of the backdrop once the card is a full page (on top of `CYDS.Tone.scrim`).
+    static let grownScrimOpacity: Double = 0.35
+
+    static func lerp(_ from: CGFloat, _ to: CGFloat, _ progress: CGFloat) -> CGFloat {
+        from + (to - from) * progress
+    }
+
+    /// Height of the paged area at a fractional page `position`: between the two neighbouring pages' measured
+    /// heights, in proportion to how far the swipe has gone. A page not measured yet (0) takes its neighbour's height.
+    static func pagerHeight(heights: [CGFloat], position: CGFloat) -> CGFloat {
+        guard !heights.isEmpty else { return 0 }
+        let last = CGFloat(heights.count - 1)
+        let clamped = min(max(position, 0), last)
+        let lower = Int(clamped.rounded(.down))
+        let upper = min(lower + 1, heights.count - 1)
+        let from = heights[lower]
+        let to = heights[upper]
+        if from <= 0 { return max(to, 0) }
+        if to <= 0 { return from }
+        return lerp(from, to, clamped - CGFloat(lower))
+    }
+
+    /// The page a swipe that started on `start` settles on, from the position it is projected to reach. One page
+    /// per swipe, never past the ends.
+    static func targetPage(start: Int, projected: CGFloat, count: Int) -> Int {
+        guard count > 0 else { return 0 }
+        let travel = projected - CGFloat(start)
+        var target = start
+        if travel >= pageCommitFraction {
+            target = start + 1
+        } else if travel <= -pageCommitFraction {
+            target = start - 1
+        }
+        return min(max(target, 0), count - 1)
+    }
+
+    /// A finger position in pages, slowed past the first and last page.
+    static func resisted(_ position: CGFloat, count: Int) -> CGFloat {
+        let last = CGFloat(max(count - 1, 0))
+        if position < 0 { return position * edgeResistance }
+        if position > last { return last + (position - last) * edgeResistance }
+        return position
+    }
+
+    /// Card height: its content's height (up to `CYSheetFit.capFraction` of the room) at rest, the whole room as
+    /// a page, and in between in proportion to the grow progress.
+    static func cardHeight(natural: CGFloat, full: CGFloat, grow: CGFloat) -> CGFloat {
+        let fitted = full > 0 ? min(natural, full * CYSheetFit.capFraction) : natural
+        let progress = min(max(grow, 0), 1)
+        return lerp(fitted, max(full, fitted), progress)
+    }
+
+    /// Corner radii before iOS 26 at a grow progress. A screen without a home indicator has square corners: the
+    /// resting card is 24 pt all round and the full page is square.
+    static func radii(grow: CGFloat, roundedScreen: Bool) -> (top: CGFloat, bottom: CGFloat) {
+        let restingBottom = roundedScreen ? bottomRadiusFallback : topRadius
+        let page = roundedScreen ? bottomRadiusFallback + inset : 0
+        return (lerp(topRadius, page, grow), lerp(restingBottom, page, grow))
+    }
+
+    /// `CYMotion.handoff` wants the release velocity divided by the distance still to travel.
+    static func relativeVelocity(velocity: CGFloat, remaining: CGFloat) -> Double {
+        guard abs(remaining) > 0.001 else { return 0 }
+        return Double(velocity / remaining)
+    }
+
+    /// The window's own safe area (status bar, home indicator), without the keyboard.
+    @MainActor static var windowSafeArea: UIEdgeInsets {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        return scene?.keyWindow?.safeAreaInsets ?? .zero
+    }
+}
+
+extension View {
+    /// Presents a floating card over the whole screen (see `CYCardSheetMetrics`). Closing: drag down, tap the
+    /// backdrop, the VoiceOver escape gesture, or the caller setting `isPresented` to false. `expandable` lets the
+    /// card grow into a full page by dragging it up (and back), or by the VoiceOver action.
+    func cyCardSheet<Card: View>(
+        isPresented: Binding<Bool>,
+        expandable: Bool = false,
+        onDismiss: (() -> Void)? = nil,
+        @ViewBuilder content: @escaping () -> Card
+    ) -> some View {
+        modifier(CYCardSheetPresenter(isPresented: isPresented, expandable: expandable, onDismiss: onDismiss, card: content))
+    }
+}
+
+/// A transparent full-screen cover shown with no system animation; the card inside animates itself.
+private struct CYCardSheetPresenter<Card: View>: ViewModifier {
+    @Binding var isPresented: Bool
+    let expandable: Bool
+    let onDismiss: (() -> Void)?
+    let card: () -> Card
+
+    @Environment(\.cyThemeLook) private var look
+    @State private var coverShown = false
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: isPresented, initial: true) { _, presented in
+                if presented, !coverShown {
+                    withoutSystemAnimation { coverShown = true }
+                }
+            }
+            .fullScreenCover(isPresented: $coverShown, onDismiss: {
+                if isPresented { isPresented = false }
+                onDismiss?()
+            }) {
+                CYCardSheetHost(
+                    isPresented: $isPresented,
+                    expandable: expandable,
+                    onGone: { withoutSystemAnimation { coverShown = false } },
+                    card: card
+                )
+                .presentationBackground(.clear)
+                .modifier(CYSheetSchemeScope(look: look))
+            }
+    }
+
+    private func withoutSystemAnimation(_ change: () -> Void) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction, change)
+    }
+}
+
+/// Backdrop and card. The card rises from the bottom edge on the release spring, sits at its content's height,
+/// follows a vertical drag (down to close, up to grow), and leaves on `exit` with no overshoot.
+private struct CYCardSheetHost<Card: View>: View {
+    @Binding var isPresented: Bool
+    let expandable: Bool
+    let onGone: () -> Void
+    let card: () -> Card
+
+    @Environment(\.cyThemeLook) private var look
+    @QuestifyReduceMotion private var reduceMotion
+    @State private var shown = false
+    @State private var leaving = false
+    /// 0 resting card … 1 full page.
+    @State private var grow: CGFloat = 0
+    @State private var growAtStart: CGFloat = 0
+    /// Downward travel of the resting card under the finger.
+    @State private var lift: CGFloat = 0
+    @State private var axis: Axis?
+    /// Reduce Motion: the card dips out and back in while it changes size, instead of gliding.
+    @State private var cardOpacity: Double = 1
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .bottom) {
+                if shown {
+                    backdrop
+                        .transition(.opacity)
+                    cardView(room: proxy.size.height)
+                        .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.move(edge: .bottom))
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .bottom)
+        }
+        // The card reaches the screen edges itself; only the keyboard still pushes it up.
+        .ignoresSafeArea(.container)
+        .onAppear(perform: arrive)
+        .onChange(of: isPresented) { _, presented in
+            if !presented { leave() }
+        }
+    }
+
+    private var backdrop: some View {
+        ZStack {
+            CYDS.Tone.scrim
+            Color.black.opacity(CYCardSheetMetrics.grownScrimOpacity * Double(grow))
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(perform: close)
+        .accessibilityHidden(true)
+    }
+
+    private func cardView(room: CGFloat) -> some View {
+        let safe = CYCardSheetMetrics.windowSafeArea
+        let inset = CYCardSheetMetrics.lerp(CYCardSheetMetrics.inset, 0, grow)
+        let surface = CYDSSurface(look: look)
+        return CYCardGrowLayout(progress: grow) {
+            card()
+                // As a page the content clears the status bar; the buttons always clear the home indicator.
+                .padding(.top, safe.top * grow)
+                .padding(.bottom, max(0, safe.bottom - inset))
+        }
+        .foregroundStyle(surface.text)
+        .tint(surface.accent)
+        .background { cardSurface }
+        .modifier(CYCardClip(grow: grow, roundedScreen: safe.bottom > 0))
+        .opacity(cardOpacity)
+        .padding(.horizontal, inset)
+        .padding(.bottom, inset)
+        .offset(y: lift)
+        .simultaneousGesture(dragGesture(room: room))
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape, close)
+        .accessibilityActions {
+            if expandable {
+                if grow > 0.5 {
+                    Button { setGrown(false, velocity: 0) } label: { Text("cardSheet.collapse") }
+                } else {
+                    Button { setGrown(true, velocity: 0) } label: { Text("cardSheet.expand") }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var cardSurface: some View {
+        if look == nil {
+            CYDS.Tone.card
+        } else {
+            CYPopSurface(form: .modal)
+        }
+    }
+
+    // MARK: Arrive and leave
+
+    private func arrive() {
+        let animation = reduceMotion ? CYMotion.fade : CYMotion.handoff(relativeVelocity: 0)
+        withAnimation(animation) { shown = true }
+    }
+
+    private func close() {
+        if isPresented { isPresented = false } else { leave() }
+    }
+
+    private func leave() {
+        guard !leaving else { return }
+        leaving = true
+        withAnimation(CYMotion.token(.exit, reduceMotion: reduceMotion), completionCriteria: .logicallyComplete) {
+            shown = false
+        } completion: {
+            onGone()
+        }
+    }
+
+    // MARK: Drag
+
+    private func dragGesture(room: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 12, coordinateSpace: .global)
+            .onChanged { value in
+                if axis == nil {
+                    let vertical = abs(value.translation.height) > abs(value.translation.width)
+                    axis = vertical ? .vertical : .horizontal
+                    growAtStart = grow
+                }
+                guard axis == .vertical, !reduceMotion, !leaving else { return }
+                follow(value.translation.height, travel: room * CYCardSheetMetrics.growTravelFraction)
+            }
+            .onEnded { value in
+                let wasVertical = axis == .vertical
+                axis = nil
+                guard wasVertical, !leaving else { return }
+                release(value, travel: room * CYCardSheetMetrics.growTravelFraction)
+            }
+    }
+
+    /// The card follows the finger: up grows it (or resists when it cannot grow), down shrinks it and then lowers it.
+    private func follow(_ dy: CGFloat, travel: CGFloat) {
+        guard travel > 0 else { return }
+        if expandable {
+            let next = growAtStart - dy / travel
+            grow = min(max(next, 0), 1)
+            lift = max(0, dy - growAtStart * travel)
+        } else {
+            lift = dy > 0 ? dy : dy * CYCardSheetMetrics.edgeResistance
+        }
+    }
+
+    private func release(_ value: DragGesture.Value, travel: CGFloat) {
+        let dy = value.translation.height
+        let projected = value.predictedEndTranslation.height
+        let start = expandable ? growAtStart * travel : 0
+        if reduceMotion {
+            // No glide: a clear drag up grows, a clear drag down shrinks or closes.
+            if dy < -CYCardSheetMetrics.dismissDistance, expandable, grow < 0.5 {
+                setGrown(true, velocity: 0)
+            } else if dy > CYCardSheetMetrics.dismissDistance {
+                if expandable, grow > 0.5 { setGrown(false, velocity: 0) } else { close() }
+            }
+            return
+        }
+        if dy - start > CYCardSheetMetrics.dismissDistance || projected - start > CYCardSheetMetrics.dismissProjected {
+            close()
+            return
+        }
+        if expandable, travel > 0 {
+            let projectedGrow = growAtStart - projected / travel
+            setGrown(projectedGrow > 0.5, velocity: -value.velocity.height / travel)
+        } else {
+            let relative = CYCardSheetMetrics.relativeVelocity(velocity: value.velocity.height, remaining: -lift)
+            withAnimation(CYMotion.handoff(relativeVelocity: relative)) { lift = 0 }
+        }
+    }
+
+    /// Grows into a page or shrinks back to the card on the release spring, carrying the finger's velocity
+    /// (in grow units per second). Reduce Motion: the card dips out and comes back at its new size.
+    private func setGrown(_ grown: Bool, velocity: CGFloat) {
+        let target: CGFloat = grown ? 1 : 0
+        let changed = (target > 0.5) != (growAtStart > 0.5)
+        growAtStart = target
+        if reduceMotion {
+            let fade = CYMotion.token(.exit, reduceMotion: true)
+            withAnimation(fade, completionCriteria: .logicallyComplete) {
+                cardOpacity = 0
+            } completion: {
+                grow = target
+                lift = 0
+                withAnimation(fade) { cardOpacity = 1 }
+            }
+        } else {
+            let relative = CYCardSheetMetrics.relativeVelocity(velocity: velocity, remaining: target - grow)
+            withAnimation(CYMotion.handoff(relativeVelocity: relative)) {
+                grow = target
+                lift = 0
+            }
+        }
+        if changed { CYHaptic.select() }
+    }
+}
+
+/// Lays the card out at its content's height, or as the whole room, or in between: `progress` is animatable, so
+/// one spring moves the height with the insets and corners. The content is measured by the layout pass itself.
+private struct CYCardGrowLayout: Layout {
+    var progress: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 0
+        guard let card = subviews.first else { return CGSize(width: width, height: 0) }
+        let natural = card.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)).height
+        let height = CYCardSheetMetrics.cardHeight(natural: natural, full: proposal.height ?? natural, grow: progress)
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(
+            at: CGPoint(x: bounds.minX, y: bounds.minY),
+            anchor: .topLeading,
+            proposal: ProposedViewSize(width: bounds.width, height: bounds.height)
+        )
+    }
+}
+
+/// Card outline. iOS 26: every corner concentric with the display, at least 24 pt, so the resting card has 24 pt
+/// top corners and display-concentric bottom corners, and the corners reach the display's own radius as the card
+/// becomes a page. Before iOS 26: 24 pt top, 44 pt bottom, both growing towards the page radius.
+private struct CYCardClip: ViewModifier {
+    let grow: CGFloat
+    let roundedScreen: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.clipShape(
+                ConcentricRectangle(
+                    uniformTopCorners: .concentric(minimum: .fixed(CYCardSheetMetrics.topRadius)),
+                    uniformBottomCorners: .concentric(minimum: .fixed(CYCardSheetMetrics.topRadius))
+                )
+            )
+        } else {
+            let radii = CYCardSheetMetrics.radii(grow: grow, roundedScreen: roundedScreen)
+            content.clipShape(
+                UnevenRoundedRectangle(
+                    topLeadingRadius: radii.top,
+                    bottomLeadingRadius: radii.bottom,
+                    bottomTrailingRadius: radii.bottom,
+                    topTrailingRadius: radii.top,
+                    style: .continuous
+                )
+            )
+        }
+    }
+}
+
+/// Content of a floating card: grab bar, optional centred title, the body, and the buttons pinned at the bottom.
+/// The body gets the room first (a `CYCardPager` / `CYCardTabs` fills it); the buttons stay on the bottom edge while
+/// the height changes. Pager pages are padded by the pager; any other body pads itself.
+struct CYFloatingCard<Content: View, Footer: View>: View {
+    private let title: LocalizedStringKey?
+    private let content: Content
+    private let footer: Footer
+
+    init(
+        _ title: LocalizedStringKey? = nil,
+        @ViewBuilder content: () -> Content,
+        @ViewBuilder footer: () -> Footer
+    ) {
+        self.title = title
+        self.content = content()
+        self.footer = footer()
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Capsule(style: .continuous)
+                .fill(CYDS.Tone.text.opacity(0.32))
+                .frame(width: CYDS.Size.grabWidth, height: CYDS.Size.grabHeight)
+                .padding(.top, CYDS.Space.x2)
+                .padding(.bottom, CYDS.Space.x3)
+                .accessibilityHidden(true)
+            if let title {
+                Text(title)
+                    .cyText(CYDS.TypeRole.sheetTitle)
+                    .cyLookTitle()
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.bottom, CYDS.Space.x3)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            content
+                .layoutPriority(1)
+            Spacer(minLength: 0)
+            footer
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.top, CYDS.Space.x3)
+                .padding(.bottom, CYDS.Space.x4)
+        }
+    }
+}
+
+/// Natural height of each page of a `CYCardPager`, by position.
+private struct CYCardPageHeightKey: PreferenceKey {
+    static let defaultValue: [Int: CGFloat] = [:]
+    static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+}
+
+/// Pages side by side, `position` pages to the left. The height is the measured heights interpolated at
+/// `position`, so with `position` animated the height moves with the pages in the same frame. Asked for a height
+/// (a capped or grown card), it takes what it is given and the pages scroll. `stacked` puts every page in the same
+/// place (Reduce Motion cross-fade).
+private struct CYCardPagerLayout: Layout {
+    var position: CGFloat
+    var heights: [CGFloat]
+    var stacked: Bool
+
+    var animatableData: CGFloat {
+        get { position }
+        set { position = newValue }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let height = proposal.height ?? CYCardSheetMetrics.pagerHeight(heights: heights, position: position)
+        return CGSize(width: proposal.width ?? 0, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (offset, subview) in subviews.enumerated() {
+            let x = stacked ? 0 : (CGFloat(offset) - position) * bounds.width
+            subview.place(
+                at: CGPoint(x: bounds.minX + x, y: bounds.minY),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: bounds.width, height: bounds.height)
+            )
+        }
+    }
+}
+
+/// Pages inside a floating card. They move sideways under the finger (1:1, resisted past the ends) and settle on
+/// the release spring with the finger's velocity; changing `selection` from a button does the same switch. The card
+/// height is interpolated from the two pages' heights at every frame; each page is measured only when its own
+/// content changes, never per frame, and never from the card's height. VoiceOver: three-finger swipe turns the page
+/// (when `swipes`), and every change announces "page N of M". Callers still give every switch a button.
+/// Reduce Motion: no slide and no glide; the new page cross-fades in 0.15 s and the height is taken at once.
+/// `swipes: false` for steps that only a button may advance (a form and its receipt).
+struct CYCardPager<ID: Hashable, Page: View>: View {
+    private let pages: [ID]
+    @Binding private var selection: ID
+    private let swipes: Bool
+    private let page: (ID) -> Page
+
+    @QuestifyReduceMotion private var reduceMotion
+    @Environment(\.locale) private var locale
+    /// Fractional page position shown; animated on release, set directly under the finger.
+    @State private var position: CGFloat
+    @State private var dragStart: CGFloat?
+    @State private var axis: Axis?
+    @State private var heights: [Int: CGFloat] = [:]
+    @State private var width: CGFloat = 0
+
+    init(_ pages: [ID], selection: Binding<ID>, swipes: Bool = true, @ViewBuilder page: @escaping (ID) -> Page) {
+        self.pages = pages
+        self._selection = selection
+        self.swipes = swipes
+        self.page = page
+        self._position = State(initialValue: CGFloat(pages.firstIndex(of: selection.wrappedValue) ?? 0))
+    }
+
+    private var index: Int { pages.firstIndex(of: selection) ?? 0 }
+
+    var body: some View {
+        let fade = CYMotion.token(.snappy, reduceMotion: true)
+        return CYCardPagerLayout(
+            position: reduceMotion ? CGFloat(index) : position,
+            heights: pages.indices.map { heights[$0] ?? 0 },
+            stacked: reduceMotion
+        ) {
+            ForEach(Array(pages.enumerated()), id: \.offset) { offset, id in
+                let current = offset == index
+                ScrollView {
+                    page(id)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                        .background {
+                            GeometryReader { proxy in
+                                Color.clear.preference(key: CYCardPageHeightKey.self, value: [offset: proxy.size.height])
+                            }
+                        }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .opacity(reduceMotion && !current ? 0 : 1)
+                .modifier(CYPopupPaneFade(isOn: reduceMotion, fade: fade, isShown: current))
+                .allowsHitTesting(current)
+                .accessibilityHidden(!current)
+            }
+        }
+        .clipped()
+        .onPreferenceChange(CYCardPageHeightKey.self) { measured in
+            heights = measured
+        }
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { newWidth in
+            width = newWidth
+        }
+        .contentShape(Rectangle())
+        // Simultaneous, so a page that scrolls vertically keeps scrolling; each gesture locks to its own axis.
+        .simultaneousGesture(swipeGesture, including: swipes ? .all : .subviews)
+        .onChange(of: selection) { _, _ in
+            follow()
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityScrollAction { edge in
+            guard swipes else { return }
+            switch edge {
+            case .trailing: step(1)
+            case .leading: step(-1)
+            default: break
+            }
+        }
+    }
+
+    private var swipeGesture: some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { value in
+                if axis == nil {
+                    let horizontal = abs(value.translation.width) > abs(value.translation.height)
+                    axis = horizontal ? .horizontal : .vertical
+                    dragStart = CGFloat(index)
+                }
+                guard axis == .horizontal, !reduceMotion, width > 0, let start = dragStart else { return }
+                position = CYCardSheetMetrics.resisted(start - value.translation.width / width, count: pages.count)
+            }
+            .onEnded { value in
+                let wasHorizontal = axis == .horizontal
+                let start = dragStart
+                axis = nil
+                dragStart = nil
+                guard wasHorizontal, width > 0, let start else { return }
+                let from = Int(start.rounded())
+                let projected = start - value.predictedEndTranslation.width / width
+                let target = CYCardSheetMetrics.targetPage(start: from, projected: projected, count: pages.count)
+                go(to: target, velocity: -value.velocity.width / width)
+                if target != from { CYHaptic.select() }
+            }
+    }
+
+    /// A button (or the selection changing for any other reason) does the same switch as a swipe.
+    private func follow() {
+        guard dragStart == nil, CGFloat(index) != position else { return }
+        go(to: index, velocity: 0)
+    }
+
+    private func step(_ delta: Int) {
+        let target = min(max(index + delta, 0), pages.count - 1)
+        guard target != index else { return }
+        go(to: target, velocity: 0)
+    }
+
+    /// Settles on `target` with `velocity` in pages per second, and moves the selection there.
+    private func go(to target: Int, velocity: CGFloat) {
+        guard pages.indices.contains(target) else { return }
+        let destination = CGFloat(target)
+        if reduceMotion {
+            position = destination
+        } else {
+            let relative = CYCardSheetMetrics.relativeVelocity(velocity: velocity, remaining: destination - position)
+            withAnimation(CYMotion.handoff(relativeVelocity: relative)) { position = destination }
+        }
+        if selection != pages[target] { selection = pages[target] }
+        announce(target)
+    }
+
+    private func announce(_ target: Int) {
+        guard pages.count > 1 else { return }
+        let text = appLocalized("cardSheet.page.position \(target + 1) \(pages.count)", locale: locale)
+        AccessibilityNotification.Announcement(text).post()
+    }
+}
+
+/// Tabs inside a floating card: a `CYSegmented` row (every tab is a button) over a `CYCardPager`. Tapping a tab or
+/// swiping the content does the same switch, and the card height follows it.
+struct CYCardTabs<ID: Hashable, Page: View>: View {
+    private let segments: [CYSegment<ID>]
+    @Binding private var selection: ID
+    private let page: (ID) -> Page
+
+    init(_ segments: [CYSegment<ID>], selection: Binding<ID>, @ViewBuilder page: @escaping (ID) -> Page) {
+        self.segments = segments
+        self._selection = selection
+        self.page = page
+    }
+
+    var body: some View {
+        VStack(spacing: CYDS.Space.x4) {
+            CYSegmented(segments, selection: $selection)
+                .padding(.horizontal, CYDS.Space.pageX)
+            CYCardPager(segments.map(\.id), selection: $selection, page: page)
+                .layoutPriority(1)
+        }
     }
 }
 

@@ -54,11 +54,13 @@ import SwiftUI
     }
 
     var body: some View {
-        // cloud-1205 sheet-height: a content-fitting sheet. The form and the receipt are two steps of one sheet:
-        // the form leaves to the left, the receipt arrives from the right, and the sheet glides down to the
-        // receipt's height while the pinned buttons stay on the bottom edge. Order: form 0, receipt 1.
-        CYSheet("mp.feedback.title") {
-            CYPopupSwap(selection: isReceived, order: { $0 ? 1 : 0 }) { done in
+        // cloud-1205 sheet-card: a floating card (presented with `cyCardSheet` by the battle report). The form and
+        // the receipt are two pages of one card: on a server receipt the form slides out left, the receipt slides
+        // in from the right, and the card's height follows the slide frame by frame while the pinned buttons stay
+        // on the bottom edge. Only the server moves it to the receipt and only "Send another" moves it back, so
+        // the pages do not swipe.
+        CYFloatingCard("mp.feedback.title") {
+            CYCardPager([false, true], selection: .constant(isReceived), swipes: false) { done in
                 VStack(alignment: .leading, spacing: CYDS.Space.x4) {
                     if done { received } else { form }
                 }
