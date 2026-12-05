@@ -477,17 +477,24 @@ import SwiftUI
 
     /// MP 项目: 我的订单 (横滑卡) → 我的项目 (横滑卡) → 我的资产 (账户余额), then the app-only rows.
     @ViewBuilder private var mineTabSections: some View {
+        // cloud-1205 page-motion: the 我的 cards rise in once per session, in page order; the header and tabs do not move.
         MotionR2ChecklistSection() // motion r2 R10: first-run checklist (hidden once done or off)
+            .cyPageArrival("mine", index: 0)
         ordersPreviewSection
+            .cyPageArrival("mine", index: 1)
         projectsPreviewSection
+            .cyPageArrival("mine", index: 2)
         MPParityAccountLinks(part: .bounty) // promo / video bounty; hidden until their bindings are injected
+            .cyPageArrival("mine", index: 3)
         assetsPreviewSection
+            .cyPageArrival("mine", index: 4)
         // App-only rows after the MP sections (MP 我的发票 is a 设置 row: SettingsInvoiceEntry, MP shezhi.js goInvoice).
         CYGroupedSectionCard {
             PlayerJourneyAccountLinks()
             if !showsPassportOverview { AccountRoleSections() } // Passport hosts these in Settings instead
             MPParityAccountLinks(part: .extras) // host tips, channel redeem, content landing
         }
+        .cyPageArrival("mine", index: 5)
     }
 
     @ViewBuilder private var memberQuickAccessLinks: some View {

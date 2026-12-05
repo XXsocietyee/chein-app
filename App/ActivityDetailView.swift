@@ -165,6 +165,8 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
     @State private var showsOwnOrders = false
     /// One load lifecycle instead of `access` / `loading` / `failed` (docs/release/state-machines/views.md).
     @State private var phase: CYPhase<ActivityDetailAccess, ActivityDetailLoadIssue> = .idle
+    /// cloud-1205 page-motion: the arrival plays once per opened page, not again when a reload rebuilds the content.
+    @State private var arrivalGate = CYArrivalGate()
     private var access: ActivityDetailAccess? { phase.value }
     @State private var heroScrolledAway = false
     /// verify-r1 1.3: no 活动详情 over the hero; the activity's name appears inline once the hero has scrolled away.
@@ -252,6 +254,8 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 }
             }
         }
+        // cloud-1205 page-motion: the detail skeleton cross-fades into whatever the read settles on.
+        .cyLoadSwap(value: phase.kind)
         .navigationTitle(navigationTitleText)
         .navigationBarTitleDisplayMode(.inline)
         .cyHideTabBar()
@@ -479,6 +483,9 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                     topicRoute: topicRouteDestination(detail)
                 )
                 .id(E1ActivityAnchor.overview.rawValue)
+                // cloud-1205 page-motion: one ordered arrival in three groups, done about 0.4 s after the page shows:
+                // the title (`cyHeroTitleRise` in the hero), these facts, then the pinned action. No haptic.
+                .cyArrivalGroup(1, gate: arrivalGate)
                 if let text = ActivityPresentation.nonempty(detail.summary.description) {
                     CYGroupedSectionCard("activity.about") {
                         Text(verbatim: text)
@@ -585,7 +592,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         .cyTracksHeroScroll($heroScrolledAway)
         .cyPushedChrome(domain: viewerDomain)
         .cyFloatingPrimary {
-            if showsFooter(detail) { registrationAction(detail) }
+            if showsFooter(detail) { registrationAction(detail).cyArrivalGroup(2, gate: arrivalGate) }
         }
     }
 

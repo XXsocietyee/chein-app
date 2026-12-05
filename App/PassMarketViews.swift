@@ -168,6 +168,9 @@ struct PassMarketState: Equatable {
     @Environment(\.mpParity) private var bindings
     /// Points history (`POST /api/points/list`). Nil keeps the balance card read-only.
     @Environment(\.passMarketPointsDestination) private var pointsDestination
+    /// cloud-1205 page-motion: a pass row zooms into the pass detail it opens (iOS 18+; a plain push on iOS 17 and
+    /// under Reduce Motion). The rows mark themselves with `cyHeroSourceInherited(product.id)`.
+    @Namespace private var hero
 
     var body: some View {
         PassMarketView(state: binding.state, initialTab: initialTab,
@@ -180,6 +183,7 @@ struct PassMarketState: Equatable {
                        onSignIn: { PlayerJourneySignInBridge.shared.request() },
                        onOpenPlatformCode: { route = .platformCode },
                        onOpenRedeem: redeemEnabled ? { route = .platformCode } : nil)
+            .cyHeroNamespace(hero)
             // Mini-program onShow: the first appearance loads with a skeleton; coming back (from detail, reveal,
             // membership) refreshes quietly so a list already on screen never flashes back to loading.
             .task {
@@ -189,7 +193,14 @@ struct PassMarketState: Equatable {
                 if bindings.isSignedIn?() == true, let read = bindings.passRedeemEnabled { redeemEnabled = await read() }
                 else { redeemEnabled = false }
             }
-            .mpParityRouteDestination($route)
+            // Same push as `mpParityRouteDestination($route)`, with the zoom pairing on the pass detail only.
+            .navigationDestination(item: $route) { route in
+                if case .pass(let productID) = route {
+                    MPParityDestination(route: route).cyHeroDestination(productID, in: hero)
+                } else {
+                    MPParityDestination(route: route)
+                }
+            }
     }
 }
 
@@ -383,6 +394,7 @@ struct PassMarketView: View {
                     Group {
                         if let onOpenProduct {
                             actionRow({ onOpenProduct(product.id) }) { PassProductCardView(product: product) }
+                                .cyHeroSourceInherited(product.id, cornerRadius: CYDS.Radius.inner)
                         } else {
                             PassProductCardView(product: product)
                         }

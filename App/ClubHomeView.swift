@@ -184,8 +184,8 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                     } else {
                         // MP UI-19 continuous club card stream: my created → my joined → nearby (no section header split).
                         clubRows(home.owned, identifier: "club.home.owned", section: .owned, page: page)
-                        clubRows(home.joined, identifier: "club.home.joined", section: .joined, page: page)
-                        clubRows(nearby, identifier: "club.home.nearby", section: .nearby, page: page)
+                        clubRows(home.joined, identifier: "club.home.joined", section: .joined, page: page, arrivalBase: home.owned.count)
+                        clubRows(nearby, identifier: "club.home.nearby", section: .nearby, page: page, arrivalBase: home.owned.count + home.joined.count)
                     }
                     CYScreenOfflineWriteSection(routes: ["/api/club/join"], session: offlineWriteSession.session)
                         .padding(.horizontal, CYDS.Space.pageX)
@@ -422,8 +422,9 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         }
     }
     @ViewBuilder private func clubRows(_ rows: [ClubRecord], identifier: String,
-                                       section: ClubTabPresentation.Section, page: ClubTabPageModel?) -> some View {
-        ForEach(Array(rows.enumerated()), id: \.offset) { _, club in
+                                       section: ClubTabPresentation.Section, page: ClubTabPageModel?,
+                                       arrivalBase: Int = 0) -> some View {
+        ForEach(Array(rows.enumerated()), id: \.offset) { offset, club in
             let inline = inlineJoin[club.id]
             let membership = club.cardAction(viewerIsMerchant: discoveryScope.isMerchantViewer)
             let action: CYClubCardAction = {
@@ -458,6 +459,8 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 }
             }
             .padding(.horizontal, CYDS.Space.pageX)
+            // cloud-1205 page-motion: the club cards rise in once per session, in list order across the three groups.
+            .cyPageArrival("club.list", index: arrivalBase + offset)
         }
     }
     /// MP `mp-23-club-list` 1:1 full-bleed 16:10 progressive-blur club cover card (`height: 210`,

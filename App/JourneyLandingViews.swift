@@ -1010,8 +1010,14 @@ private struct JourneyInviteSheet: View {
                 MPInlineError(text: Text(verbatim: error))
             } else {
                 // G8-J: MP share-card wxml:55 — no unused seat link yet reads 正在准备下一席.
-                ProgressView { G8JJ.text("g8jj.invite.preparing") }
-                    .frame(minHeight: CYSpacing.minTouchTarget)
+                // cloud-1205 page-motion: the shape of the send button that is about to arrive, with the MP words on it.
+                CYSkeletonPlaceholder(.button, label: G8JJ.text("g8jj.invite.preparing"))
+                    .overlay {
+                        G8JJ.text("g8jj.invite.preparing")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
                     .accessibilityIdentifier("journeySeats.invite.preparing")
             }
             // seats-save (r10): MP seats 保存邀请图 (subpackageJourney/pages/seats/index.wxml) via ImageRenderer + ShareLink.

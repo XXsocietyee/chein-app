@@ -157,6 +157,8 @@ struct OfficialIssueView: View {
                     }
                 }
         }
+        // cloud-1205 page-motion: the card skeleton cross-fades into the loaded page (or its issue state).
+        .cyLoadSwap(value: loadedKey != key || loading)
         .task(id: key) { await refresh() }
         .refreshable { await refresh() }
         .onDisappear { generation &+= 1; loading = false }

@@ -37,6 +37,8 @@ private enum ActivityBrowserFilter: String, CaseIterable, Identifiable {
     @State private var showsPlayGuide = false
     @State private var readerChange: UInt64 = 0
     @State private var loads = SignedInContentDetailLoadOwner()
+    /// Activity cards zoom into the detail they open (iOS 18+; a plain push on iOS 17 and under Reduce Motion).
+    @Namespace private var hero
     @Environment(\.locale) private var locale
     private var identity: ActivityListReadIdentity { _ = readerChange; return ActivityListReadIdentity(reader) }
     private var filteredItems: [ActivitySummary] {
@@ -69,6 +71,7 @@ private enum ActivityBrowserFilter: String, CaseIterable, Identifiable {
                             .accessibilityIdentifier("activity.list.loading")
                     }
                     .scrollIndicators(.hidden)
+                    .cyLoadSwapBranch()
                 } else if model.failed && model.items.isEmpty {
                     ContentUnavailableView {
                         Label { Text("activity.loadFailed").accessibilityIdentifier("activity.list.error") } icon: { Image(systemName: "wifi.exclamationmark") }
@@ -101,9 +104,11 @@ private enum ActivityBrowserFilter: String, CaseIterable, Identifiable {
                                 ForEach(Array(filteredItems.enumerated()), id: \.element.id) { index, item in
                                     NavigationLink(value: ActivityListDestination(id: item.id)) {
                                         ActivityBrowserPhotoCard(item: item, index: index)
+                                            .cyHeroSource(item.id, in: hero, cornerRadius: CYDS.Radius.card)
                                     }
                                     .buttonStyle(.plain)
                                     .padding(.horizontal, CYDS.Space.pageX)
+                                    .cyPageArrival("activity.list", index: index)
                                     .accessibilityIdentifier("activity.row.\(item.id)")
                                 }
                             }
@@ -140,8 +145,10 @@ private enum ActivityBrowserFilter: String, CaseIterable, Identifiable {
                     .background(CYDS.Tone.bg.ignoresSafeArea())
                     .refreshable { await loads.run { await model.load(reader: reader, reset: true, keyword: query) } }
                     .accessibilityIdentifier("activity.list.content")
+                    .cyLoadSwapBranch()
                 }
             }
+            .cyLoadSwap(value: model.identity != identity || (model.isLoading && model.items.isEmpty))
             .appNavigationTitle("activity.browse")
             .navigationBarTitleDisplayMode(.inline)
             .cyTransparentEdgeNav()
@@ -184,6 +191,7 @@ private enum ActivityBrowserFilter: String, CaseIterable, Identifiable {
             .navigationDestination(for: ActivityListDestination.self) { destination in
                 ActivityDetailView(id:destination.id,reader:reader,playReaderForActivity:playReaderForActivity,
                     registrationEnabled:registrationEnabled,peopleProfile:peopleProfile)
+                    .cyHeroDestination(destination.id, in: hero)
             }
         }
         .onReceive(reader.activityPresentationChanges) { readerChange &+= 1 }

@@ -17,8 +17,9 @@ public enum CYSkeletonVariant: Sendable, Hashable {
 
 /// k60-states r3 (P42): loading is the page's own skeleton, never a spinner, logo or lone icon. Each variant draws
 /// the layout it stands in for (rows with an avatar circle, a cover card, a metric grid, a timeline…) with system
-/// `.redacted(reason: .placeholder)` text and semantic fill shapes, so it scales with Dynamic Type, follows dark
-/// mode and has no motion (Reduce Motion safe). The page's loading words stay as the VoiceOver label.
+/// `.redacted(reason: .placeholder)` text and semantic fill shapes, so it scales with Dynamic Type and follows dark
+/// mode. One slow, low-contrast light sweeps across it (`cySkeletonShimmer`); under Reduce Motion it is static.
+/// The page's loading words stay as the VoiceOver label.
 public struct CYSkeleton: View {
     private let variant: CYSkeletonVariant
     private let label: Text
@@ -40,6 +41,7 @@ public struct CYSkeleton: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, CYSpacing.sm)
             .redacted(reason: .placeholder)
+            .cySkeletonShimmer()
             .allowsHitTesting(false)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
@@ -157,6 +159,102 @@ struct CYSkeletonShapes: View {
         Text(verbatim: placeholder)
             .font(font)
             .lineLimit(1)
+    }
+}
+
+// MARK: - Shimmer
+
+/// The one skeleton sweep: a soft band of light travels leading to trailing across the placeholder shapes, at the
+/// shared `CYMotion.shimmer` speed, clipped to the shapes themselves. It moves by `offset` only (never layout), runs
+/// only while the skeleton is on screen (stopped in `onDisappear`), and is not drawn under Reduce Motion.
+private struct CYSkeletonShimmer: ViewModifier {
+    @QuestifyReduceMotion private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if !reduceMotion {
+                CYSkeletonShimmerBand()
+                    .mask { content }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+private struct CYSkeletonShimmerBand: View {
+    private static let restPhase: CGFloat = -0.5
+    @State private var phase: CGFloat = CYSkeletonShimmerBand.restPhase
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// Low contrast on purpose: the band only lifts the placeholder fill a little.
+    private var highlight: Color { Color.white.opacity(colorScheme == .dark ? 0.10 : 0.45) }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            LinearGradient(colors: [.clear, highlight, .clear], startPoint: .leading, endPoint: .trailing)
+                .frame(width: width * 0.5)
+                .offset(x: phase * width)
+        }
+        .onAppear {
+            withAnimation(CYMotion.shimmer) { phase = 1 }
+        }
+        .onDisappear {
+            // Off screen (tab switched, page covered): drop the repeating animation instead of running it unseen.
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { phase = Self.restPhase }
+        }
+    }
+}
+
+extension View {
+    /// The skeleton sweep for placeholder shapes. `CYSkeleton` and `CYLoadingStateView` apply it themselves; use it
+    /// only on a hand-built placeholder that cannot be one of those. Reduce Motion: nothing moves.
+    func cySkeletonShimmer() -> some View { modifier(CYSkeletonShimmer()) }
+}
+
+// MARK: - Single block
+
+/// One placeholder for one arriving thing that is not a list or a page: a photo that is still downloading, a button
+/// that is still being prepared. Same fill and sweep as `CYSkeleton`; `label` is what VoiceOver reads.
+public struct CYSkeletonPlaceholder: View {
+    public enum Kind: Sendable, Hashable {
+        /// Fills the space it is given (the image's frame).
+        case photo
+        /// The height and shape of the one primary button.
+        case button
+    }
+    private let kind: Kind
+    private let label: Text
+
+    public init(_ kind: Kind, label: Text) {
+        self.kind = kind
+        self.label = label
+    }
+
+    public var body: some View {
+        block
+            .cySkeletonShimmer()
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(.updatesFrequently)
+    }
+
+    @ViewBuilder private var block: some View {
+        switch kind {
+        case .photo:
+            RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous)
+                .fill(Color(uiColor: .tertiarySystemFill))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .button:
+            Capsule()
+                .fill(Color(uiColor: .tertiarySystemFill))
+                .frame(maxWidth: .infinity)
+                .frame(height: CYDS.Size.button)
+        }
     }
 }
 

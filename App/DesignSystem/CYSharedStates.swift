@@ -62,6 +62,7 @@ public struct CYLoadingStateView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, CYSpacing.lg)
         .redacted(reason: .placeholder)
+        .cySkeletonShimmer()
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(label))

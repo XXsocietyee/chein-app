@@ -9,6 +9,9 @@ import SwiftUI
     var topicLinks: OfficialTopicLinks? = nil
     @StateObject private var sourceObservation = OfficialReadInvalidationObserver()
     @State private var bucket: OfficialEventBucket = .live
+    /// cloud-1205 page-motion: an activity card zooms into the detail it opens (iOS 18+; a plain push on iOS 17 and
+    /// under Reduce Motion).
+    @Namespace private var hero
     @State private var keyword = ""
     @State private var publisherScope: UUID?
     @State private var canPublish = false
@@ -139,14 +142,18 @@ import SwiftUI
                 ForEach(Array(visible.enumerated()), id: \.element.id) { index, event in
                     NavigationLink {
                         OfficialEventDetailView(id: event.id, reader: reader, actions: actions, onLogin: onLogin, topicLinks: topicLinks)
+                            .cyHeroDestination(event.id, in: hero)
                     } label: {
                         OfficialEventPhotoCard(event: event, index: index, offline: reader.isOfflineExample)
+                            .cyHeroSource(event.id, in: hero, cornerRadius: CYDS.Radius.card)
                     }
                     .buttonStyle(.plain)
                     .padding(.horizontal, CYDS.Space.pageX)
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isButton)
                     .accessibilityIdentifier("official.event.\(event.id)")
+                    // The cards rise in once per session; a tab or search change and paging do not replay it.
+                    .cyPageArrival("official.events", index: index)
                 }
                 if reader.isOfflineExample {
                     CYGroupedSectionCard {
