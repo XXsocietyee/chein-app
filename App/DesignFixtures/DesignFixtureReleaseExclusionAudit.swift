@@ -237,6 +237,7 @@ enum DesignFixtureReleaseExclusionAudit {
         "E4AuthPhoneFixture",
         "E4CelebrationFixtures",
         "E4CelebrationLab",
+        "E4CelebrationMount",
         "E4CelebrationScript",
         "E4ComplianceFixture",
         "E4Fixtures",

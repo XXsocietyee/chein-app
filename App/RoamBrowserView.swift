@@ -49,7 +49,9 @@ struct RoamBrowserView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var appliedSheetDefaults = false
     @State private var homeTab: RoamHomeTab = .start
-    @State private var celebrations = CYCelebrationCenter()
+    /// cloud-1205: stamps go to the app-level queue when one is mounted above; the local one only in fixtures.
+    @Environment(\.cyCelebrationCenter) private var sharedCelebrations
+    @State private var localCelebrations = CYCelebrationCenter()
     @State private var entryCard: RoamNearbyEventsEntrySelection?
     @State private var recoveryEntry = RoamHomeRecoveryEntry()
     @Environment(\.scenePhase) private var recoveryScenePhase
@@ -293,7 +295,7 @@ struct RoamBrowserView: View {
             }
         }
         // Hosts the stamp slam (a stamp made in the pushed camera, or in the item sheet, which re-hosts the overlay).
-        .cyCelebrations(celebrations)
+        .cyCelebrations(local: localCelebrations, shared: sharedCelebrations)
     }
     private var passportView: some View {
         RoamHomePassportView(reader: experienceReader, albumMetadataReader: albumMetadataReader,

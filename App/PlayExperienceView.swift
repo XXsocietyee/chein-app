@@ -445,6 +445,7 @@ struct PlayThemeMusicKey: Equatable {
         }
         .onChange(of: model.hasCurrentMediaSnapshot) { _, current in if !current { invalidateShopNPC?() } }
         .modifier(PlayExperienceCastMounts(host: self))
+        .modifier(PlayRewardMoments(reward: model.reward, finished: finishScreen))
         .modifier(PlaySessionLocationHold(identity: model.identity, running: model.clock.phase == .running,
                                           currentIdentity: { [model] in model.identity }))
         // BGPAUSE-r11-1 (D-68/D-77): going to the background no longer pauses the city-orientation run. The run clock
@@ -1644,8 +1645,8 @@ struct PlayThemeMusicKey: Equatable {
     @Environment(\.cyPalette) private var palette
     @Environment(\.locale) private var locale
     @State private var answer = ""
-    /// Shared full-screen verdict (mini-program play-verdict) after this stop's own submission settles.
-    @State private var verdict: CYPlayVerdict?
+    /// cloud-1205 reward-moments: the app celebration queue (nil in fixtures); an arrive / scan check-in presses its stamp there.
+    @Environment(\.cyCelebrationCenter) private var celebrations
     @State private var review: PlayCompletionReview?
     @State private var showReview = false
     @State private var showHint = false
@@ -1894,8 +1895,18 @@ struct PlayThemeMusicKey: Equatable {
                     if let node {
                         let task = PlayNodeTask.resolve(mode: model.snapshot?.result.mode, node: node)
                         if task == .arrive || task == .scan {
-                            UIKitHapticsDriver.ensureInstalled()
-                            HapticsService.shared.play(.checkInSuccess)
+                            if let celebrations {
+                                // The check-in is one moment: the seal presses with its own single success haptic. It
+                                // carries the stop's own photo when there is one, else the stop's initial. A play stop
+                                // is not an album stamp, so no passport count and no album exit are shown (`inAlbum`).
+                                let art = node.imgHidden == true ? nil : PlayStationImageResolver.first(node.imageURL)
+                                celebrations.enqueue(.stamp(CYStampPayload(
+                                    id: "play-\(model.snapshot?.result.topicID ?? 0)-\(nodeID)", place: node.name,
+                                    passportCount: nil, artURL: art, inAlbum: false)))
+                            } else {
+                                UIKitHapticsDriver.ensureInstalled()
+                                HapticsService.shared.play(.checkInSuccess)
+                            }
                         }
                     }
                     // In place (xrefs-1 C2 / owner continuity pass): the submit button morphs to Done and the task card
@@ -1929,7 +1940,6 @@ struct PlayThemeMusicKey: Equatable {
                     nodeToastMessage = appLocalized("playx.medal.soldOut", locale: locale)
                 }
             }
-            .cyPlayVerdict($verdict)
             .cySheet(item: $nr2Result) { target in
                 NR2StageResultSheet(model: model, nodeID: target.nodeID, openNode: openNode)
                     .nativeR2SheetBackdropSource()
@@ -2494,6 +2504,29 @@ struct PlayExperienceIssueView: View {
                                subtitle: appLocalized("finishMedals.sub.themeMedal", locale: locale), systemImage: "seal.fill", mpDefault: .glassBadge))
         }
         return items
+    }
+}
+/// cloud-1205 reward-moments: a badge awarded by this run's own reward receipt (`newBadges`) goes to the app celebration
+/// queue the moment the receipt arrives, and the finish screen asks for one badge re-read (rule badges the server grants
+/// on completion). Presentation only. `onChange` never fires for a receipt that was already there on open, and the queue
+/// dedupes by badge code, so a later read cannot replay a cover.
+private struct PlayRewardMoments: ViewModifier {
+    let reward: PlayWireValue?
+    let finished: Bool
+    @Environment(\.cyCelebrationCenter) private var celebrations
+    @Environment(\.rewardBadgeCheck) private var rewardBadgeCheck
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: reward) { _, reward in
+                guard let reward, let celebrations else { return }
+                for target in PlayRewardBadgeTarget.targets(in: reward) {
+                    celebrations.enqueue(.badge(CYBadgePayload(id: target.code, name: target.name ?? target.code)))
+                }
+            }
+            .onChange(of: finished) { old, new in
+                if !old, new { rewardBadgeCheck?.run() }
+            }
     }
 }
 @MainActor private struct PlayLeadSection: View {
