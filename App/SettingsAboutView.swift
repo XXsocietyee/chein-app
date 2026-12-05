@@ -14,6 +14,8 @@ import UIKit
     @State private var copyStatus: CopyStatus?
     @State private var showsPlayerCodePending = false
     @State private var toastMessage: LocalizedStringKey?
+    /// cloud-1205 onboarding: replays the first-launch flow. Hidden when `FirstLaunchOnboarding.isEnabled` is off.
+    @State private var showsOnboardingReplay = false
     private enum CopyStatus { case copied, failed }
 
     private var model: SettingsAboutPageModel { SettingsAboutPageModel(information: appInformation, market: market) }
@@ -38,6 +40,12 @@ import UIKit
                 SettingsFactRow(title: "settingsNative.about.version", value: appInformation.version == nil ? nil : model.version.text + " (" + model.build.text + ")",
                                 identifier: "settingsNative.about.version", systemImage: "number")
                 marketRow
+                if FirstLaunchOnboarding.isEnabled {
+                    Button { showsOnboardingReplay = true } label: {
+                        Label("onboarding.replay", systemImage: "play.circle").environment(\.settingsTileTint, SettingsTint.gray)
+                    }
+                    .accessibilityIdentifier("settingsNative.about.replayOnboarding")
+                }
             } header: { Text("settingsNative.about.appSection") } footer: { AIGCFilingNumberText() }
             .labelStyle(SettingsTileLabelStyle())
             .listRowBackground(CYDS.Tone.card)
@@ -112,6 +120,10 @@ import UIKit
         .cyTransparentEdgeNav()
         .themeDomain(.player)
         .onDisappear { copyStatus = nil; showsPlayerCodePending = false; toastMessage = nil }
+        .cyFullScreenCover(isPresented: $showsOnboardingReplay) {
+            FirstLaunchOnboardingHost(replay: true, onFinish: { _ in showsOnboardingReplay = false })
+                .themeDomain(.player)
+        }
         .cyToast(message: $toastMessage, tone: copyStatus == .failed ? .warning : .info)
     }
 

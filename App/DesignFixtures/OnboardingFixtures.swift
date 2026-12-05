@@ -41,7 +41,7 @@ struct OnboardingFixture: View {
     var accessibility = false
     var zhHans = false
     var body: some View {
-        let flow = OnboardingFlow(initialStep: step, autoDemo: !accessibility, onRegister: {}, onGuest: {}).cyScreenStyle().roleTheme(.player)
+        let flow = OnboardingFlow(initialStep: step, autoDemo: !accessibility, finalContent: AnyView(FirstLaunchPermissionList()), onRegister: {}, onGuest: {}).cyScreenStyle().roleTheme(.player)
         if accessibility {
             flow.environment(\.dynamicTypeSize, .accessibility3).environment(\.locale, Locale(identifier: "zh-Hans"))
         } else if zhHans {
