@@ -667,3 +667,148 @@ struct CYAvatarGroup<Item: Identifiable, Avatar: View>: View {
             .transition(.cyEnter(distance: CYMotion.Distance.base, reduceMotion: reduceMotion))
     }
 }
+
+// MARK: - 16. Route progress (mini-program `cy-route-progress`)
+
+/// The route progress line: it fills once, the first time it is 35% on screen, and each stop's dot pops as the fill
+/// reaches it (MP `pages/topic/components/cy/route-progress`: 2.2 s, ease-out, one pass, never loops). The fill only
+/// ever runs to the real `done / total`. No chest and no confetti here.
+/// Reduce Motion: the line is at its value and the dots are lit, with no movement.
+struct CYRouteProgress: View {
+    let done: Int
+    let total: Int
+    /// MP `tone`: city orienteering is orange, free exploration green.
+    var free = false
+
+    /// MP `DUR`.
+    static let duration: Double = 2.2
+    /// MP `thresholds: [0.35]`.
+    static let visibleShare: CGFloat = 0.35
+
+    @QuestifyReduceMotion private var reduceMotion
+    @State private var played = false
+
+    private var target: CGFloat { CYRouteProgress.target(done: done, total: total) }
+
+    /// The real share done, 0...1; an unknown or empty total is 0, never a made-up value.
+    static func target(done: Int, total: Int) -> CGFloat {
+        guard total > 0 else { return 0 }
+        return CGFloat(min(max(done, 0), total)) / CGFloat(total)
+    }
+
+    /// The dots the fill has reached: stop `k` sits at `k / total`, and the last stop has no dot (MP `lit`).
+    static func litCount(fill: CGFloat, total: Int) -> Int {
+        guard total > 1 else { return 0 }
+        return min(total - 1, max(0, Int((fill * CGFloat(total) + 0.0001).rounded(.down))))
+    }
+
+    var body: some View {
+        CYRouteProgressTrack(fill: played || reduceMotion ? target : 0, total: total, deep: played || reduceMotion,
+                             free: free, still: reduceMotion)
+            .frame(height: 28)
+            .background {
+                GeometryReader { proxy in
+                    let frame = proxy.frame(in: .scrollView)
+                    let viewport = proxy.bounds(of: .scrollView)?.height ?? 800
+                    let shown = min(frame.maxY, viewport) - max(frame.minY, 0)
+                    let visible = frame.height > 0 && shown / frame.height >= Self.visibleShare
+                    Color.clear
+                        .onAppear { if visible { play() } }
+                        .onChange(of: visible) { _, now in if now { play() } }
+                }
+            }
+            .accessibilityHidden(true)
+    }
+
+    private func play() {
+        guard !played else { return }
+        if reduceMotion { played = true } else { withAnimation(CYMotion.settle(Self.duration)) { played = true } }
+    }
+}
+
+/// The drawn line. `fill` is animatable, so the dots light exactly when the moving fill passes them, whatever the curve.
+private struct CYRouteProgressTrack: View, Animatable {
+    var fill: CGFloat
+    let total: Int
+    /// The fill colour runs from light to deep during the pass (MP `.is-run`).
+    let deep: Bool
+    let free: Bool
+    let still: Bool
+
+    var animatableData: CGFloat {
+        get { fill }
+        set { fill = newValue }
+    }
+
+    private static let dot: CGFloat = 20
+    private static let rail: CGFloat = 6
+
+    // MP v13: city orange #FFE1C2 → #A8360A, free-exploration green #D9FBE3 → #0F6B39.
+    private var light: Color {
+        free ? Color(red: 0.851, green: 0.984, blue: 0.890) : Color(red: 1.0, green: 0.882, blue: 0.761)
+    }
+    private var strong: Color {
+        free ? Color(red: 0.059, green: 0.420, blue: 0.224) : Color(red: 0.659, green: 0.212, blue: 0.039)
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let lit = CYRouteProgress.litCount(fill: fill, total: total)
+            // Dots only while they have room; a long route keeps the line alone.
+            let showsDots = total > 1 && width / CGFloat(total) >= Self.dot + 4
+            ZStack(alignment: .leading) {
+                Capsule().fill(CYDS.Tone.raised).frame(height: Self.rail)
+                Capsule()
+                    .fill(deep ? strong : light)
+                    .overlay {
+                        LinearGradient(colors: [Color.white.opacity(0.5), Color.white.opacity(0)], startPoint: .leading, endPoint: .trailing)
+                            .clipShape(Capsule())
+                    }
+                    .frame(width: max(0, width * min(max(fill, 0), 1)), height: Self.rail)
+                    .shadow(color: strong.opacity(deep ? 0.6 : 0), radius: 6)
+                if showsDots {
+                    ForEach(1..<total, id: \.self) { stop in
+                        CYRouteProgressDot(lit: stop <= lit, color: strong, still: still)
+                            .frame(width: Self.dot, height: Self.dot)
+                            .offset(x: width * CGFloat(stop) / CGFloat(total) - Self.dot / 2)
+                    }
+                }
+            }
+            .frame(width: width, height: proxy.size.height, alignment: .leading)
+        }
+    }
+}
+
+/// One stop on the line: a quiet ring, and a lit disc that pops in over it once (MP `rp-pop`, from 0.6 with one
+/// overshoot), on the celebrate spring.
+private struct CYRouteProgressDot: View {
+    let lit: Bool
+    let color: Color
+    let still: Bool
+
+    var body: some View {
+        ZStack {
+            Circle().fill(CYDS.Tone.card)
+            Circle().strokeBorder(CYDS.Tone.raised, lineWidth: 2)
+            Circle()
+                .fill(color)
+                .overlay { CYRouteProgressCheck().stroke(Color.white, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)) }
+                .shadow(color: color.opacity(lit ? 0.7 : 0), radius: 7)
+                .scaleEffect(lit || still ? 1 : 0.6)
+                .opacity(lit ? 1 : 0)
+                .animation(still ? nil : CYMotion.celebrate, value: lit)
+        }
+    }
+}
+
+/// The tick inside a lit dot.
+private struct CYRouteProgressCheck: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX + rect.width * 0.30, y: rect.minY + rect.height * 0.52))
+        path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.44, y: rect.minY + rect.height * 0.66))
+        path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.70, y: rect.minY + rect.height * 0.36))
+        return path
+    }
+}

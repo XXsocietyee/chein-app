@@ -396058,6 +396058,23 @@
           }
         }
       }
+    },
+    "topic.storyFan.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap a card to turn it over"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点一张卡片，翻到背面看这一章"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

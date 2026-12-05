@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""cloud-1205 mp-effects strings (hold-to-end on roam and play). MP-verbatim zh-Hans. Idempotent."""
+"""cloud-1205 mp-effects strings (hold-to-end on roam and play, topic story fan). MP-verbatim zh-Hans. Idempotent."""
 import json
 import pathlib
 
@@ -13,6 +13,8 @@ S = {
     'roam.live.finish.hold': ('Hold 3 s to end', '长按 3 秒结束'),
     # pages/play/index.wxml:459 (长按结束这一局)
     'playx.run.end.hold': ('Hold to end', '长按结束'),
+    # pages/topic/components/cy/story-fan/index.wxml:17 (点一张卡片，翻到背面看这一章)
+    'topic.storyFan.hint': ('Tap a card to turn it over', '点一张卡片，翻到背面看这一章'),
 }
 
 

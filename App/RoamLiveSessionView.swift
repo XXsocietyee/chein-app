@@ -947,6 +947,7 @@ import QuestifyCore
                             .frame(width: CYDS.Size.button, height: CYDS.Size.button)
                             .background(phase == .completed ? CYDS.Tone.danger : CYDS.Tone.card.opacity(0.88), in: Circle())
                             .cyGlass(in: Circle())
+                            .accessibilityHidden(true)
                             .overlay { CYHoldToEndRing(progress: finishHold, completed: phase == .completed) }
                             .overlay(alignment: .top) {
                                 if phase == .holding || phase == .hint {

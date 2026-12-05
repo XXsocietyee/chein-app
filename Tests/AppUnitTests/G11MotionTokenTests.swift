@@ -99,4 +99,43 @@ import SwiftUI
         XCTAssertEqual(CYHoldToEndTiming.progress(heldFor: 1.68), 0.5, accuracy: 0.0001)
         XCTAssertEqual(CYHoldToEndTiming.progress(heldFor: 10), 1)
     }
+
+    /// cloud-1205 mp-effects: the story fan poses are the mini-program's `poseOf` (story-fan/index.js), in px.
+    func testStoryFanPosesMatchTheMiniProgram() {
+        XCTAssertEqual(TopicStoryFanPose.initialCenter(count: 5), 2)
+        XCTAssertEqual(TopicStoryFanPose.initialCenter(count: 4), 1)
+        XCTAssertEqual(TopicStoryFanPose.initialCenter(count: 0), 0)
+
+        let middle = TopicStoryFanPose.pose(index: 2, spread: 1, focus: nil, center: 2)
+        XCTAssertEqual(middle, TopicStoryFanPose(x: 0, y: 0, degrees: 0, scale: 1, z: 20, opacity: 1))
+        let right = TopicStoryFanPose.pose(index: 3, spread: 1, focus: nil, center: 2)
+        XCTAssertEqual(right, TopicStoryFanPose(x: 46, y: 10, degrees: 14, scale: 1, z: 19, opacity: 1))
+        XCTAssertEqual(TopicStoryFanPose.pose(index: 5, spread: 1, focus: nil, center: 2).opacity, 0.25, "far cards dim")
+
+        let focused = TopicStoryFanPose.pose(index: 3, spread: 0.4, focus: 3, center: 3)
+        XCTAssertEqual(focused, TopicStoryFanPose(x: 0, y: -22, degrees: 0, scale: 1.55, z: 40, opacity: 1))
+        let aside = TopicStoryFanPose.pose(index: 2, spread: 1, focus: 3, center: 3)
+        XCTAssertEqual(aside, TopicStoryFanPose(x: -70, y: 30, degrees: -16, scale: 1, z: 19, opacity: 1))
+
+        let folded = TopicStoryFanPose.pose(index: 3, spread: 0, focus: nil, center: 2)
+        XCTAssertEqual(folded.x, 0); XCTAssertEqual(folded.y, 60); XCTAssertEqual(folded.scale, 0.55, accuracy: 0.0001)
+        XCTAssertEqual(folded.opacity, 0, accuracy: 0.0001)
+
+        XCTAssertEqual(TopicStoryFanPose.collapse(top: 120, barBottom: 100, height: 300), 0)
+        XCTAssertEqual(TopicStoryFanPose.collapse(top: -50, barBottom: 100, height: 300), 0.5)
+        XCTAssertEqual(TopicStoryFanPose.collapse(top: -500, barBottom: 100, height: 300), 1)
+    }
+
+    /// cloud-1205 mp-effects: route progress only ever shows the real share, and dots light as the fill passes them.
+    func testRouteProgressLightsDotsAsTheFillReachesThem() {
+        XCTAssertEqual(CYRouteProgress.target(done: 0, total: 0), 0, "an unknown total is empty, not a made-up value")
+        XCTAssertEqual(CYRouteProgress.target(done: 2, total: 4), 0.5)
+        XCTAssertEqual(CYRouteProgress.target(done: 9, total: 4), 1)
+        XCTAssertEqual(CYRouteProgress.litCount(fill: 0, total: 4), 0)
+        XCTAssertEqual(CYRouteProgress.litCount(fill: 0.24, total: 4), 0)
+        XCTAssertEqual(CYRouteProgress.litCount(fill: 0.25, total: 4), 1)
+        XCTAssertEqual(CYRouteProgress.litCount(fill: 0.5, total: 4), 2)
+        XCTAssertEqual(CYRouteProgress.litCount(fill: 1, total: 4), 3, "the last stop has no dot")
+        XCTAssertEqual(CYRouteProgress.litCount(fill: 1, total: 1), 0)
+    }
 }

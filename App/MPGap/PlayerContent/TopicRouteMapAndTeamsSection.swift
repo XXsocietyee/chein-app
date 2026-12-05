@@ -47,8 +47,8 @@ public struct TopicRouteMapAndTeamsSection: View {
                     } label: {
                         Text("topicRoute.progress.title")
                     }
-                    ProgressView(value: Double(completedCount), total: Double(max(1, totalCount)))
-                        .accessibilityHidden(true)
+                    // MP `cy-route-progress`: one pass of the fill when it first comes on screen, a pop at each stop.
+                    CYRouteProgress(done: completedCount, total: totalCount, free: isFreeExplore)
                 }
             }
 
