@@ -1715,6 +1715,56 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "E6233A03A7E67281AB973911";
 		};
+		"66AB648BB8ED30EB3E7A1576" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/CityKit/CityMonoRules.swift";
+			"sourceTree" = "<group>";
+		};
+		"97C56A8F07BAAE971AEA7836" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "66AB648BB8ED30EB3E7A1576";
+		};
+		"BFBA587AE77A86783A2465D4" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/CityKit/CityMonoGame.swift";
+			"sourceTree" = "<group>";
+		};
+		"CF934EFBCEFF79205B9B1A66" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "BFBA587AE77A86783A2465D4";
+		};
+		"566DD94C29CCA36C9D1ECF77" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/CityKit/CityMonoCard.swift";
+			"sourceTree" = "<group>";
+		};
+		"57A4436B5DE31C9F40792480" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "566DD94C29CCA36C9D1ECF77";
+		};
+		"9154E1B8A4F6207B77E474EE" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/CityKit/CityMonoSheets.swift";
+			"sourceTree" = "<group>";
+		};
+		"837C94C11EEF5C26C3697E91" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "9154E1B8A4F6207B77E474EE";
+		};
+		"A62955E8B7A7F9D9D06B95AE" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/CityKit/CityMonoScreen.swift";
+			"sourceTree" = "<group>";
+		};
+		"B133A48D233AEB4E178B7A45" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "A62955E8B7A7F9D9D06B95AE";
+		};
 		"BD7E5F875CB993882FFFF9EB" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -45544,6 +45594,11 @@
 				"B6140F5D753E34A71A71CF02",
 				"EC6A6BDBAC795BDCB79FD8B9",
 				"E6233A03A7E67281AB973911",
+				"66AB648BB8ED30EB3E7A1576",
+				"BFBA587AE77A86783A2465D4",
+				"566DD94C29CCA36C9D1ECF77",
+				"9154E1B8A4F6207B77E474EE",
+				"A62955E8B7A7F9D9D06B95AE",
 				"BD7E5F875CB993882FFFF9EB",
 				"AEDBC88874A72510302AC056",
 				"641EF50E8687F6A0B023143E",
@@ -50412,6 +50467,7 @@
 				"F098F7982409CDEFED9C3F18",
 				"741EC3A7B1D8C7EFE3CA4147",
 				"0B8EF165C609809D084A7147",
+				"CE76D92DB14BEE5F2A2502D1",
 				"A6F02311300305D58EE71ED7",
 				"4B2D04D028AB0F1962361572",
 				"938765534F45AFEC48E06351",
@@ -51408,6 +51464,11 @@
 				"1BC1654677BD049EAF8B31E1",
 				"C09DD870F82C7B2B8D0DBE7F",
 				"67D69EF5FB568FB20D5155C9",
+				"97C56A8F07BAAE971AEA7836",
+				"CF934EFBCEFF79205B9B1A66",
+				"57A4436B5DE31C9F40792480",
+				"837C94C11EEF5C26C3697E91",
+				"B133A48D233AEB4E178B7A45",
 				"E8B031EAA0BD6DFA5DB65A6B",
 				"A3CACBD51FBD8B30B73B641A",
 				"6991CACC1FC3DD15E7DB9DD6",
@@ -61578,6 +61639,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "0B8EF165C609809D084A7147";
 		};
+		"CE76D92DB14BEE5F2A2502D1" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Tests/AppUnitTests/CityMonoRulesTests.swift";
+			"sourceTree" = "<group>";
+		};
+		"284A88051154BEEB384CE409" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "CE76D92DB14BEE5F2A2502D1";
+		};
 		"A6F02311300305D58EE71ED7" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -69870,6 +69941,7 @@
 				"2630C6A5B8B93D7B39E6FEDC",
 				"3FF70D0DBC25543953C1AA01",
 				"E95C7C5A7EF632ACC424AC35",
+				"284A88051154BEEB384CE409",
 				"78DC09D3AB80ACC96A1F884A",
 				"EE8630EF5E7857603175A283",
 				"A17403961CFDAE17B355F6CB",
