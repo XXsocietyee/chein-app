@@ -567,8 +567,12 @@ extension EnvironmentValues {
 @MainActor struct CityOrientationPausedPanelHeader: View {
     let canEnd: Bool
     var onEnd: (() -> Void)?
+    /// MP `onRunHoldStart`: a 3 s hold ends the run with no further confirm. nil keeps the tap-and-confirm button.
+    var onEndNow: (() -> Void)?
     @Environment(\.cyThemeLook) private var look
     private var surface: CYDSSurface { CYDSSurface(look: look) }
+    /// MP `.drow__hold`: the end row's fill, 0...1.
+    @State private var endHold: CGFloat = 0
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -596,8 +600,52 @@ extension EnvironmentValues {
             .accessibilityAddTraits(.isHeader)
     }
 
+    private func endTitle(_ phase: CYHoldToEndPhase) -> LocalizedStringKey {
+        switch phase {
+        case .holding: return "cy.holdEnd.release"
+        case .hint: return "playx.run.end.hold"
+        case .idle, .completed: return "playx.run.end"
+        }
+    }
+
+    /// The end row drawn like the destructive button, with the mini-program's leading-edge fill behind the label.
+    private func endFace(_ phase: CYHoldToEndPhase) -> some View {
+        ZStack {
+            // The three labels share one width, so the row does not reflow while it is held.
+            Label("playx.run.end", systemImage: "flag.checkered").hidden()
+            Label("playx.run.end.hold", systemImage: "flag.checkered").hidden()
+            Label("cy.holdEnd.release", systemImage: "flag.checkered").hidden()
+            Label(endTitle(phase), systemImage: "flag.checkered")
+        }
+        .cyText(.button)
+        .foregroundStyle(surface.danger)
+        .lineLimit(1)
+        .padding(.horizontal, CYDS.Space.x6)
+        .frame(minHeight: CYDS.Size.button)
+        .background {
+            ZStack {
+                Capsule(style: .continuous).fill(look == nil ? surface.raised : surface.text.opacity(0.1))
+                CYHoldToEndFill(progress: endHold, tint: surface.danger.opacity(0.24))
+            }
+            .clipShape(Capsule(style: .continuous))
+        }
+        .cyMotion(.snappy, value: phase)
+    }
+
     @ViewBuilder private var endButton: some View {
-        if let onEnd {
+        if let onEnd, let onEndNow {
+            CYHoldToEnd(
+                progress: $endHold,
+                enabled: canEnd,
+                accessibilityLabel: Text("playx.run.end"),
+                accessibilityHint: Text("playx.run.end.hold"),
+                onConfirmFallback: onEnd,
+                onComplete: onEndNow
+            ) { phase in
+                endFace(phase)
+            }
+            .accessibilityIdentifier("playx.run.end.panel")
+        } else if let onEnd {
             Button(role: .destructive, action: onEnd) {
                 Label("playx.run.end", systemImage: "flag.checkered")
             }

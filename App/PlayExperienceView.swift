@@ -1096,7 +1096,8 @@ struct PlayThemeMusicKey: Equatable {
         VStack(spacing: 0) {
             if model.clock.phase == .paused {
                 CityOrientationPausedPanelHeader(canEnd: model.canManageRun,
-                                                 onEnd: model.snapshot == nil ? nil : { cityEndDialog = true })
+                                                 onEnd: model.snapshot == nil ? nil : { cityEndDialog = true },
+                                                 onEndNow: model.snapshot == nil ? nil : { Task { await endRunAndOpenFinish() } })
             }
             CityOrientationRunMetricsRow(model: model, walkedMeters: cityLocation.walkedMeters, nextStopMeters: cityNextStopMeters,
                                          topPadding: model.clock.phase == .paused ? 8 : 20) {

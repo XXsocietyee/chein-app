@@ -1,4 +1,6 @@
+import Combine
 import SwiftUI
+import UIKit
 
 /// GO press-and-hold (Night-city light, wave 3 / B4).
 ///
@@ -225,5 +227,211 @@ private struct GoHoldRingShape: Shape {
             if to > lo { result.addPath(outline.trimmedPath(from: lo, to: to)) }
         }
         return result
+    }
+}
+
+// MARK: - Hold to end (mini-program `END_HOLD_MS` / `RUN_HOLD_MS`)
+
+/// Timings of the mini-program hold-to-end (pages/roam/index.js `onCenterHoldStart`, pages/play/index.js
+/// `onRunHoldStart`): the first 180 ms of a press is still a tap; after that the fill runs for 3 s.
+enum CYHoldToEndTiming {
+    /// Before this a press is a tap, and nothing fills (MP `setTimeout(..., 180)`).
+    static let arm: Double = 0.18
+    /// The fill, once armed (MP `END_HOLD_MS` = `RUN_HOLD_MS` = 3000).
+    static let hold: Double = 3.0
+    /// Sliding this far off the control cancels, like lifting.
+    static let slop: CGFloat = 64
+    /// How long the "hold to end" hint stays after a short tap.
+    static let hint: Double = 1.6
+    /// A completed control re-arms after this, in case the end was refused and the control is still on screen.
+    static let rearm: Double = 0.7
+
+    enum Outcome: Equatable { case tap, cancelled, completed }
+
+    /// What a press of `seconds` means. Only a press held through the arm delay and the whole fill ends anything.
+    static func outcome(heldFor seconds: Double, hold: Double = CYHoldToEndTiming.hold) -> Outcome {
+        if seconds < arm { return .tap }
+        return seconds >= arm + hold ? .completed : .cancelled
+    }
+
+    /// Fill fraction after `seconds` of pressing: 0 through the arm delay, then linear to 1.
+    static func progress(heldFor seconds: Double, hold: Double = CYHoldToEndTiming.hold) -> Double {
+        guard hold > 0 else { return seconds >= arm ? 1 : 0 }
+        return min(max((seconds - arm) / hold, 0), 1)
+    }
+}
+
+/// What the control is doing, handed to its label so the caller draws the face.
+enum CYHoldToEndPhase: Equatable {
+    case idle
+    /// A short tap: the label may say "hold to end" for a moment.
+    case hint
+    /// Armed and filling: the label says "release to cancel".
+    case holding
+    /// The hold ran to the end; `onComplete` has been called.
+    case completed
+}
+
+/// Hold-to-end: one control for the roam end button and the play end row.
+///
+/// Press and keep holding: after 180 ms `progress` runs linearly from 0 to 1 over 3 s. Lifting (or sliding 64 pt
+/// away, or the app leaving the foreground) cancels, and `progress` springs back from wherever it was. A hold that
+/// runs to the end plays one heavy haptic and calls `onComplete`. A short tap never ends anything.
+///
+/// Accessible alternative, built in: VoiceOver activation, Switch Control and Reduce Motion do not hold. They call
+/// `onConfirmFallback`, which the caller wires to its existing confirm sheet.
+struct CYHoldToEnd<Face: View>: View {
+    /// 0...1. The caller draws it (`CYHoldToEndRing`, `CYHoldToEndFill`).
+    @Binding var progress: CGFloat
+    var duration: Double = CYHoldToEndTiming.hold
+    var enabled = true
+    let accessibilityLabel: Text
+    let accessibilityHint: Text
+    /// The tap-and-confirm path (the confirm sheet) for VoiceOver, Switch Control and Reduce Motion.
+    let onConfirmFallback: () -> Void
+    /// The hold ran to the end. The hold is the confirmation.
+    let onComplete: () -> Void
+    @ViewBuilder var face: (CYHoldToEndPhase) -> Face
+
+    @QuestifyReduceMotion private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var phase: CYHoldToEndPhase = .idle
+    @State private var pressing = false
+    @State private var holdTask: Task<Void, Never>?
+    @State private var hintTask: Task<Void, Never>?
+    @State private var completeTick = 0
+    @State private var switchControl = UIAccessibility.isSwitchControlRunning
+
+    var body: some View {
+        Group {
+            if reduceMotion || switchControl {
+                Button { onConfirmFallback() } label: { face(.idle) }
+                    .buttonStyle(.plain)
+                    .disabled(!enabled)
+                    .accessibilityLabel(accessibilityLabel)
+            } else {
+                face(phase)
+                    .contentShape(Rectangle())
+                    .opacity(enabled ? 1 : 0.4)
+                    // The task below is the clock; this gesture only reports finger down / up. Its own minimum is
+                    // set past the hold so `perform` has nothing to do.
+                    .onLongPressGesture(minimumDuration: CYHoldToEndTiming.arm + duration + 1,
+                                        maximumDistance: CYHoldToEndTiming.slop,
+                                        perform: {},
+                                        onPressingChanged: pressingChanged)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(accessibilityLabel)
+                    .accessibilityHint(accessibilityHint)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { if enabled { onConfirmFallback() } }
+                    .disabled(!enabled)
+            }
+        }
+        .cyHaptic(.impactHeavy, trigger: completeTick)
+        .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.switchControlStatusDidChangeNotification)) { _ in
+            switchControl = UIAccessibility.isSwitchControlRunning
+        }
+        // MP L05-035: a hold never finishes in the background.
+        .onChange(of: scenePhase) { _, next in if next != .active { release() } }
+        .onChange(of: enabled) { _, isEnabled in if !isEnabled { release() } }
+        .onDisappear {
+            holdTask?.cancel()
+            hintTask?.cancel()
+            progress = 0
+        }
+    }
+
+    private func pressingChanged(_ isPressing: Bool) {
+        if isPressing { press() } else { release() }
+    }
+
+    private func press() {
+        guard enabled, !pressing, phase != .completed else { return }
+        pressing = true
+        hintTask?.cancel()
+        holdTask?.cancel()
+        let seconds = duration
+        holdTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(Int(CYHoldToEndTiming.arm * 1000)))
+            guard !Task.isCancelled else { return }
+            phase = .holding
+            // Linear, like the mini-program's fill, and it starts from wherever a spring-back had got to.
+            withAnimation(CYMotion.progress(seconds)) { progress = 1 }
+            try? await Task.sleep(for: .milliseconds(Int(seconds * 1000)))
+            guard !Task.isCancelled else { return }
+            complete()
+        }
+    }
+
+    private func release() {
+        guard pressing else { return }
+        pressing = false
+        holdTask?.cancel()
+        switch phase {
+        case .completed:
+            return
+        case .holding:
+            // Cancelled part-way: a spring that continues from the current value. No overshoot on the way out.
+            phase = .idle
+            withAnimation(CYMotion.smooth) { progress = 0 }
+        case .idle, .hint:
+            // A tap. Say how the control works, end nothing.
+            phase = .hint
+            hintTask = Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(Int(CYHoldToEndTiming.hint * 1000)))
+                guard !Task.isCancelled else { return }
+                if phase == .hint { phase = .idle }
+            }
+        }
+    }
+
+    private func complete() {
+        guard phase == .holding else { return }
+        phase = .completed
+        pressing = false
+        completeTick += 1
+        onComplete()
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(Int(CYHoldToEndTiming.rearm * 1000)))
+            guard phase == .completed else { return }
+            phase = .idle
+            withAnimation(CYMotion.smooth) { progress = 0 }
+        }
+    }
+}
+
+/// The ring face of `CYHoldToEnd` (MP `.hold`): a faint track and a 4 pt arc that starts at 12 o'clock and runs
+/// clockwise, 5 pt outside the button. The arc turns red when the hold completes (MP `.is-holdfull`).
+struct CYHoldToEndRing: View {
+    var progress: CGFloat
+    var completed = false
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.white.opacity(0.28), lineWidth: 4)
+            Circle()
+                .trim(from: 0, to: min(max(progress, 0), 1))
+                .stroke(completed ? CYDS.Tone.danger : Color.white, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .padding(-7)
+        .opacity(progress > 0 ? 1 : 0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The row face of `CYHoldToEnd` (MP `.drow__hold`): a tint that grows from the leading edge across the row.
+/// The caller clips it to the row's shape.
+struct CYHoldToEndFill: View {
+    var progress: CGFloat
+    var tint: Color = Color.white.opacity(0.10)
+
+    var body: some View {
+        Rectangle()
+            .fill(tint)
+            .scaleEffect(x: min(max(progress, 0), 1), y: 1, anchor: .leading)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
