@@ -179,3 +179,132 @@ private extension CYSegmentedContent {
     /// Typed haptic condition: the `.selection` tick plays unless the picker already plays one.
     func playsSelectionHaptic(_ old: Selection, _ new: Selection) -> Bool { haptic }
 }
+
+// MARK: - Page arrival (cloud-1205 page-motion)
+
+// One arrival for every page. Rows and cards rise `CYMotion.Distance.medium` (12 pt) and fade in on `enter`,
+// `CYMotion.Stagger.item` (35 ms) apart and never later than `Stagger.itemCap` (0.40 s). A page plays it on its first
+// appearance in the session only; on a repeat visit, after pull-to-refresh, on pagination and for rows that enter by
+// scrolling the content is simply there. Reduce Motion: no travel and no delay, a 0.20 s fade.
+// Nothing waits for it: the content is in the tree from the first frame.
+
+/// Pages that already played their arrival in this app session (hold the shared one; tests make their own).
+@MainActor final class CYPageArrivalLedger {
+    static let shared = CYPageArrivalLedger()
+    private var arrived: Set<String> = []
+    init() {}
+    func hasArrived(_ page: String) -> Bool { arrived.contains(page) }
+    func markArrived(_ page: String) { arrived.insert(page) }
+}
+
+enum CYPageArrival {
+    /// A detail page arrives in at most this many ordered groups.
+    static let maxGroups = 3
+    /// Delay of row `index`; none under Reduce Motion.
+    static func rowDelay(index: Int, reduceMotion: Bool) -> Double {
+        reduceMotion ? 0 : CYMotion.Stagger.itemDelay(index)
+    }
+    /// Delay of detail group `order` (0, 1, 2; later ones share the last slot), `after` its cause. None under Reduce Motion.
+    static func groupDelay(order: Int, after: Double, reduceMotion: Bool) -> Double {
+        guard !reduceMotion else { return 0 }
+        let slot = min(max(0, order), maxGroups - 1)
+        return max(0, after) + CYMotion.Stagger.delay(slot)
+    }
+}
+
+private struct CYPageArrivalRow: ViewModifier {
+    let page: String
+    let index: Int
+    let distance: CGFloat
+    @State private var arrived: Bool
+    @QuestifyReduceMotion private var reduceMotion
+
+    init(page: String, index: Int, distance: CGFloat) {
+        self.page = page
+        self.index = index
+        self.distance = distance
+        // Read once, when the row is first built: every row of the first screen is built before any of them appears,
+        // so they all see "not arrived"; rows built later (scrolling, pagination, refresh, a repeat visit) see "arrived".
+        _arrived = State(initialValue: CYPageArrivalLedger.shared.hasArrived(page))
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(arrived ? 1 : 0)
+            .offset(y: arrived || reduceMotion ? 0 : distance)
+            .onAppear {
+                guard !arrived else { return }
+                CYPageArrivalLedger.shared.markArrived(page)
+                let delay = CYPageArrival.rowDelay(index: index, reduceMotion: reduceMotion)
+                CYMotion.animate(.enter, delay: delay, reduceMotion: reduceMotion) { arrived = true }
+            }
+    }
+}
+
+/// Remembers that a detail page already played its group arrival, so a reload that rebuilds the content (pull to
+/// refresh, a retry) does not play it again. Hold one per page instance in `@State`.
+@MainActor final class CYArrivalGate {
+    fileprivate(set) var played = false
+    init() {}
+}
+
+private struct CYArrivalGroup: ViewModifier {
+    let order: Int
+    let gate: CYArrivalGate
+    let after: Double
+    let distance: CGFloat
+    @State private var arrived: Bool
+    @QuestifyReduceMotion private var reduceMotion
+
+    init(order: Int, gate: CYArrivalGate, after: Double, distance: CGFloat) {
+        self.order = order
+        self.gate = gate
+        self.after = after
+        self.distance = distance
+        // The groups of one page are built together, before any of them appears: all of them see "not played".
+        _arrived = State(initialValue: gate.played)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(arrived ? 1 : 0)
+            .offset(y: arrived || reduceMotion ? 0 : distance)
+            .onAppear {
+                guard !arrived else { return }
+                gate.played = true
+                let delay = CYPageArrival.groupDelay(order: order, after: after, reduceMotion: reduceMotion)
+                CYMotion.animate(.enter, delay: delay, reduceMotion: reduceMotion) { arrived = true }
+            }
+    }
+}
+
+private struct CYLoadSwapContainer<V: Equatable>: ViewModifier {
+    let value: V
+    func body(content: Content) -> some View {
+        // Opacity only, so the same 0.20 s fade is also the Reduce Motion behaviour.
+        content.animation(CYMotion.fade, value: value)
+    }
+}
+
+extension View {
+    /// A row or card of a page's first screen: rises and fades in, staggered by `index`, the first time `page` shows
+    /// in this session. `page` is a stable name per screen ("home", "activity.list"). Do not put it on rows whose
+    /// identity is recreated by a refresh if they should replay; they will not (by design).
+    func cyPageArrival(_ page: String, index: Int, distance: CGFloat = CYMotion.Distance.medium) -> some View {
+        modifier(CYPageArrivalRow(page: page, index: index, distance: distance))
+    }
+
+    /// One of up to three ordered groups of a detail page (title block, facts, pinned action). Plays once per `gate`
+    /// (one page instance), `after` the content shows; the three groups are done about 0.4 s to 0.5 s after that.
+    func cyArrivalGroup(_ order: Int, gate: CYArrivalGate, after: Double = CYMotion.Delay.beat,
+                        distance: CGFloat = CYMotion.Distance.medium) -> some View {
+        modifier(CYArrivalGroup(order: order, gate: gate, after: after, distance: distance))
+    }
+
+    /// Skeleton to content without a pop. Put it on the `ZStack` that holds the page's loading / content branches and
+    /// pass what picks the branch; mark each branch with `cyLoadSwapBranch()`. The branches cross-fade over 0.20 s.
+    func cyLoadSwap<V: Equatable>(value: V) -> some View { modifier(CYLoadSwapContainer(value: value)) }
+
+    /// A branch (skeleton or content) inside a `cyLoadSwap` container.
+    func cyLoadSwapBranch() -> some View { transition(.opacity) }
+}

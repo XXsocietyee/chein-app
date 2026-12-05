@@ -51,16 +51,21 @@ struct ClubReadScreen<Reader: ClubReading & ObservableObject, Value, Content: Vi
         return !(loadedIdentity == reader.clubIdentity && value != nil)
     }
     var body: some View {
-        Group {
+        // cloud-1205 page-motion: a ZStack (was a Group) so the skeleton and the loaded page overlap while they
+        // cross-fade (`cyLoadSwap`); both sides fill the screen, so the layout is the same as before.
+        ZStack {
             if isInitialLoading {
                 // mp-club r3 pass 50 (P42, MP cy-skeleton): the page's own shape, not a centred spinner.
                 ClubReadSkeleton(style: usesClubPageStates ? .detail : .rows(3),
                                  label: usesClubPageStates ? "club.detail.loading" : "club.loading",
                                  identifier: accessibilityPrefix + ".loading")
+                    .cyLoadSwapBranch()
             } else {
                 readBody
+                    .cyLoadSwapBranch()
             }
         }
+        .cyLoadSwap(value: isInitialLoading)
         .refreshable { await reload() }
         .toolbar {
             if showsToolbarRefresh {

@@ -228,7 +228,9 @@ import UIKit
                                     .font(.largeTitle)
                                     .foregroundStyle(.secondary)
                             } else {
-                                ProgressView { Text("cy.state.loading") }
+                                // cloud-1205 page-motion: the stamp image's own shape while it downloads.
+                                CYSkeletonPlaceholder(.photo, label: Text("cy.state.loading"))
+                                    .frame(height: 120)
                             }
                         }
                         .frame(maxWidth: .infinity, minHeight: 120)

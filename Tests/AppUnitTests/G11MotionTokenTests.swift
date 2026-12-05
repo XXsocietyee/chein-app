@@ -85,4 +85,32 @@ import SwiftUI
         XCTAssertFalse(CYSubmitPhase.becameDone(.done, .done))
         XCTAssertTrue(CYSubmitPhase.becameFailed(.working, .failed))
     }
+
+    // cloud-1205 page-motion: page arrival.
+    func testPageArrivalPlaysOncePerPagePerLedger() {
+        let ledger = CYPageArrivalLedger()
+        XCTAssertFalse(ledger.hasArrived("home"))
+        ledger.markArrived("home")
+        ledger.markArrived("home")
+        XCTAssertTrue(ledger.hasArrived("home"), "a repeat visit in the same session does not replay")
+        XCTAssertFalse(ledger.hasArrived("activity.list"), "pages are tracked one by one")
+        XCTAssertFalse(CYPageArrivalLedger().hasArrived("home"), "a fresh ledger (a new session) starts empty")
+    }
+
+    func testPageArrivalDelaysStayInsideTheStaggerCapAndVanishUnderReduceMotion() {
+        XCTAssertEqual(CYPageArrival.rowDelay(index: 0, reduceMotion: false), 0)
+        XCTAssertEqual(CYPageArrival.rowDelay(index: 2, reduceMotion: false), 2 * CYMotion.Stagger.item, accuracy: 0.0001)
+        XCTAssertEqual(CYPageArrival.rowDelay(index: 500, reduceMotion: false), CYMotion.Stagger.itemCap)
+        XCTAssertEqual(CYPageArrival.rowDelay(index: 5, reduceMotion: true), 0)
+
+        XCTAssertEqual(CYPageArrival.maxGroups, 3)
+        XCTAssertEqual(CYPageArrival.groupDelay(order: 0, after: 0.12, reduceMotion: false), 0.12, accuracy: 0.0001)
+        XCTAssertEqual(CYPageArrival.groupDelay(order: 2, after: 0.12, reduceMotion: false), 0.21, accuracy: 0.0001)
+        XCTAssertEqual(CYPageArrival.groupDelay(order: 9, after: 0.12, reduceMotion: false),
+                       CYPageArrival.groupDelay(order: 2, after: 0.12, reduceMotion: false), "later groups share the last slot")
+        XCTAssertEqual(CYPageArrival.groupDelay(order: -1, after: -1, reduceMotion: false), 0)
+        XCTAssertEqual(CYPageArrival.groupDelay(order: 2, after: 0.12, reduceMotion: true), 0)
+        // The last group starts and finishes (`enter`) about 0.4 s to 0.5 s after the page shows.
+        XCTAssertLessThanOrEqual(CYPageArrival.groupDelay(order: 2, after: CYMotion.Delay.beat, reduceMotion: false) + CYMotion.Duration.enter, 0.52)
+    }
 }

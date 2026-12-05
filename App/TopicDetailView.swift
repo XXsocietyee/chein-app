@@ -392,7 +392,10 @@ struct TopicDetailView: View {
             LazyVStack(alignment: .leading, spacing: CYDS.Space.x4, pinnedViews: [.sectionHeaders]) {
                 let covers = value.images.isEmpty ? (value.imageURL.map { [$0] } ?? []) : Array(value.images.prefix(9))
                 TopicXcxCinematicHero(topic: value, covers: covers)
+                // cloud-1205 page-motion: under the hero the facts strip, then the tab's cards, rise in once per session
+                // for this topic. The hero (the zoom destination) and the pinned tab bar do not move.
                 heroMetaStrip(value, covers: covers)
+                    .cyPageArrival("topic.detail.\(id)", index: 0)
 
                 Section {
                     Group {
@@ -407,6 +410,7 @@ struct TopicDetailView: View {
                     }
                     .id(tab)
                     .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
+                    .cyPageArrival("topic.detail.\(id)", index: 2)
                 } header: {
                     topicTabBar(value)
                 }

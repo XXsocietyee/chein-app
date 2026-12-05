@@ -127,6 +127,7 @@ import UIKit
                         if let aiShowcase, !feedDown {
                             aiShowcase
                                 .padding(.horizontal, CYDS.Space.pageX)
+                                .cyPageArrival(Self.arrivalPage, index: 0)
                         }
                         feedSection(.recommended)
                         // MP pages/index/index.wxml `v3-continue`: compact OLED dark glass resume banner right below
@@ -139,9 +140,11 @@ import UIKit
                             )
                             .padding(.horizontal, CYDS.Space.pageX)
                             .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                            .cyPageArrival(Self.arrivalPage, index: 2)
                         }
                         if let cityRail {
                             cityRail
+                                .cyPageArrival(Self.arrivalPage, index: 3)
                         }
                         feedSection(.nearby)
                         feedSection(.upcoming)
@@ -236,6 +239,17 @@ import UIKit
                 }
             }
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: items != nil)
+            .cyPageArrival(Self.arrivalPage, index: Self.arrivalIndex(section))
+        }
+    }
+    /// cloud-1205 page-motion: the home blocks rise in once per session, in page order (AI showcase 0, 编辑精选 1,
+    /// resume banner 2, city rail 3, 附近活动 4, 即将上线 5, 主题 / 活动 6). The full-bleed header does not move.
+    private static let arrivalPage = "home"
+    private static func arrivalIndex(_ section: HomeFeedSection) -> Int {
+        switch section {
+        case .recommended: return 1
+        case .nearby: return 4
+        case .upcoming: return 5
         }
     }
 
@@ -392,6 +406,7 @@ import UIKit
             }
         }
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.streamPlaceholder)
+        .cyPageArrival(Self.arrivalPage, index: 6)
     }
     /// Club label, first category and status in one secondary line; a repeated value shows once.
     static func recoCaption(_ item: HomeFeedItem) -> String {

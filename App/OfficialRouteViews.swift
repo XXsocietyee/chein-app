@@ -11,12 +11,16 @@ import SwiftUI
     @State private var state: LoadState = .loading
     /// MP `this._seq`: only the newest list read may write state.
     @State private var loadSequence = 0
+    /// Route cards zoom into the detail they open (iOS 18+; a plain push on iOS 17 and under Reduce Motion).
+    @Namespace private var hero
     private enum LoadState { case loading, ready([OfficialRoute]), empty, failed, offline }
     private var stateKey: Int {
         switch state { case .loading: return 0; case .ready: return 1; case .empty: return 2; case .failed: return 3; case .offline: return 4 }
     }
     var body: some View {
-        Group {
+        // cloud-1205 page-motion: a ZStack (was a Group) so the skeleton and the list overlap while they cross-fade;
+        // every branch fills the screen, so the layout is unchanged.
+        ZStack {
             switch state {
             case .loading:
                 // MP cy-skeleton feed-card (P42); the loading words stay the VoiceOver label.
@@ -25,6 +29,7 @@ import SwiftUI
                         .padding(.horizontal)
                 }
                 .scrollDisabled(true)
+                .cyLoadSwapBranch()
             case .failed:
                 // MP cy-error: 线路加载失败 + 重试 (no second line).
                 ContentUnavailableView {
@@ -54,8 +59,12 @@ import SwiftUI
                     // OfficialRouteCard draws its own surface; the links stay plain.
                     LazyVStack(spacing: 16) {
                         ForEach(routes, id: \.id) { route in
-                            NavigationLink { OfficialRouteDetailView(reader: reader, routeID: route.id) } label: {
+                            NavigationLink {
+                                OfficialRouteDetailView(reader: reader, routeID: route.id)
+                                    .cyHeroDestination(route.id, in: hero)
+                            } label: {
                                 row(route)
+                                    .cyHeroSource(route.id, in: hero, cornerRadius: CYDS.Radius.card)
                             }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel(Text("officialRoute.list.open \(route.name)"))
@@ -63,8 +72,10 @@ import SwiftUI
                     }
                     .padding(.horizontal).padding(.vertical, 12)
                 }
+                .cyLoadSwapBranch()
             }
         }
+        .cyLoadSwap(value: stateKey)
         .navigationTitle(Text("officialRoute.title"))
         .navigationBarTitleDisplayMode(.inline)
         .cyDomainScreen(.player)

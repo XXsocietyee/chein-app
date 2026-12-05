@@ -840,7 +840,10 @@ struct JourneyNodePhotoPages: View {
                         switch phase {
                         case .success(let image): image.resizable().scaledToFit()
                         case .failure: CYEmptyState(systemImage: "exclamationmark.triangle", "mp.report.photos.failed", kind: .failure)
-                        default: ProgressView()
+                        // cloud-1205 page-motion: the photo's own shape while it downloads, not a bare spinner.
+                        default: CYSkeletonPlaceholder(.photo, label: Text("cy.state.loading"))
+                            .aspectRatio(4.0 / 3.0, contentMode: .fit)
+                            .padding(.horizontal, CYDS.Space.pageX)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
