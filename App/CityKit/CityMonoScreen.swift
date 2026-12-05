@@ -227,6 +227,8 @@ struct CityMonoScreen: View {
     @State private var dived = false
     /// Sends routes, steps, tips and alerts to the Dynamic Island while this screen is up.
     @State private var islandBridge: CityMonoIslandBridge?
+    /// The screen's real safe-area insets (the map ignores the safe area, so its overlay reads zero).
+    @State private var screenInsets = EdgeInsets()
     @QuestifyReduceMotion private var reduceMotion
     @Environment(\.locale) private var locale
 
@@ -252,6 +254,7 @@ struct CityMonoScreen: View {
                 .frame(height: 170).frame(maxHeight: .infinity, alignment: .top)
                 .ignoresSafeArea().allowsHitTesting(false)
             chrome
+                .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { screenInsets = $0 }
             if dimmed {
                 // The map behind a pop-up never shrinks; it only dims.
                 Color.black.opacity(0.5).ignoresSafeArea()
@@ -354,7 +357,7 @@ struct CityMonoScreen: View {
         let _ = revision
         if let id = cardID, let shop = game.shop(id: id), let point = proxy.convert(shop.coordinate, to: .local) {
             let frame = CityMonoCardLayout.place(pin: point, card: CGSize(width: CityMonoCard.width, height: cardHeight), in: size,
-                                                 topLimit: safe.top + 96, bottomLimit: safe.bottom + Self.bottomBarClearance, pinHeight: zoom == .far ? 10 : 46)
+                                                 topLimit: max(safe.top, screenInsets.top) + 96, bottomLimit: max(safe.bottom, screenInsets.bottom) + Self.bottomBarClearance, pinHeight: zoom == .far ? 10 : 46)
             VStack(spacing: 0) {
                 CityMonoCard(shop: shop, game: game, flipped: $flipped) { action in cardAction(action, shop) }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
