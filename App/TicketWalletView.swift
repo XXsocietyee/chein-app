@@ -21,6 +21,8 @@ import SwiftUI
     @StateObject private var model = TicketWalletScreenModel<TicketWalletSnapshot>()
     @State private var isVisible = false
     @State private var carouselTicketID: Int?
+    /// The ticket in the middle of the peek carousel (cloud-1205 wallet-springs). Nil: the first one.
+    @State private var walletCentreID: Int?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
     @QuestifyReduceMotion private var reduceMotion
@@ -40,7 +42,13 @@ import SwiftUI
         // whose disappearance cancelled the first load (TicketWalletFlowTests, 2026-11-14).
         ScrollViewReader { proxy in
         TicketWalletStack(embedded: !isPushed) {
-            List {
+            Group {
+                if let rows = carouselRows {
+                    walletCarouselPage(rows: rows,
+                                       offeredPresentation: offeredPresentation,
+                                       offeredPendingPresentation: offeredPendingPresentation)
+                } else {
+                List {
                     if !reader.isAuthenticated {
                         TicketWalletIssueView(issue: .login, signIn: onSignIn)
                             .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
@@ -112,14 +120,10 @@ import SwiftUI
                 .background(CYDS.Tone.bg)
                 .contentMargins(.horizontal, CYDS.Space.pageX, for: .scrollContent)
                 .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.isLoading)
-                .refreshable {
-                    // Stay on the permit this screen already holds. Refresh does not open another read.
-                    let current = model.presentation
-                    guard let current, model.accepts(current, currentOwner: key) else { return }
-                    retirePendingOrder()
-                    await model.refresh(presentation: current, currentOwner: key) { await load(presentation: $0) }
-                }
+                .refreshable { await refreshWallet() }
                 .accessibilityIdentifier("ticketWallet.list")
+                }
+            }
             .cyDomainScreen(.player)
             .cyLargePageTitle("ticketWallet.title")
             .cyHideTabBar()
@@ -204,10 +208,130 @@ import SwiftUI
         }
     }
 
+    /// Stay on the permit this screen already holds. Refresh does not open another read.
+    private func refreshWallet() async {
+        let current = model.presentation
+        guard let current, model.accepts(current, currentOwner: key) else { return }
+        retirePendingOrder()
+        await model.refresh(presentation: current, currentOwner: key) { await load(presentation: $0) }
+    }
+
+    /// The tickets the peek carousel shows (motion-components prototype §1 票夹; MP signup: one deck, so route, session
+    /// and free-explore tickets share it), or nil when the page keeps the list: a load / issue / focus state, or an
+    /// accessibility text size (the cards need the width).
+    private var carouselRows: [(offset: Int, element: TicketWalletTicket)]? {
+        guard reader.isAuthenticated, reader.isConfigured,
+              !(model.isLoading || model.loadedOwner != key),
+              model.issue(owner: key) == nil,
+              let snapshot = model.value(owner: key),
+              focusPhase == .idle || focusPhase == .found,
+              !dynamicTypeSize.isAccessibilitySize else { return nil }
+        let rows = Array(snapshot.tickets.enumerated())
+        return rows.isEmpty ? nil : rows
+    }
+
+    /// 票夹 as the peek carousel: the centre ticket opens as the list row did (detail with its pass, or the pending
+    /// order); the peeking tickets are buttons that bring themselves to the centre.
+    @ViewBuilder private func walletCarouselPage(
+        rows: [(offset: Int, element: TicketWalletTicket)],
+        offeredPresentation: TicketWalletReadPresentation?,
+        offeredPendingPresentation: UUID
+    ) -> some View {
+        let tickets = rows.map(\.element)
+        let centre = Binding<Int>(
+            get: { tickets.firstIndex(where: { $0.id == walletCentreID }) ?? 0 },
+            set: { index in walletCentreID = tickets.indices.contains(index) ? tickets[index].id : nil }
+        )
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                CYPeekCarousel(
+                    items: tickets,
+                    selection: centre,
+                    peekLabel: { ticket, side in
+                        let title = ticket.walletSpokenTitle(locale: locale)
+                        return side == .next ? Text("carousel.nextTicket \(title)") : Text("carousel.previousTicket \(title)")
+                    },
+                    identifier: { "ticketWallet.row.\($0.id)" },
+                    onOpen: { ticket in
+                        openCarouselTicket(ticket, rows: rows,
+                                           offeredPresentation: offeredPresentation,
+                                           offeredPendingPresentation: offeredPendingPresentation)
+                    }
+                ) { ticket, role in
+                    walletCarouselFace(ticket, role: role)
+                }
+                if !companions.isEmpty {
+                    // R8-MEM-21-1: companion seats stay under the wallet as 同伴席位 cards.
+                    VStack(spacing: CYDS.Space.x3) {
+                        ForEach(companions, id: \.invitationID) { seat in
+                            TicketWalletCompanionCard(seat: seat)
+                                .padding(CYDS.Space.x4)
+                                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                        }
+                    }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .accessibilityIdentifier("ticketWallet.companions")
+                }
+                if let partial = model.value(owner: key)?.partialFailure {
+                    Text(LocalizedStringKey(partial.lane == .route ? "ticketWallet.partial.route" : "ticketWallet.partial.activity"))
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .accessibilityIdentifier("ticketWallet.partialFailure")
+                }
+            }
+            .padding(.vertical, CYDS.Space.x3)
+        }
+        .background(CYDS.Tone.bg)
+        .refreshable { await refreshWallet() }
+        .accessibilityIdentifier("ticketWallet.list")
+    }
+
+    /// The card face: the wallet row itself (cover, perforation, facts), so every state the list showed still shows.
+    @ViewBuilder private func walletCarouselFace(_ ticket: TicketWalletTicket, role: CYPeekCardRole) -> some View {
+        let face = TicketWalletRow(ticket: ticket, showsPendingOrderAction: showsPendingOrderAction(ticket))
+            .padding(.horizontal, CYDS.Space.x3)
+            .padding(.vertical, CYDS.Space.x1)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+        if role == .live {
+            face.cyHeroSource(ticket.id, in: walletHero, cornerRadius: CYDS.Radius.card)
+        } else {
+            face
+        }
+    }
+
+    private func showsPendingOrderAction(_ ticket: TicketWalletTicket) -> Bool {
+        guard !(ticket.action == .detail && !ticket.isWalletLocked),
+              let provider = pendingOrderProvider, pendingOrderReadOwner == provider.owner else { return false }
+        return pendingOrderEntry.canOpen(ticket: ticket, reader: reader, provider: provider)
+    }
+
+    /// What tapping a list row did: the detail (and its pass) for a usable ticket, the pending order where one is
+    /// offered, nothing for a locked ticket.
+    private func openCarouselTicket(
+        _ ticket: TicketWalletTicket,
+        rows: [(offset: Int, element: TicketWalletTicket)],
+        offeredPresentation: TicketWalletReadPresentation?,
+        offeredPendingPresentation: UUID
+    ) {
+        if ticket.action == .detail && !ticket.isWalletLocked {
+            carouselTicketID = ticket.id
+            return
+        }
+        guard let provider = pendingOrderProvider, pendingOrderReadOwner == provider.owner,
+              pendingOrderEntry.canOpen(ticket: ticket, reader: reader, provider: provider),
+              let rowIndex = rows.first(where: { $0.element.id == ticket.id })?.offset,
+              let offeredPresentation, !model.isLoading,
+              model.accepts(offeredPresentation, currentOwner: key),
+              let current = model.value(owner: key) else { return }
+        pendingOrderEntry.activate(ticket: ticket, rowIndex: rowIndex, snapshot: current,
+            reader: reader, provider: provider, presentationID: offeredPendingPresentation)
+    }
+
     private func focusRegistration(_ proxy: ScrollViewProxy) {
         guard let focusRegistrationID, focusPhase == .idle, let tickets = model.value(owner: key)?.tickets else { return }
         guard let index = tickets.firstIndex(where: { $0.id == focusRegistrationID }) else { focusPhase = .resolving; return }
         focusPhase = .found
+        walletCentreID = tickets[index].id
         proxy.scrollTo(index, anchor: .center)
         if !tickets[index].isWalletLocked { carouselTicketID = focusRegistrationID }
     }
@@ -264,6 +388,7 @@ import SwiftUI
         guard !didFocusTopic, let focusTopicID, let tickets = model.value(owner: key)?.tickets,
               let index = TicketWalletTopicFocus.index(in: tickets, topicID: focusTopicID) else { return }
         didFocusTopic = true
+        walletCentreID = tickets[index].id
         proxy.scrollTo(index, anchor: .center)
     }
     private func replacePresentation() {
@@ -324,6 +449,14 @@ private struct TicketWalletStack<Content: View>: View {
 }
 
 enum TicketWalletFocusPhase: Equatable { case idle, resolving, found, missing }
+
+extension TicketWalletTicket {
+    /// The title VoiceOver reads for a peeking ticket: the source title, else the lane's untitled copy.
+    func walletSpokenTitle(locale: Locale) -> String {
+        if let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return title }
+        return appLocalized(String.LocalizationValue(untitledKey), locale: locale)
+    }
+}
 
 extension TicketWalletTicket {
     /// MP `wLocked`: an upcoming or refunding ticket stays in the wallet but does not open (no code, no start).
