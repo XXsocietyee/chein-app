@@ -31,6 +31,16 @@ extension AnyTransition {
         return .asymmetric(insertion: arrive, removal: leave)
     }
 
+    /// Sideways content cross-switch (a tab or step inside a pop-up): the content arrives from `x` points to the
+    /// side through the same short blur as `cyBlurSwap`. Reduce Motion: a fade.
+    static func cyBlurSlide(x: CGFloat, blur: CGFloat = CYMotion.Blur.soft, reduceMotion: Bool) -> AnyTransition {
+        if reduceMotion { return .opacity }
+        let hidden = CYBlurFade(radius: blur, opacity: 0)
+        let shown = CYBlurFade(radius: 0, opacity: 1)
+        let soft = AnyTransition.modifier(active: hidden, identity: shown)
+        return soft.combined(with: .offset(x: x))
+    }
+
     /// A card that grows out of the thing that opened it (a map pin, a chip). Reduce Motion: a fade.
     static func cyPopOut(from anchor: UnitPoint = .bottom, reduceMotion: Bool) -> AnyTransition {
         if reduceMotion { return .opacity }
@@ -43,6 +53,15 @@ extension AnyTransition {
         let grow = AnyTransition.scale(scale: 0.6, anchor: .top)
         let drop = AnyTransition.offset(y: -CYMotion.Distance.medium)
         return grow.combined(with: drop).combined(with: .opacity)
+    }
+}
+
+extension View {
+    /// The other half of `cyBlurSlide`, for content that stays in the tree while it leaves: `away` moves it `x`
+    /// points to the side through the blur and fades it out. Animate the change with a motion token.
+    func cyBlurSlideAway(_ away: Bool, x: CGFloat, blur: CGFloat = CYMotion.Blur.soft) -> some View {
+        modifier(CYBlurFade(radius: away ? blur : 0, opacity: away ? 0 : 1))
+            .offset(x: away ? x : 0)
     }
 }
 
