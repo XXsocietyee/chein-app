@@ -78,6 +78,37 @@ final class TemplateExternalGameImportTests: XCTestCase {
         XCTAssertNil(decoded.externalGame)
     }
 
+    // MARK: 成功反馈 / 失败反馈
+
+    func testFeedbackSwitchesAndText() {
+        var external = TemplateExternalGameDraft(game: game)
+        XCTAssertNil(external.feedback(for: .success), "both switches start off, as in the prototype")
+        XCTAssertNil(external.feedback(for: .failure))
+        external.setFeedbackText(.success, "ignored while off")
+        XCTAssertNil(external.successFeedback)
+        external.setFeedback(.success, on: true)
+        XCTAssertEqual(external.feedback(for: .success), "")
+        external.setFeedbackText(.success, "Well played")
+        external.setFeedback(.success, on: true)
+        XCTAssertEqual(external.successFeedback, "Well played", "switching on again keeps the text")
+        XCTAssertNil(external.failureFeedback, "the other outcome is untouched")
+        external.setFeedback(.success, on: false)
+        XCTAssertNil(external.successFeedback)
+    }
+
+    func testDraftsWithoutFeedbackFieldsStillDecode() throws {
+        let json = #"{"passScore":8,"allowsSave":true,"allowsHaptics":false,"ageRating":"9+"}"#
+        let decoded = try JSONDecoder().decode(TemplateExternalGameDraft.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.passScore, 8)
+        XCTAssertNil(decoded.successFeedback)
+        XCTAssertNil(decoded.failureFeedback)
+        var withFeedback = decoded
+        withFeedback.setFeedback(.failure, on: true)
+        withFeedback.setFeedbackText(.failure, "Try again")
+        let roundTrip = try JSONDecoder().decode(TemplateExternalGameDraft.self, from: JSONEncoder().encode(withFeedback))
+        XCTAssertEqual(roundTrip.failureFeedback, "Try again")
+    }
+
     // MARK: The card
 
     func testPickerGoesOnToImportOnlyForExternalWithoutAGame() {

@@ -31,9 +31,6 @@ S = {
     'problem.payment': ("The game contains payment code, so it can't be used", '游戏里有收款代码，不能用'),
     'import.note': ('Imported games go to review first; players see them once approved', '导入后先送审，通过后玩家才能玩到'),
     'meta %@ %@': ('Version %1$@ · %2$@', '版本 %1$@ · %2$@'),
-    'check.payment': ('No payment code', '没有收款代码'),
-    'check.size': ('10 MB or less', '不超过 10 MB'),
-    'check.review': ('Goes to review when you publish', '发布后送审'),
     'button.next': ('Next', '下一步'),
     'button.done': ('Done', '完成'),
     'button.read': ('Read', '读取'),
@@ -54,6 +51,12 @@ S = {
     'feedback.step1': ('The player opens the game and plays a round', '玩家打开游戏玩一局'),
     'feedback.step2': ('Reaching the pass score is a success; falling short is a failure', '得分够过关分数是成功，不够是失败'),
     'feedback.step3': ('The player sees the success or failure feedback, then carries on', '玩家看到成功或失败的反馈，然后继续'),
+    'feedback.success': ('Success feedback', '成功反馈'),
+    'feedback.failure': ('Failure feedback', '失败反馈'),
+    'feedback.success.prompt': ('Success feedback text', '成功反馈的文字'),
+    'feedback.failure.prompt': ('Failure feedback text', '失败反馈的文字'),
+    'feedback.success.image': ('Add a success feedback picture', '添加成功反馈配图'),
+    'feedback.failure.image': ('Add a failure feedback picture', '添加失败反馈配图'),
     'permissions': ('The game may use', '游戏能用的'),
     'permission.save': ('Save progress', '存档'),
     'permission.haptics': ('Haptics', '震动'),
@@ -77,7 +80,7 @@ def unit(value):
 
 
 # Keys an earlier run of this script wrote that the UI no longer uses.
-RETIRED = ['feedback.reward', 'feedback.step2 %lld']
+RETIRED = ['feedback.reward', 'feedback.step2 %lld', 'check.payment', 'check.size', 'check.review']
 
 
 def main():

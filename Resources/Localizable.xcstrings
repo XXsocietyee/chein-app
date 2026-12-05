@@ -396365,57 +396365,6 @@
         }
       }
     },
-    "templateExternalGame.check.payment": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No payment code"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没有收款代码"
-          }
-        }
-      }
-    },
-    "templateExternalGame.check.size": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "10 MB or less"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不超过 10 MB"
-          }
-        }
-      }
-    },
-    "templateExternalGame.check.review": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Goes to review when you publish"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "发布后送审"
-          }
-        }
-      }
-    },
     "templateExternalGame.button.next": {
       "extractionState": "manual",
       "localizations": {
@@ -397007,6 +396956,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "得分够过关分数是成功，不够是失败"
+          }
+        }
+      }
+    },
+    "templateExternalGame.feedback.success": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Success feedback"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "成功反馈"
+          }
+        }
+      }
+    },
+    "templateExternalGame.feedback.failure": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failure feedback"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "失败反馈"
+          }
+        }
+      }
+    },
+    "templateExternalGame.feedback.success.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Success feedback text"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "成功反馈的文字"
+          }
+        }
+      }
+    },
+    "templateExternalGame.feedback.failure.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failure feedback text"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "失败反馈的文字"
+          }
+        }
+      }
+    },
+    "templateExternalGame.feedback.success.image": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a success feedback picture"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加成功反馈配图"
+          }
+        }
+      }
+    },
+    "templateExternalGame.feedback.failure.image": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a failure feedback picture"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加失败反馈配图"
           }
         }
       }

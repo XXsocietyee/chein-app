@@ -25,11 +25,34 @@ public struct TemplateExternalGameDraft: Codable, Equatable, Sendable {
     public var allowsHaptics: Bool
     /// 适合年龄.
     public var ageRating: ExternalGameContentRating
+    /// 成功反馈 / 失败反馈: nil is the switch off, a string (possibly empty) is the switch on with its text.
+    /// Optional so drafts saved before these fields decode unchanged.
+    public var successFeedback: String?
+    public var failureFeedback: String?
 
     public init(game: Game? = nil, passScore: Int = TemplateExternalGamePassScore.defaultScore,
-                allowsSave: Bool = true, allowsHaptics: Bool = true, ageRating: ExternalGameContentRating = .fourPlus) {
+                allowsSave: Bool = true, allowsHaptics: Bool = true, ageRating: ExternalGameContentRating = .fourPlus,
+                successFeedback: String? = nil, failureFeedback: String? = nil) {
         self.game = game; self.passScore = passScore
         self.allowsSave = allowsSave; self.allowsHaptics = allowsHaptics; self.ageRating = ageRating
+        self.successFeedback = successFeedback; self.failureFeedback = failureFeedback
+    }
+
+    /// The feedback text for an outcome, nil when its switch is off.
+    public func feedback(for outcome: TemplateExternalGamePassScore.Outcome) -> String? {
+        outcome == .success ? successFeedback : failureFeedback
+    }
+
+    /// Turns an outcome's feedback on (keeping any earlier text) or off.
+    public mutating func setFeedback(_ outcome: TemplateExternalGamePassScore.Outcome, on: Bool) {
+        let value: String? = on ? (feedback(for: outcome) ?? "") : nil
+        if outcome == .success { successFeedback = value } else { failureFeedback = value }
+    }
+
+    /// Edits an outcome's feedback text; ignored while its switch is off.
+    public mutating func setFeedbackText(_ outcome: TemplateExternalGamePassScore.Outcome, _ text: String) {
+        guard feedback(for: outcome) != nil else { return }
+        if outcome == .success { successFeedback = text } else { failureFeedback = text }
     }
 
     /// Issue key the editor shows (and jumps to) while no game is imported.

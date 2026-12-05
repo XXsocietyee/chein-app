@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -125,18 +126,10 @@ import UniformTypeIdentifiers
                 .accessibilityAddTraits(.isHeader)
             HStack {
                 if machine.page == .importGame, machine.canMove(to: .picker) {
-                    Button {
+                    CYBareBackButton(label: "templateExternalGame.back") {
                         linkFocused = false
                         machine.back()
-                    } label: {
-                        Image(systemName: "chevron.left")
-                            .cyText(.bodyMedium, weight: .semibold)
-                            .foregroundStyle(CYDS.Tone.text)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("templateExternalGame.back"))
                     .accessibilityIdentifier("templateExternalGame.back")
                     .transition(.opacity)
                 }
@@ -287,34 +280,18 @@ import UniformTypeIdentifiers
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { coverFrame = $0 }
                     .rotation3DEffect(.degrees(machine.page == .result || reduceMotion ? 0 : -70), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
                     .scaleEffect(machine.page == .result || reduceMotion ? 1 : 0.7)
-                    .animation(reduceMotion ? nil : CYMotion.morph.delay(0.08), value: machine.page)
+                    .animation(reduceMotion ? nil : CYMotion.morph, value: machine.page)
                 Text(verbatim: game.name)
                     .cyText(.cardTitle)
                     .foregroundStyle(CYDS.Tone.text)
                 Text("templateExternalGame.meta \(game.version) \(TemplateExternalGameSizeText.megabytes(game.packageBytes))")
                     .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.text2)
-                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                    checkRow("templateExternalGame.check.payment")
-                    checkRow("templateExternalGame.check.size")
-                    checkRow("templateExternalGame.check.review")
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(CYDS.Space.x4)
-                .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
             }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, CYDS.Space.x1)
         .accessibilityIdentifier("templateExternalGame.result")
-    }
-
-    private func checkRow(_ key: LocalizedStringKey) -> some View {
-        Label {
-            Text(key).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text)
-        } icon: {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(CYDS.Tone.success)
-        }
     }
 
     // MARK: The one button
@@ -512,6 +489,9 @@ struct TemplateExternalGameCover: View {
     let setPassScore: (Int) -> Void
     let importGame: () -> Void
     let tryPlay: () -> Void
+    /// 成功反馈 / 失败反馈 switch and text.
+    let setFeedbackOn: (TemplateExternalGamePassScore.Outcome, Bool) -> Void
+    let setFeedbackText: (TemplateExternalGamePassScore.Outcome, String) -> Void
     let coverFrame: (CGRect) -> Void
 
     @QuestifyReduceMotion private var reduceMotion
@@ -532,7 +512,11 @@ struct TemplateExternalGameCover: View {
             .accessibilityIdentifier("templateExternalGame.tryPlay")
             divider
             feedbackSteps
+            feedbackForm(.success)
+            feedbackForm(.failure)
         }
+        .animation(reduceMotion ? nil : CYMotion.smooth, value: external.successFeedback != nil)
+        .animation(reduceMotion ? nil : CYMotion.smooth, value: external.failureFeedback != nil)
     }
 
     private var divider: some View {
@@ -621,6 +605,40 @@ struct TemplateExternalGameCover: View {
         }
     }
 
+    /// import.html v5 `.line` + `.fbbody`: a hairline, the label and its switch; switched on, the text box and an
+    /// image tile underneath.
+    private func feedbackForm(_ outcome: TemplateExternalGamePassScore.Outcome) -> some View {
+        let success = outcome == .success
+        let text = external.feedback(for: outcome)
+        return VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            divider
+            Toggle(isOn: Binding(get: { text != nil }, set: { setFeedbackOn(outcome, $0) })) {
+                Text(success ? LocalizedStringKey("templateExternalGame.feedback.success") : LocalizedStringKey("templateExternalGame.feedback.failure"))
+                    .cyText(.bodyCompact, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+            }
+            .frame(minHeight: 44)
+            .disabled(!editable)
+            .accessibilityIdentifier(success ? "templateExternalGame.feedback.success" : "templateExternalGame.feedback.failure")
+            if let text {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    TextField(success ? LocalizedStringKey("templateExternalGame.feedback.success.prompt") : LocalizedStringKey("templateExternalGame.feedback.failure.prompt"),
+                              text: Binding(get: { text }, set: { setFeedbackText(outcome, $0) }), axis: .vertical)
+                        .cyText(.bodyCompact)
+                        .lineLimit(2...6)
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 11)
+                        .frame(minHeight: 64, alignment: .topLeading)
+                        .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                        .disabled(!editable)
+                        .accessibilityIdentifier(success ? "templateExternalGame.feedback.success.text" : "templateExternalGame.feedback.failure.text")
+                    TemplateExternalGameFeedbackImages(outcome: outcome, editable: editable)
+                }
+                .transition(.cyBlurSwap(reduceMotion: reduceMotion))
+            }
+        }
+    }
+
     private func step(_ number: Int, _ key: LocalizedStringKey) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
             Text(verbatim: String(number))
@@ -632,6 +650,54 @@ struct TemplateExternalGameCover: View {
                 .cyText(.bodyCompact)
                 .foregroundStyle(CYDS.Tone.text)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// The feedback's image row (import.html v5 `.imgs` / `.imgadd`): a 64 pt add tile, then the chosen pictures.
+/// LOCAL ONLY: there is no upload route for external-game feedback yet, so pictures stay in this view and are not
+/// saved with the draft.
+@MainActor private struct TemplateExternalGameFeedbackImages: View {
+    let outcome: TemplateExternalGamePassScore.Outcome
+    let editable: Bool
+
+    @State private var items: [PhotosPickerItem] = []
+    @State private var images: [UIImage] = []
+
+    var body: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            ForEach(images.indices, id: \.self) { index in
+                Image(uiImage: images[index])
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 64, height: 64)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .accessibilityHidden(true)
+            }
+            if images.count < 3 {
+                PhotosPicker(selection: $items, maxSelectionCount: 3, matching: .images) {
+                    Image(systemName: "plus")
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .frame(width: 64, height: 64)
+                        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+                }
+                .buttonStyle(.plain)
+                .disabled(!editable)
+                .accessibilityLabel(Text(outcome == .success ? LocalizedStringKey("templateExternalGame.feedback.success.image") : LocalizedStringKey("templateExternalGame.feedback.failure.image")))
+                .accessibilityIdentifier(outcome == .success ? "templateExternalGame.feedback.success.image" : "templateExternalGame.feedback.failure.image")
+            }
+            Spacer(minLength: 0)
+        }
+        .onChange(of: items) { _, picked in
+            Task { @MainActor in
+                var loaded: [UIImage] = []
+                for item in picked {
+                    if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) { loaded.append(image) }
+                }
+                images = loaded
+            }
         }
     }
 }
@@ -686,6 +752,8 @@ struct TemplateExternalGameCover: View {
 @MainActor struct TemplateExternalGameStubPlay: View {
     let game: TemplateExternalGameDraft.Game
     let passScore: Int
+    /// The author's 成功反馈 / 失败反馈 text for an outcome, nil when switched off.
+    var feedback: (TemplateExternalGamePassScore.Outcome) -> String? = { _ in nil }
     let close: () -> Void
 
     @QuestifyReduceMotion private var reduceMotion
@@ -720,6 +788,14 @@ struct TemplateExternalGameCover: View {
                     .foregroundStyle(outcome == .success ? CYDS.Tone.success : CYDS.Tone.danger)
                     .transition(.cyBlurSwap(reduceMotion: reduceMotion))
                     .accessibilityIdentifier("templateExternalGame.stubPlay.outcome")
+                if let text = feedback(outcome), !text.isEmpty {
+                    Text(verbatim: text)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .multilineTextAlignment(.center)
+                        .transition(.cyBlurSwap(reduceMotion: reduceMotion))
+                        .accessibilityIdentifier("templateExternalGame.stubPlay.feedback")
+                }
                 Button {
                     withAnimation(reduceMotion ? nil : CYMotion.smooth) { score = 0; self.outcome = nil }
                 } label: { Text("templateExternalGame.stubPlay.again").frame(maxWidth: .infinity) }

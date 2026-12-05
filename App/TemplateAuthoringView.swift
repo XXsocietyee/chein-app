@@ -782,7 +782,7 @@ extension EnvironmentValues {
         }
         .cyFullScreen(isPresented: $externalTryPlay) {
             if let external = model.draft.externalGame, let game = external.game {
-                TemplateExternalGameStubPlay(game: game, passScore: external.passScore) { externalTryPlay = false }
+                TemplateExternalGameStubPlay(game: game, passScore: external.passScore, feedback: { external.feedback(for: $0) }) { externalTryPlay = false }
                     .cyCreatorAuthoringRoot()
             }
         }
@@ -1485,6 +1485,8 @@ extension EnvironmentValues {
                                 setPassScore: { score in model.updateExternalGame { $0.passScore = score } },
                                 importGame: { openGameplayCard(.importing()) },
                                 tryPlay: { externalTryPlay = true },
+                                setFeedbackOn: { outcome, on in model.updateExternalGame { $0.setFeedback(outcome, on: on) } },
+                                setFeedbackText: { outcome, text in model.updateExternalGame { $0.setFeedbackText(outcome, text) } },
                                 coverFrame: { gameRowCoverFrame = $0 }
                             )
                         }
