@@ -56,7 +56,8 @@ struct CYCapsuleTabRow<ID: Hashable>: View {
         } label: {
             CYCapsuleTabLabel(item: item, isOn: isOn, iconsOnly: iconsOnly)
         }
-        .buttonStyle(.plain)
+        // Publishes the pressed state to the label, where only the icon dips.
+        .buttonStyle(CYPressButtonStyle())
         .accessibilityIdentifier(item.identifier)
         .accessibilityLabel(Text(LocalizedStringKey(item.titleKey)))
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -66,16 +67,22 @@ struct CYCapsuleTabRow<ID: Hashable>: View {
     }
 }
 
-/// Icon over label; the selected entry sits on a soft capsule.
+/// Icon over label; the selected entry sits on a soft capsule. Touching an entry dips its icon to 0.86 and lets it
+/// spring back on the bouncy spring; the capsule grows in from 60 % width (motion-components prototype §3).
 private struct CYCapsuleTabLabel<ID: Hashable>: View {
     let item: CYCapsuleTabItem<ID>
     let isOn: Bool
     let iconsOnly: Bool
 
+    @Environment(\.cyIsPressed) private var pressed
+    @QuestifyReduceMotion private var reduceMotion
+
     var body: some View {
         VStack(spacing: 2) {
             icon
                 .frame(height: 22)
+                .scaleEffect(pressed && !reduceMotion ? 0.86 : 1)
+                .animation(pressed ? CYMotion.pressIn : CYMotion.Strength.bouncy.animation, value: pressed)
             if !iconsOnly {
                 Text(LocalizedStringKey(item.titleKey))
                     .cyText(.caption, weight: .medium)
@@ -88,8 +95,10 @@ private struct CYCapsuleTabLabel<ID: Hashable>: View {
         .background {
             if isOn {
                 Capsule().fill(CYDS.Tone.text.opacity(0.12))
+                    .transition(.cyTabPill(reduceMotion: reduceMotion))
             }
         }
+        .animation(CYMotion.Strength.standard.resolved(reduceMotion: reduceMotion), value: isOn)
         .contentShape(Rectangle())
     }
 
@@ -104,6 +113,25 @@ private struct CYCapsuleTabLabel<ID: Hashable>: View {
                 .cyText(.cardTitle)
                 .accessibilityHidden(true)
         }
+    }
+}
+
+/// The selected-tab capsule: grows from 60 % width on the standard spring; leaves as a plain fade. Fade only under
+/// Reduce Motion.
+private struct CYTabPillGrow: ViewModifier {
+    let width: CGFloat
+    let opacity: Double
+    func body(content: Content) -> some View {
+        content.scaleEffect(x: width, y: 1).opacity(opacity)
+    }
+}
+
+private extension AnyTransition {
+    static func cyTabPill(reduceMotion: Bool) -> AnyTransition {
+        let fadeOut = AnyTransition.opacity.animation(CYMotion.Token.exit.reduced)
+        if reduceMotion { return .asymmetric(insertion: AnyTransition.opacity.animation(CYMotion.Token.exit.reduced), removal: fadeOut) }
+        let grow = AnyTransition.modifier(active: CYTabPillGrow(width: 0.6, opacity: 0), identity: CYTabPillGrow(width: 1, opacity: 1))
+        return .asymmetric(insertion: grow.animation(CYMotion.Strength.standard.animation), removal: fadeOut)
     }
 }
 
@@ -162,8 +190,9 @@ struct CYPlayerTabBar<Avatar: View>: View {
         .padding(.horizontal, CYDS.Space.pageX)
         .padding(.bottom, CYDS.Space.x1)
         .animation(reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.82), value: expanded)
-        .sensoryFeedback(.selection, trigger: selection)
-        .sensoryFeedback(.impact(weight: .light), trigger: expanded)
+        // One light tap on a tab change, through the in-app haptics switch.
+        .cyHaptic(.impactLight, trigger: selection)
+        .cyHaptic(.impactLight, trigger: expanded)
     }
 
     private var rightCapsule: some View {
@@ -188,7 +217,7 @@ struct CYPlayerTabBar<Avatar: View>: View {
         return Button(action: action) {
             CYCapsuleTabLabel(item: item, isOn: isOn, iconsOnly: false)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CYPressButtonStyle())
         .accessibilityIdentifier(identifier)
         .accessibilityLabel(Text(LocalizedStringKey(titleKey)))
         .accessibilityAddTraits(isOn ? .isSelected : [])

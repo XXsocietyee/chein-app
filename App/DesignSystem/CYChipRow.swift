@@ -11,6 +11,9 @@ public struct CYFilterChip: View {
     private let count: Int?
     private let isSelected: Bool
     private let action: () -> Void
+    /// Inside a `CYChipRow`: the row draws one fill that travels between chips, so this chip reports where its fill
+    /// would be (under this index) instead of drawing it.
+    var travellingIndex: Int? = nil
 
     @Environment(\.cyThemeLook) private var look
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -81,7 +84,12 @@ public struct CYFilterChip: View {
             .padding(.horizontal, isSelected ? CYDS.Space.x4 : CYDS.Space.x2)
             .frame(minHeight: 34)
             .background {
-                if isSelected {
+                if let travellingIndex {
+                    GeometryReader { proxy in
+                        Color.clear.preference(key: CYSpanFramesKey.self,
+                                               value: [travellingIndex: proxy.frame(in: .named(CYChipRowSpace.name))])
+                    }
+                } else if isSelected {
                     shape.fill(surface.accent)
                 }
             }
@@ -116,6 +124,20 @@ enum CYChipIcons {
 /// G11 name of the chip.
 public typealias CYChip = CYFilterChip
 
+/// The coordinate space a `CYChipRow` measures its chips in.
+enum CYChipRowSpace {
+    static let name = "cy.chipRow"
+}
+
+extension CYFilterChip {
+    /// This chip inside a row whose selection fill travels (see `travellingIndex`).
+    func travelling(index: Int) -> CYFilterChip {
+        var chip = self
+        chip.travellingIndex = index
+        return chip
+    }
+}
+
 /// Horizontal scrollable category/filter chip rail of `CYChip`s.
 public struct CYChipRow<Item: Identifiable>: View where Item.ID == Int {
     private let allTitle: LocalizedStringKey
@@ -124,6 +146,8 @@ public struct CYChipRow<Item: Identifiable>: View where Item.ID == Int {
     private let allSystemImage: String
     private let icon: (Item) -> String
     @Binding private var selection: Int?
+    @State private var chipFrames: [Int: CGRect] = [:]
+    @Environment(\.cyThemeLook) private var look
 
     /// `icon` returns the SF Symbol of an item's chip; every chip carries one.
     public init(
@@ -143,17 +167,36 @@ public struct CYChipRow<Item: Identifiable>: View where Item.ID == Int {
     }
 
     public var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        // One selection fill travels between the chips on the two-spring indicator (leading edge standard, trailing
+        // edge soft); index 0 is the all chip, item `i` is index `i + 1`.
+        let surface = CYDSSurface(look: look)
+        let selectedIndex = selection.flatMap { id in items.firstIndex(where: { $0.id == id }).map { $0 + 1 } } ?? 0
+        return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: CYSpacing.sm) {
                 CYFilterChip(allTitle, systemImage: allSystemImage, isSelected: selection == nil) {
                     selection = nil
                 }
-                ForEach(items) { item in
+                .travelling(index: 0)
+                ForEach(Array(items.enumerated()), id: \.element.id) { offset, item in
                     CYFilterChip(verbatim: name(item), systemImage: icon(item), isSelected: selection == item.id) {
                         selection = item.id
                     }
+                    .travelling(index: offset + 1)
                 }
             }
+            .background(alignment: .topLeading) {
+                if let frame = chipFrames[selectedIndex] {
+                    CYTravellingSpan(edges: CYSpanEdges(lower: frame.minX, upper: frame.maxX)) { lower, upper in
+                        surface.controlShape.fill(surface.accent)
+                            .frame(width: upper - lower, height: frame.height)
+                            .offset(x: lower, y: frame.minY)
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
+            }
+            .coordinateSpace(name: CYChipRowSpace.name)
+            .onPreferenceChange(CYSpanFramesKey.self) { chipFrames = $0 }
             .padding(.horizontal, CYSpacing.pageHorizontal)
             .padding(.vertical, CYSpacing.xs)
         }

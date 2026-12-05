@@ -396007,6 +396007,40 @@
           }
         }
       }
+    },
+    "carousel.nextTicket %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next ticket, %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一张票，%@"
+          }
+        }
+      }
+    },
+    "carousel.previousTicket %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous ticket, %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一张票，%@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
