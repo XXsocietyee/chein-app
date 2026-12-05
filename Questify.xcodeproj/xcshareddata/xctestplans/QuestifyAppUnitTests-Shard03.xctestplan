@@ -67,6 +67,7 @@
         "BackgroundTaskAndScenePhaseLifecycleSectionViewTests",
         "Batches24To27ThreeDocsFullClosureAppUnitTests",
         "BeGapMerchantSwitchTests",
+        "CYCelebrationQueueTests",
         "CYDecodedImageCacheTests",
         "CYThemeLookChapterPaletteTests",
         "ChanceKitPaletteTests",

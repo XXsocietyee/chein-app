@@ -129,6 +129,8 @@ struct CYCelebrationShareSheet: View {
         guard !Task.isCancelled else { return }
         image = rendered
         failed = rendered == nil
+        // No rebound on an error state: the copy changes in place, with the named error haptic once.
+        if rendered == nil { CYHaptic.error() }
     }
 }
 

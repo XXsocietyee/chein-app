@@ -8,13 +8,16 @@ import SwiftUI
     @State private var continued = false
     /// P39: one success haptic when the unlock appears. Confetti stays inside `CYConfettiBurst` (none under Reduce Motion).
     @State private var celebrated = false
+    /// cloud-1205: with the app celebration queue mounted, the unlock moment is the badge cover (one hero moment, one
+    /// haptic); this card stays as the quiet receipt. Without a queue (fixtures) it keeps its own medal and haptic.
+    @Environment(\.cyCelebrationCenter) private var celebrations
     /// MP `newBadges.map((b) => b.name).join('、')`; a nameless badge reads as its code.
     private var badgeNames: String { targets.map { $0.name ?? $0.code }.joined(separator: "、") }
     var body: some View {
         if !targets.isEmpty && !continued {
             VStack(alignment: .leading, spacing: 12) {
                 // Unlock moment: medal lands with a spring, light confetti, success haptic (Reduce Motion: still).
-                if let first = targets.first {
+                if let first = targets.first, celebrations == nil {
                     CYBadgeMedal(seed: first.name ?? first.code, size: 96)
                         .frame(maxWidth: .infinity)
                         .overlay { CYConfettiBurst(fireOnAppear: true).frame(height: 160) }
@@ -35,7 +38,7 @@ import SwiftUI
                     .accessibilityIdentifier("playBadge.continue")
             }.accessibilityIdentifier("playBadge.receipt")
             .cyHaptic(.success, trigger: celebrated, where: CYHapticTransition.turnedOn)
-            .onAppear { celebrated = true }
+            .onAppear { celebrated = celebrations == nil }
         }
     }
 }

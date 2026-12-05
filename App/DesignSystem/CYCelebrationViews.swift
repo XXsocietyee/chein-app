@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // Celebration runtime + views (e4). Engine: CYCelebrationEngine.swift. Spec: docs/release/motion-spec-celebration.md.
 // Three callers today: stamp slam (overlay), badge unlock (full-screen cover), roam summary (large sheet).
@@ -15,6 +16,8 @@ struct CYCelebrationCopy {
     var stampLine: String { copy("Stamped. You were here.", "盖章成功，算你来过") }
     var stampEyebrow: String { copy("City stamp", "城市印章") }
     var shareStamp: String { copy("Share stamp", "分享这枚章") }
+    var seeStamps: String { copy("See my stamps", "看我的印章") }
+    var viewBadge: String { copy("View badge", "查看徽章") }
     var badgeEyebrow: String { copy("New badge", "新徽章") }
     var shareBadge: String { copy("Share badge", "分享徽章") }
     var keepBadge: String { copy("Keep in passport", "收进护照") }
@@ -68,6 +71,11 @@ final class CYCelebrationCenter {
     @ObservationIgnored var announcer: @MainActor (String) -> Void = { text in AccessibilityNotification.Announcement(text).post() }
     /// Replaceable for fixtures; the default plays the real haptic.
     @ObservationIgnored var haptics: @MainActor (CYHaptics) -> Void = { $0.play() }
+    /// True for the app-level center (`cyCelebrationRoot`): its moments are drawn in `CYCelebrationWindow`, above every
+    /// sheet and cover, so an in-tree `cyStampOverlay` re-host must not draw the same stamp a second time.
+    @ObservationIgnored var presentsInWindow = false
+    /// The way into the collection from a moment ("See my stamps", "View badge"). Set by the app root; nil hides the exit.
+    @ObservationIgnored var openCollection: (@MainActor (CYCelebrationPayload) -> Void)?
 
     @ObservationIgnored private var tickTask: Task<Void, Never>?
     @ObservationIgnored private var hapticTask: Task<Void, Never>?
@@ -165,7 +173,8 @@ struct CYStampOverlayHost: ViewModifier {
     let shareEnabled: Bool
 
     private var stamp: (CYCelebrationEvent, CYStampPayload)? {
-        if let event = center?.current, case .stamp(let p) = event.payload { return (event, p) }
+        // The app-level center draws in its own window (above this view); only a local center is hosted here.
+        if let center, !center.presentsInWindow, let event = center.current, case .stamp(let p) = event.payload { return (event, p) }
         return nil
     }
 
@@ -173,7 +182,8 @@ struct CYStampOverlayHost: ViewModifier {
         content
             .overlay {
                 if let center, let (event, payload) = stamp {
-                    CYStampSlamView(payload: payload, shareEnabled: shareEnabled, onHold: { center.hold(ifCurrent: event.id) }) { center.dismiss(ifCurrent: event.id) }
+                    CYStampSlamView(payload: payload, shareEnabled: shareEnabled, onHold: { center.hold(ifCurrent: event.id) },
+                                    onDismiss: { center.dismiss(ifCurrent: event.id) })
                         .id(event.id)
                         .transition(.opacity)
                 }
@@ -243,6 +253,150 @@ private struct CYCelebrationHost: ViewModifier {
     }
 }
 
+// MARK: - App-level host
+
+extension View {
+    /// The one celebration queue of the app. Mount once at the app root (cloud-1205 reward-moments): every screen
+    /// below, and every sheet or cover it presents, reads the same `cyCelebrationCenter` and enqueues into it.
+    /// The moments are drawn in `CYCelebrationWindow`, above whatever the main window is presenting, so a badge
+    /// earned inside a sheet still shows and the queue can never wait on a presentation that cannot happen.
+    func cyCelebrationRoot(_ center: CYCelebrationCenter, shareEnabled: Bool = true) -> some View {
+        modifier(CYCelebrationRootHost(center: center, shareEnabled: shareEnabled))
+            .environment(\.cyCelebrationCenter, center)
+    }
+
+    /// For a screen that used to own a queue (`GrowthCenterView`, `RoamBrowserView`): it enqueues into the app-level
+    /// center when one is above it and mounts `local` only when none is (fixtures, previews, the merchant shell).
+    func cyCelebrations(local: CYCelebrationCenter, shared: CYCelebrationCenter?) -> some View {
+        modifier(CYCelebrationFallbackHost(local: local, shared: shared))
+    }
+}
+
+private struct CYCelebrationFallbackHost: ViewModifier {
+    let local: CYCelebrationCenter
+    let shared: CYCelebrationCenter?
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if shared != nil { content } else { content.cyCelebrations(local) }
+    }
+}
+
+private struct CYCelebrationRootHost: ViewModifier {
+    let center: CYCelebrationCenter
+    let shareEnabled: Bool
+    @QuestifyReduceMotion private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.locale) private var locale
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                center.presentsInWindow = true
+                center.locale = locale
+                center.setReduceMotion(reduceMotion)
+                center.setAssistive(voiceOver)
+                CYCelebrationWindow.shared.sync(center, shareEnabled: shareEnabled)
+            }
+            .onChange(of: center.current?.id) { _, _ in CYCelebrationWindow.shared.sync(center, shareEnabled: shareEnabled) }
+            .onChange(of: locale) { _, new in center.locale = new }
+            .onChange(of: reduceMotion) { _, new in center.setReduceMotion(new) }
+            .onChange(of: voiceOver) { _, new in center.setAssistive(new) }
+    }
+}
+
+/// The overlay window of the app-level queue. It exists only while a celebration is on screen (so it never takes a
+/// touch otherwise) and sits above the main window's sheets and covers, below system alerts and the permission primer.
+@MainActor
+final class CYCelebrationWindow {
+    static let shared = CYCelebrationWindow()
+    private var window: UIWindow?
+    private var removal: Task<Void, Never>?
+    /// The exit cross-fade (`CYMotion.fade`, 0.20 s) finishes before the window goes.
+    private static let exitHold: TimeInterval = 0.25
+
+    func sync(_ center: CYCelebrationCenter, shareEnabled: Bool) {
+        if center.current != nil {
+            removal?.cancel()
+            removal = nil
+            guard window == nil else { return }
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else {
+                // Nowhere to draw: let the queue move on instead of holding a moment nobody can see or close.
+                center.dismiss()
+                return
+            }
+            let controller = UIHostingController(rootView: CYCelebrationWindowRoot(center: center, shareEnabled: shareEnabled))
+            controller.view.backgroundColor = .clear
+            controller.overrideUserInterfaceStyle = .dark
+            controller.view.accessibilityViewIsModal = true
+            let window = UIWindow(windowScene: scene)
+            window.rootViewController = controller
+            window.windowLevel = UIWindow.Level(rawValue: UIWindow.Level.alert.rawValue - 1)
+            window.backgroundColor = .clear
+            window.isHidden = false
+            self.window = window
+        } else if window != nil, removal == nil {
+            removal = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(CYCelebrationWindow.exitHold))
+                guard !Task.isCancelled, let self else { return }
+                self.removal = nil
+                if center.current == nil { self.teardown() }
+            }
+        }
+    }
+
+    private func teardown() {
+        window?.isHidden = true
+        window?.rootViewController = nil
+        window = nil
+    }
+}
+
+/// What the overlay window draws: the active celebration, cross-faded in and out. Entrances beyond the fade belong
+/// to each moment's own choreography; the exit never overshoots.
+private struct CYCelebrationWindowRoot: View {
+    let center: CYCelebrationCenter
+    let shareEnabled: Bool
+
+    var body: some View {
+        ZStack {
+            if let event = center.current {
+                surface(event)
+                    .id(event.id)
+                    .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(CYMotion.fade, value: center.current?.id)
+        .environment(\.locale, center.locale)
+        .environment(\.cyCelebrationCenter, center)
+        // Player tokens without a shell-scheme request: this window is not inside a role root.
+        .themeDomainRoot(.player)
+    }
+
+    /// Leaves the moment, then opens the collection in the main window (the app root owns that navigation).
+    private func open(_ event: CYCelebrationEvent) -> (() -> Void)? {
+        guard let handler = center.openCollection else { return nil }
+        return {
+            center.dismiss(ifCurrent: event.id)
+            handler(event.payload)
+        }
+    }
+
+    @ViewBuilder private func surface(_ event: CYCelebrationEvent) -> some View {
+        switch event.payload {
+        case .stamp(let payload):
+            CYStampSlamView(payload: payload, shareEnabled: shareEnabled, onHold: { center.hold(ifCurrent: event.id) },
+                            onOpenAlbum: open(event), onDismiss: { center.dismiss(ifCurrent: event.id) })
+        case .badge(let payload):
+            CYBadgeUnlockCover(payload: payload, shareEnabled: shareEnabled, onView: open(event),
+                               onKeep: { center.dismiss(ifCurrent: event.id) })
+        case .roamSummary(let payload):
+            CYRoamSummaryView(payload: payload, shareEnabled: shareEnabled, onDone: { center.dismiss(ifCurrent: event.id) })
+        }
+    }
+}
+
 // MARK: - Stamp slam
 
 /// Choreography 5A (specs/design-wave3.md), every beat derived from one clock so it can be checked against the table:
@@ -252,17 +406,29 @@ private struct CYCelebrationHost: ViewModifier {
 ///   250 ms   success haptic (the engine keeps cues 150 ms apart, so it logs at about 270 ms)
 ///   300-1100 `CYBurst`, 36 lantern particles from the seal
 ///   450 ms   title and place rise 18 pt from below (after the squash has settled)
-///   600 ms   passport mini-page (top right) flips once, the count rolls on `.numericText` (a dash when unknown)
-///   900 ms   Share pill enters (hidden when sharing is off); auto-dismiss at 2.4 s, tap anywhere to dismiss early
-/// Reduce Motion: the finished state cross-fades in, no particles, no flip.
+///   600 ms   passport mini-page (top right) flips once
+///   900 ms   the exits enter: "See my stamps" (primary) and Share (secondary)
+///   1200 ms  bank: the seal springs from the page to the passport tile (`CYMotion.morph`), the count rolls as it
+///            lands (a dash when unknown); auto-dismiss at 4 s, tap anywhere to dismiss early
+/// Reduce Motion: the finished state cross-fades in, no particles, no flip, no flight.
 struct CYStampSlamView: View {
     let payload: CYStampPayload
     var shareEnabled = true
     /// Called when Share is tapped so the host can stop the auto-dismiss clock while the sheet is open.
     var onHold: (() -> Void)?
+    /// "See my stamps": the way into the album. nil hides it (Share is then the one exit button).
+    var onOpenAlbum: (() -> Void)?
     let onDismiss: () -> Void
     @QuestifyReduceMotion private var reduceMotion
     @Environment(\.locale) private var locale
+    /// Bank beat: the seal leaves the page and lands on the passport tile (its album entry point).
+    @Namespace private var bank
+    @State private var banked = false
+    /// `payload.artData` decoded once (never inside the per-frame timeline).
+    @State private var artImage: UIImage?
+    private static let bankHome = "home"
+    private static let bankSlot = "slot"
+    private static let bankedScale: CGFloat = 0.2
     /// Passport book tile: the `.title2` glyph outgrew a fixed 48 pt tile at AX sizes (a11y-dt r3); scales, capped at 88.
     @ScaledMetric(relativeTo: .title2) private var bookTile: CGFloat = 48
     @State private var start = Date()
@@ -270,7 +436,7 @@ struct CYStampSlamView: View {
     @State private var countShown = false
     @State private var sharing = false
 
-    private static let hold = 1.4
+    private static let hold = 2.0
     private static let sealBox: CGFloat = 236
     private static let sealSide: CGFloat = 170
 
@@ -281,7 +447,10 @@ struct CYStampSlamView: View {
             ZStack {
                 CYNight.ink0.opacity(0.72 * min(1, e / 0.15)).ignoresSafeArea()
                 VStack(spacing: CYSpacing.xl) {
-                    seal(at: e)
+                    // The seal's place on the page. The seal itself is drawn above (it follows this, then the passport tile).
+                    Color.clear
+                        .frame(width: Self.sealBox, height: Self.sealBox)
+                        .matchedGeometryEffect(id: Self.bankHome, in: bank)
                     titleBlock(copy, at: e)
                 }
                 .padding(CYSpacing.xxl)
@@ -292,8 +461,12 @@ struct CYStampSlamView: View {
                 .accessibilityAddTraits([.isModal, .isButton])
                 .accessibilityAction(.escape, onDismiss)
                 .accessibilityIdentifier("cy.celebration.stamp")
-                passport(copy, at: e)
-                if shareEnabled { sharePill(copy, at: e) }
+                if payload.inAlbum { passport(copy, at: e) }
+                seal(at: e)
+                    .scaleEffect(banked ? Self.bankedScale : 1)
+                    .matchedGeometryEffect(id: banked ? Self.bankSlot : Self.bankHome, in: bank, properties: .position, isSource: false)
+                    .allowsHitTesting(false)
+                exits(copy, at: e)
                 if e >= 0.3 {
                     CYBurst(origin: UnitPoint(x: 0.5, y: 0.42), count: 48, duration: 1.4, reach: 210).ignoresSafeArea()
                 }
@@ -363,6 +536,49 @@ struct CYStampSlamView: View {
             Circle().strokeBorder(CYNight.ink0.opacity(0.55), lineWidth: 3).padding(s * 0.11)
             Circle().strokeBorder(CYNight.ink0.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [1.5, 5])).padding(s * 0.17)
             Circle().strokeBorder(Color.white.opacity(0.30), lineWidth: 1).padding(s * 0.11 + 3)
+            sealMark
+        }
+        .frame(width: s, height: s)
+        .shadow(color: CYNight.lantern.opacity(0.35), radius: 16)
+    }
+
+    /// What the seal carries: the stamp's own art when the app has it; otherwise the place's initial, engraved.
+    /// The generic glyph is only the last resort for a stamp with neither art nor a place name.
+    @ViewBuilder private var sealMark: some View {
+        let s = Self.sealSide
+        if let artImage {
+            Image(uiImage: artImage).resizable().scaledToFill()
+                .frame(width: s * 0.64, height: s * 0.64)
+                .clipShape(Circle())
+                .accessibilityHidden(true)
+        } else if let url = CYCelebrationArt.url(payload.artURL) {
+            CYAsyncImage(url: url) { image in
+                image.resizable().scaledToFill()
+            } placeholder: {
+                sealEngraving
+            }
+            .frame(width: s * 0.64, height: s * 0.64)
+            .clipShape(Circle())
+            .accessibilityHidden(true)
+        } else {
+            sealEngraving
+        }
+    }
+
+    @ViewBuilder private var sealEngraving: some View {
+        let s = Self.sealSide
+        if let initial = CYCelebrationArt.initial(payload.place) {
+            // A text style (no raw point size), pinned to the default size and scaled to the seal like the glyph it replaces.
+            ZStack {
+                Text(verbatim: initial).font(.system(.largeTitle, design: .serif, weight: .bold))
+                    .foregroundStyle(Color.white.opacity(0.45)).offset(x: 0.5, y: 0.75)
+                Text(verbatim: initial).font(.system(.largeTitle, design: .serif, weight: .bold))
+                    .foregroundStyle(CYNight.ink0.opacity(0.82))
+            }
+            .dynamicTypeSize(.large)
+            .scaleEffect(s * 0.40 / 34)
+            .accessibilityHidden(true)
+        } else {
             ZStack {
                 Image(systemName: payload.symbol).accessibilityHidden(true).font(.system(size: s * 0.38, weight: .bold))
                     .foregroundStyle(Color.white.opacity(0.45)).offset(x: 1, y: 1.5)
@@ -370,8 +586,6 @@ struct CYStampSlamView: View {
                     .foregroundStyle(CYNight.ink0.opacity(0.82))
             }
         }
-        .frame(width: s, height: s)
-        .shadow(color: CYNight.lantern.opacity(0.35), radius: 16)
     }
 
     private func titleBlock(_ copy: CYCelebrationCopy, at e: Double) -> some View {
@@ -406,6 +620,7 @@ struct CYStampSlamView: View {
                         .foregroundStyle(CYNight.lanternHot)
                         .frame(width: min(bookTile, 88), height: min(bookTile, 88))
                         .background(CYNight.ink2, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
+                        .matchedGeometryEffect(id: Self.bankSlot, in: bank)
                         .rotation3DEffect(.degrees(360 * flip), axis: (x: 0, y: 1, z: 0))
                 }
                 .opacity(appear)
@@ -423,13 +638,28 @@ struct CYStampSlamView: View {
         return CYUnknown.count(countShown || reduceMotion ? total : max(0, total - 1))
     }
 
-    private func sharePill(_ copy: CYCelebrationCopy, at e: Double) -> some View {
+    /// Two exits at most: "See my stamps" (primary, into the album) and Share (secondary). Without an album
+    /// opener (fixtures, a local host) Share is the one primary; with sharing off and no opener there is no button.
+    private func exits(_ copy: CYCelebrationCopy, at e: Double) -> some View {
         let u = reduceMotion ? 1 : ease(span(e, 0.90, 1.10))
         return VStack {
             Spacer()
-            CYPillButton(verbatim: copy.shareStamp, style: .primary) {
-                onHold?()
-                sharing = true
+            VStack(spacing: CYSpacing.sm) {
+                if payload.inAlbum, let onOpenAlbum {
+                    CYPillButton(verbatim: copy.seeStamps, style: .primary, action: onOpenAlbum)
+                        .accessibilityIdentifier("cy.celebration.stamp.album")
+                    if shareEnabled {
+                        CYPillButton(verbatim: copy.shareStamp, style: .tertiary) {
+                            onHold?()
+                            sharing = true
+                        }
+                    }
+                } else if shareEnabled {
+                    CYPillButton(verbatim: copy.shareStamp, style: .primary) {
+                        onHold?()
+                        sharing = true
+                    }
+                }
             }
             .padding(.horizontal, CYSpacing.pageHorizontal)
             .padding(.bottom, CYSpacing.lg)
@@ -440,11 +670,24 @@ struct CYStampSlamView: View {
     }
 
     private func play() async {
+        if let data = payload.artData, artImage == nil { artImage = UIImage(data: data) }
         if reduceMotion { return }
         let clock = ContinuousClock()
         let t0 = clock.now
         start = .now
-        try? await clock.sleep(until: t0 + .milliseconds(600))
+        // Without an album entry there is nothing to bank into: the seal stays on the page.
+        guard payload.inAlbum else {
+            try? await clock.sleep(until: t0 + .seconds(Self.hold))
+            guard !Task.isCancelled else { return }
+            finished = true
+            return
+        }
+        // Bank: once the page has been read, the seal springs to the passport tile (one small overshoot), and the
+        // count rolls as it lands. A tap dismisses at any point; nothing here waits on the person.
+        try? await clock.sleep(until: t0 + .milliseconds(1200))
+        guard !Task.isCancelled else { return }
+        withAnimation(CYMotion.morph) { banked = true }
+        try? await clock.sleep(until: t0 + .milliseconds(1550))
         guard !Task.isCancelled else { return }
         withAnimation(CYMotion.smooth) { countShown = true }
         try? await clock.sleep(until: t0 + .seconds(Self.hold))
@@ -468,6 +711,8 @@ struct CYBadgeUnlockCover: View {
     let payload: CYBadgePayload
     var shareEnabled = true
     var onShare: (() -> Void)?
+    /// "View badge": goes to this badge in the collection. nil keeps the older Share / Keep pair.
+    var onView: (() -> Void)?
     let onKeep: () -> Void
     @QuestifyReduceMotion private var reduceMotion
     @Environment(\.locale) private var locale
@@ -520,6 +765,15 @@ struct CYBadgeUnlockCover: View {
                 if value.translation.height > 80 { onKeep() }
             }
         )
+        // With "View badge" + Share as the two buttons, leaving is a tappable ✕ (never only a swipe).
+        .overlay(alignment: .topLeading) {
+            if onView != nil {
+                CYGlassIconButton.close(action: onKeep)
+                    .padding(.leading, CYSpacing.pageHorizontal)
+                    .padding(.top, CYSpacing.sm)
+                    .accessibilityIdentifier("cy.celebration.badge.close")
+            }
+        }
         .accessibilityAction(.escape, onKeep)
         .cySheet(isPresented: $sharing) {
             CYCelebrationShareSheet(content: CYCelebrationShare.badge(payload, locale: locale))
@@ -544,12 +798,26 @@ struct CYBadgeUnlockCover: View {
         let foil: Double? = (!reduceMotion && CYLightBudget.shadersAllowed && e >= 1.4) ? e : nil
         return ZStack {
             CYStarBloom(shape: CYBadgeShape(kind: kind), phase: reduceMotion ? 1 : phase, spin: drift, size: Self.medalSide, cheap: cheap)
-            CYCraftedMedal(kind: kind, seed: payload.id, symbol: payload.symbol, size: Self.medalSide, foilTime: foil)
+            medal(kind: kind, foil: foil)
                 .scaleEffect(reduceMotion ? 1 : land)
                 .opacity(reduceMotion ? 1 : CYStarBloom<CYBadgeShape>.objectOpacity(phase))
         }
         .frame(height: 230)
         .accessibilityHidden(true)
+    }
+
+    /// The badge's own art when the app has it (server `iconUrl`); the crafted medal while it loads or when there is none.
+    @ViewBuilder private func medal(kind: CYBadgeKind, foil: Double?) -> some View {
+        if let url = CYCelebrationArt.url(payload.artURL) {
+            CYAsyncImage(url: url) { image in
+                image.resizable().scaledToFit()
+            } placeholder: {
+                CYCraftedMedal(kind: kind, seed: payload.id, symbol: payload.symbol, size: Self.medalSide, foilTime: foil)
+            }
+            .frame(width: Self.medalSide, height: Self.medalSide)
+        } else {
+            CYCraftedMedal(kind: kind, seed: payload.id, symbol: payload.symbol, size: Self.medalSide, foilTime: foil)
+        }
     }
 
     private func titleBlock(_ copy: CYCelebrationCopy, at e: Double) -> some View {
@@ -575,7 +843,13 @@ struct CYBadgeUnlockCover: View {
     @ViewBuilder private func buttons(_ copy: CYCelebrationCopy, at e: Double) -> some View {
         let u = reduceMotion ? 1 : Self.span(e, 1.3, Self.settled)
         VStack(spacing: CYSpacing.sm) {
-            if shareEnabled {
+            if let onView {
+                CYPillButton(verbatim: copy.viewBadge, action: onView)
+                    .accessibilityIdentifier("cy.celebration.badge.view")
+                if shareEnabled {
+                    CYPillButton(verbatim: copy.shareBadge, style: .tertiary) { onShare?(); sharing = true }
+                }
+            } else if shareEnabled {
                 CYPillButton(verbatim: copy.shareBadge) { onShare?(); sharing = true }
                 CYPillButton(verbatim: copy.keepBadge, style: .tertiary, action: onKeep)
             } else {
