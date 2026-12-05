@@ -2,7 +2,7 @@
 import SwiftUI
 
 @MainActor final class TicketWalletFixtureReader: TicketWalletReading {
-    enum Scenario: String { case content, empty, partial, partialEmpty, failure, unauthorized, unconfigured, unavailable, guest, refreshed, sessionChange }
+    enum Scenario: String { case content, empty, partial, partialEmpty, failure, unauthorized, unconfigured, unavailable, guest, refreshed, sessionChange, carousel, pair }
     let scenario: Scenario
     private(set) var scope = UUID()
     private(set) var isAuthenticated: Bool
@@ -40,6 +40,23 @@ import SwiftUI
         let place = zh ? "西湖文化广场" : "West Lake Culture Square"
         return json.replacingOccurrences(of: "\"productType\":1}", with: "\"productType\":1,\"startDate\":\"\(fixtureSessionStart)\",\"addressName\":\"\(place)\"}")
     }
+    /// cloud-1205 wallet-springs: extra usable 城市定向 tickets so the peek carousel shows neighbours, edge strips and
+    /// the counter (`e4-tickets-carousel`: five tickets, wraps; `e4-tickets-pair`: two, one-sided peek). Clones of 901.
+    private static let carouselNames: [(String, String)] = [
+        ("Grand Canal Lantern Route", "大运河灯影线"),
+        ("Hefang Street Night Market", "河坊街夜市线"),
+        ("Xixi Wetland Dawn Trail", "西溪湿地晨径"),
+        ("Baidi Causeway Story Walk", "白堤故事漫步")
+    ]
+    private static func carouselRouteJSON(extra: Int) -> String {
+        let zh = Locale.preferredLanguages.first?.hasPrefix("zh") == true
+        let rows = carouselNames.prefix(extra).enumerated().map { offset, names in
+            let id = 911 + offset
+            let name = zh ? names.1 : names.0
+            return "{\"id\":\(id),\"ownerType\":1,\"ownerId\":\(111 + offset),\"registrationStatus\":2,\"verificationStatus\":1,\"registrationNo\":\"EXAMPLE-ROUTE-\(id)\",\"participateDate\":\"\(fixtureDay)\",\"cmsTopic\":{\"name\":\"\(name)\",\"productType\":2}}"
+        }
+        return "{\"code\":200,\"data\":[" + rows.joined(separator: ",") + "]}"
+    }
     private func check() throws {
         guard isAuthenticated else { throw APIError.unauthorized }
         switch scenario {
@@ -56,6 +73,11 @@ import SwiftUI
         struct Envelope: Decodable { let data: [TicketWalletTicket] }
         let routes = try JSONDecoder().decode(Envelope.self, from: Data(Self.localized(TicketWalletSyntheticFixtures.routeListJSON).utf8)).data
         if scenario == .partial { return TicketWalletSnapshot(tickets: routes, partialFailure: .init(lane: .activity, issue: .failure)) }
+        if scenario == .carousel || scenario == .pair {
+            let extra = try JSONDecoder().decode(Envelope.self, from: Data(Self.carouselRouteJSON(extra: scenario == .carousel ? 4 : 1).utf8)).data
+            let activities = try JSONDecoder().decode(Envelope.self, from: Data(Self.withSession(Self.localized(TicketWalletSyntheticFixtures.activityListJSON)).utf8)).data
+            return TicketWalletSnapshot(tickets: routes + extra + activities)
+        }
         let activities = try JSONDecoder().decode(Envelope.self, from: Data(Self.withSession(Self.localized(TicketWalletSyntheticFixtures.activityListJSON)).utf8)).data
         return TicketWalletSnapshot(tickets: routes + activities)
     }

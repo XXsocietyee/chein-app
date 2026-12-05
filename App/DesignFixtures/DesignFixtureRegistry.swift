@@ -333,6 +333,9 @@ enum E4Fixtures {
         case "e4-tickets-empty": return wrap(TicketWalletFixtureHostView(scenario: .empty))
         case "e4-tickets-error": return wrap(TicketWalletFixtureHostView(scenario: .failure))
         case "e4-tickets-guest": return wrap(TicketWalletFixtureHostView(scenario: .guest))
+        // cloud-1205 wallet-springs: the peek carousel with neighbours (five usable 城市定向 tickets) and one-sided (two).
+        case "e4-tickets-carousel": return wrap(TicketWalletFixtureHostView(scenario: .carousel))
+        case "e4-tickets-pair": return wrap(TicketWalletFixtureHostView(scenario: .pair))
         case "e4-profile-edit": return wrap(ProfileEditFixtureHost(scenario: "success"))
         case "e4-profile-edit-error": return wrap(ProfileEditFixtureHost(scenario: "rejected"))
         case "e4-settings-support": return wrap(SettingsFixtureHostView())
