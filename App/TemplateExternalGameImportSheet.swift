@@ -24,7 +24,8 @@ import UniformTypeIdentifiers
     let finish: (Finish) -> Void
 
     @QuestifyReduceMotion private var reduceMotion
-    @State private var machine: TemplateExternalGameImportMachine
+    /// Owned by the editor, so the card always opens on the page and selection it was asked for.
+    @Binding private var machine: TemplateExternalGameImportMachine
     @State private var category: TemplateGameplayPickerSheet.Category = .all
     @State private var scanning = false
     @State private var choosingFile = false
@@ -33,21 +34,23 @@ import UniformTypeIdentifiers
     @State private var coverFrame: CGRect = .zero
     @State private var selectTick = 0
     @FocusState private var linkFocused: Bool
-    private let pages: [TemplateExternalGameImportMachine.Page]
 
-    init(isPresented: Binding<Bool>, start: TemplateExternalGameImportMachine, locked: Bool, current: TemplateAuthoringMethod,
+    init(isPresented: Binding<Bool>, machine: Binding<TemplateExternalGameImportMachine>, locked: Bool, current: TemplateAuthoringMethod,
          hasImportedGame: Bool, applyItem: @escaping (TemplateGameplayPickerSheet.CatalogItem) -> Void,
          keepExternal: @escaping () -> Void, finish: @escaping (Finish) -> Void) {
         _isPresented = isPresented
-        _machine = State(initialValue: start)
+        _machine = machine
         self.locked = locked
         self.current = current
         self.hasImportedGame = hasImportedGame
         self.applyItem = applyItem
         self.keepExternal = keepExternal
         self.finish = finish
-        // Opened on 导入游戏 there is no 选择玩法 to go back to, so the card has no page for it.
-        pages = start.page == .picker ? [.picker, .importGame, .result] : [.importGame, .result]
+    }
+
+    /// Opened on 导入游戏 there is no 选择玩法 to go back to, so the card has no page for it.
+    private var pages: [TemplateExternalGameImportMachine.Page] {
+        machine.openedFromPicker ? [.picker, .importGame, .result] : [.importGame, .result]
     }
 
     private var items: [TemplateGameplayPickerSheet.CatalogItem] {
@@ -409,7 +412,10 @@ import UniformTypeIdentifiers
             .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(.plain)
-        .disabled(!footerEnabled)
+        // Not `.disabled`: the system would grey the fill while it reads and checks. Taps are gated here and in
+        // `tapFooter`; the idle look already shows the disabled fill.
+        .allowsHitTesting(footerEnabled)
+        .accessibilityRespondsToUserInteraction(footerEnabled)
         .animation(reduceMotion ? nil : CYMotion.smooth, value: footerLook)
         .accessibilityIdentifier("templateExternalGame.button")
     }

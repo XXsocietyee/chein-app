@@ -767,7 +767,7 @@ extension EnvironmentValues {
         .cyCardSheet(isPresented: $gameplayPicker, onDismiss: flyCoverIfNeeded) {
             TemplateExternalGameImportCard(
                 isPresented: $gameplayPicker,
-                start: gameplayCardStart,
+                machine: $gameplayCardStart,
                 locked: !model.canEdit,
                 current: model.draft.validationMethod,
                 hasImportedGame: model.draft.externalGame?.game != nil,
@@ -996,7 +996,9 @@ extension EnvironmentValues {
     }
 
     private var hasToolsConfigured: Bool {
-        model.draft.advanced.enabled("timer")
+        // 外部游戏 keeps its 存档/震动, 适合年龄 and 所需材料 in this sheet.
+        model.draft.externalGame != nil
+            || model.draft.advanced.enabled("timer")
             || model.draft.advanced.hasRootAuthoringConfiguration
             || !TemplateCreatorAnswerRules.families(model.draft.advanced).isEmpty
             || !(model.draft.hint1 ?? "").isEmpty
