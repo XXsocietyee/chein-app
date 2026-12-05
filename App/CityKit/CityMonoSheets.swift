@@ -153,6 +153,102 @@ extension View {
     }
 }
 
+/// Floating card that hugs its content (owner rule 12-05: a pop-up is as tall as what it shows). Same measure-then-detent
+/// pattern as `CYSheet`'s hug mode; content taller than the screen scrolls inside the system's largest height.
+private struct CityMonoFittedSheetChrome: ViewModifier {
+    @State private var height: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        ScrollView {
+            content
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .cityMonoSheetChrome(detents: height > 0 ? [.height(height)] : [.medium])
+    }
+}
+
+extension View {
+    func cityMonoFittedSheetChrome() -> some View { modifier(CityMonoFittedSheetChrome()) }
+}
+
+/// 收租明细 on the game screen: the N28 ledger's data in the game's graphite style, sized to its rows.
+struct CityMonoLedgerSheet: View {
+    @ObservedObject var store: CityBoardStore
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let copy = CityCopy(locale: locale)
+        let events = store.revenue?.events ?? []
+        VStack(alignment: .leading, spacing: 16) {
+            CityMonoSheetHead(title: copy("收租明细", "Rent ledger"))
+            HStack(spacing: 0) {
+                total(store.revenue?.todayPending, copy("今天待入账", "Pending today"))
+                total(store.revenue?.todayAvailable, copy("今天已入账", "Settled today"))
+                total(store.revenue?.threshold, copy("每日上限", "Daily threshold"))
+            }
+            .padding(.vertical, 16)
+            .background(CYCityPalette.monoInner, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            VStack(spacing: 0) {
+                if events.isEmpty {
+                    Text(verbatim: copy("今天还没有人来你的地盘打卡。", "Nobody has checked in at your places today."))
+                        .cyText(.body).foregroundStyle(CYCityPalette.monoTextSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(14)
+                }
+                ForEach(Array(events.enumerated()), id: \.element.id) { index, event in
+                    if index > 0 { Divider().overlay(Color.white.opacity(0.08)).padding(.leading, 70) }
+                    row(event, copy: copy)
+                }
+            }
+            .background(CYCityPalette.monoInner, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            Text(verbatim: copy("租金实时记为待入账，每天 03:00 核对后可以使用。", "Rent shows as pending at once and becomes usable after the 03:00 check."))
+                .cyText(.caption).foregroundStyle(CYCityPalette.monoTextSecondary)
+        }
+        .padding(20)
+        .task { await store.loadRevenue() }
+        .accessibilityIdentifier("city.mono.ledger")
+    }
+
+    private func total(_ value: Int64?, _ label: String) -> some View {
+        VStack(spacing: 2) {
+            Text(verbatim: value.map { "\($0)" } ?? PageTemplateVoiceOver.dash).cyText(.dataXL).foregroundStyle(CYCityPalette.monoText)
+            Text(verbatim: label).cyText(.caption).foregroundStyle(CYCityPalette.monoTextSecondary)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func row(_ event: CityYieldEvent, copy: CityCopy) -> some View {
+        let place = store.place(id: event.propertyId)
+        return HStack(spacing: 12) {
+            CityDeedPhoto(url: place?.photoURL, corner: 10).frame(width: 44, height: 44)
+                .overlay(alignment: .leading) { Rectangle().fill(CityTokens.district(place?.districtIndex ?? 0)).frame(width: 3) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: place.map { copy.title($0) } ?? copy("我的地盘", "My place")).cyText(.bodyMedium).foregroundStyle(CYCityPalette.monoText)
+                Text(verbatim: [event.visitorMasked, event.createdAt.map { copy.clock($0.date) }].compactMap { $0 }.joined(separator: " · "))
+                    .cyText(.caption).foregroundStyle(CYCityPalette.monoTextSecondary)
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(verbatim: "+\(event.granted)").cyText(.numericBody).foregroundStyle(CYCityPalette.monoText)
+                Text(verbatim: stateLabel(event.yieldState, copy: copy)).cyText(.caption).foregroundStyle(CYCityPalette.monoTextSecondary)
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func stateLabel(_ state: CityYieldState?, copy: CityCopy) -> String {
+        switch state {
+        case .pending: return copy("待入账", "Pending")
+        case .available: return copy("已入账", "Settled")
+        case .void: return copy("已作废", "Voided")
+        case nil: return "—"
+        }
+    }
+}
+
 /// Sheet head: small caption, big title, a prize line (`gg-head`).
 struct CityMonoSheetHead: View {
     var caption: String? = nil

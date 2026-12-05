@@ -225,6 +225,8 @@ struct CityMonoScreen: View {
     @State private var inviteID: String?
     @State private var routeLine: [CLLocationCoordinate2D] = []
     @State private var dived = false
+    /// Sends routes, steps, tips and alerts to the Dynamic Island while this screen is up.
+    @State private var islandBridge: CityMonoIslandBridge?
     @QuestifyReduceMotion private var reduceMotion
     @Environment(\.locale) private var locale
 
@@ -294,6 +296,7 @@ struct CityMonoScreen: View {
             }
         }
         .task { await run() }
+        .onDisappear { islandBridge?.detach(); islandBridge = nil }
         .onChange(of: store.lost) { _, lost in lost.forEach { game.recordLapse($0) } }
         .onChange(of: game.coach) { _, coach in
             if let coach, coach.step == 1, cardID == nil, sheet == nil, modal == nil { open(coach.shopID) }
@@ -351,7 +354,7 @@ struct CityMonoScreen: View {
         let _ = revision
         if let id = cardID, let shop = game.shop(id: id), let point = proxy.convert(shop.coordinate, to: .local) {
             let frame = CityMonoCardLayout.place(pin: point, card: CGSize(width: CityMonoCard.width, height: cardHeight), in: size,
-                                                 topLimit: safe.top + 96, bottomLimit: safe.bottom + 24, pinHeight: zoom == .far ? 10 : 46)
+                                                 topLimit: safe.top + 96, bottomLimit: safe.bottom + Self.bottomBarClearance, pinHeight: zoom == .far ? 10 : 46)
             VStack(spacing: 0) {
                 CityMonoCard(shop: shop, game: game, flipped: $flipped) { action in cardAction(action, shop) }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
@@ -402,6 +405,7 @@ struct CityMonoScreen: View {
                 Text(verbatim: copy("城市大富翁", "City Monopoly")).cyText(.pageTitle).foregroundStyle(CYCityPalette.monoText)
                     .lineLimit(1).minimumScaleFactor(0.8).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
+                todayButton
                 glassCircle("gearshape", game.local.showStatus ? copy("设置", "Settings") : copy("设置，已隐身", "Settings, hidden")) { sheet = .settings }
                     .overlay(alignment: .bottomTrailing) {
                         if !game.local.showStatus {
@@ -434,21 +438,32 @@ struct CityMonoScreen: View {
                         }
                     }
                     .accessibilityValue(Text(verbatim: copy("离下一级还差 \(game.repNext().left) 声望", "\(game.repNext().left) to the next level")))
-                    chip(label: copy("今日路线、本季目标和地契册", "Today's route, season goals and deeds"), action: toggleMenu) {
-                        ZStack {
-                            Circle().stroke(CYCityPalette.monoSecondary, lineWidth: 3)
-                            Circle().trim(from: 0, to: Double(game.todaySeen) / Double(max(1, game.todayList().count)))
-                                .stroke(CYCityPalette.monoText, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90))
-                        }
-                        .frame(width: 16, height: 16).accessibilityHidden(true)
-                        Text(verbatim: "\(game.todaySeen)/\(game.todayList().count)").cyText(.numericBody).foregroundStyle(CYCityPalette.monoText)
-                    }
-                    .accessibilityIdentifier("city.mono.today")
                 }
             }
         }
         .padding(.horizontal, 16)
         .padding(.top, 4)
+    }
+
+    /// Today's route, season goals and deeds: a progress ring beside settings, so the chip row keeps the prototype's three
+    /// chips (coins, places, level).
+    private var todayButton: some View {
+        let total = game.todayList().count
+        return Button(action: toggleMenu) {
+            ZStack {
+                Circle().stroke(CYCityPalette.monoSecondary, lineWidth: 3)
+                Circle().trim(from: 0, to: Double(game.todaySeen) / Double(max(1, total)))
+                    .stroke(CYCityPalette.monoText, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90))
+                Text(verbatim: "\(game.todaySeen)/\(total)").cyText(.micro, weight: .bold, monospacedDigit: true)
+                    .foregroundStyle(CYCityPalette.monoText).minimumScaleFactor(0.7)
+            }
+            .frame(width: 30, height: 30)
+            .frame(width: 44, height: 44).cityMonoGlass(in: Circle()).contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: copy("今日路线、本季目标和地契册", "Today's route, season goals and deeds")))
+        .accessibilityValue(Text(verbatim: "\(game.todaySeen)/\(total)"))
+        .accessibilityIdentifier("city.mono.today")
     }
 
     private func chip<Content: View>(label: String, action: @escaping () -> Void, @ViewBuilder content: () -> Content) -> some View {
@@ -472,6 +487,10 @@ struct CityMonoScreen: View {
         .accessibilityLabel(Text(verbatim: label))
     }
 
+    /// Room the card leaves above the bottom bar: 8 pt bar padding + 78 pt camera + a 12 pt gap (prototype: the card floats
+    /// clear of the camera).
+    static let bottomBarClearance: CGFloat = 98
+
     private var bottomBar: some View {
         ZStack(alignment: .bottomTrailing) {
             Button(action: cameraButton) {
@@ -488,6 +507,11 @@ struct CityMonoScreen: View {
                 glassCircle("location", copy("回到我的位置", "Back to my location")) { Task { await locate(recenter: true) } }
             }
             .padding(.trailing, 16)
+            // While a card is open only the camera stays at the bottom (prototype); search and locate step aside.
+            .opacity(cardID == nil ? 1 : 0)
+            .allowsHitTesting(cardID == nil)
+            .accessibilityHidden(cardID != nil)
+            .cyMotion(.smooth, value: cardID == nil)
         }
         .padding(.bottom, 8)
     }
@@ -605,7 +629,7 @@ struct CityMonoScreen: View {
         case .intro:
             CityMonoIntroSheet { sheet = nil }.cityMonoSheetChrome(detents: [.large])
         case .ledger:
-            NavigationStack { CityRentLedgerView(store: store) }.cityMonoSheetChrome(detents: [.large])
+            CityMonoLedgerSheet(store: store).cityMonoFittedSheetChrome()
         case .dwell(let id):
             if let shop = game.shop(id: id) {
                 CityMonoDwellSheet(shop: shop, game: game, onNext: { sheet = .server(.claim(id)) }, onCancel: { sheet = nil })
@@ -633,6 +657,12 @@ struct CityMonoScreen: View {
     private func run() async {
         game.setLanguage(chinese: copy.chinese)
         feed.onEndRoute = { endRoute() }
+        if islandBridge == nil {
+            let bridge = CityMonoIslandBridge(game: game, feed: feed)
+            bridge.onTakeMe = { shop in startRoute(shop, walking: true) }
+            bridge.attach()
+            islandBridge = bridge
+        }
         feed.onStartWalking = { if let id = feed.route?.shopID { let name = game.shop(id: id)?.name ?? ""; game.show(copy("开始走 · 跟着路线去 \(name)", "Walking to \(name)")) } }
         await locate(recenter: true)
         if game.needsCoach {
@@ -836,6 +866,7 @@ struct CityMonoScreen: View {
         } else {
             routeLine = [from, shop.coordinate]
         }
+        if feed.route?.shopID == shop.id { islandBridge?.setPath(routeLine) }
     }
 
     // MARK: VoiceOver

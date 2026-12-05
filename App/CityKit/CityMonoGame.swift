@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import CoreLocation
 #if canImport(UIKit)
 import UIKit
@@ -118,6 +119,179 @@ import QuestifyCore
         }
     }
     func clearHint() { hint = nil; tipTask?.cancel() }
+}
+
+// MARK: - Island bridge (feed → CityIslandModel)
+
+/// Connects the game screen's `CityMonoIslandFeed` to the island lane's `CityIslandModel`: routes, guided steps, tips and
+/// alerts go to the Dynamic Island / Live Activity, and the island's buttons come back as the screen's own actions.
+/// `feed.islandAttached` is true only while the in-app island can present (`IslandCenter.isEnabled`); otherwise the
+/// screen keeps its in-app fallback for alerts and hints.
+@MainActor final class CityMonoIslandBridge {
+    private let game: CityMonoGame
+    private let feed: CityMonoIslandFeed
+    private let island: CityIslandModel
+    private var subscriptions: Set<AnyCancellable> = []
+    private var path: [RoamCoordinate] = []
+    private var lastRouteShop: String?
+    private var lastWalking = false
+    private var lastAlertID: Int?
+    private var lastHint: CityMonoIslandFeed.Hint?
+
+    /// 带我过去 on the island's step 1/3: starts the same walking route as the in-app pill.
+    var onTakeMe: ((CityMonoShop) -> Void)?
+
+    init(game: CityMonoGame, feed: CityMonoIslandFeed, island: CityIslandModel? = nil) {
+        self.game = game
+        self.feed = feed
+        self.island = island ?? .shared
+    }
+
+    func attach() {
+        guard subscriptions.isEmpty else { return }
+        feed.islandAttached = IslandCenter.isEnabled
+        island.onAction = { [weak self] action in self?.perform(action) ?? false }
+        feed.$route.removeDuplicates().sink { [weak self] in self?.routeChanged($0) }.store(in: &subscriptions)
+        feed.$hint.removeDuplicates().sink { [weak self] in self?.hintChanged($0) }.store(in: &subscriptions)
+        feed.$alert.removeDuplicates().sink { [weak self] in self?.alertChanged($0) }.store(in: &subscriptions)
+        game.$me.removeDuplicates().sink { [weak self] me in
+            guard let self, let me, self.feed.route != nil else { return }
+            self.island.updateLocation(me)
+        }.store(in: &subscriptions)
+    }
+
+    /// The screen left: nothing of this game stays in the island.
+    func detach() {
+        subscriptions.removeAll()
+        island.onAction = nil
+        island.endRoute()
+        island.endGuide()
+        feed.islandAttached = false
+        lastRouteShop = nil
+        lastHint = nil
+        lastAlertID = nil
+        path = []
+    }
+
+    /// The walking path once MapKit returns it (straight line until then).
+    func setPath(_ coordinates: [CLLocationCoordinate2D]) {
+        path = coordinates.compactMap { RoamCoordinate(latitude: $0.latitude, longitude: $0.longitude) }
+        if let route = feed.route { sendRoute(route) }
+    }
+
+    // MARK: Feed → island
+
+    private func routeChanged(_ route: CityMonoIslandFeed.Route?) {
+        guard let route else {
+            if lastRouteShop != nil { island.endRoute() }
+            lastRouteShop = nil
+            lastWalking = false
+            path = []
+            return
+        }
+        if route.shopID != lastRouteShop {
+            if lastRouteShop != nil { path = [] }
+            lastRouteShop = route.shopID
+            lastWalking = route.walking
+            sendRoute(route)
+        }
+        if route.walking != lastWalking {
+            lastWalking = route.walking
+            island.setWalking(route.walking)
+        }
+    }
+
+    private func sendRoute(_ route: CityMonoIslandFeed.Route) {
+        guard let shopPoint = RoamCoordinate(latitude: route.latitude, longitude: route.longitude) else { return }
+        let shop = game.shop(id: route.shopID)
+        var input = CityIslandRouteInput(shopID: route.shopID, shopName: route.shopName, type: Self.islandType(route.typeKey),
+                                         owner: .house, ownerName: nil, ownerMark: nil, ownerHex: nil, visitPrice: nil,
+                                         path: path.count > 1 ? path : [game.me, shopPoint].compactMap { $0 }, shop: shopPoint)
+        switch shop?.owner {
+        case .me?: input.owner = .mine
+        case .player(let name)?:
+            input.owner = .other
+            input.ownerName = name
+            input.ownerMark = name.isEmpty ? nil : String(name.prefix(1))
+            if let shop { input.visitPrice = Int(game.visitPrice(shop)) }
+        default: input.owner = .house
+        }
+        island.startRoute(input, from: game.me)
+        if route.walking { island.setWalking(true) }
+    }
+
+    private func hintChanged(_ hint: CityMonoIslandFeed.Hint?) {
+        defer { lastHint = hint }
+        guard let hint else {
+            if lastHint != nil { island.endGuide() }
+            return
+        }
+        if hint.isTip {
+            island.showTip(title: hint.title, subtitle: hint.sub)
+        } else {
+            let primary: CityIslandGuideButton?
+            switch hint.step ?? "" {
+            case "1/3": primary = .takeMe
+            case "3/3": primary = .gotIt
+            default: primary = nil
+            }
+            island.showGuide(step: hint.step ?? "", title: hint.title, subtitle: hint.sub, primary: primary)
+        }
+    }
+
+    private func alertChanged(_ alert: CityMonoIslandFeed.Alert?) {
+        guard let alert, alert.id != lastAlertID else { return }
+        lastAlertID = alert.id
+        island.showAlert(title: alert.title, subtitle: alert.sub, amount: alert.amount,
+                         hex: Self.hex(alert.tintKey), symbol: alert.symbol)
+    }
+
+    // MARK: Island → game
+
+    private func perform(_ action: CityIslandAction) -> Bool {
+        switch action {
+        case .endRoute:
+            if let end = feed.onEndRoute { end() } else { feed.endRoute() }
+            return true
+        case .startWalk:
+            guard let route = feed.route else { return false }
+            feed.updateRoute(remainingMetres: route.remainingMetres, walking: true)
+            feed.onStartWalking?()
+            return true
+        case .guideTakeMe:
+            guard let coach = game.coach, let shop = game.shop(id: coach.shopID), let onTakeMe else { return false }
+            onTakeMe(shop)
+            return true
+        case .guideDone:
+            if game.coach != nil { game.coachEnd(save: true) } else { feed.clearHint() }
+            return true
+        }
+    }
+
+    // MARK: Mapping
+
+    static func islandType(_ typeKey: String) -> CityIslandShopType? {
+        if typeKey == "chance" { return .chance }
+        switch CityMonoType(rawValue: typeKey) {
+        case .restaurant?: return .restaurant
+        case .coffee?: return .cafe
+        case .bakery?: return .bakery
+        case .bar?: return .bar
+        case .books?: return .bookstore
+        case .shop?: return .shop
+        case .landmark?: return .landmark
+        case .park?: return .park
+        case .lane?: return .lane
+        case nil: return nil
+        }
+    }
+
+    /// Alert tint: a shop type's colour, gold, chance, or nil (graphite).
+    static func hex(_ tintKey: String?) -> UInt32? {
+        guard let tintKey else { return nil }
+        if tintKey == "gold" { return CityIslandShopType.chance.hex }
+        return islandType(tintKey)?.hex
+    }
 }
 
 // MARK: - Game model

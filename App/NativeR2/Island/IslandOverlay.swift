@@ -180,8 +180,11 @@ import UIKit
         }
         .frame(maxWidth: .infinity)
         if action.prominent {
-            Button(role: action.role) { center.perform(action) } label: { label }
+            // The island is always black and its body sets a white foreground, so the prominent pill pins its own
+            // pair: a white fill with black ink (the brand tint is near-white in dark mode and near-black in light).
+            Button(role: action.role) { center.perform(action) } label: { label.foregroundStyle(Color.black) }
                 .buttonStyle(.borderedProminent)
+                .tint(Color.white)
                 .buttonBorderShape(.capsule)
                 .controlSize(.large)
                 .accessibilityIdentifier("island.action.prominent")

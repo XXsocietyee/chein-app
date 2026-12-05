@@ -123,6 +123,8 @@ struct CityRoamRootView: View {
                         .transition(.identity)
                 }
             }
+            // While the game covers the roam root, VoiceOver must not reach the map, header or drawer underneath.
+            .accessibilityHidden(showsMonopoly)
             .cyHideTabBar(isPropertyOpen || liveOnMap)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: CityRoamPush.self) { push in
@@ -168,6 +170,12 @@ struct CityRoamRootView: View {
                 Task { await CityNotifications.placeLost(first, locale: locale) }
             }
             .cityMonopolyHaptics(store.haptic, reduceMotion: reduceMotion)
+        }
+        // The City Monopoly game screen. Presented from outside the roam content so hiding that content from VoiceOver
+        // (above) never reaches the game itself.
+        .cyFullScreenCover(isPresented: $showsMonopoly) {
+            CityMonoScreen(store: store, captureFix: dependencies.captureFix, photoUploader: dependencies.photoUploader,
+                           onClose: { showsMonopoly = false })
         }
     }
 
@@ -270,10 +278,6 @@ struct CityRoamRootView: View {
                     // The City Monopoly game screen (approved prototype port); the board home stays on the stat line.
                     CityGlassCircle(systemImage: "building.2", label: copy("城市大富翁", "City Monopoly")) { showsMonopoly = true }
                         .accessibilityIdentifier("city.roam.monopoly")
-                        .cyFullScreenCover(isPresented: $showsMonopoly) {
-                            CityMonoScreen(store: store, captureFix: dependencies.captureFix, photoUploader: dependencies.photoUploader,
-                                           onClose: { showsMonopoly = false })
-                        }
                     if dependencies.passportDestination != nil {
                         CityGlassCircle(systemImage: "book.closed", label: copy("漫游护照与工具", "Roam passport and tools")) { showsPassport = true }
                             .accessibilityIdentifier("city.roam.passport")
