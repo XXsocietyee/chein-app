@@ -85,4 +85,18 @@ import SwiftUI
         XCTAssertFalse(CYSubmitPhase.becameDone(.done, .done))
         XCTAssertTrue(CYSubmitPhase.becameFailed(.working, .failed))
     }
+
+    /// cloud-1205 mp-effects: the hold-to-end clock (MP `END_HOLD_MS` 3000 after a 180 ms tap window).
+    func testHoldToEndOnlyCompletesAfterTheWholeHold() {
+        XCTAssertEqual(CYHoldToEndTiming.arm, 0.18)
+        XCTAssertEqual(CYHoldToEndTiming.hold, 3.0)
+        XCTAssertEqual(CYHoldToEndTiming.outcome(heldFor: 0.05), .tap, "a brush of the thumb is a tap")
+        XCTAssertEqual(CYHoldToEndTiming.outcome(heldFor: 0.179), .tap)
+        XCTAssertEqual(CYHoldToEndTiming.outcome(heldFor: 0.18), .cancelled)
+        XCTAssertEqual(CYHoldToEndTiming.outcome(heldFor: 3.0), .cancelled, "3 s from touch-down is not yet 3 s of fill")
+        XCTAssertEqual(CYHoldToEndTiming.outcome(heldFor: 3.18), .completed)
+        XCTAssertEqual(CYHoldToEndTiming.progress(heldFor: 0.1), 0)
+        XCTAssertEqual(CYHoldToEndTiming.progress(heldFor: 1.68), 0.5, accuracy: 0.0001)
+        XCTAssertEqual(CYHoldToEndTiming.progress(heldFor: 10), 1)
+    }
 }
