@@ -306,8 +306,10 @@ struct CYPopCloseButton: View {
 /// There is no ✕: the sheet is dismissed by swiping down, tapping outside, or a Cancel button in the footer.
 /// The sheet itself is the system's (floating inset Liquid Glass on iOS 26); this view only lays out content.
 ///
-/// Use as the root of `.cySheet(isPresented:) { CYSheet(...) }`. With `detents` nil the sheet hugs its content;
-/// pass `[.peek]`, `[.half, .full]` … only when the content changes height. Inside theme play the surface is the
+/// Use as the root of `.cySheet(isPresented:) { CYSheet(...) }`. With `detents` nil the sheet fits its content
+/// and glides to the new height whenever the content changes (a tab, a step, an expanding section); the body
+/// scrolls past 85 % of the screen. Pass `[.peek]`, `[.half, .full]` … only for a sheet the player resizes by
+/// hand (a long list, a map panel). Tabbed content goes in `CYPopupTabs` / `CYPopupSwap`. Inside theme play the surface is the
 /// look's (STARDUST the system glass, PAPER aged paper, SURVIVAL brushed metal, CYBER panel), with no stroke.
 struct CYSheet<Content: View, Footer: View>: View {
     private let title: LocalizedStringKey?
@@ -349,51 +351,48 @@ struct CYSheet<Content: View, Footer: View>: View {
         self.footer = footer()
     }
 
-    private var hugs: Bool { detents == nil }
-
-    private var resolvedDetents: Set<PresentationDetent> {
-        if let detents {
-            return Set(detents.map(\.presentationDetent))
-        }
-        return hugHeight > 0 ? [.height(hugHeight)] : [.medium]
-    }
-
     var body: some View {
         let surface = CYDSSurface(look: look)
         return layout
             .foregroundStyle(surface.text)
             .tint(surface.accent)
-            .presentationDetents(resolvedDetents)
             .modifier(CYSheetSchemeScope(look: look))
     }
 
     @ViewBuilder
     private var layout: some View {
-        if hugs {
-            card
-                .fixedSize(horizontal: false, vertical: true)
-                .background {
-                    GeometryReader { proxy in
-                        Color.clear.preference(key: CYSheetHugHeightKey.self, value: proxy.size.height)
-                    }
-                }
-                .onPreferenceChange(CYSheetHugHeightKey.self) { height in
-                    hugHeight = height
-                }
-                .frame(maxHeight: .infinity, alignment: .top)
+        if let detents {
+            scrollingCard
+                .presentationDetents(Set(detents.map(\.presentationDetent)))
                 .cyNativeSheetSurface()
         } else {
-            scrollingCard
+            // Content-fitting: the sheet is as tall as header + body + pinned buttons, and glides to the new
+            // height when the body changes (`CYSheetFitDetent`).
+            fittedCard
+                .onPreferenceChange(CYSheetFitPartKey.self) { height in
+                    hugHeight = height
+                }
+                .modifier(CYSheetFitDetent(height: hugHeight))
                 .cyNativeSheetSurface()
         }
     }
 
-    private var card: some View {
+    /// The body sits in a scroll view so its own height can be read without a fixed-size pass, and so it scrolls
+    /// when it is taller than the cap (largest Dynamic Type sizes). The header rides the top edge of the sheet and
+    /// the buttons stay on its bottom edge, which does not move when the height changes.
+    private var fittedCard: some View {
         VStack(spacing: 0) {
             header
-            content
-                .padding(.horizontal, CYDS.Space.pageX)
+                .cySheetFitPart()
+            ScrollView {
+                content
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .frame(maxWidth: .infinity)
+                    .cySheetFitPart()
+            }
+            .scrollBounceBehavior(.basedOnSize)
             footerBar
+                .cySheetFitPart()
         }
     }
 
@@ -478,10 +477,117 @@ extension CYSheet where Footer == EmptyView {
     }
 }
 
-private struct CYSheetHugHeightKey: PreferenceKey {
+// MARK: - Content-fitting height (owner rule 2026-12-05: a pop-up fits its current content)
+
+/// The heights of the parts of a content-fitting sheet (header, body, pinned buttons), added up.
+private struct CYSheetFitPartKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
+        value += nextValue()
+    }
+}
+
+private extension View {
+    /// Reports this view's height as one part of the content-fitting sheet around it. Each part is laid out at
+    /// its own height whatever the sheet's height is, so this is read once per content change, not per frame.
+    func cySheetFitPart() -> some View {
+        background {
+            GeometryReader { proxy in
+                Color.clear.preference(key: CYSheetFitPartKey.self, value: proxy.size.height)
+            }
+        }
+    }
+}
+
+/// The numbers behind a content-fitting sheet. No views, so the unit tests can check them.
+enum CYSheetFit {
+    /// A fitted sheet stops at this share of the screen, below the full-height detent, so the page behind it
+    /// never scales back. Taller content scrolls inside the sheet.
+    static let capFraction: CGFloat = 0.85
+    /// Height of the sheet before its content has been measured (the same value as `CYResizableSheet`).
+    static let unmeasuredHeight: CGFloat = 240
+    /// A change smaller than this is layout noise, not a content change.
+    static let tolerance: CGFloat = 0.5
+    /// How long the outgoing height stays available as a detent, so that the system animates between the two.
+    static let glideMilliseconds = 600
+
+    /// The detent height for a measured content height, or nil while nothing has been measured.
+    static func target(measured: CGFloat, cap: CGFloat) -> CGFloat? {
+        guard measured > 0 else { return nil }
+        let whole = measured.rounded(.up)
+        guard cap > 0 else { return whole }
+        return min(whole, cap)
+    }
+
+    /// The detent heights and the selected one after the content height changed from `current` to `target`.
+    /// The first measure and Reduce Motion take the new height at once. Otherwise the old height stays in the set
+    /// for the length of the glide, because a selection change between two detents is what the system animates.
+    static func detentHeights(current: CGFloat?, target: CGFloat, reduceMotion: Bool) -> [CGFloat] {
+        guard let current, !reduceMotion, abs(current - target) >= tolerance else { return [target] }
+        return [current, target]
+    }
+
+    /// Whether a new target is a real change of height.
+    static func changes(current: CGFloat?, target: CGFloat) -> Bool {
+        guard let current else { return true }
+        return abs(current - target) >= tolerance
+    }
+}
+
+/// Drives the height of a native sheet from the measured height of its content: one `.height` detent, selected
+/// through a binding, so the system moves the top edge to the new height in one motion while the bottom edge and
+/// whatever is pinned to it stay still. The cap keeps the sheet below full height; the content scrolls past it.
+/// The sheet never changes height for the keyboard: the measured height is the content's own, and the scroll view
+/// inside does the avoiding. Reduce Motion: the new height replaces the old one with no glide.
+struct CYSheetFitDetent: ViewModifier {
+    /// Natural height of the whole sheet content; 0 until the first layout pass.
+    let height: CGFloat
+    /// Largest height in points; nil is `CYSheetFit.capFraction` of the screen.
+    var cap: CGFloat?
+
+    @QuestifyReduceMotion private var reduceMotion
+    @State private var current: CGFloat?
+    @State private var detents: Set<PresentationDetent> = [.height(CYSheetFit.unmeasuredHeight)]
+    @State private var selection: PresentationDetent = .height(CYSheetFit.unmeasuredHeight)
+    @State private var glides = 0
+
+    func body(content: Content) -> some View {
+        let limit = cap ?? CYSheetMetrics.screenHeight * CYSheetFit.capFraction
+        let target = CYSheetFit.target(measured: height, cap: limit)
+        return content
+            .presentationDetents(detents, selection: $selection)
+            .onChange(of: target, initial: true) { _, new in
+                retarget(new)
+            }
+            .task(id: glides) {
+                await settle()
+            }
+    }
+
+    private func retarget(_ target: CGFloat?) {
+        guard let target, CYSheetFit.changes(current: current, target: target) else { return }
+        let heights = CYSheetFit.detentHeights(current: current, target: target, reduceMotion: reduceMotion)
+        detents = Set(heights.map { PresentationDetent.height($0) })
+        selection = .height(target)
+        current = target
+        if heights.count > 1 { glides += 1 }
+    }
+
+    /// After the glide only the current height is left, so the sheet cannot be dragged back to the old one.
+    @MainActor
+    private func settle() async {
+        guard glides > 0 else { return }
+        try? await Task.sleep(for: .milliseconds(CYSheetFit.glideMilliseconds))
+        guard !Task.isCancelled, let current else { return }
+        detents = [.height(current)]
+    }
+}
+
+extension View {
+    /// Content-fitting height for a sheet root that draws its own layout: pass the measured natural height of
+    /// the content. `CYSheet` without detents does this by itself.
+    func cySheetFitDetent(height: CGFloat, cap: CGFloat? = nil) -> some View {
+        modifier(CYSheetFitDetent(height: height, cap: cap))
     }
 }
 
@@ -538,7 +644,7 @@ extension View {
 // MARK: - Centred modal (cy-modal)
 
 /// Centred modal panel: title + ✕, scrolling body, buttons pinned at the bottom. At most 60 % of the screen
-/// height and 320 pt wide. Present with `.cyModal(isPresented:onDismiss:) { CYModalPanel(...) }`.
+/// height and 320 pt wide. The panel fits its content and moves to the new height when the content changes. Present with `.cyModal(isPresented:onDismiss:) { CYModalPanel(...) }`.
 /// `CYModal` is the confirm preset of the same pop-up.
 struct CYModalPanel<Content: View, Footer: View>: View {
     private let title: LocalizedStringKey?
@@ -548,6 +654,9 @@ struct CYModalPanel<Content: View, Footer: View>: View {
     private let footer: Footer
 
     @Environment(\.cyThemeLook) private var look
+    @QuestifyReduceMotion private var reduceMotion
+    /// Natural height of the body, read inside the scroll view; nil until the first layout pass.
+    @State private var bodyHeight: CGFloat?
 
     init(
         _ title: LocalizedStringKey,
@@ -592,9 +701,21 @@ struct CYModalPanel<Content: View, Footer: View>: View {
             .padding(.leading, CYDS.Space.x5)
             .padding(.trailing, onClose == nil ? CYDS.Space.x5 : CYDS.Space.x2)
             .padding(.top, CYDS.Space.x4)
-            ViewThatFits(in: .vertical) {
+            // Content-fitting: the body is as tall as its content, up to the presenter's cap, and scrolls past it.
+            // When the content changes the panel moves to the new height on `smooth` (no overshoot) and stays
+            // centred; the title rides the top edge and the buttons the bottom one. Reduce Motion: at once.
+            ScrollView {
                 bodyContent
-                ScrollView { bodyContent }
+                    .background {
+                        GeometryReader { proxy in
+                            Color.clear.preference(key: CYModalBodyHeightKey.self, value: proxy.size.height)
+                        }
+                    }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: bodyHeight ?? 0)
+            .onPreferenceChange(CYModalBodyHeightKey.self) { height in
+                fitBody(height)
             }
             footer
                 .padding(.horizontal, CYDS.Space.x5)
@@ -614,6 +735,17 @@ struct CYModalPanel<Content: View, Footer: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// The first measure is taken as it is; a later one is a content change and moves the panel.
+    private func fitBody(_ height: CGFloat) {
+        guard height > 0 else { return }
+        if let bodyHeight, abs(bodyHeight - height) < CYSheetFit.tolerance { return }
+        if bodyHeight == nil || reduceMotion {
+            bodyHeight = height
+        } else {
+            withAnimation(CYMotion.smooth) { bodyHeight = height }
+        }
+    }
+
     @ViewBuilder
     private var titleText: some View {
         if let verbatimTitle {
@@ -621,6 +753,13 @@ struct CYModalPanel<Content: View, Footer: View>: View {
         } else if let title {
             Text(title)
         }
+    }
+}
+
+private struct CYModalBodyHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }
 
@@ -683,6 +822,172 @@ private struct CYModalPresenter<ModalContent: View>: ViewModifier {
             return CYDS.Motion.enter(timing.enter, reduceMotion: reduceMotion)
         }
         return CYDS.Motion.exit(timing.exit, reduceMotion: reduceMotion)
+    }
+}
+
+// MARK: - Tabbed content inside a pop-up
+
+/// Panes on top of each other at the top edge. Only the lead pane decides the size, so a pane that is on its way
+/// out does not hold the pop-up at the old height: the container takes the incoming pane's height at once and the
+/// pop-up around it (a fitted `CYSheet`, a `CYModalPanel`) moves to it in the same motion.
+private struct CYPopupPaneLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let lead = subviews.last(where: { $0[CYPopupLeadPaneKey.self] }) ?? subviews.last else { return .zero }
+        let size = lead.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: proposal.width ?? size.width, height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews {
+            subview.place(
+                at: CGPoint(x: bounds.minX, y: bounds.minY),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: bounds.width, height: nil)
+            )
+        }
+    }
+}
+
+private struct CYPopupLeadPaneKey: LayoutValueKey {
+    static let defaultValue = false
+}
+
+/// Which way the content of a pop-up travels when the selection changes.
+enum CYPopupSwapMotion {
+    /// Sideways travel of a pane, in points.
+    static let travel: CGFloat = 32
+
+    /// Going to a later tab the content travels left: the old pane leaves to the left (negative), the new one
+    /// arrives from the right (positive). Going back is the mirror image.
+    static func leavingOffset(forward: Bool) -> CGFloat { forward ? -travel : travel }
+    static func arrivingOffset(forward: Bool) -> CGFloat { forward ? travel : -travel }
+    /// A later or equal position is forward.
+    static func isForward(from old: Int, to new: Int) -> Bool { new >= old }
+}
+
+/// The content of a pop-up that changes with a tab, a segment or a step. The outgoing pane slides to one side
+/// and fades through a short blur, the incoming one slides in from the other side; the side follows the order
+/// (`order` gives each selection its position). The container has the incoming pane's height from the first
+/// frame, so the pop-up changes height while the content changes, on the same token. Whatever sits outside this
+/// view (the tabs, a hero, the pinned buttons) stays where it is. A new tap during the change turns it around.
+/// Reduce Motion: no travel and no blur, the panes cross-fade in 0.15 s and the height is taken at once.
+struct CYPopupSwap<ID: Hashable, Pane: View>: View {
+    private let selection: ID
+    private let order: (ID) -> Int
+    private let pane: (ID) -> Pane
+
+    @QuestifyReduceMotion private var reduceMotion
+    @State private var shown: ID
+    @State private var leaving: ID?
+    @State private var forward = true
+    @State private var swaps = 0
+
+    init(selection: ID, order: @escaping (ID) -> Int, @ViewBuilder pane: @escaping (ID) -> Pane) {
+        self.selection = selection
+        self.order = order
+        self.pane = pane
+        self._shown = State(initialValue: selection)
+    }
+
+    var body: some View {
+        let arrive = AnyTransition.cyBlurSlide(
+            x: CYPopupSwapMotion.arrivingOffset(forward: forward),
+            reduceMotion: reduceMotion
+        )
+        let fade = CYMotion.token(.snappy, reduceMotion: true)
+        return CYPopupPaneLayout {
+            ForEach(panes, id: \.self) { id in
+                let isShown = id == shown
+                pane(id)
+                    .cyBlurSlideAway(
+                        !isShown,
+                        x: reduceMotion ? 0 : CYPopupSwapMotion.leavingOffset(forward: forward),
+                        blur: reduceMotion ? 0 : CYMotion.Blur.soft
+                    )
+                    // Reduce Motion changes the state with no animation (the height is taken at once); only the
+                    // opacity of the two panes runs, on the 0.15 s fade.
+                    .modifier(CYPopupPaneFade(isOn: reduceMotion, fade: fade, isShown: isShown))
+                    .frame(maxWidth: .infinity, alignment: .top)
+                    .layoutValue(key: CYPopupLeadPaneKey.self, value: isShown)
+                    .transition(.asymmetric(insertion: reduceMotion ? arrive.animation(fade) : arrive, removal: .opacity))
+                    .allowsHitTesting(isShown)
+                    .accessibilityHidden(!isShown)
+            }
+        }
+        .onChange(of: selection) { _, new in
+            show(new)
+        }
+    }
+
+    /// The leaving pane stays in the tree (same identity, so its own state survives) under the shown one.
+    private var panes: [ID] {
+        if let leaving, leaving != shown { return [leaving, shown] }
+        return [shown]
+    }
+
+    private func show(_ new: ID) {
+        guard new != shown else { return }
+        let old = shown
+        forward = CYPopupSwapMotion.isForward(from: order(old), to: order(new))
+        swaps += 1
+        let swap = swaps
+        if reduceMotion {
+            leaving = old
+            shown = new
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(200))
+                if swaps == swap { leaving = nil }
+            }
+        } else {
+            withAnimation(CYMotion.smooth, completionCriteria: .logicallyComplete) {
+                leaving = old
+                shown = new
+            } completion: {
+                if swaps == swap { leaving = nil }
+            }
+        }
+        UIAccessibility.post(notification: .layoutChanged, argument: nil)
+    }
+}
+
+/// The Reduce Motion cross-fade of one pane. Off, it adds nothing, so the pane follows the swap's own animation.
+private struct CYPopupPaneFade: ViewModifier {
+    let isOn: Bool
+    let fade: Animation
+    let isShown: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isOn {
+            content.animation(fade, value: isShown)
+        } else {
+            content
+        }
+    }
+}
+
+/// Tabs inside a pop-up: a `CYSegmented` row (every tab is a button) over a `CYPopupSwap`. The content travels
+/// in the direction of the tab order and the pop-up changes height with it.
+struct CYPopupTabs<ID: Hashable, Pane: View>: View {
+    private let segments: [CYSegment<ID>]
+    @Binding private var selection: ID
+    private let pane: (ID) -> Pane
+
+    init(_ segments: [CYSegment<ID>], selection: Binding<ID>, @ViewBuilder pane: @escaping (ID) -> Pane) {
+        self.segments = segments
+        self._selection = selection
+        self.pane = pane
+    }
+
+    var body: some View {
+        VStack(spacing: CYDS.Space.x4) {
+            CYSegmented(segments, selection: $selection)
+            CYPopupSwap(selection: selection, order: position, pane: pane)
+        }
+    }
+
+    private func position(_ id: ID) -> Int {
+        segments.firstIndex { $0.id == id } ?? 0
     }
 }
 

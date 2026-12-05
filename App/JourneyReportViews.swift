@@ -558,7 +558,7 @@ struct JourneyReportView: View {
                 JourneyFeedbackSheet(nodes: report.nodes, state: feedback, onSubmit: onSubmitFeedback,
                                      onRecheck: onRecheckFeedback, onReset: onResetFeedback, onClose: { feedbackShown = false })
             }
-        }.cySheet(detents: [.large]).cyPlainPlayer() }
+        }.cyPlainPlayer() }
         .cySheet(item: $nodePhoto) { photo in
             // JREPORT-2 (MP `previewNodePhoto` → wx.previewImage over every node photo): paged, opened on the tapped one.
             JourneyNodePhotoPages(photos: nodePhotos, selected: photo.id, onClose: { nodePhoto = nil })

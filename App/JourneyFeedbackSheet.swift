@@ -54,42 +54,36 @@ import SwiftUI
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
+        // cloud-1205 sheet-height: a content-fitting sheet. The form and the receipt are two steps of one sheet:
+        // the form leaves to the left, the receipt arrives from the right, and the sheet glides down to the
+        // receipt's height while the pinned buttons stay on the bottom edge. Order: form 0, receipt 1.
+        CYSheet("mp.feedback.title") {
+            CYPopupSwap(selection: isReceived, order: { $0 ? 1 : 0 }) { done in
                 VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                    if isReceived { received } else { form }
+                    if done { received } else { form }
                 }
-                .padding(.horizontal, CYDS.Space.pageX)
-                .padding(.vertical, CYDS.Space.x4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, CYDS.Space.x2)
             }
-            .scrollDismissesKeyboard(.interactively)
-            .background(CYDS.Tone.bg)
-            .cyFloatingPrimary {
-                if !isReceived {
-                    footer
-                }
+        } footer: {
+            VStack(spacing: CYDS.Space.x3) {
+                if isReceived { receivedActions } else { footer }
             }
-            .navigationTitle(Text("mp.feedback.title"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("action.close", action: onClose).accessibilityIdentifier("journeyFeedback.close")
-                }
+            .cyMotion(.smooth, value: isReceived)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .cySheet(isPresented: $showsNodePicker) {
+            CYRevolutPickerSheet(
+                searchPrompt: appLocalized("mp.feedback.node", locale: locale),
+                options: nodeOptions,
+                selectedID: nodeID
+            ) { picked in
+                nodeID = picked.id
             }
-            .cySheet(isPresented: $showsNodePicker) {
-                CYRevolutPickerSheet(
-                    searchPrompt: appLocalized("mp.feedback.node", locale: locale),
-                    options: nodeOptions,
-                    selectedID: nodeID
-                ) { picked in
-                    nodeID = picked.id
-                }
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-            }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
         .themeDomain(.player)
-        .cySheet(detents: [.large])
     }
 
     @ViewBuilder private var form: some View {
@@ -200,23 +194,24 @@ import SwiftUI
                 .foregroundStyle(CYDS.Tone.text)
                 .multilineTextAlignment(.center)
                 .accessibilityIdentifier("journeyFeedback.received")
-            VStack(spacing: CYDS.Space.x3) {
-                Button(action: onClose) {
-                    Text("action.done").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.cy(.primary, fullWidth: true))
-                .accessibilityIdentifier("journeyFeedback.done")
-                Button {
-                    text = ""; nodeID = nil; onReset()
-                } label: {
-                    Text("mp.feedback.another").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.cy(.secondary, fullWidth: true))
-                .accessibilityIdentifier("journeyFeedback.another")
-            }
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, CYDS.Space.x6)
+        .padding(.top, CYDS.Space.x2)
+    }
+
+    @ViewBuilder private var receivedActions: some View {
+        Button(action: onClose) {
+            Text("action.done").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.cy(.primary, fullWidth: true))
+        .accessibilityIdentifier("journeyFeedback.done")
+        Button {
+            text = ""; nodeID = nil; onReset()
+        } label: {
+            Text("mp.feedback.another").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.cy(.secondary, fullWidth: true))
+        .accessibilityIdentifier("journeyFeedback.another")
     }
 
     private func problemText(_ problem: PostGameFeedbackDraft.Problem) -> Text {

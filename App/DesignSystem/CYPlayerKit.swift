@@ -379,7 +379,7 @@ extension View {
 }
 
 private struct CYFitSheetDetentModifier: ViewModifier {
-    @State private var height: CGFloat = 240
+    @State private var height: CGFloat = 0
     @QuestifyReduceMotion private var reduceMotion
 
     func body(content: Content) -> some View {
@@ -393,7 +393,8 @@ private struct CYFitSheetDetentModifier: ViewModifier {
                 }
             )
             .frame(maxHeight: .infinity, alignment: .top)
-            .presentationDetents([.height(min(height, CYSheetMetrics.fitCap))])
+            // The shared fitted-height detent (`CYSheetFitDetent`): the system glides between the two heights.
+            .cySheetFitDetent(height: height, cap: CYSheetMetrics.fitCap)
             .presentationDragIndicator(.visible)
             .animation(CYMotion.resolve(CYMotion.sheetDetent, reduceMotion: reduceMotion), value: height)
     }

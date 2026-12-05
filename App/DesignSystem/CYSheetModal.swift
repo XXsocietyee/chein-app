@@ -538,6 +538,9 @@ public struct CYPromptModal: View {
                 .accessibilityAddTraits(.isModal)
                 .accessibilityAction(.escape, onCancel)
         }
+        // Content-fitting: the panel moves to its new height, still centred, when the validation line comes or
+        // goes. Reduce Motion: at once.
+        .animation(reduceMotion ? nil : CYMotion.smooth, value: validationMessage)
     }
 
     public var panelCard: some View {
