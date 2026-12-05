@@ -28,6 +28,7 @@ import SwiftUI
         pending.forEach { $0.resume() }
         QuestLiveActivityCenter.shared.endOrphanedActivities()
         QuestPlanActivityCenter.shared.start()
+        CityIslandModel.shared.start()
     }
 }
 

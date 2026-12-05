@@ -396007,6 +396007,57 @@
           }
         }
       }
+    },
+    "cityIsland.intent.action": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "City Monopoly island button"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "城市大富翁灵动岛按钮"
+          }
+        }
+      }
+    },
+    "cityIsland.intent.action.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ends navigation, starts walking or closes a step from the island."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在灵动岛上结束导航、开始走或关掉引导。"
+          }
+        }
+      }
+    },
+    "cityIsland.intent.kind": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Action"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "动作"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
