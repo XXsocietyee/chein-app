@@ -42,6 +42,9 @@ struct RoamFinishReport: Equatable {
 @MainActor struct RoamFinishReportView: View {
     let report: RoamFinishReport
     let history: RoamFinishedHistoryReader
+    /// 迷雾 Mist v2 (`NativeR2Flags.mistV2`): the walk's Mist settlement replaces the report body. nil: unchanged.
+    var mistResult: MistWalkResult? = nil
+    var mistModel: MistSessionModel? = nil
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @State private var showShare = false
@@ -58,6 +61,20 @@ struct RoamFinishReport: Equatable {
     @Environment(\.analyticsEventClient) private var analytics
 
     var body: some View {
+        if let mistResult, let mistModel {
+            MistSettleView(result: mistResult, mist: mistModel, canShare: report.record != nil,
+                           onShare: { showShare = true }, onDone: { dismiss() })
+                .cySheet(isPresented: $showShare) {
+                    Group { if let record = report.record { NavigationStack { RoamHistoryShareView(record: record, reader: history) } } }
+                        .cySheet(detents: [.large])
+                }
+                .cyDomainScreen(.player)
+        } else {
+            reportBody
+        }
+    }
+
+    private var reportBody: some View {
         // mp-roam r3 (OWNER RULE, MP settle order pages/roam/index.wxml:893-948): date line → zone · 自由漫游 → rule →
         // 处到达 hero → six cells → 这段足迹 → stamp strip → (native P8 medals) → route map with 查看漫游数据 → bottom CTA.
         // P30: the result is a moment, then a door — Share (bordered capsule) beside the primary Done in the bottom bar,
