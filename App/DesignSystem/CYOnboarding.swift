@@ -1,44 +1,40 @@
 import SwiftUI
 
 // Onboarding (player, first launch): one "city disc" hero carries five steps; each step has a tiny demo of the
-// real mechanic. Presentation only: the flow reports `.register` / `.guest` to its host, which runs the existing
-// sign-in sheet / guest browse unchanged. Adapted from docs/release/motion-spec-onboarding.md.
+// real mechanic. Presentation only: the flow reports `.register` / `.guest` / `.skip` to its host, which runs the
+// existing sign-in sheet / guest browse unchanged. Adapted from docs/release/motion-spec-onboarding.md.
+// The host is `FirstLaunchOnboardingHost` (App/WelcomeView.swift), behind `FirstLaunchOnboarding.isEnabled`.
 
 // MARK: - State machine
 
+/// The order is the core loop. Case names are kept from the first design (fixtures use them):
+/// `welcome` = walking clears the fog (drag the disc), `stamps` = check in for a stamp, `roam` = quests and
+/// mini-games on real streets (hold GO), `clubs` = clubs and friends, `consent` = permissions, then the account.
 enum OnboardingStep: Int, CaseIterable, Identifiable {
-    case welcome, roam, stamps, clubs, consent
+    case welcome, stamps, roam, clubs, consent
     var id: Int { rawValue }
     var isFinal: Bool { self == .consent }
-    var showsSkip: Bool { !isFinal }
+    /// Skip is on every step, the last one included, so nobody is held on a page.
+    var showsSkip: Bool { true }
     var next: OnboardingStep? { OnboardingStep(rawValue: rawValue + 1) }
     var previous: OnboardingStep? { OnboardingStep(rawValue: rawValue - 1) }
 
     var eyebrowKey: LocalizedStringKey {
         switch self {
-        case .welcome: "onboarding.welcome.eyebrow"
-        case .roam: "onboarding.roam.eyebrow"
+        case .welcome: "onboarding.roam.eyebrow"
         case .stamps: "onboarding.stamps.eyebrow"
+        case .roam: "onboarding.quests.eyebrow"
         case .clubs: "onboarding.clubs.eyebrow"
-        case .consent: "onboarding.consent.eyebrow"
+        case .consent: "onboarding.permissions.eyebrow"
         }
     }
     var titleKey: LocalizedStringKey {
         switch self {
-        case .welcome: "onboarding.welcome.title"
-        case .roam: "onboarding.roam.title"
+        case .welcome: "onboarding.roam.title"
         case .stamps: "onboarding.stamps.title"
+        case .roam: "onboarding.quests.title"
         case .clubs: "onboarding.clubs.title"
-        case .consent: "onboarding.consent.title"
-        }
-    }
-    var bodyKey: LocalizedStringKey {
-        switch self {
-        case .welcome: "onboarding.welcome.body"
-        case .roam: "onboarding.roam.body"
-        case .stamps: "onboarding.stamps.body"
-        case .clubs: "onboarding.clubs.body"
-        case .consent: "onboarding.consent.body"
+        case .consent: "onboarding.permissions.title"
         }
     }
 }
@@ -56,7 +52,7 @@ enum OnboardingAction: Equatable {
 }
 
 /// What the host must do. The flow itself never touches sessions, consent or the network.
-enum OnboardingEffect: Equatable { case register, guest }
+enum OnboardingEffect: Equatable { case register, guest, skip }
 
 enum OnboardingReducer {
     @discardableResult
@@ -67,7 +63,8 @@ enum OnboardingReducer {
         case .back, .swipe(.backward):
             if let p = s.step.previous { s.step = p; s.direction = .backward }
         case .skip:
-            s.step = .consent; s.direction = .forward
+            // Skip leaves the flow from any step. The host records it as seen and shows what follows.
+            return .skip
         case .demoCompleted(let step):
             s.demoDone.insert(step)
         case .tapPrimary:
@@ -95,6 +92,10 @@ enum OBMotion {
 enum OBHeroMetrics {
     /// Fraction of the hero frame's short side. Accessibility sizes keep the smaller disc.
     static func discFill(accessibility: Bool) -> CGFloat { accessibility ? 0.82 : 0.92 }
+    /// The last step gives this share of the hero band to the permission rows; the disc shrinks with its frame.
+    static let finalHeroShare: CGFloat = 0.62
+    /// A drag on the fog disc clears it when the finger has travelled this far by the time it lifts.
+    static let clearDragDistance: CGFloat = 48
 }
 
 // MARK: - Pager
@@ -105,6 +106,12 @@ struct OnboardingFlow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     var onRegister: () -> Void
     var onGuest: () -> Void
+    /// Skip, from any step. In `replay` the last step's Done reports here too.
+    var onSkip: () -> Void
+    /// Replay from Settings: the last step ends with Done; no account or guest entry.
+    var replay: Bool
+    /// Host-supplied rows under the last step's title (the permission list). The kit never asks the OS itself.
+    var finalContent: AnyView?
     /// Host-supplied trailing control in the top bar (the Welcome "more" menu: language, drafts, settings).
     var topAccessory: AnyView?
     /// Fixtures only: plays the hold-GO / stamp / join demos and the account-pill morph by themselves (video capture).
@@ -112,10 +119,14 @@ struct OnboardingFlow: View {
     @State private var registered = false
     @Environment(\.locale) private var locale
 
-    init(initialStep: OnboardingStep = .welcome, topAccessory: AnyView? = nil, autoDemo: Bool = false, onRegister: @escaping () -> Void, onGuest: @escaping () -> Void) {
+    init(initialStep: OnboardingStep = .welcome, topAccessory: AnyView? = nil, autoDemo: Bool = false, replay: Bool = false,
+         finalContent: AnyView? = nil, onSkip: @escaping () -> Void = {}, onRegister: @escaping () -> Void, onGuest: @escaping () -> Void) {
         _state = State(initialValue: OnboardingState(step: initialStep))
         self.topAccessory = topAccessory
         self.autoDemo = autoDemo
+        self.replay = replay
+        self.finalContent = finalContent
+        self.onSkip = onSkip
         self.onRegister = onRegister
         self.onGuest = onGuest
     }
@@ -128,8 +139,9 @@ struct OnboardingFlow: View {
         let effect = OnboardingReducer.reduce(&next, action)
         if next != state { withAnimation(CYMotion.resolve(OBMotion.page, reduceMotion: reduceMotion)) { state = next } }
         switch effect {
-        case .register: onRegister()
+        case .register: if replay { onSkip() } else { onRegister() }
         case .guest: onGuest()
+        case .skip: onSkip()
         case nil: break
         }
     }
@@ -140,11 +152,10 @@ struct OnboardingFlow: View {
         send(.tapPrimary)
         guard !reduceMotion else { return }
         withAnimation(CYMotion.morph) { registered = true }
+        // One light haptic for the one action (owner rule 4).
         CYHaptics.selection.play()
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(250))
-            CYHaptics.success.play()
-            try? await Task.sleep(for: .milliseconds(700))
+            try? await Task.sleep(for: .milliseconds(950))
             withAnimation(CYMotion.morph) { registered = false }
         }
     }
@@ -168,10 +179,17 @@ struct OnboardingFlow: View {
             VStack(spacing: 0) {
                 topBar
                 if !heroHidden {
-                    OnboardingHero(step: step, done: state.demoDone)
-                        .frame(height: heroH)
+                    // The fog disc is the hero interaction: a drag clears it, and so do the button under it and the
+                    // VoiceOver action here. The other steps' discs are decoration and stay hidden from VoiceOver.
+                    OnboardingHero(step: step, done: state.demoDone) { send(.demoCompleted($0)) }
+                        .frame(height: step.isFinal ? heroH * OBHeroMetrics.finalHeroShare : heroH)
                         .padding(.top, topPad)
-                        .accessibilityHidden(true)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("onboarding.fog.label"))
+                        .accessibilityValue(state.demoDone.contains(.welcome) ? Text("onboarding.roam.done") : Text(verbatim: ""))
+                        .accessibilityAction { send(.demoCompleted(.welcome)) }
+                        .accessibilityAction(named: Text("onboarding.fog.clear")) { send(.demoCompleted(.welcome)) }
+                        .accessibilityHidden(step != .welcome)
                 }
                 ScrollView {
                     VStack(alignment: .center, spacing: CYSpacing.lg) {
@@ -179,21 +197,28 @@ struct OnboardingFlow: View {
                             send(.demoCompleted(step))
                         }
                         OnboardingCopy(step: step, direction: state.direction)
+                        if step.isFinal, let finalContent {
+                            finalContent
+                                .transition(.cyBlurSwap(distance: CYMotion.Distance.medium, blur: CYMotion.Blur.text, reduceMotion: reduceMotion))
+                        }
                     }
                     .padding(.horizontal, CYSpacing.xxl)
                     .padding(.top, CYSpacing.md)
+                    .padding(.bottom, CYSpacing.lg)
                     .frame(maxWidth: 620, alignment: .center)
                     .frame(maxWidth: .infinity)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                // Page swipes are an extra on the copy only; every step also advances with Continue. The disc keeps
+                // its own drag (tilt, and clearing the fog), so a drag there never turns the page.
+                .simultaneousGesture(pagingDrag)
             }
             }
         }
         .safeAreaInset(edge: .bottom) { footer }
-        .simultaneousGesture(pagingDrag)
         .environment(\.colorScheme, .dark)
         .task(id: step) {
-            guard autoDemo, step.isFinal else { return }
+            guard autoDemo, step.isFinal, !replay else { return }
             try? await Task.sleep(for: .milliseconds(1800))
             guard !Task.isCancelled else { return }
             registerTapped()
@@ -229,9 +254,12 @@ struct OnboardingFlow: View {
         VStack(spacing: CYSpacing.sm) {
             OnboardingDots(count: OnboardingStep.allCases.count, index: step.rawValue)
                 .padding(.bottom, CYSpacing.sm)
-            if step.isFinal { OnboardingConsentNote() }
+            if step.isFinal && !replay { OnboardingConsentNote() }
             Group {
-                if step.isFinal {
+                if step.isFinal && replay {
+                    CYPillButton("action.done", style: .primary) { send(.tapPrimary) }
+                        .accessibilityIdentifier("onboarding.done")
+                } else if step.isFinal {
                     OBMorphPill(titleKey: "onboarding.createAccount", done: registered) { registerTapped() }
                         .accessibilityIdentifier("welcome.player")
                 } else {
@@ -240,7 +268,7 @@ struct OnboardingFlow: View {
                 }
             }
             .animation(CYMotion.resolve(OBMotion.page, reduceMotion: reduceMotion), value: step.isFinal)
-            if step.isFinal {
+            if step.isFinal && !replay {
                 Button("welcome.browse") { send(.tapGuest) }
                     .cyText(.bodyMedium)
                     .foregroundStyle(CYColor.textSecondary)
@@ -296,6 +324,7 @@ struct OnboardingBackdrop: View {
 struct OnboardingDots: View {
     let count: Int
     let index: Int
+    @QuestifyReduceMotion private var reduceMotion
     var body: some View {
         HStack(spacing: 6) {
             ForEach(0..<count, id: \.self) { i in
@@ -304,7 +333,7 @@ struct OnboardingDots: View {
                     .frame(width: i == index ? 20 : 6, height: 6)
             }
         }
-        .animation(OBMotion.page, value: index)
+        .animation(CYMotion.resolve(OBMotion.page, reduceMotion: reduceMotion), value: index)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("onboarding.progress \(String(index + 1)) \(String(count))"))
         .accessibilityIdentifier("onboarding.dots")
@@ -321,9 +350,11 @@ struct OnboardingCopy: View {
     var body: some View {
         let zh = OBType.isChinese(locale)
         VStack(alignment: .center, spacing: CYSpacing.sm) {
+            // Audit 2026-11-28: the eyebrow was secondary grey on indigo. 85 % white is about 12:1 on the darkest
+            // stop of the ground and above 9:1 on the lightest.
             Text(step.eyebrowKey)
                 .font(.footnote.weight(zh ? .medium : .semibold))
-                .foregroundStyle(CYColor.textSecondary)
+                .foregroundStyle(.white.opacity(0.85))
                 .fixedSize(horizontal: false, vertical: true)
             Text(step.titleKey)
                 // EN: Rounded Heavy. zh-Hans: PingFang Semibold 30 (never Heavy: the strokes clog).
@@ -334,18 +365,12 @@ struct OnboardingCopy: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("onboarding.title")
-            Text(step.bodyKey)
-                .cyText(.body)
-                .foregroundStyle(.white.opacity(0.6))
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: 300)
         }
         .frame(maxWidth: .infinity, alignment: .center)
         .id(step)
-        .transition(reduceMotion ? .opacity : .asymmetric(
-            insertion: .opacity.combined(with: .offset(y: direction == .forward ? 16 : -16)).animation(OBMotion.copyIn),
-            removal: .opacity.combined(with: .offset(y: -10)).animation(OBMotion.copyOut)))
+        // One line per step. It arrives blur-to-sharp on the same animation that moves the disc (one move, not a
+        // slide change). Reduce Motion: the kit transition is a cross-fade.
+        .transition(.cyBlurSwap(distance: CYMotion.Distance.medium, blur: CYMotion.Blur.text, reduceMotion: reduceMotion))
     }
 }
 
@@ -367,11 +392,115 @@ struct OnboardingConsentNote: View {
     }
 }
 
+// MARK: - Permission rows (last step)
+
+/// What one permission row shows. The host owns the OS state and the request; the kit only draws it.
+enum OnboardingPermissionState: Equatable {
+    /// Not read yet: the row shows a dash, never a guess.
+    case unknown
+    case notAsked, allowed, off
+    /// Asked by the feature that first needs it, not here (camera).
+    case whenNeeded
+
+    /// The player answered the system prompt with yes (not a first read that was already on).
+    static func justAllowed(_ old: OnboardingPermissionState, _ new: OnboardingPermissionState) -> Bool {
+        old == .notAsked && new == .allowed
+    }
+}
+
+/// One permission: its name, its reason in one line, and its own control. The reason is on screen before the
+/// control can be pressed, so the system prompt never comes first.
+struct OnboardingPermissionRow: View {
+    let glyph: String
+    let titleKey: LocalizedStringKey
+    let reasonKey: LocalizedStringKey
+    let state: OnboardingPermissionState
+    let identifier: String
+    var action: () -> Void = {}
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout(spacing: CYSpacing.md))
+        layout {
+            HStack(alignment: .top, spacing: CYSpacing.md) {
+                Image(systemName: glyph)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .frame(width: 28)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(titleKey)
+                        .cyText(.bodyMedium)
+                        .foregroundStyle(.white)
+                    Text(reasonKey)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(.white.opacity(0.72))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .accessibilityElement(children: .combine)
+            control
+        }
+        .padding(.horizontal, CYSpacing.lg)
+        .padding(.vertical, CYSpacing.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CYNight.glassFill, in: RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
+        .cyMotion(.snappy, value: state)
+        .cyHaptic(.impactLight, trigger: state, where: OnboardingPermissionState.justAllowed)
+    }
+
+    @ViewBuilder private var control: some View {
+        switch state {
+        case .unknown:
+            Text(verbatim: "—")
+                .cyText(.bodyMedium)
+                .foregroundStyle(.white.opacity(0.72))
+                .accessibilityLabel(Text("onboarding.permissions.unknown"))
+        case .notAsked:
+            button("onboarding.permissions.allow")
+        case .off:
+            button("onboarding.permissions.openSettings")
+        case .allowed:
+            Label("onboarding.permissions.on", systemImage: "checkmark")
+                .cyText(.bodyMedium)
+                .foregroundStyle(.white.opacity(0.85))
+                .accessibilityIdentifier(identifier + ".on")
+        case .whenNeeded:
+            Text("onboarding.permissions.whenNeeded")
+                .cyText(.bodyCompact)
+                .foregroundStyle(.white.opacity(0.72))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func button(_ key: LocalizedStringKey) -> some View {
+        Button(action: action) {
+            Text(key)
+                .cyText(.bodyMedium)
+                .foregroundStyle(CYColor.textPrimary)
+                .padding(.horizontal, CYSpacing.lg)
+                .frame(minHeight: CYSpacing.minTouchTarget)
+                .background(Capsule().strokeBorder(CYColor.borderStrong, lineWidth: 1.5))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.cyPressable)
+        .accessibilityLabel(Text(key))
+        .accessibilityValue(Text(titleKey))
+        .accessibilityHint(Text(reasonKey))
+        .accessibilityIdentifier(identifier)
+    }
+}
+
 // MARK: - Hero
 
 struct OnboardingHero: View {
     let step: OnboardingStep
     let done: Set<OnboardingStep>
+    /// A drag on the fog disc that travelled far enough reports the step here when the finger lifts.
+    var onClear: (OnboardingStep) -> Void = { _ in }
     @QuestifyReduceMotion private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -385,7 +514,8 @@ struct OnboardingHero: View {
         GeometryReader { geo in
             let base = min(geo.size.width, geo.size.height)
             let fill = OBHeroMetrics.discFill(accessibility: typeSize >= .accessibility1)
-            let size = base * (step.isFinal ? 0.62 : fill)
+            // The last step's frame is already shorter (`OBHeroMetrics.finalHeroShare`), so the disc shrinks with it.
+            let size = base * fill
             ZStack {
                 CityDisc(tilt: reduceMotion ? .zero : tilt, softSpecular: !reduceTransparency)
                     .frame(width: size, height: size)
@@ -404,7 +534,7 @@ struct OnboardingHero: View {
             .rotation3DEffect(.degrees(reduceMotion ? 0 : Double(tilt.width) * 8), axis: (0, 1, 0), perspective: 0.6)
             .offset(y: breathing && !reduceMotion ? -5 : 0)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            // Hold-GO demo done: a ripple crosses the disc as the fog clears (Metal; no-op under RM / Low Power).
+            // Fog cleared: one ripple crosses the disc (Metal; no-op under RM / Low Power). The only hero effect.
             .obWave(origin: CGPoint(x: geo.size.width / 2, y: geo.size.height / 2), trigger: wave)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
@@ -414,7 +544,15 @@ struct OnboardingHero: View {
                         tilt = CGSize(width: max(-1, min(1, v.translation.width / 120)), height: max(-1, min(1, v.translation.height / 120)))
                     }
                 }
-                .onEnded { _ in withAnimation(CYMotion.snappy) { tilt = .zero } })
+                .onEnded { v in
+                    withAnimation(CYMotion.resolve(CYMotion.snappy, reduceMotion: reduceMotion)) { tilt = .zero }
+                    // Clearing waits for the finger to lift, so its haptic never fires during the drag. It works
+                    // under Reduce Motion too (the fog cross-fades).
+                    let travelled = hypot(v.translation.width, v.translation.height)
+                    if step == .welcome, !done.contains(.welcome), travelled >= OBHeroMetrics.clearDragDistance {
+                        onClear(.welcome)
+                    }
+                })
             .onAppear {
                 if !reduceMotion { withAnimation(OBMotion.idle) { breathing = true } }
                 gyro.start(reduceMotion: reduceMotion)
@@ -423,7 +561,7 @@ struct OnboardingHero: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { gyro.start(reduceMotion: reduceMotion) } else { gyro.stop() }
             }
-            .onChange(of: done.contains(.roam)) { _, cleared in
+            .onChange(of: done.contains(.welcome)) { _, cleared in
                 if cleared { wave += 1 }
             }
         }
@@ -431,10 +569,12 @@ struct OnboardingHero: View {
 
     @ViewBuilder private func stepLayer(size: CGFloat) -> some View {
         switch step {
-        case .welcome: FogWindow(size: size, tilt: tilt, gyro: gyro, wordmark: true)
+        case .welcome: FogWindow(size: size, tilt: tilt, gyro: gyro, revealed: done.contains(.welcome), wordmark: true)
         case .roam:
             ZStack {
-                FogWindow(size: size, tilt: tilt, gyro: gyro, revealed: done.contains(.roam), entrance: false)
+                // The map stays as the player left it on the first step; GO lights the coin only.
+                FogWindow(size: size, tilt: tilt, gyro: gyro, revealed: done.contains(.welcome) || done.contains(.roam),
+                          entrance: false, showsRing: false)
                 GOFace(size: size, lit: done.contains(.roam))
             }
         case .stamps: StampSeal(size: size, stamped: done.contains(.stamps))
@@ -469,7 +609,8 @@ struct CityDisc: View {
 }
 
 /// Step 1: the city disc is dark fog with six lit windows; a torn window follows the drag and the 城瘾 wordmark blooms
-/// at 1.4 s. Step 2 reuses it: `revealed` clears the fog (fade + grow) with a lantern ring.
+/// at 1.4 s. `revealed` clears the fog (fade + grow) with a lantern ring; the GO step reuses the map as it was left.
+/// Per-frame work is unchanged: clearing only flips `revealed` on the existing layers.
 struct FogWindow: View {
     let size: CGFloat
     let tilt: CGSize
@@ -477,6 +618,8 @@ struct FogWindow: View {
     var revealed = false
     var entrance = true
     var wordmark = false
+    /// The lantern ring that leaves the disc when the fog clears. Off where the map only carries a cleared state over.
+    var showsRing = true
     @QuestifyReduceMotion private var reduceMotion
     @State private var ring = false
 
@@ -493,15 +636,16 @@ struct FogWindow: View {
             Circle()
                 .fill(RadialGradient(
                     colors: [.clear, CYNight.indigo.opacity(0.72), CYNight.ink0.opacity(0.92)],
-                    center: UnitPoint(x: 0.5 + tilt.width * 0.3, y: 0.5 + tilt.height * 0.3),
+                    center: UnitPoint(x: 0.5 + (reduceMotion ? 0 : tilt.width) * 0.3, y: 0.5 + (reduceMotion ? 0 : tilt.height) * 0.3),
                     startRadius: inner * 0.24, endRadius: inner * 0.60))
                 .frame(width: inner, height: inner)
-                .scaleEffect(revealed ? 1.5 : 1)
+                // Reduce Motion: the fog cross-fades away in place, no growth.
+                .scaleEffect(revealed && !reduceMotion ? 1.5 : 1)
                 .opacity(revealed ? 0 : 1)
                 .animation(reduceMotion ? CYMotion.fade : CYMotion.reveal, value: revealed)
                 .clipShape(Circle())
             OBLanternWindows(size: inner, dragTilt: reduceMotion ? .zero : tilt, tilt: gyro, entrance: entrance, dim: revealed)
-            if revealed && !reduceMotion {
+            if revealed && showsRing && !reduceMotion {
                 Circle().strokeBorder(CYNight.lantern.opacity(ring ? 0 : 0.7), lineWidth: 2)
                     .frame(width: inner, height: inner)
                     .scaleEffect(ring ? 1.25 : 0.35)
@@ -513,7 +657,7 @@ struct FogWindow: View {
     }
 }
 
-/// Step 2: the GO coin. Lights up (fog clears) once the hold demo is done.
+/// Quests step: the GO coin. Lights up once the hold demo is done.
 struct GOFace: View {
     let size: CGFloat
     let lit: Bool
@@ -536,10 +680,10 @@ struct GOFace: View {
     }
 }
 
-/// Step 3: stamp demo, the section 5A choreography at 70 % scale (lift 28 pt instead of 40, 25 particles instead of 36).
-/// 0 anticipation (1.15, rises) -> 120 heavy impact, squash 0.92 -> 120-420 ink ring + wave -> 250 success ->
-/// 300-700 lantern burst -> 350 title rises 10 pt -> 600 passport count rolls. Reduce Motion: crossfade to the final
-/// state with a single success haptic.
+/// Stamp step: the section 5A choreography at 70 % scale (lift 28 pt instead of 40).
+/// 0 anticipation (1.15, rises) -> 120 impact, squash 0.92 -> 120-420 ink ring + wave -> 350 title rises 10 pt ->
+/// 600 passport count rolls. Reduce Motion: crossfade to the final state.
+/// Owner rules 2 and 4 (2026-12-05): no particle burst, and the one haptic is the demo button's own.
 struct StampSeal: View {
     let size: CGFloat
     let stamped: Bool
@@ -551,7 +695,6 @@ struct StampSeal: View {
     @State private var inked = false
     @State private var titleIn = false
     @State private var count = 0
-    @State private var burst = 0
     @State private var wave = 0
     @State private var sequence: Task<Void, Never>?
 
@@ -573,9 +716,6 @@ struct StampSeal: View {
         .offset(y: lift)
         .frame(width: size, height: size)
         .obWave(origin: CGPoint(x: size / 2, y: size / 2), trigger: wave, amp: 7)
-        .overlay {
-            if burst > 0 { OBBurst(origin: .center, count: 25, duration: 1.0, radius: size * 0.5).id(burst) }
-        }
         .overlay(alignment: .bottom) {
             Text("onboarding.stamps.slam")
                 .cyText(.bodyMedium)
@@ -611,21 +751,17 @@ struct StampSeal: View {
 
     private func play() {
         sequence?.cancel()
-        guard !reduceMotion else { settle(animated: true); CYHaptics.success.play(); return }
+        guard !reduceMotion else { settle(animated: true); return }
         sequence = Task { @MainActor in
             func wait(_ ms: Int) async -> Bool { try? await Task.sleep(for: .milliseconds(ms)); return !Task.isCancelled }
             withAnimation(CYMotion.press) { scale = 1.15; lift = -28 }                          // 0 anticipation
             guard await wait(120) else { return }
-            CYHaptics.impactHeavy.play()                                                         // 120 impact
             withAnimation(.spring(response: 0.16, dampingFraction: 0.55)) { scale = 0.92; lift = 6; inked = true }
             withAnimation(CYMotion.enter) { ring = 1 }                                          // 120-420 ink ring
             wave += 1
             guard await wait(130) else { return }
-            CYHaptics.success.play()                                                             // 250 success
-            withAnimation(CYMotion.snappy) { scale = 1; lift = 0 }
-            guard await wait(50) else { return }
-            burst += 1                                                                           // 300 burst
-            guard await wait(50) else { return }
+            withAnimation(CYMotion.snappy) { scale = 1; lift = 0 }                              // 250 settle
+            guard await wait(100) else { return }
             withAnimation(CYMotion.enter) { titleIn = true }                                  // 350 title
             guard await wait(250) else { return }
             withAnimation(CYMotion.smooth) { count = 1 }                                       // 600 count rolls
@@ -689,8 +825,7 @@ struct OnboardingDemo: View {
     var body: some View {
         Group {
             switch step {
-            case .welcome:
-                OBDragHint(titleKey: "onboarding.welcome.hint")
+            case .welcome: FogClearDemo(done: done, autoplay: autoplay, onComplete: onComplete)
             case .roam: GOHoldDemo(stacked: stacked, done: done, autoplay: autoplay, onComplete: onComplete)
             case .stamps:
                 DemoRow(stacked: stacked, done: done, buttonKey: "onboarding.stamps.action", doneKey: "onboarding.stamps.done",
@@ -704,6 +839,49 @@ struct OnboardingDemo: View {
         }
         .frame(maxWidth: .infinity, alignment: .center)
         .frame(minHeight: step == .welcome || step == .consent ? 0 : 56)
+    }
+}
+
+/// The fog step's button: the same clearing a drag on the disc does, for a tap, Switch Control and VoiceOver.
+/// It swaps in place to "Fog cleared".
+private struct FogClearDemo: View {
+    let done: Bool
+    var autoplay = false
+    let onComplete: () -> Void
+    @QuestifyReduceMotion private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            if done {
+                Label("onboarding.roam.done", systemImage: "checkmark")
+                    .cyText(.bodyMedium)
+                    .foregroundStyle(.white.opacity(0.85))
+                    .padding(.horizontal, CYSpacing.lg)
+                    .frame(minHeight: CYSpacing.minTouchTarget)
+                    .obGlassCapsule()
+                    .accessibilityElement(children: .combine)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            } else {
+                Button(action: onComplete) {
+                    OBDragHint(titleKey: "onboarding.welcome.hint")
+                        .frame(minHeight: CYSpacing.minTouchTarget)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.cyPressable)
+                .accessibilityLabel(Text("onboarding.fog.clear"))
+                .accessibilityIdentifier("onboarding.demo")
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            }
+        }
+        .animation(CYMotion.resolve(OBMotion.demoSuccess, reduceMotion: reduceMotion), value: done)
+        // Light, once, when the fog clears (drag release, button or VoiceOver action).
+        .cyHaptic(.impactLight, trigger: done, where: CYHapticTransition.turnedOn)
+        .task {
+            guard autoplay, !done else { return }
+            try? await Task.sleep(for: .milliseconds(1800))
+            guard !Task.isCancelled else { return }
+            onComplete()
+        }
     }
 }
 
@@ -751,7 +929,8 @@ private struct DemoRow: View {
     }
 }
 
-/// Press and hold GO for 0.9 s: three rings, progress ring, haptic ticks. VoiceOver gets a one-step action.
+/// Press and hold GO for 0.9 s: three rings, progress ring. VoiceOver gets a one-step action.
+/// One light haptic when it completes; none while the finger is down (owner rule 4).
 private struct GOHoldDemo: View {
     let stacked: Bool
     let done: Bool
@@ -759,7 +938,6 @@ private struct GOHoldDemo: View {
     let onComplete: () -> Void
     @QuestifyReduceMotion private var reduceMotion
     @State private var progress: CGFloat = 0
-    @State private var ticks: Task<Void, Never>?
 
     var body: some View {
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.md)) : AnyLayout(HStackLayout(spacing: CYSpacing.lg))
@@ -783,17 +961,14 @@ private struct GOHoldDemo: View {
                 progress = 0; onComplete()
             }, onPressingChanged: { pressing in
                 withAnimation(pressing ? CYMotion.progress(0.9) : CYMotion.snappy) { progress = pressing && !reduceMotion ? 1 : 0 }
-                ticks?.cancel()
-                if pressing { ticks = tickHaptics() }
             })
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("onboarding.roam.demo.label"))
             .accessibilityHint(Text("onboarding.roam.demo.hint"))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { onComplete() }
-            .accessibilityAction(named: Text("onboarding.fog.clear")) { onComplete() }
             .accessibilityIdentifier("onboarding.demo")
-            Text(done ? "onboarding.roam.done" : "onboarding.roam.prompt")
+            Text(done ? "onboarding.quests.done" : "onboarding.roam.prompt")
                 .cyText(.bodyCompact).foregroundStyle(.white.opacity(0.85))
                 .lineLimit(2)
                 .minimumScaleFactor(0.85)
@@ -810,30 +985,17 @@ private struct GOHoldDemo: View {
         .padding(.vertical, CYSpacing.xs)
         .obGlassCapsule()
         .animation(CYMotion.fade, value: done)
-        .cyHaptic(.impactHeavy, trigger: done, where: CYHapticTransition.turnedOn)
+        .cyHaptic(.impactLight, trigger: done, where: CYHapticTransition.turnedOn)
         .task {
-            // Fixture capture: hold 900 ms (ticks at 200 / 400 ms), then commit.
+            // Fixture capture: hold 900 ms, then commit.
             guard autoplay, !done else { return }
             try? await Task.sleep(for: .milliseconds(1000))
             guard !Task.isCancelled else { return }
             if !reduceMotion { withAnimation(CYMotion.progress(0.9)) { progress = 1 } }
-            ticks = tickHaptics()
             try? await Task.sleep(for: .milliseconds(900))
             guard !Task.isCancelled else { return }
             progress = 0
             onComplete()
-        }
-    }
-
-    /// GO hold ticks (spec 3.6): impactLight at 200 and 400 ms; the commit haptic fires on completion.
-    private func tickHaptics() -> Task<Void, Never> {
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(200))
-            guard !Task.isCancelled else { return }
-            CYHaptics.impactLight.play()
-            try? await Task.sleep(for: .milliseconds(200))
-            guard !Task.isCancelled else { return }
-            CYHaptics.impactLight.play()
         }
     }
 }

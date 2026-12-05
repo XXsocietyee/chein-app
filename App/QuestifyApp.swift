@@ -17,6 +17,7 @@ struct QuestifyApp: App {
         if ProcessInfo.processInfo.arguments.contains("--uitesting-first-launch-language") {
             UserDefaults.standard.removeObject(forKey:"preferences.language")
         }
+        FirstLaunchOnboarding.resetIfRequested() // `--reset-onboarding`: show the first-launch flow again
         #endif
     }
     var body: some Scene {
@@ -294,6 +295,10 @@ struct SessionRootView: View {
     @StateObject private var merchantRootCoordinator = MerchantRootModeCoordinator()
     /// G2-launch: a returning guest opens on the tabs (MP: no sign-in on open); first run shows the welcome.
     @State private var browsingAsGuest=WelcomeGuestLaunch.startsAsGuest()
+    /// cloud-1205 onboarding: the designed flow in front of the welcome screen, once (`FirstLaunchOnboarding.isEnabled`).
+    @State private var showsFirstLaunchOnboarding=FirstLaunchOnboarding.shouldPresent()
+    /// The flow ended on 创建账号: the welcome screen opens its own sign-in sheet once.
+    @State private var welcomeOpensSignIn=false
     @State private var selectedTab=RootTab.home
     /// W3-6: one-shot presentation requests from a chein:// link; the owning screen clears them when it consumes them.
     @State private var deepLinkTicketPass=false
@@ -593,15 +598,32 @@ struct SessionRootView: View {
                 } else {
                 playerTabs
                 }
+            } else if showsFirstLaunchOnboarding {
+                FirstLaunchOnboardingHost(onFinish: { outcome in
+                    showsFirstLaunchOnboarding = false
+                    switch outcome {
+                    case .guest: browsingAsGuest = true
+                    case .register: welcomeOpensSignIn = true
+                    case .skip: break
+                    }
+                })
+                    .roleTheme(.player)
+                    .sessionOfflineBanner(reachability: reachability, session: session)
+                    .transition(.opacity)
             } else {
-                WelcomeView(onBrowse:{ browsingAsGuest=true })
+                WelcomeView(onBrowse:{ browsingAsGuest=true }, opensSignIn: welcomeOpensSignIn)
                     .cyScreenStyle()
                     .roleTheme(.player)
                     .sessionOfflineBanner(reachability: reachability, session: session)
+                    .transition(.opacity)
             }
         }
         .linkedMiniProgramAccountNote(session: session)
         .onAppear { reachability.start() }
+        // A restored or new account is not a first-run player: the flow never comes back for them after sign-out.
+        .onChange(of: session.account != nil) { _, signedIn in
+            if signedIn, showsFirstLaunchOnboarding { showsFirstLaunchOnboarding = false; FirstLaunchOnboarding.markSeen() }
+        }
         return chain6(chain5(chain4(chain3(chain2(chain1(chain0(base)))))))
     }
 

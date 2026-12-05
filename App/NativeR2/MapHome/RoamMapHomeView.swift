@@ -183,6 +183,11 @@ struct RoamMapHomeDependencies {
                 .accessibilityLabel(Text("nativeR2.mapHome.mapModes"))
                 .accessibilityIdentifier("roam.mapHome.mapModes")
             }
+            // cloud-1205 onboarding: location off, said on the map itself. With no area chosen the peek card
+            // below already says it, so the pill shows only once an area is on the map.
+            if area != nil, let provider = dependencies.locationSettings {
+                RoamMapLocationOffPill(provider: provider)
+            }
         }
         .padding(.horizontal, CYDS.Space.pageX)
         .padding(.top, CYDS.Space.x2)
