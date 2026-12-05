@@ -26,6 +26,10 @@ struct RoamSessionToolsSheetView: View {
     @State private var presenceFailed = false
     /// ROAM-r11-6: 清空本机缓存 (MP pages/roam/index.js:5637-5651). Nil hides the row.
     var onClearLocal: (@MainActor () -> Bool)? = nil
+    /// 迷雾 Mist v2: nearby walkers are listed without anyone's percentage (no ranking).
+    var hidesPercentages = false
+    /// 迷雾 Mist v2: 玩法 opens the Mist rules.
+    var mistRules = false
     @Environment(\.socialRoamCapabilities) private var capabilities
     @State private var clearAsk = false
     @State private var clearResult: LocalizedStringKey?
@@ -50,7 +54,7 @@ struct RoamSessionToolsSheetView: View {
                 }
                 .accessibilityIdentifier("roamTools.more.runners")
                 NavigationLink {
-                    RoamLiveHowToView()
+                    if mistRules { MistRulesView() } else { RoamLiveHowToView() }
                 } label: {
                     Label("roamTools.more.howto", systemImage: "info.circle")
                 }
@@ -293,7 +297,7 @@ struct RoamSessionToolsSheetView: View {
                     if !runner.elapsedLabel.isEmpty {
                         Text(verbatim: runner.elapsedLabel).cyText(.meta, monospacedDigit: true)
                     }
-                    if let explore = runner.explorePercent {
+                    if !hidesPercentages, let explore = runner.explorePercent {
                         Text("roamTools.runners.explore \(explore)").cyText(.meta, monospacedDigit: true)
                     }
                 }
