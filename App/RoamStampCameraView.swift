@@ -283,7 +283,9 @@ import UIKit
     }
     private func celebrateCreatedStamp() {
         guard let celebrations, case .created(let stampID)? = coordinator?.phase else { return }
-        celebrations.enqueue(.stamp(CYStampPayload(id: "stamp-\(stampID)", place: nil, passportCount: nil)))
+        // The stamp shown is the stamp made: the captured photo itself (cloud-1205 reward-moments).
+        celebrations.enqueue(.stamp(CYStampPayload(id: "stamp-\(stampID)", place: nil, passportCount: nil,
+                                                   artData: coordinator?.selection?.jpeg)))
     }
     private func stop() { captureGeneration += 1; work?.cancel(); work = nil; coordinator?.cancel(); coordinator?.changed = nil; localDraft = RoamCityStampDraft() }
     /// 投一张换一张: `api/roam/stamp/exchange {givenStampId}`; a retry reuses the created stamp (MP citystamp/index.js:270).

@@ -4,6 +4,10 @@ import SwiftUI
 /// e4 celebration + state kit (docs/release/motion-spec-celebration.md), wave 3 B5 choreographies (specs/design-wave3.md 5A/5B). Offline, synthetic, DEBUG only; the live mounts are RoamBrowserView (stamp), ObjectBadgeDetailView and GrowthCenterView (badge).
 /// `--design-fixture celebration-stamp | celebration-badge | celebration-roam | celebration-roam-unknown | celebration-queue`
 /// plus `celebration-stamp-count` (known passport count rolls 11 to 12), `celebration-roam-route`, `celebration-badge-long`, `celebration-share-walk` and `celebration-share-badge`,
+/// cloud-1205 reward-moments, the app-level queue drawn in its overlay window with both exits (the collection exit is logged):
+/// `celebration-root-stamp` (album stamp: count rolls, seal flies to the passport tile, See my stamps + Share),
+/// `celebration-root-stamp-play` (a play check-in: not an album stamp, initial on the seal, Share only),
+/// `celebration-root-badge` (View badge + Share + ✕), `celebration-root-roam`, `celebration-root-queue`,
 /// and `state-offline | state-server | state-empty | state-empty-compact`. Add `-zh` for Simplified Chinese copy
 /// and `--uitesting-reduce-motion` for the fallback. The celebration fixtures log every haptic with its timestamp.
 enum E4CelebrationFixtures {
@@ -20,6 +24,11 @@ enum E4CelebrationFixtures {
         case "celebration-queue": return wrap(E4CelebrationLab(script: .queue), locale)
         case "celebration-roam-route": return wrap(E4CelebrationLab(script: .roamRoute), locale)
         case "celebration-badge-long": return wrap(E4CelebrationLab(script: .badgeLong), locale)
+        case "celebration-root-stamp": return wrap(E4CelebrationLab(script: .stampCount, root: true), locale)
+        case "celebration-root-stamp-play": return wrap(E4CelebrationLab(script: .stampPlay, root: true), locale)
+        case "celebration-root-badge": return wrap(E4CelebrationLab(script: .badge, root: true), locale)
+        case "celebration-root-roam": return wrap(E4CelebrationLab(script: .roamRoute, root: true), locale)
+        case "celebration-root-queue": return wrap(E4CelebrationLab(script: .queue, root: true), locale)
         case "celebration-share-walk": return wrap(E4ShareSheetLab(walk: true), locale)
         case "celebration-share-badge": return wrap(E4ShareSheetLab(walk: false), locale)
         case "state-offline": return wrap(E4StateLab(mode: .offline), locale)
@@ -37,10 +46,23 @@ enum E4CelebrationFixtures {
 
 // MARK: - Celebrations
 
-private enum E4CelebrationScript { case stamp, stampCount, badge, badgeLong, roam, roamUnknown, roamRoute, queue }
+private enum E4CelebrationScript { case stamp, stampCount, stampPlay, badge, badgeLong, roam, roamUnknown, roamRoute, queue }
+
+/// The local host (stamp overlay, badge cover, summary sheet) or the app-level host (overlay window).
+private struct E4CelebrationMount: ViewModifier {
+    let center: CYCelebrationCenter
+    let root: Bool
+    let onShare: (CYCelebrationEvent) -> Void
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if root { content.cyCelebrationRoot(center) } else { content.cyCelebrations(center, onShare: onShare) }
+    }
+}
 
 private struct E4CelebrationLab: View {
     let script: E4CelebrationScript
+    /// cloud-1205: mount as the app root does (overlay window, collection exits).
+    var root = false
     @State private var center = CYCelebrationCenter()
     @State private var log: [String] = []
     @State private var run = 0
@@ -60,8 +82,9 @@ private struct E4CelebrationLab: View {
         }
         .padding(CYSpacing.pageHorizontal)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .cyCelebrations(center, onShare: { _ in log.append("share tapped") })
+        .modifier(E4CelebrationMount(center: center, root: root, onShare: { _ in log.append("share tapped") }))
         .task {
+            if root { center.openCollection = { payload in log.append("open collection: \(payload.key)") } }
             let started = ProcessInfo.processInfo.systemUptime
             center.haptics = { haptic in
                 let t = ProcessInfo.processInfo.systemUptime - started
@@ -81,6 +104,8 @@ private struct E4CelebrationLab: View {
             center.enqueue(.stamp(CYStampPayload(id: "s\(n)", place: "Lantern Gate (example)")))
         case .stampCount:
             center.enqueue(.stamp(CYStampPayload(id: "s\(n)", place: "Lantern Gate (example)", passportCount: 12)))
+        case .stampPlay:
+            center.enqueue(.stamp(CYStampPayload(id: "s\(n)", place: "Lantern Gate (example)", inAlbum: false)))
         case .badge:
             center.enqueue(.badge(CYBadgePayload(id: "b\(n)", name: "Night Walker", symbol: "moon.stars.fill")))
         case .roam:

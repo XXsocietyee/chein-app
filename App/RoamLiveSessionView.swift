@@ -88,6 +88,9 @@ import QuestifyCore
     /// Haptic selection trigger shared by the right-edge teammate rail and bottom 3-button glass dock.
     @State private var dockSelectionTick = 0
     @Environment(\.analyticsEventClient) private var analytics
+    /// cloud-1205 reward-moments: the app celebration queue (nil in fixtures) and the badge re-read after a finish.
+    @Environment(\.cyCelebrationCenter) private var celebrations
+    @Environment(\.rewardBadgeCheck) private var rewardBadgeCheck
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     @Environment(\.roamFinishedRecordsArchive) private var roamFinishedRecordsArchive
     @State private var uploadedFinishedRecords: Set<Int> = []
@@ -1240,7 +1243,13 @@ import QuestifyCore
            uploadedFinishedRecords.insert(id).inserted {
             Task { await upload(bundle) }
         }
-        // Presentation only: the summary follows the existing settled-and-archived state; the queue dedupes a re-delivery.
+        // Presentation only: the summary follows the existing settled-and-archived state; the queue dedupes a re-delivery
+        // (key `roam:<server session id>`), so re-entering a finished walk never replays it.
+        if id != nil, let celebrations, let payload = RoamSummaryCelebration.payload(owner, history: model.finishedHistory) {
+            celebrations.enqueue(.roamSummary(payload))
+            // A badge this walk earned shows after the summary, from the same queue.
+            rewardBadgeCheck?.run()
+        }
         if id != nil {
             let result = owner.settlement?.result
             MiniProgramAnalytics.track(analytics, "roam_finish", bizType: "roam",
@@ -1264,7 +1273,8 @@ import QuestifyCore
         .modifier(RoamGuideJournalFeed(journal: guideJournal, placeName: owner.placeMemory?.placeName, placeText: owner.placeMemory?.text,
                                        routeStory: owner.settlement?.result?.routeStory))
         // P-040: the settle moment is a system success haptic (the summary itself is the finish report).
-        .sensoryFeedback(.success, trigger: RoamSummaryCelebration.settledSessionID(owner)) { old, new in new != nil && new != old }
+        // cloud-1205: with the celebration queue mounted the summary plays the one success haptic itself.
+        .sensoryFeedback(.success, trigger: celebrations == nil ? RoamSummaryCelebration.settledSessionID(owner) : nil) { old, new in new != nil && new != old }
         // MP `_triggerCelebration('checkin-success')` (pages/roam/index.js:4582): a confirmed shop check-in is a success haptic.
         .sensoryFeedback(.success, trigger: owner.record?.confirmedShops.count ?? 0, condition: CYHapticTransition.increased)
         .onChange(of: RoamSummaryCelebration.settledSessionID(owner), initial: true) { _, id in settledSessionChanged(id) }

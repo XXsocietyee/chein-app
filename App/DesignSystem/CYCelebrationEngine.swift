@@ -28,6 +28,24 @@ enum CYUnknown {
     }
 }
 
+// MARK: - Art
+
+/// Real art only. A celebration shows the object's own image when the app has an https URL for it; anything else
+/// (empty, relative, http, a file path) is "no art", and the view falls back to its neutral form.
+enum CYCelebrationArt {
+    static func url(_ raw: String?) -> URL? {
+        let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !trimmed.isEmpty, let url = URL(string: trimmed), url.scheme?.lowercased() == "https", url.host != nil else { return nil }
+        return url
+    }
+
+    /// First character of a name, for the engraved initial (the mini-program's `iconUrl || initial` rule).
+    static func initial(_ name: String?) -> String? {
+        let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.first.map { String($0).uppercased() }
+    }
+}
+
 // MARK: - Payloads
 
 struct CYStampPayload: Equatable, Sendable {
@@ -38,12 +56,22 @@ struct CYStampPayload: Equatable, Sendable {
     var place: String?
     /// Stamps in the passport after this one; nil = unknown (an em dash), never 0.
     var passportCount: Int?
+    /// The stamp's own art (https). nil = the app has none: the seal carries the place's initial, never stand-in art.
+    var artURL: String?
+    /// The stamp's own art as bytes (the photo the stamp camera just captured). Wins over `artURL`.
+    var artData: Data?
+    /// True only when this check-in really adds a stamp to the album (the stamp camera). A check-in that does not
+    /// (a play stop, a roam shop) still presses its seal, but shows no passport count, no flight to the album and
+    /// no "See my stamps": the moment never claims a collection entry that does not exist.
+    var inAlbum = true
 }
 
 struct CYBadgePayload: Equatable, Sendable {
     var id: String
     var name: String
     var symbol: String?
+    /// The badge's own art (https, the server `iconUrl`). nil = the app has none for this badge.
+    var artURL: String?
 }
 
 struct CYRoamSummaryPayload: Equatable, Sendable {
@@ -105,20 +133,26 @@ struct CYCelebrationTimeline: Equatable, Sendable {
     /// nil = stays until the person dismisses it (badge cover, summary sheet).
     var autoDismissAfter: TimeInterval?
 
-    /// `assistive` (VoiceOver on) gives the auto-dismissing stamp time to be read: 4 s instead of 1.8 s.
+    /// The stamp leaves by itself so a check-in never blocks play. 4 s leaves time to reach its two exits
+    /// (they are live from 0.9 s); a tap anywhere still dismisses at once. `assistive` no longer changes it.
+    static let stampStay: TimeInterval = 4
+
     static func make(for kind: CYCelebrationKind, reduceMotion: Bool, assistive: Bool = false) -> CYCelebrationTimeline {
         switch (kind, reduceMotion) {
-        // Reduce Motion: cross-fade in, one `.success`, no landing impact.
+        // One haptic per moment (owner rule 4, cloud-1205): the beat where the object lands, nothing before or after.
+        // Reduce Motion: cross-fade in, the same single haptic at once.
         case (.stamp, true):
-            return .init(cues: [.init(offset: 0, haptic: .success)], autoDismissAfter: assistive ? 4 : 2.0)
-        case (.badge, true), (.roamSummary, true):
+            return .init(cues: [.init(offset: 0, haptic: .success)], autoDismissAfter: stampStay)
+        case (.badge, true):
+            return .init(cues: [.init(offset: 0, haptic: CYHapticMoment.medalDrop.haptic)], autoDismissAfter: nil)
+        case (.roamSummary, true):
             return .init(cues: [.init(offset: 0, haptic: .success)], autoDismissAfter: nil)
-        // Wave 3 5A: seal drops at 120 ms (impactHeavy), `.success` at 250 ms (the 150 ms spacing rule logs it at ~270 ms).
+        // Wave 3 5A: the seal meets the page at 120 ms; that contact is the `.success`.
         case (.stamp, false):
-            return .init(cues: [.init(offset: 0.12, haptic: .impactHeavy), .init(offset: 0.25, haptic: .success)], autoDismissAfter: assistive ? 4 : 2.4)
-        // Wave 3 5B: medal lands on the bloom overshoot at 450 ms (impactMedium), `.success` when the stars arrive at 1000 ms.
+            return .init(cues: [.init(offset: 0.12, haptic: .success)], autoDismissAfter: stampStay)
+        // Wave 3 5B: the medal lands on the bloom overshoot at 450 ms: the named `medalDrop` moment.
         case (.badge, false):
-            return .init(cues: [.init(offset: 0.45, haptic: .impactMedium), .init(offset: 1.0, haptic: .success)], autoDismissAfter: nil)
+            return .init(cues: [.init(offset: 0.45, haptic: CYHapticMoment.medalDrop.haptic)], autoDismissAfter: nil)
         // `.success` once, after the three staggered numbers (3 x 50 ms) have rolled (0.60 s).
         case (.roamSummary, false):
             return .init(cues: [.init(offset: 0.80, haptic: .success)], autoDismissAfter: nil)
@@ -169,6 +203,9 @@ struct CYCelebrationState: Equatable, Sendable {
     private(set) var nextPresentAt: TimeInterval = 0
     private var nextID = 1
     private var seen: Set<String> = []
+    /// Keys in `seen`, oldest first, so the set stays bounded over a long session.
+    private var seenOrder: [String] = []
+    static let seenLimit = 512
     /// Absolute time of the last haptic handed out; the next one is pushed to at least this + the interval.
     private var lastHapticAt: TimeInterval?
 
@@ -191,7 +228,10 @@ struct CYCelebrationState: Equatable, Sendable {
         case .setAssistive(let value):
             assistive = value
         case .enqueue(let payload):
+            // Dedupe by key for the whole session: shown once, never replayed by a later read or a second caller.
             guard seen.insert(payload.key).inserted else { return [] }
+            seenOrder.append(payload.key)
+            if seenOrder.count > Self.seenLimit { seen.remove(seenOrder.removeFirst()) }
             insert(CYCelebrationEvent(id: nextID, payload: payload))
             nextID += 1
         case .dismiss:

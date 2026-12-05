@@ -74,6 +74,7 @@
         "BeGapMerchantSwitchTests",
         "BundleCommerceMountTests",
         "CYCachedAsyncImageTests",
+        "CYCelebrationQueueTests",
         "CYDecodedImageCacheTests",
         "CYRemoteImagePipelineTests",
         "ChanceKitPaletteTests",

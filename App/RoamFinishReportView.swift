@@ -39,6 +39,18 @@ struct RoamFinishReport: Equatable {
     }
 }
 
+/// cloud-1205 reward-moments: one haptic per moment. When the app celebration queue is mounted, the roam summary on top
+/// of this page plays the finish haptic, so the page stays silent; without a queue (fixtures) it keeps its own success.
+/// A typed modifier, not a closure condition in the page body (design-consistency rule "untyped haptic").
+private struct RoamFinishReportHaptic: ViewModifier {
+    let revealed: Bool
+    @Environment(\.cyCelebrationCenter) private var celebrations
+
+    func body(content: Content) -> some View {
+        content.cyHaptic(.success, trigger: revealed && celebrations == nil, where: CYHapticTransition.isOn)
+    }
+}
+
 @MainActor struct RoamFinishReportView: View {
     let report: RoamFinishReport
     let history: RoamFinishedHistoryReader
@@ -53,21 +65,21 @@ struct RoamFinishReport: Equatable {
     @State private var revealed = false
     /// G11 §6.10: triggers the screen-edge glow once when the finish report appears.
     @State private var finishGlowTrigger = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @QuestifyReduceMotion private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.analyticsEventClient) private var analytics
 
     var body: some View {
-        // mp-roam r3 (OWNER RULE, MP settle order pages/roam/index.wxml:893-948): date line → zone · 自由漫游 → rule →
-        // 处到达 hero → six cells → 这段足迹 → stamp strip → (native P8 medals) → route map with 查看漫游数据 → bottom CTA.
+        // cloud-1205 reward-moments (Hevy / Runna result card): date line → zone → the route card (the walked line with
+        // three stats on it: distance · time · places reached, 查看漫游数据 on the card) → the other four cells →
+        // 这段足迹 → stamp strip → (native P8 medals) → reached places → bottom CTA. The numbers and their sources are
+        // the same as the mp-roam r3 order (pages/roam/index.wxml:893-948); only where they sit changed.
         // P30: the result is a moment, then a door — Share (bordered capsule) beside the primary Done in the bottom bar,
         // a success haptic once on appear, 漫游记录 as the minor exit under them.
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 head
-                Divider().padding(.top, CYSpacing.md)
-                    .accessibilityHidden(true)
-                bigNumber
+                routeCard.padding(.top, CYSpacing.lg)
                 grid.padding(.top, CYSpacing.xl)
                 if let story = report.story {
                     VStack(alignment: .leading, spacing: CYSpacing.xs) {
@@ -83,7 +95,6 @@ struct RoamFinishReport: Equatable {
                 stampPrinterAction
                 medalsStrip
                 reachedPlaces
-                mapPanel.padding(.top, CYSpacing.xl).padding(.horizontal, -CYSpacing.lg)
             }
             .padding(.horizontal, CYSpacing.lg)
             .padding(.bottom, CYSpacing.xl)
@@ -94,7 +105,7 @@ struct RoamFinishReport: Equatable {
         // OWNER RULE 2: inline nav bar, system back kept; the actions live in the bottom bar (P30).
         .toolbar(.visible, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
-        .sensoryFeedback(.success, trigger: revealed, condition: CYHapticTransition.isOn)
+        .modifier(RoamFinishReportHaptic(revealed: revealed))
         // G11: the finish report and its share sheets are plain player black.
         .cyPlainPlayer()
         // G11 §6.10: the screen edge glow marks the finish moment (refs-1201/edgeglow.jpg).
@@ -206,33 +217,14 @@ struct RoamFinishReport: Equatable {
         }
     }
     /// MP settle__big: 处到达 (`finish.footprints`, pages/roam/index.wxml:900-901), the archived record's unique reached
-    /// places (`RoamHistoryRecord.footprintCount`). Rolls up from 0 once (P2); an unarchived record shows an em dash.
+    /// places (`RoamHistoryRecord.footprintCount`). On the route card it rolls up from 0 once (P2); an unarchived record
+    /// shows an em dash.
     private var footprints: Int? { report.record?.footprintCount }
-    private var bigNumber: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            Text(verbatim: footprints.map { String(revealed ? $0 : 0) } ?? "—")
-                .font(.system(.largeTitle, design: .default).weight(.black).italic())
-                .contentTransition(.numericText(value: Double(revealed ? (footprints ?? 0) : 0)))
-                .dynamicTypeSize(max(dynamicTypeSize, DynamicTypeSize.accessibility3))
-                .monospacedDigit()
-                .foregroundStyle(CYColor.textPrimary)
-            Text("design.roam.footprints").cyText(.sheetTitle).foregroundStyle(CYColor.textPrimary)
-        }
-        .padding(.top, CYSpacing.xl)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("design.roam.footprints"))
-        .accessibilityValue(PageTemplateVoiceOver.spoken(optional: footprints.map(String.init)))
-        .accessibilityIdentifier("roam.finishReport.footprints")
-    }
     private var grid: some View {
-        // MP settle__grid: six cells, 公里 · 用时 · 探索度 · 邮票 · 探索值 · 勋章 (pages/roam/index.wxml:903-910).
-        // Three columns, two rows; values shrink before they truncate (P12).
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm, alignment: .topLeading), count: dynamicTypeSize.isAccessibilitySize ? 2 : 3),
+        // MP settle__grid (pages/roam/index.wxml:903-910): 公里 and 用时 sit on the route card above; the other four
+        // cells stay here, 探索度 · 邮票 · 探索值 · 勋章. One row of four; values shrink before they truncate (P12).
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm, alignment: .topLeading), count: dynamicTypeSize.isAccessibilitySize ? 2 : 4),
                   alignment: .leading, spacing: CYSpacing.lg) {
-            // i18n r1 locale: miles in the US, km in CN.
-            cell(report.record?.distance.map { LocaleDisplay.roadNumber(kilometers: $0, locale: locale).formatted(.number.precision(.fractionLength(1)).locale(locale)) },
-                 LocaleDisplay.usesMiles(locale) ? "unit.mile.abbr" : "design.roam.km", id: "distance")
-            cell(report.record?.durationText, "roam.live.stat.time", id: "time")
             cell(report.explorePct.map { "\($0)%" }, "u10.roamFinish.explore", id: "explore")
             cell(report.stamps.map(String.init), "u10.roamFinish.stamps", id: "stamps")
             cell(report.xp.map { $0 > 0 ? "+\($0)" : "0" }, "u10.roamFinish.xp", id: "xp")
@@ -309,21 +301,42 @@ struct RoamFinishReport: Equatable {
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("roam.finishReport.\(id)")
     }
-    private var mapPanel: some View {
-        ZStack {
-            Rectangle().fill(.background.secondary)
-            if report.track.count > 1, let record = report.record {
-                RoamRouteSketchView(record: record).padding(CYSpacing.lg)
-            } else {
-                Label("u10.roamFinish.noTrack", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-                    .cyText(.bodyCompact).foregroundStyle(CYColor.textPrimary)
-                    .padding(.horizontal, CYSpacing.lg).padding(.vertical, CYSpacing.sm)
-                    .overlay(Capsule().strokeBorder(.separator, lineWidth: 1))
-                    .accessibilityIdentifier("roam.finishReport.noTrack")
+    /// The share-card top: the walked line (the archived track, never an invented loop) with three stats on it.
+    /// No track: the same card says so and still carries the stats; an unknown stat is an em dash.
+    private var routeCard: some View {
+        let shape = RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous)
+        return ZStack(alignment: .bottom) {
+            Group {
+                if report.track.count > 1, let record = report.record {
+                    RoamRouteSketchView(record: record)
+                } else {
+                    ZStack {
+                        shape.fill(.background.secondary)
+                        Label("u10.roamFinish.noTrack", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                            .cyText(.bodyCompact).foregroundStyle(CYColor.textPrimary)
+                            .padding(.horizontal, CYSpacing.lg).padding(.vertical, CYSpacing.sm)
+                            .accessibilityIdentifier("roam.finishReport.noTrack")
+                    }
+                }
             }
+            .frame(maxWidth: .infinity)
+            .frame(height: 300)
+            HStack(alignment: .top, spacing: CYSpacing.md) {
+                // i18n r1 locale: miles in the US, km in CN.
+                cardStat(report.record?.distance.map { LocaleDisplay.roadNumber(kilometers: $0, locale: locale).formatted(.number.precision(.fractionLength(1)).locale(locale)) },
+                         LocaleDisplay.usesMiles(locale) ? "unit.mile.abbr" : "design.roam.km", id: "distance")
+                cardStat(report.record?.durationText, "roam.live.stat.time", id: "time")
+                cardStat(footprints.map { String(revealed ? $0 : 0) }, "design.roam.footprints", id: "footprints",
+                         spoken: footprints.map(String.init))
+                    .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(revealed ? (footprints ?? 0) : 0)))
+            }
+            .padding(CYSpacing.lg)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // The stats read on any route: a scrim of the night-map ground under them, nothing drawn over the line itself.
+            .background(LinearGradient(colors: [CYNight.ink0.opacity(0), CYNight.ink0.opacity(0.88)], startPoint: .top, endPoint: .bottom))
         }
-        .frame(minHeight: 260)
-        .overlay(alignment: .bottomTrailing) {
+        .clipShape(shape)
+        .overlay(alignment: .topTrailing) {
             if history.identity != nil {
                 NavigationLink {
                     RoamHistoryDetailView(reader: history, timestamp: report.timestamp)
@@ -334,10 +347,24 @@ struct RoamFinishReport: Equatable {
                         .cyGlass(in: Capsule()) // map control on glass, reads on any map style
                 }
                 .buttonStyle(.plain)
-                .padding(CYSpacing.lg)
+                .padding(CYSpacing.md)
                 .accessibilityIdentifier("roam.finishedHistory.record.open")
             }
         }
+    }
+    /// One stat on the route card: large value, quiet label, white on the night ground.
+    private func cardStat(_ value: String?, _ label: LocalizedStringKey, id: String, spoken: String? = nil) -> some View {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            Text(verbatim: value ?? "—").cyText(.dataXL).italic().monospacedDigit().foregroundStyle(.white)
+                .lineLimit(1).minimumScaleFactor(0.6)
+            Text(label).cyText(.bodyCompact).foregroundStyle(.white.opacity(0.72))
+                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(label))
+        .accessibilityValue(PageTemplateVoiceOver.spoken(optional: spoken ?? value))
+        .accessibilityIdentifier("roam.finishReport.\(id)")
     }
     /// Minor exits under Share / Done: 漫游记录 (MP settle__minor) and, when medals were earned, the badge wall
     /// (P8: a kept medal has a share and a collection exit).

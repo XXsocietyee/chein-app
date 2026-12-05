@@ -566,6 +566,8 @@ struct SessionRootView: View {
                 .environment(\.collectionAlbumHost, { segment, badgeCode in
                     AnyView(SessionCollectionAlbumView(initial: segment, focusBadgeCode: badgeCode).environmentObject(session))
                 })
+                // cloud-1205 reward-moments: the one celebration queue of the app (badge, stamp, roam summary).
+                .modifier(RewardMomentsRootHost(session: session))
                 .environment(\.publisherIdentityRegistrationSource, session.publishingSession.map { account in
                     PublisherIdentityRegistrationSource(account: account, make: { session.makePublisherIdentityRegistrationService() })
                 })
@@ -1077,6 +1079,111 @@ enum CYGlobalToast {
             object: nil,
             userInfo: info
         )
+    }
+}
+
+// MARK: - Reward moments (cloud-1205)
+
+/// Asks for one badge re-read after a flow that can earn a badge (play finish, roam finish, joining a club).
+/// nil outside the player root (fixtures, merchant shell): callers simply skip it.
+struct RewardBadgeCheck {
+    let run: @MainActor () -> Void
+}
+private struct RewardBadgeCheckKey: EnvironmentKey { static let defaultValue: RewardBadgeCheck? = nil }
+extension EnvironmentValues {
+    var rewardBadgeCheck: RewardBadgeCheck? {
+        get { self[RewardBadgeCheckKey.self] }
+        set { self[RewardBadgeCheckKey.self] = newValue }
+    }
+}
+
+/// Where "View badge" / "See my stamps" lands: the existing 收集册 on its segment.
+struct RewardAlbumTarget: Identifiable, Equatable {
+    let id = UUID()
+    let segment: CollectionAlbumSegment
+    let badgeCode: String?
+
+    init?(_ payload: CYCelebrationPayload) {
+        switch payload {
+        case .stamp: segment = .stamp; badgeCode = nil
+        case .badge(let badge): segment = .medal; badgeCode = badge.id
+        case .roamSummary: return nil
+        }
+    }
+}
+
+/// Watches the badge list with the existing `GrowthBadgeUnlockTracker` (the mini-program rule: a badge is new only
+/// against the previous successful read in the same scope; the first read never celebrates). It reads the existing
+/// growth-center overview and nothing else, decides nothing about what is earned, and hands new badges to the queue,
+/// which dedupes by badge code against every other caller (the Growth Center, a play receipt).
+@MainActor final class RewardBadgeWatcher {
+    private var tracker = GrowthBadgeUnlockTracker()
+    private var scope: UUID?
+    private var owner: Int?
+    private var reading = false
+    private var again = false
+
+    func check(reader: any GrowthCenterReading, owner: Int?, into celebrations: CYCelebrationCenter) async {
+        guard reader.isAuthenticated, reader.isConfigured, !reader.isOfflineExample, let owner else { return }
+        if reading { again = true; return }
+        reading = true
+        defer { reading = false }
+        repeat {
+            again = false
+            let captured = reader.scope
+            // Another scope or another account is another baseline: its first read never celebrates.
+            if scope != captured || self.owner != owner { tracker.reset(); scope = captured; self.owner = owner }
+            // A failed read keeps the baseline (dedupe matters more than coverage).
+            guard let overview = try? await reader.overview(), !Task.isCancelled, reader.scope == captured,
+                  let growth = overview.center.value else { continue }
+            for badge in tracker.observe(growth.badges) {
+                guard let name = badge.displayName else { continue }
+                celebrations.enqueue(.badge(CYBadgePayload(id: GrowthBadgeUnlockTracker.code(badge) ?? name, name: name, artURL: badge.iconURL)))
+            }
+        } while again
+    }
+}
+
+/// Mounted once on the player root. Owns the app-level `CYCelebrationCenter`, the badge watcher and the sheet that the
+/// moments' collection exits open.
+private struct RewardMomentsRootHost: ViewModifier {
+    @ObservedObject var session: AppSession
+    @State private var celebrations = CYCelebrationCenter()
+    @State private var badges = RewardBadgeWatcher()
+    @State private var album: RewardAlbumTarget?
+
+    @MainActor private func checkBadges(after delay: TimeInterval) {
+        let reader = session.growthCenterReader, owner = session.account?.id
+        Task {
+            // The server grants rule badges after the completing write; give it a beat before the one read.
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            await badges.check(reader: reader, owner: owner, into: celebrations)
+        }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.rewardBadgeCheck, RewardBadgeCheck { checkBadges(after: 1.5) })
+            .cyCelebrationRoot(celebrations)
+            .cySheet(item: $album) { target in
+                Group {
+                    NavigationStack {
+                        SessionCollectionAlbumView(initial: target.segment, focusBadgeCode: target.badgeCode)
+                            .environmentObject(session)
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) {
+                                    Button("action.close") { album = nil }
+                                        .accessibilityIdentifier("rewardMoments.album.close")
+                                }
+                            }
+                    }
+                }
+                .cySheet(detents: [.large])
+            }
+            .onAppear { celebrations.openCollection = { payload in album = RewardAlbumTarget(payload) } }
+            // Baseline: one quiet read per signed-in account, after launch has settled. It never celebrates.
+            .task(id: session.account?.id) { checkBadges(after: 3) }
     }
 }
 

@@ -1592,11 +1592,11 @@ struct JourneySettleView: View {
             withAnimation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion)) { thanksPop = true }
             return
         }
-        guard stars > 0 else { localError = "mp.settle.rate.needStars"; HapticsService.shared.play(.warning); return }
+        guard stars > 0 else { localError = "mp.settle.rate.needStars"; CYHaptic.warning(); return }
         let picked = Self.tagKeys.indices.filter { tags.contains($0) }.map { String(localized: Self.tagResource[$0], locale: locale) }
         // wave2 `_reviewText`: [剧透] and [氛围s/玩法p/实景r] prefix tokens, then tags。text, sliced to 500.
         let contents = draft.contents(tags: picked, text: review)
-        guard !contents.isEmpty else { localError = "mp.settle.rate.needText"; HapticsService.shared.play(.warning); return }
+        guard !contents.isEmpty else { localError = "mp.settle.rate.needText"; CYHaptic.warning(); return }
         onSubmitRating(stars, contents)
     }
 

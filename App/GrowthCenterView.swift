@@ -53,7 +53,10 @@ extension RootTabSwitch {
     @State private var unlockTracker = GrowthBadgeUnlockTracker()
     @State private var unlockTrackerKey: GrowthCenterLoadKey?
     @State private var newlyLitBadges: [String] = []
-    @State private var celebrations = CYCelebrationCenter()
+    /// cloud-1205: the app-level queue when one is mounted above (the app root); the local one only in fixtures.
+    @Environment(\.cyCelebrationCenter) private var sharedCelebrations
+    @State private var localCelebrations = CYCelebrationCenter()
+    private var celebrations: CYCelebrationCenter { sharedCelebrations ?? localCelebrations }
     @State private var lastKnownLevel: [GrowthCenterLoadKey: Int] = [:]
     /// Design hand-off r1 PL-45: a level increase is a full-screen moment, not a small dialog.
     @State private var levelUp: CYLevelUpPayload?
@@ -123,7 +126,7 @@ extension RootTabSwitch {
                     .accessibilityIdentifier("growth.refresh")
             }
         }
-        .cyCelebrations(celebrations)
+        .cyCelebrations(local: localCelebrations, shared: sharedCelebrations)
         // N-GROWTH (r10): no full-screen level-up cover; the level change keeps its haptic (HapticsService .levelUp).
         .modifier(GrowthCenterReadLifecycle(key: key, refresh: load, cancel: model.cancelPending))
         .onAppear { badgeVisible = true; badgeExploreConsumed = false; badgePresentationID = UUID(); latestReaderID = ObjectIdentifier(reader) }
@@ -428,7 +431,7 @@ extension RootTabSwitch {
         // The cover carries its own haptics; the queue plays one badge at a time and dedupes a re-read.
         for badge in lit {
             guard let name = badge.displayName else { continue }
-            celebrations.enqueue(.badge(CYBadgePayload(id: GrowthBadgeUnlockTracker.code(badge) ?? name, name: name)))
+            celebrations.enqueue(.badge(CYBadgePayload(id: GrowthBadgeUnlockTracker.code(badge) ?? name, name: name, artURL: badge.iconURL)))
         }
     }
 }

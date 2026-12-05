@@ -48,6 +48,8 @@ import SwiftUI
     let close: () -> Void
     let goEvents: () -> Void
     @Environment(\.locale) private var locale
+    /// cloud-1205 reward-moments: joining a club can light a badge; one re-read when the welcome shows.
+    @Environment(\.rewardBadgeCheck) private var rewardBadgeCheck
     var body: some View {
         NavigationStack {
             List {
@@ -55,7 +57,7 @@ import SwiftUI
                     VStack(spacing: 12) {
                         // design-r2-social P7 (MP `maybeWelcome`, the first entry after joining) + OWNER RULE 3
                         // "club joined" celebration: symbol spring + bounce, one lantern burst, one success haptic.
-                        ClubJoinCelebrationMark()
+                        ClubJoinCelebrationMark(logo: value.club.logo)
                         // CLB-detail-29 (parity r2): MP 欢迎加入「name」 as one title.
                         Group {
                             if value.club.name.isEmpty { Text("welcome.title", tableName: "ClubMemberWelcome") }
@@ -102,6 +104,7 @@ import SwiftUI
                 // G11 §6.3: the page primary floats; no bar or background behind it.
             }
             .navigationBarTitleDisplayMode(.inline)
+            .onAppear { rewardBadgeCheck?.run() }
             // CLB-detail-29: two exits are enough (去看活动 / 知道了, plus the drag); no toolbar 关闭.
         }
     }
