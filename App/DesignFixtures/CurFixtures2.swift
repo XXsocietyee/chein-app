@@ -83,6 +83,7 @@ enum CurFixtures2 {
         case "cur2-ext-submissions-failed": return frame("My submissions · failed", Cur2SubmissionsHost(failed: true, unknown: false))
         case "cur2-ext-report": return frame("External report", Cur2ReportHost())
         case "cur2-ext-report-unknown": return frame("External report · result unknown", Cur2SubmissionsHost(failed: false, unknown: true))
+        case "cur2-card-sheet": return frame("Floating card · tabs", Cur2CardSheetHost())
         default: return nil
         }
     }
@@ -447,5 +448,41 @@ private final class Cur2SessionBox {
 @MainActor private struct Cur2SubmitHost: View {
     private let store = Cur2.gameStore()
     var body: some View { ExternalGameLibrarySection(store: store, session: nil) }
+}
+
+/// cloud-1205 sheet-card: the floating card with three tabs of different heights. Swipe the content or tap a tab or
+/// Continue; the card height follows the swipe. Drag the card up to grow it into a page, down to close.
+@MainActor private struct Cur2CardSheetHost: View {
+    @State private var shown = true
+    @State private var tab = 0
+
+    var body: some View {
+        VStack {
+            Button { shown = true } label: { Text(verbatim: "Open card").frame(maxWidth: .infinity) }
+                .buttonStyle(.cy(.primary, fullWidth: true))
+        }
+        .padding(CYSpacing.md)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .cyCardSheet(isPresented: $shown, expandable: true) {
+            CYFloatingCard {
+                CYCardTabs([
+                    CYSegment(0, verbatim: "Short"),
+                    CYSegment(1, verbatim: "Tall"),
+                    CYSegment(2, verbatim: "Middle")
+                ], selection: $tab) { id in
+                    VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                        ForEach(0..<[2, 9, 5][id], id: \.self) { line in
+                            Text(verbatim: "Line \(line + 1) of page \(id + 1)")
+                                .cyText(.body)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }
+            } footer: {
+                Button { tab = tab < 2 ? tab + 1 : 0 } label: { Text(verbatim: "Continue").frame(maxWidth: .infinity) }
+                    .buttonStyle(.cy(.primary, fullWidth: true))
+            }
+        }
+    }
 }
 #endif
