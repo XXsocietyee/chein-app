@@ -66,6 +66,8 @@ struct CityRoamRootView: View {
     @State private var path = NavigationPath()
     @State private var fix: RoamDeviceFix?
     @State private var showsPassport = false
+    /// The City Monopoly game screen over the roam root.
+    @State private var showsMonopoly = false
     /// The tapped pin's centre in the window, for the pin → deed flight.
     @State private var pinOrigin: (id: String, point: CGPoint)?
     /// The cityTerritory inbox card's deep link (open this place's property sheet on the map).
@@ -265,7 +267,13 @@ struct CityRoamRootView: View {
                 }
                 Spacer(minLength: CYSpacing.sm)
                 HStack(spacing: CYSpacing.sm) {
-                    CityGlassCircle(systemImage: "building.2", label: copy("城市大富翁", "City Monopoly")) { path.append(CityRoamPush.board) }
+                    // The City Monopoly game screen (approved prototype port); the board home stays on the stat line.
+                    CityGlassCircle(systemImage: "building.2", label: copy("城市大富翁", "City Monopoly")) { showsMonopoly = true }
+                        .accessibilityIdentifier("city.roam.monopoly")
+                        .cyFullScreenCover(isPresented: $showsMonopoly) {
+                            CityMonoScreen(store: store, captureFix: dependencies.captureFix, photoUploader: dependencies.photoUploader,
+                                           onClose: { showsMonopoly = false })
+                        }
                     if dependencies.passportDestination != nil {
                         CityGlassCircle(systemImage: "book.closed", label: copy("漫游护照与工具", "Roam passport and tools")) { showsPassport = true }
                             .accessibilityIdentifier("city.roam.passport")
