@@ -85,4 +85,33 @@ import SwiftUI
         XCTAssertFalse(CYSubmitPhase.becameDone(.done, .done))
         XCTAssertTrue(CYSubmitPhase.becameFailed(.working, .failed))
     }
+
+    /// cloud-1205 sheet-height: a pop-up fits its content.
+    func testFittedSheetHeightIsTheContentHeightUpToTheCap() {
+        XCTAssertNil(CYSheetFit.target(measured: 0, cap: 700), "nothing measured yet")
+        XCTAssertEqual(CYSheetFit.target(measured: 311.2, cap: 700), 312, "whole points, rounded up")
+        XCTAssertEqual(CYSheetFit.target(measured: 900, cap: 700), 700, "taller content scrolls under the cap")
+        XCTAssertLessThan(CYSheetFit.capFraction, 1, "below full height, so the page behind does not scale back")
+    }
+
+    func testFittedSheetGlidesBetweenTwoDetentsExceptOnFirstMeasureAndReduceMotion() {
+        XCTAssertEqual(CYSheetFit.detentHeights(current: nil, target: 320, reduceMotion: false), [320])
+        XCTAssertEqual(CYSheetFit.detentHeights(current: 320, target: 480, reduceMotion: false), [320, 480])
+        XCTAssertEqual(CYSheetFit.detentHeights(current: 480, target: 320, reduceMotion: false), [480, 320])
+        XCTAssertEqual(CYSheetFit.detentHeights(current: 320, target: 480, reduceMotion: true), [480], "at once")
+        XCTAssertTrue(CYSheetFit.changes(current: nil, target: 320))
+        XCTAssertTrue(CYSheetFit.changes(current: 320, target: 480))
+        XCTAssertFalse(CYSheetFit.changes(current: 320, target: 320.2), "layout noise is not a content change")
+    }
+
+    func testPopupContentTravelsInTheDirectionOfTheTabOrder() {
+        XCTAssertTrue(CYPopupSwapMotion.isForward(from: 0, to: 2))
+        XCTAssertFalse(CYPopupSwapMotion.isForward(from: 2, to: 1))
+        // Later tab: the old content leaves to the left, the new one arrives from the right.
+        XCTAssertLessThan(CYPopupSwapMotion.leavingOffset(forward: true), 0)
+        XCTAssertGreaterThan(CYPopupSwapMotion.arrivingOffset(forward: true), 0)
+        // Going back is the mirror image.
+        XCTAssertGreaterThan(CYPopupSwapMotion.leavingOffset(forward: false), 0)
+        XCTAssertLessThan(CYPopupSwapMotion.arrivingOffset(forward: false), 0)
+    }
 }
