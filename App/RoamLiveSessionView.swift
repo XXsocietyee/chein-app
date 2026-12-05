@@ -947,11 +947,11 @@ import QuestifyCore
                             .frame(width: CYDS.Size.button, height: CYDS.Size.button)
                             .background(phase == .completed ? CYDS.Tone.danger : CYDS.Tone.card.opacity(0.88), in: Circle())
                             .cyGlass(in: Circle())
-                            .accessibilityHidden(true)
+                            .accessibilityLabel(Text("roam.live.finish"))
                             .overlay { CYHoldToEndRing(progress: finishHold, completed: phase == .completed) }
                             .overlay(alignment: .top) {
                                 if phase == .holding || phase == .hint {
-                                    Text(phase == .holding ? "cy.holdEnd.release" : "roam.live.finish.hold")
+                                    Text(phase == .holding ? LocalizedStringKey("cy.holdEnd.release") : LocalizedStringKey("roam.live.finish.hold"))
                                         .cyText(.caption)
                                         .foregroundStyle(CYDS.Tone.text)
                                         .lineLimit(1)
