@@ -1483,7 +1483,6 @@ extension EnvironmentValues {
                                 setPassScore: { score in model.updateExternalGame { $0.passScore = score } },
                                 importGame: { openGameplayCard(.importing()) },
                                 tryPlay: { externalTryPlay = true },
-                                editFeedback: { activeModuleSheet = .reward },
                                 coverFrame: { gameRowCoverFrame = $0 }
                             )
                         }

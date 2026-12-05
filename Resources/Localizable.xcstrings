@@ -396167,13 +396167,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ready to use"
+            "value": "Import complete"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可以用了"
+            "value": "导入完成"
           }
         }
       }
@@ -396705,53 +396705,19 @@
         }
       }
     },
-    "templateExternalGame.feedback.reward": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Set reward"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "设置完成奖励"
-          }
-        }
-      }
-    },
     "templateExternalGame.feedback.step1": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The player finishes a round of the game"
+            "value": "The player opens the game and plays a round"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "玩家在游戏里玩完一局"
-          }
-        }
-      }
-    },
-    "templateExternalGame.feedback.step2 %lld": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A score of %lld or more counts as success, otherwise failure"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "得分 ≥ %lld 分算成功，否则算失败"
+            "value": "玩家打开游戏玩一局"
           }
         }
       }
@@ -396762,13 +396728,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Success earns the completion reward; after a failure they can play again"
+            "value": "The player sees the success or failure feedback, then carries on"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "成功拿到完成奖励，失败可以再玩一次"
+            "value": "玩家看到成功或失败的反馈，然后继续"
           }
         }
       }
@@ -397024,6 +396990,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "过关分数不在可选范围"
+          }
+        }
+      }
+    },
+    "templateExternalGame.feedback.step2": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reaching the pass score is a success; falling short is a failure"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "得分够过关分数是成功，不够是失败"
           }
         }
       }

@@ -18,7 +18,8 @@ S = {
     'item.badge': ('Review', '审核'),
     'title.picker': ('Choose gameplay', '选择玩法'),
     'title.import': ('Import game', '导入游戏'),
-    'title.result': ('Ready to use', '可以用了'),
+    # VoiceOver label of the result page; its visible header stays title.import.
+    'title.result': ('Import complete', '导入完成'),
     'back': ('Back to gameplays', '返回选择玩法'),
     'source.link': ('Link', '链接'),
     'source.scan': ('Scan', '扫码'),
@@ -50,10 +51,9 @@ S = {
     'passScore.rule %lld': ('A score of %lld or more is a success; less is a failure', '得分够 %lld 分算成功，不够算失败'),
     'tryPlay': ('Try with these settings', '按这份配置试玩'),
     'feedback': ('Result feedback', '结果反馈'),
-    'feedback.reward': ('Set reward', '设置完成奖励'),
-    'feedback.step1': ('The player finishes a round of the game', '玩家在游戏里玩完一局'),
-    'feedback.step2 %lld': ('A score of %lld or more counts as success, otherwise failure', '得分 ≥ %lld 分算成功，否则算失败'),
-    'feedback.step3': ('Success earns the completion reward; after a failure they can play again', '成功拿到完成奖励，失败可以再玩一次'),
+    'feedback.step1': ('The player opens the game and plays a round', '玩家打开游戏玩一局'),
+    'feedback.step2': ('Reaching the pass score is a success; falling short is a failure', '得分够过关分数是成功，不够是失败'),
+    'feedback.step3': ('The player sees the success or failure feedback, then carries on', '玩家看到成功或失败的反馈，然后继续'),
     'permissions': ('The game may use', '游戏能用的'),
     'permission.save': ('Save progress', '存档'),
     'permission.haptics': ('Haptics', '震动'),
@@ -76,10 +76,16 @@ def unit(value):
     return {'stringUnit': {'state': 'translated', 'value': value}}
 
 
+# Keys an earlier run of this script wrote that the UI no longer uses.
+RETIRED = ['feedback.reward', 'feedback.step2 %lld']
+
+
 def main():
     path = ROOT / 'Resources/Localizable.xcstrings'
     catalog = json.loads(path.read_text(encoding='utf-8'))
     strings = catalog['strings']
+    for suffix in RETIRED:
+        strings.pop(P + suffix, None)
     for suffix, (en, zh) in S.items():
         entry = strings.setdefault(P + suffix, {'extractionState': 'manual', 'localizations': {}})
         entry.setdefault('localizations', {})

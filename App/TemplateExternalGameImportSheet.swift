@@ -114,7 +114,10 @@ import UniformTypeIdentifiers
             Text(titleKey)
                 .cyText(CYDS.TypeRole.sheetTitle)
                 .cyLookTitle()
-                .id(machine.page)
+                // The result page keeps 导入游戏 on screen (prototype v5); VoiceOver hears 导入完成.
+                .accessibilityLabel(machine.page == .result ? Text("templateExternalGame.title.result") : Text(titleKey))
+                // Import and result share the visible title, so only leaving the picker swaps it.
+                .id(machine.page == .picker)
                 .transition(.cyBlurSwap(reduceMotion: reduceMotion))
                 .accessibilityAddTraits(.isHeader)
             HStack {
@@ -144,8 +147,7 @@ import UniformTypeIdentifiers
     private var titleKey: LocalizedStringKey {
         switch machine.page {
         case .picker: return "templateExternalGame.title.picker"
-        case .importGame: return "templateExternalGame.title.import"
-        case .result: return "templateExternalGame.title.result"
+        case .importGame, .result: return "templateExternalGame.title.import"
         }
     }
 
@@ -278,8 +280,11 @@ import UniformTypeIdentifiers
     private var resultPage: some View {
         VStack(spacing: CYDS.Space.x3) {
             if let game {
-                TemplateExternalGameCover(size: 88)
+                TemplateExternalGameCover(size: 132, glows: true)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { coverFrame = $0 }
+                    .rotation3DEffect(.degrees(machine.page == .result || reduceMotion ? 0 : -70), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+                    .scaleEffect(machine.page == .result || reduceMotion ? 1 : 0.7)
+                    .animation(reduceMotion ? nil : CYMotion.morph.delay(0.08), value: machine.page)
                 Text(verbatim: game.name)
                     .cyText(.cardTitle)
                     .foregroundStyle(CYDS.Tone.text)
@@ -480,22 +485,13 @@ import UniformTypeIdentifiers
     }
 }
 
-/// The game's cover. Imported games carry no artwork the app can trust yet, so every game gets the same tile.
+/// The game's cover: the prototype's orange tile with the cat mark (see `CYGameCoverArt`).
 struct TemplateExternalGameCover: View {
     let size: CGFloat
+    var glows = false
 
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
-            .fill(CYDS.Tone.accent)
-            .overlay {
-                Image(systemName: "gamecontroller.fill")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: size * 0.46)
-                    .foregroundStyle(CYDS.Tone.onAccent)
-            }
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
+        CYGameCoverArt(size: size, glows: glows)
     }
 }
 
@@ -510,7 +506,6 @@ struct TemplateExternalGameCover: View {
     let setPassScore: (Int) -> Void
     let importGame: () -> Void
     let tryPlay: () -> Void
-    let editFeedback: () -> Void
     let coverFrame: (CGRect) -> Void
 
     @QuestifyReduceMotion private var reduceMotion
@@ -542,14 +537,14 @@ struct TemplateExternalGameCover: View {
         HStack(spacing: CYDS.Space.x3) {
             Group {
                 if external.game != nil {
-                    TemplateExternalGameCover(size: 44)
+                    TemplateExternalGameCover(size: 38)
                         .opacity(coverHidden ? 0 : 1)
                 } else {
                     Image(systemName: "shippingbox")
                         .cyText(.bodyMedium, weight: .semibold)
                         .foregroundStyle(CYDS.Tone.text2)
-                        .frame(width: 44, height: 44)
-                        .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: 44 * 0.24, style: .continuous))
+                        .frame(width: 38, height: 38)
+                        .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .accessibilityHidden(true)
                 }
             }
@@ -607,36 +602,27 @@ struct TemplateExternalGameCover: View {
         }
     }
 
+    /// The prototype's three steps (import.html v5 `.fbsteps`): plain grey numbers, 14 pt text.
     private var feedbackSteps: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            HStack {
-                Text("templateExternalGame.feedback")
-                    .cyText(.bodyMedium, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.text)
-                Spacer(minLength: 0)
-                Button(action: editFeedback) {
-                    Text("templateExternalGame.feedback.reward")
-                        .cyText(.caption, weight: .semibold)
-                        .foregroundStyle(CYDS.Tone.link)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("templateExternalGame.feedback.reward")
-            }
-            step(1, Text("templateExternalGame.feedback.step1"))
-            step(2, Text("templateExternalGame.feedback.step2 \(external.passScore)"))
-            step(3, Text("templateExternalGame.feedback.step3"))
+            Text("templateExternalGame.feedback")
+                .cyText(.bodyMedium, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text)
+                .accessibilityAddTraits(.isHeader)
+            step(1, "templateExternalGame.feedback.step1")
+            step(2, "templateExternalGame.feedback.step2")
+            step(3, "templateExternalGame.feedback.step3")
         }
     }
 
-    private func step(_ number: Int, _ text: Text) -> some View {
+    private func step(_ number: Int, _ key: LocalizedStringKey) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
             Text(verbatim: String(number))
-                .cyText(.micro, weight: .bold)
-                .foregroundStyle(CYDS.Tone.onAccent)
-                .frame(width: 20, height: 20)
-                .background(CYDS.Tone.accent, in: Circle())
+                .cyText(.bodyCompact, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text2)
+                .frame(width: 16, alignment: .leading)
                 .accessibilityHidden(true)
-            text
+            Text(key)
                 .cyText(.bodyCompact)
                 .foregroundStyle(CYDS.Tone.text)
                 .fixedSize(horizontal: false, vertical: true)
