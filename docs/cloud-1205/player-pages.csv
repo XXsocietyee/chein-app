@@ -1,0 +1,169 @@
+mp_page,family,audience,app_screen_file,status,reachable,size,gaps
+pages/activity/baoming/baoming,activity,player,App/RegistrationSheetView.swift (via ActivityDetailView opensRegistrationOnLoad),DONE,yes,S,Free sign-up complete; paid ticket checkout hidden by v1NoPurchase; minor copy 活动信息加载失败 / 暂不可报名
+pages/activity/detail/index,activity,player,App/ActivityDetailView.swift,RETIRED,yes,S,MP is deep-link shell (活动详情); app ActivityDetailView covers content
+pages/activity/list/index,activity,player,App/OfficialEventsBrowserView.swift,DONE,yes,S,Pushed from home banner; 我发布的/邀约 links present
+pages/activity/official-detail/index,activity,player,App/OfficialEventDetailView.swift,DONE,yes,S,All 33 visible strings present
+pages/activity/official-inbox/index,activity,organiser,App/OfficialPrivateViews.swift (OfficialInboxView),DONE,yes,S,Reached via 官方活动 › 邀约
+pages/activity/official-mine/index,activity,organiser,App/OfficialPrivateViews.swift (OfficialPublishedView),DONE,yes,S,Verify 安全恢复原投递 uses /api/official/broadcast/{id}/recover (r5 removed an invented path)
+pages/activity/official-organizer/index,activity,organiser,App/OfficialOrganizerConsoleView.swift,DONE,yes,S,Reached from 我发布的 › 主办控制台
+pages/address/address,address,player,App/ProfileParticipantsView.swift,DONE,yes,S,参与人 list from 我的 and registration sheet
+pages/addressinfo/addressinfo,address,player,App/ParticipantFormView.swift,DONE,yes,S,Minor copy 参与人信息已保存 / 正在保存参与人信息
+pages/agreement/index,agreement,player,App/SettingsLegalDocumentView.swift,DONE,yes,S,Doc-only page; reached from login/settings/about
+pages/club/apply/index,club,player,App/ClubGovernanceViews.swift (.hostStatus/.hostApply),DONE,yes,S,4-step 成为主理人 flow; writes on via playerWritesEnabled; minor copy 主理人状态未确认 / 登录后申请成为主理人
+pages/club/badges/index,club,player,App/ClubBadgeManagementView.swift,DONE,yes,S,Entry in club detail for owner/member when MPFirstClubApprovals.badges (China player writes); minor copy 正在确认勋章列表…
+pages/club/checkin-detail/index,club,organiser,App/ClubGovernanceViews.swift (.checkin) + ClubOwnerRefundPanel.swift,DONE,yes,S,清退并退款 on (refund switch); reached from 报名名单
+pages/club/create/index,club,player,App/ClubOperationsViews.swift (.create),DONE,yes,S,Wizard + 主理人 redirect; minor copy 正在前往主理人申请 / 已重新提交，等待审核; confirm logo/cover upload live
+pages/club/customer-detail/index,club,organiser,App/ClubOpsCustomerViews.swift (ClubOpsCustomerDetailContent),DONE,yes,S,—
+pages/club/customers/index,club,organiser,App/ClubOpsCustomerViews.swift (ClubOpsCustomerListContent),DONE,yes,S,—
+pages/club/detail/index,club,player,App/ClubDetailView.swift + ClubDetailR8Mounts.swift,DONE,yes,S,"帖子/活动/概览/管理 tabs present; MP 商家对接/合作消息/邀约反馈 sections are coop (hidden v1, not a gap)"
+pages/club/edit/index,club,organiser,App/ClubOperationsViews.swift (.club),DONE,yes,S,MP page is deep-link shell for the edit sheet; edit/dissolve live
+pages/club/enroll/index,club,organiser,App/ClubEnrollmentView.swift,DONE,yes,S,Minor copy 暂时无法确认查看权限
+pages/club/event-ops/index,club,organiser,App/ClubOpsEventView.swift,DONE,yes,S,Minor copy 重试取消本场
+pages/club/governance/index,club,organiser,App/ClubOpsGovernanceSections.swift + ClubGovernanceViews.swift,DONE,yes,S,—
+pages/club/group-code/index,club,organiser,App/ClubGovernanceViews.swift (ClubGovernanceEventView/.issueGroupCode),DONE,yes,S,—
+pages/club/join-requests/index,club,organiser,App/ClubManagementView.swift + ClubOpsJoinRequestSections.swift,DONE,yes,S,Minor copy 正在更新入会申请…
+pages/club/notify/index,club,organiser,App/ClubOpsNotifySections.swift + ClubNotificationAudienceView.swift,DONE,yes,S,—
+pages/club/payout-receiver/index,club,organiser,App/ClubPayoutReceiverView.swift,BLOCKED,no,S,"Payout off in v1 (ReleaseMoneyWriteSwitch.payoutEnabled false); screen exists, links hidden"
+pages/club/roles/index,club,organiser,App/ClubOpsGovernanceSections.swift (.roles) + ClubRoleAssignmentPicker.swift,DONE,yes,S,Role assign/revoke approvals on via MPFirstClubApprovals
+pages/club/settlement/index,club,organiser,App/ClubOpsSettlementViews.swift + ClubPayoutReceiverView.swift (ClubSettlementMineView),DONE,yes,S,Read-only ledger; 提现/收款人 links hidden by v1 payout-off (expected)
+pages/club/topic-detail/index,club,organiser,App/ClubGovernanceViews.swift (.topicOverview/.topicCustomers/.recruit),DONE,yes,S,Minor copy 这一档还没有人 / 链接已失效; 商家信息 block is merchant (hidden v1)
+pages/club/topic-story/index,club,player,App/ClubGovernanceViews.swift (ClubGovernanceStoryView),DONE,yes,S,—
+pages/club/workbench/index,club,organiser,App/ClubDetailView.swift (manage tab),RETIRED,yes,S,MP redirect shell; merged into club detail 管理
+pages/coop/finance/index,coop,merchant/coop,App/CoopFinanceProfitView.swift,BLOCKED,no,S,Coop hidden in Release (PlayerLaunch); MP itself is redirect shell to 账户收益
+pages/coop/invite-detail/index,coop,merchant/coop,App/CooperationInviteDetailView.swift,BLOCKED,no,S,Coop hidden in Release; screen complete (33/33 strings)
+pages/coop/invite/index,coop,merchant/coop,App/CooperationContextualViews.swift (CoopFlowNewInvitationView),BLOCKED,no,S,Coop hidden; minor copy 无法确认主题 / 先选择合作商家…据点
+pages/coop/list/index,coop,merchant/coop,App/CooperationBrowserView.swift + CoopListParitySections.swift,BLOCKED,no,S,Coop hidden; minor copy 正在加载带队申请… / 承接报名… / 邀约信息待确认
+pages/coop/nearby/index,coop,merchant/coop,App/NearbyMerchantView.swift,BLOCKED,no,S,Coop hidden; screen complete
+pages/coop/settlement-detail/index,coop,merchant/coop,App/CoopSettlementDetailView.swift,BLOCKED,no,S,Coop hidden; settlement money also off
+pages/merchant/aftercare/detail/index,merchant,merchant/coop,App/MerchantAftercareProgressView.swift,BLOCKED,no,S,Merchant center hidden; missing copy 售后处理未提交 / 选择图片并上传 (evidence upload)
+pages/merchant/aftercare/index,merchant,merchant/coop,App/MerchantBusinessViews.swift (.aftercare),BLOCKED,no,S,Merchant center hidden; screen complete
+pages/merchant/apply/index,merchant,merchant/coop,App/MerchantOnboardingView.swift,BLOCKED,no,M,"Merchant onboarding hidden; missing 设置经营时间/开始·结束营业时间/经营日/经营者实名 step, 审核状态 mode"
+pages/merchant/bundle-reservations/index,merchant,merchant/coop,App/MerchantBundleReservationsView.swift,BLOCKED,no,S,Merchant center hidden; 记为未到店 screen exists (not in page-map)
+pages/merchant/citynode/create/index,merchant,merchant/coop,App/MerchantCityNodeCreateView.swift,BLOCKED,no,S,Merchant hidden; minor copy 店铺资料没读出来 / 离开丢草稿 confirm
+pages/merchant/citynode/index,merchant,merchant/coop,App/MerchantCityNodeHubView.swift,BLOCKED,no,M,"Merchant hidden; missing 上架/下线失败 states, 可认领节点 refresh, 长按保存海报码"
+pages/merchant/coop-center/index,merchant,merchant/coop,App/MerchantCoopCenterView.swift,BLOCKED,no,S,Merchant/coop hidden; screen complete
+pages/merchant/crm-campaigns/index,merchant,merchant/coop,App/MerchantEngagementViews.swift,BLOCKED,no,S,Merchant hidden; minor 触达明细 title
+pages/merchant/customer/detail/index,merchant,merchant/coop,App/MerchantCustomerDetailSections.swift,BLOCKED,no,S,Merchant hidden; missing 客户标签 add/remove + 备注 save-fail states
+pages/merchant/customer/index,merchant,merchant/coop,App/MerchantBusinessViews.swift (.customers) + MerchantCustomerListParityViews.swift,BLOCKED,no,M,"Merchant hidden; missing 我的分群, 客户类型/来源/标签 filters, 批量, 脱敏 Excel 导出"
+pages/merchant/decor/ai-npc/index,merchant,merchant/coop,App/MerchantStoreCharacterView.swift,BLOCKED,no,S,"Merchant hidden; missing 上传角色形象 view, 确认这句, unknown-result retry note"
+pages/merchant/decor/coop-setting/index,merchant,merchant/coop,App/MerchantOperationsViews.swift (.cooperation),BLOCKED,no,S,Merchant hidden; missing denied/network/save-fail states
+pages/merchant/decor/gallery/index,merchant,merchant/coop,App/MerchantOperationsViews.swift (.gallery),BLOCKED,no,S,Merchant hidden; missing login/denied/save-fail/leave-discard states; media write gated
+pages/merchant/decor/index,merchant,merchant/coop,App/MerchantOperationsViews.swift (MerchantOperationsHomeView),BLOCKED,no,S,"Merchant hidden; missing 成为城市节点 entry, 店铺标签 picker, 重新读取权益"
+pages/merchant/decor/perks/index,merchant,merchant/coop,App/MerchantOperationsViews.swift (.perks) + OrphanScreenMounts MerchantPerkTemplatesHost,BLOCKED,no,S,Merchant hidden; 添加常备权益 form/delete gated (no executor)
+pages/merchant/game-node/index,merchant,merchant/coop,App/MerchantGameNodeView.swift,BLOCKED,no,S,Merchant hidden; screen complete (40/40)
+pages/merchant/index/index,merchant,merchant/coop,App/MerchantHomeView.swift,BLOCKED,no,S,Merchant center hidden; minor 品牌资料 row
+pages/merchant/ledger/batch-detail/index,merchant,merchant/coop,App/MerchantSettlementProgressView.swift,BLOCKED,no,S,Merchant hidden + settlement money off
+pages/merchant/ledger/index,merchant,merchant/coop,App/MerchantBusinessViews.swift + MerchantLedgerParityViews.swift,BLOCKED,no,M,"Merchant hidden; missing 近期动态, 结算概览 loading/error, 个人账户毛额, 待对公结算"
+pages/merchant/ledger/order-detail/index,merchant,merchant/coop,App/MerchantLedgerParityViews.swift,BLOCKED,no,S,"Merchant hidden; missing 结算去向 row, refresh states"
+pages/merchant/marketing/ai-insight/index,merchant,merchant/coop,App/MerchantMarketingView.swift (.insight),BLOCKED,no,S,Merchant hidden; screen complete
+pages/merchant/marketing/index,merchant,merchant/coop,App/MerchantMarketingView.swift (.dashboard),BLOCKED,no,S,Merchant hidden; screen complete
+pages/merchant/payout-account/index,merchant,merchant/coop,App/MerchantPayoutAccountView.swift,BLOCKED,no,S,Merchant hidden + payout off in v1
+pages/merchant/predict/index,merchant,merchant/coop,App/MerchantPredictionInboxView.swift,BLOCKED,no,S,Merchant hidden; missing 选出正确答案 / 先不给 actions (write gated)
+pages/merchant/relation/index,merchant,merchant/coop,App/CoopRelationDiscoveryView.swift,BLOCKED,no,S,Merchant/coop hidden; minor denied copy
+pages/merchant/reviews/index,merchant,merchant/coop,App/MerchantBusinessViews.swift (.reviews),BLOCKED,no,M,"Merchant hidden; missing 公开回复 compose/confirm, 举报, 复制核对编号"
+pages/merchant/team/index,merchant,merchant/coop,App/MerchantBusinessViews.swift (.operators),BLOCKED,no,M,"Merchant hidden; missing 我的岗位, 调整岗位/选择邀请岗位 sheet, 立即分享 invite"
+pages/merchant/verify-records/index,merchant,merchant/coop,App/MerchantBusinessViews.swift (.verificationRecords),BLOCKED,no,S,Merchant hidden; minor empty copy
+pages/crop/index,crop,player,App/TemplateImageCropView.swift + MiniCropView.swift,DONE,yes,S,Crop is inline in editors/avatar; cold link shows 没有可裁剪的图片 like MP
+pages/deregister/index,deregister,player,App/AccountComplianceViews.swift (AccountComplianceSheet .cancellation),DONE,yes,S,MP is shell into settings 注销账号 scene; app flow in Settings
+pages/gerenziliao/gerenziliao,gerenziliao,player,App/ProfileEditView.swift,DONE,yes,S,昵称/介绍/探索作品/联系二维码/更换背景 present; WeChat avatar picker N/A; minor copy 正在确认个人资料… / 路线照片
+pages/index/index,index,player,App/HomeFeedView.swift + SessionHomeFeedView.swift,DONE,yes,S,Banner/编辑精选/附近活动/即将上线/feed present; minor copy 更多主题加载失败 / 更多活动加载失败
+pages/member/index/index,member,player,App/AccountView.swift (我的 tab),DONE,yes,S,Tab root; MP is cy-profile host + 登录后查看我的主页 gate
+pages/merchant/profile/index,merchant,player,App/PublicMerchantHomeView.swift,DONE,yes,S,Player-visible public merchant home (PlayerLaunch.playerVisibleMerchantPages)
+pages/mylike/mylike,mylike,player,App/AccountCollectionFavoritesView.swift,DONE,yes,S,—
+pages/play/circle/index,play,player,App/MPReviewedPageScreen.swift (PlayCircleRetiredLinkView),RETIRED,yes,S,MP retired redirect shell (自由探索); app routes legacy links
+pages/play/index,play,player,App/PlayExperienceView.swift + SessionPlayRuntimeView.swift,PARTIAL,yes,S,d20 属性 HUD missing 正在读取属性 / 属性暂时没有读到 states; 开启微信运动 N/A (no WeChat SDK); 5 system alerts remain per audit
+pages/play/merchant/index,play,player,App/PlayStoreDayMerchantView.swift (via FreeExplorationViews),DONE,yes,S,Player store-visit page from play; direct link shows 链接已失效·返回 like MP
+pages/play/poi-challenge/index,play,player,App/ChallengePOIView.swift (from RoamItemDetailView) + PlayKitTimedChallengeView.swift,DONE,yes,S,Complete write installed (ChallengePOIHTTPWriter); live only if route allowlist has /api/city/nodes/{}/complete
+pages/playkit/index/index,playkit,player,—,RETIRED,n/a,S,MP placeholder; reLaunch home
+pages/privacy/index,privacy,player,App/PrivacyProtectionView.swift + SettingsPrivacyLocationView.swift,DONE,yes,S,Location toggles + 我的待审媒体 live in Settings › 隐私与定位; minor copy 刷新媒体状态 / 转动模型
+pages/publish/activity/index,publish,organiser,App/PublishingModesViews.swift (ActivityPublishingView) + ActivityPublishingWizardView.swift,DONE,yes,S,Minor copy 请选择活动类型 / 修改没有保存
+pages/publish/fabu/index,publish,player,App/ProjectEditView.swift + ProjectEditDetailForms.swift + ProjectEditRichStoryForms.swift,PARTIAL,yes,L,"Story editor lacks 分支任务 block, 图片组 layouts, 已移到…/撤销 bar, 待归章 materials, 录入地点, 简单发布→专业 upgrade; ticket time pickers; 发布开售 blocked v1"
+pages/publish/temp/index,publish,player,App/TemplateAuthoringView.swift,PARTIAL,yes,M,"Missing 添加卡片, 在图上点出每个目标 (scene-image target placement), 还没有添加玩法模块 empty state, 九宫格 note"
+pages/publish/template-intro/index,publish,player,App/TemplateAuthoringIntroExperience.swift,DONE,yes,S,Minor copy 创建页面没有打开
+pages/publishkit/index/index,publishkit,player,—,RETIRED,n/a,S,MP placeholder; reLaunch home
+pages/roam/index,roam,player,App/RoamBrowserView.swift + RoamLiveSessionView.swift (漫游 tab),PARTIAL,yes,M,"Missing 演示点·仅浏览 demo pins, 足迹边缘 highlight, 去这儿 action, settle/event-progress unknown states; 附近 filter still system Picker"
+pages/search2/index,search2,player,App/GlobalSearchView.swift,DONE,yes,S,"History, 日期/价格 filters present (17/17 strings)"
+pages/search2/result/index,search,player,App/GlobalSearchLinksAndTemplates.swift (SessionLinkedSearchView),DONE,yes,S,None found; result copy (没能完成搜索/没有找到/加载更多/没有更多了/重新搜索) all present
+pages/searchmap/index,search,player,App/GlobalSearchLinksAndTemplates.swift (SessionLinkedSearchView startsOnMap),DONE,yes,S,None found; 日期/价格/排序筛选 copy present. Merchant category sheet only matters for merchants (hidden)
+pages/shezhi/about/index,settings,player,App/SettingsAboutView.swift,DONE,yes,S,None found; attribution credits (game-icons/lucide) are in SettingsAboutContracts
+pages/shezhi/marketing/index,settings,player,App/AccountComplianceViews.swift (AccountComplianceSheet .marketing),DONE,yes,S,None found; 按商家分组开关 depends on server data
+pages/shezhi/shezhi,settings,player,App/SettingsView.swift,DONE,yes,S,None found; 选择注册身份 sheet (pickMerchant) is merchant-only and hidden in Release
+pages/square/detail/index,square,player,App/SquareDetailView.swift,DONE,yes,S,None found
+pages/talent/list/index,club,player,App/ClubHomeView.swift,DONE,yes,S,通票入口卡 (goStore) hidden: v1 no purchase; otherwise none found
+pages/team/detail/index,team,player,App/SessionTeamViews.swift (SessionTeamDetailView),DONE,yes,S,队伍小程序码 not possible without WeChat SDK; join code covers it
+pages/team/join/index,team,player,App/NativeNavigationCompletionViews.swift (TeamInvitationEntryView),DONE,yes,S,去购票 (goBuyTicket) gated by v1 no purchase
+pages/template/index,publish,player,App/PublishTabRootView.swift (tab handoff),DONE,yes,S,None found (tab root)
+pages/templatedetail/templatedetail,template,player,App/DiscoveryTemplateDetailView.swift,DONE,yes,S,None found
+pages/templatedetail/topic-detail/index,template,player,App/DiscoveryTemplateDetailView.swift (DiscoveryTopicTemplatePreview),DONE,yes,S,None found
+pages/templatedetail/topic-preview/index,template,player,App/DiscoveryTemplateDetailView.swift (DiscoveryTopicTemplateDeckHost),DONE,yes,S,None found
+pages/topic/catalog/index,topic,player,App/MPReviewedPageScreen.swift (redirect to SessionTopicDetailView / home),RETIRED,yes,S,MP page is only a redirect for old share cards (城市合集已下线); app redirects the same way
+pages/topic/index/index,topic,player,App/PlatformConsumerSessionOwner.swift (SessionTopicDetailView),DONE,yes,M,购买/自助开局付费 (selfPlayBuy/onBuyGo) hidden: v1 no purchase; share-card title 「城瘾 · 主题门票」 not found
+pages/topic/merchantapply/index,topic-merchant,merchant/coop,App/MerchantContentEditor.swift (MerchantContentEditView),BLOCKED,no,M,Hidden in Release (merchantCenterEnabled). Missing copy: 登录后填写报名/报名信息加载失败/每日可接待时段/限定人数/查看承接进度
+pages/topic/merchantinfo/merchantinfo,topic-merchant,merchant/coop,App/MerchantContentViews.swift (MerchantContentDocumentView),BLOCKED,no,L,Hidden in Release. Missing 17 strings: 填写实际供给/调名额/改说明/暂停供给/承接方式/申请承接其他章节/分润明细没读到 etc.
+pages/topic/pricing/index,topic-organiser,organiser,App/PublisherLifecycleViews.swift (PublisherPricingView),DONE,yes,S,None found; paid ticket sales themselves are off in v1
+pages/topic/pricing/partner/index,topic-organiser,organiser,App/PublisherLifecycleViews.swift (PublisherPartnerView),DONE,yes,S,None found
+pages/userinfo/userinfo,profile,player,App/SocialPublicProfileView.swift,DONE,yes,S,None found
+subpackageA/pages/assetcenter/analysis/index,wallet,player,App/WalletIncomeAnalysisView.swift,DONE,yes,S,None found
+subpackageA/pages/assetcenter/earnings/index,wallet,player,App/SessionWalletCommerceView.swift,DONE,yes,S,提现 action off (v1 payouts off); read-only balance/income shown
+subpackageA/pages/assetcenter/income-detail/income-detail,wallet,player,App/WalletCommerceViews.swift (WalletIncomeView),DONE,yes,S,主办分润 button hidden on wallet entry (showsCooperationFinance false)
+subpackageA/pages/infomation/infomation,guide,player,App/SocialGuideViews.swift (SocialPlayGuideView),DONE,yes,S,None found
+subpackageA/pages/infomationdetail/infomationdetail,guide,player,App/SocialGuideViews.swift (SocialInformationView),DONE,yes,S,None found
+subpackageA/pages/myproject/index,projects,organiser,App/ProjectOwnedContentViews.swift (SessionCreatorProjectsView),DONE,yes,S,Loading copy 「正在同步最新节点玩法…」 not found; otherwise none
+subpackageA/pages/video-bounty/index,bounty,player,App/VideoBountyView.swift (VideoBountyHost),DONE,yes,S,None found; reached from 我的 → 视频悬赏
+subpackageB/pages/im/chat/index,im,player,App/MessagingHistoryView.swift,DONE,yes,S,None found
+subpackageB/pages/im/list/index,im,player,App/SessionMessagingEntry.swift (SessionMessagingHome),DONE,yes,S,合作邀请 inbox rows are coop (hidden in v1); otherwise none
+subpackageJourney/pages/landing/index,journey,player,App/JourneyLandingViews.swift (JourneyLandingHost),DONE,yes,S,Opened only by share/invite links (by design)
+subpackageJourney/pages/promo/index,journey,player,App/JourneyLandingViews.swift (JourneyPromoHost),DONE,yes,S,None found; 我的 → 邀请与收益
+subpackageJourney/pages/report/index,journey,player,App/JourneyReportViews.swift (JourneyReportHost),DONE,yes,S,None found
+subpackageJourney/pages/seats/index,journey,player,App/JourneyLandingViews.swift (JourneySeatsHost),DONE,yes,S,None found
+subpackageJourney/pages/settle/index,journey,player,App/JourneyReportViews.swift (JourneySettleHost),DONE,yes,S,完局优惠卡 (openOffer) hidden: v1 no purchase
+subpackageMember/appeal-mine/index,member,player,App/MemberScoreAppealListView.swift,DONE,yes,S,None found; Settings → 我的申诉
+subpackageMember/character/index,member,player,App/PlayerJourneyViews.swift (PlayerJourneyRouteDestination .characterCard),DONE,yes,S,None found
+subpackageMember/complaint/index,member,player,App/ProfileComplaintPreparationView.swift,DONE,yes,S,None found
+subpackageMember/coupon-qr/index,member,player,App/CouponCodeView.swift (via AccountCollectionCouponsView),DONE,yes,S,None found
+subpackageMember/coupon-wallet/index,member,player,App/AccountCollectionCouponsView.swift,DONE,yes,S,None found
+subpackageMember/coupon/coupon,member-merchant,merchant/coop,App/SessionCouponManagementView.swift,BLOCKED,no,S,MP opens it only with scope=MERCHANT; merchant scope hidden in Release. Missing copy 优惠券加载失败/有效期（北京时间）
+subpackageMember/free-explore/index,member,player,App/MPReviewedPageScreen.swift freeExplore (SessionOwnedOrderDetailView / FreeExploreTopicCatalogScreen),PARTIAL,yes,S,换店空态「暂无可更换的商家」 missing
+subpackageMember/invoice-apply/index,invoice,player,App/InvoiceLaunchApplyView.swift,DONE,yes,S,None found
+subpackageMember/invoice-detail/index,invoice,player,App/InvoiceLaunchDetailView.swift,PARTIAL,yes,S,「发票客服」 entry missing
+subpackageMember/invoice-title-edit/index,invoice,player,App/InvoiceLaunchTitleEditor.swift,DONE,yes,S,None found
+subpackageMember/invoice-titles/index,invoice,player,App/InvoiceLaunchTitlesView.swift,DONE,yes,S,None found
+subpackageMember/invoice/index,invoice,player,App/InvoiceLaunchHistoryView.swift,DONE,yes,S,None found; Settings → 发票
+subpackageMember/market/gift/index,pass,player,App/PassMarketViews.swift (PassGiftClaimView),DONE,yes,S,None found (claim is not a purchase)
+subpackageMember/market/library/index,pass,player,App/PassMembershipViews.swift (PassLibraryView),DONE,yes,S,None found
+subpackageMember/market/membership/index,pass,player,App/PassMembershipViews.swift (PassMembershipView),BLOCKED,yes,S,"开通/续买 (onBuy) is a purchase, off in v1; status view only"
+subpackageMember/market/pass-order/index,pass,player,App/PassMarketViews.swift (PassOrderDetailView),DONE,yes,S,继续支付 (onResume) off in v1; cancel/refund/read present
+subpackageMember/market/pass/index,pass,player,App/PassMarketViews.swift (PassDetailView),BLOCKED,yes,S,"购买/结算 (onBuy/goCheckout) is a purchase, off in v1"
+subpackageMember/market/passes/index,pass,player,App/PassMarketViews.swift (PassMarketView),BLOCKED,yes,S,商城 tab sells passes (off in v1); 订单/礼品/兑换码 tabs work
+subpackageMember/mycanyu/mycanyu,member,player,App/PlayerJourneyViews.swift (SessionPlayerJourneyView .participations),DONE,yes,S,None found
+subpackageMember/mycanyuinfo/mycanyuinfo,member,player,App/PlayerJourneyViews.swift (SessionParticipationDetailHost),DONE,yes,S,None found (MP page is a deep-link shell)
+subpackageMember/myinvite/myinvite,member,player,App/SocialInviteHistoryView.swift,DONE,yes,S,None found
+subpackageMember/order/order,order,player,App/OwnedOrderComposition.swift (SessionOwnedOrdersView),DONE,yes,S,去支付 off in v1
+subpackageMember/orderinfo/orderinfo,order,player,App/OwnedOrderComposition.swift (SessionOwnedOrderDetailView),DONE,yes,S,None found
+subpackageMember/orient-score/index,member,player,App/OrientScoreView.swift (OrientScoreDeepLinkScreen),DONE,yes,S,Entry card OrientScoreParticipationEntry lives in OrphanScreenMounts.swift but is used by participation detail
+subpackageMember/points-history/index,member,player,App/PassMarketPointsDestination.swift (PassMarketPointsBridge),DONE,yes,S,None found
+subpackageMember/report-detail/index,member,player,App/MemberReportProgressDetailView.swift,DONE,yes,S,None found
+subpackageMember/report-mine/index,member,player,App/SquareReportProgressView.swift,DONE,yes,S,None found
+subpackageMember/signup/index,member,player,App/SessionTicketWalletHost.swift (TicketWalletView),DONE,yes,S,None found
+subpackageMember/tixianjilu/tixianjilu,wallet,player,App/WithdrawalHistoryView.swift,DONE,yes,S,Read-only history; new withdrawals off in v1
+subpackageP3/pages/badge-3d/index,collection,player,App/ObjectBadgeWallParityViews.swift (CYBadge3DShowroomView),DONE,yes,S,Turntable opens from badge wall; a cold link shows an empty state
+subpackageP3/pages/badge-wall/index/index,collection,player,App/SessionCollectionAlbumView.swift (.medal),DONE,yes,S,Loading copy 「正在唤醒勋章…」 not found
+subpackageP3/pages/growthcenter/index/index,growth,player,App/GrowthCenterView.swift,DONE,yes,S,None found
+subpackageP3/pages/growthcenter/leaderboard/index,growth,player,App/GrowthLeaderboardView.swift,DONE,yes,S,None found
+subpackageP3/pages/object-cards/index/index,collection,player,App/SessionCollectionAlbumView.swift (.object),DONE,yes,S,None found
+subpackageP3/pages/stamp-album/index/index,collection,player,App/SessionCollectionAlbumView.swift (.stamp),DONE,yes,S,None found
+subpackageP3/pages/stamp-camera/index/index,collection,player,App/SessionRoamMediaViews.swift (SessionRoamStampCameraView),DONE,yes,S,Camera-denied copy 「去设置里开启」 not found under that wording
+subpackagePass/reveal/index,pass,player,App/PassMembershipViews.swift (PassRevealView),BLOCKED,no,S,Reveal only follows a paid membership purchase; off in v1
+subpackageRoam/citynode-code/index,roam,player,App/RoamSubpageParityViews.swift (RoamCityVoucherCodeView),DONE,yes,S,None found
+subpackageRoam/citystamp/index,roam,player,App/SessionRoamMediaViews.swift (SessionRoamCityStampFlowView),DONE,yes,S,None found
+subpackageRoam/history/index,roam,player,App/RoamHistoryViews.swift (RoamHistoryView),DONE,yes,S,None found
+subpackageRoam/my-teams/index,roam,player,App/OrientLobbyTeamsView.swift + App/SessionNearbyTeamView.swift,DONE,yes,S,Error copy 「队伍获取失败 · 轻点重试」 not found
+subpackageRoam/nearby/index,roam,player,App/SessionNearbyTeamView.swift + App/NearbyTeamViews.swift + App/RoamNearbyParityExtras.swift,DONE,yes,S,「上滑展开」 hint not found
+subpackageRoam/official-route/index,roam,player,App/OfficialRouteViews.swift (OfficialRouteDetailView),DONE,yes,S,None found
+subpackageRoam/official-routes/index,roam,player,App/OfficialRouteViews.swift (OfficialRouteListView),DONE,yes,S,None found
+subpackageRoam/poi-detail/index,roam,player,App/RoamItemDetailView.swift (via RoamPOIDetailHost),DONE,yes,S,None found
+subpackageRoam/session/index,roam,player,App/RoamPassportHistoryView.swift (RoamPassportRecordView) + RoamSubpageParityViews.swift (RoamSharedFootprintView),PARTIAL,yes,S,Share-card image (正在生成足迹卡 / 保存分享卡) missing; only text ShareLink. 「返回本次漫游」 missing
+subpackageTools/anniversary/index,tools,player,App/RoamPassportToolsViews.swift (RoamAnniversaryView),DONE,yes,S,None found
+subpackageTools/exploration-export/index,tools,player,App/RoamExplorationExportView.swift,DONE,yes,S,None found
+subpackageTools/exploration-goals/index,tools,player,App/RoamPassportPrivateToolsViews.swift (RoamExplorationGoalsView),DONE,yes,S,None found
+subpackageTools/monthly-recap/index,tools,player,App/RoamPassportToolsViews.swift (RoamMonthlyRecapView),DONE,yes,S,None found
