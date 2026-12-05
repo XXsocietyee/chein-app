@@ -85,4 +85,81 @@ import SwiftUI
         XCTAssertFalse(CYSubmitPhase.becameDone(.done, .done))
         XCTAssertTrue(CYSubmitPhase.becameFailed(.working, .failed))
     }
+
+    // MARK: cloud-1205 wallet-springs
+
+    func testSpringStrengthsMatchTheSharedPhysics() {
+        XCTAssertEqual(CYMotion.Strength.soft.stiffness, 260); XCTAssertEqual(CYMotion.Strength.soft.damping, 26)
+        XCTAssertEqual(CYMotion.Strength.standard.stiffness, 400); XCTAssertEqual(CYMotion.Strength.standard.damping, 30)
+        XCTAssertEqual(CYMotion.Strength.bouncy.stiffness, 300); XCTAssertEqual(CYMotion.Strength.bouncy.damping, 20)
+        // Bigger surface, smaller overshoot: soft < standard < bouncy.
+        func overshoot(_ s: CYMotion.Strength) -> Double {
+            let run = CYSpringRun(from: 0, velocity: 0, to: 1, start: Date(timeIntervalSince1970: 0), strength: s)
+            return stride(from: 0.0, through: 2.0, by: 0.001).map { run.value(elapsed: $0) }.max()! - 1
+        }
+        XCTAssertLessThan(overshoot(.soft), overshoot(.standard))
+        XCTAssertLessThan(overshoot(.standard), overshoot(.bouncy))
+        XCTAssertLessThan(overshoot(.soft), 0.03)
+        XCTAssertGreaterThan(overshoot(.bouncy), 0.08)
+    }
+
+    func testSpringRunStartsWhereItIsAndSettles() {
+        let start = Date(timeIntervalSince1970: 100)
+        let run = CYSpringRun(from: 2, velocity: -3, to: 3, start: start, strength: .soft)
+        XCTAssertEqual(run.value(elapsed: 0), 2, accuracy: 1e-9)
+        XCTAssertEqual(run.velocity(elapsed: 0), -3, accuracy: 1e-9)
+        let settle = run.settleTime(epsilon: 0.0005)
+        XCTAssertGreaterThan(settle, 0)
+        XCTAssertEqual(run.value(elapsed: settle + 0.5), 3, accuracy: 0.001)
+        // Retargeting keeps position and velocity: no jump when a new touch or target arrives.
+        let now = start.addingTimeInterval(0.1)
+        let next = run.retargeted(to: 4, strength: .standard, at: now)
+        XCTAssertEqual(next.value(at: now), run.value(at: now), accuracy: 1e-9)
+        XCTAssertEqual(next.velocity(at: now), run.velocity(at: now), accuracy: 1e-9)
+        XCTAssertEqual(CYSpringRun.rest(5).value(at: Date()), 5, accuracy: 1e-9)
+    }
+
+    func testPeekCarouselGeometryFollowsThePrototype() {
+        let centre = CYPeekCarouselMath.geometry(distance: 0)
+        XCTAssertEqual(centre.offset, 0); XCTAssertEqual(centre.scale, 1); XCTAssertEqual(centre.dim, 0)
+        let next = CYPeekCarouselMath.geometry(distance: 1)
+        XCTAssertEqual(next.offset, 601); XCTAssertEqual(next.scale, 0.86, accuracy: 1e-9)
+        XCTAssertEqual(next.turn, 18); XCTAssertEqual(next.dim, 0.45, accuracy: 1e-9); XCTAssertFalse(next.anchorsTrailing)
+        let previous = CYPeekCarouselMath.geometry(distance: -1)
+        XCTAssertEqual(previous.offset, -601); XCTAssertEqual(previous.turn, -18); XCTAssertTrue(previous.anchorsTrailing)
+        // The inner edge of a neighbour sits 24 units off the centre card, so about 8 % of the stage shows.
+        let innerEdge = 375 - 288.5 + next.offset
+        XCTAssertEqual(innerEdge - (375 + 288.5), 24, accuracy: 1e-9)
+        XCTAssertEqual((750 - innerEdge) / 750, 0.083, accuracy: 0.001)
+        // Continuous through the centre (no jump in scale, turn or dim).
+        XCTAssertEqual(CYPeekCarouselMath.geometry(distance: 0.001).dim, 0.00045, accuracy: 1e-9)
+    }
+
+    func testPeekCarouselLiveCardsAndWrapping() {
+        XCTAssertEqual(CYPeekCarouselMath.liveKeys(position: 0, count: 1), [0])
+        XCTAssertEqual(CYPeekCarouselMath.liveKeys(position: 0, count: 2), [0, 1], "two tickets peek on one side")
+        XCTAssertEqual(CYPeekCarouselMath.liveKeys(position: 1, count: 2), [0, 1])
+        XCTAssertEqual(CYPeekCarouselMath.liveKeys(position: 0, count: 5), [-1, 0, 1], "three or more wrap")
+        XCTAssertEqual(CYPeekCarouselMath.index(key: -1, count: 5), 4)
+        XCTAssertEqual(CYPeekCarouselMath.index(key: 7, count: 5), 2)
+        XCTAssertEqual(CYPeekCarouselMath.key(showing: 4, near: 0, count: 5), -1, "the short way round")
+        XCTAssertEqual(CYPeekCarouselMath.key(showing: 1, near: 0, count: 2), 1)
+    }
+
+    func testPeekCarouselReleaseRules() {
+        // 80 pt of travel commits.
+        XCTAssertEqual(CYPeekCarouselMath.releaseTarget(base: 0, translation: -81, velocity: 0, position: 0.3, count: 5), 1)
+        // 8 pt with a flick faster than 500 pt/s commits.
+        XCTAssertEqual(CYPeekCarouselMath.releaseTarget(base: 2, translation: 9, velocity: 600, position: 1.97, count: 5), 1)
+        // Slow and short returns.
+        XCTAssertEqual(CYPeekCarouselMath.releaseTarget(base: 2, translation: 40, velocity: 100, position: 1.86, count: 5), 2)
+        // Two tickets do not wrap.
+        XCTAssertEqual(CYPeekCarouselMath.releaseTarget(base: 0, translation: 120, velocity: 0, position: -0.2, count: 2), 0)
+        XCTAssertEqual(CYPeekCarouselMath.releaseTarget(base: 0, translation: -120, velocity: 0, position: 0, count: 1), 0)
+        // Drag: 1:1 at the centre, 25 % for a single ticket, rubber past the ends of a short row.
+        XCTAssertEqual(CYPeekCarouselMath.dragPosition(start: 0, translation: -100, step: 200, count: 5), 0.5, accuracy: 1e-9)
+        XCTAssertEqual(CYPeekCarouselMath.dragPosition(start: 0, translation: -100, step: 200, count: 1), 0.125, accuracy: 1e-9)
+        let pastStart = CYPeekCarouselMath.dragPosition(start: 0, translation: 400, step: 200, count: 2)
+        XCTAssertLessThan(pastStart, 0); XCTAssertGreaterThan(pastStart, -1)
+    }
 }

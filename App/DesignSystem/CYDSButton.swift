@@ -124,7 +124,22 @@ struct CYDSButtonBody: View {
 
     @Environment(\.cyThemeLook) private var look
     @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @QuestifyReduceMotion private var reduceMotion
+
+    /// Press response (cloud-1205 wallet-springs, motion-components prototype §2): the primary pill squashes to
+    /// 1.02 wide by 0.95 tall in 80 ms and releases on the standard spring; the other kinds keep the even 0.97 dip.
+    private var squashes: Bool { kind == .primary }
+
+    private func pressScale(_ pressed: Bool) -> CGSize {
+        guard pressed && !reduceMotion else { return CGSize(width: 1, height: 1) }
+        return squashes ? CGSize(width: 1.02, height: 0.95) : CGSize(width: 0.97, height: 0.97)
+    }
+
+    private func pressAnimation(_ pressed: Bool) -> Animation? {
+        guard !reduceMotion else { return nil }
+        guard squashes else { return CYMotion.press }
+        return pressed ? CYMotion.pressIn : CYMotion.Strength.standard.animation
+    }
 
     var body: some View {
         let surface = CYDSSurface(look: look)
@@ -145,9 +160,10 @@ struct CYDSButtonBody: View {
             .background(colors.fill, in: shape)
             .contentShape(Rectangle())
             .opacity(disabledOpacity)
-            .opacity(pressed ? 0.82 : 1)
-            .scaleEffect(pressed && !reduceMotion ? 0.97 : 1.0)
-            .animation(reduceMotion ? nil : CYMotion.press, value: pressed)
+            // The squash is the primary's feedback; it dims only where it cannot move (Reduce Motion).
+            .opacity(pressed && (!squashes || reduceMotion) ? 0.82 : 1)
+            .scaleEffect(pressScale(pressed))
+            .animation(pressAnimation(pressed), value: pressed)
             .animation(reduceMotion ? nil : CYMotion.snappy, value: isVisuallyDisabled)
     }
 
