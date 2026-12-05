@@ -153,6 +153,9 @@ import QuestifyCore
     @Environment(\.roamDiscoverDestinations) private var discoverDestinations
     /// MP P-32 `liveCards`: nearby activity + team cards from the map home's entry read; nil hides the strip.
     @Environment(\.roamLiveCards) private var liveCards
+    /// 迷雾 Mist v2 (`NativeR2Flags.mistV2`, default off): narrow fog, streets, loops, riddles, pocket.
+    @StateObject private var mist = MistSessionModel()
+    private var mistOn: Bool { NativeR2Flags.mistV2 }
     init(controller: RoamLiveSessionController, offlineExample: Bool = false, localHistoryReader: (any RoamExperienceReading)? = nil, albumMetadataReader: RoamAlbumMetadataReader? = nil, tileMemoryReader: (any RoamExperienceReading)? = nil, featureFlags: (() async -> LaunchFeatureFlags)? = nil, browsePresentation: RoamPausedBrowsePresentation? = nil) {
         self.offlineExample = offlineExample; self.localHistoryReader = localHistoryReader; self.albumMetadataReader = albumMetadataReader
         self.tileMemoryReader = tileMemoryReader; self.featureFlags = featureFlags
@@ -281,7 +284,7 @@ import QuestifyCore
         }
         .sheet(isPresented: $guideShown) { AIGuideSheet(context: guideContext, journal: guideJournal) }
         .sheet(isPresented: $howToShown) {
-            NavigationStack { RoamLiveHowToView() }
+            NavigationStack { if mistOn { MistRulesView() } else { RoamLiveHowToView() } }
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
@@ -290,9 +293,11 @@ import QuestifyCore
                                        makeExternalMaps: discoverDestinations?.makeExternalMaps, onPick: pickAddress)
         }
         .sheet(isPresented: $showTools) {
-            RoamSessionToolsSheetView(runners: runners, presenceEnabled: owner.presenceEnabled, ownExplorePercent: owner.explorationPercent,
+            // Mist v2: nearby walkers without percentages, and the Mist rules.
+            RoamSessionToolsSheetView(runners: runners, presenceEnabled: owner.presenceEnabled, ownExplorePercent: mistOn ? nil : owner.explorationPercent,
                                       fogOn: fogOnBinding, mapKind: mapKindBinding, reduceMotion: reducedMotionBinding,
-                                      onSetPresence: presenceSwitch, onClearLocal: roamClearLocal)
+                                      onSetPresence: presenceSwitch, onClearLocal: roamClearLocal,
+                                      hidesPercentages: mistOn, mistRules: mistOn)
         }
         .sheet(isPresented: $showingLocationPriming, onDismiss: {
             guard locationPrimingAllowed else { return }
@@ -391,6 +396,9 @@ import QuestifyCore
                            reveal: fogMap.reveal, enabled: PersonalFogFeature.liveRevealEnabled && !fogOff,
                            onBaked: fogMap.onBaked, onSelect: { _ in })
                 .ignoresSafeArea()
+        } else if mistOn {
+            // Mist v2: a narrow band along every walk (this one and the stored ones) and every closed loop.
+            MistMapHost(mist: mist, fogOn: !fogOff) { liveMarkerMap }
         } else {
             // Gap #24 (1128 plan R-02d): the fog lifts where this walk went, above the marker map.
             RoamLiveFogHost(fog: liveFog) { liveMarkerMap }
@@ -500,7 +508,7 @@ import QuestifyCore
                 // G11 (refs-1201/places.jpg): every nearby place is a round photo pin with a label; the selected pin
                 // pops its place card. A participating shop with a cover shows the photo (MP photo-pins.js `pinPhoto`,
                 // media allowlist); the others show the node-level symbol (MP `buildNodeLevelMarkerStyle`).
-                ForEach(mapPlaces.filter { $0.coordinate != nil }) { place in
+                ForEach(mapPlaces.filter { $0.coordinate != nil && mistShowsPlace($0) }) { place in
                     if let point = place.coordinate {
                         Annotation(livePinName(place),
                                    coordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude),
@@ -530,8 +538,9 @@ import QuestifyCore
                 }
             }
                 // MP maps set show-location="{{false}}": no locate-me button (fix-r11 N-r11-2). Compass + scale stay.
-                .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false))
-                .environment(\.colorScheme, .dark)
+                .mapStyle(mistOn ? mistMapStyle : .standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false))
+                .environment(\.colorScheme, mistOn ? mistMapScheme : .dark)
+                .overlay { if mistOn { mistMapTint } }
                 .mapControls {
                     MapCompass()
                     MapScaleView()
@@ -559,6 +568,31 @@ import QuestifyCore
                     }
                 }
                 .accessibilityIdentifier("roam.live.map")
+    }
+    /// Mist v2: a place shows on the map once it has shown itself (passed within 45 m, or inside a closed loop).
+    private func mistShowsPlace(_ place: RoamPlace) -> Bool {
+        !mistOn || mist.engine?.isSeen(placeID: place.id) == true
+    }
+    /// Mist v2 applies the 白 / 黑 / 纸本 / 2077 choice from the tools sheet (`cy_map_kind`). The base map is
+    /// MapKit's: 白 and 纸本 use its light appearance, 黑 and 2077 its dark one; 纸本 and 2077 add a tint.
+    private var mistMapKind: FreeMapKind { FreeMapKind(rawValue: mapKindRaw) ?? .black }
+    private var mistMapStyle: MapStyle {
+        mistMapKind == .year2077
+            ? .standard(elevation: .flat, emphasis: .automatic, pointsOfInterest: .excludingAll, showsTraffic: false)
+            : .standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false)
+    }
+    private var mistMapScheme: ColorScheme { [.white, .paper].contains(mistMapKind) ? ColorScheme.light : ColorScheme.dark }
+    @ViewBuilder private var mistMapTint: some View {
+        switch mistMapKind {
+        case .paper:
+            Rectangle().fill(CYMist.paperTint.swiftUIColor).blendMode(.multiply).opacity(0.55)
+                .allowsHitTesting(false).accessibilityHidden(true).ignoresSafeArea()
+        case .year2077:
+            Rectangle().fill(CYMist.cyberTint.swiftUIColor).blendMode(.overlay).opacity(0.22)
+                .allowsHitTesting(false).accessibilityHidden(true).ignoresSafeArea()
+        case .white, .black:
+            EmptyView()
+        }
     }
     private var firstDiscoveryBinding: Binding<RoamPlace?> {
         Binding(get: { discoverDestinations == nil ? nil : owner.firstShopDiscovery },
@@ -687,7 +721,13 @@ import QuestifyCore
         VStack(spacing: CYDS.Space.x3) {
             floatingAlerts
             if owner.phase != .unavailable {
-                floatingStatCard
+                if mistOn, owner.record != nil, [.active, .paused, .acquiring].contains(owner.phase) {
+                    MistStatCard(mist: mist)
+                } else if mistOn, owner.record == nil, [.ready, .locationDenied].contains(owner.phase), purposeAccepted {
+                    MistPassportCard(mist: mist, canGo: !owner.busy && !goCommitted, onGo: commitGo)
+                } else {
+                    floatingStatCard
+                }
                 floatingGlassModeDock
                 floatingControlDock
             }
@@ -932,7 +972,8 @@ import QuestifyCore
     private var floatingControlDock: some View {
         let canStart = [.ready, .locationDenied, .paused].contains(owner.phase)
         let showsPause = owner.phase == .active
-        let showsStart = canStart && owner.record == nil && purposeAccepted
+        // Mist v2: 出发 lives on the passport card (one primary action).
+        let showsStart = canStart && owner.record == nil && purposeAccepted && !mistOn
         let showsResume = canStart && owner.record != nil && owner.record?.finishRequested == false
         let canFinish = [.active, .paused].contains(owner.phase) && owner.record != nil
         return HStack(spacing: CYDS.Space.x4) {
@@ -1253,7 +1294,9 @@ import QuestifyCore
         // A ZStack keeps one identity: swapping in the report must not run the session's onDisappear (pause).
         ZStack {
             if let finishReport {
-                RoamFinishReportView(report: finishReport, history: model.finishedHistory, onRetryEventReport: { Task { await retryOfficialEventReport() } })
+                RoamFinishReportView(report: finishReport, history: model.finishedHistory,
+                                     onRetryEventReport: { Task { await retryOfficialEventReport() } },
+                                     mistResult: mistOn ? mist.result : nil, mistModel: mistOn ? mist : nil)
             } else {
                 sessionContent
             }
@@ -1264,6 +1307,10 @@ import QuestifyCore
         }
         .onDisappear { nearbyExpanded = true; browse.parentHidden(); owner.pause() }
         .onDisappear { ActiveSessionStore.shared.setRoamScreenVisible(false) }
+        .modifier(MistSessionHooks(mist: mist, enabled: mistOn, phase: owner.phase, fix: owner.lastFix?.coordinate,
+                                   places: owner.places, shopKeys: owner.record?.confirmedShops ?? [],
+                                   poiIDs: owner.record?.confirmedPOIIDs ?? [], tiles: owner.record?.allTiles ?? [],
+                                   scopeKey: owner.experienceScopeKey, locale: locale, reduceMotion: reduceMotion))
         .onChange(of: owner.phase) { previous, phase in
             // MP pages/roam/index.wxml:252 (owner, 2026-12-02): no opening layer; GO lands on the live map at once.
             if phase != .active { nearbyExpanded = true; idle.reset() }
@@ -1346,8 +1393,11 @@ import QuestifyCore
     }
     var body: some View {
         sessionChrome
+        .modifier(MistOverlays(mist: mist, enabled: mistOn && finishReport == nil, walking: owner.phase == .active,
+                               blocked: sessionSheetShown || showTools || howToShown || checkin != nil || mapPick != nil))
+        .onChange(of: mist.cameraFocus) { _, focus in mistPullBack(focus) }
         .overlay(alignment: .top) {
-            if revealToastShown {
+            if revealToastShown, !mistOn {
                 CYRevealToast(percent: RoamLiveCoveragePresentation(controller: owner).percentage)
                     // a11y-dt: one-line toast over the live map; capped so it stays on screen at AX sizes.
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -1369,6 +1419,21 @@ import QuestifyCore
         }
         .background {
             RoamPausedBrowseLifetimeAnchor(presentation: browse).frame(width: 0, height: 0)
+        }
+    }
+    /// Mist v2: a closed loop pulls the camera back to show the whole loop, then it follows the walker again.
+    private func mistPullBack(_ focus: MistCameraFocus?) {
+        guard mistOn, let focus, trackedRunnerID == nil else { return }
+        let sw = focus.southWest, ne = focus.northEast
+        let center = CLLocationCoordinate2D(latitude: (sw.lat + ne.lat) / 2, longitude: (sw.lng + ne.lng) / 2)
+        let span = MKCoordinateSpan(latitudeDelta: abs(ne.lat - sw.lat) * 1.6 + 0.0008, longitudeDelta: abs(ne.lng - sw.lng) * 1.6 + 0.0008)
+        CYMotion.animate(.smooth, reduceMotion: reduceMotion) { mapCamera = .region(MKCoordinateRegion(center: center, span: span)) }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(CYMist.Time.loopCamera))
+            guard trackedRunnerID == nil else { return }
+            CYMotion.animate(.smooth, reduceMotion: reduceMotion) {
+                mapCamera = .userLocation(followsHeading: headingFollowEnabled, fallback: .automatic)
+            }
         }
     }
     private func pulseWhileActive() async {

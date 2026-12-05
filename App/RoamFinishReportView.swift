@@ -66,6 +66,9 @@ private struct RoamFinishReportHaptic: ViewModifier {
     /// MP `retryEventReport`. Nil, or an unknown report, shows no retry.
     var onRetryEventReport: (() -> Void)? = nil
     @ObservedObject private var eventHandoff = RoamOfficialEventHandoff.shared
+    /// 迷雾 Mist v2 (`NativeR2Flags.mistV2`): the walk's Mist settlement replaces the report body. nil: unchanged.
+    var mistResult: MistWalkResult? = nil
+    var mistModel: MistSessionModel? = nil
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @State private var showShare = false
@@ -82,6 +85,20 @@ private struct RoamFinishReportHaptic: ViewModifier {
     @Environment(\.analyticsEventClient) private var analytics
 
     var body: some View {
+        if let mistResult, let mistModel {
+            MistSettleView(result: mistResult, mist: mistModel, canShare: report.record != nil,
+                           onShare: { showShare = true }, onDone: { dismiss() })
+                .cySheet(isPresented: $showShare) {
+                    Group { if let record = report.record { NavigationStack { RoamHistoryShareView(record: record, reader: history) } } }
+                        .cySheet(detents: [.large])
+                }
+                .cyDomainScreen(.player)
+        } else {
+            reportBody
+        }
+    }
+
+    private var reportBody: some View {
         // cloud-1205 reward-moments (Hevy / Runna result card): date line → zone → the route card (the walked line with
         // three stats on it: distance · time · places reached, 查看漫游数据 on the card) → the other four cells →
         // 这段足迹 → stamp strip → (native P8 medals) → reached places → bottom CTA. The numbers and their sources are
