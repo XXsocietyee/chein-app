@@ -80,6 +80,8 @@ import Combine
     }
     /// Cleanly switches the primary gameplay from `TemplateGameplayPickerSheet`, disabling competing game sections.
     private func disableCompetingGameSections() {
+        // 外部游戏 is a gameplay too: choosing any other one drops the imported game.
+        draft.externalGame = nil
         for section in TemplateAdvancedDraft.gameSections where draft.advanced.enabled(section) {
             draft.advanced.set(section, "enabled", .bool(false))
         }
@@ -99,6 +101,25 @@ import Combine
         draft.advanced.setGameEnabled(game, true)
         if game == .dice { draft.advanced.setDiceMode("d6") }
         draft.validationMethod = .manual
+        changed()
+    }
+    /// 外部游戏 chosen on 选择玩法; an earlier import is kept.
+    func selectCatalogExternal() {
+        guard canEdit else { return }
+        draft.selectExternalGameplay()
+        changed()
+    }
+    /// The import card's 完成: 外部游戏 becomes the gameplay with this game.
+    func landExternalGame(_ game: TemplateExternalGameDraft.Game) {
+        guard canEdit else { return }
+        draft.selectExternalGameplay()
+        draft.externalGame?.game = game
+        changed()
+    }
+    func updateExternalGame(_ edit: (inout TemplateExternalGameDraft) -> Void) {
+        guard canEdit, var value = draft.externalGame else { return }
+        edit(&value)
+        draft.externalGame = value
         changed()
     }
     func selectCatalogD20() {
@@ -311,6 +332,14 @@ extension EnvironmentValues {
     @StateObject private var undoCenter = ProjectEditUndoCenter()
     @Environment(\.undoManager) private var undoManager
     @State private var gameplayPicker = false
+    /// Where the gameplay card opens: 选择玩法, or straight on 导入游戏 from the 游戏 row.
+    @State private var gameplayCardStart = TemplateExternalGameImportMachine.picker(selection: nil)
+    /// Set by the card's 完成; the cover flies once the card has gone.
+    @State private var pendingCoverFlight: TemplateExternalGameImportCard.Finish?
+    @State private var coverFlight: TemplateExternalGameImportCard.Finish?
+    @State private var coverFlightLanded = false
+    @State private var gameRowCoverFrame: CGRect = .zero
+    @State private var externalTryPlay = false
     @State private var participationSheet = false
     @State private var venueSheet = false
     @State private var categorySheet = false
@@ -380,6 +409,65 @@ extension EnvironmentValues {
     }
     private var outline: EditorOutline {
         EditorOutline(current: outlineCurrent, errors: EditorOutline.errors(forIssues: model.draft.publishIssues))
+    }
+    /// What still blocks publishing. An external game is checked by its own rule (`TemplateExternalGamePublishRoute`).
+    private var editorIssues: [String] {
+        guard let external = model.draft.externalGame else { return model.draft.publishIssues }
+        return external.issues + model.draft.externalGamePublishIssues
+    }
+    private func openGameplayCard(_ start: TemplateExternalGameImportMachine) {
+        gameplayCardStart = start
+        gameplayPicker = true
+    }
+    /// 发布玩法 for an external game. LOCAL STUB: there is no server route for an external-game template yet, so a
+    /// ready draft is saved on this device and the author is told it went to review.
+    private func publishExternal(_ proxy: ScrollViewProxy) {
+        switch TemplateExternalGamePublishRoute.route(for: model.draft) {
+        case .regular:
+            model.prepare(.publish)
+        case .blocked(let first):
+            if first.hasPrefix("templateExternalGame.") {
+                errorJumps += 1
+                jump(to: .gameplay, proxy)
+            } else {
+                jumpToFirstError(proxy)
+            }
+        case .submitForReview:
+            model.save()
+            toastMessage = appLocalized("templateExternalGame.publish.submitted", locale: locale)
+        }
+    }
+    /// 保存草稿 for an external game: the draft (game included) is kept on this device only.
+    private func saveExternalDraft() {
+        model.save()
+        toastMessage = appLocalized("templateExternalGame.draft.saved", locale: locale)
+    }
+    private func applyCatalogItem(_ item: TemplateGameplayPickerSheet.CatalogItem) {
+        switch item.payload {
+        case .method(let method): model.selectCatalogMethod(method)
+        case .advancedGame(let game): model.selectCatalogGame(game)
+        case .d20: model.selectCatalogD20()
+        case .creatorFamily(let family, let mode, let method): model.selectCatalogCreatorFamily(family, mode: mode, method: method)
+        case .externalGame: model.selectCatalogExternal()
+        case .infoOnly: break
+        }
+    }
+    /// After the card has gone, its cover flies into the 游戏 row. Reduce Motion: the row's cover just appears.
+    private func flyCoverIfNeeded() {
+        guard let flight = pendingCoverFlight else { return }
+        pendingCoverFlight = nil
+        guard !reduceMotion, flight.coverFrame != .zero, gameRowCoverFrame != .zero else { return }
+        coverFlightLanded = false
+        coverFlight = flight
+        Task { @MainActor in
+            await Task.yield()
+            withAnimation(CYMotion.morph, completionCriteria: .logicallyComplete) {
+                coverFlightLanded = true
+            } completion: {
+                coverFlight = nil
+                CYHaptic.success()
+            }
+        }
     }
     private func jump(to section: EditorOutlineSection, _ proxy: ScrollViewProxy) {
         outlineCurrent = section
@@ -588,7 +676,9 @@ extension EnvironmentValues {
                         .overlay(CYDS.Tone.hairline.opacity(0.45))
                     HStack(spacing: CYDS.Space.x2) {
                         Button {
-                            if model.draft.publishIssues.isEmpty { preview = true } else { previewMissing = true }
+                            if let external = model.draft.externalGame {
+                                if external.game != nil { externalTryPlay = true } else { openGameplayCard(.importing()) }
+                            } else if model.draft.publishIssues.isEmpty { preview = true } else { previewMissing = true }
                         } label: {
                             HStack(spacing: CYDS.Space.x1) {
                                 Image(systemName: "play.circle")
@@ -609,7 +699,9 @@ extension EnvironmentValues {
 
                         // C-T5 (MP temp wxml:1479): 保存草稿 is hidden for citynode/fabu.
                         if from != "citynode" && from != "fabu" {
-                            Button { model.prepare(.saveDraft) } label: {
+                            Button {
+                                if model.draft.externalGame != nil { saveExternalDraft() } else { model.prepare(.saveDraft) }
+                            } label: {
                                 Text("templateAuthor.reviewDraft")
                                     .lineLimit(1)
                             }
@@ -620,7 +712,9 @@ extension EnvironmentValues {
                         if onSavedDraft == nil {
                             // CF-17: the primary stays enabled for missing data and jumps to the first problem.
                             Button {
-                                if model.draft.publishIssues.isEmpty { model.prepare(.publish) } else { jumpToFirstError(proxy) }
+                                if model.draft.externalGame != nil {
+                                    publishExternal(proxy)
+                                } else if model.draft.publishIssues.isEmpty { model.prepare(.publish) } else { jumpToFirstError(proxy) }
                             } label: {
                                 Text(publishLabelKey)
                                     .lineLimit(1)
@@ -669,19 +763,30 @@ extension EnvironmentValues {
         .background { RetainedImagePresenterHost(host: cover.pickerHost).frame(width: 0, height: 0) }
         .background { ActivityCoverLifetime(owner: questionImage, departure: {}).frame(width: 0, height: 0) }
         .background { RetainedImagePresenterHost(host: questionImage.pickerHost).frame(width: 0, height: 0) }
-        // Categorized Gameplay Picker exposing all 5 MP categories and 37 game types.
-        .editorSheet(isPresented: $gameplayPicker, family: .gameplayPicker) {
-            TemplateGameplayPickerSheet(
-                current: model.draft.validationMethod,
+        // 选择玩法 → 导入游戏 → 可以用了 in one floating card (all MP categories plus 外部游戏).
+        .cyCardSheet(isPresented: $gameplayPicker, onDismiss: flyCoverIfNeeded) {
+            TemplateExternalGameImportCard(
+                isPresented: $gameplayPicker,
+                start: gameplayCardStart,
                 locked: !model.canEdit,
-                commit: { picked in model.selectCatalogMethod(picked) },
-                commitGame: { game in model.selectCatalogGame(game) },
-                commitCreatorFamily: { family, mode, method in model.selectCatalogCreatorFamily(family, mode: mode, method: method) },
-                commitD20: { model.selectCatalogD20() },
-                activeKey: TemplateGameplayPickerSheet.activeItem(for: model.draft).id
+                current: model.draft.validationMethod,
+                hasImportedGame: model.draft.externalGame?.game != nil,
+                applyItem: { item in applyCatalogItem(item) },
+                keepExternal: { model.selectCatalogExternal() },
+                finish: { result in
+                    model.landExternalGame(result.game)
+                    pendingCoverFlight = result
+                }
             )
             .cyCreatorAuthoringRoot()
         }
+        .cyFullScreen(isPresented: $externalTryPlay) {
+            if let external = model.draft.externalGame, let game = external.game {
+                TemplateExternalGameStubPlay(game: game, passScore: external.passScore) { externalTryPlay = false }
+                    .cyCreatorAuthoringRoot()
+            }
+        }
+        .overlay { coverFlightOverlay }
         .cySheet(isPresented: $participationSheet) {
             participationPickerSheet
                 .cyCreatorAuthoringRoot()
@@ -729,6 +834,19 @@ extension EnvironmentValues {
             if let key { toastMessage = appLocalized(String.LocalizationValue(stringLiteral: key), locale: locale) }
         }
         .cyToast(verbatimMessage: $toastMessage)
+    }
+    /// The imported game's cover on its way from the card to the 游戏 row.
+    @ViewBuilder private var coverFlightOverlay: some View {
+        if let flight = coverFlight {
+            GeometryReader { proxy in
+                let origin = proxy.frame(in: .global).origin
+                let frame = coverFlightLanded ? gameRowCoverFrame : flight.coverFrame
+                TemplateExternalGameCover(size: frame.width)
+                    .position(x: frame.midX - origin.x, y: frame.midY - origin.y)
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+        }
     }
     @ViewBuilder private var restoreSection: some View {
         if model.coordinator.restore != .missing {
@@ -941,10 +1059,10 @@ extension EnvironmentValues {
             }
             #endif
 
-            if !model.draft.publishIssues.isEmpty {
+            if !editorIssues.isEmpty {
                 TemplateGlassModuleCard(titleKey: "templateAuthor.validationTitle") {
                     VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                        ForEach(Array(Set(model.draft.publishIssues)).sorted(), id: \.self) { key in
+                        ForEach(Array(Set(editorIssues)).sorted(), id: \.self) { key in
                             Label(LocalizedStringKey(key), systemImage: "exclamationmark.circle")
                                 .cyText(.caption)
                                 .foregroundStyle(CYDS.Tone.danger)
@@ -1021,6 +1139,8 @@ extension EnvironmentValues {
 
                 // 2-column row: 所需材料 + 商铺类型
                 HStack(alignment: .top, spacing: CYDS.Space.x3) {
+                    // 外部游戏 keeps 所需材料 in 工具与高级设置.
+                    if model.draft.externalGame == nil {
                     VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                         Text(verbatim: locale.pick("所需材料", "Materials"))
                             .cyText(.bodyMedium, weight: .semibold)
@@ -1039,6 +1159,7 @@ extension EnvironmentValues {
                         .accessibilityIdentifier("templateAuthor.field.requiredMaterials")
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    }
 
                     VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                         Text(verbatim: locale.pick("商铺类型", "Venue type"))
@@ -1340,7 +1461,7 @@ extension EnvironmentValues {
 
                             Spacer(minLength: CYDS.Space.x2)
 
-                            Button { gameplayPicker = true } label: {
+                            Button { openGameplayCard(.picker(selection: activeCatalog.id)) } label: {
                                 Text(verbatim: locale.pick("更换", "Change"))
                                     .cyText(.caption, weight: .semibold)
                                     .foregroundStyle(CYDS.Tone.text)
@@ -1352,6 +1473,20 @@ extension EnvironmentValues {
                             .accessibilityIdentifier("templateAuthor.method")
                         }
 
+                        if let external = model.draft.externalGame {
+                            Divider()
+                                .overlay(CYDS.Tone.hairline.opacity(0.35))
+                            TemplateExternalGameplaySection(
+                                external: external,
+                                editable: model.canEdit,
+                                coverHidden: coverFlight != nil,
+                                setPassScore: { score in model.updateExternalGame { $0.passScore = score } },
+                                importGame: { openGameplayCard(.importing()) },
+                                tryPlay: { externalTryPlay = true },
+                                editFeedback: { activeModuleSheet = .reward },
+                                coverFrame: { gameRowCoverFrame = $0 }
+                            )
+                        }
                         // Inline selected game config parameters directly inside the core card
                         ForEach(model.draft.advanced.enabledGames) { activeGame in
                             Divider()
@@ -1363,7 +1498,7 @@ extension EnvironmentValues {
                                 .overlay(CYDS.Tone.hairline.opacity(0.35))
                             TemplateCreatorConfigurationView(model: model, family: activeFamily, embedded: true)
                         }
-                        if model.draft.advanced.enabledGames.isEmpty && model.draft.advanced.enabledCreatorFamilies.isEmpty {
+                        if model.draft.externalGame == nil && model.draft.advanced.enabledGames.isEmpty && model.draft.advanced.enabledCreatorFamilies.isEmpty {
                             Divider()
                                 .overlay(CYDS.Tone.hairline.opacity(0.35))
                             TemplateAuthoringCompletionFields(model: model)
@@ -1573,8 +1708,13 @@ extension EnvironmentValues {
                         TemplateAuthoringOutcomeFeedbackSection(model: model)
                         TemplateAuthoringGapRound4Section(model: model, part: .afterSettings)
                     case .tools:
-                        TemplateAuthoringAnswerRuleFields(model: model)
-                        TemplateAuthoringAdvancedHintFields(model: model)
+                        if model.draft.externalGame != nil {
+                            // 外部游戏: the game's own settings; answer rules and hints belong to built-in gameplays.
+                            TemplateExternalGameAdvancedFields(model: model)
+                        } else {
+                            TemplateAuthoringAnswerRuleFields(model: model)
+                            TemplateAuthoringAdvancedHintFields(model: model)
+                        }
                         TemplateGlassModuleCard {
                             VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                                 NavigationLink {
