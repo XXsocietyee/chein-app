@@ -1,6 +1,22 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "invoiceService":   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Invoice support"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "发票客服"
+        }
+      }
+    }
+  },
     "CANCELLED": {
       "localizations": {
         "en": {

@@ -18,6 +18,8 @@ struct QuestifyDensityMap: View {
     /// affine image of Web Mercator (spec §1b). nil leaves the map unchanged.
     var fog: FogPresentation? = nil
     var reveal: RevealChoreographer? = nil
+    /// pages/roam footprint edge: a 72 m circle. Nil draws nothing.
+    var footprintHighlight: RoamCoordinate? = nil
     var pinIdentifierPrefix = "searchMap.pin."
     var pinHint: (String) -> Text = { _ in Text("") }
     @State private var position: MapCameraPosition
@@ -38,8 +40,9 @@ struct QuestifyDensityMap: View {
          pinIdentifierPrefix: String = "searchMap.pin.", pinHint: @escaping (String) -> Text = { _ in Text("") },
          onViewportChange: ((SearchMapViewport?) -> Void)? = nil,
          onSelect: ((String) -> Void)? = nil, fillsHeight: Bool = false,
-         fog: FogPresentation? = nil, reveal: RevealChoreographer? = nil) {
-        self.fillsHeight = fillsHeight; self.fog = fog; self.reveal = reveal
+         fog: FogPresentation? = nil, reveal: RevealChoreographer? = nil,
+         footprintHighlight: RoamCoordinate? = nil) {
+        self.fillsHeight = fillsHeight; self.fog = fog; self.reveal = reveal; self.footprintHighlight = footprintHighlight
         self.area = area; self.pins = pins; self.selectedID = selectedID
         self.polyline = polyline; self.onSelect = onSelect; self.onViewportChange = onViewportChange
         self.mapHeight = mapHeight; self.interactionID = interactionID
@@ -109,6 +112,10 @@ struct QuestifyDensityMap: View {
                         if polyline.count >= 2 {
                             MapPolyline(coordinates: polyline.map(coordinate)).stroke(QuestifyMapAppearance.routeCasing, lineWidth: 8)
                             MapPolyline(coordinates: polyline.map(coordinate)).stroke(QuestifyMapAppearance.route, style: StrokeStyle(lineWidth: 4, dash: [7, 4]))
+                        }
+                        if let footprintHighlight {
+                            MapCircle(center: coordinate(footprintHighlight), radius: RoamFootprintHint.circleRadiusM)
+                                .foregroundStyle(Color.white.opacity(0.12))
                         }
                     }.mapStyle(QuestifyMapAppearance.baseStyle)
                     .mapControls {

@@ -85,9 +85,13 @@ struct BundleExitSwapView: View {
             }
             if let options {
                 Section(copy("bundle.exit.swapTo")) {
-                    if !options.merchantExited || options.targets.isEmpty {
+                    if !options.merchantExited {
                         Text(verbatim: copy("bundle.exit.stillOpen"))
                             .foregroundStyle(.secondary)
+                    } else if options.targets.isEmpty {
+                        Text(verbatim: copy("bundle.exit.noMerchant"))
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("bundle.exit.noMerchant")
                     }
                     ForEach(options.merchantExited ? options.targets : [], id: \.offerId) { target in
                         let targetLine = (target.merchantName ?? "—") + (target.validEnd.map { " · " + LocaleDisplay.civil($0.raw, locale: locale) } ?? "")

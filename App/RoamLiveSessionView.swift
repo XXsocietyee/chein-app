@@ -532,6 +532,20 @@ import QuestifyCore
             return saved
         }
     }
+    /// MP `retryEventReport`. Unknown stays unknown (no second send, no zero). A failed report is sent again.
+    private func retryOfficialEventReport() async {
+        guard officialHandoff.eventReport == .failed,
+              let actions = officialArrival?.actions,
+              let eventID = officialHandoff.target?.eventID, eventID > 0 else { return }
+        do {
+            let review = try await actions.prepare(.complete(eventID))
+            _ = try await actions.confirm(review)
+            officialHandoff.markEventReport(.confirmed)
+        } catch {
+            let mark = RoamEventReportMark.classify(error)
+            if mark != .idle { officialHandoff.markEventReport(mark) }
+        }
+    }
     /// ROAM-r11-1: MP 官方活动 · 到达验证 overlay, shown only in an event context.
     @ViewBuilder private var officialArrivalSection: some View {
         if let deps = officialArrival, let target = officialHandoff.target {
@@ -1195,7 +1209,7 @@ import QuestifyCore
         // A ZStack keeps one identity: swapping in the report must not run the session's onDisappear (pause).
         ZStack {
             if let finishReport {
-                RoamFinishReportView(report: finishReport, history: model.finishedHistory)
+                RoamFinishReportView(report: finishReport, history: model.finishedHistory, onRetryEventReport: { Task { await retryOfficialEventReport() } })
             } else {
                 sessionContent
             }

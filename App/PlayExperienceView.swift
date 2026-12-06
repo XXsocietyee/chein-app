@@ -47,7 +47,12 @@ struct PlayThemeMusicKey: Equatable {
     var rewardCollectionDestination: ((PlayRewardBadgeTarget) -> AnyView)? = nil
     /// Session attachment. Nil leaves the map on the ids this view already holds.
     var routeActionRead: RouteActionPageReadRequest? = nil
+    /// MP `loadHudCharacter`. Nil (previews and hosts that do not read a character) hides the d20 line.
+    var characterReadback: ((Int, Int?) -> CharacterCardReadback?)? = nil
     @State private var selectedNode: Int?
+    /// d20 HUD line (`hudChar`). Nil until a route with visible non-`sys.` attributes asks for it.
+    @State private var attributeHUD: PlayAttributeHUDDisplay?
+    @State private var showCharacterCard = false
     /// 提示 on the play HUD (401:4731): the stop opens with its hint ladder already up. Cleared once it is used.
     @State private var hintNode: Int?
     /// 背包 on the play HUD: the theme (or team) backpack pushed over the play map.
@@ -223,6 +228,10 @@ struct PlayThemeMusicKey: Equatable {
             nr2ReaderDestination(chapterID)
                 .environment(\.playReaderHUD, model.gameplayMode == .cityOrientation ? readerHUDContext : nil)
         }
+        .navigationDestination(isPresented: $showCharacterCard) {
+            characterCardDestination.cyPushedChrome(domain: screenDomain)
+        }
+        .task(id: attributeHUDToken) { await refreshAttributeHUD() }
         .navigationDestination(isPresented: $showBackpack) {
             backpackDestination.cyPushedChrome(domain: screenDomain)
         }
@@ -1327,7 +1336,66 @@ struct PlayThemeMusicKey: Equatable {
                 AnyView(PlayToolsMenu(showsChapters: (model.snapshot?.result.chapters.count ?? 0) > 1, showsEmergency: model.snapshot != nil,
                                       openChapters: { showChapterPicker = true }, openEmergency: { showEmergencyHelp = true },
                                       openPreferences: openPlayTools))
+            },
+            attributeHUD: attributeHUD,
+            onAttributeHUD: {
+                switch attributeHUD {
+                case .failed: Task { await refreshAttributeHUD() }
+                case .ready: showCharacterCard = true
+                default: break
+                }
             })
+    }
+    /// MP `loadHudCharacter` gate: a topic whose route has a visible attribute that is not `sys.*`.
+    private var attributeHUDToken: String {
+        let topic = model.snapshot?.result.topicID ?? 0
+        let activity: Int
+        if case .activity(let id) = model.scope { activity = id } else { activity = 0 }
+        return "\(topic)|\(activity)|\(Self.d20AttributeCount(model.snapshot))"
+    }
+    private static func d20AttributeCount(_ snapshot: PlaySnapshot?) -> Int {
+        guard let snapshot else { return 0 }
+        return PlayJournal.attributes(in: snapshot).filter(\.countsForAttributeHUD).count
+    }
+    @ViewBuilder private var characterCardDestination: some View {
+        if let topicID = model.snapshot?.result.topicID, topicID > 0 {
+            let route = MPParityRoute.screen(page: "subpackageMember/character/index", query: ["topicId": String(topicID)])
+            MPParityDestination(route: route)
+        }
+    }
+    /// GET `/api/play/character`. A missed read stays 属性暂时没有读到; an empty card hides the line.
+    private func refreshAttributeHUD() async {
+        guard Self.d20AttributeCount(model.snapshot) > 0,
+              let topicID = model.snapshot?.result.topicID, topicID > 0,
+              let make = characterReadback else {
+            attributeHUD = nil
+            return
+        }
+        if case .ready = attributeHUD {} else { attributeHUD = .loading }
+        let activityID: Int? = {
+            if case .activity(let id) = model.scope, id > 0 { return id }
+            return nil
+        }()
+        guard let readback = make(topicID, activityID) else {
+            attributeHUD = .failed
+            return
+        }
+        await readback.load()
+        guard !Task.isCancelled else { return }
+        switch readback.pageModel.phase {
+        case .ready:
+            guard let card = readback.cardIfCurrent() else { attributeHUD = .failed; return }
+            let rows = PlayAttributeHUDRow.make(from: card.attributes)
+            if rows.isEmpty { attributeHUD = nil; return }
+            let name = model.snapshot?.result.topicName ?? ""
+            attributeHUD = .ready(initial: name.first.map(String.init) ?? "", rows: rows)
+        case .empty:
+            attributeHUD = nil
+        case .loading:
+            attributeHUD = .loading
+        case .error, .unknown:
+            attributeHUD = .failed
+        }
     }
     @ViewBuilder private var backpackDestination: some View {
         if let teamBackpackModel, model.snapshot?.result.teamID ?? 0 > 0 {

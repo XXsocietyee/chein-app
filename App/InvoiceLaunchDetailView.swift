@@ -95,7 +95,12 @@ import SwiftUI
                     }
                     // Source 联系客服 (FIN-12-2): the app's read-only support page.
                     NavigationLink { ParticipationSupportView() } label: {
-                        Label { invoiceText("contactSupport") } icon: { Image(systemName: "message").accessibilityHidden(true) }
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                invoiceText("contactSupport")
+                                invoiceText("invoiceService").cyText(.meta).foregroundStyle(.secondary)
+                            }
+                        } icon: { Image(systemName: "message").accessibilityHidden(true) }
                     }
                     .accessibilityIdentifier("invoice.detail.support")
                 }

@@ -441,6 +441,10 @@ struct SessionRootView: View {
                             return AnyView(TopicIssueView(issue: .unavailable))
                         }
                         return AnyView(SessionTopicDetailView(id: id, session: session))
+                    }, featureFlags: {
+                        guard let reader = session.g6FeatureFlagsReader() else { return .allOff }
+                        if case .loaded(let flags) = await reader.load(token: session.g6Token()) { return flags }
+                        return .allOff
                     }, locationSettings: RoamSystemLocationSettingsProvider(), presentedAsSheet: true)
                         .environment(\.roamPOIActions, session.makeRoamPOIActions())
                         .environment(\.roamReceivedStampReader, session.roamReceivedStampReader)
