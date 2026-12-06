@@ -344,11 +344,22 @@ struct ClubOperationsWorkspaceView: View {
         .animation(reduceMotion ? nil : CYMotion.fade, value: loading)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                // verify-r1 2.2 (Figma `204:24591`): a round ✕, not a grey 关闭 text pill; the system draws the glass.
-                Button("club.ops.close") {
-                    if dirty || state.locksForm { showDiscard = true } else { dismiss() }
+                // MP create index.js onBack: a wizard step returns to the previous step (step 1 returns to the intro).
+                // The intro's back leaves, and a filled intro asks 放弃创建俱乐部？ first.
+                if target == .create, let step = createStepBar.step, step > 0 {
+                    Button {
+                        createStepBar.back()
+                    } label: {
+                        Image(systemName: "chevron.backward")
+                    }
+                    .accessibilityLabel(Text("action.back"))
+                    .accessibilityIdentifier("club.ops.close")
+                } else {
+                    Button("club.ops.close") {
+                        if dirty || state.locksForm { showDiscard = true } else { dismiss() }
+                    }
+                    .accessibilityIdentifier("club.ops.close")
                 }
-                .accessibilityIdentifier("club.ops.close")
             }
             // CLB-r9-create-03 (MP create wxml:6-8): 「n / 4」 at the bar's trailing end while a wizard step shows.
             if target == .create, let step = createStepBar.step, (1...4).contains(step) {
@@ -361,20 +372,20 @@ struct ClubOperationsWorkspaceView: View {
                 }
             }
         }
-        .interactiveDismissDisabled(dirty || state.locksForm)
+        .interactiveDismissDisabled(dirty || state.locksForm || (target == .create && (createStepBar.step ?? 0) > 0))
         .modifier(ClubCreateHostAutoOpen(active: hostAutoOpenActive, identity: identity, governance: hostApplication))
-        .cyDialogSheet("club.ops.discardTitle", isPresented: $showDiscard, titleVisibility: .visible) {
+        .cyDialogSheet(target == .create ? "club.ops.create.discardTitle" : "club.ops.discardTitle", isPresented: $showDiscard, titleVisibility: .visible) {
             if !profileDraftEnabled {
-                Button("club.ops.discard", role: .destructive) { dismiss() }
+                Button(target == .create ? "club.ops.create.discard" : "club.ops.discard", role: .destructive) { dismiss() }
             } else {
                 Button { if !draftVisit.matches(target: target, identity: identity, access: access) || preserveDraftBeforeLeaving() { dismiss() } } label: { Text("localDraft.keepAndClose", tableName: "ClubProfileLocalDraft") }
                 if profileDraft.canDiscard && !originalBusy {
                     Button(role: .destructive) { if profileDraft.discard() { dismiss() } } label: { Text("localDraft.discardAndClose", tableName: "ClubProfileLocalDraft") }
                 }
             }
-            Button("club.ops.keepEditing", role: .cancel) {}
+            Button(target == .create ? "club.ops.create.keep" : "club.ops.keepEditing", role: .cancel) {}
         } message: {
-            if !profileDraftEnabled { Text("club.ops.discardMessage") }
+            if !profileDraftEnabled { Text(target == .create ? "club.ops.create.discardMessage" : "club.ops.discardMessage") }
             else { Text("localDraft.closeMessage", tableName: "ClubProfileLocalDraft") }
         }
         .cySheet(item: $review, onDismiss: cancelReview) { pending in Group {
@@ -445,10 +456,11 @@ struct ClubOperationsWorkspaceView: View {
                     LocalizedStringKey(value.accountRole != "club" ? "club.ops.leaderRequired.title" : "club.ops.clubLimit.title"),
                     systemImage: value.accountRole != "club" ? "person.badge.plus" : "person.3"
                 )
-                // verify-r1 2.3 / N-15: the limit state says the real count once, with no unrelated save warning.
+                // MP create wxml:27-28: 已达创建上限, then the fixed rule, then 管理我的俱乐部.
                 if value.accountRole != "club" { Text("club.ops.leaderRequired.apply") }
                 else {
-                    Text("club.ops.clubLimit.count \(value.ownedClubIDs.count)")
+                    // MP create wxml:27: the limit state says 每位主理人最多创建 2 个俱乐部, not the live count.
+                    Text("club.ops.clubLimit.rule")
                     // CLB-create-03 (MP create wxml:25-28, js:205 goManageClub): 管理我的俱乐部 opens the owner's club on
                     // its 管理 tab (one club → that id; otherwise the MP `owner=1` route resolves my club).
                     NavigationLink {
@@ -1394,7 +1406,8 @@ private struct ClubOperationsProfileForm: View {
             : ClubPlayerCopy.next(formLocale)
         createBar.backTitle = ChannelCopy.text("上一步", "Back", locale: formLocale)
         createBar.advance = { advanceCreate() }
-        createBar.back = { setCreateStep(max(1, createStep - 1)) }
+        // MP create index.js:239-249: step 1 returns to the intro; later steps return one step.
+        createBar.back = { setCreateStep(createStep <= 1 ? 0 : createStep - 1) }
         // CLB-r8-create-01 (r9, MP create js:481-483): 去改名称 → refreshStep(3).
         createBar.editName = { setCreateStep(3) }
     }
@@ -1766,14 +1779,9 @@ struct ClubCreateStepBarView: View {
     }
 
     var body: some View {
-        let step = bar.step ?? 0
+        // MP create wxml:139-143: the bottom bar is only the primary button. Back is the nav chevron.
         (dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: CYDS.Space.x3)) : AnyLayout(HStackLayout(spacing: CYDS.Space.x3))) {
-            if step > 1 {
-                Button { bar.back() } label: { Text(verbatim: bar.backTitle).frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.secondary))
-                    .accessibilityIdentifier("club.player.create.back")
-            }
-            if step == 4 {
+            if bar.step == 4 {
                 primary.accessibilityIdentifier("club.ops.reviewProfile")
             } else {
                 primary.accessibilityIdentifier("club.player.create.next")

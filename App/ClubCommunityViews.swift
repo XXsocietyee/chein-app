@@ -227,7 +227,13 @@ final class ClubCommunityViewModel: ObservableObject {
             loading = false; refreshing = false
         } catch {
             guard ticket == generation, (try? context.currentSession().identity) == identity else { return }
-            loading = false; refreshing = false; notice = "club.community.loadError"
+            loading = false; refreshing = false
+            // MP talent/list: a 401 on the discover feed is 登录后查看帖文. Other failures stay 动态加载失败.
+            if case .feed = operation, (error as? ClubCommunityFailure) == .forbidden {
+                notice = "club.community.signInRequired"
+            } else {
+                notice = "club.community.loadError"
+            }
         }
     }
     func prepare(_ operation: ClubCommunityOperation, clubID: Int, post: ClubCommunityPost? = nil, comment: ClubCommunityComment? = nil) async {
@@ -421,15 +427,21 @@ struct ClubCommunityFeedView: View {
                     }
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
-                if guestSignIn != nil, model.snapshot == nil, !model.loading {
+                if clubID == nil, model.notice == "club.community.signInRequired", model.snapshot == nil, !model.loading {
+                    // MP talent/list wxml:41: 登录后查看帖文 only after a real 401, not for every signed-out visit.
+                    CYGroupedSectionCard { guestState }
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else if clubID != nil, guestSignIn != nil, model.snapshot == nil, !model.loading {
                     CYGroupedSectionCard { guestState }
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 } else if model.notice == "club.community.loadError", model.snapshot == nil, !model.loading {
                     // mp-states r3 (MP talent/list wxml:41 动态加载失败 · detail wxml:156 帖文加载失败): a failed first read is the
-                    // MP cy-error with 重试, not a grey line.
+                    // MP cy-error with 重试, not a grey line. The discover feed also paints 动态加载失败，请重试 under the title.
                     CYGroupedSectionCard {
                         ContentUnavailableView {
                             Label(LocalizedStringKey(clubID == nil ? "club.community.feedFailed" : "club.community.postsFailed"), systemImage: "exclamationmark.triangle")
+                        } description: {
+                            if clubID == nil { Text("club.community.feedFailed.detail") }
                         } actions: { CYStateActions {
                             Button("action.retry") { Task { await model.load(operation) } }
                                 .buttonStyle(.cy(.secondary, fullWidth: false))
@@ -484,7 +496,12 @@ struct ClubCommunityFeedView: View {
                 }
                 // CLB-detail-15: pull to refresh covers a loaded feed; the button is only the retry when nothing loaded.
                 // mp-states r3: a failed first read already shows its retry in the MP error state above.
-                let showsBareRetry = model.snapshot == nil && !model.loading && guestSignIn == nil && model.notice != "club.community.loadError"
+                let discoverSignIn = clubID == nil && model.notice == "club.community.signInRequired"
+                // Discover guests no longer get a retry row before the first read. A later notice (other than the
+                // load-failure card and the 401 card) still offers 重试.
+                let showsBareRetry = model.snapshot == nil && !model.loading && !discoverSignIn
+                    && (clubID != nil ? guestSignIn == nil : model.notice != nil)
+                    && model.notice != "club.community.loadError"
                 if showsBareRetry || writesUnavailable {
                     CYGroupedSectionCard {
                         if showsBareRetry {
@@ -581,18 +598,18 @@ struct ClubCommunityFeedView: View {
     private var writesUnavailable: Bool { model.context.coordinator?.permitsInjectedWrites != true }
     /// The host's sign-in entry, only while signed out.
     private var guestSignIn: (() -> Void)? { identity.isSignedIn ? nil : onSignIn }
-    /// MP talent/list wxml:39: cy-error title 登录后查看帖文, retry button 登录.
+    /// MP talent/list wxml:41: cy-error title 登录后查看帖文, button 登录.
     @ViewBuilder private var guestState: some View {
-        if let guestSignIn {
-            ContentUnavailableView {
-                Label("club.community.signInToView", systemImage: "person.crop.circle")
-            } actions: { CYStateActions {
-                Button("club.signIn", action: guestSignIn)
+        ContentUnavailableView {
+            Label("club.community.signInToView", systemImage: "person.crop.circle")
+        } actions: { CYStateActions {
+            if let onSignIn {
+                Button("club.signIn", action: onSignIn)
                     .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("club.community.signIn")
-            } }
-            .accessibilityIdentifier("club.community.signedOut")
-        }
+            }
+        } }
+        .accessibilityIdentifier("club.community.signedOut")
     }
     /// One MP `cpn__row`: unread dot, one-line summary (「（无文字内容）」 when empty), opens the 公告 and marks it read.
     private func pinnedNoticeRow(_ post: ClubCommunityPost, unread: Bool, clubID: Int) -> some View {
