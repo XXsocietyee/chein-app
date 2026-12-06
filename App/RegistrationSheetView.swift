@@ -107,9 +107,8 @@ struct RegistrationSheetView: View {
     @State private var ticketQuantity: Int = 1
     /// MP baoming `retryActivityInfo`: bumps the activity-info read without leaving the sheet.
     @State private var activityInfoAttempt = 0
-    /// Set only after `api/activity/info` fails. The subtitle is the server `msg` (`loadErrorMsg`), or nil when the server sent none.
-    @State private var activityInfoFailed = false
-    @State private var activityInfoFailedSubtitle: String?
+    /// Set only after this sheet's `api/activity/info` read fails. The subtitle is that read's `loadErrorMsg`.
+    @State private var activityInfoFailure: RegistrationActivityInfoSubtitle?
     var body: some View {
         // Observe the controller notification even though its fields live in a reference type.
         let _ = model.revision
@@ -228,15 +227,14 @@ struct RegistrationSheetView: View {
         .background {
             // Design fixtures have no session. Production inherits AppSession from SessionRegistrationSheet.
             if fixtureCover == nil, !flow.creationPolicy.isOfflineFixture {
-                RegistrationActivityInfoRefresh(activityID: flow.activity.summary.id, attempt: activityInfoAttempt) { failed, subtitle in
-                    activityInfoFailed = failed
-                    activityInfoFailedSubtitle = failed ? subtitle : nil
+                RegistrationActivityInfoRefresh(activityID: flow.activity.summary.id, attempt: activityInfoAttempt) { subtitle in
+                    activityInfoFailure = subtitle
                 }
             }
         }
         .overlay {
-            if activityInfoFailed {
-                activityLoadFailure(activityInfoFailedSubtitle)
+            if let failure = activityInfoFailure {
+                activityLoadFailure(failure)
             }
         }
         .modifier(RegistrationOrderAndLifecycleModifier(
@@ -802,7 +800,7 @@ struct RegistrationSheetView: View {
     }
 
     private var showsCheckoutBar: Bool {
-        if activityInfoFailed { return false }
+        if activityInfoFailure != nil { return false }
         if !flow.hasCurrentSession || flow.hasRetainedIntent { return false }
         if case .pending = flow.durableCreation { return false }
         return !flow.activity.tickets.isEmpty
@@ -1182,8 +1180,7 @@ struct RegistrationSheetView: View {
     }
 
     /// MP baoming.wxml cy-error: title 活动信息加载失败, sub `loadErrorMsg`, retry 重试.
-    /// A missing server sentence stays blank. It is not replaced with a written fallback.
-    private func activityLoadFailure(_ subtitle: String?) -> some View {
+    private func activityLoadFailure(_ subtitle: RegistrationActivityInfoSubtitle) -> some View {
         ContentUnavailableView {
             Label {
                 Text("mpfresh.registration.activityInfoFailed", tableName: "MpFresh")
@@ -1192,10 +1189,8 @@ struct RegistrationSheetView: View {
                 Image(systemName: "exclamationmark.triangle")
             }
         } description: {
-            if let subtitle, !subtitle.isEmpty {
-                Text(verbatim: CoreLoopCopy(locale: locale).tr(subtitle))
-                    .accessibilityIdentifier("registration.activityInfo.subtitle")
-            }
+            activityInfoSubtitle(subtitle)
+                .accessibilityIdentifier("registration.activityInfo.subtitle")
         } actions: {
             Button { activityInfoAttempt += 1 } label: { Text("action.retry") }
                 .buttonStyle(.cy(.secondary, fullWidth: false))
@@ -1203,6 +1198,18 @@ struct RegistrationSheetView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CYDS.Tone.bg)
+    }
+
+    /// `getActivityInfo`: server `msg`, or 请稍后重试 when the response refused without one, or 加载失败，请重试 when it never returned.
+    @ViewBuilder private func activityInfoSubtitle(_ subtitle: RegistrationActivityInfoSubtitle) -> some View {
+        switch subtitle {
+        case .server(let message):
+            Text(verbatim: message)
+        case .retryLater:
+            Text("mpfresh.registration.activityInfoRetryLater", tableName: "MpFresh")
+        case .didNotReturn:
+            Text("mpfresh.registration.activityInfoDidNotReturn", tableName: "MpFresh")
+        }
     }
 
     /// Quote refusal is the server `msg` on a refused quote (MP `quoteRefusal`). A failure with no sentence is not one.
@@ -1797,41 +1804,23 @@ private struct RegistrationSubmitFailure: Equatable {
     var subtitle: String?
 }
 
-/// `api/activity/info` body, kept only long enough to tell a real activity from a refusal and to keep `msg`.
-private struct RegistrationActivityInfoEnvelope: Decodable {
-    var code: Int?
-    var message: String?
-    var cancelled = false
-    var access: ActivityDetailAccess?
-    var hadData = false
-
-    private enum Keys: String, CodingKey { case code, msg, errorCode, data }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: Keys.self)
-        if let number = try? container.decode(Int.self, forKey: .code) { code = number }
-        else if let text = try? container.decode(String.self, forKey: .code) { code = Int(text) }
-        let raw = try container.decodeIfPresent(String.self, forKey: .msg)
-        let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines)
-        message = (trimmed?.isEmpty == false) ? trimmed : nil
-        let errorCode = try container.decodeIfPresent(String.self, forKey: .errorCode)
-        if code != 200, errorCode == "ACTIVITY_CANCELLED" {
-            cancelled = true
-            return
-        }
-        guard container.contains(.data), (try? container.decodeNil(forKey: .data)) != true else { return }
-        hadData = true
-        access = try? container.decode(ActivityDetailAccess.self, forKey: .data)
-    }
+/// `loadErrorMsg` under 活动信息加载失败. Nil is not a state: a failure always has one of these.
+private enum RegistrationActivityInfoSubtitle: Equatable {
+    /// The response came back and `msg` was non-empty.
+    case server(String)
+    /// The response came back and was not a success, and `msg` was missing. 请稍后重试.
+    case retryLater
+    /// The request did not come back. 加载失败，请重试.
+    case didNotReturn
 }
 
-/// MP baoming `getActivityInfo` / `retryActivityInfo`. Shows 活动信息加载失败 only when that read fails.
-/// The subtitle is the server `msg`. A transport failure has no sentence, so none is written in its place.
+/// MP baoming `getActivityInfo` / `retryActivityInfo`. This read decides the error on its own.
 @MainActor
 private struct RegistrationActivityInfoRefresh: View {
     let activityID: Int
     let attempt: Int
-    let onChange: (Bool, String?) -> Void
+    /// Nil when this response is a usable activity or the club gate. A failure always carries a subtitle.
+    let onChange: (RegistrationActivityInfoSubtitle?) -> Void
     @EnvironmentObject private var session: AppSession
 
     var body: some View {
@@ -1843,12 +1832,13 @@ private struct RegistrationActivityInfoRefresh: View {
 
     private func reload() async {
         if Task.isCancelled { return }
+        // Missing id is the page's missing-param state, not this load-failure title.
         guard activityID > 0 else {
-            onChange(true, nil)
+            if !Task.isCancelled { onChange(nil) }
             return
         }
         guard let configuration = session.regionalConfiguration?.apiConfiguration else {
-            await finishOfficial(message: nil)
+            if !Task.isCancelled { onChange(.didNotReturn) }
             return
         }
         let token: String?
@@ -1857,7 +1847,7 @@ private struct RegistrationActivityInfoRefresh: View {
         } else if let value = session.token {
             token = value
         } else {
-            await finishOfficial(message: nil)
+            if !Task.isCancelled { onChange(.didNotReturn) }
             return
         }
         do {
@@ -1865,64 +1855,83 @@ private struct RegistrationActivityInfoRefresh: View {
                 url: configuration.baseURL.appendingPathComponent("api/activity/info"),
                 fields: ["id": String(activityID)],
                 token: token)
-            let (data, status) = try await session.compositionTransport.send(request)
+            let (data, _) = try await session.compositionTransport.send(request)
             if Task.isCancelled { return }
-            let envelope = try? JSONDecoder().decode(RegistrationActivityInfoEnvelope.self, from: data)
-            if status == 401 || envelope?.code == 401 {
-                _ = try? await session.activityDetail(id: activityID)
-                if !Task.isCancelled { onChange(false, nil) }
-                return
-            }
-            if !(200..<300).contains(status) {
-                if !Task.isCancelled { onChange(true, envelope?.message) }
-                return
-            }
-            if let code = envelope?.code, code != 200 {
-                // Business refusal, or a cancelled activity (not this error). The subtitle is `msg` only.
-                if envelope?.cancelled == true {
-                    if !Task.isCancelled { onChange(false, nil) }
-                } else if !Task.isCancelled {
-                    onChange(true, envelope?.message)
-                }
-                return
-            }
-            if envelope?.code == 200, let access = envelope?.access {
-                if case .allowed(let detail) = access, detail.summary.id != activityID {
-                    await finishOfficial(message: envelope?.message)
-                    return
-                }
-                if !Task.isCancelled { onChange(false, nil) }
-                return
-            }
-            if envelope?.code == 200, envelope?.hadData != true {
-                if !Task.isCancelled { onChange(true, envelope?.message) }
-                return
-            }
-            await finishOfficial(message: envelope?.message)
+            onChange(Self.failureSubtitle(parsing: data))
         } catch is CancellationError {
             return
         } catch {
-            // No response body, so there is no server sentence to show. The session reader decides the failure.
-            await finishOfficial(message: nil)
+            if !Task.isCancelled { onChange(.didNotReturn) }
         }
     }
 
-    /// The session reader is the fallback when this view cannot see the body. It does not return `msg`.
-    private func finishOfficial(message: String?) async {
-        do {
-            let access = try await session.activityDetail(id: activityID)
-            if Task.isCancelled { return }
-            switch access {
-            case .allowed, .clubRequired, .cancelled:
-                onChange(false, nil)
-            }
-        } catch is CancellationError {
-            return
-        } catch let error as APIError where error == .notConfigured || error == .unauthorized || error == .invalidRequest {
-            if !Task.isCancelled { onChange(false, nil) }
-        } catch {
-            if !Task.isCancelled { onChange(true, message) }
+    /// Success and the club gate clear the error. Anything else that came back is a refusal.
+    static func failureSubtitle(parsing data: Data) -> RegistrationActivityInfoSubtitle? {
+        guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            return .retryLater
         }
+        if isGate(object) || isReadyActivity(object) { return nil }
+        if let message = serverMessage(object["msg"]) { return .server(message) }
+        return .retryLater
+    }
+
+    /// `res.code == '200'` (number or numeric string) and `data.gate === true`.
+    private static func isGate(_ object: [String: Any]) -> Bool {
+        guard codeIs200(object["code"]), let data = object["data"] as? [String: Any] else { return false }
+        return literalTrue(data["gate"])
+    }
+
+    /// `code == 200`, a truthy `data.id`, and tickets that are absent or each a priced record.
+    private static func isReadyActivity(_ object: [String: Any]) -> Bool {
+        guard codeIs200(object["code"]), let data = object["data"] as? [String: Any], activityIDPresent(data["id"]) else { return false }
+        if data["omsTicketList"] == nil || data["omsTicketList"] is NSNull { return true }
+        guard let tickets = data["omsTicketList"] as? [Any] else { return false }
+        return tickets.allSatisfy(ticketIsValid)
+    }
+
+    private static func codeIs200(_ value: Any?) -> Bool {
+        if let text = value as? String { return text == "200" }
+        guard let number = value as? NSNumber, !isBoolean(number) else { return false }
+        return number.intValue == 200
+    }
+
+    /// JS `!!id`. Zero, an empty string, and null are not an activity.
+    private static func activityIDPresent(_ value: Any?) -> Bool {
+        guard let value, !(value is NSNull) else { return false }
+        if let text = value as? String { return !text.isEmpty }
+        guard let number = value as? NSNumber else { return false }
+        if isBoolean(number) { return number.boolValue }
+        return number.doubleValue.isFinite && number.doubleValue != 0
+    }
+
+    /// `ticket.id != null && ticket.id !== ''`, and `price` is a finite number ≥ 0.
+    private static func ticketIsValid(_ value: Any) -> Bool {
+        guard let ticket = value as? [String: Any] else { return false }
+        guard ticketIDPresent(ticket["id"]) else { return false }
+        guard let price = ticket["price"] as? NSNumber, !isBoolean(price) else { return false }
+        let amount = price.doubleValue
+        return amount.isFinite && amount >= 0
+    }
+
+    private static func ticketIDPresent(_ value: Any?) -> Bool {
+        guard let value, !(value is NSNull) else { return false }
+        if let text = value as? String { return !text.isEmpty }
+        return true
+    }
+
+    /// A non-empty `msg` is the subtitle. An empty string is missing, the same as no field.
+    private static func serverMessage(_ value: Any?) -> String? {
+        guard let text = value as? String, !text.isEmpty else { return nil }
+        return text
+    }
+
+    private static func literalTrue(_ value: Any?) -> Bool {
+        guard let number = value as? NSNumber else { return false }
+        return isBoolean(number) && number.boolValue
+    }
+
+    private static func isBoolean(_ number: NSNumber) -> Bool {
+        CFGetTypeID(number) == CFBooleanGetTypeID()
     }
 }
 

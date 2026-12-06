@@ -212,6 +212,40 @@
         }
       }
     },
+    "mpfresh.registration.activityInfoDidNotReturn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The load failed. Try again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加载失败，请重试"
+          }
+        }
+      }
+    },
+    "mpfresh.registration.activityInfoRetryLater": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again in a moment"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请稍后重试"
+          }
+        }
+      }
+    },
     "mpfresh.registration.submitIncomplete": {
       "extractionState": "manual",
       "localizations": {
