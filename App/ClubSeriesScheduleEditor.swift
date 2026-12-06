@@ -33,6 +33,7 @@ import SwiftUI
     @State private var schedule: ClubSeriesScheduleDraft
     @State private var stale = false
     @State private var pendingRemoval: ClubSeriesScheduleDraft.CustomDate?
+    @State private var confirmLeave = false
     @Environment(\.locale) private var locale
     init(session: ClubSeriesScheduleSession, canApply: @escaping () -> Bool, apply: @escaping (ClubSeriesScheduleDraft) -> Bool) {
         self.session = session; self.canApply = canApply; self.apply = apply
@@ -117,6 +118,14 @@ import SwiftUI
                         .accessibilityIdentifier("club.schedule.reset")
                 }
             }
+            .interactiveDismissDisabled(schedule != session.initial)
+            .cyDialogSheet("club.schedule.discardTitle", isPresented: $confirmLeave, titleVisibility: .visible) {
+                Button("club.schedule.discard", role: .destructive) { confirmLeave = false; dismiss() }
+                    .accessibilityIdentifier("club.schedule.discard")
+                Button("club.schedule.keep", role: .cancel) { confirmLeave = false }
+            } message: {
+                Text("club.schedule.discardMessage")
+            }
             .cyDialogSheet(ClubSeriesScheduleRemovalCopy.confirmTitle(day: pendingRemoval?.day ?? "", locale: locale),
                                 isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
                                 titleVisibility: .visible) {
@@ -130,7 +139,13 @@ import SwiftUI
             .environment(\.timeZone, ClubSeriesScheduleDraft.timeZone)
             .navigationTitle("club.schedule.title").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("club.gov.close") { dismiss() }.accessibilityIdentifier("club.schedule.cancel") }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("club.gov.close") {
+                        // MP event-ops index.js:517-519: a dirty series asks 放弃未提交的排期？ before leaving.
+                        if schedule != session.initial { confirmLeave = true } else { dismiss() }
+                    }
+                    .accessibilityIdentifier("club.schedule.cancel")
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     CYTextPill("club.schedule.apply") {
                         guard canApply(), schedule.issue(now: Date()) == nil else { stale = !canApply(); return }

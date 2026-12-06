@@ -728,6 +728,9 @@ struct ClubGovernanceReadView: View {
                         } description: {
                             if let message = failure.message {
                                 Text(verbatim: message).accessibilityIdentifier("club.story.answer.reason")
+                            } else {
+                                // MP topic-story index.js:289: no server text falls back to 答案暂时取不到，请稍后再试.
+                                Text("club.story.answer.failed.detail").accessibilityIdentifier("club.story.answer.reason")
                             }
                         } actions: { CYStateActions {
                             if !loading {
