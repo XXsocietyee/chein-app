@@ -90,6 +90,37 @@ final class SquareXcxParityTests: XCTestCase {
         XCTAssertFalse(SquarePostCardFacts(try body("a\nb\nc\nd\ne\nf")).bodyExpandable)
         XCTAssertFalse(SquarePostCardFacts(try body(String(repeating: "字", count: 120))).bodyExpandable)
     }
+
+    func testListCardTimeMatchesPostTimeLabel() {
+        XCTAssertEqual(SquareListTime.chinese(china(base.addingTimeInterval(-20)), now: base), "刚刚")
+        XCTAssertEqual(SquareListTime.chinese(china(base.addingTimeInterval(-5 * 60)), now: base), "5 分钟前")
+        XCTAssertEqual(SquareListTime.chinese(china(base.addingTimeInterval(-(2 * 3600 + 7 * 60))), now: base), "2 小时前")
+        XCTAssertEqual(SquareListTime.chinese(china(base.addingTimeInterval(-3 * 86_400)), now: base), "3 天前")
+        XCTAssertEqual(SquareListTime.chinese(china(base.addingTimeInterval(-8 * 86_400)), now: base), "9月13日")
+        XCTAssertEqual(SquareListTime.chinese(china(base.addingTimeInterval(-400 * 86_400)), now: base), "2025年8月17日")
+        XCTAssertNil(SquareListTime.chinese("not a time", now: base))
+    }
+
+    func testListCountBlanksZeroAndKeepsUnknownDash() {
+        XCTAssertEqual(SquareCountDisplay.listText(nil), SquareCountDisplay.unknownMark)
+        XCTAssertEqual(SquareCountDisplay.listText(-2), SquareCountDisplay.unknownMark)
+        XCTAssertEqual(SquareCountDisplay.listText(0), "")
+        XCTAssertEqual(SquareCountDisplay.listText(4), "4")
+        XCTAssertEqual(SquareCountDisplay.text(0), "0")
+    }
+
+    func testListFollowLinkRepostAndSelfOnlyRejection() throws {
+        let hidden = try post(#"{"id":1,"memberId":2,"contents":"a","status":2}"#)
+        XCTAssertTrue(hidden.showsSelfOnlyRejection)
+        XCTAssertTrue(SquarePostCardFacts(hidden).selfOnlyRejection)
+        XCTAssertNil(hidden.isFollowTheUser)
+        XCTAssertNil(hidden.repostedByName)
+        let row = try post(#"{"id":2,"memberId":2,"isFollowTheUser":0,"link":"https://example.invalid/p","repostBy":{"nick":""},"lifecycle":"PUBLISHED","status":2}"#)
+        XCTAssertEqual(row.isFollowTheUser, 0)
+        XCTAssertEqual(row.linkText, "https://example.invalid/p")
+        XCTAssertEqual(row.repostedByName, "")
+        XCTAssertFalse(row.showsSelfOnlyRejection)
+    }
 }
 
 private final class DeletionTransport: HTTPTransport {
