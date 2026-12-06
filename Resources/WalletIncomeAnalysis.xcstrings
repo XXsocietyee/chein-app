@@ -273,23 +273,6 @@
         }
       }
     },
-    "wallet.analysis.empty": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No records yet"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还没有收支记录"
-          }
-        }
-      }
-    },
     "wallet.analysis.months": {
       "extractionState": "manual",
       "localizations": {

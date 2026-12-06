@@ -262,14 +262,18 @@ import SwiftUI
                                      identifier: "templateOwnShelf.read.signIn", systemImage: "person.crop.circle.badge.questionmark", prominent: true,
                                      perform: rootSignIn.signedOutAction(fallback: rootTabSwitch))
         } else if readMessageKey == "templateOwnShelf.read.denied" || !coordinator.canRead {
-            // MP myproject.wxml:110 cy-empty no-permission has no CTA; pull to refresh stays.
-            TemplateOwnShelfReadCopy(title: "templateOwnShelf.read.denied", subtitle: "templateOwnShelf.read.deniedHint", systemImage: "lock")
+            // MP myproject.wxml:110 cy-empty no-permission has a title and no sub; pull to refresh stays.
+            TemplateOwnShelfReadCopy(title: "templateOwnShelf.read.denied", systemImage: "lock")
         } else if appliedKeyword == keyword, busy, rows.isEmpty, readMessageKey == nil {
             CYSkeleton(variant: .row, label: "templateOwnShelf.read.loading").accessibilityIdentifier("templateOwnShelf.read.loading").listRowBackground(Color.clear)
+        } else if appliedKeyword == keyword, busy, !rows.isEmpty, readMessageKey == nil {
+            // MP myproject template tab: 正在同步最新节点玩法… while a loaded list refreshes.
+            Text("templateOwnShelf.read.syncing")
+                .font(.footnote).foregroundStyle(.secondary)
+                .accessibilityAddTraits(.updatesFrequently)
+                .accessibilityIdentifier("templateOwnShelf.read.syncing")
         } else if appliedKeyword == keyword, readMessageKey == "templateAuthor.listUnavailable", rows.isEmpty {
             TemplateOwnShelfReadCopy(title: "templateOwnShelf.read.failed", action: "templateOwnShelf.read.retry", identifier: "templateOwnShelf.read.retry", systemImage: "exclamationmark.triangle") { Task { await refresh() } }
-        } else if appliedKeyword == keyword, readMessageKey == "templateAuthor.listUnavailable" {
-            Text("templateOwnShelf.read.failedKept").accessibilityIdentifier("templateOwnShelf.read.failedKept")
         } else if appliedKeyword == keyword, readMessageKey == "templateAuthor.shelf.empty" {
             TemplateOwnShelfEmptyState(destination: createTemplate.map { make in make(shelfOperationScope) })
         }
@@ -394,10 +398,9 @@ private struct TemplateOwnShelfReadCopy: View {
 private struct TemplateOwnShelfEmptyState: View {
     let destination: AnyView?
     var body: some View {
+        // MP myproject template tab: title 还没有模板, no sub, cta 做一个玩法.
         ContentUnavailableView {
             Label { Text("templateOwnShelf.read.empty") } icon: { Image(systemName: "square.stack.3d.up") }
-        } description: {
-            Text("templateOwnShelf.read.emptyHint")
         } actions: { CYStateActions {
             if let destination {
                 NavigationLink { destination } label: { Text("templateOwnShelf.read.create") }
