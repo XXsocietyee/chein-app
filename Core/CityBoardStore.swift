@@ -123,6 +123,31 @@ public enum CityGeohash {
         }
         return RoamCoordinate(latitude: (lat.0 + lat.1) / 2, longitude: (lng.0 + lng.1) / 2)
     }
+
+    /// 7-character geohash, the inverse of `center` for a point (`utils/roam-geo.js` `geohash7`).
+    public static func encode7(latitude: Double, longitude: Double) -> String? {
+        guard latitude.isFinite, longitude.isFinite,
+              (-90...90).contains(latitude), (-180...180).contains(longitude) else { return nil }
+        var lat = (-90.0, 90.0), lng = (-180.0, 180.0)
+        var hash = "", bits = 0, value = 0, even = true
+        while hash.count < 7 {
+            if even {
+                let mid = (lng.0 + lng.1) / 2
+                if longitude >= mid { value = (value << 1) | 1; lng.0 = mid } else { value <<= 1; lng.1 = mid }
+            } else {
+                let mid = (lat.0 + lat.1) / 2
+                if latitude >= mid { value = (value << 1) | 1; lat.0 = mid } else { value <<= 1; lat.1 = mid }
+            }
+            even.toggle()
+            bits += 1
+            if bits == 5 {
+                hash.append(alphabet[value])
+                bits = 0
+                value = 0
+            }
+        }
+        return hash
+    }
 }
 
 /// The district colour slot for each district id: stable (sorted) and in 1…6.

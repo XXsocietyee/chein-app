@@ -1,6 +1,326 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "play.hud.attributes.loading" :   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Reading attributes"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "正在读取属性"
+        }
+      }
+    }
+  },
+    "play.hud.attributes.unavailable" :   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Attributes didn’t load"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "属性暂时没有读到"
+        }
+      }
+    }
+  },
+    "play.hud.attributes.retryA11y" :   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Attributes didn’t load. Tap to try again."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "属性暂时没有读到，轻点重试"
+        }
+      }
+    }
+  },
+    "play.hud.attributes.openA11y" :   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "My character"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "我的角色"
+        }
+      }
+    }
+  },
+    "roam.demo.markerPrefix" :   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Demo point · not a real place\n"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "演示点 · 非真实\n"
+        }
+      }
+    }
+  },
+    "roam.demo.browseCaption" :   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Demo point · browse only (not a real place)"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "演示点 · 仅浏览（非真实地点）"
+        }
+      }
+    }
+  },
+    "roam.demo.merchantBanner" :   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Demo point · not a real merchant"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "演示点 · 非真实商家"
+        }
+      }
+    }
+  },
+    "roam.demo.browseOnly" :   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Browse only"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "仅浏览"
+        }
+      }
+    }
+  },
+    "roam.demo.checkInBlocked" :   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Demo points are for browsing only. Check-in isn’t available."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "演示点仅供浏览，暂不支持打卡"
+        }
+      }
+    }
+  },
+    "roam.goHere" :   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Go here"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "去这儿"
+        }
+      }
+    }
+  },
+    "roam.goHere.a11y %@" :   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Go to %@"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "去%@"
+        }
+      }
+    }
+  },
+    "roam.footprintEdge.title" :   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Edge of the last walk"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "足迹边缘"
+        }
+      }
+    }
+  },
+    "roam.footprintEdge.body" :   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "The edge of your last walk is still here; nearby areas are still unlit."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "上次的足迹边缘仍留在这里；附近还有尚未点亮的区域。"
+        }
+      }
+    }
+  },
+    "roam.footprintEdge.close" :   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Dismiss the footprint hint"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "关闭足迹提示"
+        }
+      }
+    }
+  },
+    "roam.finish.resultIncomplete" :   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "This walk’s exploration value is confirmed. The history is incomplete, so this walk’s medals and review can’t be shown."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "已确认本次探索值；历史记录不完整，无法显示当次勋章与回顾"
+        }
+      }
+    }
+  },
+    "roam.finish.eventUnknown.title" :   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Event progress isn’t confirmed yet"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "活动进度还没确认"
+        }
+      }
+    }
+  },
+    "roam.finish.eventUnknown.body" :   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "The roam is saved. Check progress in the event later."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "漫游已保存，稍后在活动里看进度"
+        }
+      }
+    }
+  },
+    "roam.finish.eventFailed.title" :   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "This roam wasn’t counted toward event progress"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "这次没能计入活动进度"
+        }
+      }
+    }
+  },
+    "roam.finish.eventFailed.body" :   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "The roam is saved. Event progress wasn’t reported."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "漫游已保存，活动进度未上报"
+        }
+      }
+    }
+  },
+    "roam.finish.eventFailed.retry" :   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Report again"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "重新上报"
+        }
+      }
+    }
+  },
     "%@ 原 DC" : {
       "extractionState" : "manual",
       "localizations" : {
