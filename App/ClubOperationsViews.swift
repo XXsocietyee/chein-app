@@ -134,6 +134,8 @@ struct ClubOperationsWorkspaceView: View {
     @State private var state: ClubOperationsState = .idle
     @State private var review: ClubOperationsReview?
     @State private var loading = false
+    /// MP create wxml:15: true only after the check has decided this account is not a host, while the page is still the loading shell and hostAutoOpen has not taken over.
+    @State private var hostRedirecting = false
     @State private var errorKey: String?
     @State private var serverMessage: String?
     @State private var generation: UInt64 = 0
@@ -226,17 +228,25 @@ struct ClubOperationsWorkspaceView: View {
             enteredManageDestination: enteredManageDestination
         )
     }
-    /// CLB-r9-create-02: the create check answered and this account is not a host (MP redirects to apply).
-    private var hostAutoOpenActive: Bool {
-        guard target == .create, !loading, let value = snapshot, !value.canCreate, value.accountRole != "club", hostApplication != nil else { return false }
+    /// CLB-r9-create-02: the create check answered and this account is not a host (MP `goApply` sets bootstrapState redirecting, then opens apply).
+    private func sendsToHostApplication(_ value: ClubOperationsSnapshot) -> Bool {
+        guard target == .create, !value.canCreate, value.accountRole != "club", hostApplication != nil else { return false }
         return ClubCreatePageModel.interpret(signedIn: identity != nil, configured: access.isConfigured, loading: false, gate: ClubCreationGate(access: access),
                                              snapshot: value, readback: .received(value), onPlayerFirstEntry: false).showsHostApplication
     }
+    private var hostAutoOpenActive: Bool {
+        guard !loading, let value = snapshot else { return false }
+        return sendsToHostApplication(value)
+    }
     var body: some View {
         Form {
-            // CLB-r9-create-01 (MP create wxml:12-15): the create check reads 正在确认创建资格 while it runs.
-            if loading {
-                if target == .create, snapshot == nil {
+            // MP create wxml:13-16: 正在确认创建资格 while the check runs. 正在前往主理人申请 once it is sending a non-host to apply.
+            if loading || (target == .create && hostRedirecting) {
+                if target == .create, hostRedirecting {
+                    ProgressView { Text(verbatim: "正在前往主理人申请") }
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("club.ops.loading").listRowBackground(Color.clear)
+                } else if target == .create, snapshot == nil {
                     // mp-club r3 pass 100 (P42): the first create check is the shared skeleton with the same words.
                     CYSkeleton(variant: .formSection, label: "club.ops.create.checking")
                         .accessibilityIdentifier("club.ops.loading").listRowBackground(Color.clear)
@@ -318,7 +328,7 @@ struct ClubOperationsWorkspaceView: View {
             if let serverMessage, !(target != .create && snapshot == nil && errorKey == "club.ops.readFailed") {
                 Text(verbatim: serverMessage).textSelection(.enabled)
             }
-            if let snapshot, !(target == .create && isCreateOutcomeUnknown) { content(snapshot) }
+            if let snapshot, !(target == .create && isCreateOutcomeUnknown), !hostRedirecting { content(snapshot) }
             if target == .create, case .outcomeUnknown = state, !loading, scenePhase == .active, let identity, access.identity == identity, access.isConfigured, case .outcomeUnknown = coordinator.state(target: .create), case .received = coordinator.readback(target: .create) {
                 let page = ClubCreatePageModel.interpret(signedIn: true, configured: true, loading: false, gate: ClubCreationGate(access: access), snapshot: nil, readback: coordinator.readback(target: .create), onPlayerFirstEntry: false)
                 ClubCreateCurrentRecordSection(countText: page.recordCountText)
@@ -794,7 +804,27 @@ struct ClubOperationsWorkspaceView: View {
                   !profileDraftEnabled || draftVisit.matches(target: target, identity: identity, access: access) else { return }
             guard result.target == target else { throw ClubOperationsBlock.changed }
             artworkRevision = UUID(); snapshot = result; draft = result.profile.map(ClubOperationsDraft.init(profile:)) ?? .init(); baseline = draft
-            loading = false; state = coordinator.state(target: target)
+            // MP create index.js:194-198: retitle the loading shell, then let hostAutoOpen open apply. The shell stays up until that push is requested.
+            if sendsToHostApplication(result) {
+                hostRedirecting = true
+                await Task.yield()
+                guard generation == run, access.identity == identity, !Task.isCancelled,
+                      !profileDraftEnabled || draftVisit.matches(target: target, identity: identity, access: access) else {
+                    hostRedirecting = false
+                    loading = false
+                    return
+                }
+                loading = false; state = coordinator.state(target: target)
+                await Task.yield()
+                guard generation == run, access.identity == identity, !Task.isCancelled,
+                      !profileDraftEnabled || draftVisit.matches(target: target, identity: identity, access: access) else {
+                    hostRedirecting = false
+                    return
+                }
+                hostRedirecting = false
+            } else {
+                loading = false; state = coordinator.state(target: target)
+            }
             if let profile = result.profile, profileDraftEnabled {
                 let reconciled = profileDraft.begin(profile: profile, context: draftVisit.context)
                 if reconciled, let receiptID = profileDraft.reconciledReviewID { reportConfirmedReturn(identity: identity, clubID: profile.club.id, receiptID: receiptID) }
