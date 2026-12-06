@@ -776,6 +776,11 @@ struct SessionRootView: View {
         }
         .environment(\.nativeAttributeAuthorProjectFactory, session.nativeAttributeAuthorProjectFactory)
         .environment(\.projectCategoryReader, session)
+        .environment(\.projectEditClubCatalog, ProjectEditClubCatalog {
+            guard let configuration = session.regionalConfiguration?.apiConfiguration, let token = session.token else { return [] }
+            let clubs = (try? await ClubService(configuration: configuration, transport: session.runtimeHTTPTransport).owned(token: token)) ?? []
+            return clubs.map { ProjectEditClubOption(id: $0.id, name: $0.name) }
+        })
             .environment(\.projectNodePlaceReader, session.searchMapReader)
     }
 

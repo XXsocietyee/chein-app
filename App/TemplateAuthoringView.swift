@@ -86,6 +86,19 @@ import Combine
         for family in TemplateCreatorFamily.allCases where draft.advanced.enabled(family.rawValue) {
             draft.advanced.setCreatorEnabled(family, false)
         }
+        for section in ["barter", "mixer"] where draft.advanced.enabled(section) {
+            draft.advanced.set(section, "enabled", .bool(false))
+        }
+    }
+    func selectCatalogSection(_ section: String) {
+        guard canEdit, ["barter", "mixer"].contains(section) else { return }
+        disableCompetingGameSections()
+        if draft.advanced.value[section] == nil {
+            draft.advanced.value[section] = section == "barter" ? TemplateBarterMixer.barterDefault : TemplateBarterMixer.mixerDefault
+        }
+        draft.advanced.set(section, "enabled", .bool(true))
+        draft.validationMethod = .manual
+        changed()
     }
     func selectCatalogMethod(_ method: TemplateAuthoringMethod) {
         guard canEdit else { return }
@@ -678,6 +691,7 @@ extension EnvironmentValues {
                 commitGame: { game in model.selectCatalogGame(game) },
                 commitCreatorFamily: { family, mode, method in model.selectCatalogCreatorFamily(family, mode: mode, method: method) },
                 commitD20: { model.selectCatalogD20() },
+                commitSection: { section in model.selectCatalogSection(section) },
                 activeKey: TemplateGameplayPickerSheet.activeItem(for: model.draft).id
             )
             .cyCreatorAuthoringRoot()
@@ -945,7 +959,11 @@ extension EnvironmentValues {
                 TemplateGlassModuleCard(titleKey: "templateAuthor.validationTitle") {
                     VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                         ForEach(Array(Set(model.draft.publishIssues)).sorted(), id: \.self) { key in
-                            Label(LocalizedStringKey(key), systemImage: "exclamationmark.circle")
+                            Label {
+                                if key.contains(".") { Text(LocalizedStringKey(key)) } else { Text(verbatim: key) }
+                            } icon: {
+                                Image(systemName: "exclamationmark.circle")
+                            }
                                 .cyText(.caption)
                                 .foregroundStyle(CYDS.Tone.danger)
                         }
@@ -1240,6 +1258,22 @@ extension EnvironmentValues {
                 .foregroundStyle(CYDS.Tone.text)
                 .padding(.top, CYDS.Space.x1)
                 .accessibilityAddTraits(.isHeader)
+
+            if !TemplateAdvancedDraft.gameSections.contains(where: { model.draft.advanced.enabled($0) }) {
+                TemplateGlassModuleCard {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                        Text(verbatim: locale.pick("还没有添加玩法模块", "No gameplay module yet"))
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                        Button { gameplayPicker = true } label: { Text(verbatim: locale.pick("添加模块", "Add a module")) }
+                            .buttonStyle(.cy(.secondary))
+                            .accessibilityIdentifier("templateAuthor.emptyModules")
+                    }
+                }
+            }
+            if model.draft.advanced.enabled("barter") || model.draft.advanced.enabled("mixer") {
+                TemplateBarterMixerCard(model: model)
+            }
 
             // 4a. Participation White Card (`玩家怎么参与`)
             TemplateGlassModuleCard {
@@ -2259,5 +2293,43 @@ struct TemplateGlassModuleCard<Content: View>: View {
         .padding(CYDS.Space.x4)
         .background(CYDS.Tone.card, in: shape)
         .overlay(shape.strokeBorder(CYDS.Tone.hairline.opacity(0.35), lineWidth: CYDS.Size.hairline))
+    }
+}
+
+/// `temp/index` barter and mixer sections. Secret `fb` / `answer` / `wrongReply` stay on the stored object.
+@MainActor struct TemplateBarterMixerCard: View {
+    @ObservedObject var model: TemplateAuthoringModel
+    var body: some View {
+        if model.draft.advanced.enabled("barter") { section("barter", title: "以物换物", field: "title", prompt: "换物题标题") }
+        if model.draft.advanced.enabled("mixer") { section("mixer", title: "调音台", field: "title", prompt: "调音台标题") }
+    }
+    @ViewBuilder private func section(_ key: String, title: String, field: String, prompt: String) -> some View {
+        TemplateGlassModuleCard {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                Text(verbatim: title).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                TextField(prompt, text: Binding(get: { model.draft.advanced.text(key, field) }, set: { value in
+                    model.draft.advanced.set(key, field, .string(value)); model.changed()
+                }))
+                .accessibilityIdentifier("templateAuthor." + key + ".title")
+                if key == "barter" {
+                    ForEach(model.draft.advanced.rows("barter", "items").indices, id: \.self) { index in
+                        TextField("物品名称", text: Binding(get: { model.draft.advanced.rows("barter", "items")[index].object?["name"]?.string ?? "" }, set: { value in
+                            model.draft.advanced.setRow("barter", "items", index: index, key: "name", text: value); model.changed()
+                        }))
+                    }
+                    Button("添加物品") {
+                        var rows = model.draft.advanced.rows("barter", "items")
+                        guard rows.count < 10 else { return }
+                        rows.append(.object(["id": .string("item_\(rows.count + 1)"), "name": .string(""), "icon": .string("")]))
+                        model.draft.advanced.set("barter", "items", .array(rows))
+                        model.changed()
+                    }
+                    .accessibilityIdentifier("templateAuthor.barter.addItem")
+                }
+                ForEach(TemplateBarterMixer.issues(model.draft.advanced), id: \.self) { issue in
+                    Text(verbatim: issue).cyText(.caption).foregroundStyle(CYDS.Tone.danger)
+                }
+            }
+        }
     }
 }

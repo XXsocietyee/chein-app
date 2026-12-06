@@ -16,6 +16,7 @@ import SwiftUI
     @StateObject private var storyTemplates: ProjectStoryTemplatePresentation
     @StateObject private var pendingNodeRemoval: ProjectPendingNodeRemovalController
     @StateObject private var audioPreview: ProjectEditorAudioPreviewController
+    @StateObject private var storyUndo: ProjectEditStoryMoveUndo
     @Environment(\.locale) private var storyImageLocale
     @Environment(\.scenePhase) private var audioPreviewScenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -40,6 +41,7 @@ import SwiftUI
         _storyTemplates = StateObject(wrappedValue: .init(editor: model, host: host))
         _pendingNodeRemoval = StateObject(wrappedValue: .init(model: model, chapterID: chapterID))
         _audioPreview = StateObject(wrappedValue: .init(editor: model, chapterID: chapterID))
+        _storyUndo = StateObject(wrappedValue: .init())
     }
     private func imageText(_ key: StaticString, _ fallback: String.LocalizationValue) -> String {
         String(localized: LocalizedStringResource(key, defaultValue: fallback, locale: storyImageLocale))
@@ -212,6 +214,7 @@ import SwiftUI
                 .padding(.horizontal, CYDS.Space.pageX)
                 .padding(.vertical, CYDS.Space.x4)
             }
+            .overlay(alignment: .bottom) { storyUndoBar }
         }
         .cyCreatorAuthoringRoot()
         .modifier(ProjectEditIssueInitialScroll(anchor: initialIssueAnchor)).disabled(exists && !model.fullEdit)
@@ -249,83 +252,188 @@ import SwiftUI
         }.id(ProjectCityStoryNodeRemovalHostIdentity(owner: ObjectIdentifier(model), chapter: Data(chapterID.utf8)))
     }
 
-    private var chapterCompleteAllBinding: Binding<Bool> {
-        Binding(
-            get: { chapter.wrappedValue.preserved["completionMode"]?.text != "ANY_N" },
-            set: { completeAll in
-                var updated = chapter.wrappedValue
-                if completeAll {
-                    updated.preserved["completionMode"] = .string("ALL")
-                    updated.preserved.removeValue(forKey: "minNodes")
-                } else {
-                    updated.preserved["completionMode"] = .string("ANY_N")
-                    let maxNodes = max(1, updated.nodes.count)
-                    let current = updated.preserved["minNodes"]?.integer ?? 1
-                    updated.preserved["minNodes"] = .number(Decimal(min(max(1, current), maxNodes)))
+    private var authoringChapterIndex: Int? { model.draft.chapters.firstIndex { $0.id == chapterID } }
+
+    private var savedNodeIDs: [Int] { chapter.wrappedValue.nodes.compactMap { $0.localMetadata["id"]?.integer } }
+
+    private func commitChapterRules(all: Bool, quantity: Int, overflow: String, groups: [[Int]]) {
+        guard let index = authoringChapterIndex else { return }
+        var draft = model.draft
+        var slot = overflow
+        if slot == ProjectEditChapterAuthoring.ownSlot {
+            let existing = ProjectEditChapterAuthoring.completion(in: draft, chapterIndex: index).overflowSlot
+            slot = existing.isEmpty ? ProjectEditChapterAuthoring.uniqueOverflowSlot(chapterIndex: index, existing: []) : existing
+        }
+        let issue = ProjectEditChapterAuthoring.saveRules(.init(all: all, quantity: quantity, overflowSlot: slot), groups: groups, chapterIndex: index, nodeIDs: savedNodeIDs, in: &draft)
+        chapterAuthoringIssue = issue
+        if issue == nil { model.draft = draft }
+    }
+
+    @State private var chapterAuthoringIssue: String?
+
+    @ViewBuilder
+    private var storyUndoBar: some View {
+        if let text = storyUndo.text {
+            HStack {
+                Text(verbatim: text).cyText(.body).foregroundStyle(CYDS.Tone.text)
+                Spacer(minLength: CYDS.Space.x3)
+                if storyUndo.canUndo {
+                    Button { undoStoryMove() } label: { Text(verbatim: isChinese ? "撤销" : "Undo") }
+                        .buttonStyle(.cy(.text, fullWidth: false))
+                        .accessibilityIdentifier("projectEdit.storyUndo")
                 }
-                chapter.wrappedValue = updated
             }
-        )
+            .padding(CYDS.Space.x4)
+            .background(.regularMaterial, in: Capsule())
+            .padding(CYDS.Space.pageX)
+            .accessibilityIdentifier("projectEdit.storyUndoBar")
+        }
     }
 
-    private func chapterMinNodesValue(maxNodes: Int) -> Int {
-        let raw = chapter.wrappedValue.preserved["minNodes"]?.integer ?? 1
-        return min(max(1, raw), maxNodes)
-    }
-
-    private func chapterMinNodesBinding(maxNodes: Int) -> Binding<Int> {
-        Binding(
-            get: { chapterMinNodesValue(maxNodes: maxNodes) },
-            set: { value in
-                var updated = chapter.wrappedValue
-                updated.preserved["minNodes"] = .number(Decimal(min(max(1, value), maxNodes)))
-                chapter.wrappedValue = updated
-            }
-        )
+    private func undoStoryMove() {
+        guard let blocks = storyUndo.undo() else { return }
+        var updated = chapter.wrappedValue
+        updated.blocks = blocks
+        chapter.wrappedValue = updated
     }
 
     @ViewBuilder
+    @ViewBuilder
     private var chapterCompletionRequirementCard: some View {
-        // MP fabu/index.wxml:1110-1126: 章节完成要求 (全部完成 Toggle + 至少完成几站 Stepper).
-        let isStandaloneStory = chapter.wrappedValue.preserved["opening"] == .bool(true) || chapter.wrappedValue.preserved["ending"]?.object != nil
-        if !isStandaloneStory {
-            let nodeCount = max(1, chapter.wrappedValue.nodes.count)
-            let completeAll = chapter.wrappedValue.preserved["completionMode"]?.text != "ANY_N"
+        // fabu/index.wxml chapter sheet: 章节奖励, 完成要求, 超出后补做一站, 章末配给, 章末消耗, 互斥选项, 背包, 途中彩蛋, 开场/结尾视频.
+        let bookend = ProjectEditChapterAuthoring.isBookend(chapter.wrappedValue)
+        if let index = authoringChapterIndex {
+            let rules = ProjectEditChapterAuthoring.completion(in: model.draft, chapterIndex: index)
+            let nodeCount = max(1, savedNodeIDs.count)
             CYGlassModuleCard(tint: authoringPalette.glassTint) {
                 VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                        Text(verbatim: isChinese ? "章节完成要求" : "Chapter Completion")
-                            .cyText(.cardTitle)
-                            .foregroundStyle(CYDS.Tone.text)
-                        Text(verbatim: isChinese ? "默认全部完成；关掉后设置至少完成几站" : "All stops required by default; turn off to set minimum stops")
-                            .cyText(.meta)
-                            .foregroundStyle(CYDS.Tone.text2)
+                    if !bookend {
+                        Text(verbatim: isChinese ? "章节奖励" : "Chapter reward").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                        TextField(isChinese ? "选填" : "Optional", text: Binding(
+                            get: { ProjectEditChapterAuthoring.rewardText(in: chapter.wrappedValue) },
+                            set: { text in var updated = chapter.wrappedValue; ProjectEditChapterAuthoring.setReward(text, on: &updated); chapter.wrappedValue = updated }
+                        ))
+                        .accessibilityIdentifier("projectEdit.chapter.reward")
+                        Divider()
                     }
-                    Toggle(isOn: chapterCompleteAllBinding) {
-                        Text(verbatim: isChinese ? "全部完成" : "Complete All Stops")
-                            .cyText(.body)
-                            .foregroundStyle(CYDS.Tone.text)
+                    Text(verbatim: isChinese ? "完成要求" : "Completion").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                    Toggle(isOn: Binding(get: { rules.all }, set: { commitChapterRules(all: $0, quantity: rules.quantity, overflow: $0 ? "" : rules.overflowSlot, groups: ProjectEditChapterAuthoring.exclusiveGroups(in: model.draft, chapterIndex: index)) })) {
+                        Text(verbatim: isChinese ? "全部完成" : "Complete all stops")
                     }
                     .accessibilityIdentifier("projectEdit.chapter.completeAll")
-                    if !completeAll {
-                        Divider()
-                        Stepper(value: chapterMinNodesBinding(maxNodes: nodeCount), in: 1...nodeCount) {
-                            HStack {
-                                Text(verbatim: isChinese ? "至少完成几站" : "Minimum Stops")
-                                    .cyText(.body)
-                                    .foregroundStyle(CYDS.Tone.text)
-                                Spacer(minLength: CYDS.Space.x2)
-                                Text(verbatim: isChinese ? "\(chapterMinNodesValue(maxNodes: nodeCount)) 站" : "\(chapterMinNodesValue(maxNodes: nodeCount))")
-                                    .cyText(.bodyMedium)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                                    .monospacedDigit()
-                            }
+                    if !rules.all {
+                        Stepper(value: Binding(get: { min(max(1, rules.quantity), nodeCount) }, set: { commitChapterRules(all: false, quantity: $0, overflow: rules.overflowSlot, groups: ProjectEditChapterAuthoring.exclusiveGroups(in: model.draft, chapterIndex: index)) }), in: 1...nodeCount) {
+                            Text(verbatim: isChinese ? "至少完成 \(min(max(1, rules.quantity), nodeCount)) 站" : "At least \(min(max(1, rules.quantity), nodeCount))")
                         }
                         .accessibilityIdentifier("projectEdit.chapter.minNodes")
+                        Picker(isChinese ? "超出后补做一站" : "One more stop after the quota", selection: Binding(get: { rules.overflowSlot.isEmpty ? "" : ProjectEditChapterAuthoring.ownSlot }, set: { commitChapterRules(all: false, quantity: rules.quantity, overflow: $0, groups: ProjectEditChapterAuthoring.exclusiveGroups(in: model.draft, chapterIndex: index)) })) {
+                            Text(verbatim: isChinese ? "不允许" : "Not allowed").tag("")
+                            Text(verbatim: isChinese ? "单独额度" : "Its own slot").tag(ProjectEditChapterAuthoring.ownSlot)
+                        }
+                        .accessibilityIdentifier("projectEdit.chapter.overflow")
+                    }
+                    chapterRuntimeExtras(index: index)
+                    if let chapterAuthoringIssue {
+                        Text(verbatim: chapterAuthoringIssue).cyText(.meta).foregroundStyle(CYDS.Tone.danger)
                     }
                 }
             }
             .id("project-issue-anchor-chapterCompletion")
+        }
+    }
+
+    @ViewBuilder
+    private func chapterRuntimeExtras(index: Int) -> some View {
+        let bookend = ProjectEditChapterAuthoring.isBookend(chapter.wrappedValue)
+        if bookend {
+            Divider()
+            Text(verbatim: isChinese ? "开场 / 结尾视频" : "Opening or ending video").cyText(.body).foregroundStyle(CYDS.Tone.text)
+            let clip = ProjectEditChapterAuthoring.video(in: chapter.wrappedValue)
+            TextField(isChinese ? "视频 media-asset" : "Video media-asset", text: Binding(get: { clip.url }, set: { value in
+                var updated = chapter.wrappedValue
+                ProjectEditChapterAuthoring.setVideo(url: value, poster: clip.poster, on: &updated)
+                chapter.wrappedValue = updated
+            }))
+            .accessibilityIdentifier("projectEdit.chapter.videoUrl")
+            TextField(isChinese ? "封面 media-asset" : "Poster media-asset", text: Binding(get: { clip.poster }, set: { value in
+                var updated = chapter.wrappedValue
+                ProjectEditChapterAuthoring.setVideo(url: clip.url, poster: value, on: &updated)
+                chapter.wrappedValue = updated
+            }))
+            .accessibilityIdentifier("projectEdit.chapter.videoPoster")
+            Text(verbatim: isChinese ? "封面和视频走现有上传 \(ProjectEditChapterVideoUpload.path)，保存为 media-asset。" : "Poster and video use \(ProjectEditChapterVideoUpload.path) and are stored as media-asset.")
+                .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+            if !clip.url.isEmpty {
+                Button {
+                    var updated = chapter.wrappedValue
+                    ProjectEditChapterAuthoring.setVideo(url: "", poster: "", on: &updated)
+                    chapter.wrappedValue = updated
+                } label: { Text(verbatim: isChinese ? "清除视频" : "Remove video") }
+                .accessibilityIdentifier("projectEdit.chapter.clearVideo")
+            }
+        }
+        Divider()
+        let cost = ProjectEditChapterAuthoring.costs(in: model.draft, chapterIndex: index)
+        Stepper(value: Binding(get: { cost.hp }, set: { value in
+            var draft = model.draft
+            chapterAuthoringIssue = ProjectEditChapterAuthoring.saveCosts(.init(hp: value, luck: cost.luck, stats: cost.stats), chapterIndex: index, in: &draft)
+            if chapterAuthoringIssue == nil { model.draft = draft }
+        }), in: 0...999) { Text(verbatim: isChinese ? "章末消耗 · 生命 \(cost.hp)" : "End cost · HP \(cost.hp)") }
+        .accessibilityIdentifier("projectEdit.chapter.hpCost")
+        Stepper(value: Binding(get: { cost.luck }, set: { value in
+            var draft = model.draft
+            chapterAuthoringIssue = ProjectEditChapterAuthoring.saveCosts(.init(hp: cost.hp, luck: value, stats: cost.stats), chapterIndex: index, in: &draft)
+            if chapterAuthoringIssue == nil { model.draft = draft }
+        }), in: 0...999) { Text(verbatim: isChinese ? "章末消耗 · 幸运 \(cost.luck)" : "End cost · luck \(cost.luck)") }
+        let ration = ProjectEditChapterAuthoring.ration(in: model.draft, chapterIndex: index)
+        Toggle(isOn: Binding(get: { ration.enabled }, set: { on in
+            var draft = model.draft
+            var next = ration
+            next.enabled = on
+            if next.itemID.isEmpty { next.itemID = ProjectEditChapterAuthoring.items(in: draft).first?.id ?? "" }
+            chapterAuthoringIssue = ProjectEditChapterAuthoring.saveRation(next, chapterIndex: index, in: &draft)
+            if chapterAuthoringIssue == nil { model.draft = draft }
+        })) { Text(verbatim: ration.enabled ? (isChinese ? "章末配给 · 已开启" : "End ration · on") : (isChinese ? "章末配给 · 不消耗物品" : "End ration · off")) }
+        .accessibilityIdentifier("projectEdit.chapter.ration")
+        if ration.enabled {
+            TextField(isChinese ? "物品" : "Item", text: Binding(get: { ration.itemID }, set: { value in
+                var draft = model.draft
+                var next = ration
+                next.itemID = value
+                chapterAuthoringIssue = ProjectEditChapterAuthoring.saveRation(next, chapterIndex: index, in: &draft)
+                if chapterAuthoringIssue == nil { model.draft = draft }
+            }))
+            .accessibilityIdentifier("projectEdit.chapter.rationItem")
+        }
+        let groups = ProjectEditChapterAuthoring.exclusiveGroups(in: model.draft, chapterIndex: index)
+        if savedNodeIDs.count >= 2 {
+            Button {
+                let pair = Array(savedNodeIDs.prefix(2))
+                commitChapterRules(all: false, quantity: max(1, savedNodeIDs.count - 1), overflow: "", groups: groups + [pair])
+            } label: { Text(verbatim: isChinese ? "添加互斥选项" : "Add exclusive group") }
+            .accessibilityIdentifier("projectEdit.chapter.exclusive")
+        }
+        ForEach(groups.indices, id: \.self) { groupIndex in
+            Text(verbatim: isChinese ? "互斥 \(groups[groupIndex].map(String.init).joined(separator: "、"))" : "Exclusive \(groups[groupIndex].map(String.init).joined(separator: ", "))")
+                .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+        }
+        let bagOn = ProjectEditChapterAuthoring.allowDiscard(in: model.draft)
+        Toggle(isOn: Binding(get: { bagOn }, set: { on in
+            var draft = model.draft
+            chapterAuthoringIssue = ProjectEditChapterAuthoring.saveBackpack(capacity: ProjectEditChapterAuthoring.capacity(in: draft), allowDiscard: on, grants: ProjectEditChapterAuthoring.grants(in: draft, chapterIndex: index), chapterIndex: index, in: &draft)
+            if chapterAuthoringIssue == nil { model.draft = draft }
+        })) { Text(verbatim: isChinese ? "背包 · 允许丢弃" : "Bag · allow discard") }
+        .accessibilityIdentifier("projectEdit.chapter.bag")
+        Button {
+            var draft = model.draft
+            var eggs = ProjectEditChapterAuthoring.eggs(in: draft, chapterIndex: index)
+            eggs.append(.init(id: "e\(eggs.count + 1)", name: isChinese ? "彩蛋" : "Egg", content: isChinese ? "内容" : "Content"))
+            chapterAuthoringIssue = ProjectEditChapterAuthoring.saveEggs(eggs, chapterIndex: index, in: &draft)
+            if chapterAuthoringIssue == nil { model.draft = draft }
+        } label: { Text(verbatim: isChinese ? "添加途中彩蛋" : "Add an egg") }
+        .accessibilityIdentifier("projectEdit.chapter.egg")
+        ForEach(ProjectEditChapterAuthoring.eggs(in: model.draft, chapterIndex: index)) { egg in
+            Text(verbatim: egg.name).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
         }
     }
 
@@ -835,6 +943,7 @@ import SwiftUI
     private func moveBlock(id draggedID: String, to destinationID: String) -> Bool {
         guard model.fullEdit, draggedID != destinationID else { return false }
         var c = chapter.wrappedValue
+        storyUndo.record(c.blocks, message: isChinese ? "已移到" : "Moved")
         guard var blocks = c.blocks,
               let fromIndex = blocks.firstIndex(where: { $0.id == draggedID }),
               let toIndex = blocks.firstIndex(where: { $0.id == destinationID }) else { return false }
@@ -851,6 +960,7 @@ import SwiftUI
     private func moveBlock(at index: Int, offset: Int) {
         guard model.fullEdit else { return }
         var c = chapter.wrappedValue
+        storyUndo.record(c.blocks, message: isChinese ? "已移到" : "Moved")
         guard var blocks = c.blocks else { return }
         let next = index + offset
         guard blocks.indices.contains(index), blocks.indices.contains(next) else { return }
@@ -1014,7 +1124,12 @@ import SwiftUI
                         tint: authoringPalette.glassTint
                     ) {
                         VStack(alignment: .trailing, spacing: CYDS.Space.x1) {
-                            if allowExtensions && model.draft.owner == .personal {
+                            if allowExtensions && model.draft.owner == .personal && sharedTemplateNeedsChoice {
+                                Button { setBoundTemplateChoice(.copyForThisNode) } label: { Text(verbatim: isChinese ? "仅为本站另存副本" : "Save a copy for this stop") }
+                                    .accessibilityIdentifier("projectEdit.template.copy")
+                                Button { setBoundTemplateChoice(.editOriginal) } label: { Text(verbatim: isChinese ? "修改原模板（影响 \(sharedTemplateCount) 个节点）" : "Edit the original (\(sharedTemplateCount) stops)") }
+                                    .accessibilityIdentifier("projectEdit.template.editOriginal")
+                            } else if allowExtensions && model.draft.owner == .personal {
                                 ProjectNodeTemplateSelectionField(model: model, chapterID: chapterID, nodeID: nodeID)
                                     .id([Data(chapterID.utf8), Data(nodeID.utf8)])
                                     .cyText(.caption, weight: .semibold)
@@ -1040,6 +1155,8 @@ import SwiftUI
                         }
                     }
                     .id("project-issue-anchor-gameplay")
+
+                    nodeResourceAndEndingCard
 
                     if allowExtensions {
                         CYGlassModuleCard(tint: authoringPalette.glassTint) {
@@ -1106,7 +1223,7 @@ import SwiftUI
 
                                 if showsRawNodeImages {
                                     if showsDescription || showsAddress { Divider() }
-                                    ProjectEditReferenceField(title: "projectEdit.nodeImages", value: node.imgUrl, identifier: "projectEdit.nodeImages")
+                                    ProjectEditNodePhotoList(imgUrl: node.imgUrl)
                                 }
                             }
                         }
@@ -1161,6 +1278,59 @@ import SwiftUI
     }
     /// fabu 找不到时换个方式: a saved topic's saved node only. The MP shows it for personal and merchant topics alike and
     /// reads back with `scope: operationScope` (theme-runtime-structure.js:338).
+    private var sharedTemplateCount: Int {
+        ProjectEditBoundTemplate.sharedCount(model.draft, templateID: node.wrappedValue.templateID ?? 0)
+    }
+    private var sharedTemplateNeedsChoice: Bool {
+        ProjectEditBoundTemplate.mustAsk(sharedCount: sharedTemplateCount) && ProjectEditBoundTemplate.choice(on: node.wrappedValue) == nil
+    }
+    private func setBoundTemplateChoice(_ choice: ProjectEditBoundTemplate.Choice) {
+        var updated = node.wrappedValue
+        ProjectEditBoundTemplate.setChoice(choice, on: &updated)
+        node.wrappedValue = updated
+    }
+    @ViewBuilder private var nodeResourceAndEndingCard: some View {
+        let template = node.wrappedValue.localMetadata["templateInfo"]?.object ?? [:]
+        let slots = ProjectEditTemplateBinding.slots(in: template)
+        let plans = ProjectEditTemplateBinding.plans(in: template)
+        let stored = ProjectEditTemplateBinding.binding(in: model.draft, node: node.wrappedValue)
+        if !slots.isEmpty || !plans.isEmpty {
+            CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    if !slots.isEmpty {
+                        Text(verbatim: isChinese ? "对应主题资源" : "Theme resources").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                        ForEach(slots) { slot in
+                            TextField(slot.label, text: Binding(get: { ProjectEditTemplateBinding.target(in: stored, slot: slot) }, set: { value in
+                                var draft = model.draft
+                                _ = ProjectEditTemplateBinding.bind(slot, target: value, node: node.wrappedValue, slots: slots, in: &draft)
+                                model.draft = draft
+                            }))
+                            .accessibilityIdentifier("projectEdit.resource." + slot.key)
+                        }
+                    }
+                    if !plans.isEmpty {
+                        Text(verbatim: isChinese ? "方案对应的结局" : "Ending for each plan").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                        let endings = ProjectEditTemplateBinding.endingChapters(model.draft)
+                        ForEach(plans) { plan in
+                            Picker(plan.title.isEmpty ? plan.planKey : plan.title, selection: Binding(get: {
+                                ProjectEditTemplateBinding.planEnding(in: stored, planKey: plan.planKey)
+                            }, set: { value in
+                                var draft = model.draft
+                                _ = ProjectEditTemplateBinding.setPlanEnding(value, plan: plan, plans: plans, node: node.wrappedValue, in: &draft)
+                                model.draft = draft
+                            })) {
+                                Text(verbatim: isChinese ? "请选择" : "Choose").tag("")
+                                ForEach(endings, id: \.id) { ending in Text(verbatim: ending.title).tag(ending.id) }
+                            }
+                        }
+                        if let issue = ProjectEditTemplateBinding.planIssue(binding: stored, plans: plans, chapterIndex: nil, finalChapterIndex: ProjectEditTemplateBinding.finalChapterIndex(model.draft)) {
+                            Text(verbatim: issue).cyText(.meta).foregroundStyle(CYDS.Tone.danger)
+                        }
+                    }
+                }
+            }
+        }
+    }
     private func arrivalAlternative(_ value: ProjectEditNode) -> ProjectNodeArrivalAlternative? {
         guard let topicID = model.coordinator.snapshot?.topicID, topicID > 0,
               let taskID = value.localMetadata["id"]?.integer, taskID > 0 else { return nil }
@@ -1221,7 +1391,7 @@ import SwiftUI
                 }
                 .disabled(!(0...ProjectNodeDuration.maximumMinutes).contains(node.nodeTime))
                 .id("project-issue-anchor-nodeTime")
-                ProjectEditReferenceField(title: "projectEdit.nodeImages", value: $node.imgUrl, identifier: "projectEdit.nodeImages")
+                ProjectEditNodePhotoList(imgUrl: $node.imgUrl)
             }
             Section {
                 // The template is chosen by the selection field below; its number isn't shown to people.
@@ -1553,5 +1723,66 @@ struct ProjectPublishPreviewSummary: View {
             }
             .accessibilityIdentifier("projectEdit.review.checks")
         }
+    }
+}
+
+/// `fabu/index.wxml` story undo bar: move, insert, delete, or split leaves 已移到 / 撤销 for 5 seconds.
+@MainActor final class ProjectEditStoryMoveUndo: ObservableObject {
+    @Published private(set) var text: String?
+    private var blocks: [ProjectEditBlock]?
+    private var token = UUID()
+    var canUndo: Bool { blocks != nil }
+    func record(_ blocks: [ProjectEditBlock]?, message: String) {
+        self.blocks = blocks
+        text = message
+        let token = UUID()
+        self.token = token
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            guard self.token == token else { return }
+            self.text = nil
+            self.blocks = nil
+        }
+    }
+    func undo() -> [ProjectEditBlock]? {
+        let saved = blocks
+        text = nil
+        blocks = nil
+        token = UUID()
+        return saved
+    }
+}
+
+/// Comma-separated node photos, at most 9 (`fabu/index.wxml`).
+@MainActor struct ProjectEditNodePhotoList: View {
+    @Binding var imgUrl: String
+    @Environment(\.locale) private var locale
+    @State private var adding = ""
+    private var photos: [String] { ProjectEditNodePhotos.list(imgUrl) }
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text(verbatim: (locale.language.languageCode?.identifier == "zh" ? "照片 " : "Photos ") + "\(photos.count)/\(ProjectEditNodePhotos.maximum)")
+                .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+            ForEach(photos.indices, id: \.self) { index in
+                TextField(locale.language.languageCode?.identifier == "zh" ? "图片地址" : "Image", text: Binding(get: { photos.indices.contains(index) ? photos[index] : "" }, set: { value in
+                    var next = photos
+                    guard next.indices.contains(index) else { return }
+                    next[index] = value
+                    imgUrl = ProjectEditNodePhotos.joined(next)
+                }))
+                .accessibilityIdentifier("projectEdit.nodeImages." + String(index))
+            }
+            if photos.count < ProjectEditNodePhotos.maximum {
+                TextField(locale.language.languageCode?.identifier == "zh" ? "再加一张" : "Add a photo", text: $adding)
+                    .onSubmit(commitAdded)
+                    .accessibilityIdentifier("projectEdit.nodeImages.add")
+            }
+        }
+    }
+    private func commitAdded() {
+        let value = adding.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return }
+        imgUrl = ProjectEditNodePhotos.joined(photos + [value])
+        adding = ""
     }
 }

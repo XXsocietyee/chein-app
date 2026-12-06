@@ -146,6 +146,11 @@ import SwiftUI
                         VStack(alignment: .leading, spacing: 4) {
                             TextField("fixr9.ap.story.branch.optionPrompt", text: branchText(index))
                                 .accessibilityIdentifier("projectEdit.rich.branch.option." + String(index))
+                            if let trust = branchOptions[index]["trust"]?.array, !trust.isEmpty {
+                                Text(verbatim: "信任 \(trust.count)")
+                                    .cyText(.caption)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                            }
                             Picker("fixr9.ap.story.branch.to", selection: branchTo(index)) {
                                 Text("fixr9.ap.story.branch.to.continue").tag("continue")
                                 Text("fixr9.ap.story.branch.to.end").tag("end")

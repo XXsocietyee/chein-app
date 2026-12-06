@@ -304,6 +304,8 @@ import UIKit
     @StateObject private var approvedRelease: ApprovedReleaseAuthorPresentation
     @StateObject private var reviewRequest: ApprovedTopicReviewPresentation
     @Environment(\.locale) private var locale
+    @Environment(\.projectEditClubCatalog) private var clubCatalog
+    @State private var ownedClubs: [ProjectEditClubOption] = []
     // r11 N-32: the unused `CYDomainPalette(.topicEditor)` accessor is gone; the page uses system tint / semantic colours.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -777,7 +779,14 @@ import UIKit
                 Button {
                     guard !isMerchantLocked else { return }
                     CYHaptics.selection.play()
-                    modeReview.open()
+                    if model.draft.preserved["publishMode"]?.text == "ai_simple" {
+                        if let created = try? model.coordinator.copyForMode(model.draft, to: model.draft.product, keepingProduct: true) {
+                            copiedCoordinator = created
+                            showingCopy = true
+                        } else { modeCopyFailed = true }
+                    } else {
+                        modeReview.open()
+                    }
                 } label: {
                     VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                         ZStack {
@@ -799,7 +808,12 @@ import UIKit
                                 .lineLimit(1)
                                 .accessibilityIdentifier("projectRemote.mode")
                             HStack(spacing: CYDS.Space.x1) {
-                                if isMerchantLocked {
+                                if model.draft.preserved["publishMode"]?.text == "ai_simple" && !isMerchantLocked {
+                                    Text(verbatim: isChinese ? "升级到专业发布" : "Upgrade to the professional editor")
+                                        .cyText(.meta)
+                                        .foregroundStyle(CYDS.Tone.text2)
+                                        .accessibilityIdentifier("projectEdit.upgradeProfessional")
+                                } else if isMerchantLocked {
                                     Text(verbatim: isChinese ? "商家发布固定" : "Locked for merchant")
                                         .cyText(.meta)
                                         .foregroundStyle(CYDS.Tone.text2)
@@ -1407,8 +1421,20 @@ import UIKit
                     }
                     .buttonStyle(.plain)
                     .disabled(!model.fullEdit)
-                    .padding(.top, CYDS.Space.x2)
                     .accessibilityIdentifier("projectEdit.addChapter")
+                    Button {
+                        var node = ProjectEditNode()
+                        node.name = isChinese ? "未命名素材" : "Untitled material"
+                        node.nodeTime = 30
+                        if let next = try? ProjectEditPendingMaterials.saving(node, kind: .place, in: model.draft) { model.draft = next }
+                    } label: {
+                        Text(verbatim: isChinese ? "录入地点" : "Add a place")
+                            .cyText(.button, weight: .semibold)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!model.fullEdit)
+                    .accessibilityIdentifier("projectEdit.capturePlace")
+                    .padding(.top, CYDS.Space.x2)
                 }
                 .padding(.horizontal, CYDS.Space.x4)
                 .padding(.vertical, CYDS.Space.x8)
@@ -1790,27 +1816,39 @@ import UIKit
         Section("projectEdit.visibility") {
             Toggle("projectEdit.publishToCreative", isOn: $model.draft.publishToCreative)
                 .disabled(!model.fullEdit || model.coordinator.snapshot?.topicID != nil)
-            if let clubID = model.draft.clubID, clubID > 0 {
-                LabeledContent {
-                    Text(verbatim: model.draft.preserved["clubName"]?.text ?? (isChinese ? "俱乐部 #\(clubID)" : "Club #\(clubID)"))
-                        .cyText(.body)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .monospacedDigit()
-                } label: {
-                    Label {
-                        Text(verbatim: isChinese ? "归属俱乐部" : "Club")
-                            .cyText(.body)
-                            .foregroundStyle(CYDS.Tone.text)
-                    } icon: {
-                        Image(systemName: "person.3")
-                            .foregroundStyle(CYDS.Tone.text2)
-                    }
-                }
-                .accessibilityIdentifier("projectEdit.clubId")
-            }
+            projectClubPicker
         }
         // MP topic-detail-sheet.wxml:264-268: 线索与物品 closes the sheet (saved topic only, else the MP note).
         ProjectEditTopicKeysRow(model: model)
+    }
+
+    @ViewBuilder private var projectClubPicker: some View {
+        let selected = ProjectEditClubChoice.resolvedID(current: model.draft.clubID, clubs: ownedClubs)
+        Picker(selection: Binding(get: { selected ?? 0 }, set: { id in
+            model.draft.clubID = id == 0 ? nil : id
+            if let club = ownedClubs.first(where: { $0.id == id }) { model.draft.preserved["clubName"] = .string(club.name) }
+        })) {
+            Text(verbatim: isChinese ? "未选择" : "Not selected").tag(0)
+            ForEach(ownedClubs) { club in Text(verbatim: club.name).tag(club.id) }
+        } label: {
+            Label {
+                Text(verbatim: isChinese ? "归属俱乐部" : "Club")
+            } icon: {
+                Image(systemName: "person.3").foregroundStyle(CYDS.Tone.text2)
+            }
+        }
+        .accessibilityIdentifier("projectEdit.clubId")
+        .task {
+            guard ownedClubs.isEmpty, let clubCatalog else { return }
+            let loaded = await clubCatalog.load()
+            ownedClubs = loaded
+            if let resolved = ProjectEditClubChoice.resolvedID(current: model.draft.clubID, clubs: loaded), model.draft.clubID != resolved {
+                model.draft.clubID = resolved
+            }
+        }
+        if let issue = ProjectEditClubChoice.publishIssue(product: model.draft.product, clubID: model.draft.clubID, clubs: ownedClubs) {
+            Text(verbatim: issue).cyText(.meta).foregroundStyle(CYDS.Tone.danger).accessibilityIdentifier("projectEdit.clubRequired")
+        }
     }
     /// Grouped rows moved from Page 1 overview into 主题详情 so Page 1 stays 1:1 with MP `fabu`.
     @ViewBuilder
@@ -2307,6 +2345,23 @@ private extension View {
 struct ProjectEditPlaceTarget: Hashable {
     let chapterID: String
     let nodeID: String
+}
+
+/// `POST api/club/my`, injected beside the category reader. Empty when the host has no session.
+struct ProjectEditClubCatalog {
+    var load: () async -> [ProjectEditClubOption]
+    init(load: @escaping () async -> [ProjectEditClubOption]) { self.load = load }
+}
+
+private struct ProjectEditClubCatalogKey: EnvironmentKey {
+    static let defaultValue: ProjectEditClubCatalog? = nil
+}
+
+extension EnvironmentValues {
+    var projectEditClubCatalog: ProjectEditClubCatalog? {
+        get { self[ProjectEditClubCatalogKey.self] }
+        set { self[ProjectEditClubCatalogKey.self] = newValue }
+    }
 }
 
 extension ProjectEditModel {

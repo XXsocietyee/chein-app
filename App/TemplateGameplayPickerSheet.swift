@@ -31,6 +31,7 @@ struct TemplateGameplayPickerSheet: View {
         case d20
         case creatorFamily(TemplateCreatorFamily, mode: String?, method: TemplateAuthoringMethod)
         case infoOnly(reason: String)
+        case namedSection(String)
     }
 
     struct CatalogItem: Identifiable, Equatable {
@@ -57,6 +58,7 @@ struct TemplateGameplayPickerSheet: View {
     let commitCreatorFamily: ((TemplateCreatorFamily, String?, TemplateAuthoringMethod) -> Void)?
     /// Enables `diceRoll` in `d20` mode.
     let commitD20: (() -> Void)?
+    let commitSection: ((String) -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
@@ -72,6 +74,7 @@ struct TemplateGameplayPickerSheet: View {
         commitGame: ((TemplateAdvancedGame) -> Void)? = nil,
         commitCreatorFamily: ((TemplateCreatorFamily, String?, TemplateAuthoringMethod) -> Void)? = nil,
         commitD20: (() -> Void)? = nil,
+        commitSection: ((String) -> Void)? = nil,
         activeKey: String? = nil
     ) {
         self.current = current
@@ -80,6 +83,7 @@ struct TemplateGameplayPickerSheet: View {
         self.commitGame = commitGame
         self.commitCreatorFamily = commitCreatorFamily
         self.commitD20 = commitD20
+        self.commitSection = commitSection
         _selection = State(initialValue: activeKey ?? Self.defaultSelectionID(for: current))
     }
 
@@ -312,6 +316,8 @@ struct TemplateGameplayPickerSheet: View {
             }
         case .infoOnly:
             break
+        case .namedSection(let section):
+            commitSection?(section)
         }
     }
 
@@ -385,7 +391,9 @@ struct TemplateGameplayPickerSheet: View {
             )
         }
         items.append(
-            CatalogItem(id: "bingo", title: "九宫格", summary: "走到一处点亮一格，连线换奖", systemImage: "square.grid.3x3", category: .interact, badge: "主题级", payload: .infoOnly(reason: "在主题里配置"))
+            CatalogItem(id: "bingo", title: "九宫格", summary: "走到一处点亮一格，连线换奖", systemImage: "square.grid.3x3", category: .interact, badge: "主题级", payload: .infoOnly(reason: "九宫格在主题编辑页配置")),
+            CatalogItem(id: "barter", title: "以物换物", summary: "用背包里的东西换到目标", systemImage: "arrow.left.arrow.right", category: .interact, badge: nil, payload: .namedSection("barter")),
+            CatalogItem(id: "mixer", title: "调音台", summary: "把静音的音轨找回来", systemImage: "slider.horizontal.3", category: .interact, badge: nil, payload: .namedSection("mixer"))
         )
 
         // 4. 挑战类
@@ -447,6 +455,9 @@ struct TemplateGameplayPickerSheet: View {
             let mode = draft.advanced.text("qa", "mode")
             let targetID = mode == "PICK" ? "qaPick" : (mode == "SHOT" ? "qaShot" : "qaText")
             if let match = items.first(where: { $0.id == targetID }) { return match }
+        }
+        for section in ["barter", "mixer"] where draft.advanced.enabled(section) {
+            if let match = items.first(where: { $0.id == section }) { return match }
         }
         for family in draft.advanced.enabledCreatorFamilies where family != .qa && family != .photoCheck {
             if let match = items.first(where: { $0.id == family.rawValue }) { return match }

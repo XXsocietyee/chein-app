@@ -391,7 +391,16 @@ import Combine
                 .buttonStyle(.plain)
             }
         case .rows(let fields, let minimum, let maximum, _):
-            if TemplateEffectList.isEffectPath(family, path), TemplateEffectList(model.draft.advanced, family: family, path: path).isSupported {
+            if family == .hiddenObject, path == [.field("hotspots")] {
+                NavigationLink { TemplateHotspotPlacementView(model: model) } label: {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        Text(verbatim: "在图上点出每个目标").cyText(.body).foregroundStyle(CYDS.Tone.text)
+                        Text(verbatim: "判定半径由系统设定").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("creator.hotspots.open")
+            } else if TemplateEffectList.isEffectPath(family, path), TemplateEffectList(model.draft.advanced, family: family, path: path).isSupported {
                 NavigationLink { TemplateEffectListView(model: model, family: family, path: path, titleKey: field.labelKey) } label: {
                     countRowLabel(field.labelKey, count: rows.count)
                 }
@@ -432,7 +441,10 @@ import Combine
                                 } else if field.id == "options", let index = branchStepIndex, let step = branchStep {
                                     TemplateBranchAddRowButton(model: model, stepIndex: index).id(step.id)
                                 } else {
-                                    Button("creator.add") { model.draft.advanced.addCreatorRow(family, path: path, field: field) }
+                                    Button { model.draft.advanced.addCreatorRow(family, path: path, field: field) } label: {
+                                        if family == .random && field.id == "items" { Text(verbatim: "添加卡片") } else { Text("creator.add") }
+                                    }
+                                        .accessibilityIdentifier(family == .random && field.id == "items" ? "creator.random.addCard" : "creator.add")
                                         .foregroundStyle(rows.count >= maximum ? CYDS.Tone.text3 : CYDS.Tone.link)
                                         .disabled(rows.count >= maximum)
                                 }
