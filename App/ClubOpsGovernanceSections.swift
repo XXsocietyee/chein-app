@@ -45,15 +45,6 @@ private struct ClubOpsStatusText: View {
     }
 }
 
-private struct ClubOpsTag: View {
-    let label: Text
-    var isDanger: Bool = false
-    var body: some View {
-        label.font(.subheadline)
-            .foregroundStyle(isDanger ? CYColor.dangerText : Color.secondary)
-    }
-}
-
 struct ClubOpsBanSection: View {
     @Environment(\.locale) private var locale
     let list: ClubOpsBanList
@@ -81,20 +72,22 @@ struct ClubOpsBanSection: View {
                 ClubOpsGovernanceCopy.text("clubOpsGov.bans.empty").font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("clubOpsGov.bans.empty")
             }
             ForEach(list.rows) { row in
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .firstTextBaseline) {
+                // MP governance wxml:66-84: the description stays on the left; status and 解封 stack on the right.
+                HStack(alignment: .top, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text("clubOpsGov.banTarget \(ClubOpsGovernanceCopy.member(row.nickname, id: row.targetMemberID))", tableName: "ClubOpsGovernance").font(.headline)
-                        Spacer()
+                        ClubOpsGovernanceCopy.banLine(source: row.source, bannedAt: row.bannedAt, expiry: row.expiry, platformOnly: row.platformOnly, locale: locale)
+                            .font(.footnote).foregroundStyle(.secondary)
+                        if let note = row.unbanReason {
+                            Text("clubOpsGov.unbanNote \(note)", tableName: "ClubOpsGovernance").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    VStack(alignment: .trailing, spacing: 4) {
                         ClubOpsStatusText(label: ClubOpsGovernanceCopy.text("clubOpsGov.banStatus." + row.status.rawValue), tone: row.status == .active ? .danger : .neutral)
-                    }
-                    ClubOpsGovernanceCopy.banLine(source: row.source, bannedAt: row.bannedAt, expiry: row.expiry, platformOnly: row.platformOnly, locale: locale)
-                        .font(.footnote).foregroundStyle(.secondary)
-                    if let note = row.unbanReason {
-                        Text("clubOpsGov.unbanNote \(note)", tableName: "ClubOpsGovernance").font(.footnote).foregroundStyle(.secondary)
-                    }
-                    // CLB-governance-18: VoiceOver names the member on 解封.
+                        // CLB-governance-18: VoiceOver names the member on 解封.
                     if row.unbanSeed != nil {
                         unban(row).accessibilityLabel(Text("club.gov.a11y.unban \(row.nickname ?? "#\(row.targetMemberID)")"))
+                    }
                     }
                 }.accessibilityIdentifier("clubOpsGov.ban.\(row.id)")
             }
@@ -198,7 +191,7 @@ struct ClubOpsCaseSection: View {
         Group {
         // Mini governance `mode=appeal` page title 封禁申诉 is the inline bar title (ClubGovernanceReadView.pageTitleKey).
         if list.canReport, let report {
-            // CLB-governance-15 (parity r2): the 请提交可核实的事实 note stays once, in the form.
+            // MP governance wxml (1121): the page does not repeat 「请提交可核实的事实」; the button says 填写事实.
             Section {
                 report
             } header: { ClubOpsGovernanceCopy.text("clubOpsGov.report.title") }
@@ -295,11 +288,20 @@ struct ClubOpsRoleSection: View {
         }
         .task(id: context) { await names.load(context: context, access: access) }
     }
-    /// `{角色说明}[ · 至 MM-DD]`; the summary keys are the existing role-picker copy.
-    static func summary(_ row: ClubOpsRoleAssignmentRow, locale: Locale) -> Text {
-        let summary = Text(LocalizedStringKey(row.summaryKey))
-        guard let day = row.expiresMonthDay else { return summary }
-        return summary + Text("clubOpsGov.roles.until \(Self.monthDayText(day, locale: locale))", tableName: "ClubOpsGovernance")
+    /// `{角色说明}[ · 可见客户手机号][ · 至 MM-DD]`. MP roles js finishLoad appends the phone phrase only when the assignment says so.
+    static func summary(_ row: ClubOpsRoleAssignmentRow, showsCustomerPhone: Bool, locale: Locale) -> Text {
+        var line = Text(LocalizedStringKey(row.summaryKey))
+        if showsCustomerPhone {
+            line = line + ClubOpsGovernanceCopy.separator + Text("club.gov.field.customerPhoneVisible")
+        }
+        guard let day = row.expiresMonthDay else { return line }
+        return line + Text("clubOpsGov.roles.until \(Self.monthDayText(day, locale: locale))", tableName: "ClubOpsGovernance")
+    }
+    /// The role list carries `customerPhoneVisible`; the joined roster does not.
+    private func showsCustomerPhone(_ assignmentID: Int) -> Bool {
+        roles.value["assignments"].array?.contains { row in
+            row["id"].int == assignmentID && row["customerPhoneVisible"] == .bool(true)
+        } == true
     }
     /// mp-club r3 pass 111: the MP `MM-DD` expiry stays as sent in Chinese; English reads "Oct 31".
     static func monthDayText(_ day: String, locale: Locale) -> String {
@@ -307,9 +309,9 @@ struct ClubOpsRoleSection: View {
         guard parts.count == 2, let text = LocaleDisplay.monthDay(month: parts[0], day: parts[1], locale: locale) else { return day }
         return LocaleDisplay.isChinese(locale) ? day : text
     }
-    /// mp-club r3 (MP roles wxml:19, js:364): with no member to delegate to and nothing delegated, the page is 暂无成员.
+    /// MP roles js finishLoad: no non-owner member means the page is 暂无成员, even when older assignments are still on the read.
     @ViewBuilder private func content(_ roster: ClubOpsRoleRoster) -> some View {
-        if roster.delegableMemberCount == 0 && roster.assignments.isEmpty {
+        if roster.delegableMemberCount == 0 {
             Section {
                 ContentUnavailableView {
                     Label { Text("club.gov.roles.noMembers") } icon: { Image(systemName: "person.3") }
@@ -328,31 +330,33 @@ struct ClubOpsRoleSection: View {
                     else { Text("club.gov.role.CLUB_OWNER").font(.headline) }
                 }
                 Spacer()
-                ClubOpsTag(label: Text("club.gov.role.CLUB_OWNER"))
+                // MP roles wxml:30 `row-value--primary`: 主理人 is title colour, not a secondary tag.
+                Text("club.gov.role.CLUB_OWNER").font(.subheadline)
             }.accessibilityIdentifier("clubOpsGov.roles.owner")
             ForEach(roster.assignments) { row in
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .center) {
-                        // Round 2 MP asset: roles wxml:87 `item.avatar || d_profile.png` (the read has no avatar yet).
-                        ClubMPAvatar(url: nil, name: row.memberName ?? "", size: .sm)
-                        ClubOpsGovernanceCopy.member(row.memberName, id: row.targetMemberID).font(.headline)
-                        Spacer()
-                        ClubOpsTag(label: row.roleName.map { Text(verbatim: $0) } ?? ClubOpsGovernanceCopy.text("clubOpsGov.roles.roleFallback"))
+                // MP roles wxml:32-42: name, then summary · 撤销 on the description, role name on the right. No avatar on this list.
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ClubOpsGovernanceCopy.member(row.memberName, id: row.targetMemberID).font(.headline).lineLimit(1)
+                        HStack(alignment: .firstTextBaseline, spacing: 0) {
+                            Self.summary(row, showsCustomerPhone: showsCustomerPhone(row.id), locale: locale)
+                                .font(.footnote).foregroundStyle(.secondary)
+                            Text(verbatim: " · ").font(.footnote).foregroundStyle(.secondary)
+                            revoke(row)
+                                .font(.footnote)
+                                .accessibilityLabel(Text("club.gov.a11y.revoke \(row.memberName ?? "#\(row.targetMemberID)")"))
+                        }
                     }
-                    Self.summary(row, locale: locale).font(.footnote).foregroundStyle(.secondary)
-                    revoke(row).accessibilityLabel(Text("club.gov.a11y.revoke \(row.memberName ?? "#\(row.targetMemberID)")"))
+                    Spacer(minLength: 8)
+                    (row.roleName.map { Text(verbatim: $0) } ?? ClubOpsGovernanceCopy.text("clubOpsGov.roles.roleFallback"))
+                        .font(.subheadline)
+                        .lineLimit(1)
                 }.accessibilityIdentifier("clubOpsGov.roles.assignment.\(row.id)")
             }
         } header: { Text("club.gov.assignments") }
-        // mp-club r3 (MP roles wxml:23-45): the owner row is name + 主理人 tag only, and the list has no footer line.
+        // mp-club r3 (MP roles wxml:23-45): the owner row is name + 主理人 only, and the list has no footer line.
         Section {
-            if roster.delegableMemberCount == 0 {
-                // CLB-roles-10: MP roles empty copy 暂无成员.
-                Text("club.gov.roles.noMembers").font(.subheadline).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("clubOpsGov.roles.empty")
-            } else {
-                assign
-            }
+            assign
         } header: { ClubOpsGovernanceCopy.text("clubOpsGov.roles.assign.title") }
     }
 }
@@ -424,6 +428,7 @@ struct ClubOpsGovernanceFormNotes: View {
             ClubOpsGovernanceCopy.text("clubOpsGov.transfer.reasonHint").font(.footnote).foregroundStyle(.secondary)
         case .report:
             // Mini 举报目标 card: type plus the optional entry-supplied name, never an internal id.
+            // MP governance wxml drops 「请提交可核实的事实」; the button already says 填写事实.
             LabeledContent {
                 if let name = ClubGovernanceReportPort.quotedName(seed["targetName"]?.string) {
                     Text(verbatim: name)
@@ -431,7 +436,6 @@ struct ClubOpsGovernanceFormNotes: View {
             } label: {
                 ClubOpsGovernanceCopy.text("clubOpsGov.report.targetType." + ClubGovernanceReportPort.typeKey(seed["targetType"]?.string))
             }.accessibilityIdentifier("clubOpsGov.report.target")
-            ClubOpsGovernanceCopy.text("clubOpsGov.report.note")
         case .appeal:
             ClubOpsGovernanceCopy.text("clubOpsGov.appeal.note")
         case .revokeRole:

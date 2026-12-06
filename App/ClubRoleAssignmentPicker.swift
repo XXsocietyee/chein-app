@@ -103,9 +103,10 @@ import SwiftUI
         let permit = model.permit(in: expected)
         // CLB-r10-nat-roles-01: each part is its own Form row (Group, not one VStack row), so each Picker pushes on its own.
         Group {
-            VStack(alignment: .leading, spacing: 4) {
-                // CLB-roles-02: name the scope, never the activity id (MC-044).
-                if scope.activityID != nil {
+            // MP roles wxml:8 subtitle is the session only. A club-wide page has no scope line.
+            if scope.activityID != nil {
+                VStack(alignment: .leading, spacing: 4) {
+                    // CLB-roles-02: name the scope, never the activity id (MC-044).
                     Text("club.rolePicker.eventScopeOnly").cyText(.bodyCompact).accessibilityIdentifier("club.rolePicker.eventScope")
                     // CLB-roles-02: the session by its label (MP activitySubtitle), 未命名 when the entry did not carry one.
                     Group {
@@ -114,7 +115,7 @@ import SwiftUI
                     .cyText(.meta).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("club.rolePicker.eventLabel")
-                } else { Text("club.rolePicker.clubScope").cyText(.bodyCompact) }
+                }
             }
             // CLB-G16 (MP roles js:195, 312): a `memberId` link starts with that member chosen, once the read has it.
             .onChange(of: model.options, initial: true) { _, _ in
@@ -188,17 +189,19 @@ import SwiftUI
                 .tag(role.code)
                 .accessibilityIdentifier("club.rolePicker.role.\(role.code)")
             }
-        } label: { Text("club.rolePicker.role") }
+        } label: { Text("club.gov.field.roleName") }
         .pickerStyle(.navigationLink)
+        // The row reads 角色; VoiceOver keeps the sheet name 选择角色 (MP aria-label).
+        .accessibilityLabel(Text("club.rolePicker.role"))
         .accessibilityIdentifier("club.rolePicker.openRoles")
     }
     private func memberName(_ member: ClubRoleAssignableMember) -> some View {
-        // CLB-roles-03: the member's name only; a missing name reads 未命名, never 「用户 <id>」.
-        // CLB-roles-03 (MP roles wxml:84-91): a monogram avatar leads each member row (the read carries no avatar URL).
+        // MP roles js shapeMembers: a blank nickname is 城瘾玩家, never an id. 未命名 is only the session subtitle.
+        // MP roles wxml member sheet: a monogram avatar leads each member row.
         HStack(spacing: CYSpacing.sm) {
             ClubMPAvatar(url: QuestifyCardArtwork.safeURL(member.avatarURL), name: member.nickname ?? "", size: .sm)
                 .accessibilityHidden(true)
-            if let name = member.nickname { Text(verbatim: name) } else { Text("club.rolePicker.unnamed") }
+            if let name = member.nickname { Text(verbatim: name) } else { Text("clubOpsJN.join.playerFallback", tableName: "ClubOpsJoinNotify") }
         }
     }
 }
