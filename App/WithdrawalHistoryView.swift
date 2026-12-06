@@ -92,12 +92,40 @@ import SwiftUI
     }
 }
 
-/// MP L09-023 `moneyText`: −¥ with the site amount format (¥0 for zero), never a bare "-12.00".
+/// MP L09-023 `moneyText` (`scene-member-withdraw-history`): `−¥` and the site digits.
+/// Zero is `¥0`. Any other amount is `−¥` plus whole yuan with no fraction, one decimal otherwise,
+/// and two decimals only when the hundredths place is non-zero (`−¥12.3`, `−¥8`, `−¥0.01`).
+/// Chinese paints that string. Other languages keep `LocaleDisplay` (narrow `¥`, U+2212).
+/// A missing amount stays "—": this page does not say 金额待确认, and an unknown amount is not shown as 0.
 enum WithdrawalAmountDisplay {
     static func text(_ row: WithdrawalHistoryRow, locale: Locale) -> String {
         guard let amount = row.receivedAmount else { return "—" }
-        // Shared money policy: narrow `¥` in every locale (en never `CN¥`), the minus as U+2212 like the ledger.
+        if LocaleDisplay.isChinese(locale) { return siteYuan(amount) }
         return LocaleDisplay.money(amount, negative: amount != 0, locale: locale)
+    }
+
+    /// `utils/money-format.js` `yuan` for a non-negative amount, with the withdrawal sign.
+    /// A value that rounds to 0 cents is `¥0`, including a non-zero amount smaller than half a fen.
+    private static func siteYuan(_ amount: Decimal) -> String {
+        let digits = siteDigits(amount)
+        return digits == "0" ? "¥0" : "−¥" + digits
+    }
+
+    /// `decimalText`: round half-up to fen, then drop a trailing zero.
+    private static func siteDigits(_ amount: Decimal) -> String {
+        var magnitude = amount < 0 ? -amount : amount
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &magnitude, 2, .plain)
+        var scaled = rounded * 100
+        var centsDecimal = Decimal()
+        NSDecimalRound(&centsDecimal, &scaled, 0, .plain)
+        let cents = NSDecimalNumber(decimal: centsDecimal).int64Value
+        if cents <= 0 { return "0" }
+        let whole = cents / 100
+        let frac = cents % 100
+        if frac == 0 { return String(whole) }
+        if frac % 10 == 0 { return "\(whole).\(frac / 10)" }
+        return "\(whole).\(frac / 10)\(frac % 10)"
     }
 }
 
