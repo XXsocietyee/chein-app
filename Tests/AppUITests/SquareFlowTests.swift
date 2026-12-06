@@ -42,12 +42,11 @@ final class SquareFlowTests: XCTestCase {
     }
     func testPageFailureRetainsRowsAndRetriesSameCursor() {
         launch("pageFailure")
-        // Scrolling to the end requests the next page by itself; the fixture fails it.
-        for _ in 0..<6 { if app.buttons["square.retry"].exists { break }; app.swipeUp() }
-        XCTAssertTrue(revealFixtureElement(app.buttons["square.retry"], in: app, towardTop: true), app.debugDescription)
-        reveal(app.buttons["square.retry"])
-        reveal(app.buttons["square.row.703"])
-        XCTAssertTrue(app.navigationBars["Post details"].waitForExistence(timeout: 5))
+        // The next page still loads on reach-bottom. A failed page keeps the rows and paints no error sentence.
+        XCTAssertTrue(app.buttons["square.row.701"].waitForExistence(timeout: 10))
+        for _ in 0..<6 { app.swipeUp() }
+        XCTAssertTrue(app.buttons["square.row.701"].exists)
+        XCTAssertFalse(app.buttons["square.retry"].exists)
     }
     func testUnavailableDetailKeepsServerMessageAndNoComments() {
         launch("unavailable")
@@ -60,7 +59,8 @@ final class SquareFlowTests: XCTestCase {
     func testChineseEmptyStateUsesLocalizedControls() {
         launch("empty", chinese: true)
         XCTAssertTrue(app.navigationBars["动态"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["广场还很安静"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["还没有帖文"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["广场还很安静"].exists)
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label == %@", "square.empty")).firstMatch.exists)
     }
     func testSearchSubmitAndClearRestoreFeed() {

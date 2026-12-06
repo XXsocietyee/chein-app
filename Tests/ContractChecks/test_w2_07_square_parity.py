@@ -31,11 +31,12 @@ class W207SquareParity(unittest.TestCase):
 
     def test_list_keeps_existing_identifiers_and_feed_wire(self):
         browser = read('App/SquareBrowserView.swift')
-        for exact in ['.accessibilityIdentifier("square.row.\\(post.id)")', 'messageIdentifier: "square.empty"',
-                      'SquareXcxPostCard(post: post, mediaScope: reader.scope, showsMedia: false)',
-                      'NativeMediaGalleryEntry(sources: post.images, scope: reader.scope',
-                      'operation == generation, captured == key']:
-            self.assertIn(exact, browser)
+        row = read('App/SquareComponents.swift')
+        self.assertIn('.accessibilityIdentifier("square.row.\\(post.id)")', row)
+        self.assertIn('SquareThreadsFeedRow(', browser)
+        self.assertIn('SquareThreadsMediaStrip(', row)
+        self.assertIn('messageIdentifier: "square.empty"', browser)
+        self.assertIn('operation == generation, captured == key', browser)
         # The mini-program adapter's real feed wire is the v1 LATEST feed iOS already calls.
         self.assertIn('api/v1/community/feeds/\\(query.mode.rawValue)', read('Core/SquareService.swift'))
 
