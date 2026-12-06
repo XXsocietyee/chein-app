@@ -147,6 +147,8 @@ struct CityIslandRouteInput: Equatable {
         guideIsTip = true
         refresh()
         tipExpiry?.cancel()
+        // In the app a tip waits in the compact pill until 好 (owner 12-05); only the Live Activity alone lets it lapse.
+        guard !IslandCenter.isEnabled else { return }
         tipExpiry = Task { [weak self] in
             try? await Task.sleep(for: .seconds(CityIslandThrottle.tipLifetime))
             guard !Task.isCancelled, let self, self.guideIsTip else { return }
@@ -285,6 +287,11 @@ struct CityIslandRouteInput: Equatable {
             identity = "nav." + nav.shopName
             opensNav = openedNavShop != nav.shopName
             let title = nav.arrived ? copy("到了 · \(nav.shopName)", "Arrived · \(nav.shopName)") : copy("去 \(nav.shopName)", "To \(nav.shopName)")
+            let trailing: String = nav.arrived ? copy("到了", "Here") : CityIslandText.distance(nav.distanceMeters)
+            let compact = IslandCompactStyle(leadingSymbol: nil, leadingHex: nav.type?.hex ?? CityIslandStyle.unknownHex, trailing: trailing)
+            // Compact tap = 开始走 until walking; then it reopens the card.
+            var walkTap: (@MainActor () -> Void)?
+            if !nav.walking, !nav.arrived { walkTap = { [weak self] in _ = self?.perform(.startWalk) } }
             item = IslandItem(kind: .arrival, title: .verbatim(title), subtitle: .verbatim(Self.navLine(nav, copy: copy)),
                               systemImage: "arrow.turn.up.right",
                               actions: [IslandAction(title: .verbatim(copy("结束导航", "End navigation")), systemImage: "xmark") { [weak self] in
@@ -294,14 +301,16 @@ struct CityIslandRouteInput: Equatable {
                                                      prominent: true, keepsIsland: true) { [weak self] in
                                             _ = self?.perform(.startWalk)
                                         }],
-                              lifetime: nil, dedupeKey: Self.dedupeKey, startsExpanded: opensNav)
+                              lifetime: nil, dedupeKey: Self.dedupeKey, startsExpanded: opensNav,
+                              compactStyle: compact, autoCollapse: Self.openMoment, compactTap: walkTap)
         case .alert:
             guard let alert = content.alert else { return }
             identity = "alert.\(alert.id)"
             let title = [alert.title, alert.amount].compactMap { $0 }.joined(separator: "  ")
+            let alertCompact = IslandCompactStyle(leadingSymbol: alert.symbol ?? "bell.fill", leadingHex: alert.hex, trailing: alert.amount)
             item = IslandItem(kind: .status(.info), title: .verbatim(title), subtitle: alert.subtitle.map { IslandText.verbatim($0) },
                               systemImage: alert.symbol ?? "bell.fill", lifetime: nil, dedupeKey: Self.dedupeKey,
-                              startsExpanded: true)
+                              startsExpanded: true, compactStyle: alertCompact, autoCollapse: Self.openMoment)
         case .guide, .tip:
             guard let guide = content.guide else { return }
             identity = "guide.\(guide.step ?? "tip").\(guide.title)"
@@ -317,8 +326,17 @@ struct CityIslandRouteInput: Equatable {
                 actions.append(IslandAction(title: .verbatim(label)) { [weak self] in _ = self?.perform(.guideDone) })
             }
             let title = guide.step.map { "\($0)  \(guide.title)" } ?? guide.title
+            // Compact tap = the step's main action (带我过去 / 知道了); a tip or a step without one reopens the card.
+            var mainAction: (@MainActor () -> Void)?
+            if let primary = guide.primary {
+                let action: CityIslandAction = primary == .takeMe ? .guideTakeMe : .guideDone
+                mainAction = { [weak self] in _ = self?.perform(action) }
+            }
+            let guideCompact = IslandCompactStyle(leadingSymbol: content.mode == .tip ? "lightbulb.fill" : "flag.checkered",
+                                                  leadingHex: CityIslandShopType.chance.hex, trailing: guide.step)
             item = IslandItem(kind: .hint, title: .verbatim(title), subtitle: guide.subtitle.map { IslandText.verbatim($0) },
-                              actions: actions, lifetime: nil, dedupeKey: Self.dedupeKey, startsExpanded: true)
+                              actions: actions, lifetime: nil, dedupeKey: Self.dedupeKey, startsExpanded: true,
+                              compactStyle: guideCompact, autoCollapse: Self.openMoment, compactTap: mainAction)
         }
         if mirroredIdentity == identity {
             let update = item
@@ -330,25 +348,15 @@ struct CityIslandRouteInput: Equatable {
         let replacesShown = center.current?.dedupeKey == Self.dedupeKey
         mirroredIdentity = identity
         center.show(item)
-        // `IslandOverlay` plays its light impact for a new presentation; an in-place swap (nav → alert) plays it here, once.
-        if replacesShown, content.mode == .alert { CYHaptic.primaryPress() }
+        // `IslandCenter` plays one light impact for a new presentation or an in-place re-expansion, and folds the card back
+        // to the compact pill after `openMoment` (Maps / Timer style).
         // Back to navigation after an alert or a step: the pill, not the card (prototype `ISL.open = !!ISL.coach`).
         if replacesShown, content.mode == .nav, !opensNav { center.collapse() }
-        if opensNav, let nav = content.nav {
-            openedNavShop = nav.shopName
-            scheduleNavCollapse(identity)
-        }
+        if opensNav, let nav = content.nav { openedNavShop = nav.shopName }
     }
 
-    /// Prototype: a new route's island stays open 5.2 s, then folds to the compact pill.
-    private func scheduleNavCollapse(_ identity: String) {
-        navCollapse?.cancel()
-        navCollapse = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(CityIslandThrottle.navOpenSeconds))
-            guard !Task.isCancelled, let self, self.mirroredIdentity == identity else { return }
-            IslandCenter.shared.collapse()
-        }
-    }
+    /// How long a new route, step, tip or alert stays expanded before folding to the compact pill (Maps / Timer style).
+    static let openMoment: Duration = .seconds(4)
 
     /// "8 分钟 · 640 m · 正在走" (the flip minutes and the distance line of the system island in one line).
     static func navLine(_ nav: CityIslandNav, copy: CityCopy) -> String {

@@ -111,7 +111,8 @@ import QuestifyCore
     func showHint(_ hint: Hint) {
         self.hint = hint
         tipTask?.cancel()
-        guard hint.isTip else { return }
+        // With the island attached a tip waits in its compact pill until 好 (owner 12-05).
+        guard hint.isTip, !islandAttached else { return }
         tipTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(7))
             guard !Task.isCancelled, self?.hint == hint else { return }
