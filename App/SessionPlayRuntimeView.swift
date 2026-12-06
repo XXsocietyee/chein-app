@@ -53,6 +53,9 @@ import UIKit
                             session.playDevice(scope: scope, nodeID: nodeID, lifetime: model.makeInteractionLifetime()) })) },
                         teamPoolModel: { session.teamPoolHint(topicID: model.snapshot?.result.topicID, nodeID: $0, runTeamID: model.snapshot?.result.teamID) },
                         mediaScope: session.platformConsumers.scope,
+                        characterReadback: { topicID, activityID in
+                            session.characterCardReadback(topicID: topicID, activityID: activityID, scope: scope)
+                        },
                         makeAudio: session.platformConsumers.audioFactory, makeExternalMaps: session.platformConsumers.mapsFactory,
                         approvedArtworkHosts: session.playKitArtworkHosts, makeSensorProvider: session.playKitSensorFactory,
                         spatialApproval: session.playKitSpatialApproval,
