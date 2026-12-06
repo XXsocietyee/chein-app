@@ -114,8 +114,10 @@ public enum ChinaReviewedRouteCapability {
         // Owner 2026-11-24: platform-pass order reads are on for players. Not a money write.
         if isPlatformPassOrderPath(key) { return true }
         if memberGiftClaimOwnerGrant.contains(key) { return true }
-        // JREF-r11-1: the share referral token follows the payout switch (money ON in Release, owner 2026-11-25).
-        if journeyReferralOwnerGrant.contains(key) { return ReleaseMoneyWriteSwitch.payoutEnabled }
+        // The referral token is a share credential. `ReleaseMoneyWriteSwitch.kind(for:)` is nil for this path
+        // (not payment, payout, withdrawal, refund, or virtual goods). Admitting it does not enable payouts.
+        // `/api/marketing/attribution/claim` stays out of this grant.
+        if journeyReferralOwnerGrant.contains(key) { return true }
         if PublishingTabRoutes.productionOwnerGrant.contains(key) { return true } // fix-1128b-social #4/#27
         return g6OwnerGrant.contains(key)
     }
@@ -218,8 +220,10 @@ public enum ChinaReviewedRouteCapability {
     ]
 
     /// fix-r11 roam JREF-r11-1. MP subpackageJourney/pages/settle/index.js:264-279 and report/index.js:132-147 issue a
-    /// signed referral token on share (`subpackageJourney/utils/journey-api.js:48`). Open only while the payout switch
-    /// is on. Kept outside `wiredPatterns` so `wiredPatternCount` does not move.
+    /// signed referral token on share (`subpackageJourney/utils/journey-api.js:48`). Backend `issueToken` only inserts
+    /// a hashed credential and returns the token; it does not move money. `ReleaseMoneyWriteSwitch.kind(for:)` is nil,
+    /// so this grant is open while `payoutEnabled` stays false. Attribution claim is not in this set.
+    /// Kept outside `wiredPatterns` so `wiredPatternCount` does not move.
     public static let journeyReferralOwnerGrant: Set<String> = [
         "/api/marketing/referral/token"
     ]
