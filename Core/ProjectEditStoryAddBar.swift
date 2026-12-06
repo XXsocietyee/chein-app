@@ -60,3 +60,53 @@ public enum ProjectEditStoryAddBar {
         return block
     }
 }
+
+/// Painted 分支任务 card (`fabu/index.wxml` story-branch) and the branch stage of the player preview (`_storyPvView`).
+public enum ProjectEditStoryBranchPaint {
+    public static let letters = ["A", "B", "C"]
+    public struct Row: Equatable, Sendable {
+        public var letter: String
+        /// Card line. An empty stored option paints 选项.
+        public var text: String
+        /// `storyBranchToLabel[to]`, or the raw `to` when that chapter is not in the list.
+        public var destination: String
+        /// Preview line. An empty stored option paints 选项 A / 选项 B / 选项 C.
+        public var preview: String
+    }
+
+    /// The card uses `block.content || '写一个问题'` (empty string only).
+    public static func cardQuestion(_ content: String) -> String {
+        content.isEmpty ? "写一个问题" : content
+    }
+
+    /// The preview trims, then uses the same placeholder.
+    public static func previewTitle(_ content: String) -> String {
+        let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "写一个问题" : trimmed
+    }
+
+    public static func rows(options: [ProjectEditJSON], chapterCount: Int, currentIndex: Int) -> [Row] {
+        options.prefix(letters.count).enumerated().map { index, raw in
+            let option = raw.object ?? [:]
+            let stored = option["text"]?.text ?? ""
+            let letter = letters[index]
+            return Row(
+                letter: letter,
+                text: stored.isEmpty ? "选项" : stored,
+                destination: destination(option["to"]?.text ?? "", chapterCount: chapterCount, currentIndex: currentIndex),
+                preview: stored.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "选项 " + letter : stored.trimmingCharacters(in: .whitespacesAndNewlines)
+            )
+        }
+    }
+
+    /// `继续本章` / `结束本章` / `跳到第 N 章` for every chapter except the one being edited.
+    public static func destination(_ to: String, chapterCount: Int, currentIndex: Int) -> String {
+        if to == "continue" { return "继续本章" }
+        if to == "end" { return "结束本章" }
+        if to.hasPrefix("chapter:"), let number = Int(to.dropFirst("chapter:".count)),
+           number >= 1, number <= chapterCount, number != currentIndex + 1 {
+            return "跳到第 \(number) 章"
+        }
+        return to
+    }
+}

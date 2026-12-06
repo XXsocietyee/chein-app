@@ -382,6 +382,103 @@ import SwiftUI
     }
 }
 
+/// `fabu/index.wxml` story-branch: 分支任务, 编辑, 预览, the question or 写一个问题, and A/B/C with 选项 and a destination.
+struct ProjectEditStoryBranchCard<Editor: View>: View {
+    let block: ProjectEditBlock
+    let chapterCount: Int
+    let currentIndex: Int
+    @ViewBuilder var editor: () -> Editor
+    @Environment(\.locale) private var locale
+    @State private var showingPreview = false
+    private var isChinese: Bool { locale.language.languageCode?.identifier == "zh" }
+    private var rows: [ProjectEditStoryBranchPaint.Row] {
+        ProjectEditStoryBranchPaint.rows(options: block.sourceFields?["options"]?.array ?? [], chapterCount: chapterCount, currentIndex: currentIndex)
+    }
+    var body: some View {
+        let questionEmpty = block.content.isEmpty
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            HStack(spacing: CYDS.Space.x2) {
+                Image(systemName: "arrow.turn.up.right")
+                    .accessibilityHidden(true)
+                Text(verbatim: isChinese ? "分支任务" : "Branch task")
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text2)
+                Spacer(minLength: CYDS.Space.x2)
+                NavigationLink {
+                    editor()
+                } label: {
+                    Text(verbatim: isChinese ? "编辑" : "Edit")
+                        .cyText(.caption, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                }
+                .accessibilityIdentifier("projectEdit.branch.edit")
+                Button { showingPreview = true } label: {
+                    Text(verbatim: isChinese ? "预览" : "Preview")
+                        .cyText(.caption, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("projectEdit.branch.preview")
+            }
+            Text(verbatim: ProjectEditStoryBranchPaint.cardQuestion(block.content))
+                .cyText(.body, weight: questionEmpty ? .regular : .semibold)
+                .foregroundStyle(questionEmpty ? CYDS.Tone.text3 : CYDS.Tone.text)
+                .accessibilityIdentifier("projectEdit.branch.question")
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                HStack(spacing: CYDS.Space.x2) {
+                    Text(verbatim: row.letter)
+                        .cyText(.caption, weight: .bold)
+                        .foregroundStyle(CYDS.Tone.onAccent)
+                        .frame(width: 22, height: 22)
+                        .background(CYDS.Tone.text, in: Circle())
+                        .accessibilityIdentifier("projectEdit.branch.letter." + row.letter)
+                    Text(verbatim: row.text)
+                        .cyText(.body)
+                        .foregroundStyle(row.text == "选项" ? CYDS.Tone.text3 : CYDS.Tone.text)
+                        .lineLimit(1)
+                    Spacer(minLength: CYDS.Space.x2)
+                    Text(verbatim: row.destination)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("projectEdit.branch.to." + row.letter)
+                }
+            }
+        }
+        .cySheet(isPresented: $showingPreview) {
+            NavigationStack {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    Text(verbatim: isChinese ? "分支任务" : "Branch task")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                    Text(verbatim: ProjectEditStoryBranchPaint.previewTitle(block.content))
+                        .cyText(.cardTitle, weight: .bold)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .accessibilityIdentifier("projectEdit.branch.previewTitle")
+                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                        HStack(spacing: CYDS.Space.x2) {
+                            Text(verbatim: row.letter).cyText(.caption, weight: .bold)
+                            Text(verbatim: row.preview).cyText(.body)
+                        }
+                        .accessibilityIdentifier("projectEdit.branch.previewOption." + row.letter)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(CYDS.Space.pageX)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .navigationTitle(Text(verbatim: isChinese ? "分支选择" : "Branch choice"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("action.cancel") { showingPreview = false }
+                            .accessibilityIdentifier("projectEdit.branch.previewClose")
+                    }
+                }
+            }
+            .cySheet()
+        }
+    }
+}
+
 struct ProjectEditRichBlockSummary: View {
     let block: ProjectEditBlock
     var nodes: [ProjectEditNode] = []

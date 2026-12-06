@@ -708,7 +708,15 @@ import SwiftUI
                         .cyText(.meta).accessibilityIdentifier("projectStoryAudio.unavailable." + block.id)
                 }
             }
-        case .dream, .mood, .thought, .voice, .odd, .reveal, .gallery, .branch, .line, .divider:
+        case .branch:
+            ProjectEditStoryBranchCard(block: block, chapterCount: model.draft.chapters.count,
+                currentIndex: model.draft.chapters.firstIndex { $0.id == chapterID } ?? 0) {
+                ProjectEditRichBlockEditor(model: model, block: blockBinding(block.id), chapterID: chapterID, chapterOverride: chapter,
+                    allowsStoryConditionSource: chapterOverride == nil && mediaScope == nil && starterLease == nil,
+                    allowsAlbumImageSource: chapterOverride == nil && mediaScope == nil && starterLease == nil)
+            }
+            .accessibilityIdentifier("projectEdit.rich.block." + block.id)
+        case .dream, .mood, .thought, .voice, .odd, .reveal, .gallery, .line, .divider:
             NavigationLink { ProjectEditRichBlockEditor(model: model, block: blockBinding(block.id), chapterID: chapterID, chapterOverride: chapter,
                 allowsStoryConditionSource: chapterOverride == nil && mediaScope == nil && starterLease == nil,
                 allowsAlbumImageSource: chapterOverride == nil && mediaScope == nil && starterLease == nil) } label: { ProjectEditRichBlockSummary(block: block, nodes: chapter.wrappedValue.nodes) }

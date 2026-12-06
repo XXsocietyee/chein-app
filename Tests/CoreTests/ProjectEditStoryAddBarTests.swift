@@ -28,6 +28,20 @@ final class ProjectEditStoryAddBarTests: XCTestCase {
         XCTAssertEqual(gallery.sourceFields?["images"], .array([]))
         XCTAssertEqual(ProjectEditStoryAddBar.galleryBlock(layout: 9).sourceFields?["layout"], .number(4))
         XCTAssertEqual(ProjectEditStoryAddBar.galleryLayouts.map(\.zh), ["单图", "双图", "三图", "四图"])
+        XCTAssertEqual(ProjectEditStoryBranchPaint.cardQuestion(""), "写一个问题")
+        XCTAssertEqual(ProjectEditStoryBranchPaint.cardQuestion("去左边"), "去左边")
+        XCTAssertEqual(ProjectEditStoryBranchPaint.previewTitle("  "), "写一个问题")
+        let rows = ProjectEditStoryBranchPaint.rows(options: [
+            .object(["text": .string(""), "to": .string("continue")]),
+            .object(["text": .string("离开"), "to": .string("end")]),
+            .object(["text": .string(" "), "to": .string("chapter:2")])
+        ], chapterCount: 3, currentIndex: 0)
+        XCTAssertEqual(rows.map(\.letter), ["A", "B", "C"])
+        XCTAssertEqual(rows.map(\.text), ["选项", "离开", " "])
+        XCTAssertEqual(rows.map(\.destination), ["继续本章", "结束本章", "跳到第 2 章"])
+        XCTAssertEqual(rows.map(\.preview), ["选项 A", "离开", "选项 C"])
+        XCTAssertEqual(ProjectEditStoryBranchPaint.destination("chapter:1", chapterCount: 3, currentIndex: 0), "chapter:1")
+        XCTAssertEqual(ProjectEditStoryBranchPaint.destination("side", chapterCount: 3, currentIndex: 0), "side")
         let line = ProjectEditStoryAddBar.lineBlock(speaker: "c1")
         XCTAssertEqual(line.kind, .line)
         XCTAssertEqual(line.sourceFields?["speaker"], .string("c1"))
