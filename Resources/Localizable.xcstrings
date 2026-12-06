@@ -231753,7 +231753,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "改名未完成，请重试"
+            "value" : "改名没成功，请稍后重试"
           }
         }
       }

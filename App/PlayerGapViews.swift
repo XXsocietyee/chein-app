@@ -882,7 +882,9 @@ struct AssetCreditText: View {
     }
 }
 
-/// BL-79 object-card rename. The server validates; its text is shown as is.
+/// BL-79 object-card rename. MP `onRenameSubmit`: a refused save shows the server sentence, or
+/// 改名没成功，请稍后重试 when there is none and on `successStatusAbnormal`. A dropped request (`fail`)
+/// is 网络异常，请重试. Success stays 已改名.
 struct ObjectCardRenameButton: View {
     @Environment(\.playerGapService) private var service
     @Environment(\.locale) private var locale
@@ -917,7 +919,11 @@ struct ObjectCardRenameButton: View {
             defer { busy = false }
             switch await service.renameObjectCard(id: cardID, title: text) {
             case .renamed(let saved): renamed(saved); editing = false
-            case .failed(let message): error = message ?? appLocalized("playerGap.card.renameFailed", locale: locale)
+            case .dropped:
+                error = locale.language.languageCode?.identifier == "zh" ? "网络异常，请重试" : "Network error. Try again."
+            case .failed(let message):
+                let sentence = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                error = sentence.isEmpty ? appLocalized("playerGap.card.renameFailed", locale: locale) : sentence
             }
         }
     }
