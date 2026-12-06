@@ -61,6 +61,47 @@ public enum ProjectEditStoryAddBar {
     }
 }
 
+/// Painted 图片组 (`fabu/index.wxml` story-gallery). Layouts are only 1–4. Cells are the trimmed urls padded out to that layout.
+public enum ProjectEditStoryGalleryPaint {
+    /// `galleryLayoutOf`: an integer from 1 to 4, otherwise 1. A string `"1"`…`"4"` counts; anything else does not.
+    public static func layout(_ raw: ProjectEditJSON?) -> Int {
+        if let number = raw?.integer, (1...4).contains(number) { return number }
+        if let text = raw?.text, let number = Int(text), String(number) == text, (1...4).contains(number) { return number }
+        return 1
+    }
+
+    /// `storyGalleryCells`: one slot per cell. An empty string is the 选图 cell.
+    public static func cells(images: [ProjectEditJSON], layout raw: ProjectEditJSON?) -> [String] {
+        let count = layout(raw)
+        let urls = images.compactMap { item -> String? in
+            let url = (item.object?["url"]?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return url.isEmpty ? nil : url
+        }.prefix(count)
+        return urls + Array(repeating: "", count: count - urls.count)
+    }
+
+    /// `fillGalleryCell`: replace a filled slot, or append when the tapped slot is still empty. A blank url is refused.
+    public static func filling(images: [ProjectEditJSON], layout raw: ProjectEditJSON?, index: Int, url: String) -> [[String: ProjectEditJSON]]? {
+        let count = layout(raw)
+        let trimmed = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (0..<count).contains(index), !trimmed.isEmpty else { return nil }
+        var cells: [[String: ProjectEditJSON]] = images.compactMap { item in
+            let url = (item.object?["url"]?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return url.isEmpty ? nil : ["url": .string(url)]
+        }
+        if cells.count > count { cells = Array(cells.prefix(count)) }
+        if index < cells.count { cells[index] = ["url": .string(trimmed)] }
+        else { cells.append(["url": .string(trimmed)]) }
+        return cells
+    }
+
+    /// The caption input is `maxlength="200"`. An empty value is removed.
+    public static func caption(_ raw: String) -> String? {
+        let text = String(raw.prefix(200))
+        return text.isEmpty ? nil : text
+    }
+}
+
 /// Painted 分支任务 card (`fabu/index.wxml` story-branch) and the branch stage of the player preview (`_storyPvView`).
 public enum ProjectEditStoryBranchPaint {
     public static let letters = ["A", "B", "C"]

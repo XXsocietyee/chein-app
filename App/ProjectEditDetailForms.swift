@@ -716,7 +716,10 @@ import SwiftUI
                     allowsAlbumImageSource: chapterOverride == nil && mediaScope == nil && starterLease == nil)
             }
             .accessibilityIdentifier("projectEdit.rich.block." + block.id)
-        case .dream, .mood, .thought, .voice, .odd, .reveal, .gallery, .line, .divider:
+        case .gallery:
+            ProjectEditStoryGalleryCard(block: blockBinding(block.id))
+                .accessibilityIdentifier("projectEdit.rich.block." + block.id)
+        case .dream, .mood, .thought, .voice, .odd, .reveal, .line, .divider:
             NavigationLink { ProjectEditRichBlockEditor(model: model, block: blockBinding(block.id), chapterID: chapterID, chapterOverride: chapter,
                 allowsStoryConditionSource: chapterOverride == nil && mediaScope == nil && starterLease == nil,
                 allowsAlbumImageSource: chapterOverride == nil && mediaScope == nil && starterLease == nil) } label: { ProjectEditRichBlockSummary(block: block, nodes: chapter.wrappedValue.nodes) }
