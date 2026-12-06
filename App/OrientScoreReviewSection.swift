@@ -36,8 +36,8 @@ struct OrientScoreReviewSheetTarget: Identifiable, Equatable {
     var id: String { "\(kind.rawValue)-\(entryID ?? 0)" }
 }
 
-/// Appeal / dispute form with an explicit confirm step. Attach under `OrientScoreReadyContent`
-/// only when `makeSubmitter` returns a submitter. Sync and settle are not on this form.
+/// Appeal / dispute form with an explicit confirm step. 申诉漏记任务 and 提出成绩争议 stay here.
+/// A timeline row opens the same appeal sheet through `requestedEntry`. Sync and settle are not on this form.
 @MainActor struct OrientScoreReviewSection: View {
     @StateObject private var model: OrientScoreReviewModel
     @StateObject private var selection: OrientScoreReviewEntrySelection
@@ -45,13 +45,21 @@ struct OrientScoreReviewSheetTarget: Identifiable, Equatable {
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     @Environment(\.locale) private var locale
     private let canDispute: Bool
+    /// 申诉漏记任务 and 提出成绩争议. The timeline button still opens the sheet when this is false.
+    private let showsActions: Bool
+    private var requestedEntry: Binding<Int?>
+    private var reviewBusy: Binding<Bool>
     @State private var sheet: OrientScoreReviewSheetTarget?
     /// Filled by the sheet's 提交; validated into the confirm step once the sheet is gone.
     @State private var pendingReview: (kind: OrientScoreReviewModel.Kind, reason: String)?
 
-    init(session: AppSession, score: OrientSessionScore, entries: [OrientScoreTimelineRow]) {
+    init(session: AppSession, score: OrientSessionScore, entries: [OrientScoreTimelineRow],
+         showsActions: Bool = true, requestedEntry: Binding<Int?> = .constant(nil), reviewBusy: Binding<Bool> = .constant(false)) {
         let selection = OrientScoreReviewEntrySelection()
         self.entries = entries
+        self.showsActions = showsActions
+        self.requestedEntry = requestedEntry
+        self.reviewBusy = reviewBusy
         // PLY-25-5: status 1 or 2, a deadline, and no dispute still in status 0. Sync and settle stay off.
         canDispute = score.canDispute
         _selection = StateObject(wrappedValue: selection)
@@ -68,48 +76,47 @@ struct OrientScoreReviewSheetTarget: Identifiable, Equatable {
         }
     }
 
-    /// MP orient-score wxml:73-113: 申诉这一条 per ledger row (not while that row's appeal is pending), 申诉漏记任务,
-    /// and the 成绩争议 entry; each opens the review sheet (reason up to 500, 节点编号 for a missed task).
+    /// MP orient-score wxml: 申诉漏记任务 stays under the list. 申诉这一条 is the timeline row button,
+    /// which sets `requestedEntry` and opens this same sheet (申诉这一条计分).
     var body: some View {
-        // NAT-10 (native-r2): a list Section, not a card.
-        Section {
-            VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                let appealable = entries.filter { !$0.appealPending }
-                if !appealable.isEmpty {
-                    Menu {
-                        ForEach(appealable) { row in
-                            Button { sheet = OrientScoreReviewSheetTarget(kind: .appeal, entryID: row.entryID) } label: {
-                                Text(verbatim: row.dimension + " " + row.delta)
-                            }
+        // NAT-10 (native-r2): a list Section, not a card. The hidden host still owns the sheet.
+        Group {
+            if showsActions {
+                Section {
+                    VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                        Button { sheet = OrientScoreReviewSheetTarget(kind: .appeal, entryID: nil) } label: {
+                            Text("orientScore.review.appealMissing").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                         }
-                    } label: {
-                        Text("orientScore.review.appealEntry").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                        .buttonStyle(.cy(.secondary))
+                        .disabled(busy)
+                        .accessibilityIdentifier("orientScore.review.missing")
+                        if canDispute {
+                            Button { sheet = OrientScoreReviewSheetTarget(kind: .dispute, entryID: nil) } label: {
+                                Text("orientScore.review.disputeEntry").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                            }
+                            .buttonStyle(.cy(.secondary))
+                            .disabled(busy)
+                            .accessibilityIdentifier("orientScore.review.dispute")
+                        }
+                        CYScreenOfflineWriteBanner(
+                            routes: ["/api/orient/scoring/appeal", "/api/orient/scoring/dispute"],
+                            session: offlineWriteSession.session
+                        )
+                        statusView
                     }
-                    .buttonStyle(.cy(.secondary))
-                    .disabled(busy)
-                    .accessibilityIdentifier("orientScore.review.entry")
                 }
-                Button { sheet = OrientScoreReviewSheetTarget(kind: .appeal, entryID: nil) } label: {
-                    Text("orientScore.review.appealMissing").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
-                }
-                .buttonStyle(.cy(.secondary))
-                .disabled(busy)
-                .accessibilityIdentifier("orientScore.review.missing")
-                if canDispute {
-                    Button { sheet = OrientScoreReviewSheetTarget(kind: .dispute, entryID: nil) } label: {
-                        Text("orientScore.review.disputeEntry").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
-                    }
-                    .buttonStyle(.cy(.secondary))
-                    .disabled(busy)
-                    .accessibilityIdentifier("orientScore.review.dispute")
-                }
-                CYScreenOfflineWriteBanner(
-                    routes: ["/api/orient/scoring/appeal", "/api/orient/scoring/dispute"],
-                    session: offlineWriteSession.session
-                )
-                statusView
+            } else {
+                Color.clear
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityHidden(true)
             }
         }
+        .onAppear {
+            publishBusy()
+            openRequested(requestedEntry.wrappedValue)
+        }
+        .onChange(of: model.state) { _, _ in publishBusy() }
+        .onChange(of: requestedEntry.wrappedValue) { _, id in openRequested(id) }
         .cySheet(item: $sheet, onDismiss: {
             guard let pending = pendingReview else { return }
             pendingReview = nil
@@ -139,6 +146,18 @@ struct OrientScoreReviewSheetTarget: Identifiable, Equatable {
                 }
             }
         }
+    }
+
+    private func publishBusy() {
+        reviewBusy.wrappedValue = busy
+    }
+
+    /// Timeline row: open the appeal sheet for that entry. A pending appeal on the row does not open.
+    private func openRequested(_ id: Int?) {
+        guard let id else { return }
+        requestedEntry.wrappedValue = nil
+        guard !busy, entries.contains(where: { $0.entryID == id && !$0.appealPending }) else { return }
+        sheet = OrientScoreReviewSheetTarget(kind: .appeal, entryID: id)
     }
 
     @ViewBuilder private var statusView: some View {
