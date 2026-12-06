@@ -136,9 +136,9 @@ struct SquareXcxPostCard: View {
         HStack(spacing: 24) {
             Label { Text(verbatim: SquareCountDisplay.listText(post.likeCount)) } icon: { Image(systemName: post.isLiked == 1 ? "heart.fill" : "heart") }
                 .foregroundStyle(post.isLiked == 1 ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
-                .accessibilityLabel(SquareCountDisplay.known(post.likeCount).map { Text("square.xcx.likesA11y \($0)") } ?? Text("square.xcx.likesUnknownA11y"))
+                .accessibilityLabel(Text(verbatim: SquareListCountSpeech.like(liked: post.isLiked == 1, count: post.likeCount)))
             Label { Text(verbatim: SquareCountDisplay.listText(post.commentCount)) } icon: { Image(systemName: "bubble.right") }
-                .accessibilityLabel(SquareCountDisplay.known(post.commentCount).map { Text("square.xcx.commentsA11y \($0)") } ?? Text("square.xcx.commentsUnknownA11y"))
+                .accessibilityLabel(Text(verbatim: SquareListCountSpeech.comment(count: post.commentCount)))
             if let shareURL = PublicContentShareLink.squarePost(PublicContentShareLink.l5Post(from: post)) {
                 ShareLink(item: shareURL) {
                     Image(systemName: "square.and.arrow.up")

@@ -715,10 +715,10 @@ struct SquareThreadsActionIcon: View {
             .buttonStyle(.plain)
             .scaleEffect(likePulse ? 1.06 : 1.0)
             .animation(CYMotion.token(.snappy, reduceMotion: reduceMotion), value: likePulse)
-            .accessibilityLabel(SquareCountDisplay.known(post.likeCount).map { Text("square.xcx.likesA11y \($0)") } ?? Text("square.xcx.likesUnknownA11y"))
+            .accessibilityLabel(Text(verbatim: SquareListCountSpeech.like(liked: post.isLiked == 1, count: post.likeCount)))
         } else {
             icon
-                .accessibilityLabel(SquareCountDisplay.known(post.likeCount).map { Text("square.xcx.likesA11y \($0)") } ?? Text("square.xcx.likesUnknownA11y"))
+                .accessibilityLabel(Text(verbatim: SquareListCountSpeech.like(liked: post.isLiked == 1, count: post.likeCount)))
         }
     }
 
@@ -734,10 +734,10 @@ struct SquareThreadsActionIcon: View {
                 onComment()
             } label: { icon }
             .buttonStyle(.plain)
-            .accessibilityLabel(SquareCountDisplay.known(post.commentCount).map { Text("square.xcx.commentsA11y \($0)") } ?? Text("square.xcx.commentsUnknownA11y"))
+            .accessibilityLabel(Text(verbatim: SquareListCountSpeech.comment(count: post.commentCount)))
         } else {
             icon
-                .accessibilityLabel(SquareCountDisplay.known(post.commentCount).map { Text("square.xcx.commentsA11y \($0)") } ?? Text("square.xcx.commentsUnknownA11y"))
+                .accessibilityLabel(Text(verbatim: SquareListCountSpeech.comment(count: post.commentCount)))
         }
     }
 
@@ -756,7 +756,7 @@ struct SquareThreadsActionIcon: View {
                 )
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(post.viewerReposted ? "club.community.unrepost" : "club.community.repost"))
+            .accessibilityLabel(Text(verbatim: SquareListCountSpeech.repost(reposted: post.viewerReposted, count: post.repostCount)))
             .accessibilityIdentifier("square.card.repost")
         }
     }

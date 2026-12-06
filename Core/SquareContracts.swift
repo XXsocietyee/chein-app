@@ -75,10 +75,27 @@ public enum SquareCountDisplay {
     public static func text(_ count: Int?) -> String {
         known(count).map(String.init) ?? unknownMark
     }
-    /// Live list action row (`likeCount || ''`): a known 0 paints nothing. An unknown count stays an em dash.
+    /// Live list action row (`count || ''`): a known 0 and a missing count both paint nothing.
     public static func listText(_ count: Int?) -> String {
-        guard let count = known(count) else { return unknownMark }
-        return count == 0 ? "" : String(count)
+        guard let count = known(count), count > 0 else { return "" }
+        return String(count)
+    }
+    /// Spoken `count || 0` on that same row. A missing count is said as 0.
+    public static func listSpoken(_ count: Int?) -> Int {
+        known(count) ?? 0
+    }
+}
+
+/// `cy-post-card` action aria. The visible count stays blank; the spoken label uses 0 when the count is missing.
+public enum SquareListCountSpeech {
+    public static func like(liked: Bool, count: Int?) -> String {
+        "\(liked ? "取消点赞" : "点赞")，当前 \(SquareCountDisplay.listSpoken(count))"
+    }
+    public static func comment(count: Int?) -> String {
+        "查看评论，当前 \(SquareCountDisplay.listSpoken(count))"
+    }
+    public static func repost(reposted: Bool, count: Int?) -> String {
+        "\(reposted ? "撤销转发" : "转发")，当前 \(SquareCountDisplay.listSpoken(count))"
     }
 }
 
