@@ -396443,8 +396443,8 @@
     "playerShare.session.save" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Save share card" } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "保存分享卡" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Save to Photos" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "保存到相册" } }
       }
     },
     "playerShare.session.back" : {
