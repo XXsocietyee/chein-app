@@ -88,22 +88,27 @@ extension RootTabSwitch {
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 } else if let overview = model.value(key: key) {
                     Group {
-                        scoreHero(overview)
-                        if !newlyLitBadges.isEmpty {
-                            CYGroupedSectionCard {
-                                HStack(alignment: .top) {
-                                    Image(systemName: "sparkles").cySuccessBounce(trigger: newlyLitBadges.count).accessibilityHidden(true)
-                                    GrowthNewlyLitBadges(names: newlyLitBadges)
+                        if let gate = Self.accessGate(overview) {
+                            // MP wxml:10-13: 401/403 on any read replaces the page. The other cards stay hidden.
+                            CYGroupedSectionCard { GrowthCenterIssueView(issue: gate, retry: reload) }
+                        } else {
+                            scoreHero(overview)
+                            if !newlyLitBadges.isEmpty {
+                                CYGroupedSectionCard {
+                                    HStack(alignment: .top) {
+                                        Image(systemName: "sparkles").cySuccessBounce(trigger: newlyLitBadges.count).accessibilityHidden(true)
+                                        GrowthNewlyLitBadges(names: newlyLitBadges)
+                                    }
+                                    // The whole status is one announcement, never the SF Symbol's
+                                    // default "Sparkle" label instead of the newly earned badge names.
+                                    .accessibilityElement(children: .combine)
+                                    .accessibilityLabel(Text("growth.badges.newlyLit") + Text(verbatim: ": " + newlyLitBadges.formatted(.list(type: .and))))
+                                    .accessibilityIdentifier("growth.badges.newlyLit")
                                 }
-                                // The whole status is one announcement, never the SF Symbol's
-                                // default "Sparkle" label instead of the newly earned badge names.
-                                .accessibilityElement(children: .combine)
-                                .accessibilityLabel(Text("growth.badges.newlyLit") + Text(verbatim: ": " + newlyLitBadges.formatted(.list(type: .and))))
-                                .accessibilityIdentifier("growth.badges.newlyLit")
                             }
+                            footprint(overview)
+                            badges(overview)
                         }
-                        footprint(overview)
-                        badges(overview)
                     }
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     // B68: the mini-program page ends with 我的徽章; missions, check-ins and streak live on the profile growth card.
@@ -144,9 +149,7 @@ extension RootTabSwitch {
                     .opacity(0.32)
                     .background(CYDS.Tone.card)
             } caption: {
-                Text("growth.currentPoints")
-                    .cyText(.meta, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.text2)
+                // MP gc-score-card paints the number and 积分 / EXP. It does not paint 当前积分.
                 scoreHeroHeadline(overview)
             }
             CYGroupedSectionCard {
@@ -214,11 +217,7 @@ extension RootTabSwitch {
                 Divider().overlay(CYDS.Tone.hairline)
                 GrowthNormalLeaderboardHoldView()
             } else {
-                // MP growthcenter index.js:337-354: the score card's failure reads 排行榜加载失败.
-                GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "mp.growth.boardFailed")
-            }
-            if reader.offersLeaderboard {
-                Divider().overlay(CYDS.Tone.hairline)
+                // MP wxml:28-33: a failed rank read still paints 总积分榜 and 查看榜单. errorMsg stays off the page.
                 leaderboardRow(rank: nil, showsRank: false)
             }
         }
@@ -238,7 +237,8 @@ extension RootTabSwitch {
     @ViewBuilder private func leaderboardRow(rank: Int?, showsRank: Bool = true) -> some View {
         HStack(spacing: CYDS.Space.x2) {
             Group {
-                if let rank { Text("u10.growth.boardRank \(rank)").cyNumericRoll(Double(rank)) } else { Text("u10.growth.board") }
+                // MP wxml: me.rank is truthy. 0 is not a place (unit test: 缺失或 0 不写「第 N 名」).
+                if let rank, rank > 0 { Text("u10.growth.boardRank \(rank)").cyNumericRoll(Double(rank)) } else { Text("u10.growth.board") }
             }
             .cyText(.body).foregroundStyle(CYDS.Tone.text)
             .accessibilityElement(children: .ignore)
@@ -267,9 +267,16 @@ extension RootTabSwitch {
     private func growthHeader(_ key: LocalizedStringKey) -> some View {
         Text(key).cyText(.sectionTitle).foregroundStyle(CYDS.Tone.text)
     }
+    /// MP wxml:10-13: any 401/403 replaces the page with the sign-in or identity sentence.
+    static func accessGate(_ overview: GrowthCenterOverview) -> GrowthCenterIssue? {
+        let issues = [overview.center.issue, overview.progress.issue, overview.completed.issue, overview.rank.issue]
+        if issues.contains(.some(.login)) { return .login }
+        if issues.contains(.some(.denied)) { return .denied }
+        return nil
+    }
     /// GROWTH-8 (MP growthcenter index.js:513 `footprintEmpty`): 我的足迹 is left out only when every
-    /// shown count is a real zero. A missing count stays unknown (`—`), never a stand-in zero, so it cannot
-    /// be why the block disappears. A failed read keeps the section (its issue row explains it).
+    /// shown count is a real zero. A missing count stays `—` (wxml overviewAvailable). A real 0 is painted
+    /// with its unit. A failed source cannot hide the block.
     static func footprintEmpty(_ overview: GrowthCenterOverview) -> Bool {
         guard let center = overview.center.value, let progress = overview.progress.value,
               let topics = overview.completedTopicCount else { return false }
@@ -327,15 +334,7 @@ extension RootTabSwitch {
                             .accessibilityLabel(Text(verbatim: spokenMileage(mileage)))
                         } else { Text("growth.unknown").accessibilityLabel(Text("growth.unknownValue")) }
                     }.accessibilityIdentifier("growth.mileage")
-                    // MP index.js:501 overviewError: 部分成长数据暂时不可用.
-                    if let issue = overview.progress.issue {
-                        Divider().overlay(CYDS.Tone.hairline)
-                        GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "mp.growth.overviewFailed")
-                    }
-                    if let issue = overview.completed.issue {
-                        Divider().overlay(CYDS.Tone.hairline)
-                        GrowthCenterIssueView(issue: issue, retry: reload, failedTitle: "mp.growth.overviewFailed")
-                    }
+                    // MP wxml: an unavailable source paints — and no error sentence.
                 }
             }
         }
@@ -402,7 +401,7 @@ extension RootTabSwitch {
         return Text("growth.unknownValue")
     }
     private func rankValue(_ rank: Int?) -> Text {
-        if let rank { return Text(rank, format: .number) }
+        if let rank, rank > 0 { return Text(rank, format: .number) }
         return Text("growth.unranked")
     }
     private func reload() { reads.start { await readOverview() } }
