@@ -213,7 +213,8 @@ import QuestifyCore
     }
 
     private var submitArea: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.md) {
+        let unknown = coordinator.unknownSubmission
+        return VStack(alignment: .leading, spacing: CYSpacing.md) {
             if !ChallengePOIWriterFactory.isLive {
                 PlayWriteUnavailableBanner(surface: .challengeSubmit)
             }
@@ -227,27 +228,16 @@ import QuestifyCore
                     .accessibilityIdentifier("playx.poi.readyBlocked")
             }
 
-            if coordinator.unknownSubmission {
-                CYPillButton("playx.poi.verifyReceipt", systemImage: "arrow.clockwise") {
-                    Task { await onRefresh() }
-                }
-                .accessibilityLabel(Text("playx.poi.verifyReceipt"))
-                CYPillButton("playx.poi.submit", style: .secondary, systemImage: "paperplane.fill") {
-                    Task { await onSubmit() }
-                }
-                .disabled(true)
-                .accessibilityIdentifier("playx.poi.submit")
-                .accessibilityLabel(Text("playx.poi.submit"))
-            } else {
-                CYPillButton("playx.poi.submit", systemImage: "paperplane.fill") {
-                    Task { await onSubmit() }
-                }
-                .disabled(coordinator.submitting)
-                .accessibilityIdentifier("playx.poi.submit")
-                .accessibilityLabel(Text("playx.poi.submit"))
-                // a11y-dt r3: value only while submitting; the hint no longer repeats the label.
-                .accessibilityValue(coordinator.submitting ? Text("playx.poi.loading") : Text(verbatim: ""))
+            // L02-002: an unknown complete re-opens the quiz. The button becomes 重试 and still posts /complete.
+            CYPillButton(LocalizedStringKey(unknown ? "playx.poi.retry" : "playx.poi.submit"),
+                         systemImage: unknown ? "arrow.clockwise" : "paperplane.fill") {
+                Task { await onSubmit() }
             }
+            .disabled(coordinator.submitting)
+            .accessibilityIdentifier("playx.poi.submit")
+            .accessibilityLabel(Text(LocalizedStringKey(unknown ? "playx.poi.retry" : "playx.poi.submit")))
+            // a11y-dt r3: value only while submitting; the hint no longer repeats the label.
+            .accessibilityValue(coordinator.submitting ? Text("playx.poi.loading") : Text(verbatim: ""))
         }
     }
 
@@ -377,6 +367,8 @@ import QuestifyCore
                             feedback = nil
                             readyButBlocked = false
                             await load(coordinator)
+                            applyPrefilledPhoto(to: coordinator)
+                            await submitPrefilledPhotoOnly(coordinator)
                         },
                         onSubmit: {
                             let coords = await currentGCJ02Coordinate()
@@ -424,6 +416,38 @@ import QuestifyCore
             coordinator = model
             await load(model)
             applyPrefilledPhoto(to: model)
+            await submitPrefilledPhotoOnly(model)
+        }
+    }
+
+    /// MP `_load`: photo already taken, no quiz → `_submit('')` while the skeleton is up.
+    /// Any failure shows that message on the error step. A missing location never posts /complete.
+    private func submitPrefilledPhotoOnly(_ model: ChallengePOICoordinator) async {
+        guard ChallengePOIWriterFactory.isLive,
+              model.state != .error,
+              let node = model.node, !node.completed,
+              !ChallengePOIView.hasQuiz(node),
+              !model.uploadedPhotoUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { return }
+        model.holdForPhotoOnlySubmit()
+        let coords = await currentGCJ02Coordinate()
+        await submitModel.submit(coordinator: model, userLat: coords?.latitude, userLon: coords?.longitude)
+        switch submitModel.state {
+        case .done:
+            feedback = nil
+            readyButBlocked = false
+        case .unavailable:
+            model.cancelPhotoOnlySubmitHold()
+            feedback = nil
+            readyButBlocked = true
+        case .invalid(let message), .rejected(let message), .unconfirmed(let message):
+            feedback = nil
+            readyButBlocked = false
+            model.presentPhotoOnlySubmitFailure(message)
+        case .idle, .submitting:
+            feedback = nil
+            readyButBlocked = false
+            model.presentPhotoOnlySubmitFailure(ChallengePOIRules.unconfirmedNotice)
         }
     }
 
