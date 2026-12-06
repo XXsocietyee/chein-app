@@ -120,6 +120,12 @@ public struct SquarePost: Decodable, Equatable, Identifiable {
     public var showsSelfOnlyRejection: Bool { lifecycleOmitted && moderationStatus == 2 }
     public let clubID: Int?
     public let clubName: String?
+    /// `cy-post-card` `post.source`. Nil when the payload omits it. 转发 is hidden only for `community`.
+    public let feedSource: String?
+    /// Nil when the payload omits `repostCount`. The list paints a known 0 as blank.
+    public let repostCount: Int?
+    public let viewerReposted: Bool
+    public var showsListRepost: Bool { feedSource != "community" }
     public let routeImage: String?
     public let referenceTitle: String?
     public let referenceCover: String?
@@ -183,8 +189,11 @@ public struct SquarePost: Decodable, Equatable, Identifiable {
         moderationStatus = post["status"].integer
         let life = post["lifecycle"].text?.trimmingCharacters(in: .whitespacesAndNewlines)
         lifecycleOmitted = life == nil || life?.isEmpty == true
-        clubID = post["clubId"].integer
-        clubName = post["clubName"].nonempty
+        clubID = post["clubId"].integer ?? root["clubId"].integer
+        clubName = post["clubName"].nonempty ?? root["clubName"].nonempty
+        feedSource = post["source"].nonempty ?? root["source"].nonempty
+        repostCount = SquareCountDisplay.known(post.first("repostCount", "repost_count").number ?? root.first("repostCount", "repost_count").number)
+        viewerReposted = post.first("viewerReposted", "reposted").truthy || root.first("viewerReposted", "reposted").truthy
         let route = media.first { $0.first("media_type", "mediaType").string == "MAP_SNAPSHOT" }
         routeImage = route?.first("derived_object_key", "derivedObjectKey").string ?? root["routePreviewImg"].string
         let reference = root["references"].array?.first(where: { $0.object != nil }) ?? .null

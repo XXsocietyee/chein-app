@@ -415,6 +415,8 @@ struct SquareThreadsActionIcon: View {
     var showsFollowPlus: Bool = false
     var onFollow: (() -> Void)? = nil
     var onAuthor: (() -> Void)? = nil
+    /// Live list passes `interactive-club`. The club name is the button; the time stays beside it.
+    var onOpenClub: (() -> Void)? = nil
     @ViewBuilder var detailDestination: () -> DetailDestination
     @ViewBuilder var safetyContextMenu: () -> AnyView
 
@@ -543,7 +545,15 @@ struct SquareThreadsActionIcon: View {
                 if post.clubName != nil || !post.createTime.isEmpty {
                     HStack(spacing: 0) {
                         if let club = post.clubName {
-                            Text(verbatim: club).cyText(.caption).foregroundStyle(CYDS.Tone.text3).lineLimit(1)
+                            if let onOpenClub {
+                                Button(action: onOpenClub) {
+                                    Text(verbatim: club).cyText(.caption).foregroundStyle(CYDS.Tone.text3).lineLimit(1)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("square.card.club")
+                            } else {
+                                Text(verbatim: club).cyText(.caption).foregroundStyle(CYDS.Tone.text3).lineLimit(1)
+                            }
                         }
                         if post.clubName != nil && !post.createTime.isEmpty {
                             Text(verbatim: " · ").cyText(.caption).foregroundStyle(CYDS.Tone.text3)
@@ -732,20 +742,22 @@ struct SquareThreadsActionIcon: View {
     }
 
     @ViewBuilder private var repostAction: some View {
-        if let onRepost {
+        if post.showsListRepost {
             Button {
                 CYHaptics.selection.play()
                 CYMotion.animate(.snappy, reduceMotion: reduceMotion) { repostPulse.toggle() }
-                onRepost()
+                onRepost?()
             } label: {
                 SquareThreadsActionIcon(
                     systemName: "arrow.2.squarepath",
-                    tint: CYDS.Tone.text2,
+                    countText: SquareCountDisplay.listText(post.repostCount),
+                    tint: post.viewerReposted ? CYDS.Tone.text : CYDS.Tone.text2,
                     bounceTrigger: repostPulse
                 )
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text("social.editor.createPost"))
+            .accessibilityLabel(Text(post.viewerReposted ? "club.community.unrepost" : "club.community.repost"))
+            .accessibilityIdentifier("square.card.repost")
         }
     }
 

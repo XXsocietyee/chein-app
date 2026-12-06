@@ -15,6 +15,9 @@ import SwiftUI
             reportProgressDestination: { AnyView(SquareReportProgressView(session: session)) },
             onClose: onClose, embedsNavigationStack: embedsNavigationStack)
             .environment(\.squareReportContext, session.squareReportContext())
+            .environment(\.squareClubDestination, { (id: Int) -> AnyView in
+                AnyView(ClubDetailView(id: id, reader: session, onSignIn: onSignIn, actionCoordinator: session.clubActionCoordinator, management: session.clubManagementContext, community: session.clubCommunityContext, publicRoster: session.clubPublicRosterReader))
+            })
             .id(session.sessionRevision).privacySensitive()
     }
 }

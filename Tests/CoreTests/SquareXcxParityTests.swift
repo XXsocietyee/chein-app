@@ -120,6 +120,14 @@ final class SquareXcxParityTests: XCTestCase {
         XCTAssertEqual(row.linkText, "https://example.invalid/p")
         XCTAssertEqual(row.repostedByName, "")
         XCTAssertFalse(row.showsSelfOnlyRejection)
+        let club = try post(#"{"id":4,"memberId":2,"source":"club","repostCount":0,"clubId":10,"clubName":"Example"}"#)
+        XCTAssertTrue(club.showsListRepost)
+        XCTAssertEqual(club.repostCount, 0)
+        XCTAssertEqual(SquareCountDisplay.listText(club.repostCount), "")
+        let community = try post(#"{"id":5,"memberId":2,"source":"community","repostCount":3}"#)
+        XCTAssertFalse(community.showsListRepost)
+        XCTAssertEqual(community.repostCount, 3)
+        XCTAssertTrue(try post(#"{"id":6,"memberId":2}"#).showsListRepost)
     }
 }
 
