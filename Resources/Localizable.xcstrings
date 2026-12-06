@@ -368986,6 +368986,223 @@
         }
       }
     },
+    "topicPurchase.bindUnavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bind a phone on the account first. This screen doesn't take a typed number." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "手机号需先绑定到账号，这里不能手填。" } }
+      }
+    },
+    "topicPurchase.bill" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Fee details" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "费用明细" } }
+      }
+    },
+    "topicPurchase.club" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Club member" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "俱乐部会员" } }
+      }
+    },
+    "topicPurchase.deadline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Valid through" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "截止日期" } }
+      }
+    },
+    "topicPurchase.free" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Claim free" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "免费领取" } }
+      }
+    },
+    "topicPurchase.goCheckout" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Checkout" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "去结算" } }
+      }
+    },
+    "topicPurchase.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Name" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "姓名" } }
+      }
+    },
+    "topicPurchase.namePlaceholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Enter a name" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "输入姓名" } }
+      }
+    },
+    "topicPurchase.noSession" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No session to pick" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "不用选场次" } }
+      }
+    },
+    "topicPurchase.notice" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Purchase and refund rules" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "购买须知与退款规则" } }
+      }
+    },
+    "topicPurchase.participant" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Participant" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "参与人" } }
+      }
+    },
+    "topicPurchase.people %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld people" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%lld 人" } }
+      }
+    },
+    "topicPurchase.perPerson %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ per person" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "人均 %@" } }
+      }
+    },
+    "topicPurchase.phoneBound" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Phone on file" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已绑定手机号" } }
+      }
+    },
+    "topicPurchase.priceMissing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn't get the price. Try again." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "价格没取到，请重试" } }
+      }
+    },
+    "topicPurchase.promo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Promo code" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "优惠码" } }
+      }
+    },
+    "topicPurchase.promoApplied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Offer applied" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "优惠已生效" } }
+      }
+    },
+    "topicPurchase.promoApply" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Apply" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "使用" } }
+      }
+    },
+    "topicPurchase.promoBusy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Checking…" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "核验中…" } }
+      }
+    },
+    "topicPurchase.promoClear" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "清除" } }
+      }
+    },
+    "topicPurchase.promoInvalid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "That code is invalid or already used" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "优惠码无效或已使用" } }
+      }
+    },
+    "topicPurchase.promoPlaceholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Enter a promo code" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "输入优惠码" } }
+      }
+    },
+    "topicPurchase.promoRequired" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Enter a promo code" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "请输入优惠码" } }
+      }
+    },
+    "topicPurchase.retryPrice" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Get the price again" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "重新获取价格" } }
+      }
+    },
+    "topicPurchase.safety" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "You can start anytime while it's valid. Follow the safety notes and watch traffic." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "期间可随时开玩。请遵守安全须知，注意交通与人身安全。" } }
+      }
+    },
+    "topicPurchase.sheetTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Standard ticket" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "标准单人票" } }
+      }
+    },
+    "topicPurchase.total" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Total" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "总计" } }
+      }
+    },
+    "topicPurchase.trustFull" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Full refund now" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "现在可全额退" } }
+      }
+    },
+    "topicPurchase.trustNone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No refund after purchase" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "购买后不可退" } }
+      }
+    },
+    "topicPurchase.trustPercent %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld%% refund now" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "现在可退 %lld%%" } }
+      }
+    },
+    "topicPurchase.unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Not available to buy" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "暂不可购买" } }
+      }
+    },
     "topic.rating" : {
       "localizations" : {
         "en" : {

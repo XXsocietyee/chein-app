@@ -1464,6 +1464,11 @@ struct RegistrationSheetView: View {
                         Text(LocalizedStringKey(refusal.localizationKey)).cyText(.meta).foregroundStyle(CYColor.textSecondary)
                             .accessibilityIdentifier("registration.form.pointsRefusal")
                     }
+                    if quote.coveredByPass, let payAmount = quote.payAmount, payAmount == .zero {
+                        Text("mp.pass.checkout.covered")
+                            .cyText(.meta)
+                            .accessibilityIdentifier("registration.fees.passCoversOrder")
+                    }
                     RegistrationAmountRow(key: "registration.form.total", amount: quote.payAmount,
                                            currencyCode: RegistrationUIMoney.quoteDisplayCode(quote.currency))
                         .cyText(.cardTitle).monospacedDigit().accessibilityIdentifier("registration.form.total")

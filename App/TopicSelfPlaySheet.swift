@@ -8,7 +8,6 @@ import SwiftUI
 private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play; var id: Self { self } }
 @MainActor struct TopicSelfPlaySheet: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @StateObject private var model: TopicSelfPlayModel
     var orders: (() -> AnyView)? = nil
     var tickets: (() -> AnyView)? = nil
@@ -16,23 +15,45 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
     var play: (() -> AnyView)? = nil
     /// R7-PC-B1-12: marketing-consent reads / opt-in (MP pages/topic/index/index.js:2083-2139). Nil hides the row.
     var consentService: (@MainActor () -> PlayerContentRound4Service?)? = nil
+    var loadQuote: (@MainActor (String?) async throws -> TopicPurchaseQuote)? = nil
+    var loadProducts: (@MainActor () async throws -> [TopicPurchaseCatalogProduct])? = nil
+    var loadParticipant: (@MainActor () async -> TopicPurchaseParticipant?)? = nil
+    var onBindPhone: (@MainActor () -> Void)? = nil
     @State private var revealDestination: TopicRevealDestination?
     init(flow: TopicSelfPlayFlow, orders: (() -> AnyView)? = nil, tickets: (() -> AnyView)? = nil, play: (() -> AnyView)? = nil,
-         consentService: (@MainActor () -> PlayerContentRound4Service?)? = nil) {
+         consentService: (@MainActor () -> PlayerContentRound4Service?)? = nil,
+         loadQuote: (@MainActor (String?) async throws -> TopicPurchaseQuote)? = nil,
+         loadProducts: (@MainActor () async throws -> [TopicPurchaseCatalogProduct])? = nil,
+         loadParticipant: (@MainActor () async -> TopicPurchaseParticipant?)? = nil,
+         onBindPhone: (@MainActor () -> Void)? = nil) {
         _model = StateObject(wrappedValue: TopicSelfPlayModel(flow)); self.orders = orders; self.tickets = tickets; self.play = play
         self.consentService = consentService
+        self.loadQuote = loadQuote
+        self.loadProducts = loadProducts
+        self.loadParticipant = loadParticipant
+        self.onBindPhone = onBindPhone
+    }
+    /// Ticket sheet and quote checkout, until an order exists. Payment continuation stays on the recovery form.
+    private var showsComposer: Bool {
+        model.flow.registrationID == nil && model.flow.pending == nil && model.flow.phase != .complete
     }
     var body: some View {
         NavigationStack {
+            Group {
+                if showsComposer {
+                    purchaseHost
+                } else {
             Form {
                 Group {
                     if model.flow.phase == .complete, model.flow.registrationID != nil {
                         // R7-PC-B1-12: MP cy-pass-reveal (index.wxml:511-513) after the order succeeds.
                         Section {
+                            if MPCommerceGate.purchasesEnabled {
                             TopicPostPurchaseRevealView(model: TopicPurchaseRevealBuilder.model(topic: model.flow.topic),
                                 onWallet: { if tickets != nil { revealDestination = .wallet } },
                                 onPlay: { if play != nil { revealDestination = .play } else if tickets != nil { revealDestination = .wallet } })
                                 .listRowInsets(EdgeInsets())
+                            }
                             // R7-PC-B1-12: after the reveal shows, offer the topic owner's merchant opt-in (owner = topic.memberId).
                             if let consentService {
                                 MarketingConsentOfferRow(ownerMemberID: model.flow.topic.ownerMemberID, makeService: consentService)
@@ -62,9 +83,15 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
                                     Image(systemName: "largecircle.fill.circle").foregroundStyle(.primary).accessibilityHidden(true)
                                     Text("mp.pass.checkout.single").cyText(.cardTitle)
                                     Spacer()
-                                    TopicPrice(value: model.flow.topic.selfPlayPrice, label: "topic.selfPlayPrice").labelsHidden()
+                                    if let total = checkoutModel.total, let text = TopicPurchaseMoney.yuan(total) {
+                                        Text(verbatim: text).monospacedDigit()
+                                    } else {
+                                        Text("topic.priceUnknown")
+                                    }
                                 }
-                                Text("contextSelfPlay.validity").cyText(.bodyCompact).foregroundStyle(.secondary)
+                                if let deadline = checkoutModel.deadlineText, !deadline.isEmpty {
+                                    Text(verbatim: deadline).cyText(.bodyCompact).foregroundStyle(.secondary)
+                                }
                             }
                             .accessibilityElement(children: .combine)
                             .accessibilityAddTraits(.isSelected)
@@ -72,10 +99,23 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
                     }
                     if model.flow.pending == nil {
                         Section("contextSelfPlay.participant") {
-                            TextField("contextSelfPlay.name", text: Binding(get: { model.flow.realName }, set: { model.flow.realName = $0; model.flow.changed() }))
-                                .textContentType(.name).accessibilityIdentifier("contextSelfPlay.name")
-                            TextField("contextSelfPlay.phone", text: Binding(get: { model.flow.phone }, set: { model.flow.phone = $0; model.flow.changed() }))
-                                .keyboardType(.phonePad).textContentType(.telephoneNumber).autocorrectionDisabled().accessibilityIdentifier("contextSelfPlay.phone")
+                            if model.flow.realName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                CYRevolutField(label: String(localized: "topicPurchase.name"), text: Binding(get: { model.flow.realName }, set: { model.flow.realName = $0; model.flow.changed() }),
+                                               placeholder: String(localized: "topicPurchase.namePlaceholder"))
+                                    .accessibilityIdentifier("contextSelfPlay.name")
+                            } else {
+                                LabeledContent("topicPurchase.name") { Text(verbatim: model.flow.realName) }
+                                    .accessibilityIdentifier("contextSelfPlay.name")
+                            }
+                            if let mobile = TopicPurchaseParticipant(name: model.flow.realName, phone: model.flow.phone).mainlandMobile,
+                               case .masked(let masked) = ProfileBoundPhoneDisplay.masking(mobile) {
+                                LabeledContent("topicPurchase.phoneBound") { Text(verbatim: masked) }
+                                    .accessibilityIdentifier("contextSelfPlay.phone")
+                            } else {
+                                ProfileEditGapPhoneBindRow(maskedPhone: nil, onTapBindOrRebind: {})
+                                    .accessibilityIdentifier("contextSelfPlay.phone")
+                                Text("topicPurchase.bindUnavailable").cyText(.meta)
+                            }
                         }.disabled(!model.flow.canEdit)
                         billSection
                         Section {
@@ -105,39 +145,6 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
             }
             .scrollContentBackground(.hidden)
             .background(CYDS.Tone.bg)
-            .safeAreaInset(edge: .bottom) {
-                if model.flow.pending == nil {
-                    VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                        Group {
-                            Toggle("contextSelfPlay.consent", isOn: Binding(get: { model.flow.consented }, set: { model.flow.consented = $0; model.flow.changed() }))
-                        }
-                        .disabled(!model.flow.canCreate)
-                        .accessibilityIdentifier("contextSelfPlay.consent")
-                        // MP self-play-checkout ck__pay-row: total + 1 人 on the left, the pay button on the right.
-                        // a11y-dt: at accessibility sizes the total sits above a full-width pay button.
-                        let payRowLayout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm)) : AnyLayout(HStackLayout(spacing: CYSpacing.md))
-                        payRowLayout {
-                            VStack(alignment: .leading, spacing: 2) {
-                                if let price = model.flow.topic.selfPlayPrice {
-                                    Text(verbatim: NSDecimalNumber(decimal: price).stringValue).cyText(.numericTitle)
-                                } else {
-                                    Text("topic.priceUnknown").font(.headline)
-                                }
-                                Text("contextSelfPlay.onePerson").font(.caption).foregroundStyle(.secondary)
-                            }
-                            .accessibilityElement(children: .combine)
-                            // MP self-play-checkout onPay: 支付 creates the order from this page (no second preview sheet).
-                            Button(action: pay) {
-                                CYBusyLabel(busy: model.flow.phase == .creating) { Text("contextSelfPlay.pay").frame(maxWidth: .infinity) }
-                            }
-                            .buttonStyle(.cy(.primary))
-                            .disabled(!model.flow.canCreate)
-                            .accessibilityIdentifier("contextSelfPlay.review")
-                        }
-                    }
-                    .padding(.horizontal, Theme.Space.pageX)
-                    .padding(.vertical, Theme.Space.s2_5)
-                    .background(.bar)
                 }
             }
             .navigationDestination(item: $revealDestination) { destination in
@@ -163,12 +170,44 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
         guard model.flow.prepare(), let review = model.flow.review else { return }
         Task { await model.flow.confirm(review) }
     }
-    /// 7 明细: line price and 合计 (no currency symbol is inferred, same as TopicPrice).
+    /// Fee lines from the quote. A missing quote stays unknown; the catalog price is not shown as the quote.
+    private var checkoutModel: TopicPurchaseCheckoutModel {
+        TopicPurchaseCheckout.present(.missing, people: 1, ticketName: model.flow.topic.name, kind: .standard)
+    }
+    private var purchaseHost: some View {
+        TopicPurchaseFlowHost(
+            topicID: model.flow.topic.id,
+            selfPlay: model.flow.topic.selfPlay ?? 0,
+            catalogPrice: model.flow.topic.selfPlayPrice,
+            topicName: model.flow.topic.name,
+            coverURL: model.flow.topic.imageURL,
+            place: model.flow.topic.addressName,
+            documentURL: model.flow.document?.officialURL,
+            statusKey: model.flow.messageKey,
+            name: Binding(get: { model.flow.realName }, set: { model.flow.realName = $0; model.flow.changed() }),
+            consented: Binding(get: { model.flow.consented }, set: { model.flow.consented = $0; model.flow.changed() }),
+            canEditConsent: model.flow.canEdit,
+            canCreate: model.flow.canCreate,
+            paying: model.flow.phase == .creating,
+            purchasesEnabled: MPCommerceGate.purchasesEnabled,
+            paymentEnabled: ReleaseMoneyWriteSwitch.paymentEnabled,
+            loadQuote: loadQuote,
+            loadProducts: loadProducts,
+            loadParticipant: loadParticipant,
+            onBindPhone: onBindPhone,
+            onIdentity: { name, mobile in
+                model.flow.realName = name
+                model.flow.phone = mobile ?? ""
+                model.flow.changed()
+            },
+            onPay: pay
+        )
+    }
     private var billSection: some View {
         Section {
-            TopicPrice(value: model.flow.topic.selfPlayPrice, label: "topic.selfPlayPrice")
+            if checkoutModel.passCoversOrder { Text("mp.pass.checkout.covered") }
             LabeledContent {
-                if let price = model.flow.topic.selfPlayPrice { Text(verbatim: NSDecimalNumber(decimal: price).stringValue).fontWeight(.semibold) }
+                if let total = checkoutModel.total, let text = TopicPurchaseMoney.yuan(total) { Text(verbatim: text).fontWeight(.semibold) }
                 else { Text("topic.priceUnknown") }
             } label: { Text("mp.pass.checkout.total").fontWeight(.semibold) }
             Text("contextSelfPlay.paymentNotice").cyText(.meta)
