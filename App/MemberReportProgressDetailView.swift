@@ -306,7 +306,11 @@ import SwiftUI
                     Image(systemName: "exclamationmark.triangle")
                 }
             } description: {
-                Text(LocalizedStringKey(failureKey(failure)), tableName: "MemberReportProgress")
+                if let message = flow?.reader.failureMessage {
+                    Text(verbatim: message)
+                } else {
+                    Text(LocalizedStringKey(failureKey(failure)), tableName: "MemberReportProgress")
+                }
             } actions: { CYStateActions {
                 Button { load(rendered) } label: { Text("report.retry", tableName: "MemberReportProgress") }
                     .buttonStyle(.cy(.secondary, fullWidth: false))
@@ -356,6 +360,8 @@ import SwiftUI
     @State private var selection: MemberReportProgressSelection?
     @State private var phase: Phase = .loading
     @State private var showsSignIn = false
+    /// Server `msg` from a failed lookup. Empty keeps the failed state without a subtitle.
+    @State private var loadFailureMessage: String?
     private enum Phase: Equatable { case loading, ready, notFound, failed, signedOut }
 
     var body: some View {
@@ -416,7 +422,11 @@ import SwiftUI
                     Image(systemName: "exclamationmark.triangle")
                 }
             } description: {
-                EmptyView()
+                if let loadFailureMessage {
+                    Text(verbatim: loadFailureMessage)
+                } else {
+                    EmptyView()
+                }
             } actions: { CYStateActions {
                 Button { Task { await resolve() } } label: { Text("report.retry", tableName: "MemberReportProgress") }
                     .buttonStyle(.cy(.secondary, fullWidth: false))
@@ -426,6 +436,7 @@ import SwiftUI
 
     private func resolve() async {
         selection = nil
+        loadFailureMessage = nil
         guard session.account != nil else { phase = .signedOut; return }
         guard let reader = session.makeMemberReportProgressReader() else { phase = .notFound; return }
         phase = .loading
@@ -436,6 +447,7 @@ import SwiftUI
         } catch is CancellationError {
             return
         } catch {
+            loadFailureMessage = reader.failureMessage
             phase = .failed
         }
     }
