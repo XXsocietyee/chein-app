@@ -64,6 +64,48 @@
           }
         }
       }
+    },
+    "orientScore.page.back": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Back" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "返回" } }
+      }
+    },
+    "orientScore.page.badEntry": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Open this from a valid round record" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "请从合法的对局记录进入" } }
+      }
+    },
+    "orientScore.page.boardMe %@ %@ %@": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "My rank %1$@ · %2$@ · %3$@" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "本人名次 %1$@ · %2$@ · %3$@" } }
+      }
+    },
+    "orientScore.page.disabled": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "City orienteering scoring isn't enabled yet" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "城市定向计分尚未启用" } }
+      }
+    },
+    "orientScore.page.offline": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The score can't be read right now" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "计分暂时无法读取" } }
+      }
+    },
+    "orientScore.page.ownAccount": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Use your own account to view this round" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "请使用本人账号查看对局" } }
+      }
+    },
+    "orientScore.page.reread": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Reload" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重新读取" } }
+      }
     }
   },
   "version": "1.0"
