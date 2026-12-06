@@ -12,6 +12,8 @@ final class ParticipantFormModel: ObservableObject {
     @Published private(set) var loading = true
     @Published private(set) var loaded = false
     @Published private(set) var issue: ParticipantScreenIssue?
+    /// addressinfo.js getAddressInfo, only when opening an existing participant.
+    @Published private(set) var openFailure: ParticipantAddressOpenFailure?
     @Published private(set) var operation: ParticipantMutationState = .idle
     @Published private(set) var readback: ParticipantReadbackState = .idle
     @Published var showConfirmation = false
@@ -65,7 +67,7 @@ final class ParticipantFormModel: ObservableObject {
         confirmation = nil; originalCreateRetry = nil; confirmationSummary = ""; showConfirmation = false
         generation &+= 1
         let stamp = generation
-        loaded = false; loading = true; issue = nil; draft = ParticipantFormDraft()
+        loaded = false; loading = true; issue = nil; openFailure = nil; draft = ParticipantFormDraft()
         validationReview = ProfileParticipantValidationReview()
         loadedIdentity = nil; sync()
         // A withdrawn write/read grant must not hide a still-owned original UNKNOWN.
@@ -88,6 +90,7 @@ final class ParticipantFormModel: ObservableObject {
         } catch {
             guard stamp == generation, !Task.isCancelled, reader.identity == identity,
                   coordinator.identity == identity else { return }
+            if id != nil { openFailure = ParticipantAddressOpenFailure(readError: error) }
             issue = ParticipantScreenIssue(error)
         }
     }
@@ -220,9 +223,20 @@ struct ParticipantFormView: View {
     @State private var boundPhone: ProfileParticipantPhone?
     @State private var ownPhone = false
 
+    /// addressinfo.js validateForm: empty name, empty phone, and a non-empty invalid phone are different sentences.
+    private func addressInfoFieldErrorKey(_ field: ProfileParticipantValidationField) -> String {
+        switch field {
+        case .name:
+            return "participant.form.field.name"
+        case .phone:
+            let phone = model.draft.mobilePhone.trimmingCharacters(in: .whitespacesAndNewlines)
+            return phone.isEmpty ? "participant.form.field.phoneEmpty" : "participant.form.field.phoneInvalid"
+        }
+    }
+
     private func validationMessage(for field: ProfileParticipantValidationField) -> String? {
         guard model.validationIssue == field else { return nil }
-        return appLocalized(String.LocalizationValue(stringLiteral: field.messageKey), locale: locale)
+        return appLocalized(String.LocalizationValue(stringLiteral: addressInfoFieldErrorKey(field)), locale: locale)
     }
 
     init(id: Int? = nil, reader: any ProfileReading, coordinator: ParticipantMutationCoordinator,
@@ -327,7 +341,7 @@ struct ParticipantFormView: View {
                     }
 
                     if let field = model.validationIssue {
-                        Text(LocalizedStringKey(field.messageKey))
+                        Text(LocalizedStringKey(addressInfoFieldErrorKey(field)))
                             .cyText(.caption)
                             .foregroundStyle(CYDS.Tone.danger)
                             .padding(.horizontal, CYDS.Space.x1)
@@ -448,7 +462,11 @@ struct ParticipantFormView: View {
                 .background(CYDS.Tone.bg.ignoresSafeArea())
                 .accessibilityIdentifier("participant.form.loading")
             } else if !model.loaded {
-                ParticipantLoadFailureView(issue: model.issue) { Task { await model.load() } }
+                if let failure = model.openFailure {
+                    ParticipantAddressOpenFailureView(failure: failure) { Task { await model.load() } }
+                } else {
+                    ParticipantLoadFailureView(issue: model.issue) { Task { await model.load() } }
+                }
             } else {
                 editForm
             }
@@ -519,6 +537,61 @@ struct ParticipantIssueText: View {
     var body: some View {
         if let message = issue.message { Text(verbatim: message).foregroundStyle(CYColor.dangerText) }
         else { Text(LocalizedStringKey(issue.key), tableName: issue.tableName).foregroundStyle(CYColor.dangerText) }
+    }
+}
+
+/// addressinfo.js getAddressInfo (de13d8e3): request fail, a code-200 payload that cannot be used, or any other unsuccessful read.
+enum ParticipantAddressOpenFailure: Equatable {
+    case offline
+    case incomplete
+    case unavailable(String?)
+
+    init(readError error: Error) {
+        if error is URLError {
+            self = .offline
+        } else if error as? APIError == .malformedResponse {
+            self = .incomplete
+        } else if let failure = error as? ProfileReadFailure {
+            let text = failure.message?.trimmingCharacters(in: .whitespacesAndNewlines)
+            self = .unavailable(text?.isEmpty == false ? text : nil)
+        } else {
+            self = .unavailable(nil)
+        }
+    }
+}
+
+private struct ParticipantAddressOpenFailureView: View {
+    let failure: ParticipantAddressOpenFailure
+    let retry: () -> Void
+
+    var body: some View {
+        switch failure {
+        case .offline:
+            ContentUnavailableView {
+                Label("participant.form.bootstrap.offline", systemImage: "exclamationmark.circle")
+            } actions: { reload }
+        case .incomplete:
+            ContentUnavailableView {
+                Label("participant.form.bootstrap.unavailable", systemImage: "exclamationmark.circle")
+            } description: {
+                Text("participant.form.bootstrap.incomplete")
+            } actions: { reload }
+        case .unavailable(let message):
+            ContentUnavailableView {
+                Label("participant.form.bootstrap.unavailable", systemImage: "exclamationmark.circle")
+            } description: {
+                if let message, !message.isEmpty { Text(verbatim: message) }
+                else { Text("participant.form.bootstrap.failed") }
+            } actions: { reload }
+        }
+    }
+
+    private var reload: some View {
+        CYStateActions {
+            Button("action.reload", action: retry)
+                .buttonStyle(.cy(.secondary))
+                .accessibilityIdentifier("participant.form.reload")
+        }
     }
 }
 
