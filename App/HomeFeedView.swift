@@ -353,10 +353,14 @@ import UIKit
                     .accessibilityIdentifier("homeFeed.noMatchingRoutes")
             }
             if model.pageFailed {
-                // Nothing kept: 主题列表加载失败 / 活动列表加载失败.
-                // Rows already on screen: 更多主题加载失败 / 更多活动加载失败.
-                // The failure line stands alone: it does not share the row with a skeleton, an empty title, or 正在加载更多.
-                retry(Text(LocalizedStringKey("mpfresh.home.streamFailed." + (kind == .topics ? "topics" : "activities") + (model.pagination.items.isEmpty ? ".first" : ".more")), tableName: "MpFresh"), id: "page") { model.schedule(.page, reader: reader, permit: permit) }
+                // MP `bottomTopicFailedPage > 1` / `bottomActivityFailedPage > 1` chooses 更多…加载失败.
+                // Otherwise the first-page title, even when the previous rows are still on screen.
+                // 重试 reads `failedPage` again. The failure line does not share the row with a skeleton, an empty title, or 正在加载更多.
+                let laterPage = model.failedPage > 1
+                let lane = kind == .topics ? "topics" : "activities"
+                retry(Text(LocalizedStringKey("mpfresh.home.streamFailed." + lane + (laterPage ? ".more" : ".first")), tableName: "MpFresh"), id: "page") {
+                    model.schedule(.retryFailedPage, reader: reader, permit: permit)
+                }
                     .padding(.horizontal, CYDS.Space.pageX)
             } else if model.streamPlaceholder == .loading || (model.pagination.items.isEmpty && model.loadingPage) {
                 // P42: the first page loads as the stream's own card shapes, not a centred spinner.
