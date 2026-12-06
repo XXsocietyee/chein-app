@@ -7,7 +7,6 @@ import SwiftUI
     var onLogin: (() -> Void)? = nil
     @Environment(\.locale) private var locale
     /// pages/activity/official-inbox/index.wxml: the load-failure title is 邀约加载失败.
-    /// The server `sub` cannot be passed through OfficialIssueCopy (App/OfficialEventComponents.swift).
     nonisolated static func issueCopy(_ error: Error) -> OfficialIssueCopy? {
         guard case .failed = OfficialScreenIssue(error) else { return nil }
         return OfficialIssueCopy(title: "official.w206.inbox.failed.detail", detail: "official.w206.inbox.failed.detail",

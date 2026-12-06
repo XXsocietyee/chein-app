@@ -272,6 +272,18 @@ private struct OfficialActionPageTitle: ViewModifier {
     /// R7-PC-C5-2: MP official-inbox/index.wxml:20-32 — 正在提交，请稍候 on the card and its buttons disabled while the write runs.
     @State private var writing = false
     private var actions: [OfficialResponseAction] { OfficialInboxPresentation.actions(for: invite) }
+    /// official-inbox/index.wxml: the pressed button reads 正在拒绝… / 正在接受… / 正在退出… while that write runs.
+    @ViewBuilder private func buttonTitle(_ action: OfficialResponseAction) -> some View {
+        if writing, reviewedAction == action {
+            switch action {
+            case .decline: Text(verbatim: locale.pick("正在拒绝…", "Declining…"))
+            case .accept: Text(verbatim: locale.pick("正在接受…", "Accepting…"))
+            case .withdraw: Text(verbatim: locale.pick("正在退出…", "Withdrawing…"))
+            }
+        } else {
+            Text(LocalizedStringKey(OfficialInboxPresentation.buttonKey(action)))
+        }
+    }
     /// official-inbox/index.wxml aria-label. Accept stays 接受本场职责 even when the confirm title is 接受主办邀约.
     private func spokenLabel(_ action: OfficialResponseAction) -> LocalizedStringKey {
         switch action {
@@ -345,7 +357,7 @@ private struct OfficialActionPageTitle: ViewModifier {
                     lastReviewed = (command, action)
                     actionFailed = false
                 } label: {
-                    Text(LocalizedStringKey(OfficialInboxPresentation.buttonKey(action))).frame(maxWidth: .infinity)
+                    buttonTitle(action).frame(maxWidth: .infinity)
                 }
                     .modifier(OfficialInboxActionButtonStyle(prominent: action == .accept))
                     .disabled(writing)
