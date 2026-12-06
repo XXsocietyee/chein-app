@@ -7189,6 +7189,12 @@ final class AppSession: ObservableObject {
         return (service, session)
     }
     func receiveNativeURL(_ url: URL) {
+        // MP referral.js `capture` plus the home inviter. Stored before routing drops the query.
+        // A numeric inviter also joins the existing setInviter queue. That bind is not a payout.
+        let captured = IncomingShareCaptureStore.record(url)
+        if let raw = captured.inviterID {
+            try? doorReferralQueue?.capture(raw)
+        }
         if consumeDeepLinkSafetyAudit(url) || receiveCheinURL(url) || nativeWeChatPaymentDriver.handle(url, adapter: nativeWeChatPaymentAdapter) || handleAlipayReturn(url) { return }
         if weChatSDKDriver.handle(url, adapter: weChatSDKAdapter) { return }
         guard let destination = appLinkRouter.route(url) else {
