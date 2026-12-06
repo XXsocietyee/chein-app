@@ -88,10 +88,17 @@ struct TopicDetailView: View {
     @State private var showsTransferredTopic = false
     @State private var showingContactPromptModal = false
     @State private var showingContactSheet = false
-    @State private var contactRealName = ""
-    @State private var contactPhone = ""
+    /// Signup parts the sheet already has. No profile read is added in this lane, so the sheet
+    /// opens on the missing-both fill (姓名 + 绑定手机号) instead of waiting on a read.
+    @State private var contactSavedName = ""
+    @State private var contactBoundPhone = ""
+    @State private var contactProfileLoaded = true
+    @State private var contactNameDraft = ""
+    @State private var contactNameError: String?
+    @State private var contactNameBusy = false
+    @State private var contactPhoneAlert = false
+    @FocusState private var contactNameFocused: Bool
     @State private var popupBusy = false
-    @State private var contactSaveError: String?
     @State private var resultSheetTitle: String?
     @State private var resultSheetMessage: String?
     @State private var topicToastMessage: String?
@@ -261,59 +268,23 @@ struct TopicDetailView: View {
         .cySheet(isPresented: $showingContactSheet) {
             NavigationStack {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                        CYRevolutField(
-                            label: PlayCloseCopy.text("真实姓名", "Real name", locale),
-                            text: $contactRealName,
-                            placeholder: PlayCloseCopy.text("请输入姓名", "Enter name", locale)
-                        )
-                        .textContentType(.name)
-                        .submitLabel(.next)
-
-                        CYRevolutField(
-                            label: PlayCloseCopy.text("手机号", "Phone number", locale),
-                            text: $contactPhone,
-                            placeholder: PlayCloseCopy.text("请输入手机号", "Enter phone", locale),
-                            errorMessage: contactSaveError,
-                            keyboard: .phonePad
-                        )
-                        .textContentType(.telephoneNumber)
-                        .overlay {
-                            if contactSaveError != nil {
-                                Color.clear
-                                    .allowsHitTesting(false)
-                                    .accessibilityIdentifier("topic.contactSheet.error")
-                            }
-                        }
-                    }
-                    .padding(.horizontal, CYDS.Space.pageX)
-                    .padding(.top, CYDS.Space.x4)
-                    .padding(.bottom, CYDS.Space.x8)
+                    contactParticipantCard
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.top, CYDS.Space.x4)
+                        .padding(.bottom, CYDS.Space.x8)
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .background(CYDS.Tone.bg.ignoresSafeArea())
-                .safeAreaInset(edge: .bottom) {
-                    Button {
-                        saveContactBeforeSelfPlay()
-                    } label: {
-                        Text(verbatim: popupBusy
-                            ? PlayCloseCopy.text("保存中…", "Saving…", locale)
-                            : PlayCloseCopy.text("保存并继续", "Save and continue", locale))
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.cy(.primary, fullWidth: true))
-                    .disabled(popupBusy || contactRealName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || contactPhone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .padding(.horizontal, CYDS.Space.pageX)
-                    .padding(.bottom, CYDS.Space.x3)
-                }
-                .navigationTitle(Text(verbatim: PlayCloseCopy.text("补全姓名和手机号", "Complete Name & Phone", locale)))
+                .navigationTitle(Text(verbatim: PlayCloseCopy.text("参与人信息", "Participant", locale)))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button { showingContactSheet = false } label: { Text(verbatim: PlayCloseCopy.cancel(locale)) }
+                        Button { showingContactSheet = false } label: {
+                            Text(verbatim: PlayCloseCopy.text("返回", "Back", locale))
+                        }
+                        .accessibilityLabel(PlayCloseCopy.text("返回", "Back", locale))
                     }
                 }
-                .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: popupBusy)
             }
             .cyPlayerSheetGlass()
             .cyDomainSheet(detents: [.half, .full])
@@ -394,8 +365,143 @@ struct TopicDetailView: View {
     }
     private func openContactSheetFromPrompt() {
         showingContactPromptModal = false
-        contactSaveError = nil
+        contactNameError = nil
         showingContactSheet = true
+    }
+
+    /// Checkout participant card (`self-play-checkout` 参与人信息, `checkout-profile.js` profileView).
+    /// Both parts present: one read-only row. A missing part is the only thing the card asks for.
+    private var contactParticipantCard: some View {
+        let loaded = contactProfileLoaded
+        let needName = loaded && contactSavedName.isEmpty
+        let needPhone = loaded && contactBoundPhone.isEmpty
+        let fill = needName || needPhone
+        return VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text(verbatim: PlayCloseCopy.text("参与人信息", "Participant", locale))
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+            if fill {
+                contactFillCard(needName: needName, needPhone: needPhone)
+            } else {
+                contactSavedRow
+            }
+        }
+    }
+
+    private func contactFillCard(needName: Bool, needPhone: Bool) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x3) {
+                Text(verbatim: PlayCloseCopy.text("姓名", "Name", locale))
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text2)
+                if needName {
+                    TextField(
+                        "",
+                        text: $contactNameDraft,
+                        prompt: Text(verbatim: PlayCloseCopy.text("输入姓名", "Enter name", locale))
+                            .foregroundStyle(CYDS.Tone.text3)
+                    )
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .textContentType(.name)
+                    .submitLabel(.done)
+                    .focused($contactNameFocused)
+                    .disabled(contactNameBusy)
+                    .accessibilityLabel(PlayCloseCopy.text("姓名", "Name", locale))
+                    .onSubmit { saveCheckoutName() }
+                    .onChange(of: contactNameFocused) { _, focused in
+                        if !focused { saveCheckoutName() }
+                    }
+                    .onChange(of: contactNameDraft) { _, _ in
+                        if contactNameError != nil { contactNameError = nil }
+                    }
+                } else {
+                    Text(verbatim: contactSavedName)
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text)
+                }
+            }
+            if needName, let contactNameError, !contactNameError.isEmpty {
+                Text(verbatim: contactNameError)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.danger)
+                    .accessibilityIdentifier("topic.contactSheet.error")
+            }
+            if needPhone {
+                // WeChat `getPhoneNumber`. Not wired: no WeChat SDK and no `/api/getwxbindphone`.
+                Button(action: {}) {
+                    HStack(spacing: CYDS.Space.x3) {
+                        Text(verbatim: PlayCloseCopy.text("手机号", "Phone", locale))
+                            .cyText(.body)
+                            .foregroundStyle(contactPhoneAlert ? CYDS.Tone.danger : CYDS.Tone.text2)
+                        Spacer(minLength: CYDS.Space.x2)
+                        Text(verbatim: PlayCloseCopy.text("绑定手机号", "Bind phone", locale))
+                            .cyText(.body)
+                            .foregroundStyle(contactPhoneAlert ? CYDS.Tone.danger : CYDS.Tone.text)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(CYDS.Tone.text3)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(PlayCloseCopy.text("绑定手机号", "Bind phone", locale))
+                .accessibilityIdentifier("topic.contactSheet.bindPhone")
+            } else {
+                HStack(spacing: CYDS.Space.x3) {
+                    Text(verbatim: PlayCloseCopy.text("手机号", "Phone", locale))
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text2)
+                    Text(verbatim: Self.maskedContactPhone(contactBoundPhone))
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text)
+                }
+            }
+        }
+        .padding(CYDS.Space.x4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+    }
+
+    private var contactSavedRow: some View {
+        Button(action: {}) {
+            HStack(spacing: CYDS.Space.x3) {
+                Text(verbatim: PlayCloseCopy.text("参与人", "Participant", locale))
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text2)
+                if !contactSavedName.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: contactSavedName)
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                        if !contactBoundPhone.isEmpty {
+                            Text(verbatim: Self.maskedContactPhone(contactBoundPhone))
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
+                    }
+                }
+                Spacer(minLength: CYDS.Space.x2)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(CYDS.Tone.text3)
+            }
+            .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(PlayCloseCopy.text("修改参与人信息", "Edit participant", locale))
+        .accessibilityIdentifier("topic.contactSheet.profile")
+        .padding(CYDS.Space.x4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+    }
+
+    /// `checkout-profile.js` maskPhone: first 3 + **** + last 4 when the number is at least 7 characters.
+    private static func maskedContactPhone(_ phone: String) -> String {
+        guard phone.count >= 7 else { return phone }
+        return "\(phone.prefix(3))****\(phone.suffix(4))"
     }
     private func content(_ value: TopicDetail) -> some View {
         ScrollView {
@@ -1945,25 +2051,33 @@ struct TopicDetailView: View {
     private func sellsSelfPlay(_ value: TopicDetail) -> Bool {
         value.selfPlay == 1 && value.canOfferPurchase && !saleClosed(value) && selfPlayOnSale(value)
     }
-    private func saveContactBeforeSelfPlay() {
+    /// Name blur/confirm (`onCheckoutNameSave`). An empty leave is not an error. The name is not
+    /// posted until a phone is already bound. The phone itself is the WeChat bind row, not a text field.
+    private func saveCheckoutName() {
+        let draft = contactNameDraft
+        if !contactSavedName.isEmpty || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return }
+        if contactBoundPhone.isEmpty || contactNameBusy { return }
         guard let save = popupCloseActions.saveUserPhoneAndName else {
-            contactSaveError = PlayCloseCopy.text("暂时无法保存，请稍后再试", "Can't save right now. Try again later", locale)
+            contactNameError = PlayCloseCopy.text("参与人信息暂时没有保存，请重试", "Participant details were not saved. Try again", locale)
             return
         }
-        contactSaveError = nil
-        popupBusy = true
+        contactNameError = nil
+        contactNameBusy = true
         Task {
-            defer { popupBusy = false }
-            switch await save(contactRealName, contactPhone) {
+            defer { contactNameBusy = false }
+            switch await save(draft, contactBoundPhone) {
             case .success:
-                showingContactSheet = false
-                topicToastMessage = PlayCloseCopy.text("资料已保存，请继续建单", "Contact saved. Continue placing your order", locale)
-                asSignedIn { showingSelfPlay = true }
+                contactSavedName = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+                contactNameDraft = ""
+                contactNameError = nil
             case .failure(let error):
-                // The toast sits under this sheet, so the reason shows in the sheet itself.
-                // MP shows the server's own reason (e.g. 请输入正确的手机号) under the field.
-                if case PublisherLifecycleError.rejected(let message) = error { contactSaveError = message }
-                else { contactSaveError = PlayCloseCopy.text("保存失败，请检查姓名与手机号", "Save failed. Check name and phone", locale) }
+                if case PublisherLifecycleError.rejected(let message) = error, !message.isEmpty {
+                    contactNameError = message
+                } else if case PublisherLifecycleError.rejected = error {
+                    contactNameError = PlayCloseCopy.text("参与人信息暂时没有保存，请重试", "Participant details were not saved. Try again", locale)
+                } else {
+                    contactNameError = PlayCloseCopy.text("网络没连上，请检查后重试", "No network. Check your connection and try again", locale)
+                }
             }
         }
     }
