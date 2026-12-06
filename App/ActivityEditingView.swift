@@ -261,6 +261,11 @@ import SwiftUI
     private func label(_ key: String) -> Text { Text(LocalizedStringKey(key), tableName: "ActivityEditing") }
 
     private var editingStatusLabel: String {
+        // MP activity/index.wxml: a failed save of an existing activity titles the inline error 修改没有保存.
+        // The server reason stays in `owner.rejection` under this label. The catalog key `rejected` is left unchanged.
+        if owner.status == "rejected" || owner.status == "notSent" {
+            return locale.pick("修改没有保存", "Changes weren't saved")
+        }
         let key = owner.status.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { return "—" }
         let resolved = String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: key), table: "ActivityEditing", locale: locale))
