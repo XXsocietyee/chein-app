@@ -489,11 +489,11 @@ import QuestifyCore
             // MP entry-peek head: 附近活动 tab, then the 本城推荐 / `<城市> · N 处推荐` tab when a city strip exists.
             // This replaces the native r2 all/activities/places/routes/teams picker (MP structure wins).
             if let strip = cityStrip {
-                Picker(selection: $showsCityTab) {
-                    Text("roam.w208.entry.title").tag(false)
-                    cityTabLabel(strip).tag(true)
-                } label: { Text("roam.w208.entry.title") }
-                .cyAdaptiveSegmented()
+                // MP entry-peek tabs are plain text (`entry-peek__tab` 附近活动 / entryCityLabel), the same chip rail as the roam browser.
+                HStack(spacing: CYSpacing.sm) {
+                    CYFilterChip("roam.w208.entry.title", systemImage: "", isSelected: !showsCityTab) { showsCityTab = false }
+                    cityTabChip(strip)
+                }
                 .textCase(nil)
                 .accessibilityIdentifier("city.roam.nearby")
             } else {
@@ -563,8 +563,13 @@ import QuestifyCore
     }
 
     /// MP `entryCityLabel`: `<城市> · N 处推荐` when the map faces a catalog city, else 本城推荐.
-    private func cityTabLabel(_ strip: RoamCityGuideStrip) -> Text {
-        strip.inCity ? Text("roam.cityGuide.tab.inCity \(appLocalized(String.LocalizationValue(strip.city.name), locale: locale)) \(strip.items.count)") : Text("roam.cityGuide.tab.default")
+    @ViewBuilder private func cityTabChip(_ strip: RoamCityGuideStrip) -> some View {
+        if strip.inCity {
+            let name = appLocalized(String.LocalizationValue(strip.city.name), locale: locale)
+            CYFilterChip("roam.cityGuide.tab.inCity \(name) \(strip.items.count)", systemImage: "", isSelected: showsCityTab) { showsCityTab = true }
+        } else {
+            CYFilterChip("roam.cityGuide.tab.default", systemImage: "", isSelected: showsCityTab) { showsCityTab = true }
+        }
     }
 
     /// MP `onEntryCityPlaceTap`: open the loaded place that carries the card's seed tag (never matched by name).

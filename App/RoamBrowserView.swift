@@ -693,8 +693,8 @@ struct RoamBrowserView: View {
         footprintEdgeEnabled = flags.isOn("roamNpcEvent")
     }
     /// Latest saved track edge, only when `roamNpcEvent` is on and a neighbour tile is still unlit.
+    /// `closeFootprintHint` stays dismissed for the rest of this visit; a later area read does not bring the card back.
     private func loadFootprintHint() async {
-        footprintDismissed = false
         guard footprintEdgeEnabled, let experience = experienceReader, let tiles = tileMemoryReader,
               let current = reader.searchArea?.coordinate else {
             footprintHint = nil
@@ -799,11 +799,7 @@ struct RoamItemRow: View {
                 if item.coordinate == nil { Label("roam.noCoordinates", systemImage: "mappin.slash").cyText(.meta) }
             }
             Spacer(minLength: 0)
-            if case .place(let place) = item, place.type == 2, !place.isDemoBrowse {
-                Text("roam.goHere").cyText(.label)
-                    .accessibilityLabel(Text("roam.goHere.a11y \(place.name)"))
-                    .accessibilityIdentifier("roam.goHere.\(place.id)")
-            } else if navigable {
+            if navigable {
                 Image(systemName: "chevron.right").foregroundStyle(CYColor.textTertiary).font(.caption)
             }
         }
