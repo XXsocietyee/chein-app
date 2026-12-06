@@ -490,6 +490,24 @@ import SwiftUI
                             .accessibilityIdentifier("club.notify.previewRetry")
                     }
                 }
+            } else if let failure, route.operation == .cancelOccurrence {
+                // MP event-ops wxml: danger 重试取消本场 only when cancellationState === 'error', beside 本场取消未完成.
+                // readback-error stays 刷新 on the receipt. The confirm action stays 取消本场.
+                CYGroupedSectionCard {
+                    Text("clubOpsEvent.cancel.incomplete", tableName: "ClubOpsEvent")
+                        .cyText(.cardTitle).foregroundStyle(CYDS.Tone.danger)
+                        .accessibilityIdentifier("clubOpsEvent.cancel.incomplete")
+                    if let message = failure.message { Text(verbatim: message).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2) }
+                    else { Text(LocalizedStringKey(failure.localizationKey)).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2) }
+                    if !locked {
+                        Button { Task { await retryCancelOccurrence() } } label: {
+                            Text(verbatim: locale.pick("重试取消本场", "Retry cancelling this occurrence"))
+                        }
+                        .buttonStyle(.cy(.destructive, fullWidth: true))
+                        .disabled(busy || identity == nil)
+                        .accessibilityIdentifier("clubOpsEvent.cancel.retry")
+                    }
+                }
             } else if let failure {
                 CYGroupedSectionCard {
                     Text(LocalizedStringKey(failure.localizationKey))
@@ -1091,6 +1109,12 @@ import SwiftUI
         coordinator.cancelReview()
         draft = .init(operation: route.operation, scope: route.scope)
         await submitDirectly()
+    }
+    /// MP event-ops `cancelCurrentOccurrence` after a failed cancel write. The confirm dialog action stays 取消本场.
+    private func retryCancelOccurrence() async {
+        guard route.operation == .cancelOccurrence, !busy, !locked else { return }
+        if review == nil { await prepare() }
+        if let pending = review { cancelConfirmReview = pending }
     }
     private func prepare() async {
         guard !Task.isCancelled, draft.operation == route.operation, draft.scope == route.scope,

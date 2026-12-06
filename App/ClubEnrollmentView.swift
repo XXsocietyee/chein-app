@@ -96,7 +96,13 @@ extension EnvironmentValues {
                         .padding(.horizontal, CYDS.Space.pageX)
                         .accessibilityIdentifier("club.enroll.headerLine")
                 }
-                if reader.loading, reader.hasLoaded {
+                if reader.confirmingRosterPermission {
+                    // MP enroll wxml: permissionState === 'loading', before the roster read starts.
+                    CYSkeleton(variant: .row, labelText: Text(verbatim: locale.pick("正在确认报名名册查看权限", "Checking roster viewing permission")))
+                        .accessibilityIdentifier("club.enroll.permission")
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else if reader.loading, reader.hasLoaded {
                     // CLB-r9-enroll-01 (MP enroll wxml:18): a refresh over a loaded roster says 正在更新报名名册… and keeps it.
                     CYGroupedSectionCard {
                         HStack(spacing: CYDS.Space.x2) {
@@ -111,8 +117,8 @@ extension EnvironmentValues {
                     }
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 } else if reader.loading {
-                    // MP enroll wxml: permissionState === 'loading' skeleton. The later refresh line stays 正在更新报名名册….
-                    CYSkeleton(variant: .row, labelText: Text(verbatim: locale.pick("正在确认报名名册查看权限", "Checking roster viewing permission")))
+                    // MP enroll wxml: teamsState === 'loading' after permission is ready. 正在加载报名名册.
+                    CYSkeleton(variant: .row, label: "club.enroll.loading")
                         .accessibilityIdentifier("club.enroll.loading")
                         .padding(.horizontal, CYDS.Space.pageX)
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
