@@ -505,19 +505,41 @@ import SwiftUI
             .groupBoxWrapped()
             .accessibilityElement(children: .contain).accessibilityIdentifier("nearby.team.\(team.id.rawValue)")
     }
+    /// MP nearby leader sheet (index.wxml): 我的队伍 · heading, 申请加入(N), then 暂无申请 when the list is empty.
+    /// A loaded length of 0 is painted; the section is absent until that read succeeds.
     @ViewBuilder private var applicantSection: some View {
         if let teamID = coordinator.applicantsTeamID {
-            Text("nearby.applicants").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader)
-            if coordinator.applicants.isEmpty { CYEmptyState(systemImage: "person.badge.plus", "nearby.applicants.empty") }
+            if let team = coordinator.teams.first(where: { $0.id == teamID }) {
+                let heading = NearbyTeamPresentation.heading(team)
+                Text(verbatim: appLocalized("nearby.w208.myTeams", locale: locale) + (heading.isEmpty ? "" : " · " + heading))
+                    .cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            Text(verbatim: PlayAreaPopupCopy.text("申请加入(\(coordinator.applicants.count))", "Apply to join (\(coordinator.applicants.count))", locale: locale))
+                .cyText(.body).foregroundStyle(CYColor.textSecondary)
+            if coordinator.applicants.isEmpty {
+                Text("fixr8.team.applicants.empty").cyText(.body).foregroundStyle(CYColor.textSecondary)
+            }
             ForEach(coordinator.applicants) { applicant in
+                let shownName = applicant.name.isEmpty ? appLocalized("nearby.player", locale: locale) : applicant.name
                 VStack(alignment: .leading, spacing: 10) {
-                    if applicant.name.isEmpty { Text("nearby.player").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary) } else { Text(verbatim: applicant.name).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary) }
-                    CYStatusChip("nearby.applicant.ticket", tone: .info, systemImage: "ticket")
-                    if let date = applicant.appliedAt?.date() { LabeledContent("nearby.appliedAt") { Text(date, style: .relative) } }
-                    expiry(applicant.applyExpireTime)
+                    Text(verbatim: shownName).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                    // Same row shape as team detail: 持本场票 · …前申请 · …后失效 (team-applicant-rows.js).
+                    TimelineView(.periodic(from: .now, by: 60)) { context in
+                        G1TeamApplicantSubline(parts: TeamApplicantSubPart.parts(
+                            appliedAt: applicant.appliedAt?.date(),
+                            expireAt: applicant.applyExpireTime?.date(),
+                            now: context.date))
+                    }
+                    .cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
                     if !applicant.message.isEmpty { Text(verbatim: appQuoted(applicant.message, locale: locale)).fixedSize(horizontal: false, vertical: true) }
-                    actionButton(.handle(team: teamID, applicant: applicant.id, approved: true))
-                    actionButton(.handle(team: teamID, applicant: applicant.id, approved: false), style: .secondary)
+                    // Unit contract: 拒绝 (secondary) on the left, 同意 (primary) on the right, one row.
+                    HStack(spacing: 8) {
+                        actionButton(.handle(team: teamID, applicant: applicant.id, approved: false), style: .secondary, fullWidth: false)
+                            .accessibilityLabel(Text("fixr8.team.applicants.rejectA11y \(shownName)"))
+                        actionButton(.handle(team: teamID, applicant: applicant.id, approved: true), fullWidth: false)
+                            .accessibilityLabel(Text("fixr8.team.applicants.approveA11y \(shownName)"))
+                    }
                 }.padding().accessibilityIdentifier("nearby.applicant.\(applicant.id.rawValue)")
             }
         }
@@ -667,9 +689,9 @@ import SwiftUI
         }
     }
     /// Hidden when this build cannot send team actions, instead of a button that leads nowhere.
-    @ViewBuilder private func actionButton(_ action: NearbyTeamAction, style: CYPillStyle = .primary) -> some View {
+    @ViewBuilder private func actionButton(_ action: NearbyTeamAction, style: CYPillStyle = .primary, fullWidth: Bool = true) -> some View {
         if coordinator.canSubmit {
-            CYPillButton(LocalizedStringKey(action.key), style: style) { model.prepare(action) }
+            CYPillButton(LocalizedStringKey(action.key), style: style, fullWidth: fullWidth) { model.prepare(action) }
                 .disabled(model.running || !coordinator.allowed(action)).accessibilityIdentifier("nearby.\(action.operation).\(action.teamID.rawValue)")
         }
     }

@@ -158,7 +158,6 @@ struct RoamPlaceExtrasSection: View {
     @State private var copiedNotice: String?
     @State private var myStars = 0
     @State private var myText = ""
-    @State private var showingReviewSheet = false
     @State private var toastMessage: String?
     /// i18n r1: quote/review cards widen with Dynamic Type so English copy wraps inside the card.
     @ScaledMetric(relativeTo: .body) private var quoteCardWidth: CGFloat = 240
@@ -166,43 +165,27 @@ struct RoamPlaceExtrasSection: View {
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
 
     var body: some View {
+        // MP nearby official card, expanded (index.wxml): 资料来源, 地点玩法, 小红书 / rows,
+        // 网上怎么说, 玩家评价, the composer, then the photo 资料来源.
         Section {
+            if !extras.sources.isEmpty { sourcesRow(extras.sources) }
             if let game = extras.game { gameCard(game) }
             infoRows
             if !extras.quotes.isEmpty { quotes }
             reviews
-            if extras.game?.completed == true && !extras.reviewed {
-                Button {
-                    showingReviewSheet = true
-                } label: {
-                    Text(verbatim: c.t("评价据点", "Review this place"))
-                }
-                .accessibilityIdentifier("roam.place.reviewSheetOpen")
-            }
+            if extras.game?.completed == true && !extras.reviewed { compose }
             if let credit = extras.photoCredit, !credit.isEmpty { creditRow(credit) }
-            if !extras.sources.isEmpty { sourcesRow(extras.sources) }
             if let copiedNotice {
                 Text(verbatim: copiedNotice).cyText(.meta).foregroundStyle(CYColor.successText)
                     .accessibilityAddTraits(.updatesFrequently)
             }
         }
         .accessibilityIdentifier("roam.place.extras")
-        .cySheet(isPresented: $showingReviewSheet) {
-            PlayCloseSheetHost(
-                title: c.t("评价据点", "Review Place"),
-                detents: [.half],
-                onClose: { showingReviewSheet = false }
-            ) {
-                compose
-                    .padding(CYSpacing.pageHorizontal)
-                    .padding(.bottom, CYSpacing.lg)
-            }
-        }
         .cyToast(verbatimMessage: $toastMessage)
-        // MP onReviewSubmit: 评价已发布 only after the server accepted it; the composer clears and closes.
+        // MP onReviewSubmit: 评价已发布 only after the server accepted it; the composer clears.
         .onChange(of: extras.reviewed) { was, now in
             guard !was, now else { return }
-            myStars = 0; myText = ""; showingReviewSheet = false
+            myStars = 0; myText = ""
             toastMessage = c.t("评价已发布", "Review published")
         }
     }
@@ -414,16 +397,21 @@ struct RoamPlaceExtrasSection: View {
                 }
             }
         } label: {
-            Text(verbatim: c.t("资料来源", "Sources")).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+            Text(verbatim: sourceToggle(sourcesOpen)).cyText(.meta).foregroundStyle(CYColor.textSecondary)
         }
         .accessibilityIdentifier("roam.place.sources")
+    }
+
+    /// MP `资料来源 展开` / `资料来源 收起` on both the link list and the photo credit.
+    private func sourceToggle(_ open: Bool) -> String {
+        c.t(open ? "资料来源 收起" : "资料来源 展开", open ? "Hide sources" : "Show sources")
     }
 
     private func creditRow(_ credit: String) -> some View {
         DisclosureGroup(isExpanded: $creditOpen) {
             Text(verbatim: credit).cyText(.meta).foregroundStyle(CYColor.textSecondary).textSelection(.enabled)
         } label: {
-            Text(verbatim: c.t("照片来源与许可", "Photo sources and licenses")).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+            Text(verbatim: sourceToggle(creditOpen)).cyText(.meta).foregroundStyle(CYColor.textSecondary)
         }
         .accessibilityIdentifier("roam.place.photoCredit")
     }
