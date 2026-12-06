@@ -376,27 +376,38 @@ struct RoamRecordedStats: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let record: RoamHistoryRecord
     var body: some View {
-        // Mini-program kv: 总距离 / 时长 / 探店 / 到达 / 探索度 rows with hairlines; a missing value shows —.
+        // scene-roam-session UI-04: an unreadable distance, shop count, or explore percent paints 0
+        // (0 km, 0 家, 0%). Duration stays — when it cannot be read. A real 0 stays 0.
         VStack(spacing: 0) {
             row("roam.experience.distance") {
-                if let distance = record.distance { Text(LocaleDisplay.roadNumber(kilometers: distance, locale: locale), format: .number.precision(.fractionLength(1))) + Text(verbatim: " ") + Text(LocalizedStringKey(LocaleDisplay.usesMiles(locale) ? "unit.mile.abbr" : "roam.history.km")) }
-                else { missing }
+                if let distance = record.distance {
+                    Text(LocaleDisplay.roadNumber(kilometers: distance, locale: locale), format: .number.precision(.fractionLength(1)))
+                        + Text(verbatim: " ") + distanceUnit
+                } else {
+                    Text(verbatim: "0") + Text(verbatim: " ") + distanceUnit
+                }
             }
             row("roam.experience.duration") {
-                if let duration = record.durationText { Text(verbatim: duration) } else { missing }
+                if let duration = record.durationText { Text(verbatim: duration) } else { missingDuration }
             }
             row("roam.experience.shops") {
-                if let shops = record.shops { Text("roamSub.w208.session.shopsValue \(shops)") } else { missing }
+                Text("roamSub.w208.session.shopsValue \(record.shops ?? 0)")
             }
             // MP scene-roam-session `到达 {{footprints}} 处`: unique reached places (`footprintCount`).
             row("roam.session.arrived") { Text("roam.session.arrivedValue \(record.footprintCount)") }
             row("roam.experience.explorePct") {
-                if let pct = record.explorePct { Text(verbatim: "\(pct)%") } else { missing }
+                let percent = record.explorePct.flatMap { (0...100).contains($0) ? $0 : nil } ?? 0
+                Text(verbatim: "\(percent)%")
             }
         }.monospacedDigit()
     }
-    /// MP shows — for a missing value; VoiceOver says "Unknown" / "未知", not "dash".
-    private var missing: some View {
+    /// Live scene distance unit is `km`. A miles locale keeps that row's road unit.
+    private var distanceUnit: Text {
+        if LocaleDisplay.usesMiles(locale) { Text("unit.mile.abbr") }
+        else { Text(verbatim: "km") }
+    }
+    /// Unreadable duration only. VoiceOver says Unknown / 未知.
+    private var missingDuration: some View {
         Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue"))
     }
     private func row(_ label: LocalizedStringKey, @ViewBuilder value: () -> some View) -> some View {

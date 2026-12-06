@@ -238,7 +238,7 @@ private func passportDuration(_ seconds: Int, locale: Locale) -> String {
         .cySheet(isPresented: $showShare) {
             Group {
                 if let record = model.supplement, let localReader, scenePhase == .active {
-                    NavigationStack { RoamHistoryShareView(record: record, reader: localReader) }
+                    NavigationStack { RoamHistoryShareView(record: record, reader: localReader, sessionFootprintCopy: true) }
                 }
             }.cySheet(detents: [.large])
         }
