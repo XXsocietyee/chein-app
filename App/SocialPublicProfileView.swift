@@ -149,6 +149,13 @@ import SwiftUI
                                     if let badge = publicRoleBadge(profile.role) {
                                         Text(verbatim: badge).cyText(.bodyCompact).foregroundStyle(.secondary)
                                     }
+                                    // parseCity reads only userInfo.city. Empty and "—" stay hidden.
+                                    if let city = profile.city {
+                                        Text(verbatim: city)
+                                            .cyText(.bodyCompact)
+                                            .foregroundStyle(.secondary)
+                                            .accessibilityIdentifier("social.profile.city")
+                                    }
                                 } else if let level = profile.level, level > 0 {
                                     // Own page: MP cy/profile wxml:69 `wx:if="{{growthLevel > 0}}"`.
                                     HStack(spacing: 6) {
@@ -366,7 +373,9 @@ import SwiftUI
             }
             .accessibilityIdentifier("social.profile")
             .cyFullScreenCover(item: $workImagePreview) { preview in SocialProfileImagePreviewPager(preview: preview) }
-            .cySheet(item: $reportTarget) { target in UGCReportSheet(presentation: target) }
+            .cySheet(item: $reportTarget) { target in
+                UGCReportSheet(presentation: target, title: "ugc.safety.sheet.reportMember")
+            }
             .toolbar {
                 if reader.identity.accountID != memberID, memberID > 0,
                    let shareURL = PublicContentShareLink.playerProfile(memberID: memberID) {
