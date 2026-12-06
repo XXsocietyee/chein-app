@@ -1468,13 +1468,7 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
                 .accessibilityIdentifier("square.detail.viewTemplate")
                 SquareRelatedTopicLink(post: post, source: source, squareReader: reader, titleKey: "square.play.try", onSelect: onSelectTopic)
             }
-            if remixable, remix.copiedReceipt == nil, let message = TopicTemplateUseModel.message(for: remix.state) {
-                Text(verbatim: message)
-                    .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.text2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("square.detail.viewTemplate.message")
-            }
+            remixFailureLine
         }
         .padding(CYDS.Space.x3)
         .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
@@ -1513,6 +1507,46 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
         let selected = SquareRelatedTopicSelection(route: route, squareScope: context.squareScope, topicScope: context.reader.scope)
         guard selected.isCurrent(squareScope: reader.scope, topicScope: context.reader.scope) else { return }
         onOpenTopic(selected)
+    }
+    /// MP `topic-template-remix.js`: a response that is not code 200 with a topic id shows the server message,
+    /// or 模板改编失败 when it sent none. A dropped request shows 网络错误，请重试, not the topic page's 结果未确认 line.
+    @ViewBuilder private var remixFailureLine: some View {
+        if remixable {
+            switch remix.state {
+            case .failed(let message):
+                remixRefusalText(message)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("square.detail.viewTemplate.message")
+            case .unknown:
+                Text("square.detail.remixNetwork")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("square.detail.viewTemplate.message")
+            case .unavailable, .readOnly:
+                if let message = TopicTemplateUseModel.message(for: remix.state) {
+                    Text(verbatim: message)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("square.detail.viewTemplate.message")
+                }
+            default:
+                EmptyView()
+            }
+        }
+    }
+    /// The topic page's empty refusal is 使用模板失败. This card uses 模板改编失败 for that same empty case.
+    @ViewBuilder private func remixRefusalText(_ message: String) -> some View {
+        let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        let generic = W8Text.t("使用模板失败", "Could not use this template")
+        if trimmed.isEmpty || trimmed == generic {
+            Text("square.detail.remixFailed")
+        } else {
+            Text(verbatim: trimmed)
+        }
     }
     /// MP `看看模板`: a template remixes (`goRemixTemplate`, sign in first); any other play card opens the topic.
     private func viewTemplate() {
