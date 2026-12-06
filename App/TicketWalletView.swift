@@ -7,7 +7,7 @@ import SwiftUI
     var onSignIn: (() -> Void)? = nil
     var makeTeamCoordinator: (() -> TeamCoordinator)? = nil
     var orderLifecycleCoordinator: OrderLifecycleCoordinator? = nil
-    /// Source nav「+」去探索主题 (r3 票夹, hengyin 57815ec71). Hidden until the host wires it.
+    /// Empty-state 去探索 (`goExplore` → 首页). The live nav paints the 票夹 title only.
     var onExplore: (() -> Void)? = nil
     /// Topic page opens the wallet on this topic's ticket (`topicId` query). Nil keeps the first row.
     var focusTopicID: Int? = nil
@@ -16,15 +16,10 @@ import SwiftUI
     var focusRegistrationID: Int? = nil
     /// Pushed inside a host stack (deep link, topic, participation): no own NavigationStack (PLY-21-9).
     var isPushed = false
-    /// Optional single-order bundle balance model for the 自由探索卡包 tab.
-    var bundleOrder: BundleOrderReadModel? = nil
-    /// Optional free-explore bundle receipt summary for the 自由探索卡包 tab.
-    var bundleReceipt: FreeExploreReceiptSummary? = nil
     @Environment(\.ticketWalletPendingOrderProvider) private var pendingOrderProvider
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model = TicketWalletScreenModel<TicketWalletSnapshot>()
     @State private var isVisible = false
-    @State private var selectedTab: TicketWalletTab = .orienteering
     @State private var carouselTicketID: Int?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
@@ -45,11 +40,7 @@ import SwiftUI
         // whose disappearance cancelled the first load (TicketWalletFlowTests, 2026-11-14).
         ScrollViewReader { proxy in
         TicketWalletStack(embedded: !isPushed) {
-            VStack(spacing: 0) {
-                if reader.isAuthenticated && reader.isConfigured {
-                    walletTabBar
-                }
-                List {
+            List {
                     if !reader.isAuthenticated {
                         TicketWalletIssueView(issue: .login, signIn: onSignIn)
                             .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
@@ -69,11 +60,36 @@ import SwiftUI
                             .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     } else if let snapshot = model.value(owner: key) {
                         focusSection
-                        walletTabContent(snapshot: snapshot,
-                                         offeredPresentation: offeredPresentation,
-                                         offeredPendingPresentation: offeredPendingPresentation)
+                        // MP signup: one deck titled 票夹. Route, session and free-explore tickets share it.
+                        if snapshot.tickets.isEmpty {
+                            // A partial empty response never claims the whole wallet is empty. MP empty is「还没有票」, no sub line.
+                            ContentUnavailableView {
+                                Label {
+                                    Text(LocalizedStringKey(snapshot.partialFailure == nil ? "ticketWallet.empty" : "ticketWallet.partialEmpty"))
+                                        .accessibilityIdentifier("ticketWallet.empty")
+                                } icon: { Image(systemName: "ticket") }
+                            } actions: { CYStateActions {
+                                // MP signup empty shell has one primary 去探索 (goExplore → 首页).
+                                if let onExplore, snapshot.partialFailure == nil {
+                                    Button(action: onExplore) { Text("ticketWallet.emptyExplore") }
+                                        .buttonStyle(.cy(.primary))
+                                        .accessibilityIdentifier("ticketWallet.empty.explore")
+                                }
+                            } }
+                            .listRowBackground(Color.clear)
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        } else {
+                            ForEach(Array(snapshot.tickets.enumerated()), id: \.offset) { rowIndex, ticket in
+                                Section {
+                                    walletTicketCard(rowIndex: rowIndex, ticket: ticket,
+                                                     offeredPresentation: offeredPresentation,
+                                                     offeredPendingPresentation: offeredPendingPresentation)
+                                }
+                                .listRowBackground(CYDS.Tone.card)
+                            }
+                        }
                     }
-                    if selectedTab == .orienteering && !companions.isEmpty {
+                    if !companions.isEmpty {
                         // R8-MEM-21-1: companion seats join the wallet as 同伴席位 rows (MP signup index.js:293-300).
                         Section {
                             ForEach(companions, id: \.invitationID) { seat in
@@ -96,7 +112,6 @@ import SwiftUI
                 .background(CYDS.Tone.bg)
                 .contentMargins(.horizontal, CYDS.Space.pageX, for: .scrollContent)
                 .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.isLoading)
-                .animation(CYMotion.token(.snappy, reduceMotion: reduceMotion), value: selectedTab)
                 .refreshable {
                     // Stay on the permit this screen already holds. Refresh does not open another read.
                     let current = model.presentation
@@ -105,20 +120,11 @@ import SwiftUI
                     await model.refresh(presentation: current, currentOwner: key) { await load(presentation: $0) }
                 }
                 .accessibilityIdentifier("ticketWallet.list")
-            }
-            .background(CYDS.Tone.bg)
             .cyDomainScreen(.player)
             .cyLargePageTitle("ticketWallet.title")
             .cyHideTabBar()
             .toolbar {
                 if let onClose { ToolbarItem(placement: .cancellationAction) { Button("action.close", action: onClose) } }
-                // PLY-21-8 MP-first: signup/index.wxml:16-18 (F13) has no status filter; one list, so no 票夹 ▾ menu.
-                if let onExplore {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button(action: onExplore) { Label { Text("mpfresh.ticketWallet.explore", tableName: "MpFresh") } icon: { Image(systemName: "plus") } }
-                            .accessibilityIdentifier("ticketWallet.explore")
-                    }
-                }
             }
             .onChange(of: key) { _, _ in replacePresentation() }
             .onChange(of: pendingOrderProvider?.owner) { _, _ in replacePresentation() }
@@ -160,209 +166,6 @@ import SwiftUI
         }
         }
     }
-    /// Tier 2 bare text tab bar separating 城市定向 tickets from the 自由探索卡包 bundle wallet.
-    private var walletTabBar: some View {
-        CYTextTabBar(
-            [
-                CYTabBarItem(TicketWalletTab.orienteering, verbatim: "城市定向"),
-                CYTabBarItem(TicketWalletTab.freeExploreBundle, verbatim: "自由探索卡包"),
-            ],
-            selection: $selectedTab
-        )
-        .padding(.horizontal, CYDS.Space.pageX)
-        .padding(.top, CYDS.Space.x1)
-        .background(CYDS.Tone.bg)
-        .accessibilityIdentifier("ticketWallet.walletTabs")
-    }
-
-    @ViewBuilder private func walletTabContent(
-        snapshot: TicketWalletSnapshot,
-        offeredPresentation: TicketWalletReadPresentation?,
-        offeredPendingPresentation: UUID
-    ) -> some View {
-        let indexed = Array(snapshot.tickets.enumerated())
-        let orienteeringRows = indexed.filter { !$0.element.isFreeExploreWallet }
-        let freeExploreRows = indexed.filter { $0.element.isFreeExploreWallet }
-        switch selectedTab {
-        case .orienteering:
-            if snapshot.tickets.isEmpty {
-                // A partial empty response never claims the whole wallet is empty. MP empty is「还没有票」, no sub line.
-                ContentUnavailableView {
-                    Label {
-                        Text(LocalizedStringKey(snapshot.partialFailure == nil ? "ticketWallet.empty" : "ticketWallet.partialEmpty"))
-                            .accessibilityIdentifier("ticketWallet.empty")
-                    } icon: { Image(systemName: "ticket") }
-                } actions: { CYStateActions {
-                    // mp-mine r3: MP signup empty shell has one primary 去探索 (goExplore → 首页).
-                    if let onExplore, snapshot.partialFailure == nil {
-                        Button(action: onExplore) { Text("ticketWallet.emptyExplore") }
-                            .buttonStyle(.cy(.primary))
-                            .accessibilityIdentifier("ticketWallet.empty.explore")
-                    }
-                } }
-                .listRowBackground(Color.clear)
-                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            } else if orienteeringRows.isEmpty {
-                ContentUnavailableView {
-                    Label {
-                        Text(verbatim: "暂无城市定向票")
-                            .accessibilityIdentifier("ticketWallet.orienteering.empty")
-                    } icon: { Image(systemName: "map") }
-                } description: {
-                    Text(verbatim: "自由探索路线与商家套餐已归类至「自由探索卡包」")
-                } actions: { CYStateActions {
-                    if !freeExploreRows.isEmpty || bundleOrder != nil || bundleReceipt != nil {
-                        Button {
-                            selectedTab = .freeExploreBundle
-                        } label: {
-                            Text(verbatim: "查看自由探索卡包")
-                        }
-                        .buttonStyle(.cy(.secondary))
-                        .accessibilityIdentifier("ticketWallet.switchToBundle")
-                    } else if let onExplore {
-                        Button(action: onExplore) { Text("ticketWallet.emptyExplore") }
-                            .buttonStyle(.cy(.primary))
-                    }
-                } }
-                .listRowBackground(Color.clear)
-                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            } else {
-                walletBucket(rows: orienteeringRows, titleKey: "ticketWallet.type.route", systemImage: "map",
-                             identifier: "ticketWallet.wallet.orienteering",
-                             offeredPresentation: offeredPresentation,
-                             offeredPendingPresentation: offeredPendingPresentation)
-            }
-        case .freeExploreBundle:
-            freeExploreBundleEntries
-            if !freeExploreRows.isEmpty {
-                walletBucket(rows: freeExploreRows, titleKey: "ticketWallet.type.explore", systemImage: "safari",
-                             identifier: "ticketWallet.wallet.freeExplore",
-                             offeredPresentation: offeredPresentation,
-                             offeredPendingPresentation: offeredPendingPresentation)
-            } else if bundleOrder == nil && bundleReceipt == nil {
-                ContentUnavailableView {
-                    Label {
-                        Text(verbatim: "暂无自由探索卡包")
-                            .accessibilityIdentifier("ticketWallet.bundle.empty")
-                    } icon: { Image(systemName: "safari") }
-                } description: {
-                    Text(verbatim: "已购自由探索路线或商家套餐卡包将显示在这里")
-                } actions: { CYStateActions {
-                    if let onExplore {
-                        Button(action: onExplore) { Text("ticketWallet.emptyExplore") }
-                            .buttonStyle(.cy(.primary))
-                            .accessibilityIdentifier("ticketWallet.bundle.explore")
-                    }
-                } }
-                .listRowBackground(Color.clear)
-                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-            }
-        }
-    }
-
-    @ViewBuilder private var freeExploreBundleEntries: some View {
-        if let bundleOrder {
-            Section {
-                NavigationLink {
-                    BundleWalletView(order: bundleOrder)
-                        .cyPushedChrome(domain: .player)
-                } label: {
-                    HStack(spacing: CYDS.Space.x3) {
-                        Label {
-                            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                                Text(verbatim: "套餐余额与权益")
-                                    .cyText(.cardTitle)
-                                    .foregroundStyle(CYDS.Tone.text)
-                                Text(verbatim: "查看剩余次卡、有效期与核销明细")
-                                    .cyText(.meta)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                            }
-                        } icon: {
-                            Image(systemName: "wallet.bifold")
-                                .foregroundStyle(CYDS.Tone.text)
-                        }
-                        Spacer(minLength: 0)
-                        CYSemanticStatusBadge(
-                            bundleActivationKind(bundleOrder.activation),
-                            title: Cloud03Copy.catalog(
-                                BundleOrderStatusPresentation.activationKey(bundleOrder.activation),
-                                table: BundleOrderStatusPresentation.table,
-                                locale: locale
-                            )
-                        )
-                    }
-                }
-                .accessibilityIdentifier("ticketWallet.bundle.orderLink")
-            }
-            .listRowBackground(CYDS.Tone.card)
-        }
-        if let bundleReceipt {
-            Section {
-                NavigationLink {
-                    FreeExploreBundleReceiptView(summary: bundleReceipt)
-                        .cyPushedChrome(domain: .player)
-                } label: {
-                    HStack(spacing: CYDS.Space.x3) {
-                        Label {
-                            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                                Text(verbatim: "自由探索核销凭证")
-                                    .cyText(.cardTitle)
-                                    .foregroundStyle(CYDS.Tone.text)
-                                Text(verbatim: "订单 \(bundleReceipt.registrationNo)")
-                                    .cyText(.meta)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                            }
-                        } icon: {
-                            Image(systemName: "doc.text")
-                                .foregroundStyle(CYDS.Tone.text)
-                        }
-                        Spacer(minLength: 0)
-                        CYSemanticStatusBadge(.approved, title: "有效")
-                    }
-                }
-                .accessibilityIdentifier("ticketWallet.bundle.receiptLink")
-            }
-            .listRowBackground(CYDS.Tone.card)
-        }
-    }
-
-    private func bundleActivationKind(_ activation: BundleActivation) -> CYStatusKind {
-        switch activation {
-        case .active: return .approved
-        case .pending: return .pending
-        case .expired, .refunded: return .canceled
-        case .unknown: return .neutral
-        }
-    }
-
-    /// PLY-21-2: open the focused registration once. In the usable list → scroll to it and open its detail (the detail
-    /// re-reads `registration/info` by id). Not in the usable list → `ticketDetail` decides; a miss stays
-    /// 未定位到原报名凭证 + 重试 (MP index.js:158-219).
-    @ViewBuilder private func walletBucket(
-        rows: [(offset: Int, element: TicketWalletTicket)],
-        titleKey: LocalizedStringKey,
-        systemImage: String,
-        identifier: String,
-        offeredPresentation: TicketWalletReadPresentation?,
-        offeredPendingPresentation: UUID
-    ) -> some View {
-        ForEach(Array(rows.enumerated()), id: \.element.offset) { bucketIndex, entry in
-            let rowIndex = entry.offset
-            let ticket = entry.element
-            Section {
-                walletTicketCard(rowIndex: rowIndex, ticket: ticket,
-                                 offeredPresentation: offeredPresentation,
-                                 offeredPendingPresentation: offeredPendingPresentation)
-            } header: {
-                if bucketIndex == 0 {
-                    TicketWalletBucketHeader(titleKey: titleKey, systemImage: systemImage, count: rows.count)
-                        .accessibilityIdentifier(identifier)
-                }
-            }
-            .listRowBackground(CYDS.Tone.card)
-        }
-    }
-
     @ViewBuilder private func walletTicketCard(
         rowIndex: Int,
         ticket: TicketWalletTicket,
@@ -405,7 +208,6 @@ import SwiftUI
         guard let focusRegistrationID, focusPhase == .idle, let tickets = model.value(owner: key)?.tickets else { return }
         guard let index = tickets.firstIndex(where: { $0.id == focusRegistrationID }) else { focusPhase = .resolving; return }
         focusPhase = .found
-        selectedTab = tickets[index].isFreeExploreWallet ? .freeExploreBundle : .orienteering
         proxy.scrollTo(index, anchor: .center)
         if !tickets[index].isWalletLocked { carouselTicketID = focusRegistrationID }
     }
@@ -462,7 +264,6 @@ import SwiftUI
         guard !didFocusTopic, let focusTopicID, let tickets = model.value(owner: key)?.tickets,
               let index = TicketWalletTopicFocus.index(in: tickets, topicID: focusTopicID) else { return }
         didFocusTopic = true
-        selectedTab = tickets[index].isFreeExploreWallet ? .freeExploreBundle : .orienteering
         proxy.scrollTo(index, anchor: .center)
     }
     private func replacePresentation() {
@@ -520,11 +321,6 @@ private struct TicketWalletStack<Content: View>: View {
     var body: some View {
         if embedded { NavigationStack { content } } else { content }
     }
-}
-
-private enum TicketWalletTab: String, Hashable {
-    case orienteering
-    case freeExploreBundle
 }
 
 enum TicketWalletFocusPhase: Equatable { case idle, resolving, found, missing }
@@ -762,26 +558,6 @@ private struct TicketWalletPerforation: View {
     }
 }
 
-/// Separate wallet stack header for 城市定向 and 自由探索 with rolling ticket count.
-private struct TicketWalletBucketHeader: View {
-    let titleKey: LocalizedStringKey
-    let systemImage: String
-    let count: Int
-    var body: some View {
-        HStack(spacing: CYDS.Space.x2) {
-            Label { Text(titleKey) } icon: { Image(systemName: systemImage).accessibilityHidden(true) }
-                .cyText(.caption)
-                .foregroundStyle(CYDS.Tone.text2)
-            Spacer(minLength: 0)
-            Text(verbatim: "\(count)")
-                .cyText(.caption)
-                .foregroundStyle(CYDS.Tone.text2)
-                .cyNumericRoll(Double(count))
-        }
-        .textCase(nil)
-    }
-}
-
 /// MP F13 tag. Upcoming「M月D日开始」(or 即将开始), 退款中, 已通关 / 未通关; nothing otherwise.
 struct TicketWalletCardTag: View {
     let ticket: TicketWalletTicket
@@ -881,7 +657,7 @@ struct TicketWalletSubline: View {
 }
 
 extension TicketWalletTicket {
-    /// Strict separation between 自由探索 (`lane == .route && productType == 2`) and 城市定向 wallets.
+    /// Free-explore route cards (`lane == .route && productType == 2`) share the one 票夹 deck.
     var isFreeExploreWallet: Bool { lane == .route && productType == 2 }
 
     /// MP `wType`: 城市定向 / 自由探索 for route tickets, 场次 for sessions. Unknown lane → nil (no sub-line).
