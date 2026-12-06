@@ -67,8 +67,8 @@ struct WalletFormatting {
 
     func signed(_ row: WalletLedgerRow, points: Bool, income: Bool) -> String {
         guard let source = row.signedText(points: points, income: income) else {
-            // A missing points change is an em dash. Money stays the existing unknown label.
-            return points ? PointsHistoryPageModel.unknownMark : appLocalized("wallet.unknown", locale: locale)
+            // A missing change is an em dash. A missing amount is not 待确认 and not 0.
+            return PointsHistoryPageModel.unknownMark
         }
         return points ? WalletNumberLocalization.text(source, locale: locale) : WalletNumberLocalization.money(source, locale: locale)
     }

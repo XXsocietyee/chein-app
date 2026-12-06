@@ -109,20 +109,19 @@ import Accessibility
                 LabeledContent { Text(verbatim: String(summary.unknownCount)) } label: { text("unknown") }
             }
         }
-        if model.pageModel.phase == .unknown || model.pageModel.phase == .empty {
+        if model.pageModel.phase == .unknown {
+            // A partial read has no trustworthy total. Empty is a real zero on the month card below, not this dash.
             Text(verbatim: model.pageModel.moneyText)
                 .font(.headline).monospacedDigit()
                 .accessibilityIdentifier("wallet.analysis.page")
         }
-        if slice.rows.isEmpty {
-            if slice.isPartial { readText("noVerifiedRecords") }
-            else {
-                ContentUnavailableView {
-                    Label { text("empty") } icon: { Image(systemName: "chart.bar.xaxis") }
-                }
-            }
-        }
-        else if let currency {
+        // MP analysis always draws the six-month card after a successful read. An empty ledger is a real zero
+        // sum (¥0 / 0.00), not 「还没有收支记录」 and not an unknown amount. No row means no currency, so the
+        // card uses CNY, the only unit money.wxs draws on this page.
+        let drawnCurrency = currency ?? ((slice.rows.isEmpty && !slice.isPartial) ? "CNY" : nil)
+        if slice.rows.isEmpty, slice.isPartial {
+            readText("noVerifiedRecords")
+        } else if let drawnCurrency {
             Section {
                 if let current = summary.months.last {
                     VStack(alignment: .leading, spacing: 4) {
@@ -133,12 +132,12 @@ import Accessibility
                         }
                         .font(.footnote).foregroundStyle(.secondary)
                         if summary.unknownCount > 0, current.count == 0 {
-                            monthAmount(current, summary: summary, currency: currency)
+                            monthAmount(current, summary: summary, currency: drawnCurrency)
                                 .cyText(.dataXL)
                                 .fixedSize(horizontal: false, vertical: true)
                         } else {
                             // Headline amount rolls when the month figure changes (reload, currency switch).
-                            Text(verbatim: WalletIncomeAnalysisPresentation.text(current.amount, currency: currency, locale: locale))
+                            Text(verbatim: WalletIncomeAnalysisPresentation.text(current.amount, currency: drawnCurrency, locale: locale))
                                 .cyText(.dataXL).contentTransition(.numericText())
                         }
                         if summary.unknownCount > 0 { text("knownSubtotal").font(.footnote).foregroundStyle(.secondary) }
@@ -152,17 +151,17 @@ import Accessibility
                         .accessibilityLabel(text("months"))
                         .accessibilityChartDescriptor(WalletIncomeMonthChartDescriptor(
                             months: summary.months.map { (label: $0.id, value: NSDecimalNumber(decimal: $0.amount).doubleValue,
-                                                          spoken: WalletIncomeAnalysisPresentation.text($0.amount, currency: currency, locale: locale)) },
+                                                          spoken: WalletIncomeAnalysisPresentation.text($0.amount, currency: drawnCurrency, locale: locale)) },
                             title: String(localized: LocalizedStringResource("wallet.analysis.months", table: "WalletIncomeAnalysis", locale: locale))))
-                    DisclosureGroup { monthRows(summary, currency: currency) } label: { text("months") }
-                } else { monthRows(summary, currency: currency) }
+                    DisclosureGroup { monthRows(summary, currency: drawnCurrency) } label: { text("months") }
+                } else { monthRows(summary, currency: drawnCurrency) }
             } header: { text("months") }
             if mode == .income {
                 Section {
                     if summary.sources.isEmpty { text("noSources") }
                     ForEach(summary.sources) { source in
                         VStack(alignment: .leading, spacing: 6) {
-                            LabeledContent { Text(verbatim: WalletIncomeAnalysisPresentation.text(source.amount, currency: currency, locale: locale)).monospacedDigit() } label: { text("source." + source.id) }
+                            LabeledContent { Text(verbatim: WalletIncomeAnalysisPresentation.text(source.amount, currency: drawnCurrency, locale: locale)).monospacedDigit() } label: { text("source." + source.id) }
                             ProgressView(value: sourceFraction(source, summary: summary))
                                 .tint(.green).accessibilityHidden(true)
                         }.accessibilityElement(children: .combine)

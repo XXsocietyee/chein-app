@@ -335,20 +335,35 @@ enum WalletPayoutCapability {
         }
     }
     /// 我的资产: icon rows with trailing amounts (— while unknown), all opening the existing assets screen.
+    /// MP earnings-overview: 待结算 adds the complaint-period amounts; 客诉处理中 appears only when disputed > 0;
+    /// amountsKnown false draws 可提现 / 待结算 as an em dash, never 0 or 金额待确认.
     private var assetsSection: some View {
         Section {
             let phase = WalletFundsStageClassifier.phase(WalletFundsStageClassifier.input(reader: reader, funds: funds))
-            let stages = WalletFundsStageClassifier.showsAmounts(phase) ? funds.value : nil
-            if WalletFundsStageClassifier.showsAmounts(phase) {
+            if phase == .unknown {
+                VStack(spacing: 0) {
+                    assetRow("creditcard", "wallet.assets.withdrawableLabel", nil)
+                    Divider()
+                    assetRow("clock.arrow.circlepath", "wallet.pendingSettlement", nil)
+                }
+                .accessibilityIdentifier("wallet.assets.unknown")
+            } else if WalletFundsStageClassifier.showsAmounts(phase), let stages = funds.value {
             NavigationLink { WalletAssetsView(reader: reader) } label: {
                 VStack(spacing: 0) {
-                    assetRow("creditcard", "wallet.assets.withdrawableLabel", stages.map { assetAmount($0.withdrawable, $0.currency) })
+                    assetRow("creditcard", "wallet.assets.withdrawableLabel", assetAmount(stages.withdrawable, stages.currency))
                     Divider()
-                    assetRow("clock.arrow.circlepath", "wallet.pendingSettlement", stages.map { assetAmount($0.pendingSettlement, $0.currency) })
-                    Divider()
-                    assetRow("exclamationmark.bubble", "wallet.assets.disputedLabel", stages.map { assetAmount($0.disputed, $0.currency) })
+                    assetRow("clock.arrow.circlepath", "wallet.pendingSettlement", pendingAmountText(stages))
+                    if stages.disputed.value > 0 {
+                        Divider()
+                        assetRow("exclamationmark.bubble", "wallet.disputed", assetAmount(stages.disputed, stages.currency))
+                    }
                 }
             }.accessibilityIdentifier("wallet.assets.open")
+            } else if phase == .failed {
+                // MP earnings-overview assets error is the same tappable line as the month row.
+                Button("wallet.monthIncome.retry") { Task { await loadFunds() } }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .accessibilityIdentifier("wallet.assets.retry")
             } else {
                 WalletFundsStagesInline(reader: reader, funds: funds) { Task { await loadFunds() } }
             }
@@ -360,6 +375,17 @@ enum WalletPayoutCapability {
     private func assetAmount(_ amount: WalletAmount, _ currency: String?) -> String {
         guard let symbol = WalletCurrencySymbol.symbol(currency, locale: locale) else { return format.amount(amount, currency: currency) }
         return symbol + WalletNumberLocalization.money(amount.text, locale: locale)
+    }
+    /// MP `assetRows`: 待结算 is pending settlement plus every complaint-period amount. A sum that cannot be formed is unknown (—), not a partial total.
+    private func pendingAmountText(_ stages: WalletFundsStages) -> String? {
+        var total = stages.pendingSettlement.value
+        for item in stages.complaintPeriod {
+            var next = Decimal()
+            var part = item.amount.value
+            guard NSDecimalAdd(&next, &total, &part, .plain) == .noError else { return nil }
+            total = next
+        }
+        return assetAmount(WalletAmount(total), stages.currency)
     }
     private func assetRow(_ icon: String, _ title: LocalizedStringKey, _ value: String?) -> some View {
         LabeledContent {
@@ -607,9 +633,11 @@ extension EnvironmentValues {
                     .accessibilityIdentifier(PointsHistoryPageModel.unknownIdentifier)
             }
             if model.pager.failed || !reader.isConfigured || reader.scope == nil {
+                // MP points-history has no separate login empty: a failed read, including signed-out, is 积分明细加载失败.
+                // 登录 still opens the session; a bare 重试 cannot.
                 WalletIssueView(reader: reader, requiresLogin: model.pager.requiresLogin, unavailable: model.pager.unavailable,
                                 failedKey: points ? "wallet.points.failed" : income ? "wallet.income.loadFailed" : "wallet.failed",
-                                loginKey: income ? "wallet.income.signInRequired" : nil,
+                                loginKey: income ? "wallet.income.signInRequired" : (points ? "wallet.points.failed" : nil),
                                 deniedKey: income ? "wallet.income.denied" : nil) { Task { await model.load(reader, kind: kind) } }
             }
             if model.pager.isLoading {
