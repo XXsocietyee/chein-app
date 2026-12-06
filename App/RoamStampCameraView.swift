@@ -80,8 +80,11 @@ import UIKit
                     }
                     Group {
                         if isBusy, !showsCaption {
-                            // MP stamp-camera wxml:42: the save button reads 存入中… while the photo is filed.
-                            ProgressView { Text("media.stamp.saving") }
+                            // MP stamp-camera wxml:42: visible 存入中…; aria-label 正在存入集邮册.
+                            ProgressView {
+                                Text("media.stamp.saving").accessibilityHidden(true)
+                            }
+                            .accessibilityLabel(Text("media.stamp.saving.accessibility"))
                         } else if isBusy { ProgressView(LocalizedStringKey("media.stamp.phase." + phaseKey(coordinator.phase))) }
                         else { CYStatusChip(LocalizedStringKey("media.stamp.phase." + phaseKey(coordinator.phase)), tone: phaseTone(coordinator.phase)) }
                     }.accessibilityFocused($focusedControl, equals: .status)

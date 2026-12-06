@@ -92,6 +92,10 @@
       "en": "Saving…",
       "zh-Hans": "存入中…"
     },
+    "media.stamp.saving.accessibility": {
+      "en": "Saving to the stamp album",
+      "zh-Hans": "正在存入集邮册"
+    },
     "media.stamp.title": {
       "en": "Stamp camera",
       "zh-Hans": "集邮相机"

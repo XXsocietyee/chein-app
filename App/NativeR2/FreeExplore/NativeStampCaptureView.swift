@@ -123,8 +123,11 @@ import UIKit
                     }
                     LabeledContent("nativeR2.freeExplore.capture.status") {
                         if isBusy, !showsCaption {
-                            // MP stamp-camera wxml:42 paints 存入中… on the save button for the whole save.
-                            ProgressView { Text("media.stamp.saving") }
+                            // MP stamp-camera wxml:42: visible 存入中…; aria-label 正在存入集邮册.
+                            ProgressView {
+                                Text("media.stamp.saving").accessibilityHidden(true)
+                            }
+                            .accessibilityLabel(Text("media.stamp.saving.accessibility"))
                         } else if isBusy {
                             ProgressView().accessibilityLabel(Text(LocalizedStringKey(phaseKey(coordinator.phase))))
                         } else {
@@ -310,7 +313,13 @@ import UIKit
         if isBusy {
             ToolbarItem(placement: .confirmationAction) {
                 if showsCaption { ProgressView() }
-                else { ProgressView { Text("media.stamp.saving") } }
+                else {
+                    // MP stamp-camera wxml:42: visible 存入中…; aria-label 正在存入集邮册.
+                    ProgressView {
+                        Text("media.stamp.saving").accessibilityHidden(true)
+                    }
+                    .accessibilityLabel(Text("media.stamp.saving.accessibility"))
+                }
             }
         }
     }
