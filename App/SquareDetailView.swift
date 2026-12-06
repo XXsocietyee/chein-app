@@ -387,7 +387,15 @@ import SwiftUI
                     SquareDetailCompletionCard(post: post, cover: cardFacts.playCover, showsTitleRow: !post.strava.showsActivity, scope: reader.scope)
                     SquareRelatedTopicLink(post: post, source: .init(id: id, generation: contentGeneration), squareReader: reader) { relatedTopic = $0 }
                 } else if post.isTopicTemplate || post.referenceTitle != nil {
-                    SquareDetailPlayCard(post: post, source: .init(id: id, generation: contentGeneration), reader: reader) { openPlay($0) }
+                    SquareDetailPlayCard(
+                        post: post,
+                        source: .init(id: id, generation: contentGeneration),
+                        reader: reader,
+                        signedIn: actions?.identity.accountID != nil,
+                        signIn: signedOutSignIn,
+                        onSelectTopic: { openPlay($0) },
+                        onOpenTopic: { relatedTopic = $0 }
+                    )
                 } else {
                     SquareRelatedTopicLink(post: post, source: .init(id: id, generation: contentGeneration), squareReader: reader) { relatedTopic = $0 }
                 }
@@ -457,8 +465,10 @@ import SwiftUI
     private func detailHeaderLine(_ post: SquarePost) -> some View {
         HStack(alignment: .center, spacing: CYDS.Space.x1) {
             HStack(spacing: CYDS.Space.x1) {
-                if let name = post.nickname, !name.isEmpty {
-                    Text(verbatim: name).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text).lineLimit(1)
+                if let name = post.nickname?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+                    // MP detail/index.wxml: @nickname when the post has a play cover; the bare nickname otherwise.
+                    let shown = SquarePostCardFacts(post).hasPlayCover ? "@\(name)" : name
+                    Text(verbatim: shown).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text).lineLimit(1)
                 } else {
                     Text("square.unknownAuthor").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text).lineLimit(1)
                 }
@@ -877,7 +887,7 @@ import SwiftUI
                         .accessibilityIdentifier("square.delete.legacyPostEntry")
                 }
             }
-            if post.generation != .unknown {
+            if post.generation != .unknown, actions.identity.accountID != post.memberID {
                 Button(LocalizedStringKey(postReported(post) ? "social1128.reported" : "square.report"), systemImage: "exclamationmark.bubble") {
                     if post.generation == .legacySquare { editor = .init(purpose: .report, target: .post(post.id), text: "") }
                     else if let target = try? SquareReportTarget(post: post) { reportTarget = .init(target: target) }
@@ -992,11 +1002,6 @@ import SwiftUI
                         .accessibilityIdentifier("social.comment.actions.\(comment.id)")
                     }
                 }
-                if let name = comment.replyName(in: comments.items) {
-                    Text("square.replyingTo \(name)")
-                        .cyText(.caption)
-                        .foregroundStyle(CYDS.Tone.text3)
-                }
                 if let contents = comment.contents {
                     Text(verbatim: contents)
                         .cyText(.bodyCompact)
@@ -1065,7 +1070,7 @@ import SwiftUI
                     .accessibilityLabel(comment.likeCount.map { Text("square.xcx.likesA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
             }
 
-            if let actions, actions.identity.accountID != nil, comment.generation != .unknown {
+            if let actions, let viewer = actions.identity.accountID, comment.memberID != viewer, comment.generation != .unknown {
                 Button { reportComment(comment) } label: {
                     Text(LocalizedStringKey(commentReported(comment) ? "social1128.reported" : "square.report"))
                         .cyText(.caption)
@@ -1405,17 +1410,22 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
     }
 }
 
-/// MP square/detail `feed-play-card` (fix-parity C-S1): the 可直接开局的模板 badge, 看看模板 (copy the template into an
-/// editable topic, then open it in the editor) and 试玩 (the related topic, where play starts). The copy is only offered
-/// once the topic-template write is live; the topic link keeps its own access checks.
+/// MP `cy-feed-play-card` on square/detail (de13d8e3): subtitle from `buildFeedPlaySubtitle`, 看看模板
+/// (remix when `isTopicTemplate`, otherwise the topic), and 试玩 (`goPlay`). The card body opens the topic.
 @MainActor private struct SquareDetailPlayCard: View {
     let post: SquarePost
     let source: SquareContentRoute
     let reader: any SquareReading
+    var signedIn = false
+    var signIn: (() -> Void)? = nil
     let onSelectTopic: (SquareRelatedTopicSelection) -> Void
+    let onOpenTopic: (SquareRelatedTopicSelection) -> Void
     @Environment(\.topicTemplateCopiedDestination) private var copiedDestination
     @Environment(\.topicEditorDestination) private var editorDestination
+    @Environment(\.squareRelatedTopic) private var relatedTopicContext
+    @StateObject private var remix = TopicTemplateUseModel(writer: TopicTemplateUseFactory.makeUser(), readOnly: false)
     @State private var copiedDraft: CopiedTopicDraft?
+    private var remixable: Bool { post.isTopicTemplate && (post.topicID ?? 0) > 0 }
     private var coverURL: URL? {
         guard let raw = SquarePostCardFacts(post).playCover?.trimmingCharacters(in: .whitespacesAndNewlines),
               !raw.isEmpty, let url = URL(string: raw), url.scheme != nil else { return nil }
@@ -1423,33 +1433,48 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            HStack(spacing: CYDS.Space.x3) {
-                coverThumbnail
-                VStack(alignment: .leading, spacing: 2) {
-                    if post.isTopicTemplate {
-                        Text("square.xcx.templateBadge")
-                            .cyText(.caption)
-                            .foregroundStyle(CYDS.Tone.text2)
+            Button(action: openSportTopic) {
+                HStack(spacing: CYDS.Space.x3) {
+                    coverThumbnail
+                    VStack(alignment: .leading, spacing: 2) {
+                        if post.isTopicTemplate {
+                            Text("square.xcx.templateBadge")
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
+                        if let title = post.referenceTitle {
+                            Text(verbatim: title)
+                                .cyText(.cardTitle)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        playSubtitle
                     }
-                    if let title = post.referenceTitle {
-                        Text(verbatim: title)
-                            .cyText(.cardTitle)
-                            .foregroundStyle(CYDS.Tone.text)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.text3)
-                    .accessibilityHidden(true)
-            }
-            if post.isTopicTemplate, let topicID = post.topicID, topicID > 0, TopicTemplateUseFactory.isLive {
-                TopicTemplateUseSection(templateID: topicID, scope: nil, readOnly: false) { topicID in
-                    if let copiedDestination { copiedDestination(topicID) } else { copiedDraft = CopiedTopicDraft(id: topicID) }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .accessibilityHidden(true)
                 }
             }
-            SquareRelatedTopicLink(post: post, source: source, squareReader: reader, titleKey: "square.play.try", onSelect: onSelectTopic)
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("square.detail.playCard.topic")
+            HStack(spacing: CYDS.Space.x2) {
+                Button(action: viewTemplate) {
+                    Text("gap.square.viewTemplate")
+                }
+                .buttonStyle(.cy(.secondary, fullWidth: false))
+                .disabled(remixable && remix.state == .using)
+                .accessibilityIdentifier("square.detail.viewTemplate")
+                SquareRelatedTopicLink(post: post, source: source, squareReader: reader, titleKey: "square.play.try", onSelect: onSelectTopic)
+            }
+            if remixable, remix.copiedReceipt == nil, let message = TopicTemplateUseModel.message(for: remix.state) {
+                Text(verbatim: message)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("square.detail.viewTemplate.message")
+            }
         }
         .padding(CYDS.Space.x3)
         .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
@@ -1459,9 +1484,42 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
         )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("square.detail.playCard")
+        .onChange(of: remix.openRequest) { _, request in
+            guard let request else { return }
+            if let copiedDestination { copiedDestination(request.topicId) } else { copiedDraft = CopiedTopicDraft(id: request.topicId) }
+        }
         .navigationDestination(item: $copiedDraft) { draft in
             if let editorDestination { editorDestination(draft.id, nil) }
         }
+    }
+    @ViewBuilder private var playSubtitle: some View {
+        switch SquarePostCardFacts(post).playSubtitle {
+        case .completedNodes(let total)?:
+            Text("square.xcx.play.completedNodes \(total)").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+        case .progress(let done, let total)?:
+            Text("square.xcx.play.progress \(done) \(total)").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+        case .completed?:
+            Text("square.xcx.play.completed").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+        case .inProgress?:
+            Text("square.xcx.play.inProgress").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+        case nil:
+            EmptyView()
+        }
+    }
+    /// MP `goSportTopic`: the card opens the related topic. No topic id means the tap does nothing.
+    private func openSportTopic() {
+        guard let context = relatedTopicContext, context.squareScope == reader.scope,
+              let route = SquareRelatedTopicRoute(post: post, source: source) else { return }
+        let selected = SquareRelatedTopicSelection(route: route, squareScope: context.squareScope, topicScope: context.reader.scope)
+        guard selected.isCurrent(squareScope: reader.scope, topicScope: context.reader.scope) else { return }
+        onOpenTopic(selected)
+    }
+    /// MP `看看模板`: a template remixes (`goRemixTemplate`, sign in first); any other play card opens the topic.
+    private func viewTemplate() {
+        guard remixable, let topicID = post.topicID else { openSportTopic(); return }
+        guard signedIn else { signIn?(); return }
+        guard remix.state != .using else { return }
+        Task { await remix.use(id: topicID, scope: nil) }
     }
     @ViewBuilder private var coverThumbnail: some View {
         let shape = RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
@@ -1623,19 +1681,21 @@ struct SquareDetailMedalPill: View {
     var body: some View {
         let g = gold ?? 0, s = silver ?? 0, b = bronze ?? 0
         if g > 0 || s > 0 || b > 0 {
-            Label {
-                Text("fixr9.ap.square.medals \(g + s + b)")
-            } icon: {
+            // MP completion-share-card paints the medal images, then the bare sum. The spoken label keeps 枚奖牌.
+            HStack(spacing: 2) {
                 HStack(spacing: 2) {
                     if g > 0 { MPAsset.BadgeMedal.medalGold.resizable().scaledToFit() }
                     if s > 0 { MPAsset.BadgeMedal.medalSilver.resizable().scaledToFit() }
                     if b > 0 { MPAsset.BadgeMedal.medalBronze.resizable().scaledToFit() }
                 }
                 .frame(height: min(medalHeight, 40))
-                .accessibilityHidden(true)
+                Text(verbatim: String(g + s + b))
+                    .monospacedDigit()
             }
             .cyText(.meta)
             .foregroundStyle(CYDS.Tone.text2)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("fixr9.ap.square.medals \(g + s + b)"))
             .accessibilityIdentifier("square.detail.medals")
         }
     }
