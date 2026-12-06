@@ -53,14 +53,20 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
                     .accessibilityIdentifier("accountCollection.favorites.tabs")
             }
             if showsCityNodesTab && selectedTab == .cityNodes {
-                List { CityFavoriteNodesSection() }
-                    .listStyle(.insetGrouped)
+                // mylike.wxml nodes tab: signed out is 登录后查看收藏 + 登录, same as the other tabs.
+                if !reader.isAuthenticated {
+                    List { AccountCollectionIssueView(issue: .login, favorites: true) }
+                        .listStyle(.insetGrouped)
+                } else {
+                    AccountCollectionFavoriteNodesView()
+                }
             } else if postsAllowed && selectedTab == .posts {
                 if let socialRoam, let service = socialRoam.squareMine {
-                    // G2-api-player: MP mylike.js:191 reads saved posts through the v1 shim (`GET api/v1/community/me/bookmarks`).
-                    // chengyin master retires `POST api/creativesquare/list` with HTTP 410, so the legacy list below always failed.
-                    SquareMineListView(list: .bookmarks, service: service, token: socialRoam.token,
-                                       detailReader: communityGate as? any SquareReading, detailActions: socialRoam.socialActions)
+                    // Saved posts still come from the v1 bookmark read. The list sentences follow mylike.wxml
+                    // (登录后查看收藏 / 收藏加载失败 + the server line / 暂无收藏的帖文 / 已加载全部帖文).
+                    AccountCollectionBookmarkPostsView(service: service, token: socialRoam.token, reader: reader,
+                                                       detailReader: communityGate as? any SquareReading,
+                                                       detailActions: socialRoam.socialActions)
                 } else {
                     AccountCollectionFavoritePostsView(reader: reader, pageSize: pageSize, onOpenPost: onOpenPost, favoriteRemoval: favoriteRemoval)
                 }
@@ -111,8 +117,9 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
                 AccountCollectionIssueView(issue: issue, retry: { Task { await refresh() } }, favorites: true)
             } else {
                 // MP wave2 6bb7318d (mylike.wxml:18 cy-inline-error kind="data"): a failed refresh keeps the cards.
-                if model.state.refreshIssue != nil {
-                    CYInlineError("accountCollection.favorites.refreshFailed", retryTitle: "action.retry", onRetry: { Task { await refresh() } })
+                // mylike.wxml refreshError is the inline title (server sentence, else 喜欢列表加载失败 / 服务暂不可用，请稍后重试).
+                if let issue = model.state.refreshIssue {
+                    CYInlineError(text: AccountCollectionFavoriteRefreshCopy.inline(issue, posts: false, locale: locale), retryTitle: "action.retry", onRetry: { Task { await refresh() } })
                         .accessibilityIdentifier("accountCollection.favorites.refreshFailed")
                 }
                 // mylike.wxml 推荐说明: shown once topics exist; honest that unfavoriting keeps recorded interest.
@@ -305,6 +312,7 @@ private struct AccountCollectionFavoriteCard: View {
     let onOpenPost: ((SquareContentRoute) -> Void)?
     let favoriteRemoval: ProfileFavoriteRemovalController?
     @StateObject private var model = AccountCollectionPostsScreenModel()
+    @Environment(\.locale) private var locale
     private var key: AccountCollectionLoadKey { AccountCollectionLoadKey(reader: reader) }
     @State private var skeletonShown = false
     private var isLoadingNow: Bool { (model.state.isLoading && model.state.visibleRows(scope: key.scope).isEmpty) || model.state.loadedScope != key.scope }
@@ -339,8 +347,9 @@ private struct AccountCollectionFavoriteCard: View {
                 .accessibilityIdentifier("accountCollection.posts.unknown").listRowBackground(Color.clear)
             } else {
                 // MP wave2 6bb7318d (mylike.wxml:18): a failed refresh keeps the saved posts and says so inline.
-                if model.state.refreshIssue != nil {
-                    CYInlineError("accountCollection.favorites.postsRefreshFailed", retryTitle: "action.retry", onRetry: { Task { await refresh() } })
+                // mylike.js finishLoadError: the inline title is the server sentence, else 收藏帖文加载失败 / 服务暂不可用，请稍后重试.
+                if let issue = model.state.refreshIssue {
+                    CYInlineError(text: AccountCollectionFavoriteRefreshCopy.inline(issue, posts: true, locale: locale), retryTitle: "action.retry", onRetry: { Task { await refresh() } })
                         .accessibilityIdentifier("accountCollection.posts.refreshFailed")
                 }
                 if model.state.visibleRows(scope: key.scope).isEmpty {
@@ -413,5 +422,354 @@ private struct AccountCollectionFavoriteCard: View {
     private func loadMore() async {
         guard reader.isAuthenticated, reader.isConfigured else { model.invalidate(); return }
         await model.loadMore(reader: reader, pageSize: pageSize)
+    }
+}
+
+/// Painted lines from mylike.js `finishLoadError`: the inline title is the server sentence when one arrived.
+private enum AccountCollectionFavoriteRefreshCopy {
+    static func inline(_ issue: AccountCollectionIssue, posts: Bool, locale: Locale) -> Text {
+        if case .server(let message) = issue {
+            let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { return Text(verbatim: trimmed) }
+        }
+        // HTTP abnormal status (mylike.js successStatusAbnormal) falls back to 服务暂不可用，请稍后重试.
+        if case .failure = issue { return Text("playerJourney.parity.list.unavailable") }
+        if posts {
+            return Text(verbatim: PlayerCapabilityCopy.text("收藏帖文加载失败", "Couldn't load saved posts", locale))
+        }
+        return Text(verbatim: PlayerCapabilityCopy.text("喜欢列表加载失败", "Couldn't load the liked list", locale))
+    }
+
+    /// Empty bookmark load: the title stays 收藏加载失败 and this issue is the line under it.
+    static func emptyPosts(_ error: Error, locale: Locale) -> AccountCollectionIssue {
+        if error as? APIError == .unauthorized { return .login }
+        if error as? APIError == .notConfigured { return .notConfigured }
+        if let sentence = serverSentence(error) { return .server(sentence) }
+        if isHTTPStatus(error) {
+            return .server(PlayerCapabilityCopy.text("服务暂不可用，请稍后重试", "The service is temporarily unavailable. Try again later.", locale))
+        }
+        return .server(PlayerCapabilityCopy.text("收藏帖文加载失败", "Couldn't load saved posts", locale))
+    }
+
+    static func refreshPosts(_ error: Error, locale: Locale) -> String {
+        if let sentence = serverSentence(error) { return sentence }
+        if isHTTPStatus(error) {
+            return PlayerCapabilityCopy.text("服务暂不可用，请稍后重试", "The service is temporarily unavailable. Try again later.", locale)
+        }
+        return PlayerCapabilityCopy.text("收藏帖文加载失败", "Couldn't load saved posts", locale)
+    }
+
+    private static func serverSentence(_ error: Error) -> String? {
+        guard let failure = error as? SquareReadFailure, case .server(_, let message) = failure else { return nil }
+        let trimmed = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    private static func isHTTPStatus(_ error: Error) -> Bool {
+        guard let api = error as? APIError else { return false }
+        if case .httpStatus = api { return true }
+        return false
+    }
+}
+
+/// v1 saved posts with the mylike.wxml sentences. Page size matches mylike.js `pageConfig.pageSize` (10).
+@MainActor private struct AccountCollectionBookmarkPostsView: View {
+    let service: SquareService
+    let token: String
+    let reader: any AccountCollectionReading
+    var detailReader: (any SquareReading)?
+    var detailActions: SocialActionCoordinator?
+    @Environment(\.locale) private var locale
+    @State private var items: [SquarePost] = []
+    @State private var cursor: SquareCursor?
+    @State private var hasMore = false
+    @State private var loading = false
+    @State private var loaded = false
+    @State private var issue: AccountCollectionIssue?
+    @State private var refreshSentence: String?
+    @State private var skeletonShown = false
+    @State private var generation: UInt64 = 0
+    private var loadKey: String { "\(token)|\(reader.scope.uuidString)|\(reader.isAuthenticated)|\(reader.isConfigured)" }
+    private var showsSkeleton: Bool { reader.isAuthenticated && reader.isConfigured && !loaded && issue == nil }
+
+    var body: some View {
+        List {
+            if !reader.isAuthenticated { AccountCollectionIssueView(issue: .login, favorites: true) }
+            else if !reader.isConfigured { AccountCollectionIssueView(issue: .notConfigured) }
+            else if showsSkeleton {
+                if skeletonShown {
+                    CYSkeleton(variant: .card, label: "accountCollection.loading")
+                        .accessibilityIdentifier("accountCollection.favorites.loading").listRowBackground(Color.clear)
+                }
+            } else if let issue, items.isEmpty {
+                AccountCollectionIssueView(issue: issue, retry: { Task { await load(reset: true) } }, favorites: true)
+            } else {
+                if let refreshSentence {
+                    CYInlineError(verbatim: refreshSentence, retryTitle: "action.retry", onRetry: { Task { await load(reset: true) } })
+                        .accessibilityIdentifier("accountCollection.posts.refreshFailed")
+                }
+                if items.isEmpty {
+                    ContentUnavailableView {
+                        Label { Text("member.favorites.postsEmpty", tableName: "MemberProfile") } icon: { Image(systemName: "tray") }
+                    }
+                    .accessibilityIdentifier("accountCollection.posts.empty").listRowBackground(Color.clear)
+                }
+                ForEach(items) { post in
+                    Group {
+                        if let detailReader {
+                            NavigationLink {
+                                SquareDetailView(id: post.id, contentGeneration: post.generation, reader: detailReader, actions: detailActions)
+                            } label: { row(post) }
+                        } else {
+                            row(post)
+                        }
+                    }
+                    .accessibilityIdentifier("accountCollection.post.\(post.id)")
+                    .onAppear {
+                        guard post.id == items.last?.id, hasMore, !loading, refreshSentence == nil else { return }
+                        Task { await load(reset: false) }
+                    }
+                }
+                if hasMore {
+                    CYLoadMoreRow("accountCollection.loadMore", isLoading: loading) { Task { await load(reset: false) } }
+                        .accessibilityIdentifier("accountCollection.posts.loadMore")
+                } else if !items.isEmpty {
+                    Text("member.favorites.postsEnd", tableName: "MemberProfile").font(.footnote).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity).accessibilityIdentifier("accountCollection.posts.end")
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .cyDomainScreen(.player)
+        .cySkeletonTiming(isLoading: showsSkeleton, visible: $skeletonShown)
+        .refreshable { await load(reset: true) }
+        .task(id: loadKey) { await load(reset: true) }
+    }
+
+    private func row(_ post: SquarePost) -> some View {
+        Text(verbatim: String((post.contents ?? "").prefix(140)))
+            .cyText(.body).foregroundStyle(CYColor.textPrimary).lineLimit(4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func load(reset: Bool) async {
+        guard reader.isAuthenticated, reader.isConfigured else {
+            items = []; issue = nil; refreshSentence = nil; loaded = false; hasMore = false
+            return
+        }
+        if loading { return }
+        let keeping = reset && loaded && issue == nil && !items.isEmpty
+        generation &+= 1
+        let ticket = generation
+        loading = true
+        defer { if ticket == generation { loading = false } }
+        do {
+            let page = try await service.mine(.bookmarks, cursor: reset ? nil : cursor, pageSize: 10, token: token)
+            guard ticket == generation, !Task.isCancelled else { return }
+            if reset { items = page.items }
+            else {
+                let seen = Set(items.map(\.id))
+                items.append(contentsOf: page.items.filter { !seen.contains($0.id) })
+            }
+            cursor = page.nextCursor
+            hasMore = page.hasMore && page.nextCursor != nil
+            issue = nil
+            refreshSentence = nil
+            loaded = true
+        } catch {
+            guard ticket == generation, !Task.isCancelled, !(error is CancellationError) else { return }
+            if error as? APIError == .unauthorized {
+                items = []; issue = .login; refreshSentence = nil; loaded = true; hasMore = false
+                return
+            }
+            if keeping {
+                refreshSentence = AccountCollectionFavoriteRefreshCopy.refreshPosts(error, locale: locale)
+            } else if reset {
+                items = []
+                issue = AccountCollectionFavoriteRefreshCopy.emptyPosts(error, locale: locale)
+                refreshSentence = nil
+                loaded = true
+                hasMore = false
+            }
+        }
+    }
+}
+
+/// mylike.wxml 据点 tab. One full read. A failed refresh keeps the cards and says so.
+@MainActor private struct AccountCollectionFavoriteNodesView: View {
+    @Environment(\.playerGapService) private var service
+    @Environment(\.locale) private var locale
+    @State private var nodes: [CityFavoriteNode]?
+    @State private var failed = false
+    @State private var refreshFailed = false
+    @State private var pendingRemoval: CityFavoriteNode?
+    @State private var removing: Int?
+    @State private var removalFailed: Int?
+    @State private var removalMessage: String?
+    @State private var nodeGeneration: UInt64 = 0
+
+    var body: some View {
+        List {
+            if let nodes {
+                if refreshFailed {
+                    // Same sentence as the empty-load line: no server sentence, and this read is not successStatusAbnormal.
+                    CYInlineError(text: Text("accountCollection.favorites.failed"), retryTitle: "action.retry", onRetry: { Task { await load() } })
+                        .accessibilityIdentifier("playerGap.cityFavorites.failed")
+                }
+                if nodes.isEmpty {
+                    ContentUnavailableView("playerGap.cityFavorites.empty", systemImage: "mappin.slash")
+                        .accessibilityIdentifier("playerGap.cityFavorites.empty")
+                }
+                ForEach(nodes) { node in
+                    NavigationLink {
+                        MPReviewedPageScreen(page: "subpackageRoam/poi-detail/index", query: ["poiId": String(node.id), "name": node.name])
+                    } label: { row(node) }
+                        .modifier(AccountCollectionNodeOpenHint(name: node.name))
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button("playerGap.cityFavorites.remove", role: .destructive) { pendingRemoval = node }
+                                .disabled(removing != nil)
+                        }
+                        .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                            R9PublicShareButton(url: PublicContentShareLink.poi(id: node.id),
+                                                copyText: PublicContentShareLink.poiCopyText(id: node.id),
+                                                identifier: "favorites.node.share")
+                        }
+                        .contextMenu {
+                            R9PublicShareButton(url: PublicContentShareLink.poi(id: node.id),
+                                                copyText: PublicContentShareLink.poiCopyText(id: node.id),
+                                                identifier: "favorites.node.share")
+                            Button("playerGap.cityFavorites.remove", systemImage: "star.slash", role: .destructive) { pendingRemoval = node }
+                                .disabled(removing != nil)
+                        }
+                }
+                if !nodes.isEmpty {
+                    Text("playerGap.cityFavorites.end").font(.footnote).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("playerGap.cityFavorites.end")
+                }
+            } else if failed {
+                AccountCollectionIssueView(issue: .server(nodeReadFailure), retry: { Task { await load() } }, favorites: true)
+            } else {
+                CYSkeleton(variant: .row, label: "accountCollection.loading")
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("playerGap.cityFavorites.loading")
+            }
+        }
+        .listStyle(.insetGrouped)
+        .task { await load() }
+        .refreshable { await load() }
+        .cyDialogSheet(Text("member.unlike.confirmTitle", tableName: "MemberProfile"),
+                       isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
+                       titleVisibility: .visible, presenting: pendingRemoval) { node in
+            Button(role: .destructive) { Task { await remove(node) } } label: {
+                Text("member.unlike.confirm", tableName: "MemberProfile")
+            }
+            Button("action.cancel", role: .cancel) { pendingRemoval = nil }
+        } message: { _ in
+            Text(verbatim: PlayerCapabilityCopy.text("确定要取消收藏吗？", "Remove this from your favorites?", locale))
+        }
+    }
+
+    /// `favoriteCityNodes()` drops the response, so there is no server sentence and no abnormal-status flag.
+    /// mylike.js then uses the refused/failed fallback. 服务暂不可用，请稍后重试 is only `successStatusAbnormal`.
+    private var nodeReadFailure: String {
+        String(localized: LocalizedStringResource("accountCollection.favorites.failed", locale: locale))
+    }
+
+    private func row(_ node: CityFavoriteNode) -> some View {
+        HStack(spacing: CYSpacing.md) {
+            Group {
+                if let cover = node.cover.flatMap(URL.init(string:)), cover.scheme == "https" {
+                    CYAsyncImage(url: cover) { $0.resizable().scaledToFill() } placeholder: { CYColor.bgSurfaceSubtle }
+                } else {
+                    MPAsset.BannerCover.pagesMylikeImagesMer1.resizable().scaledToFill()
+                }
+            }
+            .frame(width: 56, height: 56)
+            .clipShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                // mylike.wxml paints {{item.name}} with no placeholder. A missing name stays blank.
+                if !node.name.isEmpty { Text(verbatim: node.name).cyText(.cardTitle).cyWrapText() }
+                if let address = node.address, !address.isEmpty { Text(verbatim: address).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+                if removing == node.id { ProgressView().controlSize(.small) }
+                if removalFailed == node.id {
+                    if let removalMessage, !removalMessage.isEmpty {
+                        Text(verbatim: removalMessage).cyText(.meta).foregroundStyle(CYColor.dangerText)
+                            .accessibilityIdentifier("playerGap.cityFavorites.serverMessage")
+                    } else {
+                        Text("member.unlike.failed", tableName: "MemberProfile").cyText(.meta).foregroundStyle(CYColor.dangerText)
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: node.name.isEmpty ? .ignore : .combine)
+        .modifier(AccountCollectionNamelessNodeLabel(name: node.name, locale: locale))
+        .accessibilityIdentifier("playerGap.cityFavorites.row.\(node.id)")
+    }
+
+    private func load() async {
+        nodeGeneration &+= 1
+        let ticket = nodeGeneration
+        let hadRows = nodes?.isEmpty == false
+        let read = await service?.favoriteCityNodes()
+        guard ticket == nodeGeneration else { return }
+        if let read {
+            nodes = read
+            failed = false
+            refreshFailed = false
+        } else if hadRows {
+            refreshFailed = true
+            failed = false
+        } else {
+            nodes = nil
+            failed = true
+            refreshFailed = false
+        }
+    }
+
+    private func remove(_ node: CityFavoriteNode) async {
+        pendingRemoval = nil
+        guard removing == nil, let service else { return }
+        removing = node.id; removalFailed = nil; removalMessage = nil
+        let reply = await service.postCityNodeFavorite(poiID: node.id)
+        removing = nil
+        if case .ok(let data, _) = reply, let favorited = data["favorited"].bool {
+            if favorited == false { nodes?.removeAll { $0.id == node.id } }
+            else { await load() }
+        } else if case .unknown = reply {
+            removalFailed = node.id
+            removalMessage = PlayerCapabilityCopy.text("取消结果未确认，正在确认", "The removal wasn't confirmed. Checking now.", locale)
+            await load()
+        } else {
+            removalFailed = node.id
+            removalMessage = reply.message
+        }
+    }
+}
+
+/// A nameless 据点 paints no title. The cover's spoken label is 打开收藏据点.
+private struct AccountCollectionNamelessNodeLabel: ViewModifier {
+    let name: String
+    let locale: Locale
+    func body(content: Content) -> some View {
+        Group {
+            if name.isEmpty {
+                content.accessibilityLabel(Text(verbatim: PlayerCapabilityCopy.text("打开收藏据点", "Open saved place", locale)))
+            } else {
+                content
+            }
+        }
+    }
+}
+
+/// Named rows keep the existing open hint. A blank name uses the spoken label alone.
+private struct AccountCollectionNodeOpenHint: ViewModifier {
+    let name: String
+    func body(content: Content) -> some View {
+        Group {
+            if name.isEmpty { content }
+            else { content.accessibilityHint(Text("fixr8.favorites.node.openHint")) }
+        }
     }
 }
