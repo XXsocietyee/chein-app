@@ -15,8 +15,9 @@ enum ClubR4Text {
     }
 }
 
-/// What the workbench knows. Only 待审批 is read today (`pendingJoinRequestCount` on `/api/club/detail`);
-/// 待核销 and 本周场次 have no client read yet, so they stay nil and show "—" (owner rule: never 0 for unknown).
+/// What the workbench knows. 待审批 is `pendingJoinRequestCount` on `/api/club/detail`.
+/// 待核销 is the sum of topic-manage-stats rows; 本周场次 is the calendar snapshot.
+/// A missing read stays nil and shows "—" (never 0 for unknown).
 struct ClubWorkbenchSummary: Equatable {
     var pendingApprovals: Int?
     var pendingCheckins: Int? = nil
@@ -43,8 +44,10 @@ struct ClubWorkbenchSummary: Equatable {
         return String(value)
     }
 
-    init(club: ClubRecord) {
+    init(club: ClubRecord, counts: ClubWorkbenchCounts = ClubWorkbenchCounts(topicStats: nil, calendar: nil)) {
         pendingApprovals = club.pendingJoinRequestCount
+        pendingCheckins = counts.pendingCheckins
+        sessionsThisWeek = counts.sessionsThisWeek
     }
 
     init(pendingApprovals: Int?, pendingCheckins: Int? = nil, sessionsThisWeek: Int? = nil) {
