@@ -225452,6 +225452,23 @@
         }
       }
     },
+    "participant.form.savingStatus" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving participant information"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在保存参与人信息"
+          }
+        }
+      }
+    },
     "participant.form.sessionChanged" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -225482,6 +225499,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "与该参与人一起保存的地址也会被删除。"
+          }
+        }
+      }
+    },
+    "participant.form.stayOnPage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don't leave this page"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请勿离开本页"
           }
         }
       }
