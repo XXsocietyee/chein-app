@@ -19,9 +19,16 @@ import SwiftUI
     @State private var failed = false
     /// Ban target only. A transfer pick never writes this.
     @State private var banMemberID: Int?
-    /// Nil until the owner picks 7, 30, or 90. The row reads 未选择 until then.
-    @State private var durationDays: Int?
+    /// Live `selectedDurationDays` / `selectedDurationLabel`: 30 天 on load. Only 7, 30, and 90 are choices.
+    @State private var days = String(ClubGovernanceFormDraft.defaultBanDays)
     private var banMember: ClubOpsGovernanceMember? { roster?.members.first { $0.id == banMemberID } }
+    /// A term outside 7/30/90 is not sent. The row and the request stay on 30.
+    private var banDays: Int {
+        guard let value = Int(days), ClubGovernanceFormDraft.banDayChoices.contains(value) else {
+            return ClubGovernanceFormDraft.defaultBanDays
+        }
+        return value
+    }
     var body: some View {
         Group {
             if let roster, !roster.members.isEmpty {
@@ -36,14 +43,9 @@ import SwiftUI
                     .pickerStyle(.navigationLink)
                     .accessibilityIdentifier("clubOpsGov.card.member")
                     if canBan {
-                        Picker(selection: $durationDays) {
-                            Text("club.rolePicker.unselected").tag(Int?.none)
-                            ForEach(ClubGovernanceFormDraft.banDayChoices, id: \.self) { value in
-                                Text("clubOpsGov.days \(value)", tableName: "ClubOpsGovernance").tag(Optional(value))
-                            }
-                        } label: { ClubOpsGovernanceCopy.text("clubOpsGov.duration") }
-                        .pickerStyle(.navigationLink)
-                        .accessibilityIdentifier("clubOpsGov.card.duration")
+                        ClubOpsBanDurationPicker(days: $days)
+                            .pickerStyle(.navigationLink)
+                            .accessibilityIdentifier("clubOpsGov.card.duration")
                         LabeledContent {
                             banAction
                         } label: { Text("clubOpsGov.card.banReason") }
@@ -76,11 +78,11 @@ import SwiftUI
         }
         .task(id: TaskKey(clubID: clubID, identity: identity, authorization: access.authorizationGeneration)) { await load() }
     }
-    /// 填写原因并封禁 stays quiet until the ban member is chosen. It also stays quiet while the term
-    /// still reads 未选择, so the form is never seeded with a day the row does not show.
+    /// 填写原因并封禁 stays quiet until a ban member is chosen. 30 天 is already selected, so the
+    /// action does not wait for another term. The ban control itself stays disabled while a write is in flight.
     @ViewBuilder private var banAction: some View {
-        if let banMember, let durationDays {
-            ban(banMember, durationDays)
+        if let banMember {
+            ban(banMember, banDays)
                 .opacity(0)
                 .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .trailing)
                 .overlay(alignment: .trailing) {
