@@ -50,7 +50,81 @@ public enum ProjectEditBoundTemplate {
         "answerReveal", "photoRequireDesc", "photoReview", "audioUrl", "audioDuration"
     ]
 
-    public enum Choice: String, Equatable, Sendable { case copyForThisNode, editOriginal }
+    public static let detailMissing = "玩法详情未加载，请重试"
+    /// `onCopyBoundTemplate` when the draft body is 200 but `data` is not a positive integer id.
+    public static let uncertainSaved = "保存结果未确认，请到我的玩法确认"
+    /// `onCopyBoundTemplate` `fail` of `/api/template/draft`.
+    public static let uncertainTransport = "保存结果未确认，请先到我的玩法确认，避免重复创建"
+    public static let uncertainMoved = "副本已保存，请到我的玩法确认后重新绑定"
+    public static let draftFailed = "另存副本失败"
+
+    public struct Site: Equatable, Identifiable, Sendable {
+        public var key: String
+        public var label: String
+        public var id: String
+    }
+
+    /// One visit to the node sheet. Uncertain blocks another draft until `leave` (the author leaves and comes back).
+    public struct CopySession: Equatable, Sendable {
+        public var busy = false
+        public var uncertain = false
+        public var error: String?
+        public private(set) var draftPosts = 0
+        public init() {}
+
+        /// `onCopyBoundTemplate` guards: already copying, uncertain, no template id, or fewer than two sites.
+        public mutating func claim(templateID: Int?, siteCount: Int) -> Bool {
+            guard !busy, !uncertain, (templateID ?? 0) > 0, siteCount >= 2 else { return false }
+            busy = true
+            error = nil
+            return true
+        }
+
+        public mutating func markDraftPosted() { draftPosts += 1 }
+
+        public mutating func finish(_ reply: DraftReply) {
+            busy = false
+            switch reply {
+            case .created:
+                error = nil
+            case .refused(let message):
+                error = message
+                uncertain = false
+            case .uncertain(let message):
+                error = message
+                uncertain = true
+            }
+        }
+
+        public mutating func noteDetailMissing() {
+            busy = false
+            uncertain = false
+            error = detailMissing
+        }
+
+        /// The node sheet changed during the author-detail read. Stop, and do not show an error.
+        public mutating func noteSheetChanged() {
+            busy = false
+        }
+
+        public mutating func noteNodeMoved() {
+            busy = false
+            uncertain = true
+            error = uncertainMoved
+        }
+
+        public mutating func leave() {
+            busy = false
+            uncertain = false
+            error = nil
+        }
+    }
+
+    public enum DraftReply: Equatable, Sendable {
+        case created(Int)
+        case refused(String)
+        case uncertain(String)
+    }
 
     public static func sharedCount(_ draft: ProjectEditDraft, templateID: Int) -> Int {
         guard templateID > 0 else { return 0 }
@@ -61,7 +135,29 @@ public enum ProjectEditBoundTemplate {
 
     public static func mustAsk(sharedCount: Int) -> Bool { sharedCount > 1 }
 
-    /// Copy is a new draft: present `COPY_FIELDS` only, `isSync` forced to 0.
+    /// `template-binding.js` `sharedSites`.
+    public static func sites(_ draft: ProjectEditDraft, templateID: Int, node: ProjectEditNode) -> [Site] {
+        guard templateID > 0 else { return [] }
+        var sites: [Site] = []
+        for chapter in draft.chapters {
+            let chapterName = chapter.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            for item in chapter.nodes where item.templateID == templateID {
+                let name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                let nodeLabel = name.isEmpty ? "未命名节点" : name
+                let label = chapterName.isEmpty ? nodeLabel : chapterName + " · " + nodeLabel
+                let key = ProjectEditTemplateBinding.nodeKey(item)
+                sites.append(Site(key: key, label: label, id: "\(sites.count):\(key)"))
+            }
+        }
+        let currentKey = ProjectEditTemplateBinding.nodeKey(node)
+        if node.templateID == templateID, !sites.contains(where: { !$0.key.isEmpty && $0.key == currentKey }) {
+            let name = node.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            sites.append(Site(key: currentKey, label: name.isEmpty ? "当前节点" : name, id: "\(sites.count):\(currentKey)"))
+        }
+        return sites
+    }
+
+    /// Copy is a new draft: `COPY_FIELDS` that exist on the source, then `scope` and `isSync` 0. No `id`.
     public static func copyPayload(_ template: [String: ProjectEditJSON], scope: String) -> [String: ProjectEditJSON] {
         var payload: [String: ProjectEditJSON] = [:]
         for key in copyFields { if let value = template[key] { payload[key] = value } }
@@ -70,12 +166,125 @@ public enum ProjectEditBoundTemplate {
         return payload
     }
 
-    public static func choice(on node: ProjectEditNode) -> Choice? {
-        node.localMetadata["_boundTemplateEdit"]?.text.flatMap(Choice.init(rawValue:))
+    /// `author-myinfo` is usable only when `data.id` is the requested id, `title` is a string, and `advancedConfigJson` is present.
+    public static func acceptedAuthorDetail(_ data: [String: ProjectEditJSON], sourceID: Int) -> Bool {
+        guard sourceID > 0, templateID(data["id"]) == sourceID else { return false }
+        guard case .string = data["title"] else { return false }
+        return data.keys.contains("advancedConfigJson")
     }
 
-    public static func setChoice(_ choice: Choice, on node: inout ProjectEditNode) {
-        node.localMetadata["_boundTemplateEdit"] = .string(choice.rawValue)
+    /// `Number(saved.data)` then `Number.isSafeInteger && > 0`. A 200 body that fails that is uncertain; any other code is a retryable refusal.
+    public static func interpretDraft(httpFailed: Bool, code: Int?, data: ProjectEditJSON?, message: String?) -> DraftReply {
+        if httpFailed { return .uncertain(uncertainTransport) }
+        if code == 200 {
+            if let data, let id = templateID(data) { return .created(id) }
+            return .uncertain(uncertainSaved)
+        }
+        let text = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return .refused(text.isEmpty ? draftFailed : text)
+    }
+
+    public static func templateID(_ value: ProjectEditJSON?) -> Int? {
+        if let number = value?.integer, number > 0, number <= 9_007_199_254_740_991 { return number }
+        if let text = value?.text, let first = text.first, first != "0", text.count <= 16,
+           text.allSatisfy({ $0.isASCII && $0.isNumber }), let number = Int(text), number > 0 {
+            return number
+        }
+        return nil
+    }
+
+    public static func storedTemplate(_ node: ProjectEditNode) -> [String: ProjectEditJSON] {
+        let value = node.localMetadata["templateInfo"]
+        if let object = value?.object { return object }
+        if let text = value?.text, let data = text.data(using: .utf8),
+           let parsed = try? JSONDecoder().decode(ProjectEditJSON.self, from: data), let object = parsed.object {
+            return object
+        }
+        return [:]
+    }
+
+    /// Rebind only `nodeID` to `newID` (status 0) and recompute that node's resource binding. Other nodes stay on the old id.
+    /// Returns false, and writes nothing, when this node no longer has `sourceID` or its node key changed.
+    @discardableResult
+    public static func rebind(_ draft: inout ProjectEditDraft, nodeID: String, sourceID: Int, source: [String: ProjectEditJSON], newID: Int, nodeKeyAtStart: String) -> Bool {
+        guard newID > 0, sourceID > 0,
+              let chapterIndex = draft.chapters.firstIndex(where: { $0.nodes.contains { $0.id == nodeID } }),
+              let nodeIndex = draft.chapters[chapterIndex].nodes.firstIndex(where: { $0.id == nodeID }) else { return false }
+        var node = draft.chapters[chapterIndex].nodes[nodeIndex]
+        guard node.templateID == sourceID, ProjectEditTemplateBinding.nodeKey(node) == nodeKeyAtStart else { return false }
+        let previous = ProjectEditTemplateBinding.binding(in: draft, node: node)
+        let info = storedTemplate(node)
+        let prior: [ProjectEditTemplateBinding.PriorSlot]
+        if info.keys.contains("advancedConfigJson") {
+            prior = ProjectEditTemplateBinding.slots(in: info).map { .init(key: $0.key, kind: $0.kind, label: $0.label) }
+        } else {
+            let values = previous["values"]?.object?.keys.map { ProjectEditTemplateBinding.PriorSlot(key: $0, kind: "VALUE", label: nil) } ?? []
+            let items = previous["items"]?.object?.keys.map { ProjectEditTemplateBinding.PriorSlot(key: $0, kind: "ITEM", label: nil) } ?? []
+            prior = values + items
+        }
+        let slots = ProjectEditTemplateBinding.slots(in: source)
+        let journey = jsonObject(draft.preserved["journeyRules"])
+        let runtime = ProjectEditChapterAuthoring.read(draft)
+        var infoNext = source
+        infoNext["id"] = .number(Decimal(newID))
+        infoNext["status"] = .number(0)
+        node.templateID = newID
+        node.localMetadata["templateInfo"] = .object(infoNext)
+        if node.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let title = source["title"]?.text {
+            node.name = title
+        }
+        draft.chapters[chapterIndex].nodes[nodeIndex] = node
+        let row = ProjectEditTemplateBinding.reconcileCopy(slots: slots, templateID: newID, previous: previous, previousSlots: prior, journey: journey, runtime: runtime, template: source)
+        var theme = runtime
+        var bindings = theme["templateBindings"]?.object ?? [:]
+        bindings[nodeKeyAtStart] = .object(row)
+        theme["templateBindings"] = .object(bindings)
+        draft = ProjectEditChapterAuthoring.write(theme, into: draft)
+        return true
+    }
+
+    public static func governance(_ value: ProjectEditJSON) -> SquareGovernanceJSON {
+        switch value {
+        case .null: return .null
+        case .bool(let flag): return .bool(flag)
+        case .string(let text): return .string(text)
+        case .number(let decimal):
+            if let whole = wholeNumber(decimal) { return .integer(whole) }
+            return .decimal(NSDecimalNumber(decimal: decimal).doubleValue)
+        case .array(let rows): return .array(rows.map(governance))
+        case .object(let fields):
+            var object: [String: SquareGovernanceJSON] = [:]
+            for (key, item) in fields { object[key] = governance(item) }
+            return .object(object)
+        }
+    }
+
+    public static func project(_ value: SquareGovernanceJSON) -> ProjectEditJSON {
+        switch value {
+        case .null: return .null
+        case .bool(let flag): return .bool(flag)
+        case .string(let text): return .string(text)
+        case .integer(let number): return .number(Decimal(number))
+        case .decimal(let number): return .number(Decimal(number))
+        case .array(let rows): return .array(rows.map(project))
+        case .object(let fields):
+            var object: [String: ProjectEditJSON] = [:]
+            for (key, item) in fields { object[key] = project(item) }
+            return .object(object)
+        }
+    }
+
+    private static func wholeNumber(_ decimal: Decimal) -> Int? {
+        guard decimal >= Decimal(Int.min), decimal <= Decimal(Int.max) else { return nil }
+        let number = NSDecimalNumber(decimal: decimal).intValue
+        return Decimal(number) == decimal ? number : nil
+    }
+
+    private static func jsonObject(_ value: ProjectEditJSON?) -> [String: ProjectEditJSON] {
+        if let object = value?.object { return object }
+        guard let text = value?.text, let data = text.data(using: .utf8),
+              let parsed = try? JSONDecoder().decode(ProjectEditJSON.self, from: data) else { return [:] }
+        return parsed.object ?? [:]
     }
 }
 
@@ -91,6 +300,15 @@ public enum ProjectEditTemplateBinding {
         public var planKey: String
         public var title: String
         public var id: String { planKey }
+    }
+    /// A slot the previous binding was checked against. A nil label does not reject a renamed slot.
+    public struct PriorSlot: Equatable, Sendable {
+        public var key: String
+        public var kind: String
+        public var label: String?
+        public init(key: String, kind: String, label: String?) {
+            self.key = key; self.kind = kind; self.label = label
+        }
     }
 
     public static func nodeKey(_ node: ProjectEditNode) -> String {
@@ -135,6 +353,41 @@ public enum ProjectEditTemplateBinding {
     public static func target(in binding: [String: ProjectEditJSON], slot: Slot) -> String {
         let field = slot.kind == "VALUE" ? "values" : "items"
         return binding[field]?.object?[slot.key]?.text ?? ""
+    }
+
+    /// `template-binding.js` `reconcile`. Keeps a mapping only when the old slot has the same key, kind, and label
+    /// and the target is still a valid option that no other slot of that kind already uses.
+    public static func reconcileCopy(slots: [Slot], templateID: Int, previous: [String: ProjectEditJSON], previousSlots: [PriorSlot], journey: [String: ProjectEditJSON], runtime: [String: ProjectEditJSON], template: [String: ProjectEditJSON]) -> [String: ProjectEditJSON] {
+        var values: [String: ProjectEditJSON] = [:]
+        var items: [String: ProjectEditJSON] = [:]
+        var usedValue: Set<String> = []
+        var usedItem: Set<String> = []
+        let prior = Dictionary(previousSlots.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+        for slot in slots {
+            guard let before = prior[slot.key], before.kind == slot.kind else { continue }
+            if let label = before.label, label != slot.label { continue }
+            let field = slot.kind == "VALUE" ? previous["values"] : previous["items"]
+            guard let target = field?.object?[slot.key]?.text, !target.isEmpty else { continue }
+            let options = slot.kind == "VALUE" ? valueOptions(journey: journey, runtime: runtime) : itemOptions(runtime: runtime, template: template, slotKey: slot.key)
+            if slot.kind == "VALUE" {
+                guard options.contains(target), !usedValue.contains(target) else { continue }
+                values[slot.key] = .string(target)
+                usedValue.insert(target)
+            } else {
+                guard options.contains(target), !usedItem.contains(target) else { continue }
+                items[slot.key] = .string(target)
+                usedItem.insert(target)
+            }
+        }
+        var row: [String: ProjectEditJSON] = [
+            "templateId": .number(Decimal(templateID)),
+            "values": .object(values),
+            "items": .object(items),
+            "slotDigest": .string(slotDigest(slots))
+        ]
+        if let endings = previous["planEndings"] { row["planEndings"] = endings }
+        if let digest = previous["planDigest"] { row["planDigest"] = digest }
+        return row
     }
 
     /// Refuses the three mini-program bind errors. A successful write keeps every other key on the binding.
@@ -205,6 +458,74 @@ public enum ProjectEditTemplateBinding {
     public static func planDigest(_ plans: [Plan]) -> String {
         let rows = plans.map { "{\"planKey\":\(json($0.planKey)),\"title\":\(json($0.title))}" }
         return sha256("{\"count\":\(plans.count),\"plans\":[" + rows.joined(separator: ",") + "]}")
+    }
+
+    private static func valueOptions(journey: [String: ProjectEditJSON], runtime: [String: ProjectEditJSON]) -> Set<String> {
+        var options: Set<String> = []
+        if journey["stateEnabled"] == .bool(true) {
+            if journey["hp"]?.object?["enabled"] == .bool(true) { options.insert("sys.hp") }
+            if journey["luck"]?.object?["enabled"] == .bool(true) { options.insert("sys.luck") }
+            for attribute in journey["attributes"]?.array ?? [] {
+                guard let key = attribute.object?["key"]?.text, isCounter(key) else { continue }
+                options.insert(key)
+            }
+        }
+        if let limit = runtime["actionLimit"], limit != .null { options.insert("sys.actions") }
+        return options
+    }
+
+    private static func itemOptions(runtime: [String: ProjectEditJSON], template: [String: ProjectEditJSON], slotKey: String) -> Set<String> {
+        let usage = itemUsage(template, slotKey)
+        var options: Set<String> = []
+        for item in runtime["items"]?.array ?? [] {
+            guard let row = item.object else { continue }
+            let id = row["id"]?.text ?? row["id"]?.integer.map(String.init)
+            guard let id, !id.isEmpty else { continue }
+            if usage.cost, row["kind"]?.text != "ITEM" { continue }
+            if usage.material, row["wear"] == .bool(true) { continue }
+            options.insert(id)
+        }
+        return options
+    }
+
+    private static func itemUsage(_ template: [String: ProjectEditJSON], _ slotKey: String) -> (cost: Bool, material: Bool) {
+        var usage = (cost: false, material: false)
+        func walk(_ value: ProjectEditJSON) {
+            switch value {
+            case .array(let rows): rows.forEach(walk)
+            case .object(let fields):
+                for field in ["resourceCosts", "materialCost"] {
+                    let rows = fields[field]?.array ?? []
+                    if rows.contains(where: { $0.object?["itemId"]?.text == slotKey }) {
+                        usage.cost = true
+                        if field == "materialCost" { usage.material = true }
+                    }
+                }
+                fields.values.forEach(walk)
+            default: break
+            }
+        }
+        walk(parsedAdvanced(template))
+        return usage
+    }
+
+    private static func parsedAdvanced(_ template: [String: ProjectEditJSON]) -> ProjectEditJSON {
+        let value = template["advancedConfigJson"] ?? .null
+        if let text = value.text, let data = text.data(using: .utf8),
+           let parsed = try? JSONDecoder().decode(ProjectEditJSON.self, from: data) {
+            return parsed
+        }
+        return value
+    }
+
+    private static func isCounter(_ key: String) -> Bool {
+        let prefix = "counter."
+        guard key.hasPrefix(prefix) else { return false }
+        let rest = key.dropFirst(prefix.count)
+        guard let first = rest.first, first.isASCII, first.isLowercase else { return false }
+        let tail = rest.dropFirst()
+        guard tail.count <= 47 else { return false }
+        return tail.allSatisfy { $0.isASCII && ($0.isNumber || $0.isLowercase || $0 == "_") }
     }
 
     private static func isEnding(_ chapter: ProjectEditChapter) -> Bool {

@@ -1009,6 +1009,10 @@ import SwiftUI
     var allowsGameplayRemoval: Bool? = nil
     var allowsRouteMapping: Bool? = nil
     @Environment(\.locale) private var locale
+    @Environment(\.projectBoundTemplateCopy) private var boundTemplateCopy
+    @State private var copySession = ProjectEditBoundTemplate.CopySession()
+    @State private var copyToken = 0
+    @State private var originalTemplateEditor: BoundTemplateEditorToken?
     private var isChinese: Bool { locale.language.languageCode?.identifier == "zh" }
     private var activeThemeLook: CYThemeLook {
         let neon = ProjectEditLook.styleDefinition(model.draft.preserved).params.first { $0.key == "neon" }
@@ -1123,13 +1127,46 @@ import SwiftUI
                         subtitle: (currentNode.templateID ?? 0) > 0 ? appLocalized("projectEdit.gameplayLinked", locale: locale) : nil,
                         tint: authoringPalette.glassTint
                     ) {
+                        let sharedSites = ProjectEditBoundTemplate.sites(model.draft, templateID: currentNode.templateID ?? 0, node: currentNode)
+                        let sharedTemplate = allowExtensions && model.draft.owner == .personal && sharedSites.count > 1
                         VStack(alignment: .trailing, spacing: CYDS.Space.x1) {
-                            if allowExtensions && model.draft.owner == .personal && sharedTemplateNeedsChoice {
-                                Button { setBoundTemplateChoice(.copyForThisNode) } label: { Text(verbatim: isChinese ? "仅为本站另存副本" : "Save a copy for this stop") }
-                                    .accessibilityIdentifier("projectEdit.template.copy")
-                                Button { setBoundTemplateChoice(.editOriginal) } label: { Text(verbatim: isChinese ? "修改原模板（影响 \(sharedTemplateCount) 个节点）" : "Edit the original (\(sharedTemplateCount) stops)") }
+                            if sharedTemplate {
+                                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                                    Text(verbatim: isChinese ? "此玩法用于 \(sharedSites.count) 个节点" : "This gameplay is on \(sharedSites.count) stops")
+                                        .cyText(.meta)
+                                        .foregroundStyle(CYDS.Tone.text)
+                                        .accessibilityIdentifier("projectEdit.template.sharedCount")
+                                    ForEach(sharedSites) { site in
+                                        Text(verbatim: site.label)
+                                            .cyText(.meta)
+                                            .foregroundStyle(CYDS.Tone.text2)
+                                    }
+                                    if !copySession.uncertain {
+                                        Button { copyBoundTemplate(sites: sharedSites.count) } label: {
+                                            Text(verbatim: copySession.busy
+                                                 ? (isChinese ? "正在另存…" : "Saving a copy…")
+                                                 : (isChinese ? "仅为本站另存副本" : "Save a copy for this stop"))
+                                        }
+                                        .disabled(copySession.busy)
+                                        .accessibilityIdentifier("projectEdit.template.copy")
+                                    }
+                                    Button {
+                                        if let id = currentNode.templateID, id > 0 { originalTemplateEditor = BoundTemplateEditorToken(id: id) }
+                                    } label: {
+                                        Text(verbatim: isChinese ? "修改原模板  影响 \(sharedSites.count) 个节点" : "Edit the original · affects \(sharedSites.count) stops")
+                                    }
+                                    .foregroundStyle(CYDS.Tone.link)
                                     .accessibilityIdentifier("projectEdit.template.editOriginal")
-                            } else if allowExtensions && model.draft.owner == .personal {
+                                    if let error = copySession.error {
+                                        Text(verbatim: error)
+                                            .cyText(.meta)
+                                            .foregroundStyle(CYDS.Tone.danger)
+                                            .accessibilityIdentifier("projectEdit.template.copyFailure")
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            if allowExtensions && model.draft.owner == .personal && !sharedTemplate {
                                 ProjectNodeTemplateSelectionField(model: model, chapterID: chapterID, nodeID: nodeID)
                                     .id([Data(chapterID.utf8), Data(nodeID.utf8)])
                                     .cyText(.caption, weight: .semibold)
@@ -1137,7 +1174,7 @@ import SwiftUI
                                 ProjectNodeTemplateCreationField(model: model, chapterID: chapterID, nodeID: nodeID)
                                     .id([Data(chapterID.utf8), Data(nodeID.utf8)])
                                     .cyText(.caption)
-                            } else {
+                            } else if !(allowExtensions && model.draft.owner == .personal) {
                                 ProjectMerchantDraftField(context: .init(
                                     model: model,
                                     node: node,
@@ -1264,6 +1301,25 @@ import SwiftUI
             }
         }
         .cyCreatorAuthoringRoot()
+        .onDisappear {
+            copyToken += 1
+            copySession.leave()
+        }
+        .cySheet(item: $originalTemplateEditor) { token in
+            NavigationStack {
+                Group {
+                    if let id = MemberPlayTemplateID(rawValue: token.id) {
+                        SessionOwnedTemplateConfigurationView(id: id)
+                    }
+                }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("action.cancel") { originalTemplateEditor = nil }
+                    }
+                }
+            }
+            .cySheet()
+        }
         .modifier(ProjectEditIssueInitialScroll(anchor: initialIssueAnchor)).disabled(!model.fullEdit).appNavigationTitle("projectEdit.nodeDetails")
             .navigationBarTitleDisplayMode(.inline)
             .cyTransparentEdgeNav()
@@ -1276,18 +1332,83 @@ import SwiftUI
                 }.disabled(!model.fullEdit || !exists).accessibilityIdentifier("projectPrepared.saveNodeDraft")
             } }
     }
-    /// fabu 找不到时换个方式: a saved topic's saved node only. The MP shows it for personal and merchant topics alike and
-    /// reads back with `scope: operationScope` (theme-runtime-structure.js:338).
-    private var sharedTemplateCount: Int {
-        ProjectEditBoundTemplate.sharedCount(model.draft, templateID: node.wrappedValue.templateID ?? 0)
+    /// `fabu/index.js` `onCopyBoundTemplate`. The copy is posted and this node is rebound. It does not open an editor.
+    private func copyBoundTemplate(sites: Int) {
+        let sourceID = node.wrappedValue.templateID ?? 0
+        guard copySession.claim(templateID: sourceID, siteCount: sites) else { return }
+        guard let boundTemplateCopy else {
+            copySession.noteDetailMissing()
+            return
+        }
+        let scope = model.draft.owner == .merchant ? "MERCHANT" : ""
+        let nodeKey = ProjectEditTemplateBinding.nodeKey(node.wrappedValue)
+        let token = copyToken
+        Task {
+            let detail: [String: ProjectEditJSON]
+            do { detail = try await boundTemplateCopy.authorDetail(sourceID, scope) }
+            catch {
+                guard token == copyToken else { return }
+                copySession.noteDetailMissing()
+                return
+            }
+            guard token == copyToken else { return }
+            guard ProjectEditBoundTemplate.acceptedAuthorDetail(detail, sourceID: sourceID) else {
+                copySession.noteDetailMissing()
+                return
+            }
+            guard nodeStill(sourceID, key: nodeKey) else {
+                copySession.noteSheetChanged()
+                return
+            }
+            let payload = ProjectEditBoundTemplate.copyPayload(detail, scope: scope)
+            copySession.markDraftPosted()
+            let reply: ProjectEditBoundTemplate.DraftReply
+            do {
+                let data = try await boundTemplateCopy.postDraft(payload)
+                reply = ProjectEditBoundTemplate.interpretDraft(httpFailed: false, code: 200, data: data, message: nil)
+            } catch let error as PlayerCapabilityFailure {
+                switch error {
+                case .outcomeUnknown:
+                    reply = .uncertain(ProjectEditBoundTemplate.uncertainTransport)
+                case .rejected(_, let message):
+                    reply = ProjectEditBoundTemplate.interpretDraft(httpFailed: false, code: nil, data: nil, message: message)
+                default:
+                    reply = .refused(ProjectEditBoundTemplate.draftFailed)
+                }
+            } catch {
+                reply = .uncertain(ProjectEditBoundTemplate.uncertainTransport)
+            }
+            guard token == copyToken else {
+                if case .created(let id) = reply, nodeStill(sourceID, key: nodeKey) {
+                    var draft = model.draft
+                    if ProjectEditBoundTemplate.rebind(&draft, nodeID: nodeID, sourceID: sourceID, source: detail, newID: id, nodeKeyAtStart: nodeKey) {
+                        model.draft = draft
+                    }
+                }
+                return
+            }
+            switch reply {
+            case .created(let id):
+                guard nodeStill(sourceID, key: nodeKey) else {
+                    copySession.noteNodeMoved()
+                    return
+                }
+                var draft = model.draft
+                if ProjectEditBoundTemplate.rebind(&draft, nodeID: nodeID, sourceID: sourceID, source: detail, newID: id, nodeKeyAtStart: nodeKey) {
+                    model.draft = draft
+                    copySession.finish(.created(id))
+                } else {
+                    copySession.noteNodeMoved()
+                }
+            case .refused, .uncertain:
+                copySession.finish(reply)
+            }
+        }
     }
-    private var sharedTemplateNeedsChoice: Bool {
-        ProjectEditBoundTemplate.mustAsk(sharedCount: sharedTemplateCount) && ProjectEditBoundTemplate.choice(on: node.wrappedValue) == nil
-    }
-    private func setBoundTemplateChoice(_ choice: ProjectEditBoundTemplate.Choice) {
-        var updated = node.wrappedValue
-        ProjectEditBoundTemplate.setChoice(choice, on: &updated)
-        node.wrappedValue = updated
+    private func nodeStill(_ sourceID: Int, key: String) -> Bool {
+        let current = node.wrappedValue
+        return current.templateID == sourceID && ProjectEditTemplateBinding.nodeKey(current) == key
+            && targetChapter.wrappedValue.nodes.contains { $0.id == nodeID }
     }
     @ViewBuilder private var nodeResourceAndEndingCard: some View {
         let template = node.wrappedValue.localMetadata["templateInfo"]?.object ?? [:]
@@ -1784,5 +1905,32 @@ struct ProjectPublishPreviewSummary: View {
         guard !value.isEmpty else { return }
         imgUrl = ProjectEditNodePhotos.joined(photos + [value])
         adding = ""
+    }
+}
+
+/// `author-myinfo` then `POST /api/template/draft` for one bound-template copy. The copy does not open an editor.
+struct ProjectBoundTemplateCopyClient {
+    var authorDetail: (Int, String) async throws -> [String: ProjectEditJSON]
+    var postDraft: ([String: ProjectEditJSON]) async throws -> ProjectEditJSON
+    init(authorDetail: @escaping (Int, String) async throws -> [String: ProjectEditJSON],
+         postDraft: @escaping ([String: ProjectEditJSON]) async throws -> ProjectEditJSON) {
+        self.authorDetail = authorDetail
+        self.postDraft = postDraft
+    }
+}
+
+/// The original template id `修改原模板` opens. `pages/publish/temp/index?id=` is this configuration screen.
+struct BoundTemplateEditorToken: Identifiable {
+    let id: Int
+}
+
+private struct ProjectBoundTemplateCopyKey: EnvironmentKey {
+    static let defaultValue: ProjectBoundTemplateCopyClient? = nil
+}
+
+extension EnvironmentValues {
+    var projectBoundTemplateCopy: ProjectBoundTemplateCopyClient? {
+        get { self[ProjectBoundTemplateCopyKey.self] }
+        set { self[ProjectBoundTemplateCopyKey.self] = newValue }
     }
 }

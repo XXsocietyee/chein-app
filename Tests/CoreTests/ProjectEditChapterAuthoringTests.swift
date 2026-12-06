@@ -89,7 +89,7 @@ final class ProjectEditChapterAuthoringTests: XCTestCase {
         XCTAssertNil(omitted.object?["allowDiscard"])
     }
 
-    func testPhotosClubCopyAndSharedTemplateGate() {
+    func testPhotosClubCopyAndSharedTemplateGate() throws {
         XCTAssertEqual(ProjectEditNodePhotos.joined([" a ", "", "b", "c", "d", "e", "f", "g", "h", "i", "j"]), "a,b,c,d,e,f,g,h,i")
         let clubs = [ProjectEditClubOption(id: 3, name: "城南"), ProjectEditClubOption(id: 4, name: "城北")]
         XCTAssertEqual(ProjectEditClubChoice.resolvedID(current: nil, clubs: [clubs[0]]), 3)
@@ -103,6 +103,7 @@ final class ProjectEditChapterAuthoringTests: XCTestCase {
         XCTAssertEqual(payload["isSync"], .number(0))
         XCTAssertEqual(payload["scope"], .string("PERSONAL"))
         XCTAssertNil(payload["notAField"])
+        XCTAssertNil(payload["id"])
         _ = template
         var draft = ProjectEditSyntheticFixtures.draft()
         draft.chapters[0].nodes[0].templateID = 8
@@ -111,8 +112,111 @@ final class ProjectEditChapterAuthoringTests: XCTestCase {
         second.templateID = 8
         draft.chapters[0].nodes.append(second)
         XCTAssertTrue(ProjectEditBoundTemplate.mustAsk(sharedCount: ProjectEditBoundTemplate.sharedCount(draft, templateID: 8)))
+        XCTAssertEqual(draft.chapters[0].nodes[1].templateID, 8)
         XCTAssertFalse(ProjectEditPendingPlaceState.configured(ProjectEditNode()))
         XCTAssertEqual(ProjectEditPendingPlaceState.label(configured: true), "地点已配置 · 待归章")
+    }
+
+    func testBoundTemplateCopyPostsFieldsRebindsOneNodeAndDoesNotRetry() throws {
+        var source: [String: ProjectEditJSON] = [
+            "id": .number(31), "title": .string("共用玩法"), "interactionType": .string("city_story_card"),
+            "validationMethod": .number(1), "isSync": .number(1),
+            "advancedConfigJson": .string(#"{"interactionRules":{"resourceSlots":[{"key":"value_1","kind":"VALUE","label":"恢复的数值","required":true}]}}"#),
+            "rewardRulesJson": .string(#"{"reward":1}"#), "merchantGuide": .string("请到柜台"),
+            "sensorType": .string("steps"), "sensorConfig": .string(#"{"goal":10}"#)
+        ]
+        let payload = ProjectEditBoundTemplate.copyPayload(source, scope: "")
+        XCTAssertNil(payload["id"])
+        XCTAssertEqual(payload["interactionType"], .string("city_story_card"))
+        XCTAssertEqual(payload["isSync"], .number(0))
+        XCTAssertEqual(payload["scope"], .string(""))
+        XCTAssertEqual(payload["sensorType"], .string("steps"))
+        XCTAssertEqual(payload["advancedConfigJson"], source["advancedConfigJson"])
+        var guessed = source
+        guessed.removeValue(forKey: "interactionType")
+        XCTAssertNil(ProjectEditBoundTemplate.copyPayload(guessed, scope: "")["interactionType"])
+        XCTAssertTrue(ProjectEditBoundTemplate.acceptedAuthorDetail(source, sourceID: 31))
+        var untitled = source
+        untitled["title"] = .number(1)
+        XCTAssertFalse(ProjectEditBoundTemplate.acceptedAuthorDetail(untitled, sourceID: 31))
+
+        var draft = ProjectEditSyntheticFixtures.draft()
+        draft.chapters[0].name = "第一章"
+        draft.chapters[0].nodes[0].name = "第一站"
+        draft.chapters[0].nodes[0].templateID = 31
+        draft.chapters[0].nodes[0].localMetadata["templateInfo"] = .object(source)
+        var other = draft.chapters[0].nodes[0]
+        other.id = "n2"
+        other.name = "第二站"
+        draft.chapters[0].nodes.append(other)
+        let nodeID = draft.chapters[0].nodes[0].id
+        let nodeKey = ProjectEditTemplateBinding.nodeKey(draft.chapters[0].nodes[0])
+        let digest = ProjectEditTemplateBinding.slotDigest(ProjectEditTemplateBinding.slots(in: source))
+        draft.preserved["journeyRules"] = .string(#"{"stateEnabled":true,"attributes":[{"key":"counter.focus","name":"专注","enabled":true}]}"#)
+        draft.preserved["themeRuntimeConfig"] = .string("{\"templateBindings\":{\"\(nodeKey)\":{\"templateId\":31,\"values\":{\"value_1\":\"counter.focus\"},\"items\":{}}}}")
+        XCTAssertEqual(ProjectEditBoundTemplate.sites(draft, templateID: 31, node: draft.chapters[0].nodes[0]).map(\.label), ["第一章 · 第一站", "第一章 · 第二站"])
+
+        var failed = ProjectEditBoundTemplate.CopySession()
+        XCTAssertTrue(failed.claim(templateID: 31, siteCount: 2))
+        failed.markDraftPosted()
+        failed.finish(ProjectEditBoundTemplate.interpretDraft(httpFailed: false, code: 500, data: nil, message: "保存失败"))
+        XCTAssertEqual(failed.error, "保存失败")
+        XCTAssertFalse(failed.uncertain)
+        XCTAssertEqual(failed.draftPosts, 1)
+        XCTAssertEqual(draft.chapters[0].nodes[0].templateID, 31)
+        XCTAssertEqual(draft.chapters[0].nodes[1].templateID, 31)
+        XCTAssertTrue(failed.claim(templateID: 31, siteCount: 2))
+
+        var uncertain = ProjectEditBoundTemplate.CopySession()
+        XCTAssertTrue(uncertain.claim(templateID: 31, siteCount: 2))
+        uncertain.markDraftPosted()
+        let transport = ProjectEditBoundTemplate.interpretDraft(httpFailed: true, code: nil, data: nil, message: nil)
+        uncertain.finish(transport)
+        XCTAssertTrue(uncertain.uncertain)
+        XCTAssertTrue(uncertain.error?.contains("我的玩法") == true)
+        XCTAssertFalse(uncertain.claim(templateID: 31, siteCount: 2))
+        XCTAssertEqual(uncertain.draftPosts, 1)
+        let unusable = ProjectEditBoundTemplate.interpretDraft(httpFailed: false, code: 200, data: .string("nope"), message: nil)
+        if case .uncertain(let message) = unusable { XCTAssertTrue(message.contains("我的玩法")) } else { XCTFail("unusable id") }
+        XCTAssertEqual(draft.chapters[0].nodes[0].templateID, 31)
+
+        XCTAssertTrue(ProjectEditBoundTemplate.rebind(&draft, nodeID: nodeID, sourceID: 31, source: source, newID: 88, nodeKeyAtStart: nodeKey))
+        XCTAssertEqual(draft.chapters[0].nodes[0].templateID, 88)
+        XCTAssertEqual(draft.chapters[0].nodes[1].templateID, 31)
+        XCTAssertEqual(draft.chapters[0].nodes[0].localMetadata["templateInfo"]?.object?["status"], .number(0))
+        XCTAssertEqual(draft.chapters[0].nodes[0].localMetadata["templateInfo"]?.object?["id"], .number(88))
+        XCTAssertEqual(ProjectEditBoundTemplate.sites(draft, templateID: 88, node: draft.chapters[0].nodes[0]).count, 1)
+        let theme = try JSONDecoder().decode(ProjectEditJSON.self, from: Data(draft.preserved["themeRuntimeConfig"]!.text!.utf8))
+        let binding = try XCTUnwrap(theme.object?["templateBindings"]?.object?[nodeKey]?.object)
+        XCTAssertEqual(binding["templateId"], .number(88))
+        XCTAssertEqual(binding["values"]?.object?["value_1"], .string("counter.focus"))
+        XCTAssertEqual(binding["slotDigest"]?.text, digest)
+        let otherBinding = theme.object?["templateBindings"]?.object?.filter { $0.key != nodeKey }
+        XCTAssertTrue(otherBinding?.isEmpty != false)
+
+        var kind = ProjectEditSyntheticFixtures.draft()
+        kind.chapters[0].nodes[0].templateID = 31
+        kind.chapters[0].nodes[0].localMetadata["templateInfo"] = .object(source)
+        var kindOther = kind.chapters[0].nodes[0]
+        kindOther.id = "n2"
+        kindOther.templateID = 31
+        kind.chapters[0].nodes.append(kindOther)
+        let kindKey = ProjectEditTemplateBinding.nodeKey(kind.chapters[0].nodes[0])
+        kind.preserved["journeyRules"] = draft.preserved["journeyRules"]
+        kind.preserved["themeRuntimeConfig"] = .string("{\"templateBindings\":{\"\(kindKey)\":{\"templateId\":31,\"values\":{\"value_1\":\"counter.focus\"},\"items\":{}}}}")
+        var changed = source
+        changed["advancedConfigJson"] = .string(#"{"interactionRules":{"resourceSlots":[{"key":"value_1","kind":"ITEM","label":"支付的物资","required":true}]}}"#)
+        XCTAssertTrue(ProjectEditBoundTemplate.rebind(&kind, nodeID: kind.chapters[0].nodes[0].id, sourceID: 31, source: changed, newID: 89, nodeKeyAtStart: kindKey))
+        let kindTheme = try JSONDecoder().decode(ProjectEditJSON.self, from: Data(kind.preserved["themeRuntimeConfig"]!.text!.utf8))
+        let kindBinding = try XCTUnwrap(kindTheme.object?["templateBindings"]?.object?[kindKey]?.object)
+        XCTAssertEqual(kindBinding["values"]?.object ?? [:], [:])
+        XCTAssertEqual(kindBinding["items"]?.object ?? [:], [:])
+        XCTAssertEqual(kind.chapters[0].nodes[1].templateID, 31)
+
+        draft.chapters[0].nodes[0].templateID = 32
+        XCTAssertFalse(ProjectEditBoundTemplate.rebind(&draft, nodeID: nodeID, sourceID: 31, source: source, newID: 90, nodeKeyAtStart: nodeKey))
+        XCTAssertEqual(draft.chapters[0].nodes[0].templateID, 32)
+        XCTAssertEqual(draft.chapters[0].nodes[1].templateID, 31)
     }
 
     func testResourceBindingAndPlanDigestKeepUnknownBindingKeys() throws {
