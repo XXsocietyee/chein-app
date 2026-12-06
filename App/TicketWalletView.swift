@@ -791,6 +791,8 @@ private struct TicketWalletRow: View {
                 .padding(.horizontal, CYDS.Space.x2)
                 .padding(.vertical, CYDS.Space.x1)
                 .cyGlass(in: Capsule())
+                // Without a session time the sub-line opens with the same type; VoiceOver read it twice (场次、场次).
+                .accessibilityHidden(ticket.walletSessionLine == nil)
             }
             Spacer(minLength: 0)
             if ticket.isUpcoming || ticket.isRefunding || ticket.clearedFlag != nil {
