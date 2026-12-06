@@ -41,14 +41,6 @@ import SwiftUI
                 InvoiceLaunchStateSection(model: model, onSignIn: onSignIn, loadFailedKey: "historyLoadFailed")
                     .padding(.horizontal, CYDS.Space.pageX)
                 if let overview = model.overview {
-                    if withdraw.succeeded != nil {
-                        CYGroupedSectionCard {
-                            Label { invoiceText("withdrawn") } icon: { Image(systemName: "checkmark.circle") }
-                                .cyText(.meta)
-                                .foregroundStyle(CYDS.Tone.text)
-                                .accessibilityIdentifier("invoice.history.withdrawn")
-                        }
-                    }
                     if rows.isEmpty {
                         ContentUnavailableView {
                             Label {
@@ -64,37 +56,18 @@ import SwiftUI
                         LazyVStack(spacing: CYDS.Space.x3) {
                             ForEach(rows, id: \.id) { row in
                                 CYGroupedSectionCard {
-                                    NavigationLink {
-                                        InvoiceLaunchDetailView(model: model, applicationID: row.id, onSignIn: onSignIn)
-                                    } label: {
-                                        HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                                        NavigationLink {
+                                            InvoiceLaunchDetailView(model: model, applicationID: row.id, onSignIn: onSignIn)
+                                        } label: {
                                             historyRow(row)
-                                            Image(systemName: "chevron.right")
-                                                .cyText(.caption, weight: .semibold)
-                                                .foregroundStyle(CYDS.Tone.text3)
-                                                .accessibilityHidden(true)
+                                                .contentShape(Rectangle())
                                         }
-                                        .contentShape(Rectangle())
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityIdentifier("invoice.history.row.\(row.id)")
-                                    .contextMenu {
-                                        if canWithdraw(row) {
-                                            Button(role: .destructive) { withdraw.ask(row.id) } label: { invoiceText("withdraw") }
-                                                .accessibilityIdentifier("invoice.history.withdraw.\(row.id)")
-                                        }
-                                    }
-                                    .accessibilityAction(named: Text("withdraw", tableName: "InvoiceLaunchUI")) {
-                                        if canWithdraw(row) { withdraw.ask(row.id) }
-                                    }
-                                    // Source orderbut1 撤回申请 on SUBMITTED cards: a visible action (FIN-11-3).
-                                    if canWithdraw(row) {
+                                        .buttonStyle(.plain)
+                                        .accessibilityIdentifier("invoice.history.row.\(row.id)")
                                         Divider().overlay(CYDS.Tone.hairline)
-                                        Button(role: .destructive) { withdraw.ask(row.id) } label: {
-                                            invoiceText("withdraw").frame(maxWidth: .infinity)
-                                        }
-                                        .buttonStyle(.cy(.destructive))
-                                        .accessibilityIdentifier("invoice.history.withdrawButton.\(row.id)")
+                                        // Source orderbox_li_bot: 开票金额：¥… then 撤回申请 (outline) and 查看详情 (solid).
+                                        historyFooter(row)
                                     }
                                 }
                             }
@@ -133,7 +106,7 @@ import SwiftUI
         .cySheet(isPresented: Binding(
             get: { withdraw.confirming != nil }, set: { if !$0 { withdraw.cancelAsk() } })) {
             MemberInvoiceWithdrawConfirmSheet(confirmIdentifier: "invoice.history.withdraw.confirm") {
-                // Success is announced only after the service returns success.
+                // A successful withdraw only refreshes the list. The live page has no success banner.
                 if let id = withdraw.confirm() {
                     Task { let ok = await model.cancel(id); withdraw.finish(id: id, success: ok) }
                 }
@@ -156,48 +129,45 @@ import SwiftUI
     private func canWithdraw(_ row: InvoiceLaunchApplication) -> Bool {
         InvoiceLaunchHistoryRules.canWithdraw(row.status) && model.allows(.cancel)
     }
-    /// Source card: status, title, 单位/个人 tag + masked tax, 申请于 time, issuer · N 笔订单, 开票金额 (FIN-11-5).
+    /// Source card body: 发票申请 + status pill, 单位/个人 tag + masked tax, title, 申请于, issuer · N 笔订单.
     private func historyRow(_ row: InvoiceLaunchApplication) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            // K50 invoice/index card head: 发票申请 leading, the status trailing (orderbox_li_top).
+        let status = invoiceString(row.status.playerState == .issuing ? "detailTag.issuing" : row.status.labelKey)
+        return VStack(alignment: .leading, spacing: 4) {
+            // invoice/index orderbox_li_top: 发票申请 leading, player status trailing. No symbol.
             HStack(alignment: .firstTextBaseline) {
                 invoiceText("historyCardKind").font(.subheadline).foregroundStyle(.secondary)
                 Spacer(minLength: 8)
-                Label {
-                    // MP invoice/base.js:18-20: SUBMITTED/CLAIMED/PROCESSING/ISSUE_UNKNOWN read 开具中 on the row; the tab chip keeps 处理中.
-                    Text(verbatim: invoiceString(row.status.playerState == .issuing ? "detailTag.issuing" : row.status.labelKey))
-                } icon: {
-                    Image(systemName: row.status.chipSymbol).foregroundStyle(row.status.chipTint)
-                }
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                Text(verbatim: status)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(listStatusColor(row.status))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2)
+                    .background(CYDS.Tone.bg, in: Capsule())
             }
             // MP order-mode-line comes before the title name and only when the title has a type.
             if !row.titleType.isEmpty {
-                HStack {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    let personal = row.titleType == "PERSONAL"
                     Text(verbatim: invoiceString(row.titleType == "COMPANY" ? "COMPANY" : "PERSONAL"))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .font(.caption.weight(.heavy))
+                        .foregroundStyle(personal ? CYColor.successText : CYColor.infoText)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .background(CYDS.Tone.bg, in: Capsule())
                     Text(verbatim: row.taxNoMasked.flatMap { $0.isEmpty ? nil : $0 } ?? invoiceString("personalTitle"))
                         .font(.footnote).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Group {
-                if row.titleName.isEmpty {
-                    // a11y-dt r3: a missing title shows "—" but is spoken "Unknown" / "未知".
-                    Text(verbatim: "—").accessibilityLabel(Text("topic.countUnknown"))
-                } else {
-                    Text(verbatim: row.titleName)
-                }
-            }
+            Text(verbatim: row.titleName)
                 .font(.headline)
                 .fixedSize(horizontal: false, vertical: true)
-            // MP `moh-ico`: d_orderIcon (申请于) and d_orderIcon2 (issuer · N 笔订单), 12 pt at the meta size.
-            if row.createTime != nil {
+            // MP `moh-ico`: d_orderIcon (申请于) and d_orderIcon2 (issuer · N 笔订单). Hide 申请于 when timeText is empty.
+            let applied = invoiceLaunchLiveTime(row.createTime)
+            if !applied.isEmpty {
                 HStack(alignment: .firstTextBaseline) {
                     metaIcon(MPAsset.FeatureIcon.dOrderIcon)
-                    Text(verbatim: invoiceString("appliedAt") + " " + invoiceTime(row.createTime, locale: locale))
+                    Text(verbatim: invoiceString("appliedAt") + " " + applied)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -210,24 +180,133 @@ import SwiftUI
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack {
-                invoiceText("invoiceAmount").font(.subheadline).foregroundStyle(.secondary)
-                Text(verbatim: invoiceLaunchDisplayedAmount(row.totalAmount, locale: locale))
-                    .monospacedDigit()
-                    .foregroundStyle(.primary)
-            }
         }
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(verbatim: [invoiceString("historyCardKind"), status, row.titleName]
+            .filter { !$0.isEmpty }
+            .joined(separator: locale.pick("，", ", "))))
+    }
+
+    /// Source orderbox_li_bot: 开票金额：amount, then 撤回申请 and 查看详情.
+    private func historyFooter(_ row: InvoiceLaunchApplication) -> some View {
+        let buttons = HStack(spacing: 8) {
+            if canWithdraw(row) {
+                Button { withdraw.ask(row.id) } label: { invoiceText("withdraw") }
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
+                    .accessibilityIdentifier("invoice.history.withdrawButton.\(row.id)")
+            }
+            NavigationLink {
+                InvoiceLaunchDetailView(model: model, applicationID: row.id, onSignIn: onSignIn)
+            } label: {
+                Text(verbatim: locale.pick("查看详情", "View details"))
+            }
+            .buttonStyle(.cy(.primary, fullWidth: false))
+            .accessibilityIdentifier("invoice.history.detail.\(row.id)")
+        }
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 8) {
+                historyAmount(row)
+                Spacer(minLength: 8)
+                buttons
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                historyAmount(row)
+                buttons
+            }
+        }
+    }
+
+    private func historyAmount(_ row: InvoiceLaunchApplication) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(verbatim: invoiceString("invoiceAmount") + locale.pick("：", ": "))
+                .font(.subheadline)
+                .foregroundStyle(CYDS.Tone.text)
+            Text(verbatim: invoiceLaunchLiveAmount(row.totalAmount))
+                .cyText(.numericTitle)
+                .foregroundStyle(.primary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// List status colours from invoice/index.wxss `.moh-state` (issued is body text, rejected is success).
+    private func listStatusColor(_ status: InvoiceLaunchStatus) -> Color {
+        switch status.playerState {
+        case .issuing: return CYColor.infoText
+        case .paused: return CYColor.warningText
+        case .issued: return CYDS.Tone.text
+        case .rejected: return CYColor.successText
+        case .cancelled: return CYDS.Tone.text3
+        }
     }
     private func metaIcon(_ image: Image) -> some View {
         image.resizable().scaledToFit()
             .frame(width: metaIconSize, height: metaIconSize)
             .accessibilityHidden(true)
     }
-    /// Source `{issuerName · }N 笔订单`.
+    /// Source `{issuerName · }orderCount 笔订单`. The list uses the application issuer, not an order line.
     private func issuerLine(_ row: InvoiceLaunchApplication) -> String {
-        let issuer = row.orders.lazy.compactMap { $0.issuerName?.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }
-        let count = String(format: invoiceString("orderCountFormat"), locale: locale, max(row.orderCount, row.orders.count))
-        return issuer.map { $0 + " · " + count } ?? count
+        let issuer = row.issuerName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let count = String(format: invoiceString("orderCountFormat"), locale: locale, row.orderCount)
+        if let issuer, !issuer.isEmpty { return issuer + " · " + count }
+        return count
     }
+}
+
+/// Live `utils/wxs/money.wxs` `amount` (chengyin de13d8e3): a missing or non-finite amount is ¥0.
+/// Whole yuan drops the fraction, a zero tenths digit drops the second place, otherwise two places.
+func invoiceLaunchLiveAmount(_ value: Decimal?) -> String {
+    guard let value, !value.isNaN else { return "¥0" }
+    var rounded = Decimal()
+    var source = value
+    NSDecimalRound(&rounded, &source, 2, .plain)
+    let negative = rounded < 0
+    let magnitude = negative ? -rounded : rounded
+    var cents = Decimal()
+    var scaled = magnitude * 100
+    NSDecimalRound(&cents, &scaled, 0, .plain)
+    let centsInt = NSDecimalNumber(decimal: cents).intValue
+    if centsInt == 0 { return "¥0" }
+    let yuan = centsInt / 100
+    let frac = centsInt % 100
+    let digits: String
+    if frac == 0 { digits = String(yuan) }
+    else if frac % 10 == 0 { digits = "\(yuan).\(frac / 10)" }
+    else { digits = String(format: "%d.%02d", yuan, frac) }
+    return "¥" + (negative ? "-" : "") + digits
+}
+
+/// Source base.js `timeText`: 「10月27日 10:30」. Unparseable text is empty so the row stays hidden.
+func invoiceLaunchLiveTime(_ time: InvoiceLaunchTime?) -> String {
+    switch time {
+    case .text(let value): return invoiceLaunchWallClock(value)
+    case .epochMilliseconds(let milliseconds):
+        let date = Date(timeIntervalSince1970: Double(milliseconds) / 1000)
+        let parts = Calendar.current.dateComponents([.month, .day, .hour, .minute], from: date)
+        guard let month = parts.month, let day = parts.day, let hour = parts.hour, let minute = parts.minute else { return "" }
+        return "\(month)月\(day)日 " + String(format: "%02d:%02d", hour, minute)
+    case nil: return ""
+    }
+}
+
+private func invoiceLaunchWallClock(_ value: String) -> String {
+    let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty,
+          let regex = try? NSRegularExpression(pattern: #"^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})"#),
+          let match = regex.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)),
+          match.numberOfRanges == 6 else { return "" }
+    func piece(_ index: Int) -> String {
+        guard let range = Range(match.range(at: index), in: trimmed) else { return "" }
+        return String(trimmed[range])
+    }
+    let month = Int(piece(2)) ?? 0
+    let day = Int(piece(3)) ?? 0
+    return "\(month)月\(day)日 \(piece(4)):\(piece(5))"
+}
+
+/// Source `orderTitle · ticketName`. An empty title is 报名订单 (`user-invoice.js` `order()`).
+func invoiceLaunchOrderName(_ order: InvoiceLaunchOrder, locale: Locale) -> String {
+    let title = order.orderTitle ?? ""
+    let ticket = order.ticketName ?? ""
+    let head = title.isEmpty ? locale.pick("报名订单", "Registration order") : title
+    return ticket.isEmpty ? head : head + " · " + ticket
 }

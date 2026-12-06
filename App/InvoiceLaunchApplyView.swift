@@ -73,22 +73,54 @@ struct InvoiceLaunchApplyGroup: Identifiable {
         model.overview?.eligibleOrders.first { selected.contains($0.orderId) }?.issuerId
     }
     /// Display-only 总计 of the selected orders (source `total`). Never sent: the request carries ids only.
-    /// Any selected amount that is not a server literal makes the total unknown ("—").
+    /// A missing amount adds nothing, the same as money.wxs turning an empty value into 0.
     private var totalText: String {
         let rows = (model.overview?.eligibleOrders ?? []).filter { selected.contains($0.orderId) }
         var sum = Decimal(0)
         for row in rows {
-            guard let value = InvoiceLaunchApplyAmount.from(row.amount).literal else { return InvoiceLaunchApplyPage.unknownDisplay }
-            sum += value
+            if let value = InvoiceLaunchApplyAmount.from(row.amount).literal { sum += value }
         }
-        return invoiceAmount(sum, locale: locale)
+        return invoiceLaunchLiveAmount(sum)
     }
     var body: some View {
         List {
             InvoiceLaunchStateSection(model: model, sessionTitle: "u9cde.invoice.login.apply", onSignIn: onSignIn, loadFailedKey: "applyLoadFailed")
             if let overview = model.overview, !applyPage.hidden {
                 Section {
-                    if overview.titles.isEmpty {
+                    // Source .set row: 发票抬头 and arrow-right open the title sheet.
+                    Button { choosingTitle = true } label: {
+                        HStack {
+                            invoiceText("titles")
+                                .font(.headline)
+                                .foregroundStyle(.primary)
+                            Spacer(minLength: 8)
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                                .accessibilityHidden(true)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .disabled(!model.allows(.apply))
+                    .accessibilityLabel(invoiceText("chooseTitleSheet"))
+                    if let title {
+                        Button { choosingTitle = true } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                Text(verbatim: title.titleName)
+                                    .font(.body.weight(.bold))
+                                    .foregroundStyle(.primary)
+                                    .cyWrapText()
+                                Text(verbatim: invoiceTitleLine(title))
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .cyWrapText()
+                                Spacer(minLength: 0)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .disabled(!model.allows(.apply))
+                        .accessibilityValue(Text(verbatim: title.titleName))
+                    } else {
                         // Source cy-inline-error 还没有发票抬头 · 新增抬头 (FIN-13-3).
                         invoiceText("noTitles").foregroundStyle(.secondary)
                         if model.allows(.saveTitle) {
@@ -97,27 +129,8 @@ struct InvoiceLaunchApplyGroup: Identifiable {
                             }
                             .accessibilityIdentifier("invoice.apply.addTitle")
                         }
-                    } else {
-                        Button { choosingTitle = true } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(verbatim: title?.titleName ?? InvoiceLaunchApplyPage.unknownDisplay)
-                                        .foregroundStyle(.primary).cyWrapText()
-                                    if let title {
-                                        Text(verbatim: invoiceTitleLine(title)).font(.subheadline).foregroundStyle(.secondary)
-                                    }
-                                }
-                                Spacer(minLength: 8)
-                                Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(.tertiary)
-                                    .accessibilityHidden(true)
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .disabled(!model.allows(.apply))
-                        .accessibilityLabel(invoiceText("chooseTitleSheet"))
-                        .accessibilityValue(Text(verbatim: title?.titleName ?? InvoiceLaunchApplyPage.unknownDisplay))
                     }
-                } header: { invoiceText("titles") }
+                }
                 if overview.eligibleOrders.isEmpty {
                     // MP: only `cy-empty title="暂无可开票订单"`, with no section title.
                     Section { invoiceText("noOrders") }
@@ -180,7 +193,8 @@ struct InvoiceLaunchApplyGroup: Identifiable {
         .navigationDestination(isPresented: $managingTitles) { InvoiceLaunchTitlesView(model: model, onSignIn: onSignIn) }
         .navigationDestination(isPresented: $addingTitle) { InvoiceLaunchTitleEditor(model: model, title: nil) }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { titleID = nil; selected = []; choosingTitle = false; submitPhase = .idle }
+            // Source keeps the chosen orders across hide/show for the same account. Only the sheet closes.
+            if phase != .active { choosingTitle = false; submitPhase = .idle }
             else { preselectTitle() }
         }
         .cyToast(message: $toastMessage, tone: toastTone)
@@ -225,7 +239,11 @@ struct InvoiceLaunchApplyGroup: Identifiable {
 
     @ViewBuilder private func groupHeader(_ group: InvoiceLaunchApplyGroup, orders: [InvoiceLaunchOrder]) -> some View {
         HStack {
-            if group.blocked { invoiceText("blockedGroup") } else { Text("issuerGroup \(group.name)", tableName: "InvoiceLaunchUI") }
+            if group.blocked { invoiceText("blockedGroup") } else {
+                let name = group.name.isEmpty || group.name == InvoiceLaunchApplyPage.unknownDisplay
+                    ? locale.pick("待配置开票主体", "Issuer not configured") : group.name
+                Text("issuerGroup \(name)", tableName: "InvoiceLaunchUI")
+            }
             Spacer(minLength: 8)
             // Source 全选本单位: only for an opened issuer that matches the current selection (FIN-13-4).
             if let issuer = group.issuerID, activeIssuer == nil || activeIssuer == issuer, model.allows(.apply) {
@@ -270,13 +288,13 @@ struct InvoiceLaunchApplyGroup: Identifiable {
                         .foregroundStyle(.primary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(verbatim: applyAmount(order)).monospacedDigit().foregroundStyle(.secondary)
+                    Text(verbatim: applyAmount(order)).monospacedDigit().foregroundStyle(.primary)
                 }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .opacity(blocked ? 0.4 : 1)
+        .opacity(blocked ? 0.45 : 1)
         // Blocked rows stay tappable so the tap can explain why (source toast).
         .disabled(!model.allows(.apply))
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -311,12 +329,9 @@ struct InvoiceLaunchApplyGroup: Identifiable {
         }
     }
 
-    /// Source `orderTitle · ticketName` (FIN-13-9).
+    /// Source `orderTitle · ticketName`. An empty title reads 报名订单.
     private func orderName(_ order: InvoiceLaunchOrder) -> String {
-        let title = order.orderTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let ticket = order.ticketName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let head = title.isEmpty ? InvoiceLaunchApplyPage.unknownDisplay : title
-        return ticket.isEmpty ? head : head + " · " + ticket
+        invoiceLaunchOrderName(order, locale: locale)
     }
 
     private var titlePicker: some View {
@@ -377,7 +392,7 @@ struct InvoiceLaunchApplyGroup: Identifiable {
     }
     private func applyAmount(_ order: InvoiceLaunchOrder) -> String {
         let line = applyPage.lines.first { $0.orderID == order.orderId }
-        if line?.amount.literal == nil { return line?.amount.displayText ?? InvoiceLaunchApplyPage.unknownDisplay }
-        return invoiceAmount(order.amount, locale: locale)
+        if line?.amount.literal == nil { return invoiceLaunchLiveAmount(nil) }
+        return invoiceLaunchLiveAmount(order.amount)
     }
 }
