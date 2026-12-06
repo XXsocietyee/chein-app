@@ -128,11 +128,12 @@ struct ClubNotificationAudienceOption: Identifiable, Equatable {
     @Binding var selection: String
     let canEdit: () -> Bool
     let isCurrent: () -> Bool
+    @Environment(\.locale) private var locale
     var body: some View {
         let expected = context
         let permit = model.permit(in: expected)
         let snapshot = model.snapshotID
-        // Rows sit directly in the 选择受众 section (mini-program list card): label, 「N 人」, checkmark.
+        // Rows sit in the 选择受众 card (wxml): label, optional hint, `N 人` when the count is a number, 已选 / 选择.
         // This group is not its own screen: the notify form already owns the one title.
         Group {
             if model.loading || permit == nil {
@@ -140,7 +141,7 @@ struct ClubNotificationAudienceOption: Identifiable, Equatable {
                     .accessibilityIdentifier("club.audience.loading")
             }
             if isCurrent(), let permit, let options = model.accepted(expected, access: access) {
-                // CLB-r7-D-06 (fix-r3-club-b): MP hides 本场 audiences without an activityId (notify/index.js:109-111).
+                // Not from a session: the three 本场 rows are omitted entirely (notify/index.js hidden).
                 ForEach(options.filter { !$0.needsActivity }) { option in
                     Button {
                         guard canEdit(), isCurrent(), model.canSelect(option.id, snapshotID: snapshot, permit: permit, access: access) else { return }
@@ -157,92 +158,77 @@ struct ClubNotificationAudienceOption: Identifiable, Equatable {
                 }
             }
             if isCurrent(), permit != nil, let failure = model.failure, failure != .forbidden {
-                // CLB-notify-04 (fix-r8-club): MP notify wxml:16-17 says 网络连接失败 or 通知工具暂时不可用
-                // (ClubOpsNetworkFailureClassifier), not the generic governance failure line.
-                Label(LocalizedStringKey(ClubOpsNetworkFailureClassifier.kind(failure) == .network ? "clubR8b.notify.networkFailed" : "clubR8b.notify.unavailable"),
-                      systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("club.audience.error")
-            }
-            if isCurrent(), permit != nil, model.failure == .forbidden { ClubOpsNotifyDeniedText() }
-            if model.countsUnavailable, isCurrent() {
-                Text("club.audience.countsUnavailable")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("club.audience.countsUnavailable")
-            }
-            if model.failure != .forbidden {
-                Button(LocalizedStringKey(model.failure == nil && !model.countsUnavailable ? "club.gov.refresh" : "action.retry")) {
+                // wxml:16-17 cy-error: title, sub (errorText), 重新加载.
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Label(LocalizedStringKey(ClubOpsNetworkFailureClassifier.kind(failure) == .network ? "clubR8b.notify.networkFailed" : "clubR8b.notify.unavailable"),
+                          systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(verbatim: errorSubtitle(failure))
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier("club.audience.error")
+                Button {
                     guard canEdit(), isCurrent(), let permit else { return }
                     Task { await model.load(permit, access: access, isCurrent: isCurrent) }
+                } label: {
+                    Text("clubOpsNotify.retry", tableName: "ClubOpsJoinNotify")
                 }
-                .disabled(!canEdit() || model.loading || permit == nil)
+                .disabled(!canEdit() || model.loading)
                 .accessibilityIdentifier("club.audience.reload")
+            }
+            if isCurrent(), permit != nil, model.failure == .forbidden {
+                // wxml no-permission: title only. 返回 is the navigation back, not a second sentence.
+                ContentUnavailableView {
+                    Label {
+                        Text("clubOpsNotify.denied.title", tableName: "ClubOpsJoinNotify")
+                    } icon: {
+                        Image(systemName: "lock")
+                    }
+                }
+                .accessibilityIdentifier("clubOpsNotify.denied")
             }
         }
         .buttonStyle(.plain)
     }
+    /// Network fail() uses 网络没有连上. A status error uses the server sentence, or 通知权限暂时不可用.
+    private func errorSubtitle(_ failure: ClubGovernanceFailure) -> String {
+        if ClubOpsNetworkFailureClassifier.kind(failure) == .network {
+            return locale.pick("网络没有连上", "No network connection")
+        }
+        if let message = failure.message?.trimmingCharacters(in: .whitespacesAndNewlines), !message.isEmpty {
+            return message
+        }
+        return locale.pick("通知权限暂时不可用", "Notification permission is temporarily unavailable")
+    }
     private func audienceRow(_ option: ClubNotificationAudienceOption) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .center, spacing: 12) {
-                Label {
-                    Text(LocalizedStringKey("club.gov.choice." + option.id))
-                        .foregroundStyle(option.enabled ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
-                        .fixedSize(horizontal: false, vertical: true)
-                } icon: { Image(systemName: Self.symbol(option.id)) }
-                Spacer(minLength: 8)
-                if option.enabled { audienceCount(option) }
-                if selection == option.id {
-                    Image(systemName: "checkmark")
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.tint)
-                        .accessibilityHidden(true)
-                }
-            }
-            if option.needsActivity {
-                Text("club.audience.chooseEvent")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else if !option.enabled {
-                if ClubNotificationAudienceReadModel.eventAudienceIDs.contains(option.id) {
+        let selected = selection == option.id
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(LocalizedStringKey("club.gov.choice." + option.id))
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(1)
+                // Hint only when this session exists and the role cannot notify it (index.js hint).
+                if !option.enabled, !option.needsActivity, ClubNotificationAudienceReadModel.eventAudienceIDs.contains(option.id) {
                     ClubOpsJoinNotifyCopy.text("clubOpsJN.notify.eventDenied")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    Text("club.gov.denied")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let count = option.count {
+                ClubOpsJoinNotifyCopy.people(count)
+                    .cyText(.caption, monospacedDigit: true)
+                    .foregroundStyle(CYColor.textTertiary)
+            }
+            Text(verbatim: locale.pick(selected ? "已选" : "选择", selected ? "Selected" : "Choose"))
+                .cyText(.label, weight: selected ? .bold : .regular)
+                .foregroundStyle(selected ? CYColor.brand : CYColor.textTertiary)
         }
+        .opacity(option.enabled ? 1 : 0.45)
         .contentShape(Rectangle())
-    }
-    /// A missing count is unknown. A real 0 stays 0 via the existing people string.
-    @ViewBuilder private func audienceCount(_ option: ClubNotificationAudienceOption) -> some View {
-        if let count = option.count {
-            ClubOpsJoinNotifyCopy.people(count)
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-        } else {
-            Text(verbatim: "—")
-                .foregroundStyle(.tertiary)
-                .accessibilityLabel(Text("club.audience.countsUnavailable"))
-        }
-    }
-    private static func symbol(_ id: String) -> String {
-        switch id {
-        case "ALL_MEMBERS": "person.3"
-        case "ADMINS": "shield"
-        case "REGISTERED": "checkmark.seal"
-        case "WAITLIST": "clock"
-        case "NO_SHOW": "person.slash"
-        case "INACTIVE": "moon.zzz"
-        default: "person"
-        }
     }
 }
