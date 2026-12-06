@@ -116,16 +116,17 @@ import SwiftUI
                         .accessibilityHint(Text("searchMap.price"))
                 }
                 .listRowBackground(CYDS.Tone.card)
-                if applyCityOptions != nil {
-                    Section("searchMap.sort") {
-                        Picker("searchMap.sort", selection: $sortType) {
+                Section("searchMap.sort") {
+                    if applyCityOptions != nil {
+                        // MP pages/searchmap/index.wxml:207-215 and index.js:1138 (PG-007): the sheet offers only 最近.
+                        // With the map center this is sort_type 1. 最热 is not a choice (discover-search.js CU-M-66).
+                        Picker("searchMap.sort", selection: Binding(get: { 1 }, set: { _ in sortType = 1 })) {
                             Text("searchMap.nearest").tag(1)
-                            Text("searchMap.popular").tag(2)
                         }
-                    }
-                    .listRowBackground(CYDS.Tone.card)
-                } else {
-                    Section("searchMap.sort") {
+                        .accessibilityIdentifier("searchMap.sort.nearest")
+                        .accessibilityLabel(Text("searchMap.sort"))
+                        .accessibilityValue(Text("searchMap.nearest"))
+                    } else {
                         Picker("searchMap.sort", selection: .constant(SearchListSort.recent)) {
                             Text("search.sort.recent").tag(SearchListSort.recent)
                         }
@@ -134,8 +135,8 @@ import SwiftUI
                         .accessibilityValue(Text("search.sort.recent"))
                         .accessibilityHint(Text("search.sort.recent"))
                     }
-                    .listRowBackground(CYDS.Tone.card)
                 }
+                .listRowBackground(CYDS.Tone.card)
                 if invalid {
                     Label("searchMap.invalidInput", systemImage: "exclamationmark.circle")
                         .accessibilityIdentifier("searchMap.filter.invalid")
@@ -213,6 +214,8 @@ import SwiftUI
         draft.minimumPrice = optional(minimum).flatMap(Double.init); draft.maximumPrice = optional(maximum).flatMap(Double.init)
         do {
             let applied = try dateDraft.applying(to: draft)
+            // Map search never applies 最热. search2 does not send a sort at all (the callback is nil).
+            if applyCityOptions != nil { sortType = 1 }
             applyCityOptions?(tag, cityRole, sortType); apply(applied); dismiss()
         } catch { invalid = true }
     }

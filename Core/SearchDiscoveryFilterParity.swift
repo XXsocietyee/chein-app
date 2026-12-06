@@ -1,8 +1,9 @@
 import Foundation
 
-/// Search and discovery filters copied from hengyin `73f4f7be45aa5b49381baa2c1aff57e1b2245fad`.
-/// `pages/search2` keeps one sort, `最近`, and does not send it as activity `sort_type`.
-/// `pages/searchmap` still shows `最近` and `最热` and does send `sort_type`.
+/// Search and discovery filters copied from chengyin `de13d8e3`.
+/// `pages/search2` keeps one sort, `最近`, and does not send it as activity `sort_type`
+/// (discover-search.js: sort_type 1 means nearby, not this default).
+/// `pages/searchmap` shows only `最近` and sends it as `sort_type` 1 with the map center (PG-007).
 /// The template shelf (`pages/templatedetail/shelf`) has tags and no sort.
 public enum SearchListSort: String, CaseIterable, Sendable, Hashable {
     /// Default order is `create_time desc`. The list request omits `sort_type`.
@@ -13,22 +14,11 @@ public enum SearchListSort: String, CaseIterable, Sendable, Hashable {
 }
 
 public enum SearchMapSortChoice: Int, CaseIterable, Sendable, Hashable {
+    /// MP searchmap `activeSort` `'1'`, sent as `sort_type` with latitude and longitude.
     case nearest = 1
-    case popular = 2
 
-    public var zh: String {
-        switch self {
-        case .nearest: return "最近"
-        case .popular: return "最热"
-        }
-    }
-
-    public var en: String {
-        switch self {
-        case .nearest: return "Nearest"
-        case .popular: return "Popular"
-        }
-    }
+    public var zh: String { "最近" }
+    public var en: String { "Nearest" }
 }
 
 public struct DiscoveryShelfTag: Equatable, Identifiable, Sendable, Hashable {
@@ -56,7 +46,12 @@ public struct DiscoveryShelfTagSet: Equatable, Sendable {
 
 public enum SearchDiscoveryFilterParity {
     public static let listSorts: [SearchListSort] = [.recent]
-    public static let mapSorts: [SearchMapSortChoice] = [.nearest, .popular]
+    public static let mapSorts: [SearchMapSortChoice] = [.nearest]
+
+    /// Landing field: 搜索主题、活动、俱乐部、商家. Result field adds 帖文 (search2/result/index.wxml).
+    public static func searchPromptKey(onResults: Bool) -> String {
+        onResults ? "searchMap.placeholder.results" : "searchMap.placeholder.player"
+    }
     /// The template shelf has no sort control.
     public static let discoverySorts: [String] = []
 
