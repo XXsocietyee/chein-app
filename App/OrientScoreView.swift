@@ -3,11 +3,22 @@ import SwiftUI
 import QuestifyCore
 #endif
 
-// MARK: - Orient score (subpackageMember/orient-score) — read-only native screen
-// Shows the player's own round score, per-dimension breakdown, settlement, ledger timeline and
+// MARK: - Orient score (subpackageMember/orient-score)
+// Shows the player's own round score, per-dimension rows, settlement, ledger timeline and
 // appeal/dispute status. Appeal and dispute are offered only when the reports grant supplies a
 // submitter. PLY-25-2: sync and settle follow the MP (`OrientScoreSettlementControls.swift`).
 // Purchase and payout are not offered here. An unknown write stays an em dash.
+
+/// Mini-program `failure()` plus the local signed-out title. `missingRound` is the empty state
+/// 「没有可查看的本人对局」, not an error card.
+enum OrientScoreReadIssue: Equatable {
+    case signIn
+    case ownAccount
+    case disabled
+    case badEntry
+    case missingRound
+    case offline
+}
 
 @available(macOS 14.0, *)
 @MainActor final class OrientScoreModel: ObservableObject {
@@ -15,8 +26,11 @@ import QuestifyCore
     @Published private(set) var loadedScore: OrientSessionScore?
     /// The player's own current rounds when there is more than one and none is chosen (mini-program chooser).
     @Published private(set) var choices: [OrientSessionView]?
-    /// True after the read was refused for lack of a signed-in owner (mini-program no-permission state).
+    /// True only when this device has no signed-in owner (mini-program title 「请登录本人账号查看对局」).
+    /// A server 401/403 is `readIssue == .ownAccount` (「请使用本人账号查看对局」), not this flag.
     @Published private(set) var needsSignIn = false
+    /// Which mini-program failure title the error card paints. Ignored while loading or ready.
+    @Published private(set) var readIssue: OrientScoreReadIssue = .offline
     /// More than one round was listed, so 「选择其他对局」 is offered on a loaded score.
     @Published private(set) var canChooseOther = false
     /// Returns the chosen round's score, the rounds to choose from, or nothing.
@@ -64,6 +78,7 @@ import QuestifyCore
         loadedScore = nil
         choices = nil
         needsSignIn = false
+        readIssue = .offline
         do {
             let result = try await loader(chosenSessionID)
             guard stamp == generation else { return }
@@ -86,9 +101,35 @@ import QuestifyCore
             return
         } catch {
             guard stamp == generation else { return }
-            needsSignIn = (error as? APIError) == .unauthorized || (error as? OrientSessionFailure)?.isUnauthorized == true
-            state = OrientScorePresentation.failure(for: error)
+            let issue = Self.readIssue(for: error)
+            readIssue = issue
+            needsSignIn = issue == .signIn
+            if issue == .missingRound {
+                readyFacts = nil
+                state = .empty
+            } else {
+                state = OrientScorePresentation.failure(for: error)
+            }
         }
+    }
+
+    /// `orient-score-view.js` `failure`, in the same order. No token is the page's own signed-out title,
+    /// which the mini-program sets before the request. Every other refusal uses the server title.
+    static func readIssue(for error: Error) -> OrientScoreReadIssue {
+        if error as? APIError == .unauthorized { return .signIn }
+        guard let failure = error as? OrientSessionFailure else { return .offline }
+        let code = failure.errorCode ?? failure.err
+        if ["ORIENT_SCORING_DISABLED", "ORIENT_SESSION_DISABLED", "ORIENT_SCORING_NOT_APPLICABLE", "ORIENT_PRODUCT_TYPE_UNSUPPORTED"].contains(code ?? "") {
+            return .disabled
+        }
+        if failure.httpStatus == 401 || failure.httpStatus == 403
+            || failure.code == 401 || failure.code == 403 || failure.code == 2
+            || code == "ORIENT_LOGIN_REQUIRED" || failure.message == "请先登录" {
+            return .ownAccount
+        }
+        if code == "ORIENT_BAD_REQUEST" { return .badEntry }
+        if code == "ORIENT_SESSION_NOT_FOUND" || code == "ORIENT_NOT_FOUND" { return .missingRound }
+        return .offline
     }
 }
 
@@ -96,6 +137,7 @@ import QuestifyCore
 @MainActor struct OrientScoreView: View {
     @StateObject private var model: OrientScoreModel
     @Environment(\.orientScoreSession) private var orientScoreSession
+    @Environment(\.dismiss) private var dismiss
     /// PLY-25-2: lives above the ready content so a pending write survives a reload.
     @StateObject private var settlement = OrientScoreSettlementModel()
 
@@ -124,9 +166,6 @@ import QuestifyCore
                 }
             }
         }
-        .cySheet(isPresented: $showsSignIn, onDismiss: { Task { await model.load() } }) {
-            if let orientScoreSession { LoginView(intent: .player).environmentObject(orientScoreSession) }
-        }
         .task {
             let reader = model
             settlement.reload = { [weak reader] in await reader?.load() }
@@ -138,12 +177,10 @@ import QuestifyCore
         }
     }
 
-    @State private var showsSignIn = false
-
     @ViewBuilder private var content: some View {
         switch model.page.phase {
         case .loading?, nil:
-            // k60 #129 (P42): the score list's own row skeleton, not a spinner.
+            // k60 #129 (P42): the score list's own row skeleton, not a spinner. The label is the MP title 计分加载中.
             CYSkeleton(variant: .row, label: "orientScore.loading")
                 .listRowBackground(Color.clear)
                 .accessibilityIdentifier("orientScore.loading")
@@ -151,25 +188,20 @@ import QuestifyCore
             if let rounds = model.choices, !rounds.isEmpty {
                 OrientScoreRoundChooser(rounds: rounds) { id in Task { await model.choose(id) } }
             } else {
-                CYEmptyState(systemImage: "tray", "orientScore.empty.title", detail: "orientScore.empty.detail",
-                             messageIdentifier: "orientScore.empty")
+                // MP cy-empty title 没有可查看的本人对局, CTA 重新读取. No second sentence.
+                CYEmptyState(systemImage: "tray", "orientScore.empty.title",
+                             messageIdentifier: "orientScore.empty",
+                             actionTitle: "重新读取", actionIdentifier: "orientScore.empty.retry") {
+                    Task { await model.load() }
+                }
             }
         case .error?:
-            if model.needsSignIn {
-                // PLY-25-6: mini-program no-permission state 「请登录本人账号查看对局」 with a way to sign in.
-                CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "orientScore.signIn.title",
-                             messageIdentifier: "orientScore.signIn",
-                             actionTitle: orientScoreSession == nil ? nil : "orientScore.signIn.action",
-                             actionIdentifier: "orientScore.signIn.action") { showsSignIn = true }
-            } else if case .failed(let message, let retryable) = model.state {
-                CYEmptyState(systemImage: "exclamationmark.triangle", "orientScore.error.title",
-                             detailVerbatim: message, messageIdentifier: "orientScore.error",
-                             actionTitle: retryable ? "orientScore.error.retry" : nil, actionIdentifier: "orientScore.retry",
-                             kind: .failure) { Task { await model.load() } }
-            }
+            readFailure
         case .unknown?:
-            CYEmptyState(systemImage: "questionmark.circle", "orientScore.error.title", detailVerbatim: OrientScorePage.unknownDisplay,
-                         messageIdentifier: "orientScore.unknown", actionTitle: "orientScore.error.retry",
+            // No mini-program state paints this. The unknown fact stays an em dash; the button is 重新读取.
+            CYEmptyState(systemImage: "questionmark.circle", "orientScore.page.offline", tableName: "OrphanMounts",
+                         detailVerbatim: OrientScorePage.unknownDisplay,
+                         messageIdentifier: "orientScore.unknown", actionTitle: "orientScore.page.reread",
                          actionIdentifier: "orientScore.retry") { Task { await model.load() } }
         case .ready(let facts)?:
             if case .ready(let summary) = model.state {
@@ -177,6 +209,34 @@ import QuestifyCore
                                         settlement: settlement)
             }
         }
+    }
+
+    /// Mini-program `cy-empty` titles. The button is 重新读取, or 返回 when the link itself is rejected.
+    @ViewBuilder private var readFailure: some View {
+        switch model.readIssue {
+        case .signIn:
+            CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "orientScore.signIn.title",
+                         messageIdentifier: "orientScore.signIn",
+                         actionTitle: "重新读取", actionIdentifier: "orientScore.signIn.action") {
+                Task { await model.load() }
+            }
+        case .ownAccount:
+            failureState("orientScore.page.ownAccount", identifier: "orientScore.ownAccount") { Task { await model.load() } }
+        case .disabled:
+            failureState("orientScore.page.disabled", identifier: "orientScore.disabled") { Task { await model.load() } }
+        case .badEntry:
+            failureState("orientScore.page.badEntry", identifier: "orientScore.badEntry", action: "orientScore.page.back") { dismiss() }
+        case .missingRound, .offline:
+            failureState("orientScore.page.offline", identifier: "orientScore.error") { Task { await model.load() } }
+        }
+    }
+
+    private func failureState(_ title: LocalizedStringKey, identifier: String,
+                              action: LocalizedStringKey = "orientScore.page.reread",
+                              perform: @escaping () -> Void) -> some View {
+        CYEmptyState(systemImage: "exclamationmark.triangle", title, tableName: "OrphanMounts",
+                     messageIdentifier: identifier, actionTitle: action, actionIdentifier: identifier + ".action",
+                     kind: .failure, action: perform)
     }
 }
 
@@ -191,10 +251,14 @@ import QuestifyCore
     var settlement: OrientScoreSettlementModel? = nil
     @Environment(\.locale) private var locale
     @QuestifyReduceMotion private var reduceMotion
-    /// PLY-25-3: MP `boardState` ('' / loading / error); a loaded board is shown in the sheet.
+    /// MP `boardState` ('' / loading / error / ready). Rows stay on this card.
     @State private var boardLoading = false
     @State private var boardFailed = false
-    @State private var board: OrientScoreBoardSheetContent?
+    @State private var board: OrientSessionLeaderboard?
+    /// Timeline 「申诉这一条」: the review section opens the appeal sheet for this entry.
+    @State private var rowAppeal: Int?
+    /// True while that sheet is submitting or waiting for confirm.
+    @State private var reviewBusy = false
 
     private var reviewSubmitter: (submitter: OrientScoreReviewModel.Submitter, makeKey: () -> String)? {
         guard let score, let session else { return nil }
@@ -204,7 +268,6 @@ import QuestifyCore
     var body: some View {
         Group {
             totalCard
-            dimensionsCard
             if let settlement { OrientScoreSettlementPendingCard(model: settlement) }
             settlementCard
             if !summary.recoveries.isEmpty { recoveriesCard }
@@ -214,9 +277,11 @@ import QuestifyCore
             // MP orient-score/index.wxml:87-89: 成绩争议 opens with 争议提交截止时间 when the round has one.
             reviewsCard(title: "orientScore.disputes", emptyText: "orientScore.disputes.empty", rows: summary.disputes,
                         deadline: summary.disputeDeadline)
-            // X11: no read-only boundary note for players; the form appears only when a submitter exists.
+            // 申诉漏记任务 stays under the list, and only when a submitter exists.
+            // Without one, the same section still hosts the row-appeal sheet (no extra list row).
             if let score, let session, reviewSubmitter != nil {
-                OrientScoreReviewSection(session: session, score: score, entries: summary.timeline)
+                OrientScoreReviewSection(session: session, score: score, entries: summary.timeline,
+                                         requestedEntry: $rowAppeal, reviewBusy: $reviewBusy)
             }
             // MP orient-score/index.wxml:97 ends the page with a text button 「刷新计分」.
             if let settlement {
@@ -238,16 +303,10 @@ import QuestifyCore
                     .cyText(.dataXL)
                     .contentTransition(reduceMotion ? .opacity : .numericText())
                     .accessibilityLabel(summary.totalAccessibility)
-                Text("orientScore.precision")
-                    .font(.footnote).foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("orientScore.total")
-        }
-    }
-
-    private var dimensionsCard: some View {
-        Section("orientScore.breakdown") {
+            // MP score card lists each dimension under the total, with no 「得分构成」 heading.
             ForEach(summary.dimensions) { row in
                 LabeledContent {
                     Text(OrientScoreFormat.withUnit(row.value)).monospacedDigit()
@@ -266,6 +325,7 @@ import QuestifyCore
                 case .settled(let total, let points, let xp)?:
                     Text("orientScore.settled \(OrientScoreFormat.withUnit(total))").font(.body.weight(.medium))
                     Text("orientScore.rewards \(points) \(xp)").font(.subheadline)
+                    settlementAtLine
                 case .unknown?:
                     // a11y-dt r3: the unknown settlement dash is spoken "Unknown" / "未知".
                     Text(verbatim: OrientScorePage.unknownDisplay).font(.body.weight(.medium))
@@ -276,6 +336,7 @@ import QuestifyCore
                     if let settlement = summary.settlement {
                         Text("orientScore.settled \(OrientScoreFormat.withUnit(settlement.total))").font(.body.weight(.medium))
                         Text("orientScore.rewards \(String(settlement.points)) \(String(settlement.xp))").font(.subheadline)
+                        settlementAtLine
                     }
                 }
                 if case .settled? = facts?.settlement {
@@ -287,6 +348,31 @@ import QuestifyCore
                 if let settlement { OrientScoreSettlementActions(model: settlement) }
             }
         }
+    }
+
+    /// MP `score.settlement.at` = `time(settledAt)`. A number uses the timeline clock. A string is shown as sent.
+    /// Missing, null, or anything the clock leaves blank is omitted. No invented time.
+    @ViewBuilder private var settlementAtLine: some View {
+        if let when = settlementAtText {
+            Text(verbatim: when)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("orientScore.settlement.at")
+        }
+    }
+
+    private var settlementAtText: String? {
+        guard let raw = score?.settlement?.settledAt else { return nil }
+        let text = OrientScoreClock.display(raw, locale: locale)
+        return text.isEmpty ? nil : text
+    }
+
+    /// MP `disabled="{{busy || !!pending || item.appealPending}}"`. Busy is an in-flight write.
+    /// Pending is an unconfirmed settlement operation, including one waiting on manual review or an unreadable journal.
+    private var appealWritesLocked: Bool {
+        if reviewBusy { return true }
+        guard let settlement else { return false }
+        return settlement.busy || settlement.pendingKind != nil || settlement.needsManualReview || settlement.journalUnreadable
     }
 
     /// MP `score.recoveries`: 历史操作人工核对. Shown only when the server sent rows.
@@ -319,7 +405,8 @@ import QuestifyCore
         }
     }
 
-    /// MP orient-score wxml:52-64 本场榜单: 看本场榜单 (榜单加载中 while reading), the retry line on failure.
+    /// MP orient-score wxml 本场榜单: the rows paint on this card. ROUTE rows say 已到结局 / 未到结局;
+    /// the 本人名次 line always uses the point score.
     private var boardCard: some View {
         Section("orientScore.board.title") {
             Button { Task { await loadBoard() } } label: {
@@ -331,22 +418,56 @@ import QuestifyCore
                 Text("orientScore.board.failed").font(.footnote).foregroundStyle(CYColor.dangerText)
                     .accessibilityIdentifier("orientScore.board.failed")
             }
+            if let board {
+                if board.list.isEmpty {
+                    Text("orientScore.board.empty")
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("orientScore.board.empty")
+                }
+                ForEach(board.list, id: \.rowKey) { row in
+                    LabeledContent {
+                        Text(verbatim: boardRowValue(row, mode: board.mode)).monospacedDigit()
+                    } label: {
+                        Text(verbatim: "\(row.rank) · ")
+                            + (row.mine ? Text("orientScore.board.mine") : Text("orientScore.board.player"))
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                if let me = board.me {
+                    Text("orientScore.page.boardMe \(String(me.rank)) \(OrientScoreFormat.withUnit(OrientScoreFormat.centi(me.scoreCenti))) \(boardElapsed(me.elapsedMs))",
+                         tableName: "OrphanMounts")
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("orientScore.board.me")
+                }
+            }
         }
-        .cySheet(item: $board) { content in
-            OrientScoreLeaderboardSheetView(rows: content.rows, myRow: content.me, onClose: { board = nil })
+    }
+
+    private func boardRowValue(_ row: OrientSessionLeaderboard.Row, mode: OrientSessionLeaderboard.Mode) -> String {
+        let value: String
+        if mode == .route {
+            value = appLocalized(row.reachedEnding ? "orientScore.board.reached" : "orientScore.board.notReached", locale: locale)
+        } else {
+            value = OrientScoreFormat.withUnit(OrientScoreFormat.centi(row.scoreCenti))
         }
+        return "\(value) · \(boardElapsed(row.elapsedMs))"
+    }
+
+    private func boardElapsed(_ ms: Int?) -> String {
+        if let ms { return appLocalized("orientScore.board.elapsedMs \(ms)", locale: locale) }
+        return appLocalized("orientScore.board.elapsedUnknown", locale: locale)
     }
 
     private func loadBoard() async {
         guard !boardLoading, let session, let score, let read = OrientScoreBoardRead.make(session: session) else {
             boardFailed = true; return
         }
-        boardLoading = true; boardFailed = false
+        boardLoading = true; boardFailed = false; board = nil
         defer { boardLoading = false }
         do {
             let value = try await read(score.sessionID)
             guard !Task.isCancelled, value.sessionID == score.sessionID else { return }
-            board = OrientScoreBoardRead.content(value, locale: locale)
+            board = value
         } catch is CancellationError {
             return
         } catch {
@@ -355,37 +476,67 @@ import QuestifyCore
     }
 
     private var timelineCard: some View {
+        timelineSection
+            .overlay {
+                // The list section owns the sheet when a submitter exists. Otherwise this host does, so the row still opens 申诉这一条计分.
+                if reviewSubmitter == nil, let score, let session {
+                    OrientScoreReviewSection(session: session, score: score, entries: summary.timeline,
+                                             showsActions: false, requestedEntry: $rowAppeal, reviewBusy: $reviewBusy)
+                        .allowsHitTesting(false)
+                }
+            }
+    }
+
+    private var timelineSection: some View {
         Section("orientScore.timeline") {
             if summary.timeline.isEmpty {
                 ContentUnavailableView("orientScore.timeline.empty", systemImage: "clock")
             }
             ForEach(summary.timeline) { row in
                 VStack(alignment: .leading, spacing: 2) {
-                    LabeledContent {
-                        Text(OrientScoreFormat.withUnit(row.delta)).monospacedDigit()
-                    } label: {
-                        Text(row.dimension)
-                    }
-                    Text("orientScore.running \(OrientScoreFormat.withUnit(runningText(row)))").font(.footnote).foregroundStyle(.secondary)
-                    if !row.reason.isEmpty { Text(row.reason).font(.footnote).foregroundStyle(.secondary) }
-                    // Round 4: MP shows 已撤销 (orient-score wxml:72), never the reversed entry id (PG-090).
-                    if row.reversesEntryID != nil {
-                        Text("orientScore.reversed").font(.footnote).foregroundStyle(.secondary)
-                    }
-                    if row.appealPending {
-                        // Contrast (a11y-dt r3): orange footnote text is about 2:1; the glyph carries the colour.
-                        Label {
-                            Text("orientScore.appealPending").foregroundStyle(.secondary)
-                        } icon: {
-                            Image(systemName: "hourglass").foregroundStyle(CYColor.warningText)
+                    VStack(alignment: .leading, spacing: 2) {
+                        LabeledContent {
+                            Text(OrientScoreFormat.withUnit(row.delta)).monospacedDigit()
+                        } label: {
+                            Text(row.dimension)
                         }
-                        .font(.footnote)
+                        Text("orientScore.running \(OrientScoreFormat.withUnit(runningText(row)))").font(.footnote).foregroundStyle(.secondary)
+                        // MP wxml: reason · at, including when one side is blank.
+                        Text(verbatim: "\(row.reason) · \(timelineWhen(row))").font(.footnote).foregroundStyle(.secondary)
+                        // Round 4: MP shows 已撤销 (orient-score wxml:72), never the reversed entry id (PG-090).
+                        if row.reversesEntryID != nil {
+                            Text("orientScore.reversed").font(.footnote).foregroundStyle(.secondary)
+                        }
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: row.accessibilitySummary))
+                    // MP wxml: text button 「申诉处理中」 or 「申诉这一条」. Disabled while busy, a write is pending, or this row already has an appeal.
+                    Button { rowAppeal = row.entryID } label: {
+                        Text(LocalizedStringKey(row.appealPending ? "orientScore.appealPending" : "orientScore.review.appealEntry"))
+                    }
+                    .buttonStyle(.cy(.text, fullWidth: false))
+                    .disabled(row.appealPending || appealWritesLocked)
+                    .accessibilityIdentifier("orientScore.timeline.appeal.\(row.entryID)")
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: row.accessibilitySummary) + (row.appealPending ? Text("orientScore.appealPending.spoken") : Text(verbatim: "")))
             }
         }
+    }
+
+    /// MP `time(row.at)`: a number is the local clock `YYYY年M月D日 周X HH:mm`; any other string is shown as sent.
+    private func timelineWhen(_ row: OrientScoreTimelineRow) -> String {
+        guard let score else { return "" }
+        for item in score.timeline {
+            guard case .object(let fields) = item else { continue }
+            let id: Int?
+            switch fields["entryId"] {
+            case .integer(let value): id = value
+            case .string(let text): id = Int(text).flatMap { String($0) == text ? $0 : nil }
+            default: id = nil
+            }
+            guard id == row.entryID else { continue }
+            return OrientScoreClock.display(fields["at"], locale: locale)
+        }
+        return ""
     }
 
     /// Running total from the page facts when present; a missing running total is an em dash, never summed from the delta.
@@ -427,6 +578,7 @@ import QuestifyCore
 @MainActor struct OrientScoreRoundChooser: View {
     let rounds: [OrientSessionView]
     let onChoose: (Int) -> Void
+    @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Phase and time beside 查看此局计分; stacked at accessibility sizes so neither is squeezed.
     private var rowLayout: AnyLayout {
@@ -442,7 +594,7 @@ import QuestifyCore
                     VStack(alignment: .leading, spacing: 2) {
                         Text(phaseKey(round.phase))
                         if let started = round.startedAt {
-                            Text(Date(timeIntervalSince1970: TimeInterval(started) / 1000), format: .dateTime.month().day().hour().minute())
+                            Text(verbatim: OrientScoreClock.display(epochMilliseconds: started, locale: locale))
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                     }
@@ -483,7 +635,7 @@ import QuestifyCore
             OrientScoreView(model: OrientScoreModel(rounds: rounds, initialSessionID: sessionID))
                 .environment(\.orientScoreSession, session)
         } else {
-            CYEmptyState(systemImage: "tray", "orientScore.empty.title", detail: "orientScore.empty.detail",
+            CYEmptyState(systemImage: "tray", "orientScore.empty.title",
                          messageIdentifier: "orientScore.empty")
                 .cyDomainScreen(.player)
                 .cyPushedChrome(domain: .player)
@@ -538,15 +690,8 @@ private struct PreviewFailure: Error {}
 }
 #endif
 
-/// PLY-25-3: rows for `OrientScoreLeaderboardSheetView`.
-struct OrientScoreBoardSheetContent: Identifiable {
-    let id: Int
-    let rows: [OrientScoreLeaderboardItem]
-    let me: OrientScoreLeaderboardItem?
-}
-
 /// PLY-25-3: `GET /api/orient/scoring/session/{id}/leaderboard` on the same c6 service and live session token as the
-/// score read (`CloudB3SessionBridge.orientLoader`). Read only.
+/// score read (`CloudB3SessionBridge.orientLoader`). Read only. The card paints the rows itself.
 @MainActor enum OrientScoreBoardRead {
     static func make(session: AppSession) -> ((Int) async throws -> OrientSessionLeaderboard)? {
         guard let configuration = session.regionalConfiguration?.apiConfiguration else { return nil }
@@ -557,22 +702,47 @@ struct OrientScoreBoardSheetContent: Identifiable {
             return try await service.leaderboard(sessionID: sessionID, token: token)
         }
     }
+}
 
-    /// MP orient-score-view.js `leaderboard`: ROUTE mode shows 已到结局 / 未到结局, SCORE mode the two-decimal score;
-    /// elapsed is `N 毫秒`, or 用时待确认 when the server has none.
-    static func content(_ board: OrientSessionLeaderboard, locale: Locale) -> OrientScoreBoardSheetContent {
-        func item(_ row: OrientSessionLeaderboard.Row) -> OrientScoreLeaderboardItem {
-            let score: String
-            if board.mode == .route {
-                score = row.reachedEnding ? appLocalized("orientScore.board.reached", locale: locale)
-                    : appLocalized("orientScore.board.notReached", locale: locale)
-            } else {
-                score = OrientScoreFormat.centi(row.scoreCenti)
-            }
-            let elapsed = row.elapsedMs.map { appLocalized("orientScore.board.elapsedMs \($0)", locale: locale) }
-                ?? appLocalized("orientScore.board.elapsedUnknown", locale: locale)
-            return OrientScoreLeaderboardItem(id: row.rowKey, rank: row.rank, isMine: row.mine, scoreText: score, elapsedText: elapsed)
+/// Mini-program `formatDateTimeForDisplay` for a numeric epoch (local clock, same as `new Date(ms)`).
+/// Chinese paints `YYYY年M月D日 周X HH:mm`. Any other locale uses that locale's year, month, day, weekday, and time.
+enum OrientScoreClock {
+    static func display(epochMilliseconds: Int, locale: Locale) -> String {
+        display(Date(timeIntervalSince1970: TimeInterval(epochMilliseconds) / 1000), locale: locale)
+    }
+
+    static func display(_ value: OrientSessionJSON?, locale: Locale) -> String {
+        switch value {
+        case .integer(let milliseconds):
+            return display(epochMilliseconds: milliseconds, locale: locale)
+        case .number(let milliseconds) where milliseconds.isFinite:
+            return display(Date(timeIntervalSince1970: milliseconds / 1000), locale: locale)
+        case .string(let text):
+            return text
+        default:
+            return ""
         }
-        return OrientScoreBoardSheetContent(id: board.sessionID, rows: board.list.map(item), me: board.me.map(item))
+    }
+
+    static func display(_ date: Date, locale: Locale) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        if LocaleDisplay.isChinese(locale) {
+            let parts = calendar.dateComponents([.year, .month, .day, .weekday, .hour, .minute], from: date)
+            let weeks = ["", "周日", "周一", "周二", "周三", "周四", "周五", "周六"]
+            let week = weeks[parts.weekday ?? 1]
+            return "\(parts.year ?? 0)年\(parts.month ?? 0)月\(parts.day ?? 0)日 \(week) \(pad(parts.hour)):\(pad(parts.minute))"
+        }
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.setLocalizedDateFormatFromTemplate("yMMMdEEEjmm")
+        return formatter.string(from: date)
+    }
+
+    private static func pad(_ value: Int?) -> String {
+        let number = value ?? 0
+        return number < 10 ? "0\(number)" : String(number)
     }
 }
