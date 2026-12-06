@@ -111,20 +111,12 @@ import UIKit
                             }
                             CYScreenOfflineWriteBanner(routes: ["/api/compliance/consents"])
                                 .padding(.horizontal, CYDS.Space.pageX)
-                            if feedDown {
-                                // R1 error state (166:3280): when every rail and the feed failed, one state under the header with
-                                // one retry for all of it; no section titles with nothing under them, no tabs.
-                                feedDownState {
-                                    for section in HomeFeedSection.allCases { model.schedule(.section(section), reader: reader, permit: permit) }
-                                    model.schedule(.page, reader: reader, permit: permit)
-                                }
-                                .padding(.horizontal, CYDS.Space.pageX)
-                                .padding(.top, CYDS.Space.x4)
-                            }
                         }
                         // Mini-program order: 编辑精选, 附近活动, 即将上线, then 主题 / 活动. The AI showcase heads the
                         // 编辑精选 (featured) block, as the owner asked on 11-28; it adds no MP section in between.
-                        if let aiShowcase, !feedDown {
+                        // Each failed read keeps its own sentence (编辑精选加载失败 / 附近活动加载失败 / 即将上线加载失败 /
+                        // 主题列表加载失败). A page where every read failed still paints those lines.
+                        if let aiShowcase {
                             aiShowcase
                                 .padding(.horizontal, CYDS.Space.pageX)
                                 .cyPageArrival(Self.arrivalPage, index: 0)
@@ -132,7 +124,7 @@ import UIKit
                         feedSection(.recommended)
                         // MP pages/index/index.wxml `v3-continue`: compact OLED dark glass resume banner right below
                         // the featured rail ONLY when an active/resumable session exists (zero height when empty).
-                        if !continuationCards.isEmpty, !feedDown {
+                        if !continuationCards.isEmpty {
                             HomeResumeContinuationBanner(
                                 cards: continuationCards,
                                 onSelectCard: onContinuation,
@@ -148,7 +140,7 @@ import UIKit
                         }
                         feedSection(.nearby)
                         feedSection(.upcoming)
-                        if !feedDown { streamSection }
+                        streamSection
                     }
                     .padding(.bottom, CYDS.Size.tabBarClearance + CYDS.Space.x6)
                 }
@@ -192,22 +184,25 @@ import UIKit
         return owned
     }
     /// Mini-program `sec-reco` / `sec-nearby` / `sec-upcoming`: a titled horizontal rail each, with its own
-    /// loading and failure state. Source D5 (hengyin 8718d1e22): a rail that loaded with nothing in it disappears
-    /// with its title (编辑精选, 附近活动 and 即将上线 alike); there is no in-section empty line any more.
+    /// loading and failure state. A rail that loaded with nothing in it disappears with its title.
+    /// A failed read with no rows stays on screen as that rail's failure sentence (not a skeleton, and not
+    /// the gone-because-empty treatment). A refresh that fails keeps the rows already on screen.
     @ViewBuilder private func feedSection(_ section: HomeFeedSection) -> some View {
         let permit = model.permit(reader)
         let items = model.sections[section]
         let failed = model.failedSections.contains(section)
+        let hasRows = items?.isEmpty == false
         let hidesEmpty = !failed && (items?.isEmpty ?? !model.loading)
-        if !hidesEmpty, !feedDown {
+        if !hidesEmpty {
             VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                sectionHeader(section, items: items, failed: failed)
+                sectionHeader(section, items: items)
                     .padding(.horizontal, CYDS.Space.pageX)
-                if failed {
+                if failed && !hasRows {
                     // Source names the failed rail: 编辑精选加载失败 / 附近活动加载失败 / 即将上线加载失败.
+                    // Only when nothing is on screen. Rows from the last successful read stay put.
                     retry(Text(LocalizedStringKey("mpfresh.home.sectionFailed." + section.rawValue), tableName: "MpFresh"), id: section.rawValue) { model.schedule(.section(section), reader: reader, permit: permit) }
                         .padding(.horizontal, CYDS.Space.pageX)
-                } else if let items {
+                } else if let items, hasRows {
                     if dynamicTypeSize.isAccessibilitySize {
                         // AX sizes: one full-width row per item, so nothing is clipped sideways.
                         VStack(alignment: .leading, spacing: CYDS.Space.x4) {
@@ -223,8 +218,8 @@ import UIKit
                     HomeFeedRailSkeleton()
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
-                // Mini-program `正在更新…` line while a loaded rail refreshes.
-                if model.loading, let items, !items.isEmpty, !failed, section != .recommended {
+                // Mini-program `正在更新…` while a rail that already has rows refreshes.
+                if model.loading, hasRows, section != .recommended {
                     Group {
                         switch section {
                         case .recommended: Text("homeFeed.updating.recommended")
@@ -253,7 +248,7 @@ import UIKit
         }
     }
 
-    @ViewBuilder private func sectionHeader(_ section: HomeFeedSection, items: [HomeFeedItem]?, failed: Bool) -> some View {
+    @ViewBuilder private func sectionHeader(_ section: HomeFeedSection, items: [HomeFeedItem]?) -> some View {
         switch section {
         case .recommended:
             HStack(alignment: .center, spacing: CYDS.Space.x2) {
@@ -262,7 +257,7 @@ import UIKit
                         .cyText(.sectionTitle)
                         .foregroundStyle(CYDS.Tone.text)
                         .accessibilityAddTraits(.isHeader)
-                    if let items, !items.isEmpty, model.loading, !failed {
+                    if let items, !items.isEmpty, model.loading {
                         Text("homeFeed.updating.recommended")
                             .cyText(.meta)
                             .foregroundStyle(CYDS.Tone.text2)
@@ -358,11 +353,12 @@ import UIKit
                     .accessibilityIdentifier("homeFeed.noMatchingRoutes")
             }
             if model.pageFailed {
+                // Nothing kept: 主题列表加载失败 / 活动列表加载失败.
+                // Rows already on screen: 更多主题加载失败 / 更多活动加载失败.
+                // The failure line stands alone: it does not share the row with a skeleton, an empty title, or 正在加载更多.
                 retry(Text(LocalizedStringKey("mpfresh.home.streamFailed." + (kind == .topics ? "topics" : "activities") + (model.pagination.items.isEmpty ? ".first" : ".more")), tableName: "MpFresh"), id: "page") { model.schedule(.page, reader: reader, permit: permit) }
                     .padding(.horizontal, CYDS.Space.pageX)
-            }
-            // ADA 1128 gap 4: empty is only a settled page with no rows. Until that page arrives, say what is happening.
-            if model.streamPlaceholder == .loading || (model.pagination.items.isEmpty && model.loadingPage) {
+            } else if model.streamPlaceholder == .loading || (model.pagination.items.isEmpty && model.loadingPage) {
                 // P42: the first page loads as the stream's own card shapes, not a centred spinner.
                 HomeFeedStreamSkeleton()
                     .padding(.horizontal, CYDS.Space.pageX)
@@ -589,33 +585,6 @@ import UIKit
             if let club = item.featuredClubText { label = label + Text(verbatim: ", ") + Text(verbatim: club) }
         }
         return label
-    }
-    /// Every rail and the first feed page failed and nothing is on screen: the page shows one inline error (166:3280).
-    private var feedDown: Bool {
-        HomeFeedSection.allCases.allSatisfy { model.failedSections.contains($0) && (model.sections[$0]?.isEmpty ?? true) }
-            && model.pageFailed && model.pagination.items.isEmpty && !model.loading && !model.loadingPage
-    }
-
-    private func feedDownState(action: @escaping () -> Void) -> some View {
-        let offline = model.pageOffline
-        return ContentUnavailableView {
-            Label {
-                Text(LocalizedStringKey(offline ? "cy.kit.offline.title" : "homeFeed.feedFailed"))
-            } icon: {
-                Image(systemName: offline ? "wifi.slash" : "exclamationmark.circle")
-            }
-        } description: {
-            if offline { Text("cy.kit.offline.body") }
-        } actions: { CYStateActions {
-            // Sweep 15:50: the page's one action reads as the primary (.borderedProminent); size from the state (.large).
-            // Sweep 01:51 (d70797fe2): the outer .controlSize(.large) did not reach the action inside the List row
-            // (重试 still drew as a small pill); the button carries its own size.
-            Button("homeFeed.retry", action: action)
-                .buttonStyle(.cy(.primary, fullWidth: false))
-                .accessibilityIdentifier("homeFeed.retry.feed")
-        } }
-        .frame(maxWidth: .infinity)
-        .accessibilityIdentifier("homeFeed.feedFailed")
     }
 
     /// ds-consistency r3 run 68: a failed rail / stream is the kit's section error (`CYInlineError`), the same look as
