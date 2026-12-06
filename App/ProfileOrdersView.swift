@@ -932,10 +932,10 @@ private struct ProfileOrderHeroSection: View {
             heroCover
         } caption: {
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                // Unknown money is an em dash, never ¥0.
-                Text(verbatim: order.actualPaidAmount.map(ProfileOrderYuan.text) ?? "—")
+                // D-119: hero amount is money.amount(actualPaidAmount). Missing and 0 paint ¥0.
+                // Whole yuan has no fraction. A missing time is not painted as money.
+                Text(verbatim: profileOrderHeroAmount(order.actualPaidAmount))
                     .cyText(.dataXL).foregroundStyle(Color.white)
-                    .accessibilityLabel(order.actualPaidAmount.map { Text(verbatim: ProfileOrderYuan.text($0)) } ?? Text("activity.priceUnknown"))
                 if let title {
                     Text(verbatim: title).cyText(.cardTitle, weight: .bold).foregroundStyle(Color.white)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 2).fixedSize(horizontal: false, vertical: true)
@@ -1079,6 +1079,28 @@ private struct ProfileOrderCodeText: View {
 private func profileOrderLiveAmount(_ amount: Decimal?, locale: Locale) -> String {
     guard let amount, amount != .zero else { return "¥0" }
     return ProfileOrderYuan.text(amount, locale: locale)
+}
+
+/// Hero `amount()`: missing and 0 are ¥0. Whole yuan drops the fraction (39 → ¥39, 29.90 → ¥29.9, 12.35 stays ¥12.35).
+private func profileOrderHeroAmount(_ amount: Decimal?) -> String {
+    guard let amount, !amount.isNaN else { return "¥0" }
+    var rounded = Decimal()
+    var value = amount
+    NSDecimalRound(&rounded, &value, 2, .plain)
+    if rounded == .zero { return "¥0" }
+    let negative = rounded < 0
+    let magnitude = negative ? -rounded : rounded
+    let body = profileOrderTrimmedYuan(NSDecimalNumber(decimal: magnitude).stringValue)
+    return (negative ? "¥-" : "¥") + body
+}
+
+/// `39`, `39.0`, and `39.00` stay whole. A single trailing tenth zero drops (`29.90` → `29.9`).
+private func profileOrderTrimmedYuan(_ raw: String) -> String {
+    guard let dot = raw.firstIndex(of: ".") else { return raw }
+    var fraction = String(raw[raw.index(after: dot)...])
+    while fraction.last == "0" { fraction.removeLast() }
+    if fraction.isEmpty { return String(raw[..<dot]) }
+    return String(raw[..<dot]) + "." + fraction
 }
 
 /// Owner decision #9 (11-24): money shows two decimals (¥12.50) through the one shared formatter.
