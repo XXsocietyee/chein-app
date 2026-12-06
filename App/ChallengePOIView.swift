@@ -189,6 +189,10 @@ import QuestifyCore
                     ForEach(Array(node.options.enumerated()), id: \.offset) { idx, option in
                         CYChoiceRow(label: readable(option), selected: coordinator.selectedOptionIndex == idx) {
                             coordinator.selectedOptionIndex = idx
+                            // L02-002: an unknown result only toasts. The options stay up, and the next tap submits again.
+                            if coordinator.unknownSubmission {
+                                Task { await onSubmit() }
+                            }
                         }
                         .accessibilityLabel(Text(verbatim: readable(option)))
                         // a11y-dt r3: the value repeated the option and an empty question was hinted "dash"; the hint is the question only.
@@ -213,8 +217,7 @@ import QuestifyCore
     }
 
     private var submitArea: some View {
-        let unknown = coordinator.unknownSubmission
-        return VStack(alignment: .leading, spacing: CYSpacing.md) {
+        VStack(alignment: .leading, spacing: CYSpacing.md) {
             if !ChallengePOIWriterFactory.isLive {
                 PlayWriteUnavailableBanner(surface: .challengeSubmit)
             }
@@ -228,14 +231,12 @@ import QuestifyCore
                     .accessibilityIdentifier("playx.poi.readyBlocked")
             }
 
-            // L02-002: an unknown complete re-opens the quiz. The button becomes 重试 and still posts /complete.
-            CYPillButton(LocalizedStringKey(unknown ? "playx.poi.retry" : "playx.poi.submit"),
-                         systemImage: unknown ? "arrow.clockwise" : "paperplane.fill") {
+            CYPillButton("playx.poi.submit", systemImage: "paperplane.fill") {
                 Task { await onSubmit() }
             }
             .disabled(coordinator.submitting)
             .accessibilityIdentifier("playx.poi.submit")
-            .accessibilityLabel(Text(LocalizedStringKey(unknown ? "playx.poi.retry" : "playx.poi.submit")))
+            .accessibilityLabel(Text("playx.poi.submit"))
             // a11y-dt r3: value only while submitting; the hint no longer repeats the label.
             .accessibilityValue(coordinator.submitting ? Text("playx.poi.loading") : Text(verbatim: ""))
         }
