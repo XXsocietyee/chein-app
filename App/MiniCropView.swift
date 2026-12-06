@@ -69,11 +69,10 @@ import UIKit
                     ContentUnavailableView(LocalizedStringKey(CropPageModel.Copy.unknown), systemImage: "questionmark.square.dashed")
                         .accessibilityIdentifier("miniCrop.unknown")
                 } else {
-                    // A7-08-r7: MP source error 图片没能打开 (pages.crop.error); 使用原图 / 取消 stay in the bar.
-                    // r9 A7-08b: MP crop/index.wxml:26 `retry="重试" bind:retry="onRetrySource"` → index.js:149
-                    // `startAt(this.idx)`, i.e. re-open the current image: `MiniCropSession.retryCurrent()`.
+                    // pages/crop/index.wxml error: title 图片没能打开, retry re-opens this image.
+                    // The source-error subtitle is not a catalog key; 使用原图 / 取消 stay in the bar.
                     ContentUnavailableView {
-                        Label(LocalizedStringKey(CropPageModel.Copy.error), systemImage: "photo.badge.exclamationmark")
+                        Label("pages.crop.openFailed", systemImage: "photo.badge.exclamationmark")
                             .accessibilityIdentifier("miniCrop.failed")
                     } actions: { CYStateActions {
                         Button("common.retry", action: retrySource)
@@ -146,24 +145,25 @@ import UIKit
         Button("publishParity.crop.cancel", role: .cancel, action: onCancel)
             .buttonStyle(.borderless)
             .accessibilityIdentifier("miniCrop.cancel")
-        if !typeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
-        // mp-settings r3: MP crop/index.wxml:56-66 — a ready frame offers 取消 · 还原 · 选取; 使用原图 appears only when the
-        // source failed to open or the export failed (page.canUseOriginal).
-        if page.canUseOriginal {
-            Button("publishParity.crop.useOriginal") { if session.useOriginal() { afterAdvance() } }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier("miniCrop.useOriginal")
-        } else if page.phase != .error {
+        // pages/crop/index.wxml bar: waiting is 取消 only; ready is 取消 · 还原 · 选取;
+        // a source error replaces 还原 and 选取 with 使用原图.
+        if page.phase == .ready {
+            if !typeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
             Button { resetFrame() } label: { Label("fixr8.crop.reset", systemImage: "arrow.counterclockwise") }
                 .buttonStyle(.bordered)
                 .disabled(!page.canReset)
                 .accessibilityIdentifier("miniCrop.reset")
+            Button(LocalizedStringKey(page.confirmKey)) { confirm() }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .disabled(!page.canConfirm)
+                .accessibilityIdentifier("miniCrop.confirm")
+        } else if page.canUseOriginal {
+            if !typeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
+            Button("publishParity.crop.useOriginal") { if session.useOriginal() { afterAdvance() } }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("miniCrop.useOriginal")
         }
-        Button(LocalizedStringKey(page.confirmKey)) { confirm() }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .disabled(!page.canConfirm && page.phase != .loading)
-            .accessibilityIdentifier("miniCrop.confirm")
     }
 
     private func canvas(_ image: UIImage) -> some View {
@@ -171,37 +171,43 @@ import UIKit
             let size = image.size
             if let frame = MiniCropGeometry.frame(ratio: ratio, imageWidth: size.width, imageHeight: size.height,
                                                   availableWidth: proxy.size.width, availableHeight: proxy.size.height) {
-                let live = clamped(scale: scale * gestureScale, x: offset.width + gestureOffset.width,
-                                   y: offset.height + gestureOffset.height, image: size, frame: frame)
-                let base = max(frame.width / size.width, frame.height / size.height)
-                // r8 A7-01/03: the whole image stays visible under a dimmed mask (MP crop wxml:38, 45-47); only the
-                // frame cut-out is clear, with the rule-of-thirds grid or the circle. The canvas clips at its edges only.
-                Image(uiImage: image).resizable()
-                    .frame(width: size.width * base * live.scale, height: size.height * base * live.scale)
-                    .offset(x: live.x, y: live.y)
-                    .frame(width: frame.width, height: frame.height)
-                    .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
-                    .overlay {
-                        MiniCropGapOverlay(shape: shape, cropSize: CGSize(width: frame.width, height: frame.height)) {
-                            // A7-03 还原: back to the session's initial transform (scale 1, centred), clamped as usual.
-                            gestureScale = 1; gestureOffset = .zero
-                            session.applyGesture(scale: 1, x: 0, y: 0)
-                        }
-                        .accessibilityIdentifier("miniCrop.overlay")
+                // The reader stays mounted while waiting so the frame can be measured. The gesture
+                // stage (image, mask, pinch/pan) mounts only once sourceState is ready.
+                ZStack {
+                    if page.phase == .ready {
+                        let live = clamped(scale: scale * gestureScale, x: offset.width + gestureOffset.width,
+                                           y: offset.height + gestureOffset.height, image: size, frame: frame)
+                        let base = max(frame.width / size.width, frame.height / size.height)
+                        // The whole image stays visible under a dimmed mask; only the frame cut-out is clear.
+                        // The canvas clips at its edges only.
+                        Image(uiImage: image).resizable()
+                            .frame(width: size.width * base * live.scale, height: size.height * base * live.scale)
+                            .offset(x: live.x, y: live.y)
+                            .frame(width: frame.width, height: frame.height)
+                            .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+                            .overlay {
+                                MiniCropGapOverlay(shape: shape, cropSize: CGSize(width: frame.width, height: frame.height)) {
+                                    gestureScale = 1; gestureOffset = .zero
+                                    session.applyGesture(scale: 1, x: 0, y: 0)
+                                }
+                                .accessibilityIdentifier("miniCrop.overlay")
+                            }
+                            .contentShape(Rectangle())
+                            .gesture(SimultaneousGesture(
+                                MagnifyGesture().onChanged { gestureScale = $0.magnification }.onEnded { _ in commit(image: size, frame: frame) },
+                                DragGesture().onChanged { gestureOffset = $0.translation }.onEnded { _ in commit(image: size, frame: frame) }))
+                            .accessibilityLabel(Text("image.crop.preview"))
+                            .accessibilityValue(Text(verbatim: "\(Int((live.scale * 100).rounded()))%"))
+                            // VoiceOver swipe up / down zooms in 25% steps (pinch has no accessible equivalent).
+                            .accessibilityAdjustableAction { direction in
+                                let step = direction == .increment ? 1.25 : 0.8
+                                session.applyGesture(scale: scale * step, x: offset.width, y: offset.height)
+                            }
+                            .accessibilityIdentifier("miniCrop.canvas")
                     }
-                    .contentShape(Rectangle())
-                    .gesture(SimultaneousGesture(
-                        MagnifyGesture().onChanged { gestureScale = $0.magnification }.onEnded { _ in commit(image: size, frame: frame) },
-                        DragGesture().onChanged { gestureOffset = $0.translation }.onEnded { _ in commit(image: size, frame: frame) }))
-                    .accessibilityLabel(Text("image.crop.preview"))
-                    .accessibilityValue(Text(verbatim: "\(Int((live.scale * 100).rounded()))%"))
-                    // A7-07: VoiceOver swipe up / down zooms in 25% steps (pinch has no accessible equivalent).
-                    .accessibilityAdjustableAction { direction in
-                        let step = direction == .increment ? 1.25 : 0.8
-                        session.applyGesture(scale: scale * step, x: offset.width, y: offset.height)
-                    }
-                    .accessibilityIdentifier("miniCrop.canvas")
-                    .task(id: frame.width * 10_000 + frame.height) { session.setFrame(width: frame.width, height: frame.height) }
+                }
+                .frame(width: proxy.size.width, height: proxy.size.height)
+                .task(id: frame.width * 10_000 + frame.height) { session.setFrame(width: frame.width, height: frame.height) }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
