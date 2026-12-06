@@ -108,7 +108,7 @@ private enum ActivityBrowserFilter: String, CaseIterable, Identifiable {
                                     }
                                     .buttonStyle(.plain)
                                     .padding(.horizontal, CYDS.Space.pageX)
-                                    .cyPageArrival("activity.list", index: index)
+                                    .cyPageArrival("activity-list", index: index)
                                     .accessibilityIdentifier("activity.row.\(item.id)")
                                 }
                             }

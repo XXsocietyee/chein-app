@@ -120,6 +120,8 @@
 | **4. 锚点液态玻璃菜单 / 浮层** | `CYFluidSelect` / `CYFluidMenu` / `CYFluidPopover` | `.cyGlass` 液态玻璃 + `F = -kx - cv` 弹簧物理展开 | 列表项单行 44–48 pt，危险项红字居末 | 下拉选择、更多操作菜单、在线状态切换 |
 | **5. 顶部灵动岛轻提示** | `CYDynamicIslandToast` / `IslandOverlay` | 暗色磨砂胶囊，**必须避开顶部安全区（`max(safeAreaInsets.top, 20) + 4`）** 严禁遮挡 `9:41` 与状态栏图标 | 无重按钮，仅图标 + 标题/副标题 + 可选右侧轻图标 | 收藏成功、复制核销码、新消息/挑战提醒 |
 
+> **切换类弹层另有规定（2026-12-05 业主）**：凡弹层内有页签、分段、步骤或分页切换，一律用 §10.1 的浮动卡（`CYFloatingCard` + `.cyCardSheet`），不再用上表第 2 类的固定档位 Sheet。
+
 ---
 
 ## 8. 照片卡片、图标与动效规范
@@ -149,3 +151,66 @@
      `xcrun simctl launch <UDID> invalid.example.questify.ios --design-fixture <name> --uitesting-reset-language -AppleLanguages "(en)" -AppleLocale "en_US"`（中文用 `"(zh-Hans)"` / `"zh_CN"`）
    - 每次提交前必跑全套门禁：
      `python3 tools/check_design_lint.py && python3 tools/check_scaffold.py && python3 tools/check_design_consistency.py && python3 tools/current_ci.py refresh --base HEAD && python3 tools/current_ci.py check`
+
+---
+
+## 10. 2026-12-05 增补：弹层切换、按压与奖励动效（业主定稿）
+
+本节记录 2026-12-05 业主确认的动效规则与已落地组件。和前面各节冲突时，以本节为准。
+
+### 10.1 切换类弹层：浮动卡 + 高度跟内容走
+
+**规则**：弹层里只要有切换（页签 / 分段 / 步骤 / 分页），点切换时弹层高度必须跟着内容变；外形统一为浮动卡。参考：[TrninhHuy1 四步弹层](https://x.com/TrninhHuy1/status/2114763310243746015)、[Kavsoft 可变高度弹层](https://x.com/_Kavsoft/status/2121680258139312440)、[LucasReedft2i 弹层长成整页](https://x.com/LucasReedft2i/status/2127696322501181809)。
+
+| 项 | 规格 |
+| :--- | :--- |
+| 外形 | 离屏幕左右与底边各 **12 pt** 的浮动卡；底部圆角与机身圆角同心（iOS 26 `ConcentricRectangle`，旧系统 44 pt），顶部 **24 pt**；`CYDS.Tone.card` 底，无描边，无 `✕` |
+| 高度 | 卡高 = 当前内容高度；横滑翻页时按滑动进度**实时插值**两页高度（滑到一半 = 两页高度的一半）；松手不足则一起弹回 |
+| 内容 | 旧页按页序方向滑出并淡出，新页从另一侧滑入；底部主按钮**原地不动** |
+| 切换方式 | 按钮与手指都能切；**按钮必须有**，横滑只是额外方式（遵守「按钮不是滑动」的游玩 UI 规则） |
+| 长成整页 | 上拖或展开时，边距收到 0、圆角长到屏幕圆角，同一根弹簧，可下拉还原 |
+| 关闭 | 下拉、点遮罩、VoiceOver 退出手势；不画 `✕` |
+| 减少动效 | 不滑不长：高度一步到位，内容 0.15 s 交叉淡入 |
+
+**组件**（`App/DesignSystem/CYDSPopups.swift`、`CYSheetModal.swift`）：
+- `.cyCardSheet(isPresented:expandable:onDismiss:)` + `CYFloatingCard(title) { 内容 } footer: { 按钮 }`：浮动卡本体；入场用 `CYMotion.handoff`，退场用 `exit`（不过冲）。
+- `CYCardPager` / `CYCardTabs`：卡内分页与页签，高度随进度插值（`CYCardSheetMetrics.pagerHeight`）。
+- `CYPopupTabs` / `CYPopupSwap`：不需要浮动卡的旧弹层里，内容切换 + 高度贴合（`cySheetFitDetent` / `cySheetFitPart`，`CYSheetFit`）。
+
+**小程序对应**：`cy-sheet` / `cy-modal` + `cy-tabs` + `cy-pane`，视图层 `utils/wxs/fit.wxs`。受动效闸限制，**只动 transform / opacity**：布局高度一步到位，差值用 `translateY` 回放，页脚不动，面板底色向下补一截防露缝。分支：chengyin #58 → #62 → #64。
+
+### 10.2 按压与弹簧三档
+
+- **App 按压**：保持 §5 的 `scaleEffect(0.97)` + 轻触感（`CYMotion.Scale.press` + `CYMotion.press`），不另起一套。
+- **三档弹簧（质量 1，业主 2026-12-05 在原型上确认，数值冻结）**：
+
+| 档位 | 刚度 / 阻尼 | 实测过冲 | 进入 ±1% | 用于 |
+| :--- | :--- | :--- | :--- | :--- |
+| 软 soft | 260 / 26 | 1.3% | 381 ms | 大面：弹层、对话框、票夹卡、轻提示 |
+| 标准 standard | 400 / 30 | 2.7% | 326 ms | 控件：按钮、Chip、行、开关 |
+| 弹跳 bouncy | 300 / 20 | 10.7% | 474 ms | 小件（< 48 pt）：图标、角标、点赞、Tab 图标 |
+
+- 规则：入场可过冲，退场不过冲；只弹一下；面越大过冲越小；付款 / 删除 / 报错不回弹；所有弹簧可被新触摸接住并从当前位置与速度继续；触感轻、每个完成的动作一次，拖动中不震。
+- **小程序按压**：药丸按钮压成 1.02 宽 × 0.95 高，整行均匀 0.98，松手走标准档（原型：chengyin #56，`design/prototypes/motion-1205/`）。
+
+### 10.3 奖励与页面动效（已落地组件）
+
+| 场景 | 组件 | 要点 |
+| :--- | :--- | :--- |
+| 奖励时刻（徽章、印章、漫游结束、结算） | `.cyCelebrationRoot()`（挂在 App 根）+ `CYCelebrationCenter` 队列 | 一次只放一个，按 id 去重，不因重新读取而重放；印章落进相册、徽章两个出口（查看 / 分享） |
+| 骨架屏 | `CYSkeleton`（自带 `cySkeletonShimmer` 慢扫光） | 减少动效下不扫光 |
+| 骨架 → 内容 | `.cyLoadSwap(value:)` | 0.20 s 交叉淡入 |
+| 页面进场 | `.cyPageArrival(_:index:)` + `CYPageArrivalLedger` | 每页每次启动只进场一次，35 ms 递进、总长 ≤ 0.40 s；下拉刷新与分页不重放 |
+| 详情页分组进场 | `.cyArrivalGroup(_:gate:)` | 最多 3 组 |
+| 长按结束 | `CYHoldToEnd`（`CYHoldToEndTiming`：0.18 s 判定点按，3 s 填满） | 漫游与游玩共用；VoiceOver 与减少动效走原确认弹层 |
+| 首次启动引导 | `CYOnboarding`（雾盘），设置 › 关于 可重看 | 一个开关可关 |
+
+### 10.4 红线补充
+
+- **没有 UI 音效**（业主 2026-12-05）；反馈全靠触感。
+- 不加彩纸、粒子、溶解；唯一例外：结算页优惠码的「尘埃」效果（业主单独批准）。
+- 文字链用 §5 的克莱因蓝 `#0A84FF`，这是规范，不是系统色泄漏。
+
+### 10.5 页面对齐现状（2026-12-05）
+
+小程序 168 页逐页对照 `parity/g11-integrated`：玩家侧 131 页中，113 页有可达原生页、7 页部分完成、5 页受 v1「不开售 / 不提现」阻断、6 页小程序已退役、**0 页缺失**；另 37 页商家 / 合作页在 Release 隐藏。逐页表：`docs/mp-contract-coverage/player-pages-20261205.csv`；说明：`docs/mp-contract-coverage/player-pages-20261205.md`。

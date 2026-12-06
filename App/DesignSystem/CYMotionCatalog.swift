@@ -785,7 +785,6 @@ private struct CYRouteProgressTrack: View, Animatable {
                             .clipShape(Capsule())
                     }
                     .frame(width: max(0, width * min(max(fill, 0), 1)), height: Self.rail)
-                    .shadow(color: strong.opacity(deep ? 0.6 : 0), radius: 6)
                 if showsDots {
                     ForEach(1..<total, id: \.self) { stop in
                         CYRouteProgressDot(lit: stop <= lit, color: strong, still: still)
@@ -813,7 +812,6 @@ private struct CYRouteProgressDot: View {
             Circle()
                 .fill(color)
                 .overlay { CYRouteProgressCheck().stroke(Color.white, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)) }
-                .shadow(color: color.opacity(lit ? 0.7 : 0), radius: 7)
                 .scaleEffect(lit || still ? 1 : 0.6)
                 .opacity(lit ? 1 : 0)
                 .animation(still ? nil : CYMotion.celebrate, value: lit)

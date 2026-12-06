@@ -460,7 +460,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             }
             .padding(.horizontal, CYDS.Space.pageX)
             // cloud-1205 page-motion: the club cards rise in once per session, in list order across the three groups.
-            .cyPageArrival("club.list", index: arrivalBase + offset)
+            .cyPageArrival("club-list", index: arrivalBase + offset)
         }
     }
     /// MP `mp-23-club-list` 1:1 full-bleed 16:10 progressive-blur club cover card (`height: 210`,

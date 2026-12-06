@@ -153,7 +153,7 @@ import SwiftUI
                     .accessibilityAddTraits(.isButton)
                     .accessibilityIdentifier("official.event.\(event.id)")
                     // The cards rise in once per session; a tab or search change and paging do not replay it.
-                    .cyPageArrival("official.events", index: index)
+                    .cyPageArrival("official-events", index: index)
                 }
                 if reader.isOfflineExample {
                     CYGroupedSectionCard {

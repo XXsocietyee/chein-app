@@ -624,7 +624,7 @@ extension EnvironmentValues {
         .frame(minHeight: CYDS.Size.button)
         .background {
             ZStack {
-                Capsule(style: .continuous).fill(look == nil ? surface.raised : surface.text.opacity(0.1))
+                Capsule(style: .continuous).fill(surface.raised)
                 CYHoldToEndFill(progress: endHold, tint: surface.danger.opacity(0.24))
             }
             .clipShape(Capsule(style: .continuous))
