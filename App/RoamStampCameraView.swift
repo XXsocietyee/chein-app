@@ -15,6 +15,7 @@ import UIKit
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @Environment(\.cyCelebrationCenter) private var celebrations
     @Environment(\.cyPalette) private var palette
     @Environment(\.offlineWriteSession) private var offlineWriteSession
@@ -59,10 +60,14 @@ import UIKit
                     VStack(alignment: .leading, spacing: 6) {
                         Label("media.stamp.cameraDenied.title", systemImage: "camera.badge.ellipsis").cyText(.bodyMedium)
                         Text("media.stamp.cameraDenied.message").cyText(.bodyCompact).foregroundStyle(.secondary)
-                        Button("roam.poi.location.openSettings") {
+                        Button {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                        }.frame(minHeight: 44).accessibilityIdentifier("media.stamp.openSettings")
-                            .accessibilityLabel(Text("roam.poi.location.openSettings"))
+                        } label: {
+                            // MP stamp-camera wxml:28: the Settings button is 去设置里开启. The location key stays 打开设置.
+                            Text(verbatim: ChannelCopy.text("去设置里开启", "Open Settings", locale: locale))
+                        }
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("media.stamp.openSettings")
                     }.accessibilityIdentifier("media.stamp.cameraDenied")
                 } else if cameraIssue {
                     Label("media.stamp.cameraIssue", systemImage: "exclamationmark.triangle").foregroundStyle(palette.warning)

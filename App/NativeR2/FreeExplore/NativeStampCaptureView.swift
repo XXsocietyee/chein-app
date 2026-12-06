@@ -39,8 +39,11 @@ import UIKit
                 } description: {
                     Text("media.stamp.cameraDenied.message")
                 } actions: { CYStateActions {
-                    Button("roam.poi.location.openSettings") {
+                    Button {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    } label: {
+                        // MP stamp-camera wxml:28: the Settings button is 去设置里开启. The location key stays 打开设置.
+                        Text(verbatim: ChannelCopy.text("去设置里开启", "Open Settings", locale: locale))
                     }
                     .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("media.stamp.openSettings")
