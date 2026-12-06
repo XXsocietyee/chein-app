@@ -378321,6 +378321,23 @@
         }
       }
     },
+    "wallet.assets.amountUnconfirmed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount not confirmed yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金额待确认"
+          }
+        }
+      }
+    },
     "wallet.assets.availableBalanceLabel" : {
       "extractionState" : "manual",
       "localizations" : {

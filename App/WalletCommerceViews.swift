@@ -334,9 +334,9 @@ enum WalletPayoutCapability {
             }.textCase(nil)
         }
     }
-    /// 我的资产: icon rows with trailing amounts (— while unknown), all opening the existing assets screen.
+    /// 我的资产: icon rows with trailing amounts. Known rows open the existing assets screen.
     /// MP earnings-overview: 待结算 adds the complaint-period amounts; 客诉处理中 appears only when disputed > 0;
-    /// amountsKnown false draws 可提现 / 待结算 as an em dash, never 0 or 金额待确认.
+    /// amountsKnown false draws 可提现 / 待结算 as 金额待确认, never an em dash and never 0.
     private var assetsSection: some View {
         Section {
             let phase = WalletFundsStageClassifier.phase(WalletFundsStageClassifier.input(reader: reader, funds: funds))
@@ -376,7 +376,7 @@ enum WalletPayoutCapability {
         guard let symbol = WalletCurrencySymbol.symbol(currency, locale: locale) else { return format.amount(amount, currency: currency) }
         return symbol + WalletNumberLocalization.money(amount.text, locale: locale)
     }
-    /// MP `assetRows`: 待结算 is pending settlement plus every complaint-period amount. A sum that cannot be formed is unknown (—), not a partial total.
+    /// MP `assetRows`: 待结算 is pending settlement plus every complaint-period amount. A sum that cannot be formed is 金额待确认, not a partial total and not 0.
     private func pendingAmountText(_ stages: WalletFundsStages) -> String? {
         var total = stages.pendingSettlement.value
         for item in stages.complaintPeriod {
@@ -389,8 +389,12 @@ enum WalletPayoutCapability {
     }
     private func assetRow(_ icon: String, _ title: LocalizedStringKey, _ value: String?) -> some View {
         LabeledContent {
-            Text(verbatim: value ?? WalletIncomeDetailPageModel.unknownMoney)
-                .monospacedDigit().privacySensitive()
+            // MP earnings-overview/index.wxml:25 item.unknown paints 金额待确认, not — and not 0.
+            Group {
+                if let value { Text(verbatim: value) }
+                else { Text("wallet.assets.amountUnconfirmed") }
+            }
+            .monospacedDigit().privacySensitive()
         } label: {
             Label(title, systemImage: icon)
         }
