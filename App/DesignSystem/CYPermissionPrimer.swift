@@ -121,8 +121,8 @@ struct CYPermissionPrimerContent: Equatable {
         return CYPermissionPrimerContent(
             glyph: "photo",
             title: c("Save to Photos", "保存到相册"),
-            body: c("Save a walk card, a medal card, or a city stamp slip picture to Photos when you choose Save to Photos.",
-                    "仅在你选择“保存到相册”时，将足迹卡、勋章卡或城市签小票图片添加到相册。"),
+            body: c("Save a walk card, a medal card, a city stamp slip, or a club game code to Photos when you choose Save to Photos.",
+                    "仅在你选择“保存到相册”时，将足迹卡、勋章卡、城市签小票或俱乐部游戏码添加到相册。"),
             points: [],
             primaryTitle: c("Continue", "继续"),
             secondaryTitle: c("Not now", "以后再说")

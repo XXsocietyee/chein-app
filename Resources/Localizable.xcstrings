@@ -34766,6 +34766,57 @@
         }
       }
     },
+    "club.groupCode.save.denied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving the game code needs Photos access. Turn on Save to Photos in Settings, then try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存游戏码需要相册权限。去设置里打开「保存到相册」后再试。"
+          }
+        }
+      }
+    },
+    "club.groupCode.save.deniedTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos access needed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要相册权限"
+          }
+        }
+      }
+    },
+    "club.groupCode.save.downloadFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The code image didn't download. Try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "码图没下载下来，请重试"
+          }
+        }
+      }
+    },
     "club.groupCode.save.hint" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34779,6 +34830,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保存游戏码到相册，可打印后贴在节点"
+          }
+        }
+      }
+    },
+    "club.groupCode.save.openSettings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去设置"
+          }
+        }
+      }
+    },
+    "club.groupCode.save.saved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved to Photos. Print it and post it at a stop."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已存到相册，可打印后贴在节点"
+          }
+        }
+      }
+    },
+    "club.groupCode.save.writeFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save to Photos. Check storage and try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没能存进相册，检查存储空间后再试"
           }
         }
       }
