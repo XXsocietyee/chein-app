@@ -18,13 +18,15 @@ public struct PWaveProductionReadLease: Equatable, Sendable {
     }
 }
 
-/// Same host lease for `JourneyLoopSource`. Referral-token issue stays refused.
+/// Same host lease for `JourneyLoopSource`. The generic writer still refuses `.issueReferral`.
+/// The live share credential is `JourneyLoopSource.issueReferralToken`, which does not consult this set.
 /// fix-r10 MKT-3-1b: gift claim left the refused set (MP `market/gift/index.js:101-123` sends only the
 /// gift token; not money). The production route is admitted by `ChinaReviewedRouteCapability.memberGiftClaimOwnerGrant`.
 /// The affiliate summary GET is the one read this lease sends.
 public struct JourneyProductionLease: Equatable, Sendable {
     public let host: String
 
+    /// Generic helpers stay closed. `issueReferralToken` is the share-credential POST and does not read this set.
     public static let refused: Set<JourneyLoopSource.Journey> = [.issueReferral]
 
     public init(host: String) {

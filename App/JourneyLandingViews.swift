@@ -1137,8 +1137,10 @@ enum JourneyPromoPhase: Equatable {
 
 @MainActor struct JourneyPromoHost: View {
     let binding: any JourneyPromoBinding
+    /// Signed-in account id for 我的邀请链接. Nil hides the copy row (the affiliate list has no plaintext token).
+    var inviteUserID: String? = nil
     var body: some View {
-        JourneyPromoView(phase: binding.phase, onRetry: { binding.load() }, onSignIn: { binding.signIn() }).task { binding.load() }
+        JourneyPromoView(phase: binding.phase, inviteUserID: inviteUserID, onRetry: { binding.load() }, onSignIn: { binding.signIn() }).task { binding.load() }
             // Reload once the shared sign-in sheet closes (MP onShow re-reads after login).
             .onChange(of: PlayerJourneySignInBridge.shared.presented) { was, now in if was && !now { binding.load() } }
             .cyPlainPlayer()
@@ -1148,9 +1150,12 @@ enum JourneyPromoPhase: Equatable {
 struct JourneyPromoView: View {
     @Environment(\.locale) private var locale
     let phase: JourneyPromoPhase
+    var inviteUserID: String? = nil
     let onRetry: () -> Void
     let onSignIn: () -> Void
     @State private var heroScrolledAway = false
+    @State private var showInviteCard = false
+    @State private var inviteCopied = false
 
     var body: some View {
         // JPROMO-6: the whole-page states fill the screen (centred, native state layout); only the content scrolls.
@@ -1205,6 +1210,39 @@ struct JourneyPromoView: View {
     }
 
     @ViewBuilder private func ready(_ content: JourneyPromoContent) -> some View {
+        if let invite = personalInvite {
+            // MP promo/index.wxml heading 我的邀请链接 is a status list and has no copy control.
+            // The plaintext referral token is not on these rows (it is returned once at issue), so this row
+            // copies and shares the player's home invite link.
+            CYGroupedSectionCard("playerShare.inviteLink") {
+                Button {
+                    LocalPasteboard.copy(invite.scan.absoluteString)
+                    inviteCopied = true
+                } label: {
+                    Label {
+                        Text(LocalizedStringKey(inviteCopied ? "playerShare.copied" : "playerShare.copy"))
+                    } icon: {
+                        Image(systemName: inviteCopied ? "checkmark" : "doc.on.doc")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .accessibilityIdentifier("journeyPromo.invite.copy")
+                Button { showInviteCard = true } label: {
+                    Label("playerShare.shareImage", systemImage: "square.and.arrow.up")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .accessibilityIdentifier("journeyPromo.invite.share")
+            }
+            .cySheet(isPresented: $showInviteCard) {
+                PlayerShareCardSheet(
+                    content: invite.content,
+                    titleKey: "playerShare.inviteLink",
+                    saveKey: "playerShare.session.save",
+                    backKey: "action.done",
+                    showsCopy: true
+                )
+            }
+        }
         if !content.buckets.isEmpty || content.heldOrders != nil {
             CYGroupedSectionCard {
                 ForEach(Array(content.buckets.enumerated()), id: \.element.id) { offset, bucket in
@@ -1259,5 +1297,23 @@ struct JourneyPromoView: View {
                 CYEmptyState(systemImage: "tray", "mp.promo.empty", messageIdentifier: "journeyPromo.empty")
             }
         }
+    }
+
+    private var personalInvite: (scan: URL, content: CYShareCardContent)? {
+        guard let inviteUserID, let link = MemberInviteShareLink(userID: inviteUserID),
+              let scan = PlayerShareScanLink.https(link.path) else { return nil }
+        let card = CYShareCardContent(
+            kind: .activity,
+            eyebrow: appLocalized("playerShare.inviteLink", locale: locale),
+            title: appLocalized("playerShare.inviteEyebrow", locale: locale),
+            subtitle: appLocalized("playerGap.invite.description", locale: locale),
+            showsPlace: false,
+            artSeed: link.path,
+            artSymbol: "link",
+            brand: appLocalized("share.card.brand", locale: locale),
+            mpRouteArt: true,
+            scanURL: scan
+        )
+        return (scan, card)
     }
 }

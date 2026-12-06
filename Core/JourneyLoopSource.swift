@@ -234,10 +234,10 @@ public struct JourneyLoopSource {
 
     /// JREF-r11-1: `POST /api/marketing/referral/token` JSON `{targetType, targetId}` (MP
     /// subpackageJourney/utils/journey-api.js:48). Sent only when the player taps share (MP settle/index.js:264-279,
-    /// report/index.js:132-147). Referral attribution feeds payouts, so it follows the payout money switch
-    /// (`ReleaseMoneyWriteSwitch.payoutEnabled`, on in Release since owner 2026-11-25); with it off nothing is sent.
+    /// report/index.js:132-147). This is a share credential: `ReleaseMoneyWriteSwitch.kind(for:)` is nil, and the
+    /// backend only stores a hashed credential. It does not follow `payoutEnabled`. The sync `issueReferral()`
+    /// above still throws `moneyOff` and never sends. Attribution claim stays closed.
     public func issueReferralToken(targetType: Int, targetID: String, token: String) async throws -> JourneyEnvelope {
-        guard ReleaseMoneyWriteSwitch.payoutEnabled else { throw JourneyRefusal.moneyOff }
         guard targetType == 1 || targetType == 2, Self.isID(targetID), let target = Int(targetID),
               AuthRequestBuilder.isValidToken(token) else { throw JourneyRefusal.invalidRequest }
         let path = try resolve(Self.journey(.issueReferral))

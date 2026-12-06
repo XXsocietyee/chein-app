@@ -132,16 +132,19 @@ final class PlayerJourneyProductionLeaseTests: XCTestCase {
             "/api/public-catalog/filters",
             "/api/public-catalog/info",
             "/api/comment/add",
-            "/api/marketing/affiliate/summary"
+            "/api/marketing/affiliate/summary",
+            "/api/marketing/referral/token"
         ] {
             XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
         }
         // fix-r10 MKT-3-1b: gift claim is admitted (MP `market/gift/index.js:101-123` sends only the gift token).
+        // The generic writer still refuses .issueReferral. issueReferralToken does not consult that set.
         XCTAssertEqual(JourneyProductionLease.refused, [.issueReferral])
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/marketing/product/gifts/claim"))
-        // JREF-r11-1: the referral token is admitted only while the payout switch is on (off in Core tests).
+        // The referral token is admitted while payouts stay off. It is not a money kind.
+        XCTAssertFalse(ReleaseMoneyWriteSwitch.payoutEnabled)
+        XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: "/api/marketing/referral/token"))
         for path in [
-            "/api/marketing/referral/token",
             "/api/public-catalog/map",
             "/api/public-catalog/ids",
             "/api/registration/pay",
