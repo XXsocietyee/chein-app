@@ -106,11 +106,15 @@ class InformationDetailPageReady(unittest.TestCase):
         view = (ROOT / "App/SocialGuideViews.swift").read_text()
         unknown = view.split("case .unknown:", 1)[1].split("case .loading, .error, nil:", 1)[0]
         self.assertIn("inSceneSheet, SocialText.nonempty(row.contents) == nil", unknown)
-        empty = unknown.split("SocialText.nonempty(row.contents) == nil", 1)[1].split("} else {", 1)[0]
-        self.assertIn("InformationDetailPageModel.Copy.noContent", empty)
-        self.assertIn('Button("action.back")', empty)
-        self.assertNotIn("informationDetail.state.unknown", empty)
-        self.assertNotIn("SocialInformationCover", empty)
+        sheet = unknown.split("inSceneSheet, SocialText.nonempty(row.contents) == nil", 1)[1].split("} else if", 1)[0]
+        self.assertIn("InformationDetailPageModel.Copy.noContent", sheet)
+        self.assertIn('Button("action.back")', sheet)
+        self.assertNotIn("informationDetail.state.unknown", sheet)
+        self.assertNotIn("SocialInformationCover", sheet)
+        page = unknown.split("} else if SocialText.nonempty(row.contents) == nil, row.id == id", 1)[1].split("} else {", 1)[0]
+        self.assertIn("SocialInformationCover", page)
+        self.assertNotIn("informationDetail.state.unknown", page)
+        self.assertNotIn("Copy.noContent", page)
         missing = view.split("if id <= 0 {", 1)[1].split("else {", 1)[0]
         self.assertIn('Label("mp.common.linkExpired"', missing)
         self.assertIn('Button("action.back")', missing)

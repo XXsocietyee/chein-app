@@ -190,8 +190,12 @@ private enum SocialGuideCopy {
                         if inSceneSheet, SocialText.nonempty(row.contents) == nil {
                             ContentUnavailableView(LocalizedStringKey(InformationDetailPageModel.Copy.noContent), systemImage: "doc.text").listRowBackground(Color.clear)
                             CYStateActions { Button("action.back") { dismiss() }.buttonStyle(.cy(.secondary)) }
+                        } else if SocialText.nonempty(row.contents) == nil, row.id == id {
+                            // Standalone page: the title line and an empty body. Not the empty sentence, and not an em dash.
+                            SocialInformationCover(id: row.id, title: row.title, created: SocialText.nonempty(row.createTime))
+                                .onAppear { articleTitle = row.title }
                         } else {
-                            // Not the sheet's empty body. A missing id is handled above as 链接已失效.
+                            // A mismatched row that still has contents is not this empty body. A missing id is 链接已失效 above.
                             ContentUnavailableView {
                                 Label { Text("informationDetail.state.unknown", tableName: "ProfileCurrentReview") } icon: { Image(systemName: "questionmark.folder") }
                             } actions: { CYStateActions {
