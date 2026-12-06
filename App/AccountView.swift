@@ -31,6 +31,8 @@ import SwiftUI
     @State private var assetsLedgerCount: Int?
     @State private var heroLevel: Int?
     @State private var heroStreakDays: Int?
+    /// `profileMetricState === 'ready'`. The streak line stays absent until the play-progress metric has loaded.
+    @State private var heroStreakReady = false
     @State private var previewOrders: [ProfileOrder] = []
     @State private var orderPreviewIssue: ProfileSelfOrdersIssue?
     @State private var previewProjects: [CreatorContentProject] = []
@@ -261,8 +263,8 @@ import SwiftUI
             VStack(alignment: .leading, spacing: 4) {
                 Group {
                     if headerNickname.isEmpty {
-                        // profile `_displayName` falls back to 城瘾玩家 (member.card.defaultName), not the level title.
-                        Text("member.card.defaultName", tableName: "MemberProfile")
+                        // resolveSelfIdentity, non-merchant: nickname trim or 探索者. 城瘾玩家 is the post composer, not this header.
+                        Text("account.header.blankName")
                     } else {
                         Text(verbatim: headerNickname)
                     }
@@ -382,46 +384,55 @@ import SwiftUI
         return city.isEmpty || city == "—" ? nil : city
     }
 
-    private var headerStreakCaption: some View {
-        HStack(spacing: CYDS.Space.x2) {
-            if let city = headerCityName {
-                Image(systemName: "paperplane")
+    @ViewBuilder private var headerStreakCaption: some View {
+        if headerCityName != nil || heroStreakReady {
+            HStack(spacing: CYDS.Space.x2) {
+                if let city = headerCityName {
+                    Image(systemName: "paperplane")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityHidden(true)
+                    Text(verbatim: city)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("member.card.city")
+                }
+                // `连续探索：{{streakDays || 0}}天` only when `profileMetricState === 'ready'`. A missing ready value is 0.
+                if heroStreakReady {
+                    HStack(spacing: 2) {
+                        Text("member.card.streak", tableName: "MemberProfile")
+                        Text(verbatim: String(heroStreakDays ?? 0)).monospacedDigit()
+                        Text("member.card.days", tableName: "MemberProfile")
+                    }
                     .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.text2)
-                    .accessibilityHidden(true)
-                Text(verbatim: city)
-                    .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.text2)
-                    .accessibilityIdentifier("member.card.city")
+                    .foregroundStyle(CYDS.Tone.text.opacity(0.88))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("member.card.streak")
+                }
             }
-            HStack(spacing: 2) {
-                Text("member.card.streak", tableName: "MemberProfile")
-                // Unknown streak is an em dash. A loaded 0 stays 0 (`连续探索：{{streakDays || 0}}天` once metrics are ready).
-                Text(verbatim: heroStreakDays.map(String.init) ?? "—").monospacedDigit()
-                Text("member.card.days", tableName: "MemberProfile")
-            }
-            .cyText(.caption)
-            .foregroundStyle(CYDS.Tone.text.opacity(0.88))
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("member.card.streak")
         }
     }
 
-    /// Self profile hides 关注/粉丝 when both are a known 0. Unknown stays "—", never a stand-in 0.
+    /// Self profile hides 关注/粉丝 when both counts are 0. A missing count is 0 (缺字段落 0，不再落「—」).
+    private func headerSocialCount(_ fact: MemberHomeCountFact?) -> Int {
+        if case .value(let number) = fact { return number }
+        return 0
+    }
+
     private var showsHeaderStats: Bool {
-        guard let snapshot = aboutSnapshot else { return true }
-        return !(snapshot.followCountFact == .value(0) && snapshot.fansCountFact == .value(0))
+        headerSocialCount(aboutSnapshot?.followCountFact) != 0
+            || headerSocialCount(aboutSnapshot?.fansCountFact) != 0
     }
 
     @ViewBuilder private var headerStatsRow: some View {
         if showsHeaderStats {
             HStack(spacing: 0) {
-                headerStatColumn(value: aboutSnapshot?.followCountText ?? "—", labelKey: "member.card.following", id: "member.card.following")
+                headerStatColumn(value: String(headerSocialCount(aboutSnapshot?.followCountFact)), labelKey: "member.card.following", id: "member.card.following")
                 Divider()
                     .frame(height: 26)
                     .overlay(CYDS.Tone.text.opacity(0.28))
                     .accessibilityHidden(true)
-                headerStatColumn(value: aboutSnapshot?.fansCountText ?? "—", labelKey: "member.card.fans", id: "member.card.fans")
+                headerStatColumn(value: String(headerSocialCount(aboutSnapshot?.fansCountFact)), labelKey: "member.card.fans", id: "member.card.fans")
             }
             .padding(.horizontal, CYDS.Space.pageX)
         }
@@ -485,9 +496,13 @@ import SwiftUI
             }
         }
         if session.growthCenterReader.isConfigured, session.growthCenterReader.isAuthenticated {
+            heroStreakReady = false
             if let overview = try? await session.growthCenterReader.overview(), !Task.isCancelled {
                 heroLevel = overview.center.value?.level ?? overview.progress.value?.level
-                heroStreakDays = overview.progress.value?.streakDays
+                if overview.progress.value != nil {
+                    heroStreakDays = GrowthCenterFormatting.nonnegative(overview.progress.value?.streakDays) ?? 0
+                    heroStreakReady = true
+                }
             }
         }
         if session.profileReader.isConfigured {
