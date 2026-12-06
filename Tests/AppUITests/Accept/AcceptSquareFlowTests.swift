@@ -4,6 +4,6 @@ import XCTest
 final class AcceptSquareFlowTests: XCTestCase {
     func testSquareFlow() {
         continueAfterFailure = true
-        XCUIAcceptSmoke.cover(self, fixture: "d2-square", markers: ["square.browser", "square.feed"], en: "Square", zh: "广场")
+        XCUIAcceptSmoke.cover(self, fixture: "d2-square", markers: ["square.browser", "square.feed"], en: "Discover", zh: "发现")
     }
 }

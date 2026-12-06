@@ -48,8 +48,10 @@ import SwiftUI
     @State private var pageFailed = false
     @State private var referenceTopicID: FeedTopicRoute?
     @State private var playTopicID: FeedTopicRoute?
+    @State private var openedClubID: FeedTopicRoute?
     @Environment(\.squareRelatedTopic) private var relatedTopicContext
     @Environment(\.squarePlayDestination) private var playDestination
+    @Environment(\.squareClubDestination) private var clubDestination
     /// Source `canUseCommunity(false)`: owner-bound flags; anything but a literal true keeps the community closed.
     @State private var communityGate: SquareCommunityFeatures?
     @State private var gateScope: UUID?
@@ -173,8 +175,10 @@ import SwiftUI
                                                 onOpenReference: { openReference(post) },
                                                 onTryPlay: { openPlay(post) },
                                                 showsFollowPlus: showsFollowPlus(post),
+                                                onRepost: post.showsListRepost ? feedRepostAction(post) : nil,
                                                 onFollow: followAction(post),
-                                                onAuthor: accountReader == nil || post.memberID <= 0 ? nil : { profileMember = .init(id: post.memberID) }
+                                                onAuthor: accountReader == nil || post.memberID <= 0 ? nil : { profileMember = .init(id: post.memberID) },
+                                                onOpenClub: post.clubName == nil ? nil : { openClub(post) }
                                             ) {
                                                 postDetail(post.id)
                                             } safetyContextMenu: {
@@ -222,7 +226,7 @@ import SwiftUI
             }
             .scrollIndicators(.hidden)
             .background(CYDS.Tone.bg.ignoresSafeArea())
-            .appNavigationTitle("square.xcx.navTitle")
+            .appNavigationTitle("club.tab.title")
             .navigationBarTitleDisplayMode(.inline)
             .cyTransparentEdgeNav()
             .navigationDestination(item: $openedPost) { id in postDetail(id) }
@@ -237,6 +241,10 @@ import SwiftUI
                 } else if let context = relatedTopicContext, context.squareScope == reader.scope {
                     TopicDetailView(id: route.id, reader: context.reader)
                 } else { SocialIssueView(error: SocialActionBlock.changed) }
+            }
+            .navigationDestination(item: $openedClubID) { route in
+                if let clubDestination { clubDestination(route.id) }
+                else { SocialIssueView(error: SocialActionBlock.changed) }
             }
             .navigationDestination(item: $profileMember) { member in
                 if let accountReader { SocialPublicProfileView(memberID: member.id, reader: accountReader, squareReader: reader, actions: actions).cyPushedChrome(domain: .player) }
@@ -301,7 +309,7 @@ import SwiftUI
             .searchable(text: $keyword, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "square.search")
             .onSubmit(of: .search) { query.keyword = keyword.isEmpty ? nil : keyword }
             .onChange(of: keyword) { _, value in if value.isEmpty { query.keyword = nil } }
-            .onChange(of: reader.scope) { _, _ in openedPost = nil; referenceTopicID = nil; playTopicID = nil; pageFailed = false; refreshing = false; generation += 1; pagination = SquareFeedPagination(); loadedKey = nil; deletion?.retire(); dismissCloudSheets() }
+            .onChange(of: reader.scope) { _, _ in openedPost = nil; referenceTopicID = nil; playTopicID = nil; openedClubID = nil; pageFailed = false; refreshing = false; generation += 1; pagination = SquareFeedPagination(); loadedKey = nil; deletion?.retire(); dismissCloudSheets() }
             .onChange(of: deletion?.phase) { _, phase in
                 if case .done(.post)? = phase {
                     CYHaptics.success.play()
@@ -483,6 +491,10 @@ import SwiftUI
                 phase = .failed(error, retry: nil); loadedKey = captured
             }
         }
+    }
+    private func openClub(_ post: SquarePost) {
+        guard let id = post.clubID, id > 0 else { return }
+        openedClubID = FeedTopicRoute(id: id)
     }
     private func openReference(_ post: SquarePost) {
         if let id = post.sportTopicID, id > 0 { referenceTopicID = FeedTopicRoute(id: id) }
