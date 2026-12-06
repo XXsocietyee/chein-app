@@ -129,6 +129,22 @@
       }
     }
   },
+    "roam.demo.bannerClose" :   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Dismiss the nearby merchant hint"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "关闭附近商家提示"
+        }
+      }
+    }
+  },
     "roam.demo.checkInBlocked" :   {
     "localizations": {
       "en": {
