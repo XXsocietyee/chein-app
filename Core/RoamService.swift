@@ -104,6 +104,11 @@ public struct RoamService {
         return data
     }
     func presetRead(_ path: String, query: [String: String], token: String) async throws -> Data { try await get(path, query: query, token: token) }
+    /// One page of the official-routes platform list. MP `POST /api/topic/list` `{pageNum, pageSize:50, product_type:CLASSIC}`.
+    func officialRouteTopicPage(_ page: Int, token: String) async throws -> Data {
+        guard (1...4).contains(page) else { throw APIError.invalidRequest }
+        return try await post("api/topic/list", fields: ["pageNum": String(page), "pageSize": "50", "product_type": "CLASSIC"], token: token)
+    }
     private func validate(radiusM: Int) throws {
         guard (1...20000).contains(radiusM) else { throw APIError.invalidRequest }
     }
