@@ -255,6 +255,10 @@ enum OrientScoreReadIssue: Equatable {
     @State private var boardLoading = false
     @State private var boardFailed = false
     @State private var board: OrientSessionLeaderboard?
+    /// Timeline 「申诉这一条」: the review section opens the appeal sheet for this entry.
+    @State private var rowAppeal: Int?
+    /// True while that sheet is submitting or waiting for confirm.
+    @State private var reviewBusy = false
 
     private var reviewSubmitter: (submitter: OrientScoreReviewModel.Submitter, makeKey: () -> String)? {
         guard let score, let session else { return nil }
@@ -273,9 +277,11 @@ enum OrientScoreReadIssue: Equatable {
             // MP orient-score/index.wxml:87-89: 成绩争议 opens with 争议提交截止时间 when the round has one.
             reviewsCard(title: "orientScore.disputes", emptyText: "orientScore.disputes.empty", rows: summary.disputes,
                         deadline: summary.disputeDeadline)
-            // X11: no read-only boundary note for players; the form appears only when a submitter exists.
+            // 申诉漏记任务 stays under the list, and only when a submitter exists.
+            // Without one, the same section still hosts the row-appeal sheet (no extra list row).
             if let score, let session, reviewSubmitter != nil {
-                OrientScoreReviewSection(session: session, score: score, entries: summary.timeline)
+                OrientScoreReviewSection(session: session, score: score, entries: summary.timeline,
+                                         requestedEntry: $rowAppeal, reviewBusy: $reviewBusy)
             }
             // MP orient-score/index.wxml:97 ends the page with a text button 「刷新计分」.
             if let settlement {
@@ -319,6 +325,7 @@ enum OrientScoreReadIssue: Equatable {
                 case .settled(let total, let points, let xp)?:
                     Text("orientScore.settled \(OrientScoreFormat.withUnit(total))").font(.body.weight(.medium))
                     Text("orientScore.rewards \(points) \(xp)").font(.subheadline)
+                    settlementAtLine
                 case .unknown?:
                     // a11y-dt r3: the unknown settlement dash is spoken "Unknown" / "未知".
                     Text(verbatim: OrientScorePage.unknownDisplay).font(.body.weight(.medium))
@@ -329,6 +336,7 @@ enum OrientScoreReadIssue: Equatable {
                     if let settlement = summary.settlement {
                         Text("orientScore.settled \(OrientScoreFormat.withUnit(settlement.total))").font(.body.weight(.medium))
                         Text("orientScore.rewards \(String(settlement.points)) \(String(settlement.xp))").font(.subheadline)
+                        settlementAtLine
                     }
                 }
                 if case .settled? = facts?.settlement {
@@ -340,6 +348,31 @@ enum OrientScoreReadIssue: Equatable {
                 if let settlement { OrientScoreSettlementActions(model: settlement) }
             }
         }
+    }
+
+    /// MP `score.settlement.at` = `time(settledAt)`. A number uses the timeline clock. A string is shown as sent.
+    /// Missing, null, or anything the clock leaves blank is omitted. No invented time.
+    @ViewBuilder private var settlementAtLine: some View {
+        if let when = settlementAtText {
+            Text(verbatim: when)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("orientScore.settlement.at")
+        }
+    }
+
+    private var settlementAtText: String? {
+        guard let raw = score?.settlement?.settledAt else { return nil }
+        let text = OrientScoreClock.display(raw, locale: locale)
+        return text.isEmpty ? nil : text
+    }
+
+    /// MP `disabled="{{busy || !!pending || item.appealPending}}"`. Busy is an in-flight write.
+    /// Pending is an unconfirmed settlement operation, including one waiting on manual review or an unreadable journal.
+    private var appealWritesLocked: Bool {
+        if reviewBusy { return true }
+        guard let settlement else { return false }
+        return settlement.busy || settlement.pendingKind != nil || settlement.needsManualReview || settlement.journalUnreadable
     }
 
     /// MP `score.recoveries`: 历史操作人工核对. Shown only when the server sent rows.
@@ -443,36 +476,48 @@ enum OrientScoreReadIssue: Equatable {
     }
 
     private var timelineCard: some View {
+        timelineSection
+            .overlay {
+                // The list section owns the sheet when a submitter exists. Otherwise this host does, so the row still opens 申诉这一条计分.
+                if reviewSubmitter == nil, let score, let session {
+                    OrientScoreReviewSection(session: session, score: score, entries: summary.timeline,
+                                             showsActions: false, requestedEntry: $rowAppeal, reviewBusy: $reviewBusy)
+                        .allowsHitTesting(false)
+                }
+            }
+    }
+
+    private var timelineSection: some View {
         Section("orientScore.timeline") {
             if summary.timeline.isEmpty {
                 ContentUnavailableView("orientScore.timeline.empty", systemImage: "clock")
             }
             ForEach(summary.timeline) { row in
                 VStack(alignment: .leading, spacing: 2) {
-                    LabeledContent {
-                        Text(OrientScoreFormat.withUnit(row.delta)).monospacedDigit()
-                    } label: {
-                        Text(row.dimension)
-                    }
-                    Text("orientScore.running \(OrientScoreFormat.withUnit(runningText(row)))").font(.footnote).foregroundStyle(.secondary)
-                    // MP wxml: reason · at, including when one side is blank.
-                    Text(verbatim: "\(row.reason) · \(timelineWhen(row))").font(.footnote).foregroundStyle(.secondary)
-                    // Round 4: MP shows 已撤销 (orient-score wxml:72), never the reversed entry id (PG-090).
-                    if row.reversesEntryID != nil {
-                        Text("orientScore.reversed").font(.footnote).foregroundStyle(.secondary)
-                    }
-                    if row.appealPending {
-                        // Contrast (a11y-dt r3): orange footnote text is about 2:1; the glyph carries the colour.
-                        Label {
-                            Text("orientScore.appealPending").foregroundStyle(.secondary)
-                        } icon: {
-                            Image(systemName: "hourglass").foregroundStyle(CYColor.warningText)
+                    VStack(alignment: .leading, spacing: 2) {
+                        LabeledContent {
+                            Text(OrientScoreFormat.withUnit(row.delta)).monospacedDigit()
+                        } label: {
+                            Text(row.dimension)
                         }
-                        .font(.footnote)
+                        Text("orientScore.running \(OrientScoreFormat.withUnit(runningText(row)))").font(.footnote).foregroundStyle(.secondary)
+                        // MP wxml: reason · at, including when one side is blank.
+                        Text(verbatim: "\(row.reason) · \(timelineWhen(row))").font(.footnote).foregroundStyle(.secondary)
+                        // Round 4: MP shows 已撤销 (orient-score wxml:72), never the reversed entry id (PG-090).
+                        if row.reversesEntryID != nil {
+                            Text("orientScore.reversed").font(.footnote).foregroundStyle(.secondary)
+                        }
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: row.accessibilitySummary))
+                    // MP wxml: text button 「申诉处理中」 or 「申诉这一条」. Disabled while busy, a write is pending, or this row already has an appeal.
+                    Button { rowAppeal = row.entryID } label: {
+                        Text(LocalizedStringKey(row.appealPending ? "orientScore.appealPending" : "orientScore.review.appealEntry"))
+                    }
+                    .buttonStyle(.cy(.text, fullWidth: false))
+                    .disabled(row.appealPending || appealWritesLocked)
+                    .accessibilityIdentifier("orientScore.timeline.appeal.\(row.entryID)")
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: row.accessibilitySummary) + (row.appealPending ? Text("orientScore.appealPending.spoken") : Text(verbatim: "")))
             }
         }
     }
