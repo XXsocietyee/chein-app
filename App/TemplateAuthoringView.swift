@@ -647,6 +647,8 @@ extension EnvironmentValues {
             .padding(.bottom, CYDS.Space.x8)
         }
         .background(CYDS.Tone.bg.ignoresSafeArea())
+        // Multi-line fields (玩法规则, 成功反馈 / 失败反馈) have no return-to-dismiss: dragging the page ends editing.
+        .scrollDismissesKeyboard(.interactively)
         .cyTransparentEdgeNav()
         .environment(\.configUndoCenter, undoCenter)
         .environment(\.templateMediaReviewController, media)
