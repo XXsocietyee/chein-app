@@ -122,7 +122,10 @@ import UIKit
                             .accessibilityLabel(Text("media.stamp.capturedPreview"))
                     }
                     LabeledContent("nativeR2.freeExplore.capture.status") {
-                        if isBusy {
+                        if isBusy, !showsCaption {
+                            // MP stamp-camera wxml:42 paints 存入中… on the save button for the whole save.
+                            ProgressView { Text("media.stamp.saving") }
+                        } else if isBusy {
                             ProgressView().accessibilityLabel(Text(LocalizedStringKey(phaseKey(coordinator.phase))))
                         } else {
                             Text(LocalizedStringKey(phaseKey(coordinator.phase)))
@@ -305,7 +308,10 @@ import UIKit
             }
         }
         if isBusy {
-            ToolbarItem(placement: .confirmationAction) { ProgressView() }
+            ToolbarItem(placement: .confirmationAction) {
+                if showsCaption { ProgressView() }
+                else { ProgressView { Text("media.stamp.saving") } }
+            }
         }
     }
 

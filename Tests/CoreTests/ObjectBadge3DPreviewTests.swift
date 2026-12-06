@@ -20,7 +20,7 @@ final class ObjectBadge3DPreviewTests: XCTestCase {
             route: ObjectBadge3DPreviewFixtureData.emptyRoute,
             scopeMatches: true, reducedMotion: false, settled: true)
         XCTAssertEqual(state, .empty)
-        XCTAssertEqual(state.messageKey, "profile.badges.empty")
+        XCTAssertEqual(state.messageKey, "mp.common.linkExpired")
         XCTAssertEqual(state.rarityText, "—")
         XCTAssertNotEqual(state.rarityText, "0")
         XCTAssertEqual(ObjectBadge3DPreviewCoordinator.state(route: nil, scopeMatches: true, reducedMotion: false, settled: true), .empty)

@@ -79,7 +79,10 @@ import UIKit
                             .accessibilityLabel(Text("media.stamp.capturedPreview"))
                     }
                     Group {
-                        if isBusy { ProgressView(LocalizedStringKey("media.stamp.phase." + phaseKey(coordinator.phase))) }
+                        if isBusy, !showsCaption {
+                            // MP stamp-camera wxml:42: the save button reads 存入中… while the photo is filed.
+                            ProgressView { Text("media.stamp.saving") }
+                        } else if isBusy { ProgressView(LocalizedStringKey("media.stamp.phase." + phaseKey(coordinator.phase))) }
                         else { CYStatusChip(LocalizedStringKey("media.stamp.phase." + phaseKey(coordinator.phase)), tone: phaseTone(coordinator.phase)) }
                     }.accessibilityFocused($focusedControl, equals: .status)
                     if coordinator.phase == .review {
