@@ -778,13 +778,13 @@ extension EnvironmentValues {
         }
     }
     /// Mini-program 积分明细 row: reason and time on the left, signed amount on the right.
-    private func ledgerRow(_ row: WalletLedgerRow) -> some View {
+    @ViewBuilder private func ledgerRow(_ row: WalletLedgerRow) -> some View {
         let direction = income ? row.incomeDirection : row.assetDirection
         let stacked = dynamicTypeSize.isAccessibilitySize
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
         let pointsChange = points ? pointsDelta(row) : nil
         let isIn = points ? (pointsChange ?? 0) >= 0 : direction.rawValue == "income"
-        return layout {
+        let painted = layout {
             if !stacked {
                 Image(systemName: isIn ? "arrow.down.left.circle.fill" : "arrow.up.right.circle.fill")
                     .font(.title2)
@@ -813,9 +813,9 @@ extension EnvironmentValues {
             VStack(alignment: stacked ? .leading : .trailing, spacing: 4) {
                 HStack(spacing: 4) {
                     if let pointsChange {
-                        // rows.js deltaText: +N or the signed integer. No 积分 suffix, no em dash, no 金额待确认.
+                        // rows.js deltaText stays +N or -N. index.wxml aria-label is 获得 N 积分 or 消耗 N 积分 (N absolute).
                         Text(verbatim: pointsDeltaText(pointsChange))
-                            .accessibilityLabel(Text(verbatim: pointsDeltaText(pointsChange) + " " + format.pointsUnit(for: row.changePoints)))
+                            .accessibilityLabel(Text(verbatim: pointsDeltaSpeech(pointsChange, unit: format.pointsUnit(for: row.changePoints))))
                     } else {
                         let signed = format.signed(row, points: points, income: income)
                         let symbolDelta: String? = (points || row.changeBalance == nil) ? nil : format.symbolMoney(signed, currency: row.currency)
@@ -843,8 +843,12 @@ extension EnvironmentValues {
             .fixedSize(horizontal: !stacked, vertical: false)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityValue(Text(LocalizedStringKey("wallet.direction." + direction.rawValue)))
         .accessibilityIdentifier("wallet.ledger.\(row.id)")
+        if points {
+            painted
+        } else {
+            painted.accessibilityValue(Text(LocalizedStringKey("wallet.direction." + direction.rawValue)))
+        }
     }
     /// rows.js normalizeRow: changeType 2 is a spend of the absolute value; otherwise the number itself, truncated.
     private func pointsDelta(_ row: WalletLedgerRow) -> Int? {
@@ -854,6 +858,11 @@ extension EnvironmentValues {
         return whole
     }
     private func pointsDeltaText(_ delta: Int) -> String { delta > 0 ? "+\(delta)" : String(delta) }
+    /// index.wxml: income speaks 获得 N 积分; a spend speaks 消耗 N 积分. Not 收入 or 支出.
+    private func pointsDeltaSpeech(_ delta: Int, unit: String) -> String {
+        let verb = appLocalized(delta >= 0 ? "u9cde.points.earned" : "cloud06.actionBudget.spent", locale: locale)
+        return verb + " " + String(abs(delta)) + " " + unit
+    }
     private func pointsWhole(_ amount: WalletAmount) -> Int { NSDecimalNumber(decimal: amount.value).intValue }
     /// Blank or missing reason is 积分变动 (rows.js normalizeRow).
     private func pointsReason(_ row: WalletLedgerRow) -> String {
