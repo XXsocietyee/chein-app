@@ -550,6 +550,8 @@ extension QuickPublishingView {
     /// R9-PC-D1-1: MP subpackageA/pages/myproject (index.wxml:8-10) — the post-publish 我的项目 link opens the real
     /// my-project page; nil keeps the read-only publishing list.
     var makeProjects: (() -> AnyView)? = nil
+    /// MP pages/publish/activity `editingActivityId`: a positive id saves an existing activity. Nil publishes a new one.
+    var editingActivityId: Int? = nil
     @State private var draft = ActivityPublishDraft()
     @State private var picker: String?
     /// Nicknames of the collaborators picked in this session (the draft keeps member ids only).
@@ -569,7 +571,7 @@ extension QuickPublishingView {
     @State private var message = ""
     private var acknowledged: Bool { submission.outcome == .acknowledged }
     private var uncertain: Bool { submission.outcome == .unknown || submission.lockUnavailable }
-    /// MP cy-inline-error 活动尚未发布 (activity/index.wxml:270): the submit stopped, so the failure gets a warning haptic.
+    /// MP cy-inline-error (activity/index.wxml): a stopped submit gets a warning haptic. The title is 修改没有保存 while editing, otherwise 活动尚未发布.
     private var submitFailed: Bool {
         switch submission.outcome {
         case .some(.notSent), .some(.rejected): return true
@@ -693,6 +695,13 @@ extension QuickPublishingView {
         case (true, true): return "—"
         }
     }
+    /// Empty type matches the mini-program placeholder. A chosen type keeps the selected-count line.
+    private var activityTypeRowValue: String {
+        guard !draft.categoryIDs.isEmpty else {
+            return PlayAreaPopupCopy.text("请选择活动类型", "Choose activity type", locale: locale)
+        }
+        return appLocalized("publishModes.selectedCount \(draft.categoryIDs.count)", locale: locale)
+    }
     private func publishingForm(templateSelectionAction: UUID, templateReadID: UUID) -> some View {
         // Mini-program publish/activity: step dots, then per step —
         // basics (title, venue, dates, type), content (description, cover, template),
@@ -765,7 +774,8 @@ extension QuickPublishingView {
                 .disabled(!editable)
                 Section {
                     Button { picker = "category" } label: {
-                        chooserRow("publishParity.activity.type", value: draft.categoryIDs.isEmpty ? nil : appLocalized("publishModes.selectedCount \(draft.categoryIDs.count)", locale: locale), icon: "tag")
+                        // MP activity/index.wxml: no category yet is 请选择活动类型, never an em dash.
+                        chooserRow("publishParity.activity.type", value: activityTypeRowValue, icon: "tag")
                     }
                     fieldError("categoryIds")
                 }
@@ -1039,9 +1049,15 @@ extension QuickPublishingView {
             }
         }
     }
-    /// MP `cy-inline-error` above the footer (activity/index.wxml:270): title 活动尚未发布, the reason, 重试 runs submit again.
+    /// MP `cy-inline-error` above the footer (activity/index.wxml): title is 修改没有保存 while `editingActivityId` is set, otherwise 活动尚未发布. The reason and 重试 stay.
+    private var submitFailureTitle: String {
+        if let editingActivityId, editingActivityId > 0 {
+            return PlayAreaPopupCopy.text("修改没有保存", "Changes weren't saved", locale: locale)
+        }
+        return PlayAreaPopupCopy.text("活动尚未发布", "Activity not published yet", locale: locale)
+    }
     @ViewBuilder private func submitFailure(reason: String) -> some View {
-        Text(verbatim: PlayAreaPopupCopy.text("活动尚未发布", "Activity not published yet", locale: locale))
+        Text(verbatim: submitFailureTitle)
             .font(.headline)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("publishModes.activity.submitError.title")
