@@ -219503,7 +219503,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "加载失败"
+            "value" : "加载失败 · 轻点重试"
           }
         }
       }
