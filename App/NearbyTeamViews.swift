@@ -243,8 +243,12 @@ import SwiftUI
                     if let center = mapCenter, !mapFirst { teamMap(center, fills: false) }
                     ForEach(orderedTeams) { team in teamCard(team) }
                 } else {
-                    if discoverySources == nil || discoveryFilter.includesTeams && nearbyCurrentReadSucceeded {
-                        NearbyTeamListHeader(radius: displayedRadius, count: visibleTeams.count + discoveryItems.count)
+                    // wxml:47 shows the count before the read finishes as an em dash, and 0 once it has.
+                    if discoverySources == nil || discoveryFilter.includesTeams {
+                        let listLoaded = discoverySources == nil
+                            ? (coordinator.authenticated && !model.running && coordinator.context != nil && coordinator.messageKey == nil)
+                            : nearbyCurrentReadSucceeded
+                        NearbyTeamListHeader(radius: displayedRadius, count: listLoaded ? visibleTeams.count + discoveryItems.count : nil)
                     }
                     ForEach(visibleTeams) { team in
                         NearbyTeamListRow(team: team, expanded: focusedTeamID == team.id) { focusedTeamID = focusedTeamID == team.id ? nil : team.id }
