@@ -46,8 +46,8 @@ class InformationDetailPageReady(unittest.TestCase):
         catalog = json.loads((ROOT / "Resources/Localizable.xcstrings").read_text())["strings"]
         for row in document["strings"]:
             if row["key"] == "informationDetail.state.unknown":
-                # Value mark stays an em dash on ProfileCurrentReview (the row's table).
-                # SocialInformationView reads that table, so an unresolved document paints the em dash.
+                # The catalog mark stays an em dash. The in-page sheet does not paint it
+                # for a 200 body with no contents: that state is social.guide.noContent.
                 feature = json.loads((ROOT / "Resources/ProfileCurrentReview.xcstrings").read_text())["strings"][row["key"]]
                 for language in ("en", "zh-Hans"):
                     self.assertEqual(feature["localizations"][language]["stringUnit"]["value"], row[language])
@@ -101,6 +101,19 @@ class InformationDetailPageReady(unittest.TestCase):
         self.assertIn("#if DEBUG", tests)
         self.assertTrue((ROOT / "Tests/CoreTests/W2GuideXcxParityTests.swift").is_file())
         self.assertTrue((ROOT / "Tests/CoreTests/ProfileGuideReadRouteTests.swift").is_file())
+
+    def test_scene_sheet_empty_body_paints_no_content_not_an_em_dash(self):
+        view = (ROOT / "App/SocialGuideViews.swift").read_text()
+        unknown = view.split("case .unknown:", 1)[1].split("case .loading, .error, nil:", 1)[0]
+        self.assertIn("inSceneSheet, SocialText.nonempty(row.contents) == nil", unknown)
+        empty = unknown.split("SocialText.nonempty(row.contents) == nil", 1)[1].split("} else {", 1)[0]
+        self.assertIn("InformationDetailPageModel.Copy.noContent", empty)
+        self.assertIn('Button("action.back")', empty)
+        self.assertNotIn("informationDetail.state.unknown", empty)
+        self.assertNotIn("SocialInformationCover", empty)
+        missing = view.split("if id <= 0 {", 1)[1].split("else {", 1)[0]
+        self.assertIn('Label("mp.common.linkExpired"', missing)
+        self.assertIn('Button("action.back")', missing)
 
 
 if __name__ == "__main__":

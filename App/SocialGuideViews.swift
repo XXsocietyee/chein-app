@@ -185,13 +185,20 @@ private enum SocialGuideCopy {
                         } }
                             .accessibilityIdentifier(page.accessibilityIdentifier ?? "").listRowBackground(Color.clear)
                     case .unknown:
-                        // Neither page paints a name for an unresolved document. The mark stays an em dash.
-                        ContentUnavailableView {
-                            Label { Text("informationDetail.state.unknown", tableName: "ProfileCurrentReview") } icon: { Image(systemName: "questionmark.folder") }
-                        } actions: { CYStateActions {
-                            Button("action.back") { dismiss() }.buttonStyle(.cy(.secondary))
-                        } }
-                            .accessibilityIdentifier(page.accessibilityIdentifier ?? "").listRowBackground(Color.clear)
+                        // scene-how-to-play-detail: a 200 body with no contents is empty, including a blank title.
+                        // It paints 这篇玩法说明暂时没有内容 and 返回. No article title, and no em dash.
+                        if inSceneSheet, SocialText.nonempty(row.contents) == nil {
+                            ContentUnavailableView(LocalizedStringKey(InformationDetailPageModel.Copy.noContent), systemImage: "doc.text").listRowBackground(Color.clear)
+                            CYStateActions { Button("action.back") { dismiss() }.buttonStyle(.cy(.secondary)) }
+                        } else {
+                            // Not the sheet's empty body. A missing id is handled above as 链接已失效.
+                            ContentUnavailableView {
+                                Label { Text("informationDetail.state.unknown", tableName: "ProfileCurrentReview") } icon: { Image(systemName: "questionmark.folder") }
+                            } actions: { CYStateActions {
+                                Button("action.back") { dismiss() }.buttonStyle(.cy(.secondary))
+                            } }
+                                .accessibilityIdentifier(page.accessibilityIdentifier ?? "").listRowBackground(Color.clear)
+                        }
                     case .loading, .error, nil:
                         EmptyView()
                     }
