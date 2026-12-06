@@ -40,6 +40,9 @@ import SwiftUI
     let revision: UInt64
     let makeEditor: (ProjectEditRemoteTarget) -> ProjectEditCoordinator?
     let detail: (CreatorContentDestination) -> AnyView
+    /// MP myproject `onCardTap`: `_pendingChapterInvite` (join cards store it as `projectTypeText` 受邀)
+    /// opens `merchantinfo?id=` (chapter browse). Nil keeps the ordinary detail destination.
+    var pendingChapterInviteDetail: ((Int) -> AnyView)? = nil
     var editorContextID: String? = nil
     var publisherClient: PublisherLifecycleHTTP? = nil
     var publisherHost: ((PublishedResource) -> AnyView)? = nil
@@ -55,9 +58,12 @@ import SwiftUI
     var initialType: String = "topic"
     @StateObject private var navigation = ProjectOwnedContentNavigation()
     @Environment(\.myProjectMerchantScopeAccess) private var merchantScopeAccess
+    @Environment(\.locale) private var locale
     @State private var listRefreshGeneration: UInt64 = 0
     @State private var listRefresh: MyProjectListRefreshRequest?
     @State private var cancellingTopic: PublishedResource?
+    /// MP `editActivity`: a sold activity stays on this page. The line is the mini-program toast.
+    @State private var soldEditToast: String?
     var body: some View {
         let presented = navigation.selection
         CreatorContentProjectsView(reader: reader, entryScope: entryScope, canManageProjects: canManageProjects, initialType: initialType, onOpenProject: { project, scope, _ in
@@ -85,32 +91,45 @@ import SwiftUI
                         makeEditor: makeActivityEditor, makeCover: makeActivityCover,
                         onAcknowledged: acceptSave, onRevoke: { revoke(request) })
                 case .detail(let destination):
-                    detail(destination)
-                        .accessibilityIdentifier("myProject.state.detail")
-                        .toolbar {
-                            // Browse-only merchant scope never gets an edit entry; other
-                            // detail rows keep the existing owner-bound edit link.
-                            if !value.merchantScopeAccess.isBrowseOnly, !liveAccess.isBrowseOnly,
-                               let target = ProjectEditRemoteTarget(project: value.project, readerScope: value.scope) {
-                                NavigationLink {
-                                    ProjectRemoteEditorDestination(target: target, reader: reader, revision: revision,
-                                        makeEditor: makeEditor, editorContextID: editorContextID, publisherClient: publisherClient, publisherHost: publisherHost)
-                                } label: { Text("projectRemote.edit") }
-                                    .accessibilityIdentifier("projectRemote.edit")
+                    // merchant-join-projects.js sets `_pendingChapterInvite` on the same card that
+                    // onCardTap sends to merchantinfo?id= (chapter browse), not ?topicId= (project home).
+                    if let topicID = ProjectOwnedPendingChapterInvite.topicID(value.project), let pendingChapterInviteDetail {
+                        pendingChapterInviteDetail(topicID)
+                            .accessibilityIdentifier("myProject.state.pendingInvite")
+                    } else {
+                        detail(destination)
+                            .accessibilityIdentifier("myProject.state.detail")
+                            .toolbar {
+                                // Browse-only merchant scope never gets an edit entry; other
+                                // detail rows keep the existing owner-bound edit link.
+                                if !value.merchantScopeAccess.isBrowseOnly, !liveAccess.isBrowseOnly,
+                                   let target = ProjectEditRemoteTarget(project: value.project, readerScope: value.scope) {
+                                    NavigationLink {
+                                        ProjectRemoteEditorDestination(target: target, reader: reader, revision: revision,
+                                            makeEditor: makeEditor, editorContextID: editorContextID, publisherClient: publisherClient, publisherHost: publisherHost)
+                                    } label: { Text("projectRemote.edit") }
+                                        .accessibilityIdentifier("projectRemote.edit")
+                                }
                             }
-                        }
+                    }
                 case .unavailable:
-                    Text("projectRemote.stale")
+                    ProjectRemoteUnavailableState(signedOut: false)
                 }
-            } else { Text("projectRemote.stale") }
+            } else { ProjectRemoteUnavailableState(signedOut: !reader.isAuthenticated) }
         }
         .onChange(of: reader.scope) { original, _ in navigation.retire(scope: original) }
         .onChange(of: liveAccess) { _, access in if access.isBrowseOnly { navigation.retire(scope: reader.scope) } }
+        .cyToast(verbatimMessage: $soldEditToast)
     }
     /// fix-1128b-social #27: 编辑 in the activity row menu when the session can build an editor with live grants.
+    /// MP `editActivity` (myproject index.js): signupCount > 0 stays on this page and toasts. The 编辑 row still shows.
     private var activityEditEntry: ((CreatorContentProject) -> Void)? {
         guard makeActivityEditor != nil, activityGrants.read != nil, activityGrants.update != nil, !liveAccess.isBrowseOnly else { return nil }
         return { project in
+            if project.bizType == "activity", project.signupCount > 0 {
+                soldEditToast = locale.pick("已有人买票，不能再改这场活动", "Someone already bought a ticket, so this activity can't be changed.")
+                return
+            }
             navigation.openActivityEditor(project, scope: reader.scope, reader: reader, merchantScopeAccess: liveAccess)
         }
     }
@@ -175,6 +194,16 @@ import SwiftUI
         .accessibilityIdentifier("projectRemote.stale")
     }
 }
+/// Join cards from `merchant-join-projects.js` mark a pending chapter invite with `projectTypeText` 受邀
+/// (`_pendingChapterInvite`). `onCardTap` then opens `merchantinfo?id=`, including when the date label is 已结束.
+private enum ProjectOwnedPendingChapterInvite {
+    static func topicID(_ project: CreatorContentProject) -> Int? {
+        guard project.bizType == "topic", project.ownerType == "merchant", project.projectTypeText == "受邀",
+              project.sourceID > 0 else { return nil }
+        return project.sourceID
+    }
+}
+
 @MainActor struct SessionCreatorProjectsView: View {
     @ObservedObject var session: AppSession
     /// Personal account entry leaves this nil. The merchant entry passes `MERCHANT`.
@@ -192,8 +221,9 @@ import SwiftUI
         ProjectOwnedContentBrowser(reader: session.creatorContentReader, revision: session.sessionRevision,
             makeEditor: { session.projectEditor(target: $0) }, detail: { destination in
                 switch destination {
-                // R7-PC-B2-4, MP myproject index.js:450-453: 我发布的 topics open the project home (merchantinfo?topicId=, the
+                // R7-PC-B2-4, MP myproject onCardTap: 我发布的 topics open the project home (merchantinfo?topicId=, the
                 // host view), not the player ticket page. K12: merchantinfo is hidden in Release; the player topic opens.
+                // A pending chapter invite is `pendingChapterInviteDetail` (merchantinfo?id=), not this branch.
                 case .topic(let id):
                     if PlayerLaunch.merchantCenterEnabled {
                         return AnyView(MerchantContentDocumentView(service: session.merchantContentService, query: .project(topicID: id), focusedTopicID: id)
@@ -206,6 +236,12 @@ import SwiftUI
                 case .playTemplate(let id): return AnyView(DiscoveryTemplateDetailView(id: id, reader: session,
                     authoringFactory: { session.templateAuthoringEditor(adopting: $0) }, authoringRevision: session.sessionRevision, authoringCompletion: session.templateAuthoringCompletionContext).id(session.templateAuthoringViewIdentity))
                 }
+            }, pendingChapterInviteDetail: { id in
+                // Same bare-id route as merchantinfo?id=: chapter browse, not the project home.
+                if PlayerLaunch.merchantCenterEnabled {
+                    return AnyView(MerchantContentDocumentView(service: session.merchantContentService, query: .chapters(topicID: id)))
+                }
+                return AnyView(SessionTopicDetailView(id: id, session: session))
             }, editorContextID: session.projectEditorContextID, publisherClient: session.publisherLifecycleContext?.client,
             publisherHost: { AnyView(SessionPublisherLifecycleView(session: session, resource: $0)) },
             makeActivityEditor: { session.activityEditingController(id: $0) },
