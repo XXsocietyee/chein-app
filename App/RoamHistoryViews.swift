@@ -725,7 +725,7 @@ struct RoamHexagon: Shape {
 }
 
 /// Session footprint card. MP `subpackageRoam/session/index.wxml` (正在生成足迹卡 / 保存到相册 / 返回本次漫游).
-/// The save control reuses `roam.share.savePhotos` (保存到相册 / Save to Photos), the same words as `saveShareCard`.
+/// The save button reads 保存到相册 / Save to Photos from `playerShare.session.save`, the same words as `saveShareCard`.
 /// The canvas in `index.js` `_drawShareCard` has no QR. This card adds a local QR of the snapshot
 /// link, or `https://www.chengyinhub.com/pages/roam/index` when publish does not return a token
 /// (the same fallback as `onShareAppMessage`). That https URL opens in Safari until the association
@@ -743,7 +743,7 @@ struct RoamHexagon: Shape {
                     content: content,
                     style: CYShareCardStyle(template: .poster, ratio: .story, tint: .ink),
                     titleKey: "roam.share.title",
-                    saveKey: "roam.share.savePhotos",
+                    saveKey: "playerShare.session.save",
                     backKey: "playerShare.session.back",
                     generatingKey: "playerShare.session.generating"
                 )
