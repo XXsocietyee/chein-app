@@ -274204,6 +274204,23 @@
         }
       }
     },
+    "profile.edit.nicknameAnotherBatch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another batch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "换一批"
+          }
+        }
+      }
+    },
     "profile.edit.nicknameCanUse" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -274217,6 +274234,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "可以用这些昵称"
+          }
+        }
+      }
+    },
+    "profile.edit.nicknameFinding" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finding available nicknames…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在找可用的昵称…"
           }
         }
       }

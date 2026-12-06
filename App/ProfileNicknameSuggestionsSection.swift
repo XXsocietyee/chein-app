@@ -41,7 +41,7 @@ import SwiftUI
                 if model.flow.state == .taken || model.flow.isSuggesting || !model.flow.candidates.isEmpty {
                     Group {
                         if model.flow.isSuggesting && model.flow.candidates.isEmpty {
-                            Text("nickname.read.suggesting", tableName: "ProfileNicknameRead")
+                            Text("profile.edit.nicknameFinding")
                         } else {
                             Text("profile.edit.nicknameCanUse")
                         }
@@ -69,7 +69,7 @@ import SwiftUI
                         if model.flow.isSuggesting {
                             Text("profile.edit.nicknameRecommending")
                         } else {
-                            Text("nickname.read.more", tableName: "ProfileNicknameRead")
+                            Text("profile.edit.nicknameAnotherBatch")
                         }
                     }.disabled(!model.flow.canSuggest).accessibilityIdentifier("profile.nickname.more")
                 }

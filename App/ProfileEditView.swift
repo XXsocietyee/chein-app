@@ -636,7 +636,7 @@ struct ProfileEditView: View {
     }
     /// A3-09: names for the route-preference chips (`discoveryCategories(type: 1)`, the picker's own read).
     @State private var preferenceNames: [Int: String] = [:]
-    /// Nil when the stored `tagIds` is unreadable: the count is then an em dash, never a stand-in 0.
+    /// Nil when the stored `tagIds` is unreadable. The row paints 未填写, the same as an empty list, never a count of 0.
     private var selectedPreferences: [Int]? {
         model.draft.routePreferenceIDs ?? ProfilePreferenceRemoval.parse(model.coordinator.snapshot?.tagIds ?? "")
     }
@@ -943,12 +943,6 @@ struct ProfileEditView: View {
                             .foregroundStyle(CYDS.Tone.text2)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("profile.edit.preferenceChips")
-                    } else if selectedPreferences == nil {
-                        // Unreadable tagIds is an unknown count: an em dash, never a stand-in 0 or 未填写.
-                        Text(verbatim: "—")
-                            .cyText(.bodyCompact)
-                            .foregroundStyle(CYDS.Tone.text2)
-                            .accessibilityIdentifier("profile.edit.preferenceCountUnknown")
                     } else if selectedCount > 0 {
                         Text(verbatim: "\(selectedCount)")
                             .cyText(.bodyCompact)
