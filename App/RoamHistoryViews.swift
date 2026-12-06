@@ -672,7 +672,7 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
         .task(id: readKey) { showShare = false; selectedMedal = nil; load() }
         .onChange(of: readKey) { _, _ in showShare = false; selectedMedal = nil }
         .cySheet(isPresented: $showShare) {
-            // subpackageRoam/session: image card, 正在生成足迹卡, 保存分享卡, 返回本次漫游.
+            // subpackageRoam/session: image card, 正在生成足迹卡, 保存到相册, 返回本次漫游.
             // The map-home C2 composer stays on the finish report.
             Group { if let record = currentRecord { RoamSessionShareSheet(record: record) } }
                 .cySheet(detents: [.large])
@@ -724,8 +724,8 @@ struct RoamHexagon: Shape {
     }
 }
 
-/// Session footprint card. MP `subpackageRoam/session/index.wxml` (正在生成足迹卡 / 返回本次漫游;
-/// the live save control is 保存到相册 on `saveShareCard` — this sheet's save reads 保存分享卡).
+/// Session footprint card. MP `subpackageRoam/session/index.wxml` (正在生成足迹卡 / 保存到相册 / 返回本次漫游).
+/// The save control reuses `roam.share.savePhotos` (保存到相册 / Save to Photos), the same words as `saveShareCard`.
 /// The canvas in `index.js` `_drawShareCard` has no QR. This card adds a local QR of the snapshot
 /// link, or `https://www.chengyinhub.com/pages/roam/index` when publish does not return a token
 /// (the same fallback as `onShareAppMessage`). That https URL opens in Safari until the association
@@ -743,7 +743,7 @@ struct RoamHexagon: Shape {
                     content: content,
                     style: CYShareCardStyle(template: .poster, ratio: .story, tint: .ink),
                     titleKey: "roam.share.title",
-                    saveKey: "playerShare.session.save",
+                    saveKey: "roam.share.savePhotos",
                     backKey: "playerShare.session.back",
                     generatingKey: "playerShare.session.generating"
                 )
