@@ -66,6 +66,8 @@ struct TopicDetailView: View {
     @Environment(\.topicRouteGapService) private var topicRouteGapService
     @Environment(\.topicLineupMerchantDestination) private var merchantDestination
     @Environment(\.topicLineupClubDestination) private var clubDestination
+    /// Same signed-in session the topic page already injects for theme records. It owns the user-info and address reads.
+    @Environment(\.topicThemeRecordsSession) private var topicThemeRecordsSession
     /// 0/0 until the topic's own read lands. Never a previous topic's completed bar.
     @State private var routeDone = 0
     @State private var routeTotal = 0
@@ -88,11 +90,13 @@ struct TopicDetailView: View {
     @State private var showsTransferredTopic = false
     @State private var showingContactPromptModal = false
     @State private var showingContactSheet = false
-    /// Signup parts the sheet already has. No profile read is added in this lane, so the sheet
-    /// opens on the missing-both fill (姓名 + 绑定手机号) instead of waiting on a read.
+    /// Signup parts from the existing user-info and address reads. Unloaded until both return.
     @State private var contactSavedName = ""
     @State private var contactBoundPhone = ""
-    @State private var contactProfileLoaded = true
+    @State private var contactProfileLoaded = false
+    @State private var contactProfileGeneration = 0
+    @State private var showingContactProfileEditor = false
+    @State private var showingContactParticipants = false
     @State private var contactNameDraft = ""
     @State private var contactNameError: String?
     @State private var contactNameBusy = false
@@ -285,9 +289,36 @@ struct TopicDetailView: View {
                         .accessibilityLabel(PlayCloseCopy.text("返回", "Back", locale))
                     }
                 }
+                .navigationDestination(isPresented: $showingContactProfileEditor) {
+                    if let session = topicThemeRecordsSession {
+                        ProfileEditView(coordinator: session.profileEditCoordinator, sessionRevision: session.contentDetailRevision, categoryReader: session,
+                                        avatarDependencies: session.profileAvatarDependencies,
+                                        currentReviewReader: session.profileCurrentReviewReader, nicknameReader: session.profileNicknameReader,
+                                        savedMedia: session.profileSavedMediaReaders)
+                            .environmentObject(session)
+                            .cyPushedChrome()
+                    }
+                }
+                .navigationDestination(isPresented: $showingContactParticipants) {
+                    if let session = topicThemeRecordsSession {
+                        ProfileParticipantsView(reader: session.participantReader, coordinator: session.participantCoordinator,
+                                                boundPhoneLoader: { await session.participantBoundPhone() })
+                            .environmentObject(session)
+                            .cyPushedChrome()
+                    }
+                }
+                .onChange(of: showingContactProfileEditor) { _, shown in
+                    if !shown { Task { await fillCheckoutProfile() } }
+                }
+                .onChange(of: showingContactParticipants) { _, shown in
+                    if !shown { Task { await fillCheckoutProfile() } }
+                }
             }
             .cyPlayerSheetGlass()
             .cyDomainSheet(detents: [.half, .full])
+        }
+        .onChange(of: showingContactSheet) { _, shown in
+            if shown { Task { await fillCheckoutProfile() } }
         }
         // G11-home: confirmations and results are the design-system centred modal (cy-modal) with pinned buttons.
         .cyModalOverlay(isPresented: resultSheetTitle != nil) {
@@ -465,7 +496,7 @@ struct TopicDetailView: View {
     }
 
     private var contactSavedRow: some View {
-        Button(action: {}) {
+        Button(action: openContactProfileFix) {
             HStack(spacing: CYDS.Space.x3) {
                 Text(verbatim: PlayCloseCopy.text("参与人", "Participant", locale))
                     .cyText(.body)
@@ -496,6 +527,38 @@ struct TopicDetailView: View {
         .padding(CYDS.Space.x4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+    }
+
+    /// `_goFixSignupProfile`: no phone opens 个人资料; a phone opens the participant address page.
+    private func openContactProfileFix() {
+        guard topicThemeRecordsSession != nil else { return }
+        guard !showingContactProfileEditor, !showingContactParticipants else { return }
+        if contactBoundPhone.isEmpty {
+            showingContactProfileEditor = true
+        } else {
+            showingContactParticipants = true
+        }
+    }
+
+    /// `_fillCheckoutProfile`: both existing reads must return. A failure keeps the row already on screen.
+    private func fillCheckoutProfile() async {
+        guard showingContactSheet, let session = topicThemeRecordsSession else { return }
+        contactProfileGeneration += 1
+        let generation = contactProfileGeneration
+        async let phoneResult = session.participantBoundPhone()
+        let rows: [ProfileParticipant]
+        do {
+            rows = try await session.participantReader.profileParticipants()
+        } catch {
+            _ = await phoneResult
+            return
+        }
+        let phone = await phoneResult
+        guard showingContactSheet, generation == contactProfileGeneration else { return }
+        let picked = rows.first(where: \.isDefault) ?? rows.first
+        contactSavedName = picked?.fullName.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        contactBoundPhone = phone ?? ""
+        contactProfileLoaded = true
     }
 
     /// `checkout-profile.js` maskPhone: first 3 + **** + last 4 when the number is at least 7 characters.
