@@ -324,6 +324,9 @@ extension EnvironmentValues {
     @StateObject private var undoCenter = ProjectEditUndoCenter()
     @Environment(\.undoManager) private var undoManager
     @State private var gameplayPicker = false
+    @State private var addModuleSheet = false
+    /// Page copy for the grey 九宫格 row. It does not enable a node section.
+    @State private var bingoSettings = false
     @State private var participationSheet = false
     @State private var venueSheet = false
     @State private var categorySheet = false
@@ -683,16 +686,21 @@ extension EnvironmentValues {
         .background { ActivityCoverLifetime(owner: questionImage, departure: {}).frame(width: 0, height: 0) }
         .background { RetainedImagePresenterHost(host: questionImage.pickerHost).frame(width: 0, height: 0) }
         // Categorized Gameplay Picker exposing all 5 MP categories and 37 game types.
+        .cySheet(isPresented: $addModuleSheet) {
+            addModuleSheetContent
+                .cyCreatorAuthoringRoot()
+        }
         .editorSheet(isPresented: $gameplayPicker, family: .gameplayPicker) {
             TemplateGameplayPickerSheet(
                 current: model.draft.validationMethod,
                 locked: !model.canEdit,
-                commit: { picked in model.selectCatalogMethod(picked) },
-                commitGame: { game in model.selectCatalogGame(game) },
-                commitCreatorFamily: { family, mode, method in model.selectCatalogCreatorFamily(family, mode: mode, method: method) },
-                commitD20: { model.selectCatalogD20() },
-                commitSection: { section in model.selectCatalogSection(section) },
-                activeKey: TemplateGameplayPickerSheet.activeItem(for: model.draft).id
+                commit: { picked in bingoSettings = false; model.selectCatalogMethod(picked) },
+                commitGame: { game in bingoSettings = false; model.selectCatalogGame(game) },
+                commitCreatorFamily: { family, mode, method in bingoSettings = false; model.selectCatalogCreatorFamily(family, mode: mode, method: method) },
+                commitD20: { bingoSettings = false; model.selectCatalogD20() },
+                commitSection: { section in bingoSettings = false; model.selectCatalogSection(section) },
+                activeKey: TemplateGameplayPickerSheet.activeItem(for: model.draft).id,
+                highlightBingo: { bingoSettings = $0 }
             )
             .cyCreatorAuthoringRoot()
         }
@@ -1250,6 +1258,74 @@ extension EnvironmentValues {
 
     // MARK: - 4. 玩法模块 Section
 
+    /// `moduleList.length === 0`. A new template already includes 玩法 and 完成奖励, so this card stays hidden until those are off.
+    private var gameplayModulesEmpty: Bool {
+        !model.draft.finishEnabled && !model.draft.rewardEnabled && !model.draft.storyEnabled && !model.draft.voiceEnabled
+    }
+
+    private var addModuleSheetContent: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    if model.draft.finishEnabled && model.draft.rewardEnabled {
+                        Text(verbatim: locale.pick("全部模块已添加", "Every module is already added"))
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                    if !model.draft.finishEnabled {
+                        addModuleCard(title: "玩法", detail: "") { model.draft.finishEnabled = true }
+                    }
+                    if !model.draft.rewardEnabled {
+                        addModuleCard(title: "完成奖励", detail: "优惠券 / 勋章") { model.draft.rewardEnabled = true }
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x4)
+            }
+            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .cyTransparentEdgeNav()
+            .navigationTitle(Text(verbatim: locale.pick("添加模块", "Add a module")))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { addModuleSheet = false } label: { Text(verbatim: locale.pick("退出", "Leave")) }
+                        .accessibilityLabel("退出添加模块")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button { addModuleSheet = false } label: { Text(verbatim: locale.pick("完成", "Done")) }
+                        .accessibilityLabel("完成添加模块")
+                }
+            }
+        }
+        .cySheet()
+    }
+
+    private func addModuleCard(title: String, detail: String, add: @escaping () -> Void) -> some View {
+        Button(action: add) {
+            HStack(spacing: CYDS.Space.x3) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: title)
+                        .cyText(.bodyMedium, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                    if !detail.isEmpty {
+                        Text(verbatim: detail)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "plus")
+                    .cyText(.bodyMedium, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityHidden(true)
+            }
+            .padding(CYDS.Space.x4)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+    }
+
     @ViewBuilder
     private func gameplayModulesSection(activeCatalog: TemplateGameplayPickerSheet.CatalogItem) -> some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
@@ -1259,13 +1335,13 @@ extension EnvironmentValues {
                 .padding(.top, CYDS.Space.x1)
                 .accessibilityAddTraits(.isHeader)
 
-            if !TemplateAdvancedDraft.gameSections.contains(where: { model.draft.advanced.enabled($0) }) {
+            if gameplayModulesEmpty {
                 TemplateGlassModuleCard {
                     VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                         Text(verbatim: locale.pick("还没有添加玩法模块", "No gameplay module yet"))
                             .cyText(.body)
                             .foregroundStyle(CYDS.Tone.text)
-                        Button { gameplayPicker = true } label: { Text(verbatim: locale.pick("添加模块", "Add a module")) }
+                        Button { addModuleSheet = true } label: { Text(verbatim: locale.pick("添加模块", "Add a module")) }
                             .buttonStyle(.cy(.secondary))
                             .accessibilityIdentifier("templateAuthor.emptyModules")
                     }
@@ -1363,10 +1439,10 @@ extension EnvironmentValues {
                                 .accessibilityHidden(true)
 
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: activeCatalog.title)
+                                Text(verbatim: bingoSettings && model.draft.advanced.enabledGames.isEmpty && model.draft.advanced.enabledCreatorFamilies.isEmpty ? "九宫格" : activeCatalog.title)
                                     .cyText(.bodyMedium, weight: .semibold)
                                     .foregroundStyle(CYDS.Tone.text)
-                                Text(verbatim: activeCatalog.summary)
+                                Text(verbatim: bingoSettings && model.draft.advanced.enabledGames.isEmpty && model.draft.advanced.enabledCreatorFamilies.isEmpty ? "在主题里配置" : activeCatalog.summary)
                                     .cyText(.caption)
                                     .foregroundStyle(CYDS.Tone.text2)
                                     .lineLimit(1)
@@ -1397,7 +1473,14 @@ extension EnvironmentValues {
                                 .overlay(CYDS.Tone.hairline.opacity(0.35))
                             TemplateCreatorConfigurationView(model: model, family: activeFamily, embedded: true)
                         }
-                        if model.draft.advanced.enabledGames.isEmpty && model.draft.advanced.enabledCreatorFamilies.isEmpty {
+                        if bingoSettings && model.draft.advanced.enabledGames.isEmpty && model.draft.advanced.enabledCreatorFamilies.isEmpty {
+                            Divider()
+                                .overlay(CYDS.Tone.hairline.opacity(0.35))
+                            Text(verbatim: "九宫格在主题编辑页配置")
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .accessibilityIdentifier("templateAuthor.bingoSettings")
+                        } else if model.draft.advanced.enabledGames.isEmpty && model.draft.advanced.enabledCreatorFamilies.isEmpty {
                             Divider()
                                 .overlay(CYDS.Tone.hairline.opacity(0.35))
                             TemplateAuthoringCompletionFields(model: model)

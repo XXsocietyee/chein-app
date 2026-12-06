@@ -1,4 +1,10 @@
 import SwiftUI
+import UIKit
+import PhotosUI
+import AVFoundation
+import CoreFoundation
+import CoreTransferable
+import UniformTypeIdentifiers
 
 @MainActor struct ProjectEditChapterView: View {
     @ObservedObject var model: ProjectEditModel
@@ -20,6 +26,13 @@ import SwiftUI
     @Environment(\.locale) private var storyImageLocale
     @Environment(\.scenePhase) private var audioPreviewScenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.playerContentImageUploader) private var chapterVideoUploader
+    /// `chapterVideoError`. Cleared when a pick starts. After both uploads succeed it is the review sentence, or empty when `APPROVED`.
+    @State private var chapterVideoError = ""
+    @State private var chapterVideoPicking = false
+    @State private var chapterVideoItem: PhotosPickerItem?
+    @State private var chapterVideoToken = 0
+    @State private var chapterVideoTask: Task<Void, Never>?
     @State private var showsPlayChoice = false
     @State private var showsGalleryLayouts = false
     @State private var showsSpeakers = false
@@ -246,6 +259,8 @@ import SwiftUI
             .onChange(of: model.canEdit) { _, allowed in if !allowed { audioPreview.retire() } }
             .onChange(of: audioPreviewScenePhase) { _, next in if next != .active { audioPreview.retire() } }
             .onDisappear {
+                chapterVideoToken += 1
+                chapterVideoTask?.cancel()
                 pendingNodeRemoval.retire(); audioPreview.retire()
                 if let templateOpening { storyTemplates.close(templateOpening) }
                 if let imagePresentation { storyImages.close(imagePresentation) }
@@ -349,30 +364,7 @@ import SwiftUI
         let bookend = ProjectEditChapterAuthoring.isBookend(chapter.wrappedValue)
         if bookend {
             Divider()
-            Text(verbatim: isChinese ? "开场 / 结尾视频" : "Opening or ending video").cyText(.body).foregroundStyle(CYDS.Tone.text)
-            let clip = ProjectEditChapterAuthoring.video(in: chapter.wrappedValue)
-            TextField(isChinese ? "视频 media-asset" : "Video media-asset", text: Binding(get: { clip.url }, set: { value in
-                var updated = chapter.wrappedValue
-                ProjectEditChapterAuthoring.setVideo(url: value, poster: clip.poster, on: &updated)
-                chapter.wrappedValue = updated
-            }))
-            .accessibilityIdentifier("projectEdit.chapter.videoUrl")
-            TextField(isChinese ? "封面 media-asset" : "Poster media-asset", text: Binding(get: { clip.poster }, set: { value in
-                var updated = chapter.wrappedValue
-                ProjectEditChapterAuthoring.setVideo(url: clip.url, poster: value, on: &updated)
-                chapter.wrappedValue = updated
-            }))
-            .accessibilityIdentifier("projectEdit.chapter.videoPoster")
-            Text(verbatim: isChinese ? "封面和视频走现有上传 \(ProjectEditChapterVideoUpload.path)，保存为 media-asset。" : "Poster and video use \(ProjectEditChapterVideoUpload.path) and are stored as media-asset.")
-                .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-            if !clip.url.isEmpty {
-                Button {
-                    var updated = chapter.wrappedValue
-                    ProjectEditChapterAuthoring.setVideo(url: "", poster: "", on: &updated)
-                    chapter.wrappedValue = updated
-                } label: { Text(verbatim: isChinese ? "清除视频" : "Remove video") }
-                .accessibilityIdentifier("projectEdit.chapter.clearVideo")
-            }
+            chapterVideoControl
         }
         Divider()
         let cost = ProjectEditChapterAuthoring.costs(in: model.draft, chapterIndex: index)
@@ -436,6 +428,126 @@ import SwiftUI
         .accessibilityIdentifier("projectEdit.chapter.egg")
         ForEach(ProjectEditChapterAuthoring.eggs(in: model.draft, chapterIndex: index)) { egg in
             Text(verbatim: egg.name).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+        }
+    }
+
+    /// `fabu/index.wxml` chapter video: heading, 添加视频 / 更换视频, 移除, and `chapterVideoError`.
+    /// The live page does not paint a percent. The status line is that error, including 视频已提交审核，通过后可发布.
+    @ViewBuilder
+    private var chapterVideoControl: some View {
+        let opening = chapter.wrappedValue.preserved["opening"] == .bool(true)
+        let clip = ProjectEditChapterAuthoring.video(in: chapter.wrappedValue)
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text(verbatim: opening ? (isChinese ? "开场视频" : "Opening video") : (isChinese ? "结尾视频" : "Ending video"))
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
+            Button { chapterVideoPicking = true } label: {
+                HStack(spacing: CYDS.Space.x2) {
+                    Image(systemName: "plus")
+                        .accessibilityHidden(true)
+                    Text(verbatim: clip.url.isEmpty ? (isChinese ? "添加视频" : "Add video") : (isChinese ? "更换视频" : "Replace video"))
+                }
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(CYDS.Tone.link)
+            .accessibilityLabel(isChinese ? "上传章节视频" : "Upload chapter video")
+            .accessibilityIdentifier("projectEdit.chapter.uploadVideo")
+            .photosPicker(isPresented: $chapterVideoPicking, selection: $chapterVideoItem, matching: .videos)
+            .onChange(of: chapterVideoItem) { _, item in
+                guard let item else { return }
+                chapterVideoItem = nil
+                beginChapterVideoUpload(item)
+            }
+            if !clip.url.isEmpty {
+                Button(action: clearChapterVideo) { Text(verbatim: isChinese ? "移除" : "Remove") }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityLabel(isChinese ? "移除章节视频" : "Remove chapter video")
+                    .accessibilityIdentifier("projectEdit.chapter.clearVideo")
+            }
+            if !chapterVideoError.isEmpty {
+                Text(verbatim: chapterVideoError)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.danger)
+                    .accessibilityIdentifier("projectEdit.chapter.videoError")
+            }
+        }
+    }
+
+    private func clearChapterVideo() {
+        chapterVideoToken += 1
+        chapterVideoTask?.cancel()
+        chapterVideoError = ""
+        var updated = chapter.wrappedValue
+        ProjectEditChapterAuthoring.setVideo(url: "", poster: "", on: &updated)
+        chapter.wrappedValue = updated
+    }
+
+    /// Poster then video. A later pick or 移除 bumps the token so a late response cannot replace the clip.
+    private func beginChapterVideoUpload(_ item: PhotosPickerItem) {
+        guard ProjectEditChapterAuthoring.isBookend(chapter.wrappedValue) else { return }
+        chapterVideoTask?.cancel()
+        chapterVideoToken += 1
+        let token = chapterVideoToken
+        let chapterID = chapter.wrappedValue.id
+        chapterVideoError = ""
+        let uploader = chapterVideoUploader
+        chapterVideoTask = Task { @MainActor in
+            let picked: ChapterVideoPick
+            do {
+                guard let file = try await item.loadTransferable(type: ChapterVideoPick.self) else {
+                    if token == chapterVideoToken { chapterVideoError = "无法选择视频，请重试" }
+                    return
+                }
+                picked = file
+            } catch {
+                if token == chapterVideoToken, !Task.isCancelled { chapterVideoError = "无法选择视频，请重试" }
+                return
+            }
+            defer { try? FileManager.default.removeItem(at: picked.url) }
+            guard token == chapterVideoToken, !Task.isCancelled else { return }
+            let inspection = await ChapterVideoInspection.load(picked.url)
+            guard token == chapterVideoToken, !Task.isCancelled else { return }
+            if let rejection = ProjectEditChapterVideoUpload.rejection(
+                filename: inspection.filename, duration: inspection.duration, bytes: inspection.bytes, hasPoster: inspection.poster != nil
+            ) {
+                chapterVideoError = rejection
+                return
+            }
+            guard let poster = inspection.poster else {
+                chapterVideoError = "无法读取视频封面，请更换文件"
+                return
+            }
+            guard let video = try? Data(contentsOf: picked.url) else {
+                chapterVideoError = "视频上传失败，请重试"
+                return
+            }
+            guard let uploader else {
+                chapterVideoError = "封面上传失败，请重试"
+                return
+            }
+            let posterResult = await ChapterVideoTransfer.post(
+                uploader: uploader, bytes: poster, fileName: ProjectEditChapterVideoUpload.posterName, fileType: "jpg", mime: "image/jpeg"
+            )
+            guard token == chapterVideoToken, !Task.isCancelled else { return }
+            guard posterResult.ok, let posterID = posterResult.assetID, ProjectEditChapterVideoUpload.reference(assetID: posterID) != nil else {
+                chapterVideoError = ChapterVideoTransfer.sentence(posterResult.message, fallback: "封面上传失败，请重试")
+                return
+            }
+            let videoResult = await ChapterVideoTransfer.post(
+                uploader: uploader, bytes: video, fileName: ProjectEditChapterVideoUpload.videoName, fileType: "mp4", mime: "video/mp4"
+            )
+            guard token == chapterVideoToken, !Task.isCancelled else { return }
+            guard videoResult.ok, let stored = ProjectEditChapterVideoUpload.stored(assetID: videoResult.assetID, reviewState: videoResult.reviewState),
+                  let posterRef = ProjectEditChapterVideoUpload.reference(assetID: posterID) else {
+                chapterVideoError = ChapterVideoTransfer.sentence(videoResult.message, fallback: "视频上传失败，请重试")
+                return
+            }
+            guard chapter.wrappedValue.id == chapterID, ProjectEditChapterAuthoring.isBookend(chapter.wrappedValue) else { return }
+            var updated = chapter.wrappedValue
+            ProjectEditChapterAuthoring.setVideo(url: stored.reference, poster: posterRef, on: &updated)
+            chapter.wrappedValue = updated
+            chapterVideoError = stored.notice
         }
     }
 
@@ -1977,5 +2089,91 @@ extension EnvironmentValues {
     var projectBoundTemplateCopy: ProjectBoundTemplateCopyClient? {
         get { self[ProjectBoundTemplateCopyKey.self] }
         set { self[ProjectBoundTemplateCopyKey.self] = newValue }
+    }
+}
+
+/// Album or camera file from the chapter-video button. The extension is kept so a non-mp4 still fails `videoError`.
+private struct ChapterVideoPick: Transferable {
+    let url: URL
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(contentType: .movie) { SentTransferredFile($0.url) } importing: { received in
+            let ext = received.file.pathExtension
+            let name = UUID().uuidString + (ext.isEmpty ? "" : ".\(ext)")
+            let dest = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+            if FileManager.default.fileExists(atPath: dest.path) { try FileManager.default.removeItem(at: dest) }
+            try FileManager.default.copyItem(at: received.file, to: dest)
+            return Self(url: dest)
+        }
+    }
+}
+
+private struct ChapterVideoInspection {
+    var filename: String
+    var duration: Double
+    var bytes: Int
+    var poster: Data?
+    @MainActor static func load(_ url: URL) async -> ChapterVideoInspection {
+        let filename = url.lastPathComponent
+        let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        let asset = AVURLAsset(url: url)
+        let seconds: Double
+        if let time = try? await asset.load(.duration) {
+            let value = CMTimeGetSeconds(time)
+            seconds = value.isFinite ? value : 0
+        } else { seconds = 0 }
+        let poster = Self.posterJPEG(asset, at: seconds)
+        return .init(filename: filename, duration: seconds, bytes: bytes, poster: poster)
+    }
+    private static func posterJPEG(_ asset: AVURLAsset, at seconds: Double) -> Data? {
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        let time = CMTime(seconds: min(max(seconds, 0), 0.1), preferredTimescale: 600)
+        guard let image = try? generator.copyCGImage(at: time, actualTime: nil) else { return nil }
+        return UIImage(cgImage: image).jpegData(compressionQuality: 0.85)
+    }
+}
+
+/// `uploadOne` to `api/common/uploadOSS`. The page reads top-level `assetId` and `reviewState`. No percent is returned.
+private enum ChapterVideoTransfer {
+    struct Result { var ok = false; var assetID: String?; var reviewState: String?; var message: String? }
+    static func sentence(_ message: String?, fallback: String) -> String {
+        let trimmed = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? fallback : trimmed
+    }
+    static func post(uploader: PlayerContentImageUploader, bytes: Data, fileName: String, fileType: String, mime: String) async -> Result {
+        guard let auth = uploader.token(), AuthRequestBuilder.isValidToken(auth) else { return Result() }
+        let boundary = "chapter-video-" + UUID().uuidString
+        var request = URLRequest(url: uploader.configuration.baseURL.appendingPathComponent(ProjectEditChapterVideoUpload.path))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 60
+        request.httpShouldHandleCookies = false
+        request.setValue(auth, forHTTPHeaderField: "Authorization")
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        var body = Data()
+        for (key, value) in ProjectEditChapterVideoUpload.formFields(fileName: fileName, fileType: fileType).sorted(by: { $0.key < $1.key }) {
+            body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(key)\"\r\n\r\n\(value)\r\n".utf8))
+        }
+        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(fileName)\"\r\nContent-Type: \(mime)\r\n\r\n".utf8))
+        body.append(bytes)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+        request.httpBody = body
+        do {
+            let (payload, _) = try await uploader.transport.send(request)
+            if Task.isCancelled { return Result() }
+            return parse(payload)
+        } catch { return Result() }
+    }
+    private static func parse(_ payload: Data) -> Result {
+        guard payload.count <= 1024 * 1024, let object = try? JSONSerialization.jsonObject(with: payload) as? [String: Any] else { return Result() }
+        let code = object["code"] as? Int
+        let message = object["msg"] as? String
+        guard code == 200 else { return Result(ok: false, message: message) }
+        return Result(ok: true, assetID: assetID(object["assetId"]), reviewState: object["reviewState"] as? String, message: message)
+    }
+    private static func assetID(_ value: Any?) -> String? {
+        if let text = value as? String { return text }
+        guard let number = value as? NSNumber else { return nil }
+        if CFGetTypeID(number) == CFBooleanGetTypeID() { return nil }
+        return number.stringValue
     }
 }
