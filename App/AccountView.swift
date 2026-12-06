@@ -31,8 +31,12 @@ import SwiftUI
     @State private var assetsLedgerCount: Int?
     @State private var heroLevel: Int?
     @State private var heroStreakDays: Int?
+    /// `profileMetricState === 'ready'`. The streak line stays absent until the play-progress metric has loaded.
+    @State private var heroStreakReady = false
     @State private var previewOrders: [ProfileOrder] = []
+    @State private var orderPreviewIssue: ProfileSelfOrdersIssue?
     @State private var previewProjects: [CreatorContentProject] = []
+    @State private var projectPreviewIssue: ProfileSelfOrdersIssue?
     @State private var pendingProjectCount = 0
     @State private var settingsGuideHandoff = SettingsGuideHandoff()
     @State private var showsTickets=false
@@ -257,18 +261,28 @@ import SwiftUI
         HStack(alignment: .center, spacing: 14) {
             headerAvatarButton
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: headerDisplayName)
-                    .cyText(.pageTitle, weight: .bold)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .lineLimit(1)
-                    .accessibilityIdentifier("member.card.name")
+                Group {
+                    if headerNickname.isEmpty {
+                        // resolveSelfIdentity, non-merchant: nickname trim or 探索者. 城瘾玩家 is the post composer, not this header.
+                        Text("account.header.blankName")
+                    } else {
+                        Text(verbatim: headerNickname)
+                    }
+                }
+                .cyText(.pageTitle, weight: .bold)
+                .foregroundStyle(CYDS.Tone.text)
+                .lineLimit(1)
+                .accessibilityIdentifier("member.card.name")
                 HStack(spacing: CYDS.Space.x2) {
-                    Text(verbatim: headerRoleBadgeText)
-                        .cyText(.micro, weight: .semibold)
-                        .foregroundStyle(CYDS.Tone.text)
-                        .padding(.horizontal, CYDS.Space.x2)
-                        .padding(.vertical, 3)
-                        .background(CYDS.Tone.link.opacity(0.9), in: Capsule())
+                    // roleBadge: player paints nothing; P-50 drops 商家 on this player host. club → CLUB, official → 官方.
+                    if let roleBadge = headerRoleBadgeText {
+                        Text(verbatim: roleBadge)
+                            .cyText(.micro, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .padding(.horizontal, CYDS.Space.x2)
+                            .padding(.vertical, 3)
+                            .background(CYDS.Tone.link.opacity(0.9), in: Capsule())
+                    }
                     HStack(spacing: CYDS.Space.x1) {
                         if let badge = AccountPublishLevelBadge.image(levelID: aboutSnapshot?.levelID) {
                             badge.resizable().scaledToFit().frame(height: 15).accessibilityHidden(true)
@@ -297,8 +311,15 @@ import SwiftUI
         .padding(.horizontal, CYDS.Space.pageX)
     }
 
-    private var headerRoleBadgeText: String {
-        ChannelCopy.text("玩家", "Player", locale: locale)
+    /// `roleBadge`: `club` → CLUB, `official` → 官方. A player paints nothing. This host is the player
+    /// page, so a merchant role is dropped (profile wxml P-50) and does not read 商家.
+    private var headerRoleBadgeText: String? {
+        let raw = (aboutSnapshot?.role ?? account.role).trimmingCharacters(in: .whitespacesAndNewlines)
+        switch raw {
+        case "club": return "CLUB"
+        case "official": return ChannelCopy.text("官方", "Official", locale: locale)
+        default: return nil
+        }
     }
 
     private var headerAvatarButton: some View {
@@ -357,45 +378,64 @@ import SwiftUI
         .accessibilityIdentifier("member.card.avatar")
     }
 
-    private var headerStreakCaption: some View {
-        HStack(spacing: CYDS.Space.x2) {
-            Image(systemName: "paperplane")
-                .cyText(.caption)
-                .foregroundStyle(CYDS.Tone.text2)
-                .accessibilityHidden(true)
-            if let city = aboutSnapshot?.city.trimmingCharacters(in: .whitespacesAndNewlines), !city.isEmpty, city != "—" {
-                Text(verbatim: city)
+    /// City is painted only when it is a real name. An empty city or "—" is not a sentence (profile wxml `pc-gamer-loc`).
+    private var headerCityName: String? {
+        let city = aboutSnapshot?.city.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return city.isEmpty || city == "—" ? nil : city
+    }
+
+    @ViewBuilder private var headerStreakCaption: some View {
+        if headerCityName != nil || heroStreakReady {
+            HStack(spacing: CYDS.Space.x2) {
+                if let city = headerCityName {
+                    Image(systemName: "paperplane")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityHidden(true)
+                    Text(verbatim: city)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("member.card.city")
+                }
+                // `连续探索：{{streakDays || 0}}天` only when `profileMetricState === 'ready'`. A missing ready value is 0.
+                if heroStreakReady {
+                    HStack(spacing: 2) {
+                        Text("member.card.streak", tableName: "MemberProfile")
+                        Text(verbatim: String(heroStreakDays ?? 0)).monospacedDigit()
+                        Text("member.card.days", tableName: "MemberProfile")
+                    }
                     .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.text2)
-                    .accessibilityIdentifier("member.card.city")
-            } else {
-                Text(verbatim: "—")
-                    .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.text3)
-                    .accessibilityHidden(true)
+                    .foregroundStyle(CYDS.Tone.text.opacity(0.88))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("member.card.streak")
+                }
             }
-            HStack(spacing: 2) {
-                Text("member.card.streak", tableName: "MemberProfile")
-                Text(verbatim: "\(heroStreakDays ?? 0)").monospacedDigit()
-                Text("member.card.days", tableName: "MemberProfile")
-            }
-            .cyText(.caption)
-            .foregroundStyle(CYDS.Tone.text.opacity(0.88))
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("member.card.streak")
         }
     }
 
-    private var headerStatsRow: some View {
-        HStack(spacing: 0) {
-            headerStatColumn(value: aboutSnapshot?.followCountText ?? "0", labelKey: "member.card.following", id: "member.card.following")
-            Divider()
-                .frame(height: 26)
-                .overlay(CYDS.Tone.text.opacity(0.28))
-                .accessibilityHidden(true)
-            headerStatColumn(value: aboutSnapshot?.fansCountText ?? "0", labelKey: "member.card.fans", id: "member.card.fans")
+    /// Self profile hides 关注/粉丝 when both counts are 0. A missing count is 0 (缺字段落 0，不再落「—」).
+    private func headerSocialCount(_ fact: MemberHomeCountFact?) -> Int {
+        if case .value(let number) = fact { return number }
+        return 0
+    }
+
+    private var showsHeaderStats: Bool {
+        headerSocialCount(aboutSnapshot?.followCountFact) != 0
+            || headerSocialCount(aboutSnapshot?.fansCountFact) != 0
+    }
+
+    @ViewBuilder private var headerStatsRow: some View {
+        if showsHeaderStats {
+            HStack(spacing: 0) {
+                headerStatColumn(value: String(headerSocialCount(aboutSnapshot?.followCountFact)), labelKey: "member.card.following", id: "member.card.following")
+                Divider()
+                    .frame(height: 26)
+                    .overlay(CYDS.Tone.text.opacity(0.28))
+                    .accessibilityHidden(true)
+                headerStatColumn(value: String(headerSocialCount(aboutSnapshot?.fansCountFact)), labelKey: "member.card.fans", id: "member.card.fans")
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
         }
-        .padding(.horizontal, CYDS.Space.pageX)
     }
 
     private func headerStatColumn(value: String, labelKey: LocalizedStringKey, id: String) -> some View {
@@ -441,9 +481,8 @@ import SwiftUI
         }
     }
 
-    private var headerDisplayName: String {
-        let nick = (aboutSnapshot?.nickname ?? account.nickname).trimmingCharacters(in: .whitespacesAndNewlines)
-        return nick.isEmpty ? ChannelCopy.text("城市探索者", "City Explorer", locale: locale) : nick
+    private var headerNickname: String {
+        (aboutSnapshot?.nickname ?? account.nickname).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private var headerResolvedLevel: Int {
@@ -457,20 +496,40 @@ import SwiftUI
             }
         }
         if session.growthCenterReader.isConfigured, session.growthCenterReader.isAuthenticated {
+            heroStreakReady = false
             if let overview = try? await session.growthCenterReader.overview(), !Task.isCancelled {
                 heroLevel = overview.center.value?.level ?? overview.progress.value?.level
-                heroStreakDays = overview.progress.value?.streakDays
+                if overview.progress.value != nil {
+                    heroStreakDays = GrowthCenterFormatting.nonnegative(overview.progress.value?.streakDays) ?? 0
+                    heroStreakReady = true
+                }
             }
         }
         if session.profileReader.isConfigured {
-            if let orders = try? await session.profileReader.profileOrders(), !Task.isCancelled {
+            do {
+                let orders = try await session.profileReader.profileOrders()
+                if Task.isCancelled { return }
                 previewOrders = Array(orders.prefix(6))
+                orderPreviewIssue = nil
+            } catch is CancellationError {
+            } catch {
+                if Task.isCancelled { return }
+                let issue = ProfileSelfOrdersIssue(error)
+                orderPreviewIssue = issue
+                if issue == .signIn { previewOrders = [] }
             }
         }
         if session.creatorContentReader.isConfigured, session.creatorContentReader.isAuthenticated {
-            if let page = try? await session.creatorContentReader.projects(query: CreatorContentQuery()), !Task.isCancelled {
+            do {
+                let page = try await session.creatorContentReader.projects(query: CreatorContentQuery())
+                if Task.isCancelled { return }
                 previewProjects = Array(page.rows.prefix(6))
                 pendingProjectCount = page.rows.filter { $0.state == "pending" || $0.state == "rejected" }.count
+                projectPreviewIssue = nil
+            } catch is CancellationError {
+            } catch {
+                if Task.isCancelled { return }
+                projectPreviewIssue = ProfileSelfOrdersIssue(error)
             }
         }
     }
@@ -583,93 +642,150 @@ import SwiftUI
         .contentShape(Rectangle())
     }
 
-    private var ordersPreviewSection: some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            HStack(alignment: .center) {
-                Text("profile.orders.title")
-                    .cyText(.cardTitle, weight: .bold)
-                    .foregroundStyle(CYDS.Tone.text)
-                Spacer(minLength: 0)
-                NavigationLink {
-                    SessionOwnedOrdersView(session: session).cyPushedChrome()
-                } label: {
-                    HStack(spacing: CYDS.Space.x1) {
-                        Text(verbatim: ChannelCopy.text("查看详情", "Details", locale: locale))
-                            .cyText(.label, weight: .medium)
+    /// Open preview rows only (`order-preview.js` `OPEN_KEYS`). Finished, cancelled, refunded, and expired orders are not painted.
+    private struct OpenOrderPreview: Identifiable {
+        let order: ProfileOrder
+        let status: String
+        var id: Int { order.id }
+    }
+
+    private var openOrderPreviews: [OpenOrderPreview] {
+        previewOrders.compactMap { order in
+            guard let status = orderPreviewStatus(order) else { return nil }
+            return OpenOrderPreview(order: order, status: status)
+        }
+    }
+
+    /// `shapeOrderPreview`: not started → 待开始; a self-play pass in progress → 进行中; otherwise 待核销.
+    private func orderPreviewStatus(_ order: ProfileOrder) -> String? {
+        switch order.historyState() {
+        case .notStarted:
+            return ChannelCopy.text("待开始", "Not started", locale: locale)
+        case .inProgress:
+            return order.isSelfPlayPass
+                ? ChannelCopy.text("进行中", "In progress", locale: locale)
+                : ChannelCopy.text("待核销", "To redeem", locale: locale)
+        case .nonRefundable:
+            return ChannelCopy.text("待核销", "To redeem", locale: locale)
+        default:
+            return nil
+        }
+    }
+
+    /// Kind wins over the date (`kindText || timeText`). Free explore is unambiguous. A city-orienteering
+    /// row is either 活动 or 城市定向 and this order model does not say which, so that line is not invented.
+    private func orderPreviewMeta(_ order: ProfileOrder) -> String? {
+        if order.sourceMode == .freeExplore {
+            return ChannelCopy.text("自由探索", "Free explore", locale: locale)
+        }
+        guard order.sourceMode == nil else { return nil }
+        let start = order.startDate?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let end = order.endDate?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let startText = (start?.isEmpty == false) ? start : nil
+        let endText = (end?.isEmpty == false) ? end : nil
+        if let startText, let endText, startText != endText { return "\(startText) – \(endText)" }
+        if let one = startText ?? endText { return one }
+        let participate = order.participateDate?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let participate, !participate.isEmpty { return participate }
+        return nil
+    }
+
+    /// A failed read with nothing open on screen. A list wins over the error, matching `wx:if="{{orderPreviewList.length}}"`.
+    private var showsOrderPreviewError: Bool {
+        openOrderPreviews.isEmpty && (orderPreviewIssue == .readFailed || orderPreviewIssue == .signIn)
+    }
+
+    /// The orders block is absent when nothing open is on screen and the read did not fail
+    /// (no 暂无订单, no extra subtitle). The header arrow has no words (P-47: 不写「查看详情」).
+    @ViewBuilder private var ordersPreviewSection: some View {
+        if !openOrderPreviews.isEmpty || showsOrderPreviewError {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                HStack(alignment: .center) {
+                    Text("profile.orders.title")
+                        .cyText(.cardTitle, weight: .bold)
+                        .foregroundStyle(CYDS.Tone.text)
+                    Spacer(minLength: 0)
+                    NavigationLink {
+                        SessionOwnedOrdersView(session: session).cyPushedChrome()
+                    } label: {
                         Image(systemName: "arrow.right")
                             .cyText(.caption, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text2)
                     }
-                    .foregroundStyle(CYDS.Tone.text2)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: ChannelCopy.text("查看全部订单", "All orders", locale: locale)))
+                    .accessibilityIdentifier("profile.open.orders")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("profile.open.orders")
-            }
-            .padding(.horizontal, CYDS.Space.pageX)
-
-            if previewOrders.isEmpty {
-                NavigationLink {
-                    SessionOwnedOrdersView(session: session).cyPushedChrome()
-                } label: {
-                    HStack(spacing: CYDS.Space.x3) {
-                        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                            Text(verbatim: ChannelCopy.text("暂无订单", "No orders yet", locale: locale))
-                                .cyText(.bodyMedium, weight: .semibold)
-                                .foregroundStyle(CYDS.Tone.text)
-                            Text(verbatim: ChannelCopy.text("去探索城市活动，报名后即可在这里查看", "Explore city routes and view bookings here", locale: locale))
-                                .cyText(.caption)
-                                .foregroundStyle(CYDS.Tone.text2)
-                                .lineLimit(2)
-                        }
-                        Spacer(minLength: 0)
-                        MPAsset.BannerCover.routeCityCover
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 68, height: 68)
-                            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-                    }
-                    .padding(CYDS.Space.x4)
-                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-                            .strokeBorder(CYDS.Tone.hairline, lineWidth: 0.5)
-                    )
-                }
-                .buttonStyle(.plain)
                 .padding(.horizontal, CYDS.Space.pageX)
-            } else {
+
+                if showsOrderPreviewError {
+                    previewLoadError(
+                        title: orderPreviewIssue == .signIn ? "profile.selfOrders.signIn.title" : "profile.selfOrders.readFailed",
+                        subtitle: orderPreviewIssue == .signIn ? ChannelCopy.text("请重新进入小程序", "Re-enter the mini program", locale: locale) : nil,
+                        identifier: "profile.selfOrders.retry"
+                    )
+                } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: CYDS.Space.x3) {
-                        ForEach(Array(previewOrders.enumerated()), id: \.element.id) { index, order in
+                        ForEach(Array(openOrderPreviews.enumerated()), id: \.element.id) { index, preview in
                             NavigationLink {
                                 SessionOwnedOrdersView(session: session).cyPushedChrome()
                             } label: {
-                                orderPreviewCard(order, index: index)
+                                orderPreviewCard(preview.order, status: preview.status, index: index)
                             }
                             .buttonStyle(.plain)
                         }
                     }
                     .padding(.horizontal, CYDS.Space.pageX)
                 }
+                }
             }
         }
     }
 
-    private func orderPreviewCard(_ order: ProfileOrder, index: Int) -> some View {
+    private func previewLoadError(title: LocalizedStringKey, subtitle: String?, identifier: String) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text(title)
+                .cyText(.bodyMedium, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text)
+            if let subtitle {
+                Text(verbatim: subtitle)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+            Button {
+                memberRefreshToken += 1
+            } label: {
+                Text("action.retry")
+            }
+            .buttonStyle(.cy(.secondary, fullWidth: false))
+            .accessibilityIdentifier(identifier)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, CYDS.Space.pageX)
+    }
+
+    private func orderPreviewCard(_ order: ProfileOrder, status: String, index: Int) -> some View {
         let titleText = (order.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let displayTitle = titleText.isEmpty ? ChannelCopy.text("城市探索订单", "City Route Order", locale: locale) : titleText
-        let subtitle = order.participateDate ?? order.createTime ?? order.statusText ?? ChannelCopy.text("已报名", "Booked", locale: locale)
+        let displayTitle = titleText.isEmpty ? ChannelCopy.text("探索订单", "Explore order", locale: locale) : titleText
         let cover = index.isMultiple(of: 2) ? MPAsset.BannerCover.routeCityCover : MPAsset.BannerCover.feNight
         return HStack(spacing: CYDS.Space.x3) {
             VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                Text(verbatim: status)
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .lineLimit(1)
                 Text(verbatim: displayTitle)
                     .cyText(.bodyMedium, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text)
                     .lineLimit(1)
-                Text(verbatim: subtitle)
-                    .cyText(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(CYDS.Tone.text3)
-                    .lineLimit(1)
+                if let meta = orderPreviewMeta(order) {
+                    Text(verbatim: meta)
+                        .cyText(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .lineLimit(1)
+                }
             }
             Spacer(minLength: 0)
             cover
@@ -701,14 +817,6 @@ import SwiftUI
                             .padding(.horizontal, CYDS.Space.x2)
                             .padding(.vertical, 3)
                             .background(CYDS.Tone.text, in: Capsule())
-                    } else if !previewProjects.isEmpty {
-                        Text(verbatim: "\(previewProjects.count)")
-                            .cyText(.caption, weight: .semibold)
-                            .monospacedDigit()
-                            .foregroundStyle(CYDS.Tone.text2)
-                            .padding(.horizontal, CYDS.Space.x2)
-                            .padding(.vertical, 3)
-                            .background(CYDS.Tone.raised, in: Capsule())
                     }
                 }
                 Spacer(minLength: 0)
@@ -728,14 +836,14 @@ import SwiftUI
             }
             .padding(.horizontal, CYDS.Space.pageX)
 
-            if previewProjects.isEmpty {
-                if showsPassportOverview {
-                    CYGroupedSectionCard {
-                        ProfileSelfProjectsEntry(memberID: account.id, accountReader: session.socialAccountReader,
-                            access: .init(session: session), isCurrent: { session.account?.id == account.id }, refreshTrigger: memberRefreshToken)
-                    }
-                }
-            } else {
+            if projectPreviewIssue == .readFailed || projectPreviewIssue == .signIn {
+                // Project error replaces the cards (`wx:if="{{projectErr}}"` before the scroll). No empty subtitle.
+                previewLoadError(
+                    title: projectPreviewIssue == .signIn ? "profile.selfOrders.signIn.title" : "myProject.loadFailed",
+                    subtitle: projectPreviewIssue == .signIn ? ChannelCopy.text("请重新进入小程序", "Re-enter the mini program", locale: locale) : nil,
+                    identifier: "profile.selfProjects.retry"
+                )
+            } else if !previewProjects.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: CYDS.Space.x3) {
                         ForEach(previewProjects) { project in
@@ -754,11 +862,11 @@ import SwiftUI
     }
 
     private func projectPreviewCard(_ project: CreatorContentProject) -> some View {
-        let titleText = project.title.isEmpty ? ChannelCopy.text("未命名项目", "Untitled Project", locale: locale) : project.title
-        let statusLine = [project.stateText, project.startTime.map { LocaleDisplay.civil($0, locale: locale) }]
-            .compactMap { $0 }
-            .filter { !$0.isEmpty }
-            .joined(separator: " · ")
+        let titleText = project.title.isEmpty ? ChannelCopy.text("未命名路线", "Untitled route", locale: locale) : project.title
+        let status = (project.stateText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let started = project.startTime.map { LocaleDisplay.civil($0, locale: locale).trimmingCharacters(in: .whitespacesAndNewlines) }
+        let timeLabel = (started?.isEmpty == false ? started : nil) ?? ChannelCopy.text("未设置项目时间", "Project dates not set", locale: locale)
+        let statusLine = [status, timeLabel].filter { !$0.isEmpty }.joined(separator: " · ")
         return HStack(spacing: CYDS.Space.x3) {
             ZStack {
                 MPAsset.BannerCover.routeCityCover
@@ -779,7 +887,7 @@ import SwiftUI
                     .cyText(.bodyMedium, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text)
                     .lineLimit(1)
-                Text(verbatim: statusLine.isEmpty ? (project.projectTypeText ?? ChannelCopy.text("进行中", "Active", locale: locale)) : statusLine)
+                Text(verbatim: statusLine)
                     .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.text3)
                     .lineLimit(1)
@@ -793,25 +901,11 @@ import SwiftUI
 
     private var assetsPreviewSection: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            HStack(alignment: .center) {
-                Text("wallet.assets")
-                    .cyText(.cardTitle, weight: .bold)
-                    .foregroundStyle(CYDS.Tone.text)
-                Spacer(minLength: 0)
-                NavigationLink {
-                    SessionWalletCommerceView().id(session.walletCommerceScope).cyPushedChrome()
-                } label: {
-                    HStack(spacing: CYDS.Space.x1) {
-                        Text(verbatim: ChannelCopy.text("查看详情", "Details", locale: locale))
-                            .cyText(.label, weight: .medium)
-                        Image(systemName: "arrow.right")
-                            .cyText(.caption, weight: .semibold)
-                    }
-                    .foregroundStyle(CYDS.Tone.text2)
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, CYDS.Space.pageX)
+            Text("wallet.assets")
+                .cyText(.cardTitle, weight: .bold)
+                .foregroundStyle(CYDS.Tone.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CYDS.Space.pageX)
 
             VStack(spacing: CYDS.Space.x2) {
                 VStack(spacing: 0) {
