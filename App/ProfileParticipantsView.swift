@@ -127,17 +127,6 @@ struct ProfileParticipantsView: View {
                             }
                         }
                     }
-                } footer: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        // A5-05: MP pages/address purpose line (用于报名联系和到场核验) once for the list, not on every row.
-                        Text("profile.participants.rowPurpose")
-                            .accessibilityIdentifier("profile.participants.purpose")
-                        // Table total only when the reader exposes it; the row count is never shown in its place.
-                        if reader is ProfileParticipantListFactsReading {
-                            Text("profile.participants.total \(page.totalText)")
-                                .accessibilityIdentifier("profile.participants.total")
-                        }
-                    }
                 }
             }
             .listStyle(.insetGrouped)
@@ -202,15 +191,14 @@ enum ProfileParticipantDisplay {
     }
 }
 
-/// Signed out / expired on pages/address: one state with the 登录 action inside it (MP cy-empty no-permission + 登录).
+/// Signed out on pages/address: cy-access-gate kind="login" paints 登录后查看 and 登录, with no subtitle.
 @MainActor struct ProfileParticipantsSignInState: View {
     let identifier: String
     @Environment(\.rootSignIn) private var rootSignIn
     var body: some View {
+        // pages/address includes cy-access-gate kind="login": title 登录后查看, empty sub, cta 登录.
         ContentUnavailableView {
-            Label("profile.signInRequired", systemImage: "person.crop.circle.badge.exclamationmark")
-        } description: {
-            Text("auth.expired")
+            Label("nearby.mine.signInTitle", systemImage: "person.crop.circle.badge.exclamationmark")
         } actions: { CYStateActions {
             if rootSignIn.isAvailable {
                 Button("mp.common.signIn") { rootSignIn() }

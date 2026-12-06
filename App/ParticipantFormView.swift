@@ -12,6 +12,8 @@ final class ParticipantFormModel: ObservableObject {
     @Published private(set) var loading = true
     @Published private(set) var loaded = false
     @Published private(set) var issue: ParticipantScreenIssue?
+    /// addressinfo.js getAddressInfo, only when opening an existing participant.
+    @Published private(set) var openFailure: ParticipantAddressOpenFailure?
     @Published private(set) var operation: ParticipantMutationState = .idle
     @Published private(set) var readback: ParticipantReadbackState = .idle
     @Published var showConfirmation = false
@@ -65,7 +67,7 @@ final class ParticipantFormModel: ObservableObject {
         confirmation = nil; originalCreateRetry = nil; confirmationSummary = ""; showConfirmation = false
         generation &+= 1
         let stamp = generation
-        loaded = false; loading = true; issue = nil; draft = ParticipantFormDraft()
+        loaded = false; loading = true; issue = nil; openFailure = nil; draft = ParticipantFormDraft()
         validationReview = ProfileParticipantValidationReview()
         loadedIdentity = nil; sync()
         // A withdrawn write/read grant must not hide a still-owned original UNKNOWN.
@@ -88,6 +90,7 @@ final class ParticipantFormModel: ObservableObject {
         } catch {
             guard stamp == generation, !Task.isCancelled, reader.identity == identity,
                   coordinator.identity == identity else { return }
+            if id != nil { openFailure = ParticipantAddressOpenFailure(readError: error) }
             issue = ParticipantScreenIssue(error)
         }
     }
@@ -220,9 +223,20 @@ struct ParticipantFormView: View {
     @State private var boundPhone: ProfileParticipantPhone?
     @State private var ownPhone = false
 
+    /// addressinfo.js validateForm: empty name, empty phone, and a non-empty invalid phone are different sentences.
+    private func addressInfoFieldErrorKey(_ field: ProfileParticipantValidationField) -> String {
+        switch field {
+        case .name:
+            return "participant.form.field.name"
+        case .phone:
+            let phone = model.draft.mobilePhone.trimmingCharacters(in: .whitespacesAndNewlines)
+            return phone.isEmpty ? "participant.form.field.phoneEmpty" : "participant.form.field.phoneInvalid"
+        }
+    }
+
     private func validationMessage(for field: ProfileParticipantValidationField) -> String? {
         guard model.validationIssue == field else { return nil }
-        return appLocalized(String.LocalizationValue(stringLiteral: field.messageKey), locale: locale)
+        return appLocalized(String.LocalizationValue(stringLiteral: addressInfoFieldErrorKey(field)), locale: locale)
     }
 
     init(id: Int? = nil, reader: any ProfileReading, coordinator: ParticipantMutationCoordinator,
@@ -267,7 +281,8 @@ struct ParticipantFormView: View {
         if await model.confirmMutation() {
             if let row = model.coordinator.savedParticipant, let identity = model.coordinator.identity { onCreated(row, identity) }
             savedTick += 1
-            try? await Task.sleep(for: .milliseconds(700))
+            // addressinfo.js toast duration and leave timer are both 1500ms.
+            try? await Task.sleep(for: .milliseconds(1500))
             onSaved(); dismiss()
         }
     }
@@ -276,11 +291,6 @@ struct ParticipantFormView: View {
     @ViewBuilder private var editForm: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                Text("participant.form.purpose")
-                    .cyText(.bodyCompact)
-                    .foregroundStyle(CYDS.Tone.text2)
-                    .padding(.horizontal, CYDS.Space.x1)
-
                 VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                     CYRevolutField(
                         label: appLocalized("profile.participants.name", locale: locale),
@@ -331,17 +341,11 @@ struct ParticipantFormView: View {
                     }
 
                     if let field = model.validationIssue {
-                        Text(LocalizedStringKey(field.messageKey))
+                        Text(LocalizedStringKey(addressInfoFieldErrorKey(field)))
                             .cyText(.caption)
                             .foregroundStyle(CYDS.Tone.danger)
                             .padding(.horizontal, CYDS.Space.x1)
                             .accessibilityIdentifier("profile.participantValidation.issue." + field.rawValue)
-                    } else {
-                        Text("participant.form.phoneHint")
-                            .cyText(.caption)
-                            .foregroundStyle(CYDS.Tone.text3)
-                            .padding(.horizontal, CYDS.Space.x1)
-                            .accessibilityIdentifier("participant.form.phoneHint")
                     }
                 }
                 .disabled(model.operation.preventsNewMutation)
@@ -353,22 +357,17 @@ struct ParticipantFormView: View {
                         .padding(CYDS.Space.x4)
                         .background(CYDS.Tone.danger.opacity(0.16), in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                 }
-                if savedTick > 0 {
-                    // A6-05: MP toast 参与人信息已保存 before navigateBack (addressinfo.js:209).
-                    Label("participant.form.savedToast", systemImage: "checkmark.circle.fill")
-                        .cyText(.bodyCompact)
-                        .foregroundStyle(CYDS.Tone.success)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(CYDS.Space.x4)
-                        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-                        .accessibilityIdentifier("participant.form.saved")
+                if model.operation == .submitting || savedTick > 0 {
+                    // addressinfo.wxml progress: title 正在保存参与人信息 / 参与人信息已保存, sub 请勿离开本页.
+                    // The saved title matches participant.form.savedToast. The saving title did not.
+                    ParticipantSaveStatus(succeeded: savedTick > 0 && model.operation != .submitting)
                 }
                 CYScreenOfflineWriteBanner(
                     routes: ["/api/user/address/action"],
                     session: offlineWriteSession.session
                 )
                 ParticipantOperationSections(state: model.operation, readback: model.readback, canReadAgain: model.canReadBack, actionIssue: model.issue,
-                                             saveRetry: saveRetryAction) {
+                                             saveRetry: saveRetryAction, hidesSubmittingProgress: true) {
                     Task { await model.readBack() }
                 }
             }
@@ -384,8 +383,8 @@ struct ParticipantFormView: View {
                 // r9 A6-02: MP addressinfo.wxml:49 saves on tap (progress → success), no confirm.
                 if focusedField == nil, model.pendingIsSave { Task { await commitMutation() } }
             } label: {
-                Text(LocalizedStringKey(model.operation == .submitting ? "participant.form.saving"
-                    : model.draft.validation == nil ? "participant.form.save" : "profile.participantValidation.check"))
+                // The footer stays 保存参与人信息. Saving words are the progress title, not this button.
+                Text(LocalizedStringKey(model.draft.validation == nil ? "participant.form.save" : "profile.participantValidation.check"))
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.cy(.primary, fullWidth: true))
@@ -411,10 +410,9 @@ struct ParticipantFormView: View {
     var body: some View {
         Group {
             if model.reader.identity == nil || model.coordinator.identity == nil {
+                // addressinfo includes the same login gate: 登录后查看, no subtitle, 登录.
                 ContentUnavailableView {
-                    Label("profile.signInRequired", systemImage: "person.crop.circle.badge.exclamationmark")
-                } description: {
-                    Text("auth.expired")
+                    Label("nearby.mine.signInTitle", systemImage: "person.crop.circle.badge.exclamationmark")
                 } actions: { CYStateActions {
                     if rootSignIn.isAvailable {
                         Button("mp.common.signIn") { signInFromSheet() }
@@ -447,10 +445,7 @@ struct ParticipantFormView: View {
             } else if model.ownsOriginalCreateRetry && model.operation == .submitting {
                 ScrollView {
                     VStack(spacing: CYDS.Space.x4) {
-                        ProgressView("participant.form.saving")
-                            .frame(maxWidth: .infinity)
-                            .padding(CYDS.Space.x5)
-                            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                        ParticipantSaveStatus(succeeded: false)
                     }
                     .padding(.horizontal, CYDS.Space.pageX)
                     .padding(.top, CYDS.Space.x4)
@@ -467,7 +462,11 @@ struct ParticipantFormView: View {
                 .background(CYDS.Tone.bg.ignoresSafeArea())
                 .accessibilityIdentifier("participant.form.loading")
             } else if !model.loaded {
-                ParticipantLoadFailureView(issue: model.issue) { Task { await model.load() } }
+                if let failure = model.openFailure {
+                    ParticipantAddressOpenFailureView(failure: failure) { Task { await model.load() } }
+                } else {
+                    ParticipantLoadFailureView(issue: model.issue) { Task { await model.load() } }
+                }
             } else {
                 editForm
             }
@@ -541,6 +540,61 @@ struct ParticipantIssueText: View {
     }
 }
 
+/// addressinfo.js getAddressInfo (de13d8e3): request fail, a code-200 payload that cannot be used, or any other unsuccessful read.
+enum ParticipantAddressOpenFailure: Equatable {
+    case offline
+    case incomplete
+    case unavailable(String?)
+
+    init(readError error: Error) {
+        if error is URLError {
+            self = .offline
+        } else if error as? APIError == .malformedResponse {
+            self = .incomplete
+        } else if let failure = error as? ProfileReadFailure {
+            let text = failure.message?.trimmingCharacters(in: .whitespacesAndNewlines)
+            self = .unavailable(text?.isEmpty == false ? text : nil)
+        } else {
+            self = .unavailable(nil)
+        }
+    }
+}
+
+private struct ParticipantAddressOpenFailureView: View {
+    let failure: ParticipantAddressOpenFailure
+    let retry: () -> Void
+
+    var body: some View {
+        switch failure {
+        case .offline:
+            ContentUnavailableView {
+                Label("participant.form.bootstrap.offline", systemImage: "exclamationmark.circle")
+            } actions: { reload }
+        case .incomplete:
+            ContentUnavailableView {
+                Label("participant.form.bootstrap.unavailable", systemImage: "exclamationmark.circle")
+            } description: {
+                Text("participant.form.bootstrap.incomplete")
+            } actions: { reload }
+        case .unavailable(let message):
+            ContentUnavailableView {
+                Label("participant.form.bootstrap.unavailable", systemImage: "exclamationmark.circle")
+            } description: {
+                if let message, !message.isEmpty { Text(verbatim: message) }
+                else { Text("participant.form.bootstrap.failed") }
+            } actions: { reload }
+        }
+    }
+
+    private var reload: some View {
+        CYStateActions {
+            Button("action.reload", action: retry)
+                .buttonStyle(.cy(.secondary))
+                .accessibilityIdentifier("participant.form.reload")
+        }
+    }
+}
+
 struct ParticipantLoadFailureView: View {
     let issue: ParticipantScreenIssue?
     let retry: () -> Void
@@ -569,11 +623,17 @@ struct ParticipantOperationSections: View {
     /// mp-states r3: set only by the add/edit form after a rejected save (MP addressinfo.wxml:44
     /// cy-inline-error 参与人信息没有保存 · sub saveError · 重试保存). Delete / detail flows pass nil.
     var saveRetry: (() -> Void)? = nil
+    /// The add/edit form paints the page progress title itself. Delete keeps the generic submitting row.
+    var hidesSubmittingProgress: Bool = false
     let readAgain: () -> Void
     var body: some View {
         switch state {
         case .submitting:
-            Section { ProgressView("participant.form.saving") }
+            if hidesSubmittingProgress {
+                EmptyView()
+            } else {
+                Section { ProgressView("participant.form.saving") }
+            }
         case .rejected(let failure) where saveRetry != nil:
             Section {
                 ContentUnavailableView {
@@ -627,6 +687,37 @@ struct ParticipantOperationSections: View {
             }
         default: EmptyView()
         }
+    }
+}
+
+/// addressinfo.wxml `cy-progress-status`: title switches with `saveSucceeded`, sub stays 请勿离开本页.
+private struct ParticipantSaveStatus: View {
+    let succeeded: Bool
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if succeeded {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(CYDS.Tone.success)
+                } else {
+                    ProgressView()
+                }
+                Group {
+                    if succeeded { Text("participant.form.savedToast") }
+                    else { Text("participant.form.savingStatus") }
+                }
+                .cyText(.bodyCompact)
+                .foregroundStyle(succeeded ? CYDS.Tone.success : CYDS.Tone.text2)
+            }
+            Text("participant.form.stayOnPage")
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text3)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(CYDS.Space.x4)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(succeeded ? "participant.form.saved" : "participant.form.savingStatus")
     }
 }
 
