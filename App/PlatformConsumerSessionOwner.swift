@@ -85,6 +85,9 @@ struct CommunityDormantHTTPTransport: HTTPTransport {
                             }
                             return AnyView(OrientLobbyTeamsView(ownerType: ownerType, ownerID: ownerID, scopeTitle: scope).environmentObject(session))
                         }))
+                    .environment(\.topicSessionActivityDetail) { activityID in
+                        try await session.activityDetail(id: activityID)
+                    }
                     .environment(\.topicLineupClubDestination, { clubID in
                         AnyView(MPReviewedPageScreen(page: "pages/club/detail/index", query: ["id": String(clubID)]).environmentObject(session))
                     })

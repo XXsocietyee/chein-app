@@ -8,7 +8,7 @@ import QuestifyCore
 @MainActor enum TopicTemplateUseFactory {
     static var makeUser: () -> TopicTemplateUsing = { GatedTopicTemplateUser() }
 
-    /// True once composition replaced the gated writer. While false hosts do not show the section.
+    /// True once composition replaced the gated writer. The button stays either way: a gated writer answers 暂未开放.
     static var isLive: Bool { !(makeUser() is GatedTopicTemplateUser) }
 }
 
@@ -56,6 +56,7 @@ extension AppCompositionRoot {
     @StateObject private var model: TopicTemplateUseModel
     @Environment(\.analyticsEventClient) private var analytics
     @Environment(\.offlineWriteSession) private var offlineWriteSession
+    @Environment(\.rootSignIn) private var rootSignIn
 
     init(templateID: Int, scope: String?, readOnly: Bool, plan: TopicTemplateAdoptionPlan = .init(delivery: nil),
          compact: Bool = false, onCopied: @escaping (Int) -> Void) {
@@ -94,14 +95,18 @@ extension AppCompositionRoot {
                 if scope != "my" {
                     MiniProgramAnalytics.track(analytics, "template_reuse", bizType: "template", bizID: MiniProgramAnalytics.bizID(templateID), pagePath: "/pages/templatedetail/templatedetail")
                 }
-                Task {
-                    await SessionOfflineSyncModel.shared.performWriteOptIn(
-                        environmentSession: offlineWriteSession.session,
-                        routes: ["/api/template/topic-template/use"]
-                    ) {
-                        await model.use(id: templateID, scope: scope, plan: plan)
+                // MP topic-detail `useTemplate`: ensureLoginFor('publish') before adopt. Readonly still keeps the button.
+                let copy = {
+                    Task {
+                        await SessionOfflineSyncModel.shared.performWriteOptIn(
+                            environmentSession: offlineWriteSession.session,
+                            routes: ["/api/template/topic-template/use"]
+                        ) {
+                            await model.use(id: templateID, scope: scope, plan: plan)
+                        }
                     }
                 }
+                if rootSignIn.isAvailable { rootSignIn(then: copy) } else { copy() }
             } label: {
                 Text(buttonTitle).frame(maxWidth: .infinity)
             }
