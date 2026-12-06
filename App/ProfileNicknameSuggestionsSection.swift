@@ -37,15 +37,42 @@ import SwiftUI
                 if model.flow.state == .unavailable,let action {
                     Button { Task { guard active,model.flow.matchesInput(text) else { return };await model.flow.retryCheck(action:action);model.refresh() } } label: { Text("nickname.read.retry",tableName:"ProfileNicknameRead") }.accessibilityIdentifier("profile.nickname.retryCheck")
                 }
+                // gerenziliao.wxml:164: 正在找可用的昵称… while the list is empty, otherwise 可以用这些昵称.
+                if model.flow.state == .taken || model.flow.isSuggesting || !model.flow.candidates.isEmpty {
+                    Group {
+                        if model.flow.isSuggesting && model.flow.candidates.isEmpty {
+                            Text("nickname.read.suggesting", tableName: "ProfileNicknameRead")
+                        } else {
+                            Text("profile.edit.nicknameCanUse")
+                        }
+                    }
+                    .cyText(.bodyCompact)
+                    .accessibilityIdentifier("profile.nickname.suggestTitle")
+                }
                 ForEach(Array(model.flow.candidates.enumerated()),id:\.offset) { _,nickname in
                     Button { guard active,model.flow.matchesInput(text),let action,let value=model.flow.select(nickname,action:action) else { return };text=value;model.refresh() } label:{ Text(verbatim:nickname) }
                         .disabled(model.flow.isSuggesting).accessibilityIdentifier("profile.nickname.suggestion")
                 }
-                if let message=model.flow.suggestionsMessage { Text(LocalizedStringKey(message),tableName:"ProfileNicknameRead").cyText(.bodyCompact) }
-                if model.flow.state == .taken,let action {
-                    Button { Task { guard active,model.flow.matchesInput(text) else { return };await model.flow.loadSuggestions(action:action);model.refresh() } } label: { Text("nickname.read.more",tableName:"ProfileNicknameRead") }.disabled(!model.flow.canSuggest).accessibilityIdentifier("profile.nickname.more")
+                if let message=model.flow.suggestionsMessage {
+                    // gerenziliao.wxml:174-175 title 没拿到推荐, then the reason, action 再试一次.
+                    Text("profile.edit.nicknameNoSuggestions").cyText(.bodyCompact).accessibilityIdentifier("profile.nickname.suggestError")
+                    Text(LocalizedStringKey(message),tableName:"ProfileNicknameRead").cyText(.bodyCompact)
+                    if let action {
+                        Button { Task { guard active,model.flow.matchesInput(text) else { return };await model.flow.loadSuggestions(action:action);model.refresh() } } label: { Text("profile.edit.nicknameTryAgain") }
+                            .disabled(!model.flow.canSuggest)
+                            .accessibilityIdentifier("profile.nickname.suggestRetry")
+                    }
                 }
-                if model.flow.isSuggesting { ProgressView { Text("nickname.read.suggesting",tableName:"ProfileNicknameRead") } }
+                if model.flow.state == .taken,let action {
+                    // gerenziliao.wxml:167: the same control reads 正在推荐… while a batch is loading, otherwise 换一批.
+                    Button { Task { guard active,model.flow.matchesInput(text) else { return };await model.flow.loadSuggestions(action:action);model.refresh() } } label: {
+                        if model.flow.isSuggesting {
+                            Text("profile.edit.nicknameRecommending")
+                        } else {
+                            Text("nickname.read.more", tableName: "ProfileNicknameRead")
+                        }
+                    }.disabled(!model.flow.canSuggest).accessibilityIdentifier("profile.nickname.more")
+                }
                 Text("nickname.read.notReserved",tableName:"ProfileNicknameRead").cyText(.meta).foregroundStyle(.secondary)
             }
         }

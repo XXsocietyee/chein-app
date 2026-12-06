@@ -232,8 +232,9 @@ import UIKit
         kind == .casePicture && (model.coordinator.snapshot.map { model.draft.casePictureCount(keeping: $0) >= ProfileMediaKind.casePictureLimit } ?? false)
     }
     private var addKey: LocalizedStringKey {
-        if kind == .casePicture { return "profile.case.add" }
-        return (model.coordinator.snapshot?.wechat.isEmpty ?? true) ? "profile.contactQR.upload" : "profile.contactQR.replace"
+        // gerenziliao.wxml:122 上传路线照片, :141 上传联系二维码. The replace label stays for a QR that is already saved.
+        if kind == .casePicture { return "profile.case.uploadRoutePhoto" }
+        return (model.coordinator.snapshot?.wechat.isEmpty ?? true) ? "profile.contactQR.uploadTile" : "profile.contactQR.replace"
     }
     var body: some View {
         Group {

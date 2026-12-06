@@ -91,10 +91,13 @@ extension ProfileLocalCoverOwner {
     let reader: any SocialAccountReading
     var isCurrent: @MainActor () -> Bool = { true }
     var store: (any ProfileLocalCoverStoring)? = nil
+    /// Profile edit paints 更换背景. Account and the public profile keep the stored cover label.
+    var editTitle: LocalizedStringKey = "profile.localCover.edit"
+    var showsHeading: Bool = true
     var body: some View {
         if let owner, reader.identity.accountID == owner.accountID, isCurrent() {
             let context = ProfileLocalCoverContext(owner: owner, reader: reader)
-            ProfileLocalCoverEnabledSection(context: context, store: store ?? ProfileLocalCoverFileStore(), current: {
+            ProfileLocalCoverEnabledSection(context: context, store: store ?? ProfileLocalCoverFileStore(), editTitle: editTitle, showsHeading: showsHeading, current: {
                 guard isCurrent() else { return nil }
                 return .init(owner: owner, reader: reader)
             }).id(context)
@@ -105,20 +108,34 @@ extension ProfileLocalCoverOwner {
 @MainActor struct ProfileLocalCoverEnabledSection: View {
     @State private var model: ProfileLocalCoverModel
     @Environment(\.scenePhase) private var scenePhase
-    init(model: ProfileLocalCoverModel) { _model = State(initialValue: model) }
-    init(context: ProfileLocalCoverContext, store: any ProfileLocalCoverStoring, current: @escaping () -> ProfileLocalCoverContext?) {
+    private let editTitle: LocalizedStringKey
+    private let showsHeading: Bool
+    init(model: ProfileLocalCoverModel, editTitle: LocalizedStringKey = "profile.localCover.edit", showsHeading: Bool = true) {
+        _model = State(initialValue: model)
+        self.editTitle = editTitle
+        self.showsHeading = showsHeading
+    }
+    init(context: ProfileLocalCoverContext, store: any ProfileLocalCoverStoring, editTitle: LocalizedStringKey = "profile.localCover.edit", showsHeading: Bool = true, current: @escaping () -> ProfileLocalCoverContext?) {
         _model = State(initialValue: ProfileLocalCoverModel(context: context, store: store, current: current))
+        self.editTitle = editTitle
+        self.showsHeading = showsHeading
     }
     var body: some View {
-        Section("profile.localCover.title") {
+        if showsHeading {
+            Section("profile.localCover.title") { coverControls }
+        } else {
+            coverControls
+        }
+    }
+    private var coverControls: some View {
             // Section expands into List children; one concrete row must own the sheet.
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: showsHeading ? .leading : .center, spacing: 12) {
                 if model.controller.ownsContext {
                     cover(model.controller.saved)
                     if let message = model.controller.messageKey {
                         Text(LocalizedStringKey(message)).accessibilityIdentifier("profile.localCover.message")
                     }
-                    Button("profile.localCover.edit") { model.open() }
+                    Button(editTitle) { model.open() }
                         .buttonStyle(.cy(.text, fullWidth: false))
                         .disabled(!model.controller.canEdit || scenePhase != .active)
                         .accessibilityIdentifier("profile.localCover.edit")
@@ -164,7 +181,6 @@ extension ProfileLocalCoverOwner {
                 model.diagnosticEvent?("section.owner.disappear.after-retire")
 #endif
             }
-        }
     }
     private var editor: some View {
         NavigationStack {
