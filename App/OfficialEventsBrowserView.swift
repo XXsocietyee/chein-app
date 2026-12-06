@@ -44,6 +44,15 @@ import SwiftUI
                 // R10-PC-C-N10: the search is the system `.searchable` bar (applied below only while
                 // `bucket.isSearchable`), hidden on 我的 like the MP cy-search (pages/activity/list/index.wxml).
                 filterChipRail
+                // pages/activity/list/index.wxml: the nav bar is the title only. 我发布的 stays
+                // reachable while the list is loading or failed; 邀约 waits until that load settles.
+                if canPublish && publisherScope == reader.scope && !listLoaded {
+                    HStack {
+                        Spacer(minLength: 0)
+                        publishedLink
+                    }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                }
                 OfficialReadScreen(reader: reader, isPrivate: privateList, requestID: privateList ? "mine" : "public", onLogin: onLogin,
                                    issueLabel: mineIssueLabelIfPrivate, retriesForbidden: privateList,
                                    load: { if privateList { return try await reader.myEvents() }; return try await reader.events(city: nil) }) { rows in
@@ -58,8 +67,6 @@ import SwiftUI
             .cyHideTabBar()
             .toolbar {
                 if let onClose { ToolbarItem(placement: .cancellationAction) { Button("action.close", action: onClose) } }
-                // The app has no WeChat capsule, so 我发布的 and 邀约 take the top-right slot.
-                ToolbarItemGroup(placement: .topBarTrailing) { summaryLinks }
             }
             .task(id: reader.scope) { await checkPublisherPermission() }
             .onChange(of: reader.scope) { _, _ in keyword = "" }
@@ -108,35 +115,43 @@ import SwiftUI
         }
     }
 
-    /// The mini-program puts these at the end of its summary row only because the WeChat capsule
-    /// owns the top-right corner; here they are the page's two toolbar entries.
-    @ViewBuilder private var summaryLinks: some View {
-            if canPublish && publisherScope == reader.scope {
-                NavigationLink { OfficialPublishedView(reader: reader, actions: actions, onLogin: onLogin) } label: {
-                    Text("official.publishedLink")
-                }.frame(minHeight: 44).accessibilityIdentifier("official.publishedLink")
+    /// pages/activity/list/index.wxml `oe-manage-link`: 我发布的, with the source arrow.
+    private var publishedLink: some View {
+        NavigationLink { OfficialPublishedView(reader: reader, actions: actions, onLogin: onLogin) } label: {
+            HStack(spacing: 2) {
+                Text("official.publishedLink")
+                Image(systemName: "chevron.right").font(.caption2).accessibilityHidden(true)
             }
-            if listLoaded {
-                NavigationLink { OfficialInboxView(reader: reader, actions: actions, publisher: canPublish && publisherScope == reader.scope, onLogin: onLogin) } label: {
-                    Text("official.inboxLink")
-                }.frame(minHeight: 44).accessibilityIdentifier("official.inboxLink")
+        }
+        .frame(minHeight: 44)
+        .accessibilityIdentifier("official.publishedLink")
+    }
+    /// pages/activity/list/index.wxml `oe-inbox-link`: 邀约, only once the list has loaded without error.
+    private var inboxLink: some View {
+        NavigationLink { OfficialInboxView(reader: reader, actions: actions, publisher: canPublish && publisherScope == reader.scope, onLogin: onLogin) } label: {
+            HStack(spacing: 2) {
+                Text("official.inboxLink")
+                Image(systemName: "chevron.right").font(.caption2).accessibilityHidden(true)
             }
+        }
+        .frame(minHeight: 44)
+        .accessibilityIdentifier("official.inboxLink")
     }
     private func eventList(_ rows: [OfficialEvent]) -> some View {
         // pages/activity/list/index: the page model owns summary count, empty, and publish-link facts.
         let page = OfficialActivityListCoordinator.project(query: query, list: .success(rows),
                                                           canPublish: canPublish && publisherScope == reader.scope)
         let visible = page.visible
-        return ScrollView {
+        return VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            summaryHeader(page: page, visible: visible)
+            ScrollView {
             LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                summaryHeader(page: page, visible: visible)
                 if page.phase == .empty {
                     CYGroupedSectionCard {
-                        // R7-PC-C3-3 (MP list/index.js EMPTY_COPY): one title line per tab, no second line; the search keeps its hint.
+                        // pages/activity/list/index.js EMPTY_COPY: one title; search keeps its hint; no second action.
                         emptyState(LocalizedStringKey(query.emptyTitleKey),
                                    systemImage: bucket == .upcoming && !query.isSearching ? "clock" : "sparkles",
                                    detail: query.isSearching ? LocalizedStringKey(query.emptyDetailKey) : nil)
-                            .modifier(OfficialEmptyClearSearch(enabled: query.isSearching, keyword: $keyword))
                     }
                 }
                 ForEach(Array(visible.enumerated()), id: \.element.id) { index, event in
@@ -144,7 +159,7 @@ import SwiftUI
                         OfficialEventDetailView(id: event.id, reader: reader, actions: actions, onLogin: onLogin, topicLinks: topicLinks)
                             .cyHeroDestination(event.id, in: hero)
                     } label: {
-                        OfficialEventPhotoCard(event: event, index: index, offline: reader.isOfflineExample)
+                        OfficialEventPhotoCard(event: event, offline: reader.isOfflineExample)
                             .cyHeroSource(event.id, in: hero, cornerRadius: CYDS.Radius.card)
                     }
                     .buttonStyle(.plain)
@@ -163,34 +178,39 @@ import SwiftUI
             }
             .padding(.top, CYDS.Space.x2)
             .padding(.bottom, CYDS.Space.x8)
+            }
         }
         .background(CYDS.Tone.bg)
         .cyDomainScreen(.player)
     }
 
     private func summaryHeader(page: OfficialActivityListPage, visible: [OfficialEvent]) -> some View {
-        Group {
-            // fix/1130-ui-b B5 (activity/list wxml:23 `events.length ? summary : ''`): no summary over an empty list.
-            if let count = page.summaryCount, !visible.isEmpty {
-                if query.isSearching { Text("official.summary.search \(query.trimmedKeyword) \(count)") }
-                else {
-                    switch bucket {
-                    case .live: Text("official.summary.live \(count)")
-                    case .upcoming: Text("official.summary.upcoming \(count)")
-                    case .ended: Text("official.summary.ended \(count)")
-                    case .mine: Text("official.summary.mine \(count)")
+        // pages/activity/list/index.wxml:22-28. Summary text only when the list has rows (`events.length ? summary : ''`).
+        // 我发布的 whenever this account can publish; 邀约 because this row is the loaded list.
+        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x3) {
+            Group {
+                if let count = page.summaryCount, !visible.isEmpty {
+                    if query.isSearching { Text("official.summary.search \(query.trimmedKeyword) \(count)") }
+                    else {
+                        switch bucket {
+                        case .live: Text("official.summary.live \(count)")
+                        case .upcoming: Text("official.summary.upcoming \(count)")
+                        case .ended: Text("official.summary.ended \(count)")
+                        case .mine: Text("official.summary.mine \(count)")
+                        }
                     }
                 }
-            } else {
-                Text(verbatim: page.summaryCountText)
             }
+            .cyText(.meta)
+            .foregroundStyle(CYDS.Tone.text2)
+            .accessibilityIdentifier("officialList.summary")
+            Spacer(minLength: 0)
+            if canPublish && publisherScope == reader.scope { publishedLink }
+            inboxLink
         }
-        .cyText(.meta)
-        .foregroundStyle(CYDS.Tone.text2)
         .padding(.horizontal, CYDS.Space.pageX)
-        .accessibilityIdentifier("officialList.summary")
     }
-    /// P41: a search with no results offers one next step, 清除搜索, which returns to the tab's full list.
+    /// pages/activity/list/index.js EMPTY_COPY: the empty state is a title, plus the search hint when a keyword is set.
     private func emptyState(_ title: LocalizedStringKey, systemImage: String, detail: LocalizedStringKey?) -> some View {
         ContentUnavailableView {
             Label(title, systemImage: systemImage)
@@ -207,22 +227,6 @@ import SwiftUI
             guard !Task.isCancelled, reader.scope == captured else { return }
             canPublish = allowed; publisherScope = captured
         } catch { /* A failed capability check does not break public discovery or expose publishing. */ }
-    }
-}
-
-/// P41: a search with no results offers one next step, 清除搜索, which returns to the tab's full list.
-private struct OfficialEmptyClearSearch: ViewModifier {
-    let enabled: Bool
-    @Binding var keyword: String
-    func body(content: Content) -> some View {
-        VStack(spacing: CYSpacing.md) {
-            content
-            if enabled {
-                CYStateActionButton(style: .secondary, action: { keyword = "" }) { Text("official.list.clearSearch") }
-                    .accessibilityIdentifier("official.list.clearSearch")
-            }
-        }
-        .frame(maxWidth: .infinity)
     }
 }
 
@@ -244,8 +248,8 @@ private struct OfficialEventsSearchModifier: ViewModifier {
 /// Progressive-blur `CYPhotoCard` for official event feed rows (MP `pages/activity/list/index.wxml` `oe-card`).
 private struct OfficialEventPhotoCard: View {
     let event: OfficialEvent
-    var index: Int = 0
     var offline: Bool = false
+    @Environment(\.locale) private var locale
 
     var body: some View {
         CYPhotoCard(aspectRatio: 4.0 / 3.0) {
@@ -272,9 +276,11 @@ private struct OfficialEventPhotoCard: View {
         if !offline, let cover = event.coverImage, !cover.isEmpty {
             CYCachedAsyncImage(cover, role: .cover)
         } else {
-            (index.isMultiple(of: 2) ? MPAsset.BannerCover.feNight : MPAsset.BannerCover.routeCityCover)
-                .resizable()
-                .scaledToFill()
+            // pages/activity/list/index.wxml cover-error: route art, aspect-fit, no “封面暂不可用” caption.
+            E1CoverArt(seed: event.title, imageURL: nil, debugLabel: false, symbolPoint: nil,
+                       fallbackImage: MPAsset.BannerCover.coverRoute, fallbackFills: false)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: locale.pick("\(event.title) 暂无封面", "\(event.title), no cover")))
         }
     }
 
@@ -314,26 +320,57 @@ private struct OfficialEventPhotoCard: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// pages/activity/list/index.js `timeText` plus one fact line: time · city · N 人参与 / —参与.
     private var metaRow: some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-            if let countdown = event.countdown(now: Date()) {
-                OfficialCountdownText(value: countdown, target: event.countdownTarget)
-                    .cyText(.meta, weight: .semibold)
-                    .foregroundStyle(CYColor.warningText)
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            timePiece
+            if let city = event.city, !city.isEmpty {
+                Text(verbatim: " · \(city)")
             }
-            HStack(spacing: CYDS.Space.x2) {
-                if let city = event.city, !city.isEmpty {
-                    Label { Text(verbatim: city) } icon: { Image(systemName: "mappin").accessibilityHidden(true) }
-                }
-                if let participants = event.participants {
-                    Text("official.card.participants \(participants)")
-                } else {
-                    Text("official.card.participantsUnknown")
-                }
+            Text(verbatim: " · ")
+            if let participants = event.participants {
+                Text("official.card.participants \(participants)")
+            } else {
+                Text("official.card.participantsUnknown")
             }
-            .cyText(.meta)
-            .opacity(0.85)
         }
+        .cyText(.meta)
+        .foregroundStyle(CYDS.Tone.text2)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var timePiece: some View {
+        if let countdown = event.countdown(now: Date()) {
+            countdownText(countdown)
+                .foregroundStyle(CYColor.warningText)
+        } else if let status = event.status, status >= 5 {
+            Text("official.status.ended")
+        } else if event.statusKey == "official.status.unknown" {
+            // status 0 and any unmapped status: activityStatusText is empty, so the card paints "—".
+            Text(verbatim: "—")
+        } else {
+            Text(LocalizedStringKey(event.statusKey))
+        }
+    }
+
+    private func countdownText(_ value: OfficialEventCountdown) -> Text {
+        switch value {
+        case .startsIn(let span): return countdownSpan("official.countdown.start", span)
+        case .endsIn(let span): return countdownSpan("official.countdown.end", span)
+        case .startingSoon: return Text("official.countdown.startingSoon")
+        case .endingSoon: return Text("official.countdown.endingSoon")
+        }
+    }
+
+    private func countdownSpan(_ key: LocalizedStringKey, _ span: OfficialCountdownSpan) -> Text {
+        let amount: Text
+        switch span {
+        case .days(let n): amount = Text("official.countdown.days \(n)")
+        case .hours(let n): amount = Text("official.countdown.hours \(n)")
+        case .minutes(let n): amount = Text("official.countdown.minutes \(n)")
+        case .unknown: amount = Text(verbatim: "—")
+        }
+        return Text(key) + Text(verbatim: " ") + amount
     }
 
     @ViewBuilder private var collectiveRow: some View {
