@@ -27,6 +27,8 @@ import SwiftUI
     @State private var pendingSingleImage = false
     @State private var draggingBlockID: String?
     @State private var draggingNodeID: String?
+    /// `storyEditor.selectedBlockKey`. A long press selects the image group so 删除图片组 can appear.
+    @State private var selectedStoryBlockID: String?
     init(model: ProjectEditModel, chapterID: String, starterLease: ProjectEditStarterController.Destination? = nil,
          chapterOverride: Binding<ProjectEditChapter>? = nil, chapterIsCurrent: (() -> Bool)? = nil,
          mediaScope: ProjectStoryMediaChapterScope? = nil,
@@ -719,6 +721,26 @@ import SwiftUI
         case .gallery:
             ProjectEditStoryGalleryCard(block: blockBinding(block.id))
                 .accessibilityIdentifier("projectEdit.rich.block." + block.id)
+                .overlay(alignment: .topTrailing) {
+                    // fabu/index.wxml gallery block: the close control is only on the selected group, labeled 删除图片组.
+                    if selectedStoryBlockID == block.id {
+                        Button { removeGalleryBlock(block.id) } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 22, height: 22)
+                                .background(CYDS.Tone.danger, in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(CYDS.Space.x1)
+                        .accessibilityLabel(Text(verbatim: isChinese ? "删除图片组" : "Delete image group"))
+                        .accessibilityIdentifier("projectEdit.gallery.delete." + block.id)
+                    }
+                }
+                .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
+                    guard model.fullEdit else { return }
+                    selectedStoryBlockID = block.id
+                })
         case .dream, .mood, .thought, .voice, .odd, .reveal, .line, .divider:
             NavigationLink { ProjectEditRichBlockEditor(model: model, block: blockBinding(block.id), chapterID: chapterID, chapterOverride: chapter,
                 allowsStoryConditionSource: chapterOverride == nil && mediaScope == nil && starterLease == nil,
@@ -949,6 +971,18 @@ import SwiftUI
             .disabled(index >= total - 1)
             .accessibilityLabel(Text(verbatim: isChinese ? "下移" : "Move Down"))
         }
+    }
+
+    /// `removeStoryMedia` for a gallery block: drop the group and offer 撤销 for five seconds.
+    private func removeGalleryBlock(_ id: String) {
+        guard model.fullEdit else { return }
+        var current = chapter.wrappedValue
+        guard var blocks = current.blocks, let index = blocks.firstIndex(where: { $0.id == id && $0.kind == .gallery }) else { return }
+        storyUndo.record(blocks, message: isChinese ? "已删除" : "Deleted")
+        blocks.remove(at: index)
+        current.blocks = blocks
+        chapter.wrappedValue = current
+        if selectedStoryBlockID == id { selectedStoryBlockID = nil }
     }
 
     private func moveBlock(id draggedID: String, to destinationID: String) -> Bool {
