@@ -123,12 +123,24 @@ import SwiftUI
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("clubOpsEvent.roster.hidden")
                 }
-                if let occurrenceStatus, ClubOpsEventCancellation.state(occurrenceStatus, activityID: scope.activityID) != nil {
+                if let occurrenceStatus {
                     ClubOpsEventOccurrenceStatusRows(value: occurrenceStatus, activityID: scope.activityID)
                 }
-                push(.occurrenceStatus, eventScope) {
-                    // CLB-event-ops-07: the consequence lives in the confirm only (MP 1121), not on the row.
-                    Label("club.gov.action.cancelOccurrence", systemImage: "calendar.badge.minus")
+                if let occurrenceStatus, ClubOpsEventCancellation.state(occurrenceStatus, activityID: scope.activityID) == nil {
+                    // MP event-ops wxml: 重试取消本场 is only the danger button on cancellationState === 'error'.
+                    // The idle row stays 取消本场, readback-error stays 刷新, and the confirm action stays 取消本场.
+                    // This hub never submits the cancel. A loaded status that fails closed is its incomplete card
+                    // (本场取消未完成); only that card's action uses the danger label, and it still only opens the cancel read.
+                    push(.occurrenceStatus, eventScope) {
+                        Text(verbatim: locale.pick("重试取消本场", "Retry cancelling this occurrence"))
+                            .accessibilityIdentifier("clubOpsEvent.cancel.retry")
+                    }
+                    .buttonStyle(.cy(.destructive, fullWidth: false))
+                } else {
+                    push(.occurrenceStatus, eventScope) {
+                        // CLB-event-ops-07: the consequence lives in the confirm only (MP 1121), not on the row.
+                        Label("club.gov.action.cancelOccurrence", systemImage: "calendar.badge.minus")
+                    }
                 }
             } header: { Text("clubOpsEvent.section.occurrence", tableName: "ClubOpsEvent") }
             // CLB-G15 (MP event-ops wxml:39-43): 主持小费 · 暂不可开通 under 本场管理 (collection channel not enabled, so no

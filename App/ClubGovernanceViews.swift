@@ -267,6 +267,9 @@ struct ClubGovernanceReadView: View {
               readerIdentity: operation == .feed ? feedContext.readerIdentity : (operation == .topicOverview ? storyTemplates.readerIdentity : nil), accessIdentity: ObjectIdentifier(access))
     }
     @State private var failure: ClubGovernanceFailure?
+    /// Set once the apply done card (accountRole club) has been shown. A later failed host-status read is
+    /// 主理人状态未确认, not the first-load bootstrap 主理人资格未确认. Cleared when the read context changes.
+    @State private var hostStatusWasReady = false
     @State private var loading = false
     @State private var generation: UInt64 = 0
     @State private var filter = "all"
@@ -745,6 +748,13 @@ struct ClubGovernanceReadView: View {
                                             stateKind: ClubCheckinRail.stateKind(for: failure) ?? .error,
                                             onReload: loading ? nil : { Task { await load() } }, reason: failure.message)
                     }
+                } else if operation == .hostStatus, hostStatusWasReady, let failure, failure != .signedOut, failure != .forbidden {
+                    // MP apply wxml: done error (mode done, doneState not ready and not loading) is 主理人状态未确认 + 重新确认.
+                    // First-load bootstrap stays 主理人资格未确认 / 重新检查. Signed-out and forbidden keep their own states.
+                    CYGroupedSectionCard {
+                        ClubHostStatusUnconfirmedState { Task { await load() } }
+                    }
+                    .disabled(loading)
                 } else if let failure, let copy = ClubOpsFailureCopy(operation: operation, failure: failure) {
                     ClubOpsFailureSection(copy: copy, reason: failureReason(failure)) { Task { await load() } }
                 } else if let failure, let copy = ClubOpsPageFailureCopy(operation: operation, failure: failure) {
@@ -1329,7 +1339,7 @@ struct ClubGovernanceReadView: View {
         if operation == .topicSettings { topicSettingsReads.retire() }
         if operation == .bans { banReads.retire() }
         if operation == .customers { customerKeywordDebounce.cancel() }
-        generation &+= 1; snapshot = nil; snapshotContext = nil; failure = nil; editor = nil; customerTopic = nil; feedClub = nil; feedMediaScope = UUID(); coordinator.cancelReview()
+        generation &+= 1; snapshot = nil; snapshotContext = nil; failure = nil; hostStatusWasReady = false; editor = nil; customerTopic = nil; feedClub = nil; feedMediaScope = UUID(); coordinator.cancelReview()
         leaderboardMember = nil
     }
     /// Customer detail re-reads its server tags/remark when the reviewed editor closes; the read keeps every existing fence.
@@ -1677,6 +1687,7 @@ struct ClubGovernanceReadView: View {
                 let merchantActive = value["merchantActive"].bool ?? true
                 ContentUnavailableView("club.host.merchant.title", systemImage: "storefront",
                                        description: Text(LocalizedStringKey(merchantActive ? "club.host.merchant.activeSub" : "club.gov.hostMerchantBlocked")))
+                    .onAppear { hostStatusWasReady = false }
                 // CLB-apply-04 (MP apply wxml:30-33, js:157-162): the way out is the merchant side, plus 返回.
                 Section {
                     if PlayerLaunch.merchantCenterEnabled { // Lane G: 切换到商家端 / 查看商家入驻 hidden in Release
@@ -1723,6 +1734,7 @@ struct ClubGovernanceReadView: View {
                                                               allowance: value["allowance"]).allowance.displayText)
                     }
                 }
+                .onAppear { hostStatusWasReady = true }
                 Section { ClubCreateMyClubLink(identity: identity) }
             } else {
                 // Source club/apply intro: one large two-line title over the 成为主理人 CTA, nothing else.
@@ -1733,6 +1745,7 @@ struct ClubGovernanceReadView: View {
                 Section {
                     edit(.hostApply, role: .primary)
                 }
+                .onAppear { hostStatusWasReady = false }
             }
         
     }

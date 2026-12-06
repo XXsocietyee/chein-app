@@ -111,7 +111,8 @@ extension EnvironmentValues {
                     }
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 } else if reader.loading {
-                    CYSkeleton(variant: .row, label: "club.enroll.loading")
+                    // MP enroll wxml: permissionState === 'loading' skeleton. The later refresh line stays 正在更新报名名册….
+                    CYSkeleton(variant: .row, labelText: Text(verbatim: locale.pick("正在确认报名名册查看权限", "Checking roster viewing permission")))
                         .accessibilityIdentifier("club.enroll.loading")
                         .padding(.horizontal, CYDS.Space.pageX)
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))

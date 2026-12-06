@@ -1202,3 +1202,26 @@ import SwiftUI
         }
     }
 }
+
+/// MP apply/index.wxml done error only: bootstrap is ready, mode is done, and doneState is neither ready nor loading.
+/// Title 主理人状态未确认, retry 重新确认. The bootstrap error stays 主理人资格未确认 / 重新检查, and 提交没有完成 stays on the form.
+struct ClubHostStatusUnconfirmedState: View {
+    @Environment(\.locale) private var locale
+    let retry: () -> Void
+    var body: some View {
+        ContentUnavailableView {
+            Label {
+                Text(verbatim: locale.pick("主理人状态未确认", "Host status not confirmed"))
+                    .accessibilityIdentifier("club.host.status.unconfirmed")
+            } icon: {
+                Image(systemName: "person.crop.circle.badge.exclamationmark")
+            }
+        } actions: { CYStateActions {
+            Button(action: retry) {
+                Text(verbatim: locale.pick("重新确认", "Confirm again"))
+            }
+            .buttonStyle(.cy(.primary))
+            .accessibilityIdentifier("club.host.status.reconfirm")
+        } }
+    }
+}
