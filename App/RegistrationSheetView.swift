@@ -105,6 +105,11 @@ struct RegistrationSheetView: View {
     private let couponUsability: (() async throws -> [CouponUsabilityRow])?
     @State private var couponPhase: CouponUsabilityPhase = .loading
     @State private var ticketQuantity: Int = 1
+    /// MP baoming `retryActivityInfo`: bumps the activity-info read without leaving the sheet.
+    @State private var activityInfoAttempt = 0
+    /// Set only after `api/activity/info` fails. The subtitle is the server `msg` (`loadErrorMsg`), or nil when the server sent none.
+    @State private var activityInfoFailed = false
+    @State private var activityInfoFailedSubtitle: String?
     var body: some View {
         // Observe the controller notification even though its fields live in a reference type.
         let _ = model.revision
@@ -220,6 +225,20 @@ struct RegistrationSheetView: View {
             if addAfterParticipantSheet { addAfterParticipantSheet = false; showingAddParticipant = true }
         }) { participantSheetContent }
         .overlay { systemDialogs }
+        .background {
+            // Design fixtures have no session. Production inherits AppSession from SessionRegistrationSheet.
+            if fixtureCover == nil, !flow.creationPolicy.isOfflineFixture {
+                RegistrationActivityInfoRefresh(activityID: flow.activity.summary.id, attempt: activityInfoAttempt) { failed, subtitle in
+                    activityInfoFailed = failed
+                    activityInfoFailedSubtitle = failed ? subtitle : nil
+                }
+            }
+        }
+        .overlay {
+            if activityInfoFailed {
+                activityLoadFailure(activityInfoFailedSubtitle)
+            }
+        }
         .modifier(RegistrationOrderAndLifecycleModifier(
             flow: flow,
             preselectedTicketID: preselectedTicketID,
@@ -783,6 +802,7 @@ struct RegistrationSheetView: View {
     }
 
     private var showsCheckoutBar: Bool {
+        if activityInfoFailed { return false }
         if !flow.hasCurrentSession || flow.hasRetainedIntent { return false }
         if case .pending = flow.durableCreation { return false }
         return !flow.activity.tickets.isEmpty
@@ -894,17 +914,21 @@ struct RegistrationSheetView: View {
         return price > 0
     }
     private var checkoutBar: some View {
-        Group {
-            if paidTicketLocked {
-                Label { Text("registration.noiap.chooseAvailableTicket") } icon: { Image(systemName: "ticket") }
-                    .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-                    .padding(.horizontal, CYDS.Space.x4)
-                    .padding(.vertical, CYDS.Space.x3)
-                    .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
-                    .background(CYDS.Tone.card, in: Capsule())
-                    .accessibilityIdentifier("registration.form.paidTicketLocked")
-            } else {
-                checkoutBarControls
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            // MP baoming.wxml submit cy-inline-error sits above the merchant-closed alert. Those stay two lines.
+            submitFailureBanner
+            Group {
+                if paidTicketLocked {
+                    Label { Text("registration.noiap.chooseAvailableTicket") } icon: { Image(systemName: "ticket") }
+                        .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                        .padding(.horizontal, CYDS.Space.x4)
+                        .padding(.vertical, CYDS.Space.x3)
+                        .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
+                        .background(CYDS.Tone.card, in: Capsule())
+                        .accessibilityIdentifier("registration.form.paidTicketLocked")
+                } else {
+                    checkoutBarControls
+                }
             }
         }
     }
@@ -935,7 +959,8 @@ struct RegistrationSheetView: View {
                 }
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     // Sweep 04:50: the reason sits above the disabled button (footnote), never as the button label.
-                    if let reason = footnoteReason(copy) {
+                    // The submit-failure banner already shows this server sentence under its title.
+                    if let reason = footnoteReason(copy), reason != submitFailure?.subtitle {
                         Label { Text(verbatim: reason) } icon: { Image(systemName: "info.circle") }
                             .cyText(.meta)
                             .foregroundStyle(CYDS.Tone.text2)
@@ -1144,6 +1169,7 @@ struct RegistrationSheetView: View {
         )
     }
     /// MP baoming.wxml bottom bar `bm-closed` (aria-role alert): 商家暂停营业，暂不可报名.
+    /// This line stays its own alert. It is not the quote-refusal title 暂不可报名.
     @ViewBuilder private var merchantClosedSection: some View {
         if flow.activity.merchantClosed {
             Section {
@@ -1153,6 +1179,90 @@ struct RegistrationSheetView: View {
                     .accessibilityIdentifier("registration.merchantClosed")
             }
         }
+    }
+
+    /// MP baoming.wxml cy-error: title 活动信息加载失败, sub `loadErrorMsg`, retry 重试.
+    /// A missing server sentence stays blank. It is not replaced with a written fallback.
+    private func activityLoadFailure(_ subtitle: String?) -> some View {
+        ContentUnavailableView {
+            Label {
+                Text("mpfresh.registration.activityInfoFailed", tableName: "MpFresh")
+                    .accessibilityIdentifier("registration.activityInfo.error")
+            } icon: {
+                Image(systemName: "exclamationmark.triangle")
+            }
+        } description: {
+            if let subtitle, !subtitle.isEmpty {
+                Text(verbatim: CoreLoopCopy(locale: locale).tr(subtitle))
+                    .accessibilityIdentifier("registration.activityInfo.subtitle")
+            }
+        } actions: {
+            Button { activityInfoAttempt += 1 } label: { Text("action.retry") }
+                .buttonStyle(.cy(.secondary, fullWidth: false))
+                .accessibilityIdentifier("registration.activityInfo.retry")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(CYDS.Tone.bg)
+    }
+
+    /// Quote refusal is the server `msg` on a refused quote (MP `quoteRefusal`). A failure with no sentence is not one.
+    private var submitFailure: RegistrationSubmitFailure? {
+        let alreadyRegistered = RegistrationCheckoutFacts(activity: flow.activity, ticket: flow.selectedTicket).viewerAlreadyRegistered
+        if case .refused(let message?) = flow.quotePhase {
+            let sentence = message.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !sentence.isEmpty {
+                // MP hides the inline error when quoteRefusal is set and the viewer is already signed up.
+                if alreadyRegistered { return nil }
+                return RegistrationSubmitFailure(quoteRefusal: true, subtitle: sentence)
+            }
+        }
+        if let conflict = flow.createConflictMessage?.trimmingCharacters(in: .whitespacesAndNewlines), !conflict.isEmpty {
+            return RegistrationSubmitFailure(quoteRefusal: false, subtitle: conflict)
+        }
+        if case .outcomeUnknown = flow.creationState {
+            return RegistrationSubmitFailure(quoteRefusal: false, subtitle: nil)
+        }
+        if case .refused = flow.quotePhase {
+            return RegistrationSubmitFailure(quoteRefusal: false, subtitle: nil)
+        }
+        return nil
+    }
+
+    private func submitFailureMessage(_ failure: RegistrationSubmitFailure) -> Text {
+        let title = Text(failure.quoteRefusal
+                         ? "mpfresh.registration.submitRefused"
+                         : "mpfresh.registration.submitIncomplete",
+                         tableName: "MpFresh")
+        guard let subtitle = failure.subtitle, !subtitle.isEmpty else { return title }
+        return title + Text(verbatim: "\n") + Text(verbatim: CoreLoopCopy(locale: locale).tr(subtitle))
+    }
+
+    /// MP baoming.wxml submit cy-inline-error. Title is 暂不可报名 only while `quoteRefusal` is set.
+    @ViewBuilder private var submitFailureBanner: some View {
+        if let failure = submitFailure {
+            CYInlineError(
+                text: submitFailureMessage(failure),
+                retryTitle: nil,
+                retryText: failure.quoteRefusal ? nil : Text("mpfresh.registration.resubmit", tableName: "MpFresh"),
+                retryIdentifier: failure.quoteRefusal ? nil : "registration.form.submitError.resubmit",
+                onRetry: failure.quoteRefusal ? nil : { resubmitRegistration() }
+            )
+            .accessibilityIdentifier("registration.form.submitError")
+        }
+    }
+
+    /// MP `handlePayment` from the inline error's 重新提交. A quote that is not usable is read again instead of created.
+    private func resubmitRegistration() {
+        focusedField = nil
+        if case .priced = flow.quotePhase, flow.confirmationBlock == nil, flow.prepareConfirmation() {
+            if paymentsOpen, flow.confirmation?.quote.requiresNonRefundableConfirmation == true, !nonRefundableConfirmed {
+                showingNonRefundable = true
+            } else {
+                showingConfirmation = true
+            }
+            return
+        }
+        Task { await flow.requestQuote() }
     }
     /// MP baoming.wxml 报名已截止 (cy-empty): page-level, not when sold out (候补 owns that) or already registered.
     @ViewBuilder private var signupClosedBlock: some View {
@@ -1678,6 +1788,141 @@ private struct RegistrationPickerRow: View {
         }
         .contentShape(Rectangle())
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// MP baoming submit cy-inline-error. `quoteRefusal` selects the title; `subtitle` is the server sentence only.
+private struct RegistrationSubmitFailure: Equatable {
+    var quoteRefusal: Bool
+    var subtitle: String?
+}
+
+/// `api/activity/info` body, kept only long enough to tell a real activity from a refusal and to keep `msg`.
+private struct RegistrationActivityInfoEnvelope: Decodable {
+    var code: Int?
+    var message: String?
+    var cancelled = false
+    var access: ActivityDetailAccess?
+    var hadData = false
+
+    private enum Keys: String, CodingKey { case code, msg, errorCode, data }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: Keys.self)
+        if let number = try? container.decode(Int.self, forKey: .code) { code = number }
+        else if let text = try? container.decode(String.self, forKey: .code) { code = Int(text) }
+        let raw = try container.decodeIfPresent(String.self, forKey: .msg)
+        let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines)
+        message = (trimmed?.isEmpty == false) ? trimmed : nil
+        let errorCode = try container.decodeIfPresent(String.self, forKey: .errorCode)
+        if code != 200, errorCode == "ACTIVITY_CANCELLED" {
+            cancelled = true
+            return
+        }
+        guard container.contains(.data), (try? container.decodeNil(forKey: .data)) != true else { return }
+        hadData = true
+        access = try? container.decode(ActivityDetailAccess.self, forKey: .data)
+    }
+}
+
+/// MP baoming `getActivityInfo` / `retryActivityInfo`. Shows 活动信息加载失败 only when that read fails.
+/// The subtitle is the server `msg`. A transport failure has no sentence, so none is written in its place.
+@MainActor
+private struct RegistrationActivityInfoRefresh: View {
+    let activityID: Int
+    let attempt: Int
+    let onChange: (Bool, String?) -> Void
+    @EnvironmentObject private var session: AppSession
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
+            .task(id: attempt) { await reload() }
+    }
+
+    private func reload() async {
+        if Task.isCancelled { return }
+        guard activityID > 0 else {
+            onChange(true, nil)
+            return
+        }
+        guard let configuration = session.regionalConfiguration?.apiConfiguration else {
+            await finishOfficial(message: nil)
+            return
+        }
+        let token: String?
+        if session.account == nil {
+            token = nil
+        } else if let value = session.token {
+            token = value
+        } else {
+            await finishOfficial(message: nil)
+            return
+        }
+        do {
+            let request = try AuthRequestBuilder.makeFormRequest(
+                url: configuration.baseURL.appendingPathComponent("api/activity/info"),
+                fields: ["id": String(activityID)],
+                token: token)
+            let (data, status) = try await session.compositionTransport.send(request)
+            if Task.isCancelled { return }
+            let envelope = try? JSONDecoder().decode(RegistrationActivityInfoEnvelope.self, from: data)
+            if status == 401 || envelope?.code == 401 {
+                _ = try? await session.activityDetail(id: activityID)
+                if !Task.isCancelled { onChange(false, nil) }
+                return
+            }
+            if !(200..<300).contains(status) {
+                if !Task.isCancelled { onChange(true, envelope?.message) }
+                return
+            }
+            if let code = envelope?.code, code != 200 {
+                // Business refusal, or a cancelled activity (not this error). The subtitle is `msg` only.
+                if envelope?.cancelled == true {
+                    if !Task.isCancelled { onChange(false, nil) }
+                } else if !Task.isCancelled {
+                    onChange(true, envelope?.message)
+                }
+                return
+            }
+            if envelope?.code == 200, let access = envelope?.access {
+                if case .allowed(let detail) = access, detail.summary.id != activityID {
+                    await finishOfficial(message: envelope?.message)
+                    return
+                }
+                if !Task.isCancelled { onChange(false, nil) }
+                return
+            }
+            if envelope?.code == 200, envelope?.hadData != true {
+                if !Task.isCancelled { onChange(true, envelope?.message) }
+                return
+            }
+            await finishOfficial(message: envelope?.message)
+        } catch is CancellationError {
+            return
+        } catch {
+            // No response body, so there is no server sentence to show. The session reader decides the failure.
+            await finishOfficial(message: nil)
+        }
+    }
+
+    /// The session reader is the fallback when this view cannot see the body. It does not return `msg`.
+    private func finishOfficial(message: String?) async {
+        do {
+            let access = try await session.activityDetail(id: activityID)
+            if Task.isCancelled { return }
+            switch access {
+            case .allowed, .clubRequired, .cancelled:
+                onChange(false, nil)
+            }
+        } catch is CancellationError {
+            return
+        } catch let error as APIError where error == .notConfigured || error == .unauthorized || error == .invalidRequest {
+            if !Task.isCancelled { onChange(false, nil) }
+        } catch {
+            if !Task.isCancelled { onChange(true, message) }
+        }
     }
 }
 
