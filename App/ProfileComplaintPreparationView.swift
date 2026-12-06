@@ -156,10 +156,10 @@ private struct ProfileComplaintPresentationKey: Hashable {
                                     Image(systemName: issue == .signIn ? "person.crop.circle.badge.exclamationmark" : issue == .denied ? "lock" : "exclamationmark.triangle")
                                 }
                             } description: {
-                                // MP complaint/index.wxml:31 sub="{{errorMsg}}". The read model keeps the fallback
-                                // (index.js:205 / :212), not the server sentence.
-                                if issue == .failed {
-                                    Text(LocalizedStringKey(model.isNetworkFailure ? "profile.complaint.read.network" : "profile.complaintP2.loadFailed.generic"))
+                                // index.wxml:31 sub="{{errorMsg}}". issueSourceSubtitle is the server msg, or
+                                // 可投诉活动加载失败，请重试, or 网络异常，请重试 for a network failure.
+                                if issue == .failed, let subtitle = model.issueSourceSubtitle {
+                                    Text(verbatim: subtitle)
                                         .accessibilityIdentifier("profile.complaint.issue")
                                 } else if issue == .signIn {
                                     // index.js:176 401 → _showReadLogin fallback 请重新登录 (wxml:19 sub).
