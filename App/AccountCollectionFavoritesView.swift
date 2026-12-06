@@ -612,7 +612,8 @@ private enum AccountCollectionFavoriteRefreshCopy {
         List {
             if let nodes {
                 if refreshFailed {
-                    CYInlineError(text: Text("playerJourney.parity.list.unavailable"), retryTitle: "action.retry", onRetry: { Task { await load() } })
+                    // Same sentence as the empty-load line: no server sentence, and this read is not successStatusAbnormal.
+                    CYInlineError(text: Text("accountCollection.favorites.failed"), retryTitle: "action.retry", onRetry: { Task { await load() } })
                         .accessibilityIdentifier("playerGap.cityFavorites.failed")
                 }
                 if nodes.isEmpty {
@@ -623,7 +624,7 @@ private enum AccountCollectionFavoriteRefreshCopy {
                     NavigationLink {
                         MPReviewedPageScreen(page: "subpackageRoam/poi-detail/index", query: ["poiId": String(node.id), "name": node.name])
                     } label: { row(node) }
-                        .accessibilityHint(Text("fixr8.favorites.node.openHint"))
+                        .modifier(AccountCollectionNodeOpenHint(name: node.name))
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button("playerGap.cityFavorites.remove", role: .destructive) { pendingRemoval = node }
                                 .disabled(removing != nil)
@@ -647,7 +648,7 @@ private enum AccountCollectionFavoriteRefreshCopy {
                         .accessibilityIdentifier("playerGap.cityFavorites.end")
                 }
             } else if failed {
-                AccountCollectionIssueView(issue: nodeFailure, retry: { Task { await load() } }, favorites: true)
+                AccountCollectionIssueView(issue: .server(nodeReadFailure), retry: { Task { await load() } }, favorites: true)
             } else {
                 CYSkeleton(variant: .row, label: "accountCollection.loading")
                     .listRowBackground(Color.clear)
@@ -669,9 +670,10 @@ private enum AccountCollectionFavoriteRefreshCopy {
         }
     }
 
-    /// Empty node load with no server sentence uses the abnormal-status line under 收藏加载失败.
-    private var nodeFailure: AccountCollectionIssue {
-        .server(PlayerCapabilityCopy.text("服务暂不可用，请稍后重试", "The service is temporarily unavailable. Try again later.", locale))
+    /// `favoriteCityNodes()` drops the response, so there is no server sentence and no abnormal-status flag.
+    /// mylike.js then uses the refused/failed fallback. 服务暂不可用，请稍后重试 is only `successStatusAbnormal`.
+    private var nodeReadFailure: String {
+        String(localized: LocalizedStringResource("accountCollection.favorites.failed", locale: locale))
     }
 
     private func row(_ node: CityFavoriteNode) -> some View {
@@ -687,7 +689,8 @@ private enum AccountCollectionFavoriteRefreshCopy {
             .clipShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: node.name.isEmpty ? "—" : node.name).cyText(.cardTitle).cyWrapText()
+                // mylike.wxml paints {{item.name}} with no placeholder. A missing name stays blank.
+                if !node.name.isEmpty { Text(verbatim: node.name).cyText(.cardTitle).cyWrapText() }
                 if let address = node.address, !address.isEmpty { Text(verbatim: address).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
                 if removing == node.id { ProgressView().controlSize(.small) }
                 if removalFailed == node.id {
@@ -700,7 +703,8 @@ private enum AccountCollectionFavoriteRefreshCopy {
                 }
             }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: node.name.isEmpty ? .ignore : .combine)
+        .modifier(AccountCollectionNamelessNodeLabel(name: node.name, locale: locale))
         .accessibilityIdentifier("playerGap.cityFavorites.row.\(node.id)")
     }
 
@@ -740,6 +744,32 @@ private enum AccountCollectionFavoriteRefreshCopy {
         } else {
             removalFailed = node.id
             removalMessage = reply.message
+        }
+    }
+}
+
+/// A nameless 据点 paints no title. The cover's spoken label is 打开收藏据点.
+private struct AccountCollectionNamelessNodeLabel: ViewModifier {
+    let name: String
+    let locale: Locale
+    func body(content: Content) -> some View {
+        Group {
+            if name.isEmpty {
+                content.accessibilityLabel(Text(verbatim: PlayerCapabilityCopy.text("打开收藏据点", "Open saved place", locale)))
+            } else {
+                content
+            }
+        }
+    }
+}
+
+/// Named rows keep the existing open hint. A blank name uses the spoken label alone.
+private struct AccountCollectionNodeOpenHint: ViewModifier {
+    let name: String
+    func body(content: Content) -> some View {
+        Group {
+            if name.isEmpty { content }
+            else { content.accessibilityHint(Text("fixr8.favorites.node.openHint")) }
         }
     }
 }
