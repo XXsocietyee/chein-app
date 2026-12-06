@@ -101,12 +101,18 @@ final class SquareXcxParityTests: XCTestCase {
         XCTAssertNil(SquareListTime.chinese("not a time", now: base))
     }
 
-    func testListCountBlanksZeroAndKeepsUnknownDash() {
-        XCTAssertEqual(SquareCountDisplay.listText(nil), SquareCountDisplay.unknownMark)
-        XCTAssertEqual(SquareCountDisplay.listText(-2), SquareCountDisplay.unknownMark)
+    func testListCountBlanksZeroAndMissing() {
+        XCTAssertEqual(SquareCountDisplay.listText(nil), "")
+        XCTAssertEqual(SquareCountDisplay.listText(-2), "")
         XCTAssertEqual(SquareCountDisplay.listText(0), "")
         XCTAssertEqual(SquareCountDisplay.listText(4), "4")
+        XCTAssertEqual(SquareCountDisplay.text(nil), SquareCountDisplay.unknownMark)
         XCTAssertEqual(SquareCountDisplay.text(0), "0")
+        XCTAssertEqual(SquareListCountSpeech.like(liked: false, count: nil), "点赞，当前 0")
+        XCTAssertEqual(SquareListCountSpeech.like(liked: true, count: 2), "取消点赞，当前 2")
+        XCTAssertEqual(SquareListCountSpeech.comment(count: nil), "查看评论，当前 0")
+        XCTAssertEqual(SquareListCountSpeech.repost(reposted: false, count: nil), "转发，当前 0")
+        XCTAssertEqual(SquareListCountSpeech.repost(reposted: true, count: 1), "撤销转发，当前 1")
     }
 
     func testListFollowLinkRepostAndSelfOnlyRejection() throws {
