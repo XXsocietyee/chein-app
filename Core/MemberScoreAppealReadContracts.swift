@@ -25,18 +25,26 @@ public struct MemberScoreAppealRow: Decodable, Equatable, Identifiable {
     public let createTime: String?
     public var id: String { "\(kind.rawValue):\(recordID)" }
     public var canReadSession: Bool { sessionID != nil && topicID != nil }
-    enum CodingKeys: String, CodingKey { case recordID = "id", sessionID = "sessionId", topicID = "topicId", kind, status, title = "topicName", nodeID = "nodeId", createTime }
+    enum CodingKeys: String, CodingKey { case recordID = "id", sessionID = "sessionId", topicID = "topicId", kind, status, title = "topicName", nodeID = "nodeId", nodeIndex, createTime }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         recordID = try c.decode(Int64.self, forKey: .recordID)
         sessionID = try c.decodeIfPresent(Int64.self, forKey: .sessionID)
         topicID = try c.decodeIfPresent(Int64.self, forKey: .topicID)
-        nodeID = try c.decodeIfPresent(Int64.self, forKey: .nodeID)
+        // appeal-mine/view.js: a present nodeId, including null and 0, hides nodeIndex. Only a positive id is kept. The row stays.
+        let nodeKey: CodingKeys = c.contains(.nodeID) ? .nodeID : .nodeIndex
+        nodeID = try Self.positiveNode(c, key: nodeKey)
         kind = try c.decode(MemberScoreAppealKind.self, forKey: .kind)
         status = try c.decode(MemberScoreAppealStatus.self, forKey: .status)
         title = try c.decodeIfPresent(String.self, forKey: .title)
         createTime = try c.decodeIfPresent(String.self, forKey: .createTime)
-        guard recordID > 0, [sessionID, topicID, nodeID].allSatisfy({ $0 == nil || $0! > 0 }) else { throw MemberScoreListFailure.malformed }
+        guard recordID > 0, [sessionID, topicID].allSatisfy({ $0 == nil || $0! > 0 }) else { throw MemberScoreListFailure.malformed }
+    }
+
+    /// Live `positiveId`. A missing, null, or non-positive value is no node, not a malformed row.
+    private static func positiveNode(_ c: KeyedDecodingContainer<CodingKeys>, key: CodingKeys) throws -> Int64? {
+        guard let value = try c.decodeIfPresent(Int64.self, forKey: key), value > 0 else { return nil }
+        return value
     }
 }
 public struct MemberScoreAppealPage: Decodable {
