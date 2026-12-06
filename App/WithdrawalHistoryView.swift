@@ -92,14 +92,17 @@ import SwiftUI
     }
 }
 
-/// MP L09-023 `moneyText` (`scene-member-withdraw-history`): `−¥` and the site digits.
-/// Zero is `¥0`. Any other amount is `−¥` plus whole yuan with no fraction, one decimal otherwise,
+/// MP L09-023 `moneyText` plus the wxml fallback `money.amount2(null)`.
+/// A real zero is `¥0`. Any other amount is `−¥` plus whole yuan with no fraction, one decimal otherwise,
 /// and two decimals only when the hundredths place is non-zero (`−¥12.3`, `−¥8`, `−¥0.01`).
-/// Chinese paints that string. Other languages keep `LocaleDisplay` (narrow `¥`, U+2212).
-/// A missing amount stays "—": this page does not say 金额待确认, and an unknown amount is not shown as 0.
+/// Chinese paints that string. `moneyText` returns null for a missing or invalid amount, and
+/// `amount2(null)` is `¥0`, so the Chinese row and detail sheet paint `¥0` (not a dash, not 金额待确认).
+/// Other languages keep `LocaleDisplay` for a real amount, and "—" when the amount is missing.
 enum WithdrawalAmountDisplay {
     static func text(_ row: WithdrawalHistoryRow, locale: Locale) -> String {
-        guard let amount = row.receivedAmount else { return "—" }
+        guard let amount = row.receivedAmount else {
+            return LocaleDisplay.isChinese(locale) ? "¥0" : "—"
+        }
         if LocaleDisplay.isChinese(locale) { return siteYuan(amount) }
         return LocaleDisplay.money(amount, negative: amount != 0, locale: locale)
     }
@@ -158,14 +161,15 @@ struct WithdrawalHistoryRowView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
-    /// a11y-dt r3: a missing time / amount shows "—" but is spoken "Unknown" / "未知", not "dash".
+    /// a11y-dt r3: a missing time shows "—" but is spoken "Unknown" / "未知", not "dash".
     private var timeText: Text {
         if let time = row.createTime { return Text(verbatim: LocaleDisplay.civil(time, locale: locale)) }
         return Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue"))
     }
     private var amountText: Text {
-        if row.receivedAmount == nil { return Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue")) }
-        return Text(verbatim: WithdrawalAmountDisplay.text(row, locale: locale))
+        let shown = WithdrawalAmountDisplay.text(row, locale: locale)
+        if shown == "—" { return Text(verbatim: shown).accessibilityLabel(Text("growth.unknownValue")) }
+        return Text(verbatim: shown)
     }
     private var tone: CYStatusTone {
         switch row.status {
@@ -192,10 +196,11 @@ struct WithdrawalHistoryDetailSheet: View {
             List {
                 Section {
                     LabeledContent("withdrawal.history.detail.amount") {
-                        if row.receivedAmount == nil {
-                            Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue"))
+                        let shown = WithdrawalAmountDisplay.text(row, locale: locale)
+                        if shown == "—" {
+                            Text(verbatim: shown).accessibilityLabel(Text("growth.unknownValue"))
                         } else {
-                            Text(verbatim: WithdrawalAmountDisplay.text(row, locale: locale)).monospacedDigit()
+                            Text(verbatim: shown).monospacedDigit()
                         }
                     }
                     LabeledContent("withdrawal.history.detail.status") { Text(LocalizedStringKey(row.statusKey)) }
