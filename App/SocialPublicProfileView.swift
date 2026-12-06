@@ -18,6 +18,7 @@ import SwiftUI
     var selfEditAccess: ProfileSelfEditAccess? = nil
     var selfEditDiagnostics: (@MainActor (ProfileSelfEditTicket?, ProfileSelfEditTicket, ProfileSelfEditContext?) -> String)? = nil
     var localCoverOwner: ProfileLocalCoverOwner? = nil
+    /// Call sites still pass this. The live page does not paint 发消息, so the value is not shown.
     var showsStartChat = true
     var isCurrent: @MainActor () -> Bool = { true }
     /// MP `userinfo?tab=` (A2-06): `projects` is the MP key for 我的; unknown keys keep the default 帖文.
@@ -32,12 +33,11 @@ import SwiftUI
     @State private var tab = Tab.posts
     @State private var appliedInitialTab = false
     @State private var workImagePreview: SocialProfileImagePreview?
-    /// A2-03 (发消息): the IM conversation opened in place; needs a host-provided destination.
-    @State private var openedConversationID: Int?
-    /// 1128 gap #10 (M-17c): bumped after a server-confirmed 关注 / 取消关注 so the profile (friends / following /
+    /// 1128 gap #10 (M-17c): bumped after a server-confirmed 关注 / 取消关注 so the profile (following /
     /// followers counts and the relation) is read again, as the MP re-reads after `follow/action`.
     @State private var relationRevision = 0
-    @Environment(\.socialConversationDestination) private var conversationDestination
+    /// MP `cy-profile` more sheet cell 举报 opens the report sheet (`onReportMember`).
+    @State private var reportTarget: UGCReportPresentationTarget?
     @State private var selfEditNavigation = ProfileSelfEditNavigation()
     @StateObject private var identityShareOwner = ProfileIdentitySharePageOwner()
     /// mp-nav r3: the loaded nickname for the visitor share title (MP cy/profile `getSharePayload` 「<昵称> 的城市主页」).
@@ -82,11 +82,9 @@ import SwiftUI
                     access: weeklyPointsAccess, isCurrent: isCurrent)
             }
             if memberID <= 0 {
-                // Mini-program userinfo missing-param state: centred empty state with a back-to-home CTA.
+                // pages/userinfo missing userId: page title 个人主页, cy-empty missing-param title 链接已失效, cta 返回. No second sentence.
                 ContentUnavailableView {
-                    Label { Text("profile.incompleteLink.title").accessibilityIdentifier("social.incompleteLink.title") } icon: { Image(systemName: "link.badge.plus") }
-                } description: {
-                    Text("social.incompleteLink")
+                    Label { Text("social.incompleteLink").accessibilityIdentifier("social.incompleteLink.title") } icon: { Image(systemName: "link.badge.plus") }
                 } actions: { CYStateActions {
                     Button { dismiss() } label: { Text("profile.incompleteLink.backHome") }
                         .buttonStyle(.cy(.primary))
@@ -141,9 +139,18 @@ import SwiftUI
                             ProfilePublicAvatar(source: profile.avatar, name: profile.nickname)
                             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                                 if let name = profile.nickname { Text(verbatim: name).font(.title2.bold()).accessibilityAddTraits(.isHeader).fixedSize(horizontal: false, vertical: true) }
-                                else { Text("square.unknownAuthor").font(.title2.bold()).accessibilityAddTraits(.isHeader).fixedSize(horizontal: false, vertical: true) }
-                                // MP cy/profile wxml:69 `wx:if="{{growthLevel > 0}}"`: no level line (never "— 城市探索者") until it is known.
-                                if let level = profile.level, level > 0 {
+                                else if isOtherProfile(profile) {
+                                    // identity-sync resolveSelfIdentity: a blank player nickname paints 探索者.
+                                    Text("growth.explorer").font(.title2.bold()).accessibilityAddTraits(.isHeader).fixedSize(horizontal: false, vertical: true)
+                                } else { Text("square.unknownAuthor").font(.title2.bold()).accessibilityAddTraits(.isHeader).fixedSize(horizontal: false, vertical: true) }
+                                if isOtherProfile(profile) {
+                                    // loadUserData forces growthLevel 0 on someone else's page, so Lv.N 城市探索者 is not painted.
+                                    // roleBadge paints CLUB / 官方; a player or a merchant role on this head paints nothing.
+                                    if let badge = publicRoleBadge(profile.role) {
+                                        Text(verbatim: badge).cyText(.bodyCompact).foregroundStyle(.secondary)
+                                    }
+                                } else if let level = profile.level, level > 0 {
+                                    // Own page: MP cy/profile wxml:69 `wx:if="{{growthLevel > 0}}"`.
                                     HStack(spacing: 6) {
                                         Text(verbatim: CYLevelText.text(level))
                                         Text("member.card.levelTitle", tableName: "MemberProfile")
@@ -161,59 +168,30 @@ import SwiftUI
                             ProfileIdentityShareSection(profile: profile, reader: reader, isCurrent: isCurrent, owner: identityShareOwner)
                                 .id(ProfileIdentityShareViewIdentity(profile: profile, reader: reader))
                         }
-                        if actions == nil || actions?.identity.accountID == profile.id,
-                           reader.identity.accountID != profile.id, let followed = profile.isFollowed {
-                            // Read-only viewers keep the relationship line; for other members it lives on the 关注 button (A2-03).
-                            // The MP has no relationship line on one's own page, and an unknown relation is not shown as
-                            // "? —" data (18:15 sweep): the row appears only for another member with a known answer.
-                            LabeledContent("social.followStatus") {
-                                if followed { Label("social.following", systemImage: "checkmark").foregroundStyle(.secondary) }
-                                else { Text("social.notFollowing").foregroundStyle(.secondary) }
-                            }
-                        }
                         if let actions, actions.identity.accountID != profile.id {
-                            // Mini-program other-player head: 关注 and 发消息 side by side as two pills.
-                            // a11y-dt r3: stacked full width at accessibility sizes (same order), never truncated.
-                            let pillLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: CYSpacing.sm))
-                                                                          : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
-                            pillLayout {
-                                // A2-03: MP 关注 toggles in place (处理中… → ✓ 已关注), no editor page.
-                                SocialProfileInlineFollowButton(memberID: profile.id, serverFollowed: profile.isFollowed, coordinator: actions,
-                                                                onConfirmed: bumpRelationRevision) { title, image in
-                                    profilePill(title, systemImage: image)
-                                }
-                                if showsStartChat {
-                                    if conversationDestination != nil {
-                                        // A2-03: MP 发消息 opens the chat directly. The send is `ProfileIMStartContract`.
-                                        SocialProfileInlineStartChatButton(memberID: profile.id, coordinator: actions,
-                                                                           onOpen: { openedConversationID = $0 }) { title, image in
-                                            profilePill(title, systemImage: image)
-                                        }
-                                    } else {
-                                        // Hosts without an IM destination keep the reviewed editor (purpose: .startChat).
-                                        NavigationLink { SocialActionEditorView(purpose: .startChat, target: .member(profile.id), coordinator: actions) } label: {
-                                            profilePill(Text("social.editor.startChat"), systemImage: "message")
-                                        }
-                                    }
-                                }
+                            // cy-profile public head: one 关注 pill (处理中… → 已关注). 发消息 was removed
+                            // (de13d8e3, 「移除他人玩家主页 1v1 发消息」). No separate 关系 / 未关注 row.
+                            SocialProfileInlineFollowButton(memberID: profile.id, serverFollowed: profile.isFollowed, coordinator: actions,
+                                                            onConfirmed: bumpRelationRevision) { title, image in
+                                profilePill(title, systemImage: image)
                             }
                             .buttonStyle(.cy(.secondary))
                         }
-                        if reader.identity.accountID != profile.id, profile.id > 0 {
-                            UGCProfileSafetyActionsSection(memberID: profile.id, displayName: profile.nickname)
-                        }
-                        if profile.id == memberID, let accountID = reader.identity.accountID,
-                           accountID != memberID, memberID > 0, isCurrent() {
-                            PersonalLocationShareOfferedLink(recipientId: Int64(memberID), titleKey: "personalLocationShare.title.person", identifier: "social.personalLocationShare")
+                    }
+                    // Someone else's page: 关注 / 粉丝 only (好友 removed). A missing count paints 0
+                    // (`followNum == null ? 0`), and the row stays up even at 0/0.
+                    // Own page keeps 好友 / 关注 / 粉丝, with an em dash when a count was omitted.
+                    if isOtherProfile(profile) {
+                    Section {
+                        let counterLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0))
+                                                                         : AnyLayout(HStackLayout(spacing: 0))
+                        counterLayout {
+                            profileCounter(profile.following ?? 0, id: "following") { Text("member.card.following", tableName: "MemberProfile") }
+                            profileCounter(profile.followers ?? 0, id: "followers") { Text("member.card.fans", tableName: "MemberProfile") }
                         }
                     }
-                    // Mini-program cy-profile counters: 好友 / 关注 / 粉丝, em dash when the server omitted one.
-                    // MP `pc-stats` hides on one's own page at 0/0/0 (1121 N5); with all three unknown the row is not
-                    // shown as "— — —" data either (18:15 sweep).
-                    if showsCounters(profile) {
+                    } else if showsCounters(profile) {
                     Section {
-                        // a11y-dt r3: three columns left ~125 pt per label at AX sizes ("Followers" broke mid-word);
-                        // stacked in the same MP order there.
                         let counterLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0))
                                                                          : AnyLayout(HStackLayout(spacing: 0))
                         counterLayout {
@@ -282,9 +260,21 @@ import SwiftUI
                             ProfileSelfGrowthEntry(memberID: memberID, accountReader: reader,
                                 access: selfGrowthAccess, isCurrent: isCurrent)
                         }
-                        if let memberAttributesService, isCurrent() {
+                        if !isOtherProfile(profile), let memberAttributesService, isCurrent() {
                             MemberAttributesSection(service: memberAttributesService)
                         }
+                        if isOtherProfile(profile) {
+                            // Public 成就: 发布内容 (missing topic or activity paints 0), 获赞 and 粉丝 stay — when omitted.
+                            Section {
+                                let counterLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0))
+                                                                                 : AnyLayout(HStackLayout(spacing: 0))
+                                counterLayout {
+                                    profileCounter(publicPublishedCount(profile), id: "published") { Text("social.published") }
+                                    profileCounter(profile.likes, id: "likes") { Text("social.likes") }
+                                    profileCounter(profile.followers, id: "achievementFans") { Text("social.followers") }
+                                }
+                            }
+                        } else {
                         Section("social.achievements") {
                             SocialOptionalCount(title: "social.published", count: profile.published)
                             SocialOptionalCount(title: "social.likes", count: profile.likes)
@@ -296,6 +286,7 @@ import SwiftUI
                             }.accessibilityIdentifier("social.profile.friends")
                             SocialOptionalCount(title: "social.followers", count: profile.followers)
                             SocialOptionalCount(title: "social.followingCount", count: profile.following)
+                        }
                         }
                     case .about:
                         if let personalToolsAccess {
@@ -314,12 +305,15 @@ import SwiftUI
                                     .accessibilityIdentifier("profile.selfEdit.open")
                             }
                         }
+                        // Someone else's empty 兴趣标签 block is omitted. 还没有兴趣标签 is only the own-page add-interest empty line's stand-in.
+                        if !isOtherProfile(profile) || !profile.interests.isEmpty {
                         Section("social.interests") {
                             if profile.interests.isEmpty { Text("social.noInterests").foregroundStyle(.secondary) }
                             ForEach(profile.interests) { item in Label { Text(verbatim: item.name) } icon: { Image(systemName: "tag") } }
                         }
-                        // A1-05: MP 关于 › 加入时间; hidden when the server sent none.
-                        if let joinDate = profile.joinDate {
+                        }
+                        // joinDate is computed in cy-profile js and is not painted in the wxml. Own page keeps the row.
+                        if !isOtherProfile(profile), let joinDate = profile.joinDate {
                             Section {
                                 LabeledContent("profile.about.joinDate") { Text(verbatim: LocaleDisplay.civil(joinDate, locale: locale)).monospacedDigit() }
                                     .accessibilityIdentifier("profile.about.joinDate")
@@ -348,7 +342,9 @@ import SwiftUI
             }
         }
         }
-            .cyPageTitle("social.profile")
+            .cyPageTitle(showsOtherMemberTitle
+                ? String.LocalizationValue(stringLiteral: "social.publicProfile.navTitle")
+                : String.LocalizationValue(stringLiteral: "social.profile"))
             // 11-28 05:35 sweep: posts refresh by pull-down, as in the MP (no refresh row).
             .cyRefreshable { await refreshPage() }
             .cyHideTabBar()
@@ -370,18 +366,17 @@ import SwiftUI
             }
             .accessibilityIdentifier("social.profile")
             .cyFullScreenCover(item: $workImagePreview) { preview in SocialProfileImagePreviewPager(preview: preview) }
-            .navigationDestination(item: $openedConversationID) { id in
-                if let conversationDestination { conversationDestination(id) }
-            }
+            .cySheet(item: $reportTarget) { target in UGCReportSheet(presentation: target) }
             .toolbar {
                 if reader.identity.accountID != memberID, memberID > 0,
                    let shareURL = PublicContentShareLink.playerProfile(memberID: memberID) {
                     // mp-nav r3: MP userinfo.js:70-77 / cy/profile getSharePayload: a visitor shares
                     // `/pages/userinfo/userinfo?userId=<id>` titled 「<昵称> 的城市主页」.
                     ToolbarItem(placement: .topBarTrailing) {
-                        let name = (shareNickname ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                        let title = name.isEmpty ? appLocalized("social.profile.shareFallbackTitle", locale: locale)
-                            : String(format: appLocalized("social.profile.shareTitle %@", locale: locale), name)
+                        let rawName = (shareNickname ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                        // getSharePayload: `(userInfo.nickname || '探索者') + ' 的城市主页'`.
+                        let name = rawName.isEmpty ? appLocalized("growth.explorer", locale: locale) : rawName
+                        let title = String(format: appLocalized("social.profile.shareTitle %@", locale: locale), name)
                         ShareLink(item: shareURL, subject: Text(verbatim: title), message: Text(verbatim: title)) {
                             Label("social.profile.share", systemImage: "square.and.arrow.up")
                         }
@@ -389,18 +384,22 @@ import SwiftUI
                     }
                 }
                 if reader.identity.accountID != memberID, memberID > 0 {
+                    // More-sheet cell is 举报. 屏蔽 is not on this page (the cell was removed until the write exists).
                     ToolbarItem(placement: .topBarTrailing) {
-                        UGCSafetyMenuButton(
-                            presentation: UGCReportPresentationTarget(
+                        Button {
+                            reportTarget = UGCReportPresentationTarget(
                                 target: .member(memberID: memberID),
-                                authorMemberID: memberID
+                                subjectTitle: shareNickname
                             )
-                        )
+                        } label: {
+                            Label("ugc.safety.action.report", tableName: "UGCSafety")
+                        }
                         .accessibilityIdentifier("social.profile.safetyMenu")
                     }
                 }
             }
             .onAppear {
+                _ = showsStartChat
                 guard !appliedInitialTab else { return }
                 appliedInitialTab = true
                 switch initialTab {
@@ -415,13 +414,35 @@ import SwiftUI
             }
     }
     private func bumpRelationRevision() { relationRevision &+= 1 }
+    /// Another member's page (`viewer="other"` and the signed-in id is not the subject). A missing account id still counts.
+    private func isOtherProfile(_ profile: SocialPublicProfile) -> Bool {
+        reader.identity.accountID != profile.id
+    }
+    private var showsOtherMemberTitle: Bool {
+        memberID > 0 && reader.identity.accountID != memberID
+    }
+    /// roleBadge: club → CLUB, official → 官方. Player paints nothing. Merchant on the player head is cleared.
+    private func publicRoleBadge(_ role: String?) -> String? {
+        switch role {
+        case "club": return "CLUB"
+        case "official": return "官方"
+        default: return nil
+        }
+    }
+    /// `(topicNum || 0) + (activityNum || 0)`. Overflow cannot be painted as that sum, so it stays unknown.
+    private func publicPublishedCount(_ profile: SocialPublicProfile) -> Int? {
+        let topics = profile.topics ?? 0
+        let activities = profile.activities ?? 0
+        let sum = topics.addingReportingOverflow(activities)
+        return sum.overflow ? nil : sum.partialValue
+    }
     /// Pull to refresh (MP pull-down): 帖文 reloads the retained author feed; 我的项目 and 成就 medals reload on the bumped token.
     private func refreshPage() async {
         pullRefreshToken &+= 1
         guard tab == .posts, !authorPosts.isBusy else { return }
         await authorPosts.refresh(memberID: memberID, accountReader: reader, squareReader: squareReader, isCurrent: isCurrent)
     }
-    /// Label for the side-by-side bordered 关注 / 发消息 buttons.
+    /// Label for the bordered 关注 button.
     @ViewBuilder private func profilePill(_ title: Text, systemImage: String?) -> some View {
         Group {
             if let systemImage { Label { title } icon: { Image(systemName: systemImage) } }
@@ -634,6 +655,7 @@ struct ProfileSelfCouponContext: Hashable {
     @State private var override: Bool?
     @State private var failed = false
     @State private var succeeded = 0
+    @State private var outcomeToast: LocalizedStringKey?
     private var followed: Bool? { override ?? serverFollowed }
     var body: some View {
         VStack(spacing: CYSpacing.xxs) {
@@ -642,16 +664,19 @@ struct ProfileSelfCouponContext: Hashable {
                 else if followed == true { label(Text("social.following"), "checkmark") }
                 else { label(Text("social.editor.follow"), "plus") }
             }
-            .disabled(busy || followed == nil || coordinator.identity.accountID == nil)
+            // A missing isFollow paints 关注 and can be tapped (`isFollow == 1` is the only followed state).
+            .disabled(busy || coordinator.identity.accountID == nil)
             .accessibilityValue(busy ? Text("social.follow.pending") : Text(verbatim: ""))
             .accessibilityHint(followed == true ? Text("social.editor.unfollow") : Text(verbatim: ""))
             .accessibilityIdentifier("social.profile.follow")
             if failed {
-                Text("social.follow.failed").font(.footnote).foregroundStyle(CYColor.dangerText)
+                // toggleFollow failure toast fallback is 操作失败 (server msg when present; this path has no msg).
+                Text("i18nR3.actionFailed").font(.footnote).foregroundStyle(CYColor.dangerText)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("social.profile.follow.failed")
             }
         }
+        .cyToast(message: $outcomeToast, tone: .success)
         .sensoryFeedback(.success, trigger: succeeded)
         .onChange(of: serverFollowed) { _, _ in override = nil }
         .onDisappear {
@@ -668,7 +693,9 @@ struct ProfileSelfCouponContext: Hashable {
             guard !Task.isCancelled, coordinator.identity == identity else { coordinator.cancel(review); return }
             await coordinator.confirm(review)
             if case .acknowledged(let receipt) = coordinator.state(target: .member(memberID)) {
-                override = receipt.followed ?? !(review.snapshot.profile?.isFollowed ?? false)
+                let next = receipt.followed ?? !(review.snapshot.profile?.isFollowed ?? false)
+                override = next
+                outcomeToast = next ? "social.publicProfile.followed" : "social.publicProfile.unfollowed"
                 succeeded += 1
                 onConfirmed()
             } else {
