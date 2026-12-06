@@ -127,12 +127,11 @@ public struct TopicTemplateDeckPreviewView: View {
                 }
                 .buttonStyle(.cy(.secondary))
 
-                if !preview.isReadonly {
-                    Button(action: onUseTemplate) {
-                        Text("topicPreview.useTemplate").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.cy(.primary))
+                Button(action: onUseTemplate) {
+                    Text("topicPreview.useTemplate").frame(maxWidth: .infinity)
                 }
+                .buttonStyle(.cy(.primary))
+                .accessibilityIdentifier("topicTemplate.use")
             }
         }
     }
