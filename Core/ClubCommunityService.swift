@@ -25,8 +25,11 @@ public struct RelationCreativeSquareLane: Equatable, Sendable {
     public let posts: [Post]
     public let hasMore: Bool
     public let nextCursor: Int?
-    public init(posts: [Post], hasMore: Bool, nextCursor: Int?) {
-        self.posts = posts; self.hasMore = hasMore; self.nextCursor = nextCursor
+    /// MP talent/list `canUseCommunity`: a guest 401 on the club feed still shows this lane.
+    /// False means the lane is off, so that 401 is 登录后查看帖文.
+    public let available: Bool
+    public init(posts: [Post], hasMore: Bool, nextCursor: Int?, available: Bool = true) {
+        self.posts = posts; self.hasMore = hasMore; self.nextCursor = nextCursor; self.available = available
     }
 }
 
@@ -137,11 +140,24 @@ public struct ClubCommunityService {
     }
     /// Discover feed. Body is `{"scope":"all","limit":N}` plus optional `beforeId`. `clubCount` is not required.
     public func readDiscoverFeed(limit: Int, beforeID: Int?, session: ClubCommunitySession, community: RelationCreativeSquareLane? = nil, check: () throws -> Void) async throws -> ClubCommunitySnapshot {
-        guard session.identity.isSignedIn else { throw ClubCommunityFailure.forbidden }
-        let request = try AccountPublishMPContract.clubPostFeedRequest(baseURL: baseURL, limit: limit, beforeID: beforeID, token: session.token)
+        // MP talent/list index.js:182-190: scope=all is open to guests. Only a real 401 becomes 登录后查看帖文.
+        let token = session.identity.isSignedIn ? session.token : nil
+        let request = try AccountPublishMPContract.clubPostFeedRequest(baseURL: baseURL, limit: limit, beforeID: beforeID, token: token)
         try check()
         let (data, status) = try await transport.send(request)
         try check()
+        if status == 401 || Self.businessCode(data) == 401 {
+            // MP talent/list index.js:184-189: a guest 401 keeps the community lane when it is on
+            // (empty club rows, then 还没有帖文 if that lane is empty). Community off, or a signed-in 401, does not.
+            if !session.identity.isSignedIn, let community, community.available {
+                let shown = RelationFeedMerger.merge(club: [], lane: community)
+                return try ClubCommunityPostPage.snapshot(
+                    items: shown, page: nil, clubCount: nil,
+                    feedHasMore: false, feedRequestedBeforeID: beforeID, feedNextBeforeID: nil,
+                    communityLaneIncluded: true, communityHasMore: community.hasMore, communityNextCursor: community.nextCursor)
+            }
+            throw session.identity.isSignedIn ? ClubCommunityFailure.invalid : ClubCommunityFailure.forbidden
+        }
         guard (200..<300).contains(status) else { throw ClubCommunityFailure.invalid }
         let page = try AccountPublishMPContract.discoverFeed(from: data)
         let items = page.posts.compactMap { post -> ClubCommunityFeedItem? in
@@ -490,6 +506,16 @@ public final class ClubCommunityCoordinator {
     /// title matching, a changed count, a new epoch, or new request IDs.
     public func isLocked(_ evidence: ClubCommunityEvidence) -> Bool {
         recoverPendingLock(for: evidence)
+    }
+
+    /// MP talent/list treats HTTP 401 and business code 401 as the sign-in gate. Other codes stay load failures.
+    private static func businessCode(_ data: Data) -> Int? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        if let number = root["code"] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
+            return number.intValue
+        }
+        if let text = root["code"] as? String { return Int(text) }
+        return nil
     }
 }
 

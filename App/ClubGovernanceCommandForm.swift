@@ -117,6 +117,12 @@ import SwiftUI
     @State private var dirty = false
     @State private var locked = false
     @State private var showDiscard = false
+    /// MP notify index.js:86-93: leaving an unsent notice asks 放弃未发送的通知？ Other commands keep the shared draft copy.
+    private var leavingUnsentNotice: Bool { route.operation == .sendNotification && !locked }
+    private var discardTitleKey: String { leavingUnsentNotice ? "club.notify.leaveTitle" : "club.gov.discardTitle" }
+    private var discardActionKey: String { leavingUnsentNotice ? "club.notify.leave" : "club.gov.discard" }
+    private var discardKeepKey: String { leavingUnsentNotice ? "club.notify.keep" : "action.cancel" }
+    private var discardBodyKey: String { leavingUnsentNotice ? "club.notify.leaveMessage" : "club.gov.discardBody" }
     @State private var cancelConfirmReview: ClubGovernanceReview?
     /// verify-r1 3.8 / MC-33: the heavy club commands (封禁, 转让, 撤销身份, 解散) confirm in `ClubConsequenceSheet`,
     /// which replaces the plain confirm, so the organiser is asked once, with the consequences in front of them.
@@ -223,13 +229,13 @@ import SwiftUI
             }
         } }
         .interactiveDismissDisabled(dirty || busy || locked)
-        .cyDialogSheet(Text(verbatim: appLocalized("club.gov.discardTitle", locale: locale)), isPresented: $showDiscard, titleVisibility: .visible) {
+        .cyDialogSheet(Text(verbatim: appLocalized(discardTitleKey, locale: locale)), isPresented: $showDiscard, titleVisibility: .visible) {
             Button(role: .destructive) {
                 showDiscard = false; retirePresentation(); coordinator.cancelReview(); dismiss()
-            } label: { Text(verbatim: appLocalized("club.gov.discard", locale: locale)) }
-            Button(role: .cancel) { showDiscard = false } label: { Text("action.cancel") }
+            } label: { Text(verbatim: appLocalized(discardActionKey, locale: locale)) }
+            Button(role: .cancel) { showDiscard = false } label: { Text(verbatim: appLocalized(discardKeepKey, locale: locale)) }
         } message: {
-            Text(verbatim: locked ? appLocalized("club.gov.unknown", locale: locale) : appLocalized("club.gov.discardBody", locale: locale))
+            Text(verbatim: locked ? appLocalized("club.gov.unknown", locale: locale) : appLocalized(discardBodyKey, locale: locale))
         }
         .cySheet(item: $scheduleSession) { session in Group {
             NavigationStack {
