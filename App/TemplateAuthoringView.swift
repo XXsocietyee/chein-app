@@ -86,6 +86,19 @@ import Combine
         for family in TemplateCreatorFamily.allCases where draft.advanced.enabled(family.rawValue) {
             draft.advanced.setCreatorEnabled(family, false)
         }
+        for section in ["barter", "mixer"] where draft.advanced.enabled(section) {
+            draft.advanced.set(section, "enabled", .bool(false))
+        }
+    }
+    func selectCatalogSection(_ section: String) {
+        guard canEdit, ["barter", "mixer"].contains(section) else { return }
+        disableCompetingGameSections()
+        if draft.advanced.value[section] == nil {
+            draft.advanced.value[section] = section == "barter" ? TemplateBarterMixer.barterDefault : TemplateBarterMixer.mixerDefault
+        }
+        draft.advanced.set(section, "enabled", .bool(true))
+        draft.validationMethod = .manual
+        changed()
     }
     func selectCatalogMethod(_ method: TemplateAuthoringMethod) {
         guard canEdit else { return }
@@ -120,6 +133,12 @@ import Combine
             draft.advanced.value[family.rawValue] = .object(fields)
         }
         draft.validationMethod = method
+        changed()
+    }
+    /// MP bingo `section` is empty: clear node games and do not open a settings section.
+    func selectCatalogBingo() {
+        guard canEdit else { return }
+        disableCompetingGameSections()
         changed()
     }
     func restore() {
@@ -311,6 +330,9 @@ extension EnvironmentValues {
     @StateObject private var undoCenter = ProjectEditUndoCenter()
     @Environment(\.undoManager) private var undoManager
     @State private var gameplayPicker = false
+    @State private var addModuleSheet = false
+    /// 九宫格 is selected. The live section is empty, so this is page state, not a node game.
+    @State private var bingoSettings = false
     @State private var participationSheet = false
     @State private var venueSheet = false
     @State private var categorySheet = false
@@ -670,15 +692,24 @@ extension EnvironmentValues {
         .background { ActivityCoverLifetime(owner: questionImage, departure: {}).frame(width: 0, height: 0) }
         .background { RetainedImagePresenterHost(host: questionImage.pickerHost).frame(width: 0, height: 0) }
         // Categorized Gameplay Picker exposing all 5 MP categories and 37 game types.
+        .cySheet(isPresented: $addModuleSheet) {
+            addModuleSheetContent
+                .cyCreatorAuthoringRoot()
+        }
         .editorSheet(isPresented: $gameplayPicker, family: .gameplayPicker) {
             TemplateGameplayPickerSheet(
                 current: model.draft.validationMethod,
                 locked: !model.canEdit,
-                commit: { picked in model.selectCatalogMethod(picked) },
-                commitGame: { game in model.selectCatalogGame(game) },
-                commitCreatorFamily: { family, mode, method in model.selectCatalogCreatorFamily(family, mode: mode, method: method) },
-                commitD20: { model.selectCatalogD20() },
-                activeKey: TemplateGameplayPickerSheet.activeItem(for: model.draft).id
+                commit: { picked in bingoSettings = false; model.selectCatalogMethod(picked) },
+                commitGame: { game in bingoSettings = false; model.selectCatalogGame(game) },
+                commitCreatorFamily: { family, mode, method in bingoSettings = false; model.selectCatalogCreatorFamily(family, mode: mode, method: method) },
+                commitD20: { bingoSettings = false; model.selectCatalogD20() },
+                commitSection: { section in bingoSettings = false; model.selectCatalogSection(section) },
+                commitBingo: {
+                    bingoSettings = true
+                    model.selectCatalogBingo()
+                },
+                activeKey: bingoSelected ? "bingo" : TemplateGameplayPickerSheet.activeItem(for: model.draft).id
             )
             .cyCreatorAuthoringRoot()
         }
@@ -945,7 +976,11 @@ extension EnvironmentValues {
                 TemplateGlassModuleCard(titleKey: "templateAuthor.validationTitle") {
                     VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                         ForEach(Array(Set(model.draft.publishIssues)).sorted(), id: \.self) { key in
-                            Label(LocalizedStringKey(key), systemImage: "exclamationmark.circle")
+                            Label {
+                                if key.contains(".") { Text(LocalizedStringKey(key)) } else { Text(verbatim: key) }
+                            } icon: {
+                                Image(systemName: "exclamationmark.circle")
+                            }
                                 .cyText(.caption)
                                 .foregroundStyle(CYDS.Tone.danger)
                         }
@@ -1232,6 +1267,79 @@ extension EnvironmentValues {
 
     // MARK: - 4. 玩法模块 Section
 
+    /// 九宫格 is the chosen gameplay and no node section is open.
+    private var bingoSelected: Bool {
+        bingoSettings && model.draft.advanced.enabledGames.isEmpty && model.draft.advanced.enabledCreatorFamilies.isEmpty
+    }
+
+    /// `moduleList.length === 0`. A new template already includes 玩法 and 完成奖励, so this card stays hidden until those are off.
+    private var gameplayModulesEmpty: Bool {
+        !model.draft.finishEnabled && !model.draft.rewardEnabled && !model.draft.storyEnabled && !model.draft.voiceEnabled
+    }
+
+    private var addModuleSheetContent: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    if model.draft.finishEnabled && model.draft.rewardEnabled {
+                        Text(verbatim: locale.pick("全部模块已添加", "Every module is already added"))
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                    if !model.draft.finishEnabled {
+                        addModuleCard(title: "玩法", detail: "") { model.draft.finishEnabled = true }
+                    }
+                    if !model.draft.rewardEnabled {
+                        addModuleCard(title: "完成奖励", detail: "优惠券 / 勋章") { model.draft.rewardEnabled = true }
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x4)
+            }
+            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .cyTransparentEdgeNav()
+            .navigationTitle(Text(verbatim: locale.pick("添加模块", "Add a module")))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { addModuleSheet = false } label: { Text(verbatim: locale.pick("退出", "Leave")) }
+                        .accessibilityLabel("退出添加模块")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button { addModuleSheet = false } label: { Text(verbatim: locale.pick("完成", "Done")) }
+                        .accessibilityLabel("完成添加模块")
+                }
+            }
+        }
+        .cySheet()
+    }
+
+    private func addModuleCard(title: String, detail: String, add: @escaping () -> Void) -> some View {
+        Button(action: add) {
+            HStack(spacing: CYDS.Space.x3) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: title)
+                        .cyText(.bodyMedium, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                    if !detail.isEmpty {
+                        Text(verbatim: detail)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "plus")
+                    .cyText(.bodyMedium, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityHidden(true)
+            }
+            .padding(CYDS.Space.x4)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+    }
+
     @ViewBuilder
     private func gameplayModulesSection(activeCatalog: TemplateGameplayPickerSheet.CatalogItem) -> some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
@@ -1240,6 +1348,22 @@ extension EnvironmentValues {
                 .foregroundStyle(CYDS.Tone.text)
                 .padding(.top, CYDS.Space.x1)
                 .accessibilityAddTraits(.isHeader)
+
+            if gameplayModulesEmpty {
+                TemplateGlassModuleCard {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                        Text(verbatim: locale.pick("还没有添加玩法模块", "No gameplay module yet"))
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                        Button { addModuleSheet = true } label: { Text(verbatim: locale.pick("添加模块", "Add a module")) }
+                            .buttonStyle(.cy(.secondary))
+                            .accessibilityIdentifier("templateAuthor.emptyModules")
+                    }
+                }
+            }
+            if model.draft.advanced.enabled("barter") || model.draft.advanced.enabled("mixer") {
+                TemplateBarterMixerCard(model: model)
+            }
 
             // 4a. Participation White Card (`玩家怎么参与`)
             TemplateGlassModuleCard {
@@ -1321,7 +1445,7 @@ extension EnvironmentValues {
                             .overlay(CYDS.Tone.hairline.opacity(0.35))
 
                         HStack(spacing: CYDS.Space.x3) {
-                            Image(systemName: activeCatalog.systemImage)
+                            Image(systemName: bingoSelected ? "square.grid.3x3" : activeCatalog.systemImage)
                                 .cyText(.bodyMedium, weight: .semibold)
                                 .foregroundStyle(CYDS.Tone.text)
                                 .frame(width: 36, height: 36)
@@ -1329,10 +1453,10 @@ extension EnvironmentValues {
                                 .accessibilityHidden(true)
 
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: activeCatalog.title)
+                                Text(verbatim: bingoSelected ? "九宫格" : activeCatalog.title)
                                     .cyText(.bodyMedium, weight: .semibold)
                                     .foregroundStyle(CYDS.Tone.text)
-                                Text(verbatim: activeCatalog.summary)
+                                Text(verbatim: bingoSelected ? "走到一处点亮一格，连成线就换奖" : activeCatalog.summary)
                                     .cyText(.caption)
                                     .foregroundStyle(CYDS.Tone.text2)
                                     .lineLimit(1)
@@ -1363,7 +1487,14 @@ extension EnvironmentValues {
                                 .overlay(CYDS.Tone.hairline.opacity(0.35))
                             TemplateCreatorConfigurationView(model: model, family: activeFamily, embedded: true)
                         }
-                        if model.draft.advanced.enabledGames.isEmpty && model.draft.advanced.enabledCreatorFamilies.isEmpty {
+                        if bingoSelected {
+                            Divider()
+                                .overlay(CYDS.Tone.hairline.opacity(0.35))
+                            Text(verbatim: "九宫格在主题编辑页配置")
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .accessibilityIdentifier("templateAuthor.bingoSettings")
+                        } else if model.draft.advanced.enabledGames.isEmpty && model.draft.advanced.enabledCreatorFamilies.isEmpty {
                             Divider()
                                 .overlay(CYDS.Tone.hairline.opacity(0.35))
                             TemplateAuthoringCompletionFields(model: model)
@@ -2259,5 +2390,43 @@ struct TemplateGlassModuleCard<Content: View>: View {
         .padding(CYDS.Space.x4)
         .background(CYDS.Tone.card, in: shape)
         .overlay(shape.strokeBorder(CYDS.Tone.hairline.opacity(0.35), lineWidth: CYDS.Size.hairline))
+    }
+}
+
+/// `temp/index` barter and mixer sections. Secret `fb` / `answer` / `wrongReply` stay on the stored object.
+@MainActor struct TemplateBarterMixerCard: View {
+    @ObservedObject var model: TemplateAuthoringModel
+    var body: some View {
+        if model.draft.advanced.enabled("barter") { section("barter", title: "以物换物", field: "title", prompt: "换物题标题") }
+        if model.draft.advanced.enabled("mixer") { section("mixer", title: "调音台", field: "title", prompt: "调音台标题") }
+    }
+    @ViewBuilder private func section(_ key: String, title: String, field: String, prompt: String) -> some View {
+        TemplateGlassModuleCard {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                Text(verbatim: title).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                TextField(prompt, text: Binding(get: { model.draft.advanced.text(key, field) }, set: { value in
+                    model.draft.advanced.set(key, field, .string(value)); model.changed()
+                }))
+                .accessibilityIdentifier("templateAuthor." + key + ".title")
+                if key == "barter" {
+                    ForEach(model.draft.advanced.rows("barter", "items").indices, id: \.self) { index in
+                        TextField("物品名称", text: Binding(get: { model.draft.advanced.rows("barter", "items")[index].object?["name"]?.string ?? "" }, set: { value in
+                            model.draft.advanced.setRow("barter", "items", index: index, key: "name", text: value); model.changed()
+                        }))
+                    }
+                    Button("添加物品") {
+                        var rows = model.draft.advanced.rows("barter", "items")
+                        guard rows.count < 10 else { return }
+                        rows.append(.object(["id": .string("item_\(rows.count + 1)"), "name": .string(""), "icon": .string("")]))
+                        model.draft.advanced.set("barter", "items", .array(rows))
+                        model.changed()
+                    }
+                    .accessibilityIdentifier("templateAuthor.barter.addItem")
+                }
+                ForEach(TemplateBarterMixer.issues(model.draft.advanced), id: \.self) { issue in
+                    Text(verbatim: issue).cyText(.caption).foregroundStyle(CYDS.Tone.danger)
+                }
+            }
+        }
     }
 }
