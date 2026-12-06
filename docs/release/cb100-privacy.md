@@ -15,10 +15,11 @@ The previous sentence named only a walk card. Chinese said the add happened only
 | `App/RoamHistoryShareView.swift` | Rendered walk card | History share |
 | `App/RoamMedalShareView.swift` | Rendered medal card (`roam.medalShare.title` is “Medal card” / “勋章卡”) | `App/RoamHistoryViews.swift` pushes `RoamMedalShareView` |
 | `App/RoamStampSlipPhotoSaver.swift` | The city-stamp slip picture at `pictureURL`, after the slip is torn | `RoamStampSlipSaveRow` in `App/RoamSubpageParityViews.swift` |
+| `App/ClubGroupCodePresentation.swift` | The inline club game-code PNG | 保存到相册 on the group-code sheet |
 
 The product names are the catalog strings already in `Resources/Localizable.xcstrings`: walk card / 足迹卡 (`roam.share.title`), medal card / 勋章卡, City stamp / 城市签 (`roam.experience.cityStamp`), and slip / 小票 (`roamSub.w208.stamp.tear`). The saver writes the picture bytes, not a second rendered card.
 
-English in `Config/Info.plist` and `Resources/InfoPlist.xcstrings`, and zh-Hans in the catalog, now say the app saves a walk card, a medal card, or a city stamp slip picture to Photos when that button is chosen. The Chinese sentence still uses 仅, because those three writes are the only `PHPhotoLibrary` add calls and they all start from that button.
+English in `Config/Info.plist` and `Resources/InfoPlist.xcstrings`, and zh-Hans in the catalog, now say the app saves a walk card, a medal card, a city stamp slip, or a club game code to Photos when that button is chosen. The Chinese sentence still uses 仅, because those writes are the only `PHPhotoLibrary` add calls and they all start from that button.
 
 `docs/roam-share-photo-save-registration.json` still records the old fragment. It is the registration of an earlier merge (`central_files_edited` is false). It is not the installed string. `Tests/CoreTests/AppStoreSubmissionReadinessAuditTests.swift` still uses the old sentence as an in-memory non-blank sample. That sample is not read from `Config/Info.plist`.
 

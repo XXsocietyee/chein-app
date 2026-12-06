@@ -29,6 +29,18 @@ final class ClubDetailTabTests: XCTestCase {
         XCTAssertEqual(policy(owner: true, joined: true).initialTab(requested: nil), .overview)
     }
 
+    /// workbench/index.js redirects to detail?tab=manage. The pre-grant overview fallback is not a viewer pick.
+    func testManageDeepLinkLandsAfterAccessRead() throws {
+        let before = policy()
+        XCTAssertEqual(before.landingTab(requested: .manage, picked: nil, viewerChose: false), .overview)
+        let grant = ClubDetailManageGrant(try permissions(["club:event:checkin"]))
+        let after = policy(joined: true, grant: grant)
+        XCTAssertEqual(after.landingTab(requested: .manage, picked: .overview, viewerChose: false), .manage)
+        XCTAssertEqual(after.landingTab(requested: .manage, picked: nil, viewerChose: false), .manage)
+        XCTAssertEqual(after.landingTab(requested: .manage, picked: .events, viewerChose: true), .events)
+        XCTAssertEqual(after.landingTab(requested: .posts, picked: nil, viewerChose: false), .posts)
+    }
+
     func testSelectionIsIdempotentAndManageCannotBeForced() {
         XCTAssertEqual(policy().select(.events, from: .events), .events)
         XCTAssertEqual(policy().select(.manage, from: .events), .events)
