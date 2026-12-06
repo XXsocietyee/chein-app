@@ -62,6 +62,18 @@ struct TopicDetailView: View {
     @Environment(\.popupCloseActions) private var popupCloseActions
     @Environment(\.openURL) private var openURL
     @Environment(\.rootTabSwitch) private var rootTabSwitch
+    /// MP `_loadProgress` reads the buyer's `/api/play/nodes` only after purchase.
+    @Environment(\.topicRouteGapService) private var topicRouteGapService
+    @Environment(\.topicLineupMerchantDestination) private var merchantDestination
+    @Environment(\.topicLineupClubDestination) private var clubDestination
+    /// 0/0 until the topic's own read lands. Never a previous topic's completed bar.
+    @State private var routeDone = 0
+    @State private var routeTotal = 0
+    @State private var merchantRail: [TopicFreeExploreMerchantCard] = []
+    @State private var merchantRailTopicID = 0
+    @State private var openedMerchantMemberID: Int?
+    /// Session-picker 去加入俱乐部 closes the sheet, then pushes the existing club page.
+    @State private var sessionClubGate: Int?
     @QuestifyReduceMotion private var reduceMotion
     @State private var showsPricing = false
     @State private var showsEditor = false
@@ -85,8 +97,6 @@ struct TopicDetailView: View {
     @State private var topicToastMessage: String?
     @State private var heroScrolledAway = false
     @State private var tab: TopicXcxTab = .details
-    private enum TopicQuickPlayOption: String, Hashable { case solo, duo, squad }
-    @State private var quickPlayOption: TopicQuickPlayOption = .solo
     private struct Key: Hashable { let id: Int; let scope: UUID; let configured: Bool }
     private var key: Key { Key(id: id, scope: reader.scope, configured: reader.isConfigured) }
     /// R7-PC-B1-5: the prep 开始游玩 opens the play runtime (MP); the ticket wallet stays the fallback when no runtime is mounted.
@@ -441,11 +451,27 @@ struct TopicDetailView: View {
         }
         .cySheet(isPresented: $showingSessionSelection, onDismiss: { sessionPreferName = nil; loads.start { await load() } }) {
             TopicSessionSelectionView(detail: value, scope: key.scope, activityDestination: activityDestination,
-                                      preferredTicketName: sessionPreferName)
+                                      preferredTicketName: sessionPreferName,
+                                      onJoinClub: clubDestination == nil ? nil : { clubID in
+                                          sessionClubGate = clubID
+                                          showingSessionSelection = false
+                                      })
                 .modifier(TopicBarHeroDestination(sheet: .sessions, origin: .sessions, namespace: barHero))
                 .cyPlayerSheetGlass()
                 .cyDomainSheet(detents: [.half, .full])
         }
+        .navigationDestination(isPresented: Binding(get: { sessionClubGate != nil }, set: { if !$0 { sessionClubGate = nil } })) {
+            if let clubID = sessionClubGate, let clubDestination {
+                clubDestination(clubID).cyPushedChrome()
+            }
+        }
+        .navigationDestination(isPresented: Binding(get: { openedMerchantMemberID != nil }, set: { if !$0 { openedMerchantMemberID = nil } })) {
+            if let memberID = openedMerchantMemberID, let merchantDestination {
+                merchantDestination(memberID).cyPushedChrome()
+            }
+        }
+        .task(id: "\(value.id)-\(value.isSignUp)") { await loadRouteProgress(value) }
+        .task(id: value.id) { await loadExploreMerchants(value) }
         .navigationDestination(isPresented: $showsEditor) {
             if let editorDestination, case .editor(let scope) = TopicXcxFacts.ownerSaleRoute(value) {
                 editorDestination(value.id, scope)
@@ -731,9 +757,11 @@ struct TopicDetailView: View {
 
     @ViewBuilder
     private func detailsTabBody(_ value: TopicDetail, covers: [String]) -> some View {
+        // MP pages/topic/index/index.wxml:160: the details tab has no venue card and no points promo.
         detailsSectionCard(value)
-        if let venue = TopicXcxFacts.venue(value.addressName) {
-            venueCard(venue)
+        let merchants = exploreCards(value)
+        if !merchants.isEmpty {
+            TopicMerchantCardsBlock(cards: merchants, owned: value.isSignUp, onSelect: openMerchant)
         }
         if value.isSignUp {
             PlayTopicPrepSection(topicID: id, onStart: prepStartAction)
@@ -776,7 +804,6 @@ struct TopicDetailView: View {
         }
         contentIncludesSectionCard(value)
         TopicDepartSection(items: TopicDepartNotes.items(for: value))
-        quickPlayPopoverSection
         if value.productType == 2 {
             sessionsSectionCard(value)
         }
@@ -799,7 +826,6 @@ struct TopicDetailView: View {
         TopicTeamsCard(topic: value)
             .padding(.horizontal, CYDS.Space.pageX)
         reviewsSectionCard(value)
-        pointsPromoCard
     }
 
     private func audioGuideCard(audioURL: String, duration: Int?) -> some View {
@@ -879,103 +905,6 @@ struct TopicDetailView: View {
             return ("medal.fill", PlayCloseCopy.text("主题通关勋章", "Completion badge", locale))
         case .coupon:
             return ("ticket.fill", PlayCloseCopy.text("通关奖励优惠券", "Completion reward coupon", locale))
-        }
-    }
-
-    private var pointsPromoCard: some View {
-        CYGroupedSectionCard {
-            HStack(alignment: .center, spacing: CYDS.Space.x3) {
-                Image(systemName: "gift.fill")
-                    .cyText(.bodyMedium)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .frame(width: 40, height: 40)
-                    .background(CYDS.Tone.raised, in: Circle())
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                    Text(verbatim: PlayCloseCopy.text("设计路线、报名、分享、评论都可以获得平台积分", "Earn points by designing routes, signing up, sharing, and reviewing", locale))
-                        .cyText(.cardTitle)
-                        .foregroundStyle(CYDS.Tone.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(verbatim: PlayCloseCopy.text("和好友一起报名更划算，路线票可抵扣减免", "Sign up with friends for more savings — points can offset ticket costs", locale))
-                        .cyText(.meta)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-            }
-        }
-        .accessibilityIdentifier("topic.pointsPromo")
-    }
-
-    private var quickPlayPopoverSection: some View {
-        let options: [CYFluidPopoverOption<TopicQuickPlayOption>] = [
-            CYFluidPopoverOption(id: .solo, title: "独自出发", detail: "随时开启，按自己节奏探索", systemImage: "person"),
-            CYFluidPopoverOption(id: .duo, title: "双人同行", detail: "两人结伴，互相讨论线索", systemImage: "person.2"),
-            CYFluidPopoverOption(id: .squad, title: "好友小队", detail: "3–5 人同行，热闹更出片", systemImage: "person.3")
-        ]
-        let currentTitle = options.first(where: { $0.id == quickPlayOption })?.title ?? "出发方式"
-        return HStack(spacing: CYDS.Space.x2) {
-            CYFluidPopover(
-                icon: "figure.walk.motion",
-                title: currentTitle,
-                headerTitle: "选择出发方式",
-                options: options,
-                selection: $quickPlayOption
-            )
-            .accessibilityIdentifier("topic.quickPlay.popover")
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, CYDS.Space.pageX)
-    }
-
-    @ViewBuilder
-    private func venueCard(_ venue: (name: String, address: String?)) -> some View {
-        let mapURL = HomeFeedMapsLink.url(for: venue.address ?? venue.name)
-        let cardContent = HStack(alignment: .center, spacing: CYDS.Space.x3) {
-            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                Text(verbatim: venue.name)
-                    .cyText(.cardTitle)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .multilineTextAlignment(.leading)
-                if let addr = venue.address, !addr.isEmpty {
-                    Text(verbatim: addr)
-                        .cyText(.meta)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: "mappin.and.ellipse")
-                .cyText(.bodyMedium)
-                .foregroundStyle(mapURL != nil ? CYDS.Tone.link : CYDS.Tone.text2)
-                .frame(width: 36, height: 36)
-                .background(CYDS.Tone.raised, in: Circle())
-                .accessibilityHidden(true)
-        }
-        .contentShape(Rectangle())
-
-        CYGroupedSectionCard {
-            if let mapURL {
-                Button {
-                    inAppNavTarget = TopicInAppNavTarget(
-                        name: venue.name,
-                        address: venue.address,
-                        latitude: nil,
-                        longitude: nil,
-                        externalMapURL: mapURL
-                    )
-                } label: {
-                    cardContent
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
-                .accessibilityIdentifier("topic.venue")
-            } else {
-                cardContent
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("topic.venue")
-            }
         }
     }
 
@@ -1112,16 +1041,15 @@ struct TopicDetailView: View {
     @ViewBuilder
     private func routeTabBody(_ value: TopicDetail) -> some View {
         let pins = TopicXcxRouteSection.mapPins(value)
-        let freeExploreMerchants = value.productType == 2 ? TopicFreeExploreMerchantCard.cards(fromChapters: value.chapters) : []
+        let merchants = exploreCards(value)
         VStack(alignment: .leading, spacing: CYDS.Space.x4) {
             CYGroupedSectionCard(value.productType == 2 ? "topicXcx.tab.places" : "topicXcx.tab.route") {
-                if !pins.isEmpty || !freeExploreMerchants.isEmpty {
+                if routeTotal > 0 || !pins.isEmpty {
                     TopicRouteMapAndTeamsSection(
                         pins: pins,
-                        completedCount: 0,
-                        totalCount: 0,
+                        completedCount: routeDone,
+                        totalCount: routeTotal,
                         isFreeExplore: value.productType == 2,
-                        merchantCards: freeExploreMerchants,
                         onSelectPin: { pin in
                             let node = value.chapters.flatMap(\.nodes).first {
                                 $0.name == pin.name && $0.latitude == pin.latitude && $0.longitude == pin.longitude
@@ -1164,6 +1092,10 @@ struct TopicDetailView: View {
                 }
             }
 
+            if !merchants.isEmpty {
+                TopicMerchantCardsBlock(cards: merchants, owned: value.isSignUp, counted: false, headingID: "topic.route.merchants", onSelect: openMerchant)
+            }
+
             if !value.chapters.isEmpty {
                 chaptersSectionCard(value)
             }
@@ -1200,12 +1132,54 @@ struct TopicDetailView: View {
         return parts.joined(separator: separator) + end
     }
 
+    private func exploreCards(_ value: TopicDetail) -> [TopicFreeExploreMerchantCard] {
+        guard value.productType == 2 else { return [] }
+        if merchantRailTopicID == value.id { return merchantRail }
+        return TopicFreeExploreMerchantCard.cards(fromChapters: value.chapters)
+    }
+
+    private func openMerchant(_ card: TopicFreeExploreMerchantCard) {
+        guard merchantDestination != nil, card.memberID > 0 else { return }
+        openedMerchantMemberID = card.memberID
+    }
+
+    /// Bought topics use `/api/play/nodes`. Everyone else, and a failed or empty read, stays at 0 done.
+    private func loadRouteProgress(_ topic: TopicDetail) async {
+        let fallback = TopicRouteProgress.fallback(topic)
+        routeDone = fallback.done
+        routeTotal = fallback.total
+        guard topic.isSignUp, let service = topicRouteGapService?() else { return }
+        let data = await service.fetchTopicRouteNodes(topicID: topic.id).data
+        guard !Task.isCancelled else { return }
+        if let bought = TopicRouteProgress.bought(data) {
+            routeDone = bought.done
+            routeTotal = bought.total
+        }
+    }
+
+    private func loadExploreMerchants(_ topic: TopicDetail) async {
+        guard topic.productType == 2 else {
+            merchantRail = []
+            merchantRailTopicID = topic.id
+            return
+        }
+        let base = TopicFreeExploreMerchantCard.cards(fromChapters: topic.chapters)
+        merchantRail = base
+        merchantRailTopicID = topic.id
+        guard let service = topicRouteGapService?() else { return }
+        let catalog = await service.fetchFreeExploreCatalog(topicID: topic.id).data
+        guard !Task.isCancelled else { return }
+        merchantRail = base.isEmpty
+            ? TopicFreeExploreMerchantCard.cards(fromCatalog: catalog)
+            : TopicFreeExploreMerchantCard.overlay(base, catalog: catalog)
+        merchantRailTopicID = topic.id
+    }
+
     @ViewBuilder private func detailsSectionCard(_ value: TopicDetail) -> some View {
-        let shops = value.productType == 2 ? TopicFreeExploreMerchantCard.cards(fromChapters: value.chapters).count : 0
         let subtitle = value.subtitle?.trimmingCharacters(in: .whitespacesAndNewlines)
         let hasSubtitle = !(subtitle ?? "").isEmpty && subtitle != "null"
         let hasTitle = !value.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        let hasContent = hasTitle || hasSubtitle || (value.locationCount ?? 0) > 0 || shops > 0
+        let hasContent = hasTitle || hasSubtitle || (value.locationCount ?? 0) > 0
         if hasContent {
             CYGroupedSectionCard {
                 if hasTitle {
@@ -1222,12 +1196,6 @@ struct TopicDetailView: View {
                 }
                 if (value.locationCount ?? 0) > 0 {
                     TopicTotalStops(count: value.locationCount, identifier: "topic.totalStops")
-                }
-                if shops > 0 {
-                    LabeledContent {
-                        Text("topicXcx.merchantsCount \(shops)").monospacedDigit()
-                    } label: { Text("topicRoute.merchants.title") }
-                        .accessibilityIdentifier("topic.detail.merchants")
                 }
             }
             .id(TopicXcxTab.details.anchor)
