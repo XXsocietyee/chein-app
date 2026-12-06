@@ -75,7 +75,8 @@ public enum ObjectBadge3DPreviewState: Equatable {
     public var messageKey: String {
         switch self {
         case .loading: return "objects.loading"
-        case .empty: return "profile.badges.empty"
+        // MP badge-3d wxml:13 missing-param empty is 链接已失效, not the badge-wall empty line.
+        case .empty: return "mp.common.linkExpired"
         case .error(let issue): return issue.messageKey
         case .unknown: return Self.unknownMark
         case .ready(let content): return content.staticPreviewKey

@@ -79,7 +79,13 @@ import UIKit
                             .accessibilityLabel(Text("media.stamp.capturedPreview"))
                     }
                     Group {
-                        if isBusy { ProgressView(LocalizedStringKey("media.stamp.phase." + phaseKey(coordinator.phase))) }
+                        if isBusy, !showsCaption {
+                            // MP stamp-camera wxml:42: visible 存入中…; aria-label 正在存入集邮册.
+                            ProgressView {
+                                Text("media.stamp.saving").accessibilityHidden(true)
+                            }
+                            .accessibilityLabel(Text("media.stamp.saving.accessibility"))
+                        } else if isBusy { ProgressView(LocalizedStringKey("media.stamp.phase." + phaseKey(coordinator.phase))) }
                         else { CYStatusChip(LocalizedStringKey("media.stamp.phase." + phaseKey(coordinator.phase)), tone: phaseTone(coordinator.phase)) }
                     }.accessibilityFocused($focusedControl, equals: .status)
                     if coordinator.phase == .review {
