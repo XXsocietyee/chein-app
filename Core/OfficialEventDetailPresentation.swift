@@ -104,7 +104,7 @@ public struct OfficialDetailCard: Equatable {
         }
     }
 }
-/// Source `_cta` text; the iOS label never navigates. Signup stays with OfficialParticipationActions.
+/// Source `_cta` text. The enum does not navigate. The detail bar runs free signup; waiting and ended stay labels.
 public enum OfficialDetailCTA: Equatable {
     case offline, ended, settling, paused, participationInvalid, roamArrival, themeSync, unsupportedTasks, waitTasks, roamLight, explore
     case signedWaiting, signed, signup, registrationSoon, unavailable
