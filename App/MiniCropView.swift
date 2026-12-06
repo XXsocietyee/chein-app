@@ -18,8 +18,11 @@ import UIKit
     @State private var session: MiniCropSession
     @State private var gestureScale = 1.0
     @State private var gestureOffset = CGSize.zero
+    /// pages/crop `exportError`: the frame stayed ready, but 选取 did not produce a crop.
+    @State private var exportFailed = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
 
     init(images: [UIImage], ratio: String, showsNavigationTitle: Bool = false, shape: CropGapShape = .rect, onFinish: @escaping ([Result]) -> Void, onCancel: @escaping () -> Void) {
         self.showsNavigationTitle = showsNavigationTitle
@@ -88,6 +91,20 @@ import UIKit
                         .accessibilityIdentifier("miniCrop.loading")
                 }
             }
+            .overlay(alignment: .bottom) {
+                // pages/crop/index.wxml export error: title 裁剪没有完成, action 使用原图. The bar labels stay.
+                if exportFailed, page.phase == .ready {
+                    CYInlineError(
+                        text: Text(verbatim: locale.pick("裁剪没有完成", "The crop didn't finish")),
+                        retryTitle: "publishParity.crop.useOriginal",
+                        retryIdentifier: "miniCrop.useOriginal",
+                        onRetry: useOriginal
+                    )
+                    .padding(.horizontal, CYSpacing.pageHorizontal)
+                    .padding(.bottom, CYSpacing.md)
+                    .accessibilityIdentifier("miniCrop.exportFailed")
+                }
+            }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .frame(minHeight: typeSize.isAccessibilitySize ? 180 : 240)
             controls
@@ -105,13 +122,21 @@ import UIKit
 
     /// MP `onReset` (还原): the frame returns to the initial scale and offset.
     private func resetFrame() {
+        exportFailed = false
         gestureScale = 1
         gestureOffset = .zero
         session.reset()
     }
 
+    /// MP `onUseOriginal` after an export failure: keep this image and move on.
+    private func useOriginal() {
+        exportFailed = false
+        if session.useOriginal() { afterAdvance() }
+    }
+
     /// r9 A7-08b: MP `onRetrySource` re-starts the current image without advancing.
     private func retrySource() {
+        exportFailed = false
         gestureScale = 1
         gestureOffset = .zero
         session.retryCurrent()
@@ -186,11 +211,8 @@ import UIKit
                             .frame(width: frame.width, height: frame.height)
                             .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
                             .overlay {
-                                MiniCropGapOverlay(shape: shape, cropSize: CGSize(width: frame.width, height: frame.height)) {
-                                    gestureScale = 1; gestureOffset = .zero
-                                    session.applyGesture(scale: 1, x: 0, y: 0)
-                                }
-                                .accessibilityIdentifier("miniCrop.overlay")
+                                MiniCropGapOverlay(shape: shape, cropSize: CGSize(width: frame.width, height: frame.height))
+                                    .accessibilityIdentifier("miniCrop.overlay")
                             }
                             .contentShape(Rectangle())
                             .gesture(SimultaneousGesture(
@@ -224,7 +246,14 @@ import UIKit
         gestureScale = 1; gestureOffset = .zero
     }
 
-    private func confirm() { if session.confirm() { afterAdvance() } }
+    private func confirm() {
+        exportFailed = false
+        if session.confirm() {
+            afterAdvance()
+        } else if session.currentSize != nil, session.frameWidth > 0, session.frameHeight > 0 {
+            exportFailed = true
+        }
+    }
 
     private func afterAdvance() {
         gestureScale = 1; gestureOffset = .zero

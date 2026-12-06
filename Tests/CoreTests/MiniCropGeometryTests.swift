@@ -11,12 +11,16 @@ final class MiniCropGeometryTests: XCTestCase {
     }
 
     func testFrameFitsWidthThenHeight() {
+        // pages/crop/index.js: fit the image inside a 24pt inset, then cap the frame width at 342.
         let wide = MiniCropGeometry.frame(ratio: "16:9", imageWidth: 100, imageHeight: 100, availableWidth: 320, availableHeight: 400)!
-        XCTAssertEqual(wide.width, 320); XCTAssertEqual(wide.height, 180, accuracy: 1e-9)
+        XCTAssertEqual(wide.width, 272); XCTAssertEqual(wide.height, 153, accuracy: 1e-9)
         let tall = MiniCropGeometry.frame(ratio: "9:16", imageWidth: 100, imageHeight: 100, availableWidth: 320, availableHeight: 400)!
-        XCTAssertEqual(tall.height, 400); XCTAssertEqual(tall.width, 225, accuracy: 1e-9)
+        XCTAssertEqual(tall.height, 272); XCTAssertEqual(tall.width, 153, accuracy: 1e-9)
         let free = MiniCropGeometry.frame(ratio: "free", imageWidth: 200, imageHeight: 100, availableWidth: 300, availableHeight: 300)!
-        XCTAssertEqual(free.height, 150, accuracy: 1e-9)
+        XCTAssertEqual(free.width, 252, accuracy: 1e-9); XCTAssertEqual(free.height, 126, accuracy: 1e-9)
+        let capped = MiniCropGeometry.frame(ratio: "16:9", imageWidth: 2000, imageHeight: 2000, availableWidth: 800, availableHeight: 800)!
+        XCTAssertEqual(capped.width, MiniCropGeometry.frameMaxWidth)
+        XCTAssertEqual(capped.height, 342 * 9 / 16, accuracy: 1e-9)
     }
 
     func testClampKeepsFrameCovered() {
