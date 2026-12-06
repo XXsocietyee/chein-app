@@ -75,6 +75,28 @@ public enum SquareCountDisplay {
     public static func text(_ count: Int?) -> String {
         known(count).map(String.init) ?? unknownMark
     }
+    /// Live list action row (`count || ''`): a known 0 and a missing count both paint nothing.
+    public static func listText(_ count: Int?) -> String {
+        guard let count = known(count), count > 0 else { return "" }
+        return String(count)
+    }
+    /// Spoken `count || 0` on that same row. A missing count is said as 0.
+    public static func listSpoken(_ count: Int?) -> Int {
+        known(count) ?? 0
+    }
+}
+
+/// `cy-post-card` action aria. The visible count stays blank; the spoken label uses 0 when the count is missing.
+public enum SquareListCountSpeech {
+    public static func like(liked: Bool, count: Int?) -> String {
+        "\(liked ? "取消点赞" : "点赞")，当前 \(SquareCountDisplay.listSpoken(count))"
+    }
+    public static func comment(count: Int?) -> String {
+        "查看评论，当前 \(SquareCountDisplay.listSpoken(count))"
+    }
+    public static func repost(reposted: Bool, count: Int?) -> String {
+        "\(reposted ? "撤销转发" : "转发")，当前 \(SquareCountDisplay.listSpoken(count))"
+    }
 }
 
 // Only source fields used by this read module are retained. Coordinates, moderation internals,
@@ -104,8 +126,23 @@ public struct SquarePost: Decodable, Equatable, Identifiable {
     public let memberLevel: Int
     public let authorBadge: String?
     public let noticeBadge: String?
+    /// Nil when the row omits `isFollowTheUser`. The list paints + only for a literal 0.
+    public let isFollowTheUser: Int?
+    /// Nil when there is no `repostBy`. An empty name paints 城瘾玩家.
+    public let repostedByName: String?
+    public let linkText: String?
+    /// Legacy numeric status. The list paints 未通过审核 · 仅自己可见 only for status 2 with no lifecycle.
+    public let moderationStatus: Int?
+    public let lifecycleOmitted: Bool
+    public var showsSelfOnlyRejection: Bool { lifecycleOmitted && moderationStatus == 2 }
     public let clubID: Int?
     public let clubName: String?
+    /// `cy-post-card` `post.source`. Nil when the payload omits it. 转发 is hidden only for `community`.
+    public let feedSource: String?
+    /// Nil when the payload omits `repostCount`. The list paints a known 0 as blank.
+    public let repostCount: Int?
+    public let viewerReposted: Bool
+    public var showsListRepost: Bool { feedSource != "community" }
     public let routeImage: String?
     public let referenceTitle: String?
     public let referenceCover: String?
@@ -113,6 +150,8 @@ public struct SquarePost: Decodable, Equatable, Identifiable {
     public let referenceID: Int?
     public let dataID: Int?
     public let dataType: Int
+    /// `sportTopicId` only. The list opens a topic or play from this field; a TOPIC reference stays on `topicID`.
+    public let sportTopicID: Int?
     public let topicID: Int?
     let relatedTopicIDs: SquareRelatedTopicIDs
     public let isTopicTemplate: Bool
@@ -159,8 +198,19 @@ public struct SquarePost: Decodable, Equatable, Identifiable {
         memberLevel = post.first("memberLevelId", "member_level_id").integer ?? 0
         authorBadge = post.first("authorBadge", "author_badge").nonempty
         noticeBadge = post.first("noticeBadge", "notice_badge").nonempty
-        clubID = post["clubId"].integer
-        clubName = post["clubName"].nonempty
+        let follow = post.first("isFollowTheUser", "is_follow_the_user")
+        isFollowTheUser = follow.isNull ? nil : follow.number
+        let repost = post["repostBy"].object == nil ? root["repostBy"] : post["repostBy"]
+        repostedByName = repost.object == nil ? nil : (repost.first("nick", "nickname").nonempty ?? "")
+        linkText = post["link"].nonempty
+        moderationStatus = post["status"].integer
+        let life = post["lifecycle"].text?.trimmingCharacters(in: .whitespacesAndNewlines)
+        lifecycleOmitted = life == nil || life?.isEmpty == true
+        clubID = post["clubId"].integer ?? root["clubId"].integer
+        clubName = post["clubName"].nonempty ?? root["clubName"].nonempty
+        feedSource = post["source"].nonempty ?? root["source"].nonempty
+        repostCount = SquareCountDisplay.known(post.first("repostCount", "repost_count").number ?? root.first("repostCount", "repost_count").number)
+        viewerReposted = post.first("viewerReposted", "reposted").truthy || root.first("viewerReposted", "reposted").truthy
         let route = media.first { $0.first("media_type", "mediaType").string == "MAP_SNAPSHOT" }
         routeImage = route?.first("derived_object_key", "derivedObjectKey").string ?? root["routePreviewImg"].string
         let reference = root["references"].array?.first(where: { $0.object != nil }) ?? .null
@@ -176,13 +226,14 @@ public struct SquarePost: Decodable, Equatable, Identifiable {
         let linkType = rawType > 0 ? rawType : (["ACTIVITY": 1, "TOPIC": 2, "ROUTE": 3][referenceType ?? ""] ?? 0)
         dataID = linkID > 0 && linkType > 0 ? linkID : nil
         dataType = linkID > 0 && linkType > 0 ? linkType : 0
-        topicID = root["sportTopicId"].integer ?? (referenceType == "TOPIC" ? referenceID : nil)
+        sportTopicID = root["sportTopicId"].integer
+        topicID = sportTopicID ?? (referenceType == "TOPIC" ? referenceID : nil)
         relatedTopicIDs = SquareRelatedTopicIDs(root: root, reference: reference)
         isTopicTemplate = root["isTopicTemplate"].truthy
         nodeTotal = root["nodeTotal"].number ?? 0; nodeDoneCount = root["nodeDoneCount"].number ?? 0
         completed = root["completed"].truthy
         createTime = post.first("publishedAt", "createTime").text ?? ""
-        lifecycle = post["lifecycle"].text ?? "PUBLISHED"
+        lifecycle = (life?.isEmpty == false ? life! : nil) ?? "PUBLISHED"
         audience = post["audience"].text ?? "PUBLIC"
         disclosureType = post["disclosureType"].text ?? "NONE"
         let labels = post.first("safetyLabelsJson", "safety_labels_json")

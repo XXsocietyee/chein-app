@@ -9,7 +9,7 @@ import SwiftUI
     var governance: SquareGovernanceCoordinator? = nil
     var governanceAccess: ((Int?) -> SquareGovernanceSessionAccess)? = nil
     var onSignIn: (() -> Void)? = nil
-    /// Optional source "即将开始" strip (official events within 24h); nil hides it.
+    /// Kept for the session host. The live 帖文 list does not paint 即将开始, so the view does not read these.
     var upcomingReader: (any OfficialEventReading)? = nil
     var upcomingDestination: ((Int) -> AnyView)? = nil
     /// Reporter progress survives unavailable or deleted feed targets; nil preserves fixture callers.
@@ -44,6 +44,14 @@ import SwiftUI
     private var loading: Bool { phase.isLoading }
     private var issue: Error? { phase.failure }
     @State private var openedPost: Int?
+    @State private var refreshing = false
+    @State private var pageFailed = false
+    @State private var referenceTopicID: FeedTopicRoute?
+    @State private var playTopicID: FeedTopicRoute?
+    @State private var openedClubID: FeedTopicRoute?
+    @Environment(\.squareRelatedTopic) private var relatedTopicContext
+    @Environment(\.squarePlayDestination) private var playDestination
+    @Environment(\.squareClubDestination) private var clubDestination
     /// Source `canUseCommunity(false)`: owner-bound flags; anything but a literal true keeps the community closed.
     @State private var communityGate: SquareCommunityFeatures?
     @State private var gateScope: UUID?
@@ -105,10 +113,6 @@ import SwiftUI
                         }
                         .padding(.horizontal, CYDS.Space.pageX)
                     }
-                    if let upcomingReader, reader.isConfigured {
-                        SquareXcxUpcomingStrip(reader: upcomingReader, destination: upcomingDestination)
-                            .padding(.horizontal, CYDS.Space.pageX)
-                    }
                     if !reader.isConfigured {
                         squareState(APIError.notConfigured, retry: nil)
                             .padding(.horizontal, CYDS.Space.pageX)
@@ -134,16 +138,26 @@ import SwiftUI
                             .padding(.horizontal, CYDS.Space.pageX)
                     } else {
                         if let issue {
-                            squareState(issue, retry: { Task { await load(reset: !pagination.hasLoadedPage) } })
+                            squareState(issue, retry: { Task { await load(reset: !pagination.hasLoadedPage) } }, feedLoad: true)
                                 .padding(.horizontal, CYDS.Space.pageX)
                         }
-                        if pagination.items.isEmpty && !loading && issue == nil {
+                        if refreshing {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("square.xcx.play.inProgress").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                                Text("club.community.updating").cyText(.label).foregroundStyle(CYDS.Tone.text)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("square.refreshing")
+                            .padding(.horizontal, CYDS.Space.pageX)
+                        }
+                        if pagination.items.isEmpty && issue == nil && (!loading || refreshing) {
                             if query.keyword != nil {
                                 feedEmpty("square.empty", systemImage: "magnifyingglass", messageIdentifier: "square.empty")
                                     .padding(.horizontal, CYDS.Space.pageX)
                             } else {
-                                // Source empty feed: 广场还很安静 / 成为第一个发布创意路线的人吧.
-                                feedEmpty("square.xcx.emptyTitle", detail: "square.xcx.emptyDetail", systemImage: "square.and.pencil", messageIdentifier: "square.empty")
+                                // Live 帖文 tab: cy-empty title 还没有帖文, no subtitle.
+                                feedEmpty("club.tab.feed.empty", systemImage: "square.and.pencil", messageIdentifier: "square.empty")
                                     .padding(.horizontal, CYDS.Space.pageX)
                             }
                         }
@@ -158,8 +172,13 @@ import SwiftUI
                                                 mediaScope: reader.scope,
                                                 onLike: feedLikeAction(post),
                                                 onComment: { openedPost = post.id },
-                                                onRepost: feedRepostAction(post),
-                                                onActions: actions == nil ? nil : { presentActions(post) }
+                                                onOpenReference: { openReference(post) },
+                                                onTryPlay: { openPlay(post) },
+                                                showsFollowPlus: showsFollowPlus(post),
+                                                onRepost: post.showsListRepost ? feedRepostAction(post) : nil,
+                                                onFollow: followAction(post),
+                                                onAuthor: accountReader == nil || post.memberID <= 0 ? nil : { profileMember = .init(id: post.memberID) },
+                                                onOpenClub: post.clubName == nil ? nil : { openClub(post) }
                                             ) {
                                                 postDetail(post.id)
                                             } safetyContextMenu: {
@@ -191,17 +210,14 @@ import SwiftUI
                                 .padding(.horizontal, CYDS.Space.pageX)
                                 .accessibilityIdentifier("square.invalidCursor")
                         }
-                        if loading {
-                            loadMoreRow
-                                .padding(.horizontal, CYDS.Space.pageX)
-                        } else if pagination.hasMore && issue == nil {
-                            // ADA 11-28 #12: the next page loads when the end of the feed scrolls into view (MP onReachBottom);
-                            // the button stays for VoiceOver and Switch Control.
-                            Button { Task { await load(reset: false) } } label: { Text("square.loadMore").frame(maxWidth: .infinity) }
-                                .buttonStyle(.cy(.text, fullWidth: false))
-                                .padding(.horizontal, CYDS.Space.pageX)
-                                .accessibilityIdentifier("square.loadMore")
-                                .onAppear { Task { await load(reset: false) } }
+                        if pagination.hasMore && issue == nil && !loading && !refreshing {
+                            // The live list loads the next page on reach-bottom and paints no load-more sentence.
+                            // A failed page keeps the rows and waits until this edge leaves and comes back.
+                            Color.clear
+                                .frame(height: 1)
+                                .onAppear { guard !pageFailed else { return }; Task { await load(reset: false) } }
+                                .onDisappear { if !loading { pageFailed = false } }
+                                .accessibilityHidden(true)
                         }
                     }
                 }
@@ -210,10 +226,26 @@ import SwiftUI
             }
             .scrollIndicators(.hidden)
             .background(CYDS.Tone.bg.ignoresSafeArea())
-            .appNavigationTitle("square.xcx.navTitle")
+            .appNavigationTitle("club.tab.title")
             .navigationBarTitleDisplayMode(.inline)
             .cyTransparentEdgeNav()
             .navigationDestination(item: $openedPost) { id in postDetail(id) }
+            .navigationDestination(item: $referenceTopicID) { route in
+                if let context = relatedTopicContext, context.squareScope == reader.scope {
+                    TopicDetailView(id: route.id, reader: context.reader)
+                } else { SocialIssueView(error: SocialActionBlock.changed) }
+            }
+            .navigationDestination(item: $playTopicID) { route in
+                if let playDestination, let context = relatedTopicContext, context.squareScope == reader.scope {
+                    playDestination(route.id)
+                } else if let context = relatedTopicContext, context.squareScope == reader.scope {
+                    TopicDetailView(id: route.id, reader: context.reader)
+                } else { SocialIssueView(error: SocialActionBlock.changed) }
+            }
+            .navigationDestination(item: $openedClubID) { route in
+                if let clubDestination { clubDestination(route.id) }
+                else { SocialIssueView(error: SocialActionBlock.changed) }
+            }
             .navigationDestination(item: $profileMember) { member in
                 if let accountReader { SocialPublicProfileView(memberID: member.id, reader: accountReader, squareReader: reader, actions: actions).cyPushedChrome(domain: .player) }
             }
@@ -277,7 +309,7 @@ import SwiftUI
             .searchable(text: $keyword, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "square.search")
             .onSubmit(of: .search) { query.keyword = keyword.isEmpty ? nil : keyword }
             .onChange(of: keyword) { _, value in if value.isEmpty { query.keyword = nil } }
-            .onChange(of: reader.scope) { _, _ in openedPost = nil; generation += 1; pagination = SquareFeedPagination(); loadedKey = nil; deletion?.retire(); dismissCloudSheets() }
+            .onChange(of: reader.scope) { _, _ in openedPost = nil; referenceTopicID = nil; playTopicID = nil; openedClubID = nil; pageFailed = false; refreshing = false; generation += 1; pagination = SquareFeedPagination(); loadedKey = nil; deletion?.retire(); dismissCloudSheets() }
             .onChange(of: deletion?.phase) { _, phase in
                 if case .done(.post)? = phase {
                     CYHaptics.success.play()
@@ -311,7 +343,7 @@ import SwiftUI
             openPost: { id in guard reader.isConfigured, id > 0 else { return }; openedPost = id },
             openDrafts: { if workspace != nil { showsWorkspace = true } }, signIn: { onSignIn?() })
     }
-    @ViewBuilder private func squareState(_ error: Error, retry: (() -> Void)?) -> some View {
+    @ViewBuilder private func squareState(_ error: Error, retry: (() -> Void)?, feedLoad: Bool = false) -> some View {
         let offline = (error as? APIError) == .notConfigured
             || (error as? URLError)?.code == .notConnectedToInternet
             || (error as? SquareReadFailure) == .unavailable
@@ -320,13 +352,35 @@ import SwiftUI
             let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             return trimmed.isEmpty ? nil : trimmed
         }()
+        let feedLogin = feedLoad && (error as? SquareReadFailure) == .signInRequired
+        let generic = feedLoad && isGenericFeedFailure(error)
         ContentUnavailableView {
-            Label { Text(squareIssueKey(error)).accessibilityIdentifier("square.error") } icon: { Image(systemName: offline ? "wifi.slash" : "exclamationmark.triangle") }
+            Label {
+                Text(feedLogin ? "club.community.signInToView" : (generic ? "club.community.feedFailed" : squareIssueKey(error)))
+                    .accessibilityIdentifier("square.error")
+            } icon: { Image(systemName: offline ? "wifi.slash" : "exclamationmark.triangle") }
         } description: {
-            if let message { Text(verbatim: message) }
+            if feedLogin { EmptyView() }
+            else if generic { Text(verbatim: message ?? "动态加载失败，请重试") }
+            else if let message { Text(verbatim: message) }
         } actions: { CYStateActions {
-            if let retry { Button("square.retry", action: retry).buttonStyle(.cy(.secondary, fullWidth: false)).accessibilityIdentifier("square.retry") }
+            if feedLogin, rootSignIn.isAvailable {
+                Button("auth.signIn") { rootSignIn { Task { await load(reset: true) } } }
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
+                    .accessibilityIdentifier("square.retry")
+            } else if let retry, !feedLogin {
+                Button("square.retry", action: retry).buttonStyle(.cy(.secondary, fullWidth: false)).accessibilityIdentifier("square.retry")
+            }
         } }
+    }
+
+    /// A failed feed read paints 动态加载失败. Sign-in, closed, unavailable and unauthorized keep their own sentences.
+    private func isGenericFeedFailure(_ error: Error) -> Bool {
+        if error as? APIError == .notConfigured || error as? APIError == .unauthorized { return false }
+        switch error as? SquareReadFailure {
+        case .signInRequired, .cityRequired, .topicRequired, .communityRequired, .unavailable: return false
+        case .server, nil: return true
+        }
     }
 
     private func feedEmpty(_ title: LocalizedStringKey, detail: LocalizedStringKey? = nil, systemImage: String, messageIdentifier: String) -> some View {
@@ -337,13 +391,9 @@ import SwiftUI
         }
     }
 
-    // k60-states P42: first page load draws the feed-card skeleton; `loadMoreRow` stays for load-more.
+    // First page load draws the feed-card skeleton. Its VoiceOver label is 正在加载内容; the shapes are not a sentence.
     private var pageSkeleton: some View {
-        CYSkeleton(variant: .feedCard, label: "cy.state.loading").accessibilityIdentifier("square.loading")
-    }
-
-    private var loadMoreRow: some View {
-        ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("square.loading")
+        CYSkeleton(variant: .feedCard, label: "passLibrary.loading").accessibilityIdentifier("square.loading")
     }
 
     private func squareIssueKey(_ error: Error) -> LocalizedStringKey {
@@ -414,22 +464,56 @@ import SwiftUI
         guard !gatePending, !communityClosed else { pagination = SquareFeedPagination(); loadedKey = nil; settleLoading(); return }
         generation += 1
         let operation = generation, captured = key
-        if reset { pagination = SquareFeedPagination(); loadedKey = nil }
+        let hadSnapshot = pagination.hasLoadedPage && loadedKey == captured
+        if reset && !hadSnapshot { pagination = SquareFeedPagination(); loadedKey = nil }
         phase = .idle
         guard reader.isConfigured, !query.mode.requiresAccount || reader.isSignedIn else { return }
+        refreshing = reset && hadSnapshot
+        if !reset { pageFailed = false }
         phase = .loading
-        defer { if operation == generation { settleLoading() } }
+        defer { if operation == generation { settleLoading(); refreshing = false } }
         let cursor = reset ? nil : pagination.nextCursor
         do {
             let page = try await reader.squareFeed(query: captured.query, cursor: cursor)
             try Task.checkCancellation()
             guard operation == generation, captured == key else { return }
-            try pagination.accept(page, requestedCursor: cursor); phase = .loaded(()); loadedKey = captured
+            if reset { pagination = SquareFeedPagination() }
+            try pagination.accept(page, requestedCursor: reset ? nil : cursor)
+            phase = .loaded(()); loadedKey = captured; pageFailed = false
         } catch is CancellationError { }
         catch {
             guard operation == generation, captured == key else { return }
-            phase = .failed(error, retry: nil); loadedKey = captured
+            if hadSnapshot {
+                // Refresh failure and a failed next page keep the rows and paint no error sentence.
+                if !reset { pageFailed = true }
+                phase = .loaded(()); loadedKey = captured
+            } else {
+                phase = .failed(error, retry: nil); loadedKey = captured
+            }
         }
+    }
+    private func openClub(_ post: SquarePost) {
+        guard let id = post.clubID, id > 0 else { return }
+        openedClubID = FeedTopicRoute(id: id)
+    }
+    private func openReference(_ post: SquarePost) {
+        if let id = post.sportTopicID, id > 0 { referenceTopicID = FeedTopicRoute(id: id) }
+        else { openedPost = post.id }
+    }
+    private func openPlay(_ post: SquarePost) {
+        guard let id = post.sportTopicID, id > 0 else { openedPost = post.id; return }
+        if playDestination != nil { playTopicID = FeedTopicRoute(id: id) }
+        else { referenceTopicID = FeedTopicRoute(id: id) }
+    }
+    private func showsFollowPlus(_ post: SquarePost) -> Bool {
+        guard post.isFollowTheUser == 0, post.memberID > 0 else { return false }
+        if let viewer = actions?.identity.accountID { return viewer != post.memberID }
+        return rootSignIn.isAvailable
+    }
+    private func followAction(_ post: SquarePost) -> (() -> Void)? {
+        guard showsFollowPlus(post) else { return nil }
+        if actions != nil { return { openCloudEditor(.toggleFollow, .member(post.memberID), "", .legacySquare) } }
+        return rootSignIn.isAvailable ? { rootSignIn() } : nil
     }
     private var cloudFeed: SquareCloudFeedContext {
         SquareCloudFeedContext(
@@ -572,6 +656,10 @@ private struct SquareCloudReportRoute: Identifiable {
 }
 
 private struct SquareCloudProfileRoute: Identifiable, Hashable {
+    let id: Int
+}
+
+private struct FeedTopicRoute: Identifiable, Hashable {
     let id: Int
 }
 
