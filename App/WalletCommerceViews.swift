@@ -572,20 +572,34 @@ extension EnvironmentValues {
     private var income: Bool { if case .income = kind { return true }; return false }
     /// R11-PC-D-2: the income filter names the empty copy.
     private var incomeFilter: WalletIncomeFilter { if case .income(let filter) = kind { return filter }; return .all }
+    /// A nil point change makes the whole list untrusted (rows.js normalizeRows returns null → 积分明细加载失败).
+    private var pointsLedgerUntrusted: Bool {
+        points && model.pager.hasLoadedPage && model.pager.rows.contains { $0.changePoints == nil }
+    }
+    /// Non-zero point changes. Zeros are hidden, including the empty-state decision (visibleRows).
+    private var pointsHasVisibleRows: Bool {
+        model.pager.rows.contains { pointsDelta($0).map { $0 != 0 } == true }
+    }
     private var filtered: [WalletLedgerRow] {
-        model.pager.rows.filter { row in
-            // MP points-history/rows.js:100-103 visibleRows: a 0-point change (e.g. 注册赠送 0) is not shown.
-            if points, let change = row.changePoints, change.value == 0 { return false }
+        let base = model.pager.rows.filter { row in
+            if points {
+                // rows.js visibleRows + filterRows: drop a 0 change; 获得 / 使用 follow the signed delta, not a raw type.
+                guard let delta = pointsDelta(row), delta != 0 else { return false }
+                if direction == "income" { return delta > 0 }
+                if direction == "expense" { return delta < 0 }
+                return true
+            }
             return direction == "all" || (income ? row.incomeDirection : row.assetDirection).rawValue == direction
         }
+        return points ? pointsHistorySorted(base) : base
     }
     var body: some View {
         List {
-            balanceHero
+            if !points { balanceHero }
             // Everything below the balance header exists only at the end of the zoom: it fades in from about 50% of it.
             Group {
             // R7-PC-D4-3: 收益明细 has one filter row (全部 / 创作 / 品牌); no second 收入 / 支出 picker.
-            if !income && !(points && model.pager.hasLoadedPage && model.pager.rows.isEmpty) {
+            if !income && !(points && model.pager.hasLoadedPage && (pointsLedgerUntrusted || !pointsHasVisibleRows)) {
             Picker("wallet.direction", selection: $direction) {
                 // Source points-history chips read 全部 / 获得 / 使用; money ledgers keep 收入 / 支出.
                 Text("wallet.all").tag("all")
@@ -595,7 +609,7 @@ extension EnvironmentValues {
             .sensoryFeedback(.selection, trigger: direction)
             }
             // MP points-history has no 积分任务 row; 如何获取积分 lives on 我的 → 成就 (MemberAchievementMetricsSection).
-            if model.pager.hasLoadedPage && model.pager.loadedScope == reader.scope {
+            if !pointsLedgerUntrusted, model.pager.hasLoadedPage, model.pager.loadedScope == reader.scope {
                 if filtered.isEmpty && !model.pager.isLoading && !model.pager.failed {
                     if income || points || kind == .balance {
                         // mp-mine r3: 余额流水 uses the one empty pattern too (OWNER RULE 2), same key and id.
@@ -630,31 +644,28 @@ extension EnvironmentValues {
                         .frame(maxWidth: .infinity).accessibilityIdentifier("wallet.ledger.endOfList")
                 }
             }
-            if points && !model.pager.hasLoadedPage && !model.pager.isLoading && !model.pager.failed && reader.isConfigured && reader.scope != nil {
-                // No page accepted yet and no failure: unknown, never an empty ledger.
-                Text(verbatim: PointsHistoryPageModel.unknownMark).foregroundStyle(.secondary)
-                    .accessibilityLabel(Text("growth.unknownValue"))
-                    .accessibilityIdentifier(PointsHistoryPageModel.unknownIdentifier)
-            }
-            if model.pager.failed || !reader.isConfigured || reader.scope == nil {
-                // MP points-history has no separate login empty: a failed read, including signed-out, is 积分明细加载失败.
-                // 登录 still opens the session; a bare 重试 cannot.
+            if model.pager.failed || pointsLedgerUntrusted || !reader.isConfigured || reader.scope == nil {
+                // MP cy-access-gate kind=login paints 登录后查看 + 登录 when there is no session.
+                // A failed or unreadable points list, once signed in, is 积分明细加载失败 + 重试.
                 WalletIssueView(reader: reader, requiresLogin: model.pager.requiresLogin, unavailable: model.pager.unavailable,
                                 failedKey: points ? "wallet.points.failed" : income ? "wallet.income.loadFailed" : "wallet.failed",
-                                loginKey: income ? "wallet.income.signInRequired" : (points ? "wallet.points.failed" : nil),
+                                loginKey: income ? "wallet.income.signInRequired" : (points ? "nearby.mine.signInTitle" : nil),
                                 deniedKey: income ? "wallet.income.denied" : nil) { Task { await model.load(reader, kind: kind) } }
             }
             if model.pager.isLoading {
-                // MP points-history first load: `cy-skeleton type="list"` — one labelled loader (加载中). k60 #29: every
-                // ledger's first page loads as row skeletons; the spinner stays only for the next page (P10 inline busy).
-                if !model.pager.hasLoadedPage { CYSkeleton(variant: .row, label: "wallet.loading").listRowBackground(Color.clear) }
-                else { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+                // MP points-history first load: cy-skeleton type=list count=3, aria 正在加载内容, no visible amount.
+                // k60 #29: every ledger's first page loads as row skeletons; the spinner stays only for the next page.
+                if !model.pager.hasLoadedPage {
+                    CYSkeleton(variant: .row, label: points ? "passLibrary.loading" : "wallet.loading").listRowBackground(Color.clear)
+                } else if !points {
+                    ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                }
             }
-            else if hasLocalMore && model.pager.hasLoadedPage && reader.isConfigured && reader.scope != nil {
+            else if !pointsLedgerUntrusted, hasLocalMore, model.pager.hasLoadedPage, reader.isConfigured, reader.scope != nil {
                 Button("wallet.loadMore") { shownCount += Self.pointsPageSize }
                     .accessibilityIdentifier("wallet.ledger.loadMore")
             }
-            else if model.pager.hasLoadedPage && model.pager.hasMore && !model.pager.failed && reader.isConfigured && reader.scope != nil {
+            else if !pointsLedgerUntrusted, model.pager.hasLoadedPage, model.pager.hasMore, !model.pager.failed, reader.isConfigured, reader.scope != nil {
                 Button("wallet.loadMore") { Task { await model.load(reader, kind: kind) } }
                     .accessibilityIdentifier("wallet.ledger.loadMore")
                     // R7-PC-D4-4 (MP income-detail.js:39-42 onReachBottom): the next page loads when the end scrolls in;
@@ -771,7 +782,8 @@ extension EnvironmentValues {
         let direction = income ? row.incomeDirection : row.assetDirection
         let stacked = dynamicTypeSize.isAccessibilitySize
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
-        let isIn = direction.rawValue == "income"
+        let pointsChange = points ? pointsDelta(row) : nil
+        let isIn = points ? (pointsChange ?? 0) >= 0 : direction.rawValue == "income"
         return layout {
             if !stacked {
                 Image(systemName: isIn ? "arrow.down.left.circle.fill" : "arrow.up.right.circle.fill")
@@ -787,7 +799,7 @@ extension EnvironmentValues {
                             .foregroundStyle(.secondary)
                             .accessibilityIdentifier("wallet.income.badge.\(row.id)")
                     }
-                    Text(verbatim: row.changeReason ?? (points ? appLocalized("wallet.points.entryFallback", locale: locale) : appLocalized("wallet.entry", locale: locale)))
+                    Text(verbatim: points ? pointsReason(row) : (row.changeReason ?? appLocalized("wallet.entry", locale: locale)))
                 }
                 if income { Text(LocalizedStringKey(row.incomeEventKey)).font(.subheadline).foregroundStyle(.secondary) }
                 if income, let day = WalletIncomeDay.make(row.createTime) { WalletIncomeDayText(day: day).font(.footnote).foregroundStyle(.secondary) }
@@ -800,14 +812,19 @@ extension EnvironmentValues {
             Spacer(minLength: 8)
             VStack(alignment: stacked ? .leading : .trailing, spacing: 4) {
                 HStack(spacing: 4) {
-                    let signed = format.signed(row, points: points, income: income)
-                    let symbolDelta: String? = (points || row.changeBalance == nil) ? nil : format.symbolMoney(signed, currency: row.currency)
-                    if let symbolDelta {
-                        Text(verbatim: symbolDelta)
+                    if let pointsChange {
+                        // rows.js deltaText: +N or the signed integer. No 积分 suffix, no em dash, no 金额待确认.
+                        Text(verbatim: pointsDeltaText(pointsChange))
+                            .accessibilityLabel(Text(verbatim: pointsDeltaText(pointsChange) + " " + format.pointsUnit(for: row.changePoints)))
                     } else {
-                        Text(verbatim: signed)
-                        if points, row.changePoints != nil { Text(verbatim: format.pointsUnit(for: row.changePoints)) }
-                        else if !points { Text(verbatim: row.currency ?? appLocalized("wallet.currencyUnknown", locale: locale)) }
+                        let signed = format.signed(row, points: points, income: income)
+                        let symbolDelta: String? = (points || row.changeBalance == nil) ? nil : format.symbolMoney(signed, currency: row.currency)
+                        if let symbolDelta {
+                            Text(verbatim: symbolDelta)
+                        } else {
+                            Text(verbatim: signed)
+                            if !points { Text(verbatim: row.currency ?? appLocalized("wallet.currencyUnknown", locale: locale)) }
+                        }
                     }
                 }
                 .font(.body.weight(.medium)).monospacedDigit()
@@ -816,11 +833,10 @@ extension EnvironmentValues {
                 if !points, let balance = row.afterBalance {
                     Text(verbatim: format.symbolMoney(WalletNumberLocalization.money(balance.text, locale: locale), currency: row.currency) ?? format.amount(balance, currency: row.currency)).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
                 }
-                // mp-mine r3: MP points-history puts the after-balance under the delta (right column), not under the reason.
-                if points, !income {
-                    Text(verbatim: appLocalized("wallet.points.balanceAfter", locale: locale) + " " + (row.afterPoints.map { format.points($0) } ?? PointsHistoryPageModel.unknownMark)).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
-                        // a11y-dt: a missing balance is spoken "Unknown", not "dash".
-                        .accessibilityLabel(Text(verbatim: appLocalized("wallet.points.balanceAfter", locale: locale) + " " + (row.afterPoints.map { format.points($0) } ?? appLocalized("growth.unknownValue", locale: locale))))
+                // rows.js afterText is "余额 N" only when afterPoints is a number. A missing balance is omitted, not — and not 金额待确认.
+                if points, !income, let after = row.afterPoints {
+                    Text(verbatim: appLocalized("wallet.points.balanceAfter", locale: locale) + " " + String(pointsWhole(after)))
+                        .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
             // ADA e4-wallet-balance: the amount column keeps its own width, so the reason wraps in the rest of the row.
@@ -829,6 +845,44 @@ extension EnvironmentValues {
         .accessibilityElement(children: .combine)
         .accessibilityValue(Text(LocalizedStringKey("wallet.direction." + direction.rawValue)))
         .accessibilityIdentifier("wallet.ledger.\(row.id)")
+    }
+    /// rows.js normalizeRow: changeType 2 is a spend of the absolute value; otherwise the number itself, truncated.
+    private func pointsDelta(_ row: WalletLedgerRow) -> Int? {
+        guard let amount = row.changePoints else { return nil }
+        let whole = pointsWhole(amount)
+        if row.changeType == 2 { return -abs(whole) }
+        return whole
+    }
+    private func pointsDeltaText(_ delta: Int) -> String { delta > 0 ? "+\(delta)" : String(delta) }
+    private func pointsWhole(_ amount: WalletAmount) -> Int { NSDecimalNumber(decimal: amount.value).intValue }
+    /// Blank or missing reason is 积分变动 (rows.js normalizeRow).
+    private func pointsReason(_ row: WalletLedgerRow) -> String {
+        let text = row.changeReason?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return text.isEmpty ? appLocalized("wallet.points.entryFallback", locale: locale) : text
+    }
+    /// rows.js sortByTime: newest first; equal timestamps keep API order; unreadable times sort last.
+    private func pointsHistorySorted(_ rows: [WalletLedgerRow]) -> [WalletLedgerRow] {
+        rows.enumerated().sorted { lhs, rhs in
+            let left = pointsHistorySortKey(lhs.element.createTime)
+            let right = pointsHistorySortKey(rhs.element.createTime)
+            if left != right {
+                if left.isEmpty { return false }
+                if right.isEmpty { return true }
+                return left > right
+            }
+            return lhs.offset < rhs.offset
+        }.map(\.element)
+    }
+    private func pointsHistorySortKey(_ value: String?) -> String {
+        let text = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let chars = Array(text)
+        guard chars.count >= 16, chars[4] == "-", chars[7] == "-", chars[10] == " " || chars[10] == "T", chars[13] == ":",
+              chars[0...3].allSatisfy(\.isNumber), chars[5...6].allSatisfy(\.isNumber), chars[8...9].allSatisfy(\.isNumber),
+              chars[11...12].allSatisfy(\.isNumber), chars[14...15].allSatisfy(\.isNumber) else { return "" }
+        let seconds: String
+        if chars.count >= 19, chars[16] == ":", chars[17].isNumber, chars[18].isNumber { seconds = String(chars[17...18]) }
+        else { seconds = "00" }
+        return String(chars[0...9]) + " " + String(chars[11...15]) + ":" + seconds
     }
 }
 
