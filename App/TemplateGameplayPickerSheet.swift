@@ -32,6 +32,8 @@ struct TemplateGameplayPickerSheet: View {
         case creatorFamily(TemplateCreatorFamily, mode: String?, method: TemplateAuthoringMethod)
         case infoOnly(reason: String)
         case namedSection(String)
+        /// MP `node-game-catalog.js` bingo: `section` is empty. Confirm selects it and opens no node form.
+        case themeBingo
     }
 
     struct CatalogItem: Identifiable, Equatable {
@@ -59,8 +61,8 @@ struct TemplateGameplayPickerSheet: View {
     /// Enables `diceRoll` in `d20` mode.
     let commitD20: (() -> Void)?
     let commitSection: ((String) -> Void)?
-    /// Highlight of the grey 九宫格 row. Confirm still does not write a section.
-    var highlightBingo: (Bool) -> Void = { _ in }
+    /// Selects 九宫格. The live section is empty, so this does not open a node form.
+    let commitBingo: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
@@ -77,8 +79,8 @@ struct TemplateGameplayPickerSheet: View {
         commitCreatorFamily: ((TemplateCreatorFamily, String?, TemplateAuthoringMethod) -> Void)? = nil,
         commitD20: (() -> Void)? = nil,
         commitSection: ((String) -> Void)? = nil,
-        activeKey: String? = nil,
-        highlightBingo: @escaping (Bool) -> Void = { _ in }
+        commitBingo: (() -> Void)? = nil,
+        activeKey: String? = nil
     ) {
         self.current = current
         self.locked = locked
@@ -87,7 +89,7 @@ struct TemplateGameplayPickerSheet: View {
         self.commitCreatorFamily = commitCreatorFamily
         self.commitD20 = commitD20
         self.commitSection = commitSection
-        self.highlightBingo = highlightBingo
+        self.commitBingo = commitBingo
         _selection = State(initialValue: activeKey ?? Self.defaultSelectionID(for: current))
     }
 
@@ -143,13 +145,6 @@ struct TemplateGameplayPickerSheet: View {
                             }
                         }
                         .accessibilityIdentifier("config.gameplay.grid")
-                        if selectedItem?.id == "bingo" {
-                            Text(verbatim: "九宫格在主题编辑页配置")
-                                .cyText(.body)
-                                .foregroundStyle(CYDS.Tone.text)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .accessibilityIdentifier("config.gameplay.bingoSettings")
-                        }
                     }
                     .padding(.horizontal, CYDS.Space.pageX)
                     .padding(.top, CYDS.Space.x3)
@@ -238,7 +233,6 @@ struct TemplateGameplayPickerSheet: View {
             guard !isDisabled else { return }
             selection = item.id
             selectTick += 1
-            highlightBingo(item.id == "bingo")
         } label: {
             VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                 HStack(alignment: .top) {
@@ -251,17 +245,18 @@ struct TemplateGameplayPickerSheet: View {
 
                     Spacer(minLength: 4)
 
-                    if isSelected {
-                        Image(systemName: "checkmark.circle.fill")
-                            .cyText(.cardTitle)
-                            .foregroundStyle(CYDS.Tone.text)
-                    } else if let badge = item.badge {
+                    if let badge = item.badge, item.id == "bingo" || !isSelected {
                         Text(verbatim: badge)
                             .cyText(.micro, weight: .medium)
                             .foregroundStyle(CYDS.Tone.text2)
                             .padding(.horizontal, CYDS.Space.x2)
                             .padding(.vertical, CYDS.Space.x1)
                             .background(CYDS.Tone.raised, in: Capsule())
+                    }
+                    if isSelected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
                     }
                 }
 
@@ -331,6 +326,8 @@ struct TemplateGameplayPickerSheet: View {
             break
         case .namedSection(let section):
             commitSection?(section)
+        case .themeBingo:
+            commitBingo?()
         }
     }
 
@@ -404,7 +401,7 @@ struct TemplateGameplayPickerSheet: View {
             )
         }
         items.append(
-            CatalogItem(id: "bingo", title: "九宫格", summary: "走到一处点亮一格，连成线就换奖", systemImage: "square.grid.3x3", category: .interact, badge: "主题级", payload: .infoOnly(reason: "在主题里配置")),
+            CatalogItem(id: "bingo", title: "九宫格", summary: "走到一处点亮一格，连成线就换奖", systemImage: "square.grid.3x3", category: .interact, badge: "主题级", payload: .themeBingo),
             CatalogItem(id: "barter", title: "以物换物", summary: "用背包里的东西换到目标", systemImage: "arrow.left.arrow.right", category: .interact, badge: nil, payload: .namedSection("barter")),
             CatalogItem(id: "mixer", title: "调音台", summary: "把静音的音轨找回来", systemImage: "slider.horizontal.3", category: .interact, badge: nil, payload: .namedSection("mixer"))
         )

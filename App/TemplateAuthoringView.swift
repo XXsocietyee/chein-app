@@ -135,6 +135,12 @@ import Combine
         draft.validationMethod = method
         changed()
     }
+    /// MP bingo `section` is empty: clear node games and do not open a settings section.
+    func selectCatalogBingo() {
+        guard canEdit else { return }
+        disableCompetingGameSections()
+        changed()
+    }
     func restore() {
         retireMediaReviews()
         metadataGeneration = UUID()
@@ -325,7 +331,7 @@ extension EnvironmentValues {
     @Environment(\.undoManager) private var undoManager
     @State private var gameplayPicker = false
     @State private var addModuleSheet = false
-    /// Page copy for the grey 九宫格 row. It does not enable a node section.
+    /// 九宫格 is selected. The live section is empty, so this is page state, not a node game.
     @State private var bingoSettings = false
     @State private var participationSheet = false
     @State private var venueSheet = false
@@ -699,8 +705,11 @@ extension EnvironmentValues {
                 commitCreatorFamily: { family, mode, method in bingoSettings = false; model.selectCatalogCreatorFamily(family, mode: mode, method: method) },
                 commitD20: { bingoSettings = false; model.selectCatalogD20() },
                 commitSection: { section in bingoSettings = false; model.selectCatalogSection(section) },
-                activeKey: TemplateGameplayPickerSheet.activeItem(for: model.draft).id,
-                highlightBingo: { bingoSettings = $0 }
+                commitBingo: {
+                    bingoSettings = true
+                    model.selectCatalogBingo()
+                },
+                activeKey: bingoSelected ? "bingo" : TemplateGameplayPickerSheet.activeItem(for: model.draft).id
             )
             .cyCreatorAuthoringRoot()
         }
@@ -1258,6 +1267,11 @@ extension EnvironmentValues {
 
     // MARK: - 4. 玩法模块 Section
 
+    /// 九宫格 is the chosen gameplay and no node section is open.
+    private var bingoSelected: Bool {
+        bingoSettings && model.draft.advanced.enabledGames.isEmpty && model.draft.advanced.enabledCreatorFamilies.isEmpty
+    }
+
     /// `moduleList.length === 0`. A new template already includes 玩法 and 完成奖励, so this card stays hidden until those are off.
     private var gameplayModulesEmpty: Bool {
         !model.draft.finishEnabled && !model.draft.rewardEnabled && !model.draft.storyEnabled && !model.draft.voiceEnabled
@@ -1431,7 +1445,7 @@ extension EnvironmentValues {
                             .overlay(CYDS.Tone.hairline.opacity(0.35))
 
                         HStack(spacing: CYDS.Space.x3) {
-                            Image(systemName: activeCatalog.systemImage)
+                            Image(systemName: bingoSelected ? "square.grid.3x3" : activeCatalog.systemImage)
                                 .cyText(.bodyMedium, weight: .semibold)
                                 .foregroundStyle(CYDS.Tone.text)
                                 .frame(width: 36, height: 36)
@@ -1439,10 +1453,10 @@ extension EnvironmentValues {
                                 .accessibilityHidden(true)
 
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: bingoSettings && model.draft.advanced.enabledGames.isEmpty && model.draft.advanced.enabledCreatorFamilies.isEmpty ? "九宫格" : activeCatalog.title)
+                                Text(verbatim: bingoSelected ? "九宫格" : activeCatalog.title)
                                     .cyText(.bodyMedium, weight: .semibold)
                                     .foregroundStyle(CYDS.Tone.text)
-                                Text(verbatim: bingoSettings && model.draft.advanced.enabledGames.isEmpty && model.draft.advanced.enabledCreatorFamilies.isEmpty ? "在主题里配置" : activeCatalog.summary)
+                                Text(verbatim: bingoSelected ? "走到一处点亮一格，连成线就换奖" : activeCatalog.summary)
                                     .cyText(.caption)
                                     .foregroundStyle(CYDS.Tone.text2)
                                     .lineLimit(1)
@@ -1473,7 +1487,7 @@ extension EnvironmentValues {
                                 .overlay(CYDS.Tone.hairline.opacity(0.35))
                             TemplateCreatorConfigurationView(model: model, family: activeFamily, embedded: true)
                         }
-                        if bingoSettings && model.draft.advanced.enabledGames.isEmpty && model.draft.advanced.enabledCreatorFamilies.isEmpty {
+                        if bingoSelected {
                             Divider()
                                 .overlay(CYDS.Tone.hairline.opacity(0.35))
                             Text(verbatim: "九宫格在主题编辑页配置")
