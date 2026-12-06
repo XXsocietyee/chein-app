@@ -10,9 +10,14 @@ public enum TopicPricingXcx {
     }
     /// Source starting final price: `ceil(floor)`.
     public static func initialPrice(floor: Decimal) -> Int { ceilInt(floor) }
-    /// Source slider maximum: max(ceil(floor)+100, ceil(floor*2), reference ? ceil(reference*1.5) : 0).
-    public static func sliderMax(floor: Decimal, reference: Decimal?) -> Int {
-        max(ceilInt(floor) + 100, ceilInt(floor * 2), reference.map { ceilInt($0 * Decimal(string: "1.5")!) } ?? 0)
+    /// `index.js` sliderMax: max(ceil(floor)+100, ceil(floor*2), reference ? ceil(reference*1.5) : 0, ceil(start*1.5)).
+    /// `start` is the kept or current price. When omitted, it is ceil(floor), which is the page's starting price.
+    public static func sliderMax(floor: Decimal, reference: Decimal?, start: Decimal? = nil) -> Int {
+        let minimum = ceilInt(floor)
+        let chosen = start ?? Decimal(minimum)
+        let factor = Decimal(string: "1.5")!
+        let referenceLift = (reference != nil && reference != 0) ? ceilInt(reference! * factor) : 0
+        return max(minimum + 100, ceilInt(floor * 2), referenceLift, ceilInt(chosen * factor))
     }
     public enum Delta: Equatable { case above(percent: Int), notAbove }
     /// Source delta vs. the city reference: round((value-ref)/ref*100); only shown with a positive reference and samples.
@@ -31,7 +36,7 @@ public enum TopicPricingXcx {
         switch row.termsMode?.uppercased() {
         case "PERK"?: return .chapterPerk
         case "TRAFFIC"?: return .chapterTraffic
-        case "REVSHARE"?: return .chapterRevshare(fee: twoDecimals(row.fixedFee))
+        case "REVSHARE"?: return .chapterRevshare(fee: moneyText(row.fixedFee))
         default: break
         }
         switch row.mode {
@@ -104,17 +109,35 @@ public enum TopicPricingXcx {
         return ("¥" + moneyText(decimal: value.fee) + "（" + percent + "%）", "¥" + moneyText(decimal: value.takeHome))
     }
 
-    /// Two-decimal money, or an em dash. A literal zero stays `"0.00"`.
+    /// `money()` in pages/topic/pricing/index.js, which is `money-format` `decimalText`.
+    /// Missing, blank, and non-numeric values are `0`. Whole yuan has no fraction. A real 0 stays `0`.
+    /// The page paints `¥` in front of this body.
     public static func moneyText(_ raw: String?) -> String {
-        let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let trimmed, !trimmed.isEmpty, let formatted = twoDecimals(trimmed) else { return unknownMoney }
-        return formatted
+        let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !trimmed.isEmpty, let value = Decimal(string: trimmed, locale: Locale(identifier: "en_US_POSIX")), !value.isNaN else { return "0" }
+        return moneyText(decimal: value)
     }
 
-    /// Two-decimal money, or an em dash. A literal zero stays `"0.00"`.
+    /// Same body as `moneyText(_:)`. A missing decimal is `0`, never an em dash and never `0.00`.
     public static func moneyText(decimal value: Decimal?) -> String {
-        guard let value else { return unknownMoney }
-        return moneyText(NSDecimalNumber(decimal: value).stringValue)
+        guard let value, !value.isNaN else { return "0" }
+        var scaled = value * 100
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &scaled, 0, .plain)
+        if rounded == 0 { return "0" }
+        let negative = rounded < 0
+        if negative { rounded = -rounded }
+        let cents = NSDecimalNumber(decimal: rounded).int64Value
+        let body: String
+        if cents % 100 == 0 {
+            body = String(cents / 100)
+        } else if cents % 10 == 0 {
+            body = "\(cents / 100).\(cents % 100 / 10)"
+        } else {
+            let fraction = cents % 100
+            body = "\(cents / 100).\(fraction < 10 ? "0" : "")\(fraction)"
+        }
+        return (negative ? "-" : "") + body
     }
 
     /// The page stays hidden when the existing preview route is not offered, and on the player-first entry.
@@ -228,8 +251,8 @@ public enum TopicPricingXcx {
                              canSubmit: submit, lineupEmpty: preview.lineup.isEmpty))
     }
 
-    /// Partner share and fixed fee. Distinct from `moneyText`, which formats a topic price to two decimals.
-    /// `UNKNOWN`, null, and a non-numeric string are an em dash, never 0. A literal 0 stays "0".
+    /// Partner share and fixed fee. Distinct from `moneyText`: this page's price body is `decimalText`, and a missing price is `0`.
+    /// `UNKNOWN`, null, and a non-numeric share or fee stay an em dash, never 0. A literal 0 stays "0".
     public static func partnerMoneyText(_ raw: String?) -> String {
         guard let raw else { return unknownMoney }
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -290,6 +313,9 @@ public enum TopicPricingXcx {
         text("suitActivityTypes", home.suitActivityTypes)
         text("demand", home.demand)
         if let capacity = home.capacity { fields["capacity"] = .number(Decimal(capacity)) }
+        // Keep coordinates even when they are 0. The page opens Maps only when both are non-zero.
+        if let latitude = home.latitude?.value, latitude.isFinite { fields["latitude"] = .number(Decimal(latitude)) }
+        if let longitude = home.longitude?.value, longitude.isFinite { fields["longitude"] = .number(Decimal(longitude)) }
         let categories = (home.sysCategoryList ?? []).compactMap { item -> ProjectEditJSON? in
             guard let name = item.categoryName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
             return .object(["categoryName": .string(name)])

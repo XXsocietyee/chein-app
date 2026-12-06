@@ -136,16 +136,15 @@ import SwiftUI
         .cyPushedChrome(domain: .merchant)
         .cyTransparentEdgeNav()
         .task(id: preview?.lineup.map(\.id) ?? []) { await loadPartnerNames() }
-        // Mini-program pages/topic/pricing calls preview() in onLoad: load the floor without a manual tap.
-        // PC-B-4-6: load the floor on open whenever the inputs allow it (guided needs a group size).
-        .task { visible = true; if preview == nil, !busy, subtype == .selfPlay || (Int(team) ?? 0) > 0 { beginLoad() } }
+        // Mini-program pages/topic/pricing calls preview() in onLoad. Empty guided cost and team size are sent as null.
+        .task { visible = true; if preview == nil, !busy { beginLoad() } }
         .onAppear { visible = true }
         .onChange(of: topicID) { _, _ in resetEntry(); invalidate() }
         .onChange(of: client.session) { _, _ in resetEntry(); invalidate() }
-        // MP chooseType re-reads the preview right away (index.js chooseType). 有人带 still needs a cost and a group size before this client can send.
-        .onChange(of: subtype) { _, value in
+        // MP chooseType re-reads the preview right away (index.js chooseType), including an empty guided team.
+        .onChange(of: subtype) { _, _ in
             invalidate()
-            if value == .selfPlay || (Int(team) ?? 0) > 0 { beginLoad() }
+            beginLoad()
         }
         // MP _markStale: cost or group size invalidates the floor, then previews again 0.6s after the last keystroke.
         .onChange(of: cost) { _, _ in markFloorStale() }
@@ -269,8 +268,9 @@ import SwiftUI
 
     private func finalPriceCard(_ preview: PublisherPricingPreview) -> some View {
         let floorValue = TopicPricingXcx.initialPrice(floor: preview.minimum)
-        let maximum = sliderCeiling(preview, floorValue: floorValue)
         let offered = Decimal(string: price) ?? Decimal(floorValue)
+        let start = offered >= Decimal(floorValue) ? offered : Decimal(floorValue)
+        let maximum = TopicPricingXcx.sliderMax(floor: preview.minimum, reference: preview.reference, start: start)
         return CYGroupedSectionCard {
             // MP pg-price-row: the title and money.amount2(finalPrice). The slider is the only editor.
             HStack(alignment: .firstTextBaseline) {
@@ -585,12 +585,17 @@ import SwiftUI
     }
     private var isChinese: Bool { locale.language.languageCode?.identifier == "zh" }
     private func input() throws -> PublisherPricingInput {
-        try .init(topicID: topicID, subtype: subtype, leadCost: Decimal(string: cost), teamSize: Int(team), scope: pricingScope,
-                  ticketPrices: try ticketPriceRows())
+        let exploring = preview?.productType == 2
+        // Free explore confirms `guidedPrice` and omits lead cost and team size. The visible tab does not change that.
+        try .init(topicID: topicID, subtype: exploring ? .guided : subtype, leadCost: Decimal(string: cost), teamSize: Int(team), scope: pricingScope,
+                  ticketPrices: try ticketPriceRows(), freeExplore: exploring)
     }
     /// Preview ignores per-ticket finals, so a half-typed ticket price never blocks 重新计算.
+    /// Free explore (`productType == 2`) omits lead cost and team size. Guided sends them, null when empty.
     private func previewInput() throws -> PublisherPricingInput {
-        try .init(topicID: topicID, subtype: subtype, leadCost: Decimal(string: cost), teamSize: Int(team), scope: pricingScope)
+        let exploring = preview?.productType == 2
+        try .init(topicID: topicID, subtype: exploring ? .guided : subtype, leadCost: Decimal(string: cost), teamSize: Int(team), scope: pricingScope,
+                  freeExplore: exploring)
     }
     /// MP confirmPrice sends `ticketPrices` only when the page lists more than one ticket, and only when each row passes ticketPriceError.
     private func ticketPriceRows() throws -> [PublisherTicketPrice] {
@@ -635,8 +640,6 @@ import SwiftUI
         let capturedInput: PublisherPricingInput
         do { capturedInput = try previewInput() }
         catch {
-            // Guided preview cannot be sent until cost and group size are both present (PublisherPricingInput).
-            if subtype == .guided, preview?.productType != 2, (Int(team) ?? 0) <= 0 { teamTouched = true; return }
             message = PublisherLifecycleCopy.error(error, zh: isChinese); resultSession = session
             loadFailed = preview == nil
             return
@@ -767,15 +770,6 @@ import SwiftUI
         guard let value = TopicPricingXcx.fee(price: price, rate: rate) else { return nil }
         let percent = NSDecimalNumber(decimal: value.percent).stringValue
         return (shown(PricingPageMoney.amount(value.fee)) + "（" + percent + "%）", shown(PricingPageMoney.amount(value.takeHome)))
-    }
-    /// MP sliderMax also includes ceil(start × 1.5) (index.js). `TopicPricingXcx.sliderMax` does not take the current price.
-    private func sliderCeiling(_ preview: PublisherPricingPreview, floorValue: Int) -> Int {
-        let base = TopicPricingXcx.sliderMax(floor: preview.minimum, reference: preview.reference)
-        let start = Decimal(string: price) ?? Decimal(floorValue)
-        var scaled = start * Decimal(string: "1.5")!
-        var lifted = Decimal()
-        NSDecimalRound(&lifted, &scaled, 0, .up)
-        return max(base, NSDecimalNumber(decimal: lifted).intValue, floorValue + 1)
     }
     private func lineupName(_ row: PublisherLineup) -> String {
         partnerNames[row.id] ?? (row.type == "club" ? text("publisherPricing.partnerClub") : text("publisherPricing.hostingMerchant"))

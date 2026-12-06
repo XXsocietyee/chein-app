@@ -21,17 +21,30 @@ public struct PublisherPricingInput: Equatable {
     public let scope: String?
     /// Per-ticket finals. Preview ignores them. Confirm sends them, and `guidedPrice` becomes the minimum, when there is more than one.
     public let ticketPrices: [PublisherTicketPrice]
-    public init(topicID: Int, subtype: PublisherPriceSubtype, leadCost: Decimal? = nil, teamSize: Int? = nil, scope: String? = nil, ticketPrices: [PublisherTicketPrice] = []) throws {
+    /// Free explore (`productType == 2`). Preview uses `subType: free` and confirm omits lead cost and team size.
+    /// The confirm button's group-size rule is separate: an empty guided team still builds this request.
+    public let freeExplore: Bool
+    public init(topicID: Int, subtype: PublisherPriceSubtype, leadCost: Decimal? = nil, teamSize: Int? = nil, scope: String? = nil, ticketPrices: [PublisherTicketPrice] = [], freeExplore: Bool = false) throws {
         guard topicID > 0 else { throw PublisherLifecycleError.incomplete }
-        if subtype == .guided { guard let leadCost, !leadCost.isNaN, leadCost >= 0, let teamSize, teamSize > 0 else { throw PublisherLifecycleError.incomplete } }
+        if let leadCost, leadCost.isNaN { throw PublisherLifecycleError.incomplete }
         if let scope, scope != "MERCHANT" { throw PublisherLifecycleError.incomplete }
         self.topicID = topicID; self.subtype = subtype; self.leadCost = leadCost; self.teamSize = teamSize
-        self.scope = scope; self.ticketPrices = ticketPrices
+        self.scope = scope; self.ticketPrices = ticketPrices; self.freeExplore = freeExplore
     }
+    /// Guided preview and confirm send `leadCost` and `teamSize`, JSON null when the field is empty (`index.js` preview / confirmPrice).
+    /// Free explore omits both. Self-play omits both. A team size of 0 is sent as 0; it does not block building the request.
     var fields: [String: ProjectEditJSON] {
-        var result: [String: ProjectEditJSON] = ["topicId": .number(Decimal(topicID)), "subType": .string(subtype.rawValue)]
+        var result: [String: ProjectEditJSON] = ["topicId": .number(Decimal(topicID))]
         if let scope { result["scope"] = .string(scope) }
-        if subtype == .guided { result["leadCost"] = leadCost.map(ProjectEditJSON.number); result["teamSize"] = teamSize.map { .number(Decimal($0)) } }
+        if freeExplore {
+            result["subType"] = .string("free")
+            return result
+        }
+        result["subType"] = .string(subtype.rawValue)
+        if subtype == .guided {
+            result["leadCost"] = leadCost.map(ProjectEditJSON.number) ?? .null
+            result["teamSize"] = teamSize.map { .number(Decimal($0)) } ?? .null
+        }
         return result
     }
 }
