@@ -47,7 +47,7 @@ class InformationDetailPageReady(unittest.TestCase):
         for row in document["strings"]:
             if row["key"] == "informationDetail.state.unknown":
                 # Value mark stays an em dash on ProfileCurrentReview (the row's table).
-                # The restyled detail empty state looks the same key up from Localizable as a sentence.
+                # SocialInformationView reads that table, so an unresolved document paints the em dash.
                 feature = json.loads((ROOT / "Resources/ProfileCurrentReview.xcstrings").read_text())["strings"][row["key"]]
                 for language in ("en", "zh-Hans"):
                     self.assertEqual(feature["localizations"][language]["stringUnit"]["value"], row[language])
