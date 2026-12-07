@@ -141,6 +141,7 @@ import UIKit
     @State private var pull: CGSize = .zero
     @Environment(\.displayScale) private var displayScale
     @Environment(\.locale) private var locale
+    @Environment(\.nativeGameCloseSpeech) private var closeSpeech
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var raw: PlayWireValue { context.segment }
@@ -171,13 +172,6 @@ import UIKit
             .sensoryFeedback(.success, trigger: stage >= 1, condition: CYHapticTransition.turnedOn)
             .sensoryFeedback(.impact(weight: .medium), trigger: torn, condition: CYHapticTransition.turnedOn)
             .onChange(of: claimed, initial: true) { _, next in if next { renderShareImage() } }
-            // MP `ds__navbtn` aria-label 关闭今日城市签. The shell button still reads 退出; only the spoken label changes.
-            .background {
-                ChoiceDailySignCloseSpeech(spoken: locale.pick("关闭今日城市签", "Close today's city sign"))
-                    .frame(width: 0, height: 0)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
         } footer: {
             // MP `ds__hint`: 出票中 → 按住小票，往下拉 (+ 撕不下来？点这里) → 刮开今日签文 → nothing once revealed.
             HStack(spacing: CYSpacing.sm) {
@@ -198,6 +192,11 @@ import UIKit
         }
         .onAppear(perform: open)
         .cyToast(verbatimMessage: $albumNotice, tone: albumTone)
+        // MP `ds__navbtn` aria-label. Other kits leave the shell override unset and keep 退出这个玩法.
+        .onAppear { closeSpeech?.text = locale.pick("关闭今日城市签", "Close today's city sign") }
+        .onChange(of: locale.pick("关闭今日城市签", "Close today's city sign")) { _, spoken in
+            closeSpeech?.text = spoken
+        }
         // MP launch keeps only the claim (playkit-dailysign/index.js:2): no message or photo field.
         // 收下这张签 (CLAIM_DAILY_SIGN) and 出发 are the shell's bottom button (`nativeKitSubmitB`).
         if claimed {
@@ -490,126 +489,5 @@ private enum ChoiceDailySignAlbumFailure {
             parts.append(String(underlying.code))
         }
         return parts.joined(separator: " ")
-    }
-}
-
-/// Speaks 关闭今日城市签 on this kit's shell back control (`playkit.close`), which otherwise says 退出这个玩法.
-/// Branch and music corner keep that shell label; this host lives only on the daily-sign slip.
-private struct ChoiceDailySignCloseSpeech: UIViewControllerRepresentable {
-    var spoken: String
-
-    func makeUIViewController(context: Context) -> ChoiceDailySignCloseSpeechController {
-        ChoiceDailySignCloseSpeechController()
-    }
-
-    func updateUIViewController(_ controller: ChoiceDailySignCloseSpeechController, context: Context) {
-        controller.spoken = spoken
-        controller.apply()
-    }
-
-    static func dismantleUIViewController(_ controller: ChoiceDailySignCloseSpeechController, coordinator: ()) {
-        controller.restore()
-    }
-}
-
-private final class ChoiceDailySignCloseSpeechController: UIViewController {
-    var spoken = ""
-    private var original: String?
-    private weak var patched: NSObject?
-    private var retries = 0
-    private var retired = false
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        view.isUserInteractionEnabled = false
-        view.backgroundColor = .clear
-        view.isAccessibilityElement = false
-        view.accessibilityElementsHidden = true
-    }
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        apply()
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        if patched?.accessibilityLabel != spoken { apply() }
-    }
-
-    func apply() {
-        guard !retired, let bar = owningNavigationBar() else {
-            schedule()
-            return
-        }
-        var seen = Set<ObjectIdentifier>()
-        var visits = 0
-        var found = false
-        walk(bar, seen: &seen, visits: &visits, found: &found, depth: 0)
-        for item in bar.items ?? [] {
-            for button in (item.leftBarButtonItems ?? []) + (item.rightBarButtonItems ?? []) {
-                walk(button, seen: &seen, visits: &visits, found: &found, depth: 0)
-                if let custom = button.customView {
-                    walk(custom, seen: &seen, visits: &visits, found: &found, depth: 0)
-                }
-            }
-        }
-        if !found { schedule() }
-    }
-
-    func restore() {
-        retired = true
-        guard let patched, patched.accessibilityLabel == spoken else { return }
-        patched.accessibilityLabel = original
-    }
-
-    private func owningNavigationBar() -> UINavigationBar? {
-        if let bar = navigationController?.navigationBar { return bar }
-        var responder: UIResponder? = view
-        while let next = responder {
-            if let navigation = next as? UINavigationController { return navigation.navigationBar }
-            if let bar = next as? UINavigationBar { return bar }
-            responder = next.next
-        }
-        return nil
-    }
-
-    private func schedule() {
-        guard !retired, retries < 8 else { return }
-        retries += 1
-        DispatchQueue.main.async { [weak self] in self?.apply() }
-    }
-
-    private func walk(_ object: NSObject, seen: inout Set<ObjectIdentifier>, visits: inout Int, found: inout Bool, depth: Int) {
-        visits += 1
-        guard visits < 400, depth < 16, seen.insert(ObjectIdentifier(object)).inserted else { return }
-        if isClose(object) {
-            found = true
-            if patched !== object {
-                original = object.accessibilityLabel
-                patched = object
-            }
-            if object.accessibilityLabel != spoken {
-                object.accessibilityLabel = spoken
-            }
-        }
-        if let view = object as? UIView {
-            for subview in view.subviews {
-                walk(subview, seen: &seen, visits: &visits, found: &found, depth: depth + 1)
-            }
-        }
-        for case let element as NSObject in object.accessibilityElements ?? [] {
-            walk(element, seen: &seen, visits: &visits, found: &found, depth: depth + 1)
-        }
-    }
-
-    private func isClose(_ object: NSObject) -> Bool {
-        if object.accessibilityIdentifier == "playkit.close" { return true }
-        if patched === object { return true }
-        guard object.isAccessibilityElement else { return false }
-        switch object.accessibilityLabel {
-        case "退出这个玩法", "Exit this game": return true
-        default: return false
-        }
     }
 }

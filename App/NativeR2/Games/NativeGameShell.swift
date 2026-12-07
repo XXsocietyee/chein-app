@@ -98,6 +98,8 @@ extension EnvironmentValues {
     @State private var recordedAt = Date()
     /// MP play-stage `nudge()`: a wrong answer flashes a light red rim once (no shaking); off under Reduce Motion.
     @State private var wrongFlash = false
+    /// Spoken override the kit may set. Nil keeps 退出这个玩法.
+    @StateObject private var closeSpeech = NativeGameCloseSpeech()
     /// Motion spec §6.3 答错: bumped on each new wrong reply; the red line shakes 8 / 6 / 4 once (not under Reduce Motion).
     @State private var wrongShake = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -157,7 +159,7 @@ extension EnvironmentValues {
                         .listRowSeparator(.hidden)
                 }
             }
-            controls
+            controls.environment(\.nativeGameCloseSpeech, closeSpeech)
             wrongReplySection
             outcome
             Section {
@@ -187,9 +189,9 @@ extension EnvironmentValues {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 if let close {
-                    // MP play-stage back: 退出 (aria 退出这个玩法).
+                    // MP play-stage back: 退出 (aria 退出这个玩法), unless this kit set a spoken override.
                     Button("nativeGames.exit", action: close)
-                        .accessibilityLabel(Text("nativeGames.exit.a11y"))
+                        .accessibilityLabel(closeSpeech.text.map { Text(verbatim: $0) } ?? Text("nativeGames.exit.a11y"))
                         .accessibilityIdentifier("playkit.close")
                 }
             }
@@ -703,4 +705,20 @@ private struct NativeGameStageSurface: ViewModifier {
 
 extension View {
     func nativeGameStageSurface(_ skin: NativeGameSkin.Name) -> some View { modifier(NativeGameStageSurface(skin: skin)) }
+}
+
+/// Optional spoken label for the shell back control (`playkit.close`). Nil keeps `nativeGames.exit.a11y`.
+@MainActor final class NativeGameCloseSpeech: ObservableObject {
+    @Published var text: String?
+}
+
+private struct NativeGameCloseSpeechKey: EnvironmentKey {
+    static let defaultValue: NativeGameCloseSpeech? = nil
+}
+
+extension EnvironmentValues {
+    var nativeGameCloseSpeech: NativeGameCloseSpeech? {
+        get { self[NativeGameCloseSpeechKey.self] }
+        set { self[NativeGameCloseSpeechKey.self] = newValue }
+    }
 }
