@@ -103,19 +103,7 @@ private struct MessagingConversationListView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CYDS.Tone.bg)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                if expanded != nil {
-                    let conversations = listModel.value ?? []
-                    let summary = IMInboxSummary(conversations: conversations)
-                    Button("im.readAll.title", systemImage: "envelope.open") {
-                        presentReadAll(conversations)
-                    }
-                    .disabled(rowAction != nil || readAll != nil || !summary.hasUnread || !canPresentReadAll(conversations))
-                    .accessibilityIdentifier("im.readAll.entryButton")
-                }
-            }
-        }
+        // MP im/list/index.wxml: the cy-nav-bar title is only 消息.
         // MP im/list/index.js:268-276: the 收件箱 tab badge sums unread over unmuted conversations.
         .preference(key: MessagingInboxUnreadKey.self, value: MessagingInboxUnreadKey.unread(listModel.value))
         .navigationDestination(item: $opened) { opened in
@@ -301,26 +289,6 @@ private struct MessagingConversationListView: View {
         }
     }
 
-    private func canPresentReadAll(_ conversations: [MessagingConversation]) -> Bool {
-        guard reader.isConfigured, let identity = reader.identity, let expanded else { return false }
-        return IMConversationReadAll.eligible(conversations).contains { conversation in
-            guard let owner = expanded.coordinator(conversation.id) else { return false }
-            return owner.isCurrent && owner.writer.isConfigured && owner.scope.identity == identity
-                && owner.scope.conversationID == conversation.id
-        }
-    }
-    private func presentReadAll(_ conversations: [MessagingConversation]) {
-        // A toolbar closure may be queued while a newer list is loading. Require
-        // the exact currently published source snapshot before freezing this batch.
-        guard rowAction == nil, readAll == nil, let identity = reader.identity,
-              listModel.value == conversations,
-              listModel.loadedInput == MessagingReadScreenInput(reader: reader, refreshRevision: 0),
-              listModel.appearance != nil, let expanded else { return }
-        let batch = IMConversationReadAll(conversations: conversations, identity: identity,
-            reader: reader, coordinator: expanded.coordinator)
-        guard !batch.items.isEmpty else { return }
-        readAll = .init(batch: batch)
-    }
     private func conversationInvalidation(for conversationID: Int) -> (IMScope) -> Void {
         let source = reader, identity = reader.identity, owner = listModel
         return { [weak owner] scope in
