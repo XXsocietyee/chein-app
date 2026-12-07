@@ -1,106 +1,90 @@
 import SwiftUI
 
-/// Mini-program scene-settings-deregister: a known `executeAfter` is a time. A missing or
-/// unreadable value is an em dash. After the cooling-off clock the label is 冷静期结束时间.
-/// Reform plan v9 U03: display follows the phone's zone; the Beijing wall time is added when
-/// the zones differ, and the cooling-off deadline itself is decided by the server.
+/// Mini-program `scene-settings-deregister`: one line,
+/// `预计执行时间：` or `冷静期结束时间：` plus `formatRefundDeadline`
+/// (China `yyyy-MM-dd HH:mm`; a date-only value stays a day). A missing value is `—`.
+/// An unreadable string is shown as the server sent it. The phone zone does not rewrite the clock.
 struct DeregistrationExecuteAfterRow: View {
     let raw: String?
     var coolingOffEnded = false
-    var phoneTimeZone: TimeZone = .current
-    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: CYSpacing.xs) { label; value }
-            } else {
-                HStack(alignment: .firstTextBaseline, spacing: CYSpacing.md) {
-                    label
-                    Spacer(minLength: CYSpacing.sm)
-                    value
-                }
-            }
-            if let beijing = BeijingServerTime(raw).display(phoneTimeZone: phoneTimeZone)?.beijing {
-                HStack(spacing: CYSpacing.xs) {
-                    Text("authEntry.deregister.beijingTime", tableName: "AuthEntry")
-                    Text(verbatim: beijing).monospacedDigit()
-                }
-                .cyText(.meta)
-                .foregroundStyle(CYColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityElement(children: .combine)
-            }
-            Label {
-                Text("authEntry.deregister.serverDecides", tableName: "AuthEntry")
-                    .fixedSize(horizontal: false, vertical: true)
-            } icon: {
-                Image(systemName: "clock.badge.checkmark").accessibilityHidden(true)
-            }
-            .cyText(.meta)
-            .foregroundStyle(CYColor.textSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private var executeAfterTitle: LocalizedStringKey {
-        if coolingOffEnded { return "authEntry.deregister.coolingOffEndedAt" }
-        return "authEntry.deregister.executeAfter"
-    }
-
-    private var label: some View {
-        Text(executeAfterTitle, tableName: "AuthEntry")
-            .cyText(.cardTitle)
+        Text(verbatim: visibleLine)
+            .cyText(.body)
             .foregroundStyle(CYColor.textPrimary)
+            .monospacedDigit()
             .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier(hasClock ? "authEntry.deregister.executeAfter" : "authEntry.deregister.timePending")
+            .accessibilityLabel(Text(titleKey, tableName: "AuthEntry"))
+            .accessibilityValue(PageTemplateVoiceOver.spoken(optional: clock))
     }
 
-    @ViewBuilder private var value: some View {
-        if let display = BeijingServerTime(raw).display(phoneTimeZone: phoneTimeZone) {
-            Text(verbatim: display.phone + (display.phoneZoneAbbreviation.map { " (" + $0 + ")" } ?? ""))
-                .cyText(.numericBody)
-                .foregroundStyle(CYColor.textSecondary)
-                .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("authEntry.deregister.executeAfter")
-                .accessibilityLabel(Text(executeAfterTitle, tableName: "AuthEntry"))
-                .accessibilityValue(Text(verbatim: display.phone + (display.phoneZoneAbbreviation.map { " (" + $0 + ")" } ?? "")))
-                .accessibilityHint(Text("authEntry.deregister.serverDecides", tableName: "AuthEntry"))
-        } else {
-            Text(verbatim: "—")
-                .cyText(.numericBody)
-                .foregroundStyle(CYColor.textSecondary)
-                .accessibilityIdentifier("authEntry.deregister.timePending")
-                .accessibilityLabel(Text(executeAfterTitle, tableName: "AuthEntry"))
-                .accessibilityValue(PageTemplateVoiceOver.spoken(optional: nil))
-                .accessibilityHint(Text("authEntry.deregister.serverDecides", tableName: "AuthEntry"))
-        }
+    private var titleKey: LocalizedStringKey {
+        coolingOffEnded ? "authEntry.deregister.coolingOffEndedAt" : "authEntry.deregister.executeAfter"
+    }
+
+    private var visibleLine: String {
+        guard let clock else { return "—" }
+        let key: String.LocalizationValue = coolingOffEnded
+            ? "authEntry.deregister.coolingOffEndedAt"
+            : "authEntry.deregister.executeAfter"
+        let title = MemberPopupCopy.table(key, table: "AuthEntry", locale: locale)
+        return title + locale.pick("：", ": ") + clock
+    }
+
+    private var hasClock: Bool { clock != nil }
+
+    /// `executeAfterText`: formatted China time, else the raw string. Blank is absent.
+    private var clock: String? {
+        guard let text = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        if let day = calendarDay(text) { return day }
+        if let formatted = OrderLifecycleTime.display(text, locale: locale) { return formatted }
+        return text
+    }
+
+    /// `formatRefundDeadline` omits a fabricated `00:00` for `yyyy-M-d`.
+    private func calendarDay(_ text: String) -> String? {
+        let parts = text.split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts[0].count == 4,
+              let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]),
+              (1...12).contains(month), (1...31).contains(day) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 8 * 3600) ?? .gmt
+        let components = DateComponents(year: year, month: month, day: day)
+        guard let date = calendar.date(from: components),
+              calendar.component(.year, from: date) == year,
+              calendar.component(.month, from: date) == month,
+              calendar.component(.day, from: date) == day else { return nil }
+        return String(format: "%04d-%02d-%02d", year, month, day)
     }
 }
 
-/// WECHAT reconfirmation needs a mini-program wx.login code; UNAVAILABLE has no method at all.
-/// Neither records the cancellation-notice consent nor offers SMS.
+/// WECHAT reconfirmation needs a mini-program `wx.login` code, which this app does not run.
+/// UNAVAILABLE has no method. Neither records the cancellation-notice consent nor offers SMS.
+/// The sentence is the live card; 重新核验 re-reads conditions in place of a WeChat submit.
 struct DeregistrationVerificationUnavailableSection: View {
     let method: String?
     let recheck: () -> Void
+    @Environment(\.locale) private var locale
 
     var body: some View {
         Section {
-            HStack(alignment: .top, spacing: CYSpacing.md) {
-                CYRowIcon(systemImage: method == "WECHAT" ? "bubble.left" : "lock")
-                Group {
-                    if method == "WECHAT" {
-                        Text("authEntry.deregister.wechatUnavailable", tableName: "AuthEntry")
-                            .accessibilityIdentifier("authEntry.deregister.wechatUnavailable")
-                    } else {
-                        Text("authEntry.deregister.verificationUnavailable", tableName: "AuthEntry")
-                            .accessibilityIdentifier("authEntry.deregister.verificationUnavailable")
-                    }
+            Group {
+                if method == "WECHAT" {
+                    Text(verbatim: locale.pick(
+                        "此账号未绑定手机号，提交时将通过微信重新确认本人。",
+                        "This account has no phone number on file. Submitting confirms it's you again through WeChat."
+                    ))
+                    .accessibilityIdentifier("authEntry.deregister.wechatUnavailable")
+                } else {
+                    Text("authEntry.deregister.verificationUnavailable", tableName: "AuthEntry")
+                        .accessibilityIdentifier("authEntry.deregister.verificationUnavailable")
                 }
-                .cyText(.body)
-                .foregroundStyle(CYColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
             }
+            .cyText(.body)
+            .foregroundStyle(CYColor.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
             CYPillButton("authEntry.deregister.recheck", style: .secondary, tableName: "AuthEntry", action: recheck)
                 .accessibilityIdentifier("authEntry.deregister.recheck")
                 .accessibilityLabel(Text("authEntry.deregister.recheck", tableName: "AuthEntry"))
