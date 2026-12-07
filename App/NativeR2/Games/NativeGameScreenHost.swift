@@ -569,10 +569,11 @@ extension PlayKitScreen {
             return nativeSubmit("SUBMIT_DIY_NAME", ["name": .string(trimmed)], valid: !trimmed.isEmpty,
                                 title: label.map { Text(verbatim: $0) } ?? Text("playkitLegacy.name.submit"))
         case .note:
-            // MP `g-btn--disabled` 已留下 once the line is kept (no second write).
+            // MP `g-btn--disabled`: visible 已留下; spoken aria is 已经留过了 (no second write).
             if projection.complete {
                 return NativeGameSubmit(title: Text("playkit.note.left"), enabled: false,
-                                        identifier: "playkit.note.left", action: {})
+                                        identifier: "playkit.note.left", action: {},
+                                        accessibilityLabel: Text(verbatim: Locale.current.pick("已经留过了", "Already left")))
             }
             return nativeSubmit("SUBMIT_NOTE", ["text": .string(text)], valid: !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                                 title: Text("playkit.note.submit"))
