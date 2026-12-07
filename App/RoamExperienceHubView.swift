@@ -1,4 +1,6 @@
+import CoreLocation
 import SwiftUI
+import UIKit
 
 /// Mount inside a NavigationStack. Identity resets clear drafts, private results, navigation and tasks.
 @MainActor struct RoamExperienceHubView: View {
@@ -8,9 +10,9 @@ import SwiftUI
     var sessionFactReader: RoamSessionFactReader? = nil
     var stampDestination: (() -> AnyView)? = nil
     var liveDestination: (() -> AnyView)? = nil
-    /// Mini-program passport tools (那年今日 / 月度回顾). nil keeps the entries visible with an honest not-configured state.
+    /// 那年今日 / 月度回顾. nil keeps the rows; each page shows its own not-configured state.
     var toolsReader: (any RoamPassportToolsReading)? = nil
-    /// 探索目标 / 时光胶囊 / 导出. nil keeps the entries with an honest not-configured state.
+    /// 探索目标 / 导出. nil keeps the rows on their not-configured page.
     var privateToolsReader: (any RoamPrivateToolsServing)? = nil
     /// Host's existing topic detail for an anniversary card's current route; nil = honestly unavailable.
     var anniversaryRouteDestination: ((String) -> AnyView)? = nil
@@ -23,22 +25,14 @@ import SwiftUI
     let albumMetadataReader: RoamAlbumMetadataReader?
     let tileMemoryReader: RoamTileMemoryReader?
     let sessionFactReader: RoamSessionFactReader?
-    private var effectiveSessionReader: any RoamExperienceReading {
-        if let sessionFactReader { return sessionFactReader }; return reader
-    }
     let stampDestination: (() -> AnyView)?
     let liveDestination: (() -> AnyView)?
     let toolsReader: (any RoamPassportToolsReading)?
     let privateToolsReader: (any RoamPrivateToolsServing)?
     let anniversaryRouteDestination: ((String) -> AnyView)?
-    private var effectiveTileReader: any RoamExperienceReading {
-        if let tileMemoryReader { return tileMemoryReader }; return reader
-    }
     @State private var passport = RoamPassportOverviewState()
-    @AppStorage(ReducedMotionPreference.storageKey) private var reduceMotionLocally = ReducedMotionPreference.defaultValue
-    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
-    @QuestifyReduceMotion private var effectiveReduceMotion
     var body: some View {
+        let _ = (tileMemoryReader, sessionFactReader)
         List {
             Section {
                 VStack(alignment: .leading, spacing: 12) {
@@ -55,64 +49,33 @@ import SwiftUI
             }
             RoamPassportOverviewView(phase: passport.phase(reader: reader), retry: { passport.load(reader: reader) },
                                      officialEventDestination: { [reader] in AnyView(RoamActiveOfficialEventDestination(roamReader: reader, eventID: $0)) })
-            Section("roam.experience.yourRoam") {
-                NavigationLink { RoamEnrolledChaptersDestination(roamReader: reader) } label: { CYListRow("roam.chapters.title", trailing: .none) { CYRowIcon(systemImage: "map.fill") } }
-                    .disabled(reader.identity == nil)
-                    .accessibilityIdentifier("roam.chapters.open")
-                NavigationLink { RoamOfficialTasksDestination(roamReader: reader) } label: { CYListRow("roam.tasks.title", trailing: .none) { CYRowIcon(systemImage: "checklist") } }
-                    .disabled(reader.identity == nil)
-                    .accessibilityIdentifier("roam.tasks.open")
+            // Live player tools (pages/roam/index de13d8e3): passport tiles, then the history tools
+            // (月度回顾 is the month list), then the 更多 drawer. 玩法说明 opens the existing 怎么玩 sheet.
+            Section {
                 NavigationLink { RoamHistoryView(reader: reader, liveDestination: liveDestination, toolsReader: toolsReader, privateToolsReader: privateToolsReader, anniversaryRouteDestination: anniversaryRouteDestination) } label: { CYListRow("roam.experience.history", trailing: .none) { CYRowIcon(systemImage: "clock.arrow.circlepath") } }
                     .accessibilityIdentifier("roam.experience.history.open")
-                NavigationLink { RoamRecoveryView(reader: effectiveSessionReader).id(sessionFactReader?.scope) } label: { CYListRow("roam.experience.recovery", trailing: .none) { CYRowIcon(systemImage: "arrow.clockwise.circle") } }
-                    .accessibilityIdentifier("roam.experience.recovery.open")
-                NavigationLink { if let liveDestination { liveDestination() } else { AnyView(RoamLivePreparationView(reader: reader)) } } label: { CYListRow("roam.experience.live", trailing: .none) { CYRowIcon(systemImage: "figure.walk") } }
-                    .accessibilityIdentifier("roam.experience.live.open")
-            }
-            RoamPassportToolsSection(reader: toolsReader, routeDestination: anniversaryRouteDestination, privateTools: privateToolsReader)
-            Section("roam.experience.collect") {
-                NavigationLink { RoamTileMemoryView(reader: effectiveTileReader).id(tileMemoryReader?.scope) } label: { CYListRow("roam.experience.tileMemory", trailing: .none) { CYRowIcon(systemImage: "map") } }
-                    .accessibilityIdentifier("roam.experience.tiles.open")
                 NavigationLink {
                     if let albumMetadataReader { RoamAlbumMetadataDestination(reader: albumMetadataReader, stampDestination: stampDestination).id(albumMetadataReader.scope) }
                     else { RoamStampAlbumView(reader: reader, stampDestination: stampDestination) }
                 } label: { CYListRow("roam.experience.album", trailing: .none) { CYRowIcon(systemImage: "rectangle.stack") } }
                     .accessibilityIdentifier("roam.experience.album.open")
-                NavigationLink { RoamBadgeWallDestination(roamReader: reader) } label: { CYListRow("profile.badges.title", trailing: .none) { CYRowIcon(systemImage: "medal") } }
-                    .disabled(reader.identity == nil)
-                    .accessibilityIdentifier("roam.badgeWall.open")
-                RoamPassportPrivateLinks(tools: privateToolsReader)
-                NavigationLink { if let stampDestination { stampDestination() } else { AnyView(RoamStampCameraView()) } } label: { CYListRow("roam.experience.cityStamp", trailing: .none) { CYRowIcon(systemImage: "camera") } }
-                    .accessibilityIdentifier("roam.experience.cityStamp.open")
-                NavigationLink { RoamVoucherEntryView() } label: { CYListRow("roam.experience.voucher", trailing: .none) { CYRowIcon(systemImage: "ticket") } }
-                    .accessibilityIdentifier("roam.experience.voucher.open")
-            }
-            Section {
-                NavigationLink { RoamHangoutUnavailableView() } label: { CYListRow("roam.experience.hangout", trailing: .none) { CYRowIcon(systemImage: "person.3") } }
-                    .accessibilityIdentifier("roam.experience.hangout.open")
-            }
-            Section {
-                NavigationLink { RoamLocationSettingsDestination() } label: { CYListRow("roam.locationSettings.title", trailing: .none) { CYRowIcon(systemImage: "location.circle") } }
-                    .accessibilityIdentifier("roam.locationSettings.open")
-                NavigationLink { RoamPreflightRulesView() } label: { CYListRow("roam.preflightRules.open", trailing: .none) { CYRowIcon(systemImage: "book.closed") } }
-                    .accessibilityIdentifier("roam.preflightRules.open")
-            }
-            Section("roam.motion.title") {
-                Toggle("roam.motion.reduce", isOn: $reduceMotionLocally)
-                    .accessibilityIdentifier("roam.motion.reduce")
-                if systemReduceMotion {
-                    Text("roam.motion.system").font(.footnote).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("roam.motion.system")
-                }
-                Text(LocalizedStringKey(effectiveReduceMotion ? "roam.motion.active" : "roam.motion.followsSystem"))
-                    .font(.footnote).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier(effectiveReduceMotion ? "roam.motion.status.reduced" : "roam.motion.status.system")
+                NavigationLink { RoamExplorationGoalsView(tools: privateToolsReader) } label: { CYListRow("roam.goals.title", trailing: .none) { CYRowIcon(systemImage: "flag") } }
+                    .accessibilityIdentifier("roam.goals.open")
+                NavigationLink { RoamAnniversaryView(reader: toolsReader, routeDestination: anniversaryRouteDestination) } label: { CYListRow("roam.tools.anniversary", trailing: .none) { CYRowIcon(systemImage: "calendar") } }
+                    .accessibilityIdentifier("roam.tools.anniversary.open")
+                NavigationLink { RoamMonthlyRecapView(reader: toolsReader, routeDestination: anniversaryRouteDestination) } label: { CYListRow("roam.tools.recap", trailing: .none) { CYRowIcon(systemImage: "list.bullet") } }
+                    .accessibilityIdentifier("roam.tools.recap.open")
+                NavigationLink { RoamExplorationExportView(tools: privateToolsReader) } label: { CYListRow("roamSub.w208.history.tool.export", trailing: .none) { CYRowIcon(systemImage: "arrow.down.doc") } }
+                    .accessibilityLabel(Text("roamSub.w208.history.tool.exportLabel"))
+                    .accessibilityIdentifier("roam.export.open")
+                NavigationLink { RoamHubNearbyRunnersView() } label: { CYListRow("roamTools.runners.section", trailing: .none) { CYRowIcon(systemImage: "person.2") } }
+                    .accessibilityIdentifier("roamTools.more.runners")
+                NavigationLink { RoamLiveHowToView() } label: { CYListRow("roamTools.more.howto", trailing: .none) { CYRowIcon(systemImage: "info.circle") } }
+                    .accessibilityIdentifier("roam.live.rules")
+                NavigationLink { RoamHubSettingsView() } label: { CYListRow("roamTools.more.settings", trailing: .none) { CYRowIcon(systemImage: "gearshape") } }
+                    .accessibilityIdentifier("roamTools.more.settings")
             }
         }.cyGroupedSurface().cyPageTitle("roam.experience.title")
-            .roamPassportToolsDestinations(reader: toolsReader, routeDestination: anniversaryRouteDestination, privateTools: privateToolsReader)
-            .roamPassportPrivateDestinations(tools: privateToolsReader)
             .onAppear { passport.load(reader: reader) }
             .onChange(of: RoamPassportReadOwner(reader: reader)) { _, _ in passport.load(reader: reader) }
             .refreshable { passport.load(reader: reader) }
@@ -123,6 +86,190 @@ import SwiftUI
             .accessibilityIdentifier("roam.experience.hub")
     }
 }
+
+/// Drawer row 附近正在走的人. This hub is not an active walk, so presence is off and the live
+/// `openNearestRunner` path is the sharing explanation plus 设置.
+@MainActor private struct RoamHubNearbyRunnersView: View {
+    var body: some View {
+        List {
+            Section {
+                CYEmptyState(systemImage: "location.slash", "roamTools.runners.needPresence")
+                    .listRowBackground(Color.clear)
+                NavigationLink { RoamHubSettingsView() } label: {
+                    CYListRow("roamTools.more.settings", trailing: .none) { CYRowIcon(systemImage: "gearshape") }
+                }
+                .accessibilityIdentifier("roamTools.runners.openSettings")
+            }
+        }
+        .cyGroupedSurface()
+        .navigationTitle(Text("roamTools.runners.section"))
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("roamTools.runners.needPresence")
+    }
+}
+
+/// Drawer 设置, in the live roam-settings order. Local map preferences write the same stores as the in-roam sheet.
+/// 附近的人位置分享 and 清空本机缓存 use the roam session environment when the host provides it.
+@MainActor private struct RoamHubSettingsView: View {
+    @AppStorage(RoamFogPreference.storageKey) private var fogOff = false
+    @AppStorage(FreeMapKind.storageKey) private var mapKindRaw = FreeMapKind.black.rawValue
+    @AppStorage(PlayReducedMotionPreference.storageKey) private var reduceMotionStored = false
+    @Environment(\.roamPresenceVisibility) private var presenceVisibility
+    @Environment(\.roamClearLocal) private var clearLocal
+    @Environment(\.socialRoamCapabilities) private var capabilities
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var locationStatus: CLAuthorizationStatus = .notDetermined
+    @State private var presenceOn = false
+    @State private var presenceSubmitting = false
+    @State private var presenceFailed = false
+    @State private var presenceConsentShown = false
+    @State private var clearAsk = false
+    @State private var clearResult: LocalizedStringKey?
+
+    var body: some View {
+        List {
+            Section {
+                Toggle("roamTools.fog", isOn: Binding(
+                    get: { !fogOff },
+                    set: { fogOff = RoamFogPreference.setFogOff(!$0, in: .standard) }
+                ))
+                .accessibilityIdentifier("roamTools.fog")
+                Picker("roamTools.mapStyle", selection: Binding(
+                    get: { FreeMapKind(rawValue: mapKindRaw) ?? .black },
+                    set: { kind in
+                        _ = FreeMapKind.save(kind, in: .standard)
+                        mapKindRaw = kind.rawValue
+                    }
+                )) {
+                    ForEach(FreeMapKind.allCases, id: \.self) { kind in
+                        Text(LocalizedStringKey("roamTools.mapKind." + kind.rawValue)).tag(kind)
+                    }
+                }
+                .accessibilityIdentifier("roamTools.mapKind")
+                Toggle("roamTools.reduceMotion", isOn: Binding(
+                    get: { reduceMotionStored },
+                    set: { on in
+                        PlayReducedMotionPreference.set(on, in: .standard)
+                        reduceMotionStored = on
+                    }
+                ))
+                .accessibilityIdentifier("roamTools.reduceMotion")
+                Toggle(isOn: Binding(get: { presenceOn }, set: { on in
+                    if on { presenceConsentShown = true } else { Task { await submitPresence(false) } }
+                })) {
+                    Text(presenceSubmitting ? LocalizedStringKey("roamTools.presence.updating") : LocalizedStringKey("roamTools.presence.title"))
+                }
+                .disabled(presenceSubmitting)
+                .accessibilityIdentifier("roamTools.presence")
+                if presenceFailed {
+                    Text("roamTools.presence.failed").cyText(.meta).foregroundStyle(CYColor.dangerText)
+                }
+            }
+            Section {
+                locationRow("roamTools.location.permission", on: locationAllowed, identifier: "roamTools.location.permission")
+                locationRow("roamTools.location.background", on: locationStatus == .authorizedAlways, identifier: "roamTools.location.background")
+                locationRow("roamTools.location.arrival", on: locationAllowed, identifier: "roamTools.location.arrival")
+            }
+            Section {
+                Button("roamTools.clearCache", role: .destructive) { clearAsk = true }
+                    .accessibilityIdentifier("roamTools.clearCache")
+                if let clearResult {
+                    Text(clearResult).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                }
+            }
+        }
+        .cyGroupedSurface()
+        .navigationTitle(Text("roamTools.more.settings"))
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            reduceMotionStored = PlayReducedMotionPreference.isEnabled(in: .standard)
+            locationStatus = CLLocationManager().authorizationStatus
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { locationStatus = CLLocationManager().authorizationStatus }
+        }
+        .cySheet(isPresented: $presenceConsentShown) {
+            CYSheet("roamTools.presence.consentTitle", onClose: { presenceConsentShown = false }) {
+                Text("roamTools.presence.disclosure")
+                    .cyText(.body)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } footer: {
+                VStack(spacing: CYDS.Space.x2) {
+                    Button("roamTools.presence.agree") {
+                        presenceConsentShown = false
+                        Task { await submitPresence(true) }
+                    }
+                    .buttonStyle(.cy(.primary, .l))
+                    Button("roamTools.presence.notNow") { presenceConsentShown = false }
+                        .buttonStyle(.cy(.secondary, .l))
+                }
+            }
+        }
+        .cySheet(isPresented: $clearAsk) {
+            CYSheet("roamTools.clearCache.confirmTitle", onClose: { clearAsk = false }) {
+                Text("roamTools.clearCache.confirmMessage")
+                    .cyText(.body)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } footer: {
+                VStack(spacing: CYDS.Space.x2) {
+                    Button("roamTools.clearCache.confirmAction") {
+                        clearAsk = false
+                        Task { await confirmClear() }
+                    }
+                    .buttonStyle(.cy(.destructive, .l))
+                    Button("roamTools.clearCache.keep") { clearAsk = false }
+                        .buttonStyle(.cy(.secondary, .l))
+                }
+            }
+        }
+        .accessibilityIdentifier("roamTools.more.settings.screen")
+    }
+
+    private var locationAllowed: Bool {
+        locationStatus == .authorizedWhenInUse || locationStatus == .authorizedAlways
+    }
+
+    private func locationRow(_ title: LocalizedStringKey, on: Bool, identifier: String) -> some View {
+        Button {
+            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        } label: {
+            LabeledContent(title) {
+                Text(on ? LocalizedStringKey("roamTools.value.on") : LocalizedStringKey("roamTools.value.off"))
+            }
+        }
+        .foregroundStyle(CYColor.textPrimary)
+        .accessibilityIdentifier(identifier)
+    }
+
+    private func submitPresence(_ visible: Bool) async {
+        guard !presenceSubmitting else { return }
+        presenceSubmitting = true
+        presenceFailed = false
+        let saved: Bool?
+        if let presenceVisibility { saved = await presenceVisibility(nil, visible) } else { saved = nil }
+        presenceSubmitting = false
+        if let saved {
+            presenceOn = saved
+        } else {
+            presenceFailed = true
+        }
+    }
+
+    /// Same order as the in-roam sheet: mark a pending revoke, wipe local history, then revoke shared links.
+    private func confirmClear() async {
+        guard let clearLocal else { clearResult = "roamTools.clearCache.failed"; return }
+        if let capabilities { RoamShareRevokePending.mark(true, accountID: capabilities.accountID) }
+        guard clearLocal() else { clearResult = "roamTools.clearCache.failed"; return }
+        guard let capabilities else { clearResult = "roamTools.clearCache.done"; return }
+        let revoked = await RoamPlayerExtrasService(client: capabilities.client).revokeShareSnapshots()
+        if revoked { RoamShareRevokePending.mark(false, accountID: capabilities.accountID) }
+        clearResult = revoked ? "roamTools.clearCache.done" : "roamTools.clearCache.revokeLater"
+    }
+}
+
 @MainActor struct RoamLivePreparationView: View {
     let reader: any RoamExperienceReading
     var body: some View { RoamTileMemoryView(reader: reader, showsLiveUnavailable: true) }
