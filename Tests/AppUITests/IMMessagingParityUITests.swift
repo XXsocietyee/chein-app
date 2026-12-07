@@ -30,23 +30,21 @@ final class IMMessagingParityUITests: XCTestCase {
         XCTAssertTrue(app.buttons["messaging.conversation.901"].waitForExistence(timeout: 5))
     }
 
-    func testSystemNoticeMoreMenuOnlyOffersHide() {
+    func testSystemNoticeOmitsMoreMenu() {
         let app = launch("safety")
         let tabs = app.segmentedControls["messaging.list.scope"]
         XCTAssertTrue(tabs.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["messaging.conversation.902"].waitForExistence(timeout: 5))
         app.buttons["messaging.conversation.902"].tap()
         XCTAssertTrue(element("im.reply.systemNotice", app).waitForExistence(timeout: 5))
-        app.buttons["im.chat.more"].tap()
-        XCTAssertTrue(app.buttons["im.chat.more.hide"].waitForExistence(timeout: 2))
-        XCTAssertFalse(app.buttons["im.chat.more.report"].exists)
-        XCTAssertFalse(app.buttons["im.chat.more.block"].exists)
+        // de13d8e3 im/chat/index.wxml:10 hides 更多 on the system notice.
+        XCTAssertFalse(app.buttons["im.chat.more"].exists)
     }
 
     func testClosedConversationOffersReturnToList() {
         let app = launch("closed")
         app.buttons["messaging.conversation.901"].tap()
-        let back = app.buttons["im.chat.returnToList"]
+        let back = app.buttons["messaging.history.error.back"]
         XCTAssertTrue(back.waitForExistence(timeout: 5))
         back.tap()
         XCTAssertTrue(app.buttons["messaging.conversation.901"].waitForExistence(timeout: 5))
