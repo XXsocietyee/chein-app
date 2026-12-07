@@ -2,9 +2,10 @@ import SwiftUI
 import Observation
 
 /// Player recovery for the live roam page (`pages/roam/index` `recoverRoam`).
-/// The page confirms the record already stored on the phone. It never asks for a session id.
-/// Intro card: 上次漫游需要确认 · 确认漫游记录. An unfinished walk says 继续漫游.
-/// After a finish that did not settle: 漫游结果需要确认, and 继续本次探索 when no session was opened.
+/// The failure card is always 上次漫游需要确认, the recoveryError sentence, and 确认漫游记录.
+/// 继续漫游 is the intro start card, not this screen. A successful ACTIVE confirm clears the card.
+/// The settle card is separate: 漫游结果需要确认, the failure sentence or 结果未保存，请重试, and 确认漫游结果.
+/// 继续本次探索 appears only with the unstarted settle sentence.
 @MainActor struct RoamRecoveryView: View {
     let reader: any RoamExperienceReading
     @Environment(\.scenePhase) private var scenePhase
@@ -21,8 +22,11 @@ import Observation
                 RoamExperienceNotice(offline: reader.isOfflineExample)
                 if reader.identity == nil || presentation.coordinator.error as? APIError == .unauthorized {
                     RoamExperienceIssue(error: APIError.unauthorized)
-                } else if presentation.coordinator.phase == .finished {
+                } else if presentation.coordinator.phase == .finished || presentation.notice == .incomplete {
+                    if presentation.notice == .incomplete { incompleteLine }
                     finishedFacts
+                } else if presentation.notice == .active {
+                    if !reader.isConfigured { Text("roam.notConfigured") }
                 } else {
                     cardTitle
                     detailText
@@ -50,9 +54,7 @@ import Observation
     }
 
     @ViewBuilder private var cardTitle: some View {
-        if presentation.showsContinueTitle {
-            Label("roam.w208.recovery.continue", systemImage: "figure.walk")
-        } else if presentation.showsSettleTitle {
+        if presentation.showsSettleCard {
             Label("roam.live.recoveryTitle", systemImage: "exclamationmark.circle")
         } else {
             Label("roam.w208.recovery.needsCheck", systemImage: "exclamationmark.circle")
@@ -60,16 +62,21 @@ import Observation
     }
 
     @ViewBuilder private var detailText: some View {
-        if let line = detailLine {
-            Text(verbatim: line).cyText(.meta).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        } else if presentation.notice == .settleRetry {
-            Text("roam.live.recoveryHint").cyText(.meta).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        } else if presentation.showsContinueTitle {
-            Text("roam.historyLocal.unfinished").cyText(.meta).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+        if presentation.showsSettleCard {
+            if let line = detailLine { failureLine(line) }
+            else { Text("roam.live.recoveryHint").cyText(.meta).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+        } else if let line = detailLine {
+            failureLine(line)
         }
+    }
+
+    private func failureLine(_ line: String) -> some View {
+        Text(verbatim: line).cyText(.meta).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var incompleteLine: some View {
+        Text(verbatim: locale.pick("已确认本次探索值；历史记录不完整，无法显示当次勋章与回顾", "Exploration points for this walk are confirmed. The history is incomplete, so this walk's medals and review can't be shown."))
+            .cyText(.meta).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 
     private var detailLine: String? {
@@ -97,7 +104,7 @@ import Observation
     }
 
     @ViewBuilder private func confirmButton(_ confirm: @escaping () -> Void) -> some View {
-        if presentation.showsSettleTitle {
+        if presentation.showsSettleCard {
             CYButton("roam.live.recover", isLoading: presentation.loading, action: confirm)
                 .disabled(!presentation.canConfirm)
                 .listRowBackground(Color.clear)
@@ -122,9 +129,7 @@ import Observation
         case .idle, .loading, .finished: EmptyView()
         case .active:
             CYStatusChip("roam.experience.sessionActive", tone: .info, systemImage: "figure.walk")
-        case .incomplete:
-            finishedFacts
-        case .notFound, .failed:
+        case .incomplete, .notFound, .failed:
             EmptyView()
         }
     }
@@ -173,23 +178,19 @@ import Observation
         return visible && !loading && reader.identity != nil && reader.isConfigured
     }
     var canConfirm: Bool { visible && !loading && reader.identity != nil && reader.isConfigured }
-    var showsContinueTitle: Bool {
+    /// Settle card only after a finish-path failure. The unstarted sentence stays on that card.
+    private(set) var settleContext = false
+    var showsSettleCard: Bool {
         switch notice {
-        case .active: return true
-        case .pending: return localStatus == .unfinished && coordinator.phase == .idle
-        default: return false
-        }
-    }
-    var showsSettleTitle: Bool {
-        switch notice {
-        case .unstarted, .incomplete, .resultUnreadable, .settleRetry: return true
-        default: return false
+        case .unstarted, .settleRetry: return true
+        case .resultUnreadable, .notFound, .localUnreadable, .missing, .unconfirmed, .linkIncomplete, .network:
+            return settleContext
+        case .pending, .active, .finished, .incomplete: return false
         }
     }
     var navigationTitleKey: String {
-        if notice == .finished { return "roam.experience.session" }
-        if showsContinueTitle { return "roam.w208.recovery.continue" }
-        if showsSettleTitle { return "roam.live.recoveryTitle" }
+        if showsSettleCard { return "roam.live.recoveryTitle" }
+        if notice == .finished || notice == .incomplete || notice == .active { return "roam.experience.session" }
         return "roam.w208.recovery.needsCheck"
     }
     func setVisible(_ value: Bool) {
@@ -206,7 +207,7 @@ import Observation
     func reset() {
         revision = UUID(); task?.cancel(); task = nil
         loading = false; coordinator.reset()
-        notice = .pending; canContinueUnstarted = false
+        notice = .pending; canContinueUnstarted = false; settleContext = false
         refreshLocal()
     }
     private func refreshLocal() {
@@ -299,7 +300,7 @@ import Observation
                     self.revision == operation && self.reader.identity == identity && self.readScope == scope
                 }
                 guard self.revision == operation else { return }
-                self.canContinueUnstarted = false; self.localStatus = .unfinished; self.notice = .pending
+                self.canContinueUnstarted = false; self.settleContext = false; self.notice = .pending
                 self.coordinator.reset(); self.revision = UUID()
             } catch {
                 guard self.revision == operation else { return }
@@ -313,17 +314,18 @@ import Observation
     }
     private func apply(_ record: RoamLiveRecord) {
         canContinueUnstarted = false
+        settleContext = record.finishRequested || record.pendingWrite == .finish
         switch coordinator.phase {
         case .active:
-            if record.finishRequested { notice = .settleRetry }
-            else { notice = .active; localStatus = .unfinished }
+            // recoverRoam clears recoveryError and finish.settleErr, then continues the walk.
+            notice = .active
         case .finished:
             notice = .finished
         case .incomplete:
             notice = coordinator.fact?.result?.totalXp == nil ? .resultUnreadable : .incomplete
         case .notFound:
             if RoamLiveJournal.canContinueUnstarted(record) {
-                canContinueUnstarted = true; notice = .unstarted
+                canContinueUnstarted = true; settleContext = true; notice = .unstarted
             } else { notice = .notFound }
         case .failed:
             if coordinator.error as? APIError == .unauthorized { notice = .pending }
