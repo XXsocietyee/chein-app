@@ -117,24 +117,20 @@ import SwiftUI
     @State private var restoreFact = false
     @State private var toastText: String?
     @State private var toastTone: CYToastTone = .info
+    @State private var loadStarted = false
     var body: some View {
         Group {
             if !flow.isCurrent { changedScreen }
             else if let target = flow.target { targetScreen(target) }
-            else { choiceScreen }
+            else { unresolvedScreen }
         }
-        .navigationTitle(flow.target == nil && flow.choices.count > 1
-            ? Text(verbatim: locale.pick("选择要举报的场次", "Choose the session to report"))
-            : Text("clubOpsGov.caseType.REPORT_ACTIVITY", tableName: "ClubOpsGovernance"))
+        // Report mode sets pageTitle to 活动 + 举报 before the form is ready, including missing-param.
+        .navigationTitle(Text("clubOpsGov.caseType.REPORT_ACTIVITY", tableName: "ClubOpsGovernance"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) {
-            if flow.target == nil {
-                Button("action.cancel") { dismiss() }
-            } else {
-                Button { dismiss() } label: { Text("clubOpsGov.back", tableName: "ClubOpsGovernance") }
-            }
+            Button { dismiss() } label: { Text("clubOpsGov.back", tableName: "ClubOpsGovernance") }
         } }
-        .task { await flow.load() }
+        .task { loadStarted = true; await flow.load() }
         .task(id: flow.target?.id) { if let target = flow.target { await loadCases(target) } }
         .onChange(of: flow.isCurrent) { _, current in if !current { close() } }
         .onChange(of: scenePhase) { _, phase in if phase != .active { close() } }
@@ -183,7 +179,7 @@ import SwiftUI
             Label("club.gov.changed", systemImage: "arrow.triangle.2.circlepath")
         }
     }
-    /// Governance `mode=report` + `targetType=ACTIVITY`: 向平台提交治理举报, 举报目标, 填写事实并提交平台, 我的平台工单.
+    /// Governance `mode=report` + `targetType=ACTIVITY` for one activity the card already chose.
     private func targetScreen(_ target: ClubActivityReportTarget) -> some View {
         Group {
             if let pageFailure {
@@ -229,12 +225,12 @@ import SwiftUI
             }
         }
     }
-    private var choiceScreen: some View {
+    /// No `targetId` is the live `missing-param` empty state. The session list stays on the activity card.
+    private var unresolvedScreen: some View {
         List {
-            if flow.loading && flow.choices.isEmpty && flow.failure == nil {
+            if !loadStarted || (flow.loading && flow.failure == nil) {
                 CYSkeleton(variant: .row, label: "club.loading").listRowBackground(Color.clear)
-            }
-            if let failure = flow.failure {
+            } else if let failure = flow.failure {
                 Section {
                     if failure == .signedOut || failure == .forbidden || ClubOpsNetworkFailureClassifier.kind(failure) == .network {
                         failureBody(failure, retry: { Task { await flow.load() } })
@@ -246,39 +242,29 @@ import SwiftUI
                                 .buttonStyle(.cy(.primary, fullWidth: false))
                         } }
                     } else {
-                        ContentUnavailableView {
-                            Label {
-                                Text(verbatim: locale.pick("这个项目还没有可举报的具体活动", "This topic has no activity to report"))
-                            } icon: { Image(systemName: "flag") }
-                        }
+                        failureBody(failure, retry: { Task { await flow.load() } })
                     }
                 }
-            }
-            if !flow.loading && flow.failure == nil && flow.choices.isEmpty {
-                Section {
-                    ContentUnavailableView {
-                        Label {
-                            Text(verbatim: locale.pick("这个项目还没有可举报的具体活动", "This topic has no activity to report"))
-                        } icon: { Image(systemName: "flag") }
-                    }
-                    .accessibilityIdentifier("club.activityReport.empty")
-                }
-            }
-            if !flow.choices.isEmpty {
-                Section {
-                    ForEach(flow.choices) { choice in
-                        Button { Task { await flow.select(choice) } } label: { choiceRow(choice) }
-                            .disabled(flow.loading)
-                            .accessibilityIdentifier("club.activityReport.choose.\(choice.id)")
-                    }
-                }
+            } else {
+                Section { missingTarget }
             }
         }
     }
+    /// `cy-empty kind=missing-param`: title 链接已失效, cta 返回.
+    private var missingTarget: some View {
+        ContentUnavailableView {
+            Label("mp.common.linkExpired", systemImage: "link")
+        } actions: { CYStateActions {
+            Button { dismiss() } label: { Text("clubOpsGov.back", tableName: "ClubOpsGovernance") }
+                .buttonStyle(.cy(.primary, fullWidth: false))
+        } }
+        .accessibilityIdentifier("club.activityReport.missing")
+    }
     @ViewBuilder private func failureBody(_ failure: ClubGovernanceFailure, retry: @escaping () -> Void) -> some View {
         if failure == .signedOut {
+            // cy-access-gate kind=login: title 登录后查看, button 登录.
             ContentUnavailableView {
-                Label("auth.signIn", systemImage: "person.crop.circle")
+                Label("nearby.mine.signInTitle", systemImage: "person.crop.circle")
             } actions: { CYStateActions {
                 if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                     Button("auth.signIn", action: signIn).buttonStyle(.cy(.primary, fullWidth: false))
@@ -310,21 +296,6 @@ import SwiftUI
                     .buttonStyle(.cy(.primary, fullWidth: false))
             } }
         }
-    }
-    private func choiceRow(_ choice: ClubActivityReportChoice) -> some View {
-        LabeledContent {
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
-        } label: {
-            Label {
-                Text(verbatim: sessionLabel(choice))
-                    .foregroundStyle(.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } icon: { Image(systemName: "flag") }
-        }
-        .accessibilityElement(children: .combine)
     }
     private func caseRow(_ row: ClubOpsCaseRow) -> some View {
         HStack(alignment: .firstTextBaseline) {
@@ -361,34 +332,14 @@ import SwiftUI
         if let value, !value.isEmpty { return value }
         return String(localized: LocalizedStringResource("clubOpsGov.timeUnknown", table: "ClubOpsGovernance", locale: locale))
     }
-    /// MP `listGroupCodeActivities`: 「名称 · M月D日 HH:mm」, or 场次 plus the id when the name is missing.
-    private func sessionLabel(_ choice: ClubActivityReportChoice) -> String {
-        let raw = choice.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let name = raw.isEmpty ? locale.pick("场次 \(choice.id)", "Session \(choice.id)") : raw
-        let start = activityStart(choice)
-        return start.isEmpty ? name : name + " · " + start
-    }
-    /// MP `formatActivityStart`: both a calendar day and a clock, or nothing.
-    private func activityStart(_ choice: ClubActivityReportChoice) -> String {
-        let dateSource = (choice.startDate ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let timeSource = (choice.startTime ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let dateParts = dateSource.prefix(10).split(separator: "-")
-        guard dateParts.count == 3, let month = Int(dateParts[1]), let day = Int(dateParts[2]),
-              (1...12).contains(month), (1...31).contains(day) else { return "" }
-        let clockSource = timeSource.isEmpty ? String(dateSource.dropFirst(min(11, dateSource.count))) : timeSource
-        guard let match = clockSource.range(of: #"(\d{1,2}):(\d{2})"#, options: .regularExpression) else { return "" }
-        let pieces = clockSource[match].split(separator: ":")
-        guard pieces.count == 2, let hour = Int(pieces[0]), let minute = Int(pieces[1]),
-              (0...23).contains(hour), (0...59).contains(minute) else { return "" }
-        return "\(month)月\(day)日 " + String(format: "%02d:%02d", hour, minute)
-    }
-    /// MP `reportTargetLabel`: 活动「name」 or just 活动. The name is display-only and at most 40 characters.
+    /// MP `entryName` + `reportTargetLabel`: 活动「name」, or 活动 when the name is empty.
+    /// The name is trimmed, whitespace-collapsed, and at most 40 characters. The session date is not part of it.
     private func reportLabel(_ choice: ClubActivityReportChoice) -> String {
         let chinese = AppLanguage.interfaceIsChinese(locale)
         let type = ClubGovernanceEntryRoute.targetText(.activity, chinese: chinese)
-        let name = ClubGovernanceEntryRoute.displayName(sessionLabel(choice))
+        let name = ClubGovernanceEntryRoute.displayName(choice.name)
         guard !name.isEmpty else { return type }
-        return chinese ? type + "「" + name + "」" : type + "\u{201C}" + name + "\u{201D}"
+        return chinese ? type + "「" + name + "」" : type + " \u{201C}" + name + "\u{201D}"
     }
     private func loadCases(_ target: ClubActivityReportTarget) async {
         guard flow.isCurrent, flow.target == target else { return }
