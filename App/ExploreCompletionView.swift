@@ -168,12 +168,12 @@ struct ExploreCompletionProvider {
         Section("exploreCompletion.stamps") {
             if value.stamps.isEmpty { Text("exploreCompletion.noStamps") }
             ForEach(Array(value.stamps.enumerated()), id: \.offset) { _, stamp in
-                VStack(alignment: .leading, spacing: 6) {
-                    if let title = stamp.title, !title.isEmpty { Text(verbatim: title).font(.headline) }
+                VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                    if let title = stamp.title, !title.isEmpty { Text(verbatim: title).cyText(.cardTitle) }
                     else { LabeledContent("exploreCompletion.chapter", value: String(stamp.chapterID)) }
                     Label(LocalizedStringKey(stamp.collected ? "exploreCompletion.collected" : "exploreCompletion.notCollected"),
                           systemImage: stamp.collected ? "checkmark.seal" : "circle")
-                    if let time = stamp.obtainedAt { recordedTime(time).font(.caption).foregroundStyle(.secondary) }
+                    if let time = stamp.obtainedAt { recordedTime(time).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
                 }.fixedSize(horizontal: false, vertical: true)
                     .accessibilityElement(children: .combine)
             }
@@ -188,11 +188,11 @@ struct ExploreCompletionProvider {
                 LabeledContent("exploreCompletion.coupon") { Text(LocalizedStringKey(coupon ? "exploreCompletion.granted" : "exploreCompletion.notGranted")) }
             }
             ForEach(Array(value.awards.items.enumerated()), id: \.offset) { _, award in
-                VStack(alignment: .leading, spacing: 6) {
-                    if let title = award.title, !title.isEmpty { Text(verbatim: title).font(.headline) }
-                    else { Text(verbatim: award.kind).font(.headline) }
+                VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                    if let title = award.title, !title.isEmpty { Text(verbatim: title).cyText(.cardTitle) }
+                    else { Text(verbatim: award.kind).cyText(.cardTitle) }
                     if let amount = award.amount { LabeledContent("exploreCompletion.amount", value: String(amount)) }
-                    if let time = award.grantedAt { recordedTime(time).font(.caption).foregroundStyle(.secondary) }
+                    if let time = award.grantedAt { recordedTime(time).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
                 }.fixedSize(horizontal: false, vertical: true)
                     .accessibilityElement(children: .combine)
             }

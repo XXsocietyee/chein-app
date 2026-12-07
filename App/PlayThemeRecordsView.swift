@@ -4,19 +4,20 @@ import SwiftUI
 @MainActor struct PlayThemeRecordsView: View {
     @Bindable var model: PlayThemeRecordsCoordinator
     var title: String?
+    @Environment(\.locale) private var locale
 
     var body: some View {
         List {
-            if let title { Text(verbatim: title).font(.subheadline).foregroundStyle(.secondary) }
+            if let title { Text(verbatim: title).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
             ForEach(model.rows) { row in
                 Button { Task { await model.openCard(sessionID: row.sessionID) } } label: { rowLabel(row) }
                     .disabled(!row.hasCard && !row.isTeam)
                     .accessibilityIdentifier("playx.themeRecords.row.\(row.sessionID)")
             }
             if model.rows.isEmpty, !model.busy, model.issue == nil {
-                CYEmptyStateView(systemImage: "clock.arrow.circlepath", title: "playx.themeRecords.empty")
+                CYEmptyState(systemImage: "clock.arrow.circlepath", "playx.themeRecords.empty",
+                             messageIdentifier: "playx.themeRecords.empty")
                     .listRowBackground(Color.clear)
-                    .accessibilityIdentifier("playx.themeRecords.empty")
             }
             if model.busy, model.cardSessionID == nil {
                 if model.rows.isEmpty {
@@ -24,14 +25,17 @@ import SwiftUI
                         .listRowBackground(Color.clear)
                         .accessibilityIdentifier("playx.themeRecords.loading")
                 } else {
-                    ProgressView("playx.themeRecords.loading")
+                    CYLoadingState("playx.themeRecords.loading", messageIdentifier: "playx.themeRecords.loading")
                 }
             }
             if model.cardSessionID == nil, let issue = model.issue { issueText(issue) }
             if PlayThemeRecordsPagination.isOffered(model) {
                 if model.issue == .historyFailed {
-                    Button("playx.themeRecords.reload") { readMore() }
-                        .disabled(model.busy).accessibilityIdentifier("playx.themeRecords.more")
+                    // A retryable history read keeps the page, labeled 查看更多. 401 / 403 / code 2 is not offered.
+                    Button("playx.themeRecords.more") { readMore() }
+                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                        .disabled(model.busy)
+                        .accessibilityIdentifier("playx.themeRecords.more")
                 } else {
                     CYLoadMoreRow("playx.themeRecords.more", isLoading: model.busy) { readMore() }
                         .accessibilityIdentifier("playx.themeRecords.more")
@@ -69,8 +73,13 @@ import SwiftUI
                 if let summary = row.summary { Text(verbatim: summary).cyText(.meta).foregroundStyle(CYColor.textTertiary) }
             }
             Spacer()
-            if let ended = row.endedAt { Text(ended, format: .dateTime.year().month().day()).cyText(.caption).monospacedDigit().foregroundStyle(CYColor.textTertiary) }
+            if let ended = row.endedAt { Text(verbatim: endedText(ended)).cyText(.caption).monospacedDigit().foregroundStyle(CYColor.textTertiary) }
             else { Text("playx.themeRecords.inProgress").cyText(.caption).foregroundStyle(CYColor.textTertiary) }
+            if row.hasCard {
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(CYColor.textTertiary)
+                    .accessibilityHidden(true)
+            }
         }
         .frame(minHeight: CYSpacing.minTouchTarget)
         .accessibilityElement(children: .combine)
@@ -86,14 +95,34 @@ import SwiftUI
     }
 
     @ViewBuilder private func issueText(_ issue: PlayThemeRecordsCoordinator.Issue) -> some View {
-        Group {
-            switch issue {
-            case .historyFailed, .refused: Text("playx.themeRecords.historyFailed")
-            case .cardFailed: Text("playx.themeRecords.cardFailed")
-            case .teamCardMissing: Text("playx.themeRecords.teamCardMissing")
-            }
+        CYInlineError(issueMessage(issue), retryTitle: nil)
+            .accessibilityIdentifier("playx.themeRecords.issue")
+    }
+
+    private func issueMessage(_ issue: PlayThemeRecordsCoordinator.Issue) -> LocalizedStringKey {
+        switch issue {
+        case .teamCardMissing: "playx.themeRecords.teamCardMissing"
+        case .cardFailed: "playx.themeRecords.cardFailed"
+        case .refused where model.cardSessionID != nil: "playx.themeRecords.cardFailed"
+        case .historyFailed, .refused: "playx.themeRecords.historyFailed"
         }
-        .foregroundStyle(CYColor.dangerText).accessibilityIdentifier("playx.themeRecords.issue")
+    }
+
+    /// MP `endedText`: Beijing calendar, `M月D日`, and the year only when it is not this year.
+    private func endedText(_ date: Date) -> String {
+        let zone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: 8 * 3600) ?? .current
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        let now = calendar.dateComponents([.year], from: Date())
+        guard let year = parts.year, let month = parts.month, let day = parts.day else {
+            return LocaleDisplay.monthDay(date, locale: locale, timeZone: zone)
+        }
+        let chinese = year == now.year ? "\(month)月\(day)日" : "\(year)年\(month)月\(day)日"
+        let english = year == now.year
+            ? LocaleDisplay.monthDay(date, locale: locale, timeZone: zone)
+            : LocaleDisplay.day(date, locale: locale, timeZone: zone)
+        return locale.pick(chinese, english)
     }
 
     private var cardContent: some View {
@@ -101,6 +130,14 @@ import SwiftUI
             if let title { Text(verbatim: title).cyText(.meta) }
             if let card = model.card {
                 if let cardTitle = card.title { Text(verbatim: cardTitle).cyText(.sheetTitle) } else { Text("playx.themeRecords.cardTitle").cyText(.sheetTitle) }
+                if let cover = httpsCover(card.coverURL) {
+                    CYAsyncImage(url: cover) { image in
+                        image.resizable().scaledToFit().frame(maxWidth: .infinity)
+                    } placeholder: {
+                        Color.clear.frame(maxWidth: .infinity)
+                    }
+                    .accessibilityHidden(true)
+                }
                 if let summary = card.summary { Text(verbatim: summary) }
                 if card.scene != nil || !card.values.isEmpty {
                     Section {
@@ -122,10 +159,12 @@ import SwiftUI
                 }
                 if let next = card.nextScene { Text("playx.themeRecords.nextScene \(next)").cyText(.meta) }
             }
-            if model.busy { ProgressView("playx.themeRecords.cardLoading") }
+            if model.busy { CYLoadingState("playx.themeRecords.cardLoading", messageIdentifier: "playx.themeRecords.cardLoading") }
             if let issue = model.issue { issueText(issue) }
-            if model.issue == .cardFailed, let session = model.cardSessionID {
+            // No card yet: retry after a transport miss, and after 401 / 403 / code 2 (`error && !readFailure && !card`).
+            if model.card == nil, let session = model.cardSessionID, (model.issue == .cardFailed || model.issue == .refused) {
                 Button("playx.themeRecords.retryCard") { Task { await model.openCard(sessionID: session) } }
+                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                     .accessibilityIdentifier("playx.themeRecords.retryCard")
             }
             if let session = model.cardSessionID {
@@ -135,6 +174,13 @@ import SwiftUI
         .scrollContentBackground(.hidden)
         .background(CYColor.bgPage)
         .accessibilityIdentifier("playx.themeRecords.card")
+    }
+
+    /// Result covers are remote images. Only an https URL is loaded.
+    private func httpsCover(_ raw: String?) -> URL? {
+        guard let raw, let url = URL(string: raw), url.scheme == "https",
+              let host = url.host, !host.isEmpty else { return nil }
+        return url
     }
 
     private func valueName(_ name: PlayThemeResultCard.ValueName) -> Text {
