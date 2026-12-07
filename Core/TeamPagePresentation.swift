@@ -84,8 +84,9 @@ public enum TeamPagePresentation {
         return code
     }
     /// 退出并移交队长 for the leader, 退出队伍 otherwise. Only the label differs; the action is the same.
+    /// `team.leave` is the review-sheet title 查看退队确认; the page button is 退出队伍 (`context.rules.leaveTeam`).
     public static func leaveLabelKey(_ detail: TeamDetail) -> String {
-        detail.leader == true ? "team.page.leaveAndTransfer" : TeamAction.leave(teamID: detail.team.id).key
+        detail.leader == true ? "team.page.leaveAndTransfer" : "context.rules.leaveTeam"
     }
     /// 退队不会退款；如需退票，请在订单中单独处理。 shown to members only.
     public static func showsRefundNote(_ detail: TeamDetail) -> Bool { detail.joined == true }
@@ -139,8 +140,10 @@ public enum TeamPagePresentation {
         switch messageKey {
         case "team.invalidLink":
             if join && legacyTeamID { return .init(kind: .legacyLink, titleKey: "team.page.legacyLink", detailKey: "team.page.legacyLink.detail", action: .goBack) }
+            // MP detail onLoad with no teamId: title 队伍链接不完整, empty errorSub, 返回上一页.
+            // MP join with no code: 邀请链接不完整 / 请从队长分享的邀请重新进入.
             return .init(kind: .missingParameter, titleKey: join ? "team.page.inviteIncomplete" : "team.page.linkIncomplete",
-                         detailKey: join ? "team.page.inviteIncomplete.detail" : "team.page.linkIncomplete.detail", action: .goBack)
+                         detailKey: join ? "team.page.inviteIncomplete.detail" : "", action: .goBack)
         case "team.signIn":
             return .init(kind: .signIn, titleKey: join ? "team.page.signInInvite" : "team.page.signInTeam",
                          detailKey: join ? "team.page.signInInvite.detail" : "team.page.signInTeam.detail", action: .signIn)

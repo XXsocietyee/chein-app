@@ -40,7 +40,7 @@ final class TeamPagePresentationTests: XCTestCase {
         XCTAssertTrue(TeamPagePresentation.showsRefundNote(leader))
         let visitor = try detail(joined: false, leader: false)
         XCTAssertEqual(TeamPagePresentation.joinRouteCode(visitor), "SYNTHETIC-TEAM")
-        XCTAssertEqual(TeamPagePresentation.leaveLabelKey(visitor), "team.leave")
+        XCTAssertEqual(TeamPagePresentation.leaveLabelKey(visitor), "context.rules.leaveTeam")
         XCTAssertFalse(TeamPagePresentation.showsRefundNote(visitor))
         // An omitted membership fact never offers a join; nor does a closed team or a missing code.
         XCTAssertNil(TeamPagePresentation.joinRouteCode(try detail(joined: nil, leader: nil)))
@@ -59,8 +59,10 @@ final class TeamPagePresentationTests: XCTestCase {
 
     func testBlockingStatesForBothPages() {
         let missing = TeamPagePresentation.blockingState(kind: .detail, messageKey: "team.invalidLink", hasDetail: false)
-        XCTAssertEqual(missing?.titleKey, "team.page.linkIncomplete"); XCTAssertEqual(missing?.action, .goBack)
-        XCTAssertEqual(TeamPagePresentation.blockingState(kind: .invitation, messageKey: "team.invalidLink", hasDetail: false)?.titleKey, "team.page.inviteIncomplete")
+        XCTAssertEqual(missing?.titleKey, "team.page.linkIncomplete"); XCTAssertEqual(missing?.detailKey, ""); XCTAssertEqual(missing?.action, .goBack)
+        let inviteMissing = TeamPagePresentation.blockingState(kind: .invitation, messageKey: "team.invalidLink", hasDetail: false)
+        XCTAssertEqual(inviteMissing?.titleKey, "team.page.inviteIncomplete")
+        XCTAssertEqual(inviteMissing?.detailKey, "team.page.inviteIncomplete.detail")
         XCTAssertEqual(TeamPagePresentation.blockingState(kind: .invitation, messageKey: "team.invalidLink", hasDetail: false, legacyTeamID: true)?.kind, .legacyLink)
         XCTAssertEqual(TeamPagePresentation.blockingState(kind: .detail, messageKey: "team.signIn", hasDetail: false)?.action, .signIn)
         XCTAssertEqual(TeamPagePresentation.blockingState(kind: .invitation, messageKey: "team.signIn", hasDetail: false)?.titleKey, "team.page.signInInvite")
