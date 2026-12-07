@@ -22,7 +22,6 @@ import SwiftUI
 @MainActor private struct ClubChatEntryView: View {
     @StateObject private var model: ClubChatViewModel
     @ObservedObject var session: AppSession
-    @State private var conversation: MessagingConversation?
     /// One automatic resolve per appearance of the screen the member opened. A second `onAppear`
     /// must not dispatch another club-group create while the first is still idle.
     @State private var didBeginEnter = false
@@ -36,37 +35,39 @@ import SwiftUI
     var body: some View {
         phaseBody
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(CYDS.Tone.bg)
-            .navigationTitle(Text("club.chat.title"))
-            .navigationBarTitleDisplayMode(.inline)
+            .background(showsHistory ? Color.clear : CYDS.Tone.bg)
+            .modifier(ClubChatGateChrome(showsHistory: showsHistory))
             .privacySensitive()
-            .accessibilityIdentifier("club.chat.screen")
             .onAppear {
                 model.observe()
                 beginEnterIfIdle()
             }
             .onDisappear { model.owner.suspend() }
-            .onChange(of: model.owner.isCurrent) { _, current in if !current { conversation = nil } }
-            .navigationDestination(isPresented: Binding(get: { conversation != nil && model.owner.isCurrent }, set: { if !$0 { conversation = nil } })) {
-                if let conversation, model.owner.isCurrent {
-                    MessagingHistoryView(conversationID: conversation.id, conversation: conversation, reader: readerOwner.reader(for: session),
-                        sender: session.messageSender(for: conversation.id), mediaReader: session.socialMessageMediaReader, expanded: session.imExpandedNavigation).id(session.messagingViewIdentity)
-                }
-            }
             .cyDomainScreen(.player)
+    }
+
+    private var showsHistory: Bool {
+        if case .ready = model.phase { return model.owner.isCurrent }
+        return false
     }
 
     /// The club row already asked to open this chat. The live thread has no second 「进入群聊」 step:
     /// the first idle appearance resolves the same club group, then the history is the chat.
     private func beginEnterIfIdle() {
         guard !didBeginEnter else { return }
-        guard model.phase == .idle, model.owner.canEnter, conversation == nil else { return }
+        guard model.phase == .idle, model.owner.canEnter else { return }
         didBeginEnter = true
         enter()
     }
 
     private func enter() {
-        Task { await model.owner.enter(); if case .ready(let row) = model.owner.visiblePhase { conversation = row } }
+        Task { await model.owner.enter() }
+    }
+
+    private func history(_ conversation: MessagingConversation) -> some View {
+        MessagingHistoryView(conversationID: conversation.id, conversation: conversation, reader: readerOwner.reader(for: session),
+            sender: session.messageSender(for: conversation.id), mediaReader: session.socialMessageMediaReader, expanded: session.imExpandedNavigation)
+            .id(session.messagingViewIdentity)
     }
 
     @ViewBuilder private var phaseBody: some View {
@@ -80,7 +81,7 @@ import SwiftUI
                 if model.owner.canEnter {
                     chatLoading
                 } else {
-                    enterControl(title: "club.chat.enter", enabled: false)
+                    CYEmptyState("club.chat.disabled", messageIdentifier: "club.chat.disabled")
                 }
             case .unknown:
                 CYEmptyState(
@@ -94,9 +95,9 @@ import SwiftUI
                 if model.owner.canEnter {
                     CYEmptyState(
                         "club.chat.rejected",
-                        actionTitle: "club.chat.enter",
+                        actionTitle: "club.chat.retry",
                         actionIdentifier: "club.chat.enter",
-                        actionStyle: .primary,
+                        actionStyle: .secondary,
                         action: { enter() }
                     )
                 } else {
@@ -104,8 +105,8 @@ import SwiftUI
                 }
             case .stale:
                 CYEmptyState("poll.stale")
-            case .ready:
-                enterControl(title: "club.chat.enter", enabled: model.owner.canEnter)
+            case .ready(let conversation):
+                history(conversation)
             }
         }
     }
@@ -116,12 +117,22 @@ import SwiftUI
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    private func enterControl(title: LocalizedStringKey, enabled: Bool) -> some View {
-        Button(title) { enter() }
-            .buttonStyle(.cy(.primary, fullWidth: false))
-            .disabled(!enabled)
-            .accessibilityIdentifier("club.chat.enter")
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+}
+
+/// The gate keeps 俱乐部群聊 as its title. Once the group resolves, the history is the screen
+/// and keeps the live thread title (empty nav, name in the hero).
+private struct ClubChatGateChrome: ViewModifier {
+    let showsHistory: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if showsHistory {
+            content
+        } else {
+            content
+                .navigationTitle(Text("club.chat.title"))
+                .navigationBarTitleDisplayMode(.inline)
+                .accessibilityIdentifier("club.chat.screen")
+        }
     }
 }
 
