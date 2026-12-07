@@ -1,40 +1,26 @@
 import SwiftUI
 
-/// Route detail 「节点介绍」 (owner request 2026-11-19; MP `index.wxml` `det4`, `pages/topic/utils/chapter-cards.js`).
-/// The chapters are the mini-program's story fan (`pages/topic/components/cy/story-fan`): the cards fan out, a tap
-/// brings one to the centre and turns it over to its description, and the fan folds as it scrolls under the bar.
-/// At accessibility text sizes the cards are the plain row with in-place disclosure (the fan's card back is too
-/// small to hold AX text). Ending chapters are already excluded by `TopicChapterCards`.
+/// Detail tab 「节点介绍」 (MP `pages/topic/index/index.wxml` `det4`, `chapter-cards.js`).
+/// A horizontal row of chapter cards; a tap expands that card's own words in place (`onChapterCardTap`).
+/// The story fan (`cy-story-fan`) belongs on the 剧情 tab, not in this row. Ending chapters are already
+/// excluded by `TopicChapterCards`. The whole block stays hidden when there are no cards.
 struct TopicChapterCardsSection: View {
     let cards: [TopicChapterCard]
     @State private var openID: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         if !cards.isEmpty {
-            if dynamicTypeSize.isAccessibilitySize {
-                CYGroupedSectionCard("topicXcx.section.nodeIntro") {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        LazyHStack(alignment: .top, spacing: CYDS.Space.x3) {
-                            ForEach(cards) { card in
-                                TopicChapterCardView(card: card, isOpen: openID == card.id) { toggle(card.id) }
-                            }
+            CYGroupedSectionCard("topicXcx.section.nodeIntro") {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: CYDS.Space.x3) {
+                        ForEach(cards) { card in
+                            TopicChapterCardView(card: card, isOpen: openID == card.id) { toggle(card.id) }
                         }
-                        .padding(.vertical, CYDS.Space.x1)
                     }
-                    .accessibilityIdentifier("topic.chapterCards")
+                    .padding(.vertical, CYDS.Space.x1)
                 }
-            } else {
-                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                    Text("topicXcx.section.nodeIntro")
-                        .cyText(.meta, weight: .semibold)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .padding(.horizontal, CYDS.Space.x1)
-                    TopicStoryFan(cards: cards)
-                        .accessibilityIdentifier("topic.chapterCards")
-                }
-                .padding(.horizontal, CYDS.Space.pageX)
+                .accessibilityIdentifier("topic.chapterCards")
             }
         }
     }
