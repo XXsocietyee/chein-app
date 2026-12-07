@@ -125,9 +125,14 @@ import UIKit
     let context: GamesBKitContext
     /// `PlayKitScreen.profileStep`: 1 once the line is scratched open (read by the bottom bar).
     @Binding var stage: Int
-    @State private var shareImage: Image?
+    /// Pixel slip for 保存到相册. Nil while the poster is still rendering.
+    @State private var renderedCard: CGImage?
     /// MP `签卡生成失败，再试一次`: the render gave nothing back.
     @State private var renderFailed = false
+    /// MP `saving`: the album write is in flight (the button reads 生成中… and ignores a second tap).
+    @State private var albumSaving = false
+    @State private var albumNotice: String?
+    @State private var albumTone: CYToastTone = .info
     @State private var printedAt = Date()
     /// MP `printing` (1.5 s out of the slot) and `torn` (pulled off the printer).
     @State private var printing = false
@@ -166,6 +171,13 @@ import UIKit
             .sensoryFeedback(.success, trigger: stage >= 1, condition: CYHapticTransition.turnedOn)
             .sensoryFeedback(.impact(weight: .medium), trigger: torn, condition: CYHapticTransition.turnedOn)
             .onChange(of: claimed, initial: true) { _, next in if next { renderShareImage() } }
+            // MP `ds__navbtn` aria-label 关闭今日城市签. The shell button still reads 退出; only the spoken label changes.
+            .background {
+                ChoiceDailySignCloseSpeech(spoken: locale.pick("关闭今日城市签", "Close today's city sign"))
+                    .frame(width: 0, height: 0)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         } footer: {
             // MP `ds__hint`: 出票中 → 按住小票，往下拉 (+ 撕不下来？点这里) → 刮开今日签文 → nothing once revealed.
             HStack(spacing: CYSpacing.sm) {
@@ -185,14 +197,17 @@ import UIKit
             .frame(maxWidth: .infinity)
         }
         .onAppear(perform: open)
+        .cyToast(verbatimMessage: $albumNotice, tone: albumTone)
         // MP launch keeps only the claim (playkit-dailysign/index.js:2): no message or photo field.
         // 收下这张签 (CLAIM_DAILY_SIGN) and 出发 are the shell's bottom button (`nativeKitSubmitB`).
         if claimed {
             Section {
-                if let rendered = shareImage {
-                    ShareLink(item: rendered, preview: SharePreview(Text("playkit.daily.ticketTitle"), image: rendered)) {
-                        Label("nativeR2.gamesB.daily.save", systemImage: "square.and.arrow.down")
+                if renderedCard != nil {
+                    Button(action: saveToAlbum) {
+                        Label(albumSaving ? LocalizedStringKey("playkit.daily.saving") : LocalizedStringKey("nativeR2.gamesB.daily.save"),
+                              systemImage: albumSaving ? "hourglass" : "square.and.arrow.down")
                     }
+                    .disabled(albumSaving)
                     .accessibilityIdentifier("nativeR2.gamesB.daily.save")
                 } else if renderFailed {
                     Button { renderShareImage() } label: {
@@ -384,8 +399,7 @@ import UIKit
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
-    /// The share sheet's "Save Image" replaces the MP canvas poster (`dailysign-poster.js`): same slip, line shown,
-    /// on white thermal paper (`DAILY_SIGN_CARD.paper`).
+    /// MP `dailysign-poster.js`: the same slip, line shown, on white thermal paper, then `saveImageToPhotosAlbum`.
     private func renderShareImage() {
         let snapshot = VStack(alignment: .leading, spacing: CYSpacing.md) { slip(scratchable: false) }
             .foregroundStyle(CYChanceKitPalette.slipInk)
@@ -396,7 +410,206 @@ import UIKit
             .environment(\.locale, locale)
         let renderer = ImageRenderer(content: snapshot)
         renderer.scale = displayScale
-        if let image = renderer.cgImage { shareImage = Image(decorative: image, scale: displayScale); renderFailed = false }
-        else { renderFailed = true }
+        if let image = renderer.cgImage { renderedCard = image; renderFailed = false }
+        else { renderedCard = nil; renderFailed = true }
+    }
+
+    /// MP `onSave`: saved toast stays 已保存到相册, a player cancel stays silent, `fail` says to check storage.
+    /// `denied` opens Settings and does not use the storage sentence (`index.js` result switch).
+    private func saveToAlbum() {
+        guard !albumSaving, let card = renderedCard else { return }
+        albumSaving = true
+        let image = UIImage(cgImage: card)
+        Task { @MainActor in
+            defer { albumSaving = false }
+            let writer = RoamSharePhotoLibraryWriter()
+            var status = writer.authorizationStatus()
+            if case .notDetermined = status {
+                status = await writer.requestAuthorization()
+            }
+            guard !Task.isCancelled else { return }
+            switch status {
+            case .authorized:
+                do {
+                    try await writer.add(image)
+                    guard !Task.isCancelled else { return }
+                    albumTone = .success
+                    albumNotice = locale.pick("已保存到相册", "Saved to Photos")
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    noteAlbumFailure(error)
+                }
+            case .notDetermined:
+                break
+            case .denied, .restricted:
+                CYPermissionPrimer.openSettings(using: openURL)
+            case .unavailable:
+                albumTone = .warning
+                albumNotice = locale.pick("没存进相册，检查存储空间后再试", "Couldn't save it to Photos. Check storage and try again.")
+            }
+        }
+    }
+
+    private func noteAlbumFailure(_ error: Error) {
+        if ChoiceDailySignAlbumFailure.isCancel(error) { return }
+        if ChoiceDailySignAlbumFailure.isDenied(error) {
+            CYPermissionPrimer.openSettings(using: openURL)
+            return
+        }
+        albumTone = .warning
+        albumNotice = locale.pick("没存进相册，检查存储空间后再试", "Couldn't save it to Photos. Check storage and try again.")
+    }
+}
+
+/// MP `saveImageToPhotosAlbum` fail branch: `cancel` is not an error; `auth` / `deny` is not the storage toast.
+private enum ChoiceDailySignAlbumFailure {
+    static func isCancel(_ error: Error) -> Bool {
+        let ns = error as NSError
+        if let cocoa = error as? CocoaError, cocoa.code == .userCancelled { return true }
+        if ns.domain == NSCocoaErrorDomain && ns.code == CocoaError.Code.userCancelled.rawValue { return true }
+        if ns.domain == "PHPhotosErrorDomain" && ns.code == 3072 { return true }
+        return describe(error).range(of: "cancel", options: .caseInsensitive) != nil
+    }
+
+    static func isDenied(_ error: Error) -> Bool {
+        if isCancel(error) { return false }
+        let blob = describe(error)
+        if blob.range(of: "auth", options: .caseInsensitive) != nil { return true }
+        if blob.range(of: "deny", options: .caseInsensitive) != nil { return true }
+        if blob.range(of: "restrict", options: .caseInsensitive) != nil { return true }
+        return abs((error as NSError).code) == 3311
+    }
+
+    private static func describe(_ error: Error) -> String {
+        let ns = error as NSError
+        var parts = [ns.domain, ns.localizedDescription, String(ns.code)]
+        if let reason = ns.localizedFailureReason { parts.append(reason) }
+        if let underlying = ns.userInfo[NSUnderlyingErrorKey] as? NSError {
+            parts.append(underlying.domain)
+            parts.append(underlying.localizedDescription)
+            parts.append(String(underlying.code))
+        }
+        return parts.joined(separator: " ")
+    }
+}
+
+/// Speaks 关闭今日城市签 on this kit's shell back control (`playkit.close`), which otherwise says 退出这个玩法.
+/// Branch and music corner keep that shell label; this host lives only on the daily-sign slip.
+private struct ChoiceDailySignCloseSpeech: UIViewControllerRepresentable {
+    var spoken: String
+
+    func makeUIViewController(context: Context) -> ChoiceDailySignCloseSpeechController {
+        ChoiceDailySignCloseSpeechController()
+    }
+
+    func updateUIViewController(_ controller: ChoiceDailySignCloseSpeechController, context: Context) {
+        controller.spoken = spoken
+        controller.apply()
+    }
+
+    static func dismantleUIViewController(_ controller: ChoiceDailySignCloseSpeechController, coordinator: ()) {
+        controller.restore()
+    }
+}
+
+private final class ChoiceDailySignCloseSpeechController: UIViewController {
+    var spoken = ""
+    private var original: String?
+    private weak var patched: NSObject?
+    private var retries = 0
+    private var retired = false
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.isUserInteractionEnabled = false
+        view.backgroundColor = .clear
+        view.isAccessibilityElement = false
+        view.accessibilityElementsHidden = true
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        apply()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        if patched?.accessibilityLabel != spoken { apply() }
+    }
+
+    func apply() {
+        guard !retired, let bar = owningNavigationBar() else {
+            schedule()
+            return
+        }
+        var seen = Set<ObjectIdentifier>()
+        var visits = 0
+        var found = false
+        walk(bar, seen: &seen, visits: &visits, found: &found, depth: 0)
+        for item in bar.items ?? [] {
+            for button in (item.leftBarButtonItems ?? []) + (item.rightBarButtonItems ?? []) {
+                walk(button, seen: &seen, visits: &visits, found: &found, depth: 0)
+                if let custom = button.customView {
+                    walk(custom, seen: &seen, visits: &visits, found: &found, depth: 0)
+                }
+            }
+        }
+        if !found { schedule() }
+    }
+
+    func restore() {
+        retired = true
+        guard let patched, patched.accessibilityLabel == spoken else { return }
+        patched.accessibilityLabel = original
+    }
+
+    private func owningNavigationBar() -> UINavigationBar? {
+        if let bar = navigationController?.navigationBar { return bar }
+        var responder: UIResponder? = view
+        while let next = responder {
+            if let navigation = next as? UINavigationController { return navigation.navigationBar }
+            if let bar = next as? UINavigationBar { return bar }
+            responder = next.next
+        }
+        return nil
+    }
+
+    private func schedule() {
+        guard !retired, retries < 8 else { return }
+        retries += 1
+        DispatchQueue.main.async { [weak self] in self?.apply() }
+    }
+
+    private func walk(_ object: NSObject, seen: inout Set<ObjectIdentifier>, visits: inout Int, found: inout Bool, depth: Int) {
+        visits += 1
+        guard visits < 400, depth < 16, seen.insert(ObjectIdentifier(object)).inserted else { return }
+        if isClose(object) {
+            found = true
+            if patched !== object {
+                original = object.accessibilityLabel
+                patched = object
+            }
+            if object.accessibilityLabel != spoken {
+                object.accessibilityLabel = spoken
+            }
+        }
+        if let view = object as? UIView {
+            for subview in view.subviews {
+                walk(subview, seen: &seen, visits: &visits, found: &found, depth: depth + 1)
+            }
+        }
+        for case let element as NSObject in object.accessibilityElements ?? [] {
+            walk(element, seen: &seen, visits: &visits, found: &found, depth: depth + 1)
+        }
+    }
+
+    private func isClose(_ object: NSObject) -> Bool {
+        if object.accessibilityIdentifier == "playkit.close" { return true }
+        if patched === object { return true }
+        guard object.isAccessibilityElement else { return false }
+        switch object.accessibilityLabel {
+        case "退出这个玩法", "Exit this game": return true
+        default: return false
+        }
     }
 }
