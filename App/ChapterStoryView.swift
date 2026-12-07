@@ -489,9 +489,8 @@ import UIKit
         if showGate {
             let position = chapterPosition
             CYChapterGate(number: position?.number ?? 1, total: position?.total ?? 1,
-                          title: chapter?.title ?? position?.name, subtitle: chapter?.description) {
-                withAnimation(CYMotion.fade) { showGate = false }
-            }
+                          title: chapter?.title ?? position?.name, subtitle: chapter?.description,
+                          onContinue: { withAnimation(CYMotion.fade) { showGate = false } }, look: themeLook)
             .transition(.opacity)
         }
     }

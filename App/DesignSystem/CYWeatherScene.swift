@@ -280,3 +280,27 @@ enum CYWeatherPainter {
         context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color.white.opacity(0.16 * fade * strength)))
     }
 }
+
+extension CYThemeLook {
+    /// The weather a theme look draws over its play and story scenes (owner decision 1, prototype `PAL_LABELS`):
+    /// - 圣诞 (STARDUST + XMAS): calm snow (`xmas.js` depth snow, slowed);
+    /// - 末世: the palette is the sky — 晴 / 雪 / 雷暴 / 沙尘暴 / 雾. 晴, 雷暴 and 沙尘暴 run the MP story-climate timeline
+    ///   (CLEAR / STORM / SAND with the author's volatility); 雪 and 雾 have no MP climate and draw the map weather kinds.
+    ///   A look without a palette (each chapter keeps its atmosphere) keeps the author's `params.climate`.
+    /// Nil for every other look. Reduce Motion / Low Power still draw only the static tint (`CYWeatherScene`).
+    var weatherScene: CYWeatherScene.Spec? {
+        if isXmas { return CYWeatherScene.Spec(kind: .snow, intensity: 0.3) }
+        guard style == .survival else { return nil }
+        guard paletteSet, let sky else { return storyClimate.map { CYWeatherScene.Spec(story: $0) } }
+        func climate(_ key: String) -> CYWeatherScene.Spec? {
+            StoryClimate(style: Style.survival.rawValue, climate: key, volatility: volatility).map { CYWeatherScene.Spec(story: $0) }
+        }
+        switch sky {
+        case .clear: return climate("CLEAR")
+        case .storm: return climate("STORM")
+        case .sand: return climate("SAND")
+        case .snow: return CYWeatherScene.Spec(kind: .snow, intensity: 0.6)
+        case .fog: return CYWeatherScene.Spec(kind: .fog, intensity: 0.7)
+        }
+    }
+}

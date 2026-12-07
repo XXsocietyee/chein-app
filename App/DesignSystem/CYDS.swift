@@ -256,10 +256,10 @@ enum CYDSPopSurfaceKind: Equatable {
     case stardustGlass
     /// PAPER: paper texture.
     case paper
-    /// SURVIVAL: weathered metal plate.
-    case survivalPlate
-    /// CYBER: cut-corner neon panel.
-    case cyberPanel
+    /// SURVIVAL: frosted weather glass, one tint per sky (prototype popskin).
+    case survivalFrost
+    /// CYBER (城市): a transit card, matte stock with the line colour as a stripe on the leading edge.
+    case transitCard
 }
 
 /// The colours and shapes a component draws with: the scheme tokens, or the route look inside theme play.
@@ -305,7 +305,7 @@ struct CYDSSurface {
         onAccent = colors.bg.swiftUIColor
         danger = look.colorScheme == .dark ? CYDS.Tone.danger : CYRGB(hex: 0xB00020).swiftUIColor
         // Inside theme play a text link takes the look's accent, not the player blue.
-        link = colors.a.swiftUIColor
+        link = colors.readableAccent.swiftUIColor
     }
 
     /// Button and chip shape: a pill, or the look's radius and cut.
@@ -332,8 +332,8 @@ struct CYDSSurface {
         switch look?.style {
         case .stardust?: return .stardustGlass
         case .paper?: return .paper
-        case .survival?: return .survivalPlate
-        case .cyber?: return .cyberPanel
+        case .survival?: return .survivalFrost
+        case .cyber?: return .transitCard
         case nil: return .plain
         }
     }
