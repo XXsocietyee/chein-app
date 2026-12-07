@@ -71,6 +71,32 @@ import SwiftUI
                 } }
                 .accessibilityIdentifier("couponManagement.denied")
             }
+            // coupon.wxml:11 cy-error title 优惠券加载失败, sub errorMsg, retry 重试.
+            // coupon.js:188 服务返回异常，请稍后再试; coupon.js:193 网络异常，请重试.
+            else if let issue = model.core.issue, model.core.rows.isEmpty, !model.core.loading, !model.working,
+                    CouponListFailureCopy.isReadFailure(issue) {
+                ContentUnavailableView {
+                    Label {
+                        Text(verbatim: CouponListFailureCopy.title(locale))
+                    } icon: {
+                        Image(systemName: "exclamationmark.circle")
+                    }
+                } description: {
+                    Text(verbatim: CouponListFailureCopy.detail(issue, locale: locale))
+                } actions: { CYStateActions {
+                    Button {
+                        Task {
+                            model.core.publishListScope = scope
+                            await model.core.load()
+                            model.revision += 1
+                            await refreshSummary()
+                        }
+                    } label: { Text("wallet.retry") }
+                    .buttonStyle(.cy(.secondary))
+                    .accessibilityIdentifier("couponManagement.retry")
+                } }
+                .accessibilityIdentifier("couponManagement.loadFailed")
+            }
             else {
                 ScrollView {
                     VStack(spacing: CYDS.Space.x4) {
@@ -250,6 +276,27 @@ extension CouponManagementView {
         summary = value
     }
 }
+/// Live coupon list failure (`coupon/coupon.wxml:11`, `coupon.js:188` and `:193`).
+enum CouponListFailureCopy {
+    static func isReadFailure(_ issue: CouponManagementError) -> Bool {
+        switch issue {
+        case .invalid, .malformed, .unavailable, .storage, .server: return true
+        case .signedOut, .changed, .forbidden, .locked: return false
+        }
+    }
+    static func title(_ locale: Locale) -> String {
+        ChannelCopy.text("优惠券加载失败", "Couldn't load coupons", locale: locale)
+    }
+    static func detail(_ issue: CouponManagementError, locale: Locale) -> String {
+        switch issue {
+        case .malformed, .server:
+            return ChannelCopy.text("服务返回异常，请稍后再试", "The service returned something unexpected. Try again later.", locale: locale)
+        default:
+            return ChannelCopy.text("网络异常，请重试", "Network error. Try again.", locale: locale)
+        }
+    }
+}
+
 private enum CouponManagementNoticeSurface: String { case list, detail, editor }
 @MainActor private struct CouponManagementNotice: View {
     @ObservedObject var model: CouponManagementScreenModel
