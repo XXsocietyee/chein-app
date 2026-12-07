@@ -90,6 +90,9 @@ struct TicketWalletTeamContext: Hashable {
     private(set) var loaded = false
     private(set) var loading = false
     private(set) var issue: Issue?
+    /// Classified read failure for the issue shell (网络没连上 / 当前队伍无法查看 / 无法查看这支队伍). Nil for a local rejection such as duplicate team ids.
+    private(set) var failure: TeamReadFailureKind?
+    private(set) var refused = false
     init(target: TicketWalletTeamEntryState.Target, reader: any TicketWalletReading, coordinator: TeamCoordinator) {
         context = target.context; owner = target.owner; self.reader = reader; self.coordinator = coordinator
         coordinator.synchronizeSession(); teamScope = coordinator.scope
@@ -113,7 +116,7 @@ struct TicketWalletTeamContext: Hashable {
     }
     func end() {
         task?.cancel(); task = nil; presentation = nil; generation = UUID(); coordinator.leaveScreen()
-        rows = []; detail = nil; selectedID = nil; loaded = false; loading = false; issue = nil
+        rows = []; detail = nil; selectedID = nil; loaded = false; loading = false; issue = nil; failure = nil; refused = false
     }
     private func active(_ permit: UUID) -> Bool {
         !Task.isCancelled && presentation == permit && ownerIsCurrent && coordinator.configured
@@ -140,22 +143,27 @@ struct TicketWalletTeamContext: Hashable {
     func loadTeams(presentation permit: UUID) async {
         guard active(permit) else { return }
         let request = UUID(); generation = request
-        rows = []; detail = nil; selectedID = nil; loaded = false; issue = nil; loading = true
+        rows = []; detail = nil; selectedID = nil; loaded = false; issue = nil; failure = nil; refused = false; loading = true
         defer { if generation == request { loading = false } }
         await coordinator.loadTeams()
         guard active(permit), generation == request else { return }
+        failure = coordinator.readFailure
+        refused = coordinator.readRefused
         guard coordinator.messageKey == nil else { issue = .failed; return }
         let matches = coordinator.teams.filter(context.includes)
         guard Set(matches.map(\.id)).count == matches.count else { issue = .failed; return }
+        failure = nil; refused = false
         rows = matches; loaded = true
     }
     func loadDetail(_ team: OwnedTeam, presentation permit: UUID) async {
         guard active(permit), loaded, rows.contains(team), context.includes(team) else { return }
         let request = UUID(); generation = request
-        detail = nil; selectedID = team.id; issue = nil; loading = true
+        detail = nil; selectedID = team.id; issue = nil; failure = nil; refused = false; loading = true
         defer { if generation == request { loading = false } }
         await coordinator.loadDetail(.id(team.id), requireMembership: true)
         guard active(permit), generation == request else { return }
+        failure = coordinator.readFailure
+        refused = coordinator.readRefused
         guard coordinator.messageKey == nil, let value = coordinator.detail else { issue = .failed; return }
         guard value.team.id == team.id, value.joined == true, context.includes(value.team) else {
             issue = .membershipChanged; return
@@ -169,159 +177,153 @@ struct TicketWalletTeamContext: Hashable {
     private let target: TicketWalletTeamEntryState.Target
     @State private var model: TicketWalletTeamModel
     @State private var visible = false
-    @State private var liftedMemberID: Int?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.rootSignIn) private var rootSignIn
-    /// MP signup `goMyTeam` → `pages/team/detail`: a fresh team-page coordinator for the full detail (writes included).
-    /// This roster stays read-only; it reads my teams again when the player comes back.
+    @Environment(\.dismiss) private var dismiss
+    /// MP signup `goMyTeam` → pages/team/detail?teamId=. One owner keeps one team (the last my-teams row wins).
+    /// This page opens that detail; it does not ask the player to pick a team.
     private let openTeam: (() -> TeamCoordinator)?
     init(target: TicketWalletTeamEntryState.Target, reader: any TicketWalletReading, coordinator: TeamCoordinator,
          openTeam: (() -> TeamCoordinator)? = nil) {
         self.target = target; self.reader = reader; self.openTeam = openTeam
         _model = State(initialValue: TicketWalletTeamModel(target: target, reader: reader, coordinator: coordinator))
     }
+    private var signIn: (() -> Void)? { rootSignIn.signedOutAction(fallback: rootTabSwitch) }
+    /// Live loadMyTeams overwrites ownerType:ownerId, so the last eligible row is the one goMyTeam opens.
+    private var resolvedTeam: OwnedTeam? {
+        guard model.loaded, model.issue == nil else { return nil }
+        return model.rows.last
+    }
     var body: some View {
         let offeredPresentation = model.presentation
-        List {
-            if model.signedOut {
-                ContentUnavailableView {
-                    Label { Text("team.signIn").accessibilityIdentifier("ticketTeam.signedOut") } icon: { Image(systemName: "person.crop.circle") }
-                } actions: { CYStateActions {
-                    if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
-                        Button("mp.common.signIn", action: signIn)
-                            .buttonStyle(.cy(.primary))
-                            .accessibilityIdentifier("ticketTeam.signIn")
-                    }
-                } }.listRowBackground(Color.clear)
+        content(offeredPresentation)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .navigationTitle(Text("team.detail"))
+            .navigationBarTitleDisplayMode(.inline)
+            .privacySensitive()
+            .themeDomain(.player)
+            .onAppear { visible = true; if scenePhase == .active { model.scheduleList(model.appear()) } }
+            .onDisappear { visible = false; model.end() }
+            .onChange(of: TicketWalletReadOwner(reader: reader, id: target.context.registrationID)) { _, _ in
+                model.end()
+                if visible, scenePhase == .active { model.scheduleList(model.appear()) }
             }
-            else if !model.ownerIsCurrent {
-                RouteUnavailableState(identifier: "ticketTeam.changed", title: Text("ticketTeam.changed")).listRowBackground(Color.clear)
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background { model.end() }
+                else if phase == .active, visible, model.presentation == nil { model.scheduleList(model.appear()) }
             }
-            else {
-                if let issue = model.issue {
-                    // MP pages/team/detail cy-state-shell: title 队伍暂时不可用 · sub reason · 重新加载 (one system state).
-                    ContentUnavailableView {
-                        Label("ticketTeam.failedTitle", systemImage: "exclamationmark.triangle")
-                    } description: {
-                        Text(LocalizedStringKey(issueKey(issue)))
-                    } actions: { CYStateActions {
-                        Button("ticketTeam.retry") { model.scheduleList(offeredPresentation) }
-                            .buttonStyle(.cy(.secondary))
-                            .disabled(offeredPresentation == nil)
-                            .accessibilityIdentifier("ticketTeam.retry")
-                    } }
-                    .accessibilityIdentifier("ticketTeam.issue").listRowBackground(Color.clear)
-                }
-                if model.loading && model.rows.isEmpty && model.detail == nil {
-                    CYSkeleton(variant: .row, label: "ticketTeam.loading")
-                        .accessibilityIdentifier("ticketTeam.loading")
-                        .listRowBackground(Color.clear)
-                } else if model.loading {
-                    ProgressView { Text("ticketTeam.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
-                }
-                if model.loaded && model.rows.isEmpty && model.issue == nil {
-                    ContentUnavailableView("ticketTeam.empty", systemImage: "person.3", description: Text("ticketTeam.emptyHint")).listRowBackground(Color.clear)
-                }
-                if !model.rows.isEmpty {
-                    Section("ticketTeam.choose") {
-                        ForEach(model.rows) { team in
-                            Button { model.scheduleDetail(team, presentation: offeredPresentation) } label: {
-                                VStack(alignment: .leading) {
-                                    if team.title.isEmpty { Text("team.untitled") }
-                                    else { Text(verbatim: team.title) }
-                                    Text(LocalizedStringKey(team.status.key))
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .contentShape(Rectangle())
-                            }
-                            .tint(.primary)
-                            .disabled(model.loading).accessibilityIdentifier("ticketTeam.row.\(team.id)")
-                        }
-                    }
-                }
-                if let detail = model.detail {
-                    if let code = detail.team.inviteCode, TeamLookup.validInvite(code) {
-                        Section {
-                            TeamExpandableInviteCard(detail: detail, inviteCode: code)
-                        }
-                    }
-                    Section("ticketTeam.detail") {
-                        TeamCard(team: detail.team)
-                        Text("team.ticketSeparation").font(.footnote).foregroundStyle(.secondary)
-                        if let expiry = detail.team.expireTime, !expiry.isEmpty {
-                            LabeledContent("team.invitationExpiry", value: expiry)
-                        } else { Text("team.invitationExpiryUnknown") }
-                        if let openTeam {
-                            NavigationLink {
-                                TeamDetailView(lookup: .id(detail.team.id), coordinator: openTeam(), makeCoordinator: openTeam, requiresMembership: true)
-                            } label: { Label("ticketTeam.manage", systemImage: "person.3") }
-                                .accessibilityIdentifier("ticketTeam.manage")
-                        }
-                    }
-                    Section("team.members.title") {
-                        if detail.members.isEmpty { ContentUnavailableView("team.members.empty", systemImage: "person.2") }
-                        else { memberAvatarStack(detail.members) }
-                        ForEach(detail.members) { member in TeamMemberRow(member: member, remove: nil) }
-                    }
-                }
+            .onChange(of: model.signedOut) { wasOut, out in
+                guard !out, wasOut, visible, scenePhase == .active, model.presentation == nil else { return }
+                model.scheduleList(model.appear())
             }
-            Section {} footer: { Text("ticketTeam.readOnly") } // native restyle r1: explanatory copy in a footer
-        }
-        .navigationTitle(Text("ticketTeam.title")).navigationBarTitleDisplayMode(.inline)
-        .privacySensitive()
-        .onAppear { visible = true; if scenePhase == .active { model.scheduleList(model.appear()) } }
-        .onDisappear { visible = false; model.end() }
-        .onChange(of: TicketWalletReadOwner(reader: reader, id: target.context.registrationID)) { _, _ in model.end() }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .background { model.end() }
-            else if phase == .active, visible, model.presentation == nil { model.scheduleList(model.appear()) }
-        }
-        .refreshable {
-            let current = model.presentation
-            guard let current else { return }
-            await model.refreshList(current)
-        }
-        .accessibilityIdentifier("ticketTeam.view")
+            .task(id: model.rows.map(\.id)) { adoptResolvedTeam() }
+            .accessibilityIdentifier("ticketTeam.view")
     }
-    private func memberAvatarStack(_ members: [TeamMember]) -> some View {
-        let shown = Array(members.prefix(8))
-        return HStack(spacing: CYDS.Space.x3) {
-            CYAvatarGroup(items: shown, lifted: liftedMemberID, size: CYAvatarSize.sm.rawValue, overlap: 10) { member in
-                Button {
-                    CYHaptic.select()
-                    liftedMemberID = liftedMemberID == member.id ? nil : member.id
-                } label: {
-                    CYAvatarView(url: Self.memberAvatarURL(member), name: member.name, size: .sm, showAccentRing: member.isCaptain)
-                        .overlay(Circle().strokeBorder(CYDS.Tone.card, lineWidth: 2))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(verbatim: member.name))
-            }
-            Spacer(minLength: 0)
-            if let lifted = shown.first(where: { $0.id == liftedMemberID }), !lifted.name.isEmpty {
-                Text(verbatim: lifted.name)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
+    @ViewBuilder private func content(_ offeredPresentation: UUID?) -> some View {
+        if model.signedOut {
+            signInState
+        } else if !model.ownerIsCurrent {
+            RouteUnavailableState(identifier: "ticketTeam.changed", title: Text("ticketTeam.changed"))
+        } else if let issue = model.issue {
+            issueState(issue, offeredPresentation: offeredPresentation)
+                .refreshable { await reloadList() }
+        } else if let detail = model.detail, let openTeam {
+            // The live page is the team detail. No chooser and no second 「进入队伍」 step.
+            TeamDetailView(lookup: .id(detail.team.id), coordinator: openTeam(), makeCoordinator: openTeam, requiresMembership: true)
+                .id(detail.team.id)
+        } else if model.loaded && model.rows.isEmpty && model.issue == nil {
+            CYEmptyState(systemImage: "person.3", "ticketTeam.empty", detail: "ticketTeam.emptyHint")
+                .refreshable { await reloadList() }
+        } else if let detail = model.detail {
+            readOnlyMembers(detail)
+                .refreshable { await reloadList() }
+        } else {
+            // pages/team/detail first paint: cy-skeleton type=detail, loading-label 正在加载队伍详情.
+            CYSkeleton(variant: .detail, label: "team.page.loadingDetail")
+                .accessibilityIdentifier("ticketTeam.loading")
+                .padding(.horizontal, CYDS.Space.pageX)
+                .refreshable { await reloadList() }
         }
-        .padding(.vertical, CYDS.Space.x1)
-        .accessibilityIdentifier("ticketTeam.members.avatarGroup")
     }
-    private static func memberAvatarURL(_ member: TeamMember) -> URL? {
-        guard let raw = member.memberAvatar?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !raw.isEmpty, let url = URL(string: raw), url.scheme == "https" else { return nil }
-        return url
+    @ViewBuilder private var signInState: some View {
+        if let signIn {
+            CYEmptyState(systemImage: "person.crop.circle", "team.signIn",
+                         actionTitle: "mp.common.signIn",
+                         actionStyle: .primary,
+                         action: signIn)
+                .accessibilityIdentifier("ticketTeam.signedOut")
+        } else {
+            CYEmptyState(systemImage: "person.crop.circle", "team.signIn")
+                .accessibilityIdentifier("ticketTeam.signedOut")
+        }
     }
-    private func issueKey(_ issue: TicketWalletTeamModel.Issue) -> String {
+    /// Same shells as `pages/team/detail` `cy-state-shell`: 网络没连上, 当前队伍无法查看, 无法查看这支队伍, 队伍暂时不可用.
+    @ViewBuilder private func issueState(_ issue: TicketWalletTeamModel.Issue, offeredPresentation: UUID?) -> some View {
+        let copy = issueCopy(issue)
+        if copy.back {
+            CYEmptyState(systemImage: copy.symbol, copy.title,
+                         actionTitle: "team.page.goBack",
+                         actionStyle: .secondary,
+                         action: { dismiss() })
+                .accessibilityIdentifier("ticketTeam.issue")
+        } else if offeredPresentation != nil {
+            CYEmptyState(systemImage: copy.symbol, copy.title, detail: copy.detail,
+                         actionTitle: "ticketTeam.retry",
+                         actionStyle: .secondary,
+                         action: { model.scheduleList(offeredPresentation) })
+                .accessibilityIdentifier("ticketTeam.issue")
+        } else {
+            CYEmptyState(systemImage: copy.symbol, copy.title, detail: copy.detail)
+                .accessibilityIdentifier("ticketTeam.issue")
+        }
+    }
+    private func issueCopy(_ issue: TicketWalletTeamModel.Issue) -> (symbol: String, title: LocalizedStringKey, detail: LocalizedStringKey?, back: Bool) {
         switch issue {
-        case .changed: return "ticketTeam.changed"
-        case .unavailable: return "ticketTeam.unavailable"
-        case .failed: return "ticketTeam.failed"
-        case .membershipChanged: return "ticketTeam.membershipChanged"
+        case .changed:
+            return ("exclamationmark.triangle", "ticketTeam.changed", nil, false)
+        case .unavailable:
+            return ("exclamationmark.triangle", "ticketTeam.failedTitle", "ticketTeam.unavailable", false)
+        case .membershipChanged:
+            return ("exclamationmark.triangle", "ticketTeam.failedTitle", "ticketTeam.membershipChanged", false)
+        case .failed:
+            if model.refused {
+                return ("exclamationmark.triangle", LocalizedStringKey(G8JJ.string("g8jj.team.refused")), nil, true)
+            }
+            if model.failure == .network {
+                return ("wifi.slash", "team.page.offline", "team.page.offline.detail", false)
+            }
+            if model.failure == .forbidden {
+                return ("exclamationmark.triangle", LocalizedStringKey(G1TJ.string("g1tj.team.denied")), nil, false)
+            }
+            let detail: LocalizedStringKey = model.failure == .data ? "team.page.teamUnavailable.detail" : "ticketTeam.failed"
+            return ("exclamationmark.triangle", "ticketTeam.failedTitle", detail, false)
         }
+    }
+    /// No team-page factory: the member list only, matching 队伍成员 / 还没有队员. The wallet path uses `TeamDetailView`.
+    private func readOnlyMembers(_ detail: TeamDetail) -> some View {
+        List {
+            Section("team.members.title") {
+                if detail.members.isEmpty {
+                    CYEmptyState("team.page.membersEmpty").listRowBackground(Color.clear)
+                }
+                Text("team.ticketSeparation")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                ForEach(detail.members) { member in TeamMemberRow(member: member, remove: nil) }
+            }
+        }
+        .listStyle(.plain)
+    }
+    private func adoptResolvedTeam() {
+        guard let team = resolvedTeam, model.detail == nil, !model.loading else { return }
+        model.scheduleDetail(team, presentation: model.presentation)
+    }
+    private func reloadList() async {
+        let current = model.presentation
+        guard let current else { return }
+        await model.refreshList(current)
+        adoptResolvedTeam()
     }
 }
