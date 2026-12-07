@@ -89,7 +89,7 @@ struct TopicBrowserView: View {
                     }
                 }
             }
-            .appNavigationTitle("topic.title")
+            .appNavigationTitle("homeFeed.topics")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { if let onClose { ToolbarItem(placement:.cancellationAction) { Button("action.close",action:onClose) } } }
             .task(id: key) {
@@ -120,6 +120,7 @@ struct TopicBrowserView: View {
             } label: {
                 VStack(alignment: .leading, spacing: 12) {
                     QuestifyImageEntityCard(imageSource: item.imageURL, title: item.name,
+                                            fallbackTitle: LocalizedStringKey(""),
                                             fallbackSymbol: "map", minimumHeight: 260, progressiveBlur: .cover,
                                             artworkIdentity: .init(owner: reader.scope.uuidString, content: "topic:\(item.id)", version: artworkRevision.uuidString)) {
                         tagLine(feedTags(item))
