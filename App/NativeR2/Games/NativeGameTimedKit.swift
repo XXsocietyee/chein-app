@@ -519,7 +519,7 @@ import SwiftUI
                     }
                     .accessibilityLabel(Text("playkit.type.terminal.inputA11y"))
                     .accessibilityIdentifier("playkit.type.field")
-                Text(LocalizedStringKey(terminalMessageKey(passed: passed, mistyped: mistyped)))
+                terminalMessageKey(passed: passed, mistyped: mistyped)
                     .foregroundStyle(CYColor.successText.opacity(0.7))
                     .accessibilityIdentifier("playkit.type.terminal.message")
             }
@@ -539,12 +539,17 @@ import SwiftUI
             .joined(separator: "\n")
     }
 
-    private func terminalMessageKey(passed: Bool, mistyped: Bool) -> String {
-        if passed { return "playkit.type.terminal.booting" }
-        if timing.phase == .measured { return "playkit.type.terminal.confirming" }
-        if mistyped { return "playkit.type.terminal.mistyped" }
-        if (segment["attempts"].integer ?? 0) > 0 { return "playkit.type.terminal.retype" }
-        return "playkit.type.terminal.firstKey"
+    /// MP `terminal__message` (`playkit-typein/index.wxml`): passed, then arming, then the rest.
+    /// Arming is the type-in count-in (3-2-1). That sentence has no catalog key.
+    private func terminalMessageKey(passed: Bool, mistyped: Bool) -> Text {
+        if passed { return Text("playkit.type.terminal.booting") }
+        if countIn != nil {
+            return Text(verbatim: ChannelCopy.text("正在连接…", "Connecting…", locale: locale))
+        }
+        if timing.phase == .measured { return Text("playkit.type.terminal.confirming") }
+        if mistyped { return Text("playkit.type.terminal.mistyped") }
+        if (segment["attempts"].integer ?? 0) > 0 { return Text("playkit.type.terminal.retype") }
+        return Text("playkit.type.terminal.firstKey")
     }
 
     // MARK: Bottom-bar action
