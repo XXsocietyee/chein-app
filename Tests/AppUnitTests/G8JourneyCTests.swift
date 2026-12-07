@@ -28,4 +28,17 @@ import XCTest
     func testBadgeWallNotLitCopy() {
         XCTAssertEqual(G8JC.string("g8c.badgeWall.notLit", locale: Locale(identifier: "zh-Hans")), "尚未点亮")
     }
+
+    /// de13d8e3 badge-wall wxml:53-65: title and 登录 / 重试 only. No 登录已过期 or malformed subtitle.
+    /// The skeleton speaks 正在加载勋章 (badgeWall.state.loading), not the ellipsis variant.
+    func testBadgeWallIssueCopyMatchesLivePage() {
+        let copy = ProfileReadIssueCopy.badgeWall
+        XCTAssertEqual(copy.signInTitleKey, "badgeWall.signIn")
+        XCTAssertEqual(copy.signInDetailKey, "")
+        XCTAssertEqual(copy.forbiddenTitleKey, "badgeWall.loadFailed")
+        XCTAssertEqual(copy.failureTitleKey, "badgeWall.loadFailed")
+        XCTAssertEqual(copy.failureDetailKey, "")
+        XCTAssertEqual(copy.malformedDetailKey, "")
+        XCTAssertEqual(copy.loadingKey, "badgeWall.state.loading")
+    }
 }
