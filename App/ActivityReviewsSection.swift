@@ -58,8 +58,6 @@ struct ActivityReviewsSection<WriteEntry: View, Footer: View>: View {
                     ActivityReviewCard(review: review, index: index)
                 }
             }
-        } header: {
-            Text("activity.reviews.title")
         } footer: {
             footer
         }
