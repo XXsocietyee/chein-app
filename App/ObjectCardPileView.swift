@@ -2,13 +2,15 @@ import SwiftUI
 
 /// Object-card heap (`chengyinhub-xcx/subpackageP3/pages/object-cards/index` and `subpackageP3/utils/object-pile.js`).
 /// The latest 40 cards rest on a ground line. ✦, shown only when more than one card is here, pulls them into one ball
-/// and a second press lets them fall. A drag past 6pt picks a card up and flings it; a tap opens it.
+/// and a second press lets them fall. A drag past 6pt picks a card up and flings it. A tap flies that card to the
+/// center; a second tap opens it. A card with no image opens immediately. Reduce Motion shows the enlarged card still.
 /// Forces, collision, and the floor gap are the live pile's. Nothing else pushes the cards.
 /// Images load only through `BoundedMediaThumbnail`. The host shows its grid under VoiceOver or Reduce Motion.
 @MainActor struct ObjectCardPileView: View {
     let cards: [ObjectCard]
     let onSelect: (Int) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.objectCardMedia) private var media
     @State private var world = PileWorld()
     @State private var bodies: [PileBody] = []
     @State private var builtKey = ""
@@ -19,8 +21,14 @@ import SwiftUI
     @State private var dragIndex: Int?
     @State private var dragLast = CGPoint.zero
     @State private var dragLastTime = Date()
-    /// A recognized drag is not a tap. Cleared on the next turn so the card button still opens on a real tap.
+    /// A recognized drag is not a tap. Cleared on the next turn so a later tap can fly the card.
     @State private var ignoreTap = false
+    /// The pile's frame on screen. A tap starts the fly from the body's center inside this frame.
+    @State private var anchors = PileAnchors()
+    @State private var fly: PileFly?
+    /// False parks the enlarged card on the heap; true is the centered, dimmed page.
+    @State private var flyOn = false
+    @State private var flyCloseTicket = 0
     private let stageHeight: CGFloat = 380
     static let limit = 40
 
@@ -47,6 +55,11 @@ import SwiftUI
             .frame(height: stageHeight)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("objects.pile")
+        }
+        .fullScreenCover(item: $fly) { item in
+            ObjectCardFlyCover(item: item, flown: $flyOn, onOpen: { openFlownCard() }, onClose: { closeFly() })
+                .presentationBackground(.clear)
+                .environment(\.objectCardMedia, media)
         }
     }
 
@@ -102,9 +115,18 @@ import SwiftUI
             }
         }
         .frame(width: size.width, height: size.height)
+        .background {
+            GeometryReader { proxy in
+                Color.clear
+                    .accessibilityHidden(true)
+                    .preference(key: PileFrameKey.self, value: proxy.frame(in: .global))
+            }
+        }
         .coordinateSpace(name: "ocPile")
         .clipped()
+        .opacity(fly == nil ? 1 : 0)
         .transaction { $0.animation = nil }
+        .onPreferenceChange(PileFrameKey.self) { anchors.frame = $0 }
     }
 
     /// Live canvas ground: an 18pt fog under a 1pt line, inset 18pt from each side.
@@ -128,8 +150,7 @@ import SwiftUI
     private func pileTile(_ card: ObjectCard, item: PileBody) -> some View {
         let side = CGFloat(item.size)
         return Button {
-            if ignoreTap { return }
-            onSelect(item.index)
+            openCard(card, at: item)
         } label: {
             BoundedMediaThumbnail(url: card.thumbnail) {
                 RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous)
@@ -292,6 +313,188 @@ import SwiftUI
             bodies[index].vy = 0
             bodies[index].vr = 0
         }
+    }
+
+    /// Live `onTapPile` / `openFly`: a picture flies to the middle. No picture opens the detail at once
+    /// (`if (!src) setData({ active: card })`).
+    private func openCard(_ card: ObjectCard, at body: PileBody) {
+        if ignoreTap { return }
+        if card.thumbnail.isEmpty {
+            onSelect(body.index)
+            return
+        }
+        guard fly == nil else { return }
+        let frame = anchors.frame
+        let center: CGPoint? = frame.isEmpty ? nil : CGPoint(x: frame.minX + CGFloat(body.x), y: frame.minY + CGFloat(body.y))
+        let item = PileFly(index: body.index, card: card, center: center, side: CGFloat(body.size), rotation: body.rot)
+        flyCloseTicket += 1
+        let ticket = flyCloseTicket
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            fly = item
+            flyOn = reduceMotion
+        }
+        guard !reduceMotion else { return }
+        DispatchQueue.main.async {
+            guard ticket == flyCloseTicket else { return }
+            flyOn = true
+        }
+    }
+
+    /// The dimmed page (`closeFly`). Reduce Motion removes the card without moving it.
+    private func closeFly() {
+        guard fly != nil else { return }
+        flyCloseTicket += 1
+        let ticket = flyCloseTicket
+        if reduceMotion {
+            dismissFly()
+            return
+        }
+        flyOn = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + CYMotion.Duration.morph) {
+            guard ticket == flyCloseTicket else { return }
+            dismissFly()
+        }
+    }
+
+    /// The enlarged card (`onFlyItem`). The detail opens only here.
+    private func openFlownCard() {
+        guard let item = fly else { return }
+        flyCloseTicket += 1
+        let index = item.index
+        let select = onSelect
+        dismissFly()
+        DispatchQueue.main.async { select(index) }
+    }
+
+    private func dismissFly() {
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            fly = nil
+            flyOn = false
+        }
+    }
+}
+
+/// One tapped card, held still while it flies. `center` is nil until the pile has been laid out.
+private struct PileFly: Identifiable {
+    let id = UUID()
+    let index: Int
+    let card: ObjectCard
+    let center: CGPoint?
+    let side: CGFloat
+    let rotation: Double
+    var cutout: Bool { !card.cutoutURL.isEmpty }
+}
+
+private final class PileAnchors {
+    var frame: CGRect = .zero
+}
+
+private struct PileFrameKey: PreferenceKey {
+    static var defaultValue: CGRect = .zero
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+        let next = nextValue()
+        if next != .zero { value = next }
+    }
+}
+
+/// Live `oc-fly`: the card grows into the middle, the page dims, and the name sits under it.
+/// Tapping the dimmed page flies it back. Tapping the card again opens the detail.
+@MainActor private struct ObjectCardFlyCover: View {
+    let item: PileFly
+    @Binding var flown: Bool
+    let onOpen: () -> Void
+    let onClose: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        GeometryReader { geo in
+            let flySize = max(CGFloat(1), (geo.size.width * 0.7).rounded())
+            let frame = geo.frame(in: .global)
+            let target = CGPoint(x: geo.size.width / 2, y: geo.size.height * 0.42)
+            let from = item.center.map { CGPoint(x: $0.x - frame.minX, y: $0.y - frame.minY) }
+            let place = flown ? target : (from ?? target)
+            let scale: CGFloat = (flown || from == nil) ? 1 : item.side / flySize
+            let angle = (flown || from == nil) ? 0 : item.rotation
+            ZStack {
+                Button(action: onClose) {
+                    CYColor.bgOverlay
+                        .opacity(flown ? 1 : 0)
+                        .animation(reduceMotion ? nil : CYMotion.fade, value: flown)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("action.close"))
+                .accessibilitySortPriority(0)
+
+                Button(action: onOpen) {
+                    BoundedMediaThumbnail(url: item.card.thumbnail) {
+                        RoundedRectangle(cornerRadius: item.cutout ? 0 : CYRadius.md, style: .continuous)
+                            .fill(CYColor.bgRaised)
+                            .frame(width: flySize * 0.8, height: flySize * 0.8)
+                            .frame(width: flySize, height: flySize)
+                    }
+                    .frame(width: flySize, height: flySize)
+                    .clipShape(RoundedRectangle(cornerRadius: item.cutout ? 0 : CYRadius.md, style: .continuous))
+                    .shadow(color: .black.opacity(0.45), radius: 25, y: 15)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .scaleEffect(scale)
+                .rotationEffect(.radians(angle))
+                .position(place)
+                .animation(reduceMotion ? nil : CYMotion.morph, value: flown)
+                .accessibilityLabel(Text(verbatim: ChannelCopy.text("查看\(name)的详情", "View details for \(name)", locale: locale)))
+                .accessibilityIdentifier("objects.pile.fly")
+                .accessibilitySortPriority(1)
+
+                caption(top: geo.size.height * 0.68, width: geo.size.width)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .ignoresSafeArea()
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape, onClose)
+    }
+
+    private var name: String {
+        let title = ObjectCardTitleOverrides.shared.title(for: item.card).trimmingCharacters(in: .whitespacesAndNewlines)
+        return title.isEmpty ? appLocalized("objects.item", locale: locale) : title
+    }
+
+    private var meta: String {
+        let place = item.card.place.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !place.isEmpty { return place }
+        return item.card.category.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func caption(top: CGFloat, width: CGFloat) -> some View {
+        VStack(spacing: CYSpacing.xs) {
+            Text(verbatim: name)
+                .cyText(.sectionTitle)
+                .foregroundStyle(Theme.Color.textPrimary(in: .player))
+                .multilineTextAlignment(.center)
+            if !meta.isEmpty {
+                Text(verbatim: meta)
+                    .cyText(.label)
+                    .foregroundStyle(Theme.Color.textPrimary(in: .player).opacity(0.7))
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .frame(width: max(0, width - CYSpacing.lg * 2))
+        .accessibilityElement(children: .combine)
+        .offset(y: flown ? 0 : CYMotion.Distance.base)
+        .opacity(flown ? 1 : 0)
+        .padding(.top, top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .allowsHitTesting(false)
+        .accessibilitySortPriority(2)
+        .animation(reduceMotion ? nil : CYMotion.fade, value: flown)
     }
 }
 
