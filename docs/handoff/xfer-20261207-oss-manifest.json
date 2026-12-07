@@ -1,0 +1,16 @@
+{
+  "note": "App lane (xfer/app). The app bundles no new images. It reads these future OSS objects by URL; the owner uploads them in one go. Sources come from the mini-program lane's xfer-20261207 manifest (tree photos, pre-rendered 3D images) and the 圣诞寻树 generator (catalog).",
+  "bucket": "https://chengyin-oss.oss-cn-shanghai.aliyuncs.com/",
+  "objects": [
+    {
+      "key": "upload/xfer-20261207/xmas/catalog.json",
+      "source": "to be generated with the 31 topics (cities, trees, routes, paths, topicId per route); shape = App/MPGap/XmasHunt/XmasHuntModels.swift XmasHuntCatalog",
+      "read_by": "XmasHuntCatalog.remoteURL"
+    },
+    {
+      "key": "upload/xfer-20261207/xmas/trees/<tree-id>.jpg",
+      "source": "mini-program lane manifest (reviewed tree photos)",
+      "read_by": "XmasTree.image (catalog field)"
+    }
+  ]
+}

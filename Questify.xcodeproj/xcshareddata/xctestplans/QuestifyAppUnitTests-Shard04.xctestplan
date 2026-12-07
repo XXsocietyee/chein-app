@@ -73,6 +73,7 @@
         "CYDecodedImageCacheTests",
         "CYRemoteImagePipelineTests",
         "CYThemeLookChapterPaletteTests",
+        "CYThemeLookPaletteTests",
         "ChanceKitPaletteTests",
         "ChannelAdmissionGovernanceEntryTests",
         "ChannelDirectoryTransportInjectionTests",
