@@ -220,12 +220,8 @@ public struct ClubChannelMessagingView: View {
             if directoryProjection.groups.isEmpty {
                 let emptyTitle = copy("暂无频道", "No channels yet")
                 let emptyDesc = copy("主理人创建频道后，这里会显示频道列表。", "Channels will appear here once the club owner creates them.")
-                ContentUnavailableView(
-                    emptyTitle,
-                    systemImage: "number",
-                    description: Text(verbatim: emptyDesc)
-                )
-                .frame(maxHeight: .infinity)
+                CYEmptyState(systemImage: "number", verbatimTitle: emptyTitle, verbatimSubtitle: emptyDesc)
+                    .frame(maxHeight: .infinity)
             } else if isCompact && showChannelList {
                 // iPhone: Discord 2-pane rail + dark channel tree.
                 discordCompactChannelWorkspace
@@ -360,11 +356,6 @@ public struct ClubChannelMessagingView: View {
     /// so the rules gate (which only unlocks posting) is not asked twice; the composer says who can post instead.
     private var isReadOnlyForViewer: Bool {
         selectedChannel?.isReadOnlyAnnouncement == true && !safetyPolicy.canModerateMessages
-    }
-
-    private var composerPlaceholder: String {
-        guard let name = selectedChannel?.name else { return copy("发消息…", "Message…") }
-        return copy("发消息至 #\(name)…", "Message #\(name)…")
     }
 
     private func replyLine(_ target: MessagingMessage) -> String {
@@ -534,52 +525,18 @@ public struct ClubChannelMessagingView: View {
         }
         ToolbarItem(placement: .principal) {
             if let channel = selectedChannel {
-                let onlineCount = max(1, effectiveMemberRoster.count)
-                VStack(alignment: .center, spacing: 2) {
-                    HStack(spacing: CYDS.Space.x1) {
-                        Image(systemName: channel.isReadOnlyAnnouncement ? "megaphone.fill" : "number")
-                            .cyText(.meta)
-                            .foregroundStyle(CYDS.Tone.text2)
-                            .accessibilityHidden(true)
-                        Text(channel.name)
-                            .cyText(.cardTitle)
-                            .foregroundStyle(CYDS.Tone.text)
-                            .lineLimit(1)
-                    }
-                    HStack(spacing: CYDS.Space.x1) {
-                        HStack(spacing: CYDS.Space.x1) {
-                            Circle()
-                                .fill(CYDS.Tone.success)
-                                .frame(width: 6, height: 6)
-                                .accessibilityHidden(true)
-                            Text(verbatim: copy("\(onlineCount) 在线", "\(onlineCount) online"))
-                                .cyText(.caption)
-                                .monospacedDigit()
-                                .foregroundStyle(CYDS.Tone.text2)
-                        }
-                        .padding(.horizontal, CYDS.Space.x2)
-                        .padding(.vertical, 2)
-                        .background(CYDS.Tone.raised, in: Capsule())
-
-                        if channel.isReadOnlyAnnouncement {
-                            Text(verbatim: copy("公告", "Read only"))
-                                .cyText(.caption)
-                                .foregroundStyle(CYDS.Tone.text3)
-                        } else if channel.isMuted {
-                            Image(systemName: "bell.slash.fill")
-                                .cyText(.caption)
-                                .foregroundStyle(CYDS.Tone.text3)
-                                .accessibilityLabel(Text(verbatim: copy("已开启免打扰", "Muted")))
-                        }
-                    }
-                }
-                .multilineTextAlignment(.center)
-                // a11y-dt r3 run 77: the navigation bar has a fixed height, so a wrapping AX5 headline spilled over the
-                // transcript. Cap it like the system inline title; long-press shows the Large Content Viewer.
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .accessibilityShowsLargeContentViewer()
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
+                // MP im/chat hero is the conversation name alone. The nav title stays the name;
+                // announcement and mute stay on the composer and the 更多 menu.
+                Text(channel.name)
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(composerTypeSize.isAccessibilitySize ? 1 : 2)
+                    .multilineTextAlignment(.center)
+                    // a11y-dt r3 run 77: the navigation bar has a fixed height, so a wrapping AX5 headline spilled over the
+                    // transcript. Cap it like the system inline title; long-press shows the Large Content Viewer.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityShowsLargeContentViewer()
+                    .accessibilityAddTraits(.isHeader)
             }
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
@@ -729,10 +686,6 @@ public struct ClubChannelMessagingView: View {
         }
     }
 
-    private var hasChannelToolDestinations: Bool {
-        messageSearchDestination != nil || pinnedMessagesDestination != nil || progressBoardDestination != nil
-    }
-
     @ViewBuilder
     private func channelToolSheet(for tool: ChannelToolbarTool) -> some View {
         NavigationStack {
@@ -755,80 +708,6 @@ public struct ClubChannelMessagingView: View {
             .background(CYDS.Tone.bg)
             .cyPlainPlayer()
         }
-    }
-
-    @ViewBuilder
-    private var channelQuickToolStrip: some View {
-        if hasChannelToolDestinations {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: CYDS.Space.x2) {
-                    if messageSearchDestination != nil {
-                        channelQuickToolChip(
-                            title: copy("搜索消息", "Search"),
-                            symbol: "magnifyingglass",
-                            id: "club.channel.quickTool.search"
-                        ) {
-                            activeChannelTool = .search
-                        }
-                    }
-                    if pinnedMessagesDestination != nil {
-                        channelQuickToolChip(
-                            title: copy("置顶消息", "Pinned"),
-                            symbol: "pin.fill",
-                            id: "club.channel.quickTool.pins"
-                        ) {
-                            activeChannelTool = .pins
-                        }
-                    }
-                    if progressBoardDestination != nil {
-                        channelQuickToolChip(
-                            title: copy("进度榜", "Progress"),
-                            symbol: "chart.bar.fill",
-                            id: "club.channel.quickTool.progress"
-                        ) {
-                            activeChannelTool = .progress
-                        }
-                    }
-                    channelQuickToolChip(
-                        title: copy("成员名册", "Members"),
-                        symbol: "person.2.fill",
-                        id: "club.channel.quickTool.members"
-                    ) {
-                        showMemberRosterSheet = true
-                    }
-                }
-                .padding(.horizontal, CYDS.Space.x4)
-                .padding(.vertical, CYDS.Space.x2)
-            }
-            .background(CYDS.Tone.bg)
-            .sensoryFeedback(.selection, trigger: activeChannelTool)
-            .accessibilityIdentifier("club.channel.quickToolStrip")
-        }
-    }
-
-    private func channelQuickToolChip(
-        title: String,
-        symbol: String,
-        id: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: CYDS.Space.x1) {
-                Image(systemName: symbol)
-                    .cyText(.caption)
-                    .accessibilityHidden(true)
-                Text(verbatim: title)
-                    .cyText(.label)
-                    .lineLimit(1)
-            }
-            .foregroundStyle(CYDS.Tone.text)
-            .padding(.horizontal, CYDS.Space.x3)
-            .frame(minHeight: CYDS.Size.chip)
-            .cyGlass(in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: title))
-        .accessibilityIdentifier(id)
     }
 
     // MARK: - Category-Grouped Sidebar
@@ -993,7 +872,6 @@ public struct ClubChannelMessagingView: View {
 
     private var channelTranscriptColumn: some View {
         VStack(spacing: 0) {
-            channelQuickToolStrip
             ZStack(alignment: .bottom) {
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -1002,23 +880,18 @@ public struct ClubChannelMessagingView: View {
                                 Button {
                                     viewportState.prependOlderPage([], hasMore: false, currentTopVisibleMessageID: viewportState.oldestCursorID)
                                 } label: {
-                                    Label(copy("加载更早的频道消息", "Load earlier messages"), systemImage: "arrow.up.circle")
-                                        .font(.footnote)
+                                    Text("messaging.earlier")
+                                        .cyText(.bodyCompact)
                                         .frame(maxWidth: .infinity)
-                                    .frame(minHeight: CYSpacing.minTouchTarget)
+                                        .frame(minHeight: CYSpacing.minTouchTarget)
                                 }
                                 .buttonStyle(.plain)
                             }
 
                             if burstGroups.isEmpty {
-                                let emptyTitle = copy("还没有消息", "No messages yet")
-                                let emptyDesc = copy("发送第一条消息，开启这个频道的讨论。", "Send the first message to start the conversation.")
-                                ContentUnavailableView(
-                                    emptyTitle,
-                                    systemImage: "bubble.left.and.bubble.right",
-                                    description: Text(verbatim: emptyDesc)
-                                )
-                                .frame(maxWidth: .infinity, minHeight: 200)
+                                // MP im/chat wxml:43 — cy-empty title 还没有消息, no subtitle.
+                                CYEmptyState("messaging.history.empty")
+                                    .frame(maxWidth: .infinity, minHeight: 200)
                             }
 
                             ForEach(burstGroups) { group in
@@ -1204,6 +1077,8 @@ public struct ClubChannelMessagingView: View {
             } else {
                 let isEmptyDraft = composerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 HStack(alignment: .bottom, spacing: CYDS.Space.x2) {
+                    // MP im/chat plus sheet is 图片 / 位置 / 路线. This channel send path can share a route;
+                    // pins, progress and the roster stay off the composer (they are not send actions).
                     if topicReader != nil {
                         Button {
                             showRoutePickerSheet = true
@@ -1217,42 +1092,11 @@ public struct ClubChannelMessagingView: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(copy("分享路线", "Share route"))
+                        .accessibilityLabel(Text("im.composer.plus.route"))
                         .accessibilityIdentifier("club.channel.composer.routePicker")
-                    } else {
-                        Menu {
-                            if pinnedMessagesDestination != nil {
-                                Button {
-                                    activeChannelTool = .pins
-                                } label: {
-                                    Label(copy("置顶消息", "Pinned messages"), systemImage: "pin")
-                                }
-                            }
-                            if progressBoardDestination != nil {
-                                Button {
-                                    activeChannelTool = .progress
-                                } label: {
-                                    Label(copy("进度榜", "Progress board"), systemImage: "chart.bar")
-                                }
-                            }
-                            Button {
-                                showMemberRosterSheet = true
-                            } label: {
-                                Label(copy("成员名册", "Members"), systemImage: "person.2")
-                            }
-                        } label: {
-                            Image(systemName: "plus")
-                                .cyText(.cardTitle)
-                                .foregroundStyle(CYDS.Tone.text2)
-                                .frame(width: 38, height: 38)
-                                .background(CYDS.Tone.raised, in: Circle())
-                                .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
-                                .contentShape(Rectangle())
-                        }
-                        .accessibilityLabel(copy("更多操作", "More actions"))
                     }
 
-                    TextField(composerPlaceholder, text: $composerText, axis: .vertical)
+                    TextField("message.send.placeholder", text: $composerText, axis: .vertical)
                         .cyText(.body)
                         .foregroundStyle(CYDS.Tone.text)
                         .lineLimit(composerTypeSize.isAccessibilitySize ? 1...3 : 1...5)
@@ -2187,16 +2031,15 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
             case let .failed(message, _):
                 let titleText = copy("频道加载失败", "Couldn't load channels")
                 let retryText = copy("重试", "Retry")
-                ContentUnavailableView {
-                    Label(titleText, systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(verbatim: message)
-                } actions: { CYStateActions {
-                    Button(retryText) { reloadRevision &+= 1 }
-                        .buttonStyle(.cy(.secondary, fullWidth: false))
-                } }
+                CYEmptyState(
+                    systemImage: "exclamationmark.triangle",
+                    LocalizedStringKey(stringLiteral: titleText),
+                    detailVerbatim: message,
+                    messageIdentifier: "club.channels.error",
+                    actionTitle: LocalizedStringKey(stringLiteral: retryText),
+                    action: { reloadRevision &+= 1 }
+                )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityIdentifier("club.channels.error")
 
             case let .loaded(context):
                 let workspace = context.workspace, roster = context.roster, viewerMemberID = context.viewerMemberID
