@@ -358,11 +358,16 @@ import SwiftUI
         .padding(CYSpacing.lg)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
     }
+    /// `chipText` is `c.tags[0] || c.tag`. `tags` are the player-visible ones (`roam:*` stays hidden).
+    /// With none, `tag` is 商家 for a shop and `presentationForPoi().catLabel` otherwise, via `RoamPinCategory` / `kindKeyName`.
     @ViewBuilder private func discoveryPlaceChip(_ item: RoamMapItem) -> some View {
-        if case .place(let place) = item, let tag = place.tags.first(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
-            Text(verbatim: tag).cyText(.body).foregroundStyle(CYColor.textSecondary).lineLimit(1)
-        } else {
-            Text(item.kindLabel).cyText(.body).foregroundStyle(CYColor.textSecondary).lineLimit(1)
+        if case .place(let place) = item {
+            if let tag = place.tags.first(where: { !$0.hasPrefix("roam:") }) {
+                Text(verbatim: tag).cyText(.body).foregroundStyle(CYColor.textSecondary).lineLimit(1)
+            } else {
+                Text(LocalizedStringKey(RoamLivePlaceCardFacts.kindKeyName(RoamPinCategory(place: place))))
+                    .cyText(.body).foregroundStyle(CYColor.textSecondary).lineLimit(1)
+            }
         }
     }
     private func openDiscovery(_ item: RoamMapItem, rendered: UUID) {
