@@ -1,5 +1,18 @@
 import SwiftUI
 
+private enum SquareReportNotice: Equatable {
+    case catalog(String)
+    case line(String, String)
+    func text(_ locale: Locale) -> String {
+        switch self {
+        case .catalog(let key):
+            return appLocalized(String.LocalizationValue(stringLiteral: key), locale: locale)
+        case .line(let zh, let en):
+            return ChannelCopy.text(zh, en, locale: locale)
+        }
+    }
+}
+
 @MainActor struct SquareReportContext {
     let coordinator: SquareReportCoordinator
     let access: any SquareReportAccess
@@ -27,11 +40,21 @@ extension EnvironmentValues {
     @State private var receipt: SquareReportReceipt?
     @State private var busy = false
     @State private var locked = false
-    @State private var message: String?
+    @State private var message: SquareReportNotice?
     @State private var generation = 0
     @State private var actionTask: Task<Void, Never>?
     @FocusState private var descriptionFocused: Bool
     private var selectedReason: SquareReportReason? { snapshot?.policy.reasons.first { $0.id == reasonCode } }
+    /// MP square/detail report confirm, then the reason sheet. A working report does not say it is unavailable.
+    private var introLine: String {
+        if context?.coordinator.service.synthetic == true {
+            return appLocalized("squareReport.synthetic", locale: locale)
+        }
+        if context?.coordinator.service.writesEnabled == true {
+            return ChannelCopy.text("确认举报这条内容？举报后将提交平台审核。", "Report this content? It will be sent for platform review.", locale: locale)
+        }
+        return ChannelCopy.text("举报原因暂不可用", "Report reasons aren't available.", locale: locale)
+    }
     private var hasDraft: Bool { !locked && (reasonCode != nil || !description.isEmpty) }
     private var validDescription: Bool {
         let value = description.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -40,7 +63,7 @@ extension EnvironmentValues {
     var body: some View {
         Form {
             Section {
-                Text(LocalizedStringKey(context?.coordinator.service.synthetic == true ? "squareReport.synthetic" : "squareReport.boundary"))
+                Text(verbatim: introLine)
                     .font(.subheadline).accessibilityIdentifier("squareReport.boundary")
                 LabeledContent(target.type == "CONTENT" ? "social.targetPost" : "social.targetComment", value: String(target.id))
                 Text("squareReport.noRemoval").font(.subheadline).foregroundStyle(.secondary)
@@ -53,13 +76,13 @@ extension EnvironmentValues {
                 if snapshot == nil, receipt == nil, !locked, !busy {
                     Section {
                         CYSectionFailure {
-                            Text(LocalizedStringKey(message)).accessibilityIdentifier("squareReport.message")
+                            Text(verbatim: message.text(locale)).accessibilityIdentifier("squareReport.message")
                         } actions: {
                             retryButton
                         }
                     }
                 } else {
-                    Text(LocalizedStringKey(message)).accessibilityIdentifier("squareReport.message")
+                    Text(verbatim: message.text(locale)).accessibilityIdentifier("squareReport.message")
                 }
             }
             if let receipt { receiptSection(receipt) }
@@ -76,7 +99,7 @@ extension EnvironmentValues {
                 Section("squareReport.reason") {
                     Button { descriptionFocused = false; showsReasons = true } label: {
                         HStack {
-                            if let selectedReason { reasonLabel(selectedReason) } else { Text("squareReport.chooseReason") }
+                            if let selectedReason { reasonLabel(selectedReason) } else { Text(verbatim: appLocalized("im.reportPeer.pickHeader", locale: locale)) }
                             Spacer(); Image(systemName: "chevron.up.chevron.down").foregroundStyle(.secondary).accessibilityHidden(true)
                         }
                     }.disabled(busy).accessibilityIdentifier("squareReport.chooseReason")
@@ -100,7 +123,7 @@ extension EnvironmentValues {
                     Text("squareReport.noAttachments")
                 }
                 Section {
-                    Button("social.review") { prepare(snapshot) }
+                    Button("im.reportPeer.submit") { prepare(snapshot) }
                         .disabled(busy || selectedReason == nil || !validDescription)
                         .accessibilityIdentifier("squareReport.review")
                 }
@@ -168,7 +191,7 @@ extension EnvironmentValues {
                         }
                     }
                     .listStyle(.insetGrouped)
-                    .navigationTitle(Text(verbatim: appLocalized("squareReport.reason", locale: locale)))
+                    .navigationTitle(Text(verbatim: appLocalized("im.reportPeer.pickHeader", locale: locale)))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
@@ -189,12 +212,16 @@ extension EnvironmentValues {
                     Section("squareReport.reason") { reasonLabel(item.reason) }
                     LabeledContent("squareReport.policyVersion", value: item.snapshot.policy.version)
                     Section("squareReport.description") { Text(verbatim: item.description).textSelection(.enabled) }
-                    if context?.coordinator.service.writesEnabled != true { Text("squareReport.boundary") }
+                    if context?.coordinator.service.writesEnabled != true {
+                        Text(verbatim: ChannelCopy.text("举报原因暂不可用", "Report reasons aren't available.", locale: locale))
+                    }
                     Button {
                         actionTask = Task { await submit(item) }
                     } label: {
                         CYBusyLabel(busy: busy) {
-                            Text(LocalizedStringKey(context?.coordinator.service.synthetic == true ? "social.simulate" : "social.submit"))
+                            Text(verbatim: context?.coordinator.service.synthetic == true
+                                 ? appLocalized("social.simulate", locale: locale)
+                                 : appLocalized("im.reportPeer.submit", locale: locale))
                         }
                     }.disabled(busy || context?.coordinator.service.writesEnabled != true)
                         .accessibilityIdentifier("squareReport.confirm")
@@ -237,7 +264,9 @@ extension EnvironmentValues {
     }
     @ViewBuilder private func receiptSection(_ value: SquareReportReceipt) -> some View {
         Section("squareReport.receipt") {
-            Text(LocalizedStringKey(context?.coordinator.service.synthetic == true ? "squareReport.syntheticReceipt" : "squareReport.acknowledged"))
+            Text(verbatim: context?.coordinator.service.synthetic == true
+                 ? appLocalized("squareReport.syntheticReceipt", locale: locale)
+                 : ChannelCopy.text("已提交举报", "Report submitted", locale: locale))
                 .accessibilityIdentifier("squareReport.acknowledged")
             LabeledContent("squareReport.caseID", value: String(value.id))
             LabeledContent("squareReport.stage", value: value.publicStage ?? value.stage)
@@ -262,7 +291,7 @@ extension EnvironmentValues {
                 actionTask = Task {
                     await load()
                     guard !Task.isCancelled, identity == context.access.identity else { return }
-                    message = "squareReport.stale"
+                    message = .catalog("squareReport.stale")
                 }
             }
         }
@@ -271,7 +300,7 @@ extension EnvironmentValues {
         generation += 1; let ticket = generation
         busy = true; message = nil
         defer { if generation == ticket { busy = false } }
-        guard let context else { message = "squareReport.boundary"; return }
+        guard let context else { message = .line("举报原因暂不可用", "Report reasons aren't available."); return }
         if let identity = context.access.identity {
             locked = context.coordinator.isLocked(target: target, identity: identity)
             receipt = context.coordinator.receipt(target: target, identity: identity)
@@ -305,7 +334,7 @@ extension EnvironmentValues {
             if error as? SquareReportFailure == .stale {
                 reasonCode = nil; snapshot = nil; await load()
                 guard !Task.isCancelled, context.access.identity == item.snapshot.identity else { return }
-                message = "squareReport.stale"
+                message = .catalog("squareReport.stale")
             }
         }
     }
@@ -319,21 +348,35 @@ extension EnvironmentValues {
         } catch { if ticket == generation { recordFailure(error) } }
     }
     private func recordFailure(_ error: Error) {
-        message = failureKey(error)
+        message = failureNotice(error)
         if SquareReportReadPrivacy.hidesPrivateState(after: error) {
             receipt = nil; snapshot = nil; review = nil; reasonCode = nil; showsReasons = false
             // Preserve local text, original request and locked state. No write is retried.
         }
     }
-    private func failureKey(_ error: Error) -> String {
+    private func failureNotice(_ error: Error) -> SquareReportNotice {
+        // MP pages/square/detail reportSquare toasts, plus community-post-api.js report().
         switch error as? SquareReportFailure {
-        case .disabled: return "squareReport.boundary"
-        case .signedOut: return "social.signIn"
-        case .stale: return "squareReport.stale"
-        case .locked, .unknown: return "squareReport.locked"
-        case .invalid: return "squareReport.invalid"
-        case .rejected: return "squareReport.rejected"
-        default: return "squareReport.failed"
+        case .disabled:
+            return .line("举报原因暂不可用", "Report reasons aren't available.")
+        case .signedOut:
+            return .line("登录身份已变化，请重试", "Your sign-in changed. Please try again.")
+        case .stale:
+            return .catalog("squareReport.stale")
+        case .locked:
+            return .catalog("squareReport.locked")
+        case .unknown:
+            return .line("网络异常，请重试", "Network error. Please try again.")
+        case .invalid:
+            return .catalog("squareReport.invalid")
+        case .rejected:
+            return .line("举报失败", "Report failed")
+        case .busy:
+            return .line("举报正在处理中", "A report is already being submitted")
+        case .malformed:
+            return .line("举报失败", "Report failed")
+        case nil:
+            return .line("网络异常，请重试", "Network error. Please try again.")
         }
     }
 }
