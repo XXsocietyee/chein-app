@@ -314,10 +314,14 @@ import UIKit
         case .used, .expired, .invalid:
             resultCard
         case .failed:
-            CYErrorState(kind: .server, message: failureMessage, retryTitle: "action.retry") {
-                retry(presentation: presentation, appearance: appearance)
+            if model.issue == .invalid {
+                unknownStatus(presentation: presentation, appearance: appearance)
+            } else {
+                CYErrorState(kind: .server, message: failureMessage, retryTitle: "action.retry") {
+                    retry(presentation: presentation, appearance: appearance)
+                }
+                .accessibilityIdentifier("couponCode.failed")
             }
-            .accessibilityIdentifier("couponCode.failed")
         case .serviceDisabled:
             CYErrorState(kind: .server, message: "couponCode.serviceDisabled.detail", retryTitle: "action.retry") {
                 retry(presentation: presentation, appearance: appearance)
@@ -401,7 +405,7 @@ import UIKit
                 .accessibilityLabel(Text("topic.countUnknown"))
                 .accessibilityIdentifier("couponCode.remaining")
         } else {
-            Text("u9cde.coupon.autoRefresh \(model.remainingText)")
+            Text(verbatim: ChannelCopy.text("二维码 \(model.remainingText)s 后自动刷新", "Code refreshes in \(model.remainingText)s", locale: locale))
                 .cyText(.meta, monospacedDigit: true)
                 .foregroundStyle(CYDS.Tone.text2)
                 .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
@@ -463,13 +467,26 @@ import UIKit
         }
     }
 
+    /// Else branch (`useStatus` outside 0/1/2/3): desc 正在确认券状态, error 券状态暂时无法确认，请稍后重试, then 重试.
+    private func unknownStatus(presentation: CouponCodePresentationPermit?, appearance: CouponCodeViewPresentation) -> some View {
+        CYEmptyState(systemImage: "exclamationmark.triangle",
+                     LocalizedStringKey(ChannelCopy.text("正在确认券状态", "Checking this coupon's status", locale: locale)),
+                     detail: failureMessage,
+                     messageIdentifier: "couponCode.failed",
+                     actionTitle: "action.retry",
+                     actionIdentifier: "action.retry",
+                     kind: .failure) {
+            retry(presentation: presentation, appearance: appearance)
+        }
+    }
+
     /// `friendly` / parse / timeout sentences the scene writes into the voucher error.
     private var failureMessage: LocalizedStringKey {
         switch model.issue {
         case .expired:
             return LocalizedStringKey(ChannelCopy.text("二维码生成超时，请重新获取", "The QR code timed out. Get a new one.", locale: locale))
         case .invalid:
-            return LocalizedStringKey(ChannelCopy.text("券码状态暂时无法确认，请稍后重试", "The code status can't be confirmed right now. Try again later.", locale: locale))
+            return LocalizedStringKey(ChannelCopy.text("券状态暂时无法确认，请稍后重试", "This coupon's status can't be confirmed right now. Try again later.", locale: locale))
         case .mediaUnavailable:
             return "couponCode.renderFailed"
         default:
@@ -477,12 +494,12 @@ import UIKit
         }
     }
 
-    /// `formatMinuteDots`: `YYYY.MM.DD HH:mm` in the China wall time the server already sent. Unparsed text stays blank.
+    /// `formatMinuteDots`: `YYYY.MM.DD HH:mm` when the clock parses. An unparsed clock is `''`, so the line stays off.
     private func redeemedLine(_ raw: String?) -> String? {
         guard let raw else { return nil }
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return nil }
-        if locale.language.languageCode?.identifier == "zh" { return chinaMinuteDots(text) }
+        guard !text.isEmpty, let minutes = chinaMinuteDots(text) else { return nil }
+        if locale.language.languageCode?.identifier == "zh" { return minutes }
         let shown = LocaleDisplay.civil(text, locale: locale)
         return shown.isEmpty ? nil : shown
     }
@@ -491,7 +508,7 @@ import UIKit
         guard let day = AccountCollectionCoupon.calendarDay(text) else { return nil }
         let bytes = Array(text.utf8)
         guard bytes.count >= 16, (bytes[10] == 32 || bytes[10] == 84), bytes[13] == 58,
-              [11, 12, 14, 15].allSatisfy({ (48...57).contains(bytes[$0]) }) else { return day + " 00:00" }
+              [11, 12, 14, 15].allSatisfy({ (48...57).contains(bytes[$0]) }) else { return nil }
         let hour = (Int(bytes[11]) - 48) * 10 + (Int(bytes[12]) - 48)
         let minute = (Int(bytes[14]) - 48) * 10 + (Int(bytes[15]) - 48)
         guard hour < 24, minute < 60 else { return nil }
