@@ -80,7 +80,9 @@ typealias PlayKitAccusationWrite = (String) -> Void
                         .accessibilityIdentifier("playkit.hangman.wholeField")
                     wrongLine
                 } else if !projection.solved {
-                    TextField("playkit.hangman.placeholder", text: Binding(get: { text }, set: { input($0) }))
+                    // MP `hm__in` (de13d8e3 playkit-hangman/index.wxml): spoken 逐字猜词输入框.
+                    // 「点格子，用系统键盘输入」is a source comment and is not painted or spoken.
+                    TextField("", text: Binding(get: { text }, set: { input($0) }), prompt: Text(verbatim: ""))
                         .focused($focused)
                         .multilineTextAlignment(.center)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -91,7 +93,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
                         .overlay(Capsule().strokeBorder(wrong || overLimit ? CYColor.dangerText : Color.white.opacity(0.18)))
                         .frame(maxWidth: 280)
                         .disabled(!enabled)
-                        .accessibilityLabel(Text("playkit.hangman.field"))
+                        .accessibilityLabel(Text(verbatim: locale.pick("逐字猜词输入框", "Word guess input")))
                         .accessibilityIdentifier("playkit.hangman.field")
                     wrongLine
                 } else {
@@ -113,12 +115,21 @@ typealias PlayKitAccusationWrite = (String) -> Void
                     // MP `pk-cd`: 线索核对冷却中，{N} 秒后可再次提交 + the emptying bar.
                     PlayKitCooldownNotice(clock: cooldown.clock).frame(maxWidth: 320)
                 }
-                if projection.inputMode != .pool || projection.solved { cta }
+                if !projection.solved, projection.inputMode != .pool { cta }
             }
             .padding(.top, CYSpacing.md)
             .frame(maxWidth: .infinity)
         }
         .frame(maxWidth: .infinity)
+        // MP `done-tap="{{solved && !inline}}"`: after a solve the stage continues on a screen tap. No 继续 button.
+        .overlay {
+            if projection.solved, let close {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: close)
+                    .accessibilityHidden(true)
+            }
+        }
         .onAppear {
             load()
             PlayStageAnalytics.track(analytics, .stageEnter, nodeID: nodeID, kit: "hangman")
@@ -353,24 +364,18 @@ typealias PlayKitAccusationWrite = (String) -> Void
     }
 
     @ViewBuilder private var cta: some View {
-        if projection.solved {
-            if let close {
-                CYPillButton("playkit.hangman.continue", action: close).accessibilityIdentifier("playkit.hangman.continue")
-            }
+        if cooldown.active {
+            // MP: `{N}s 后可重试`, aria `{N} 秒后可提交`.
+            CYPillButton("playkit.cooldown.retryShort \(cooldown.left)", action: {})
+                .disabled(true)
+                .accessibilityLabel(Text("playkit.cooldown.a11ySubmit \(cooldown.left)"))
+                .accessibilityIdentifier("playkit.submit.hangman")
         } else {
-            if cooldown.active {
-                // MP: `{N}s 后可重试`, aria `{N} 秒后可提交`.
-                CYPillButton("playkit.cooldown.retryShort \(cooldown.left)", action: {})
-                    .disabled(true)
-                    .accessibilityLabel(Text("playkit.cooldown.a11ySubmit \(cooldown.left)"))
-                    .accessibilityIdentifier("playkit.submit.hangman")
-            } else {
-                // G8: MP 提交中… while the answer is out (`enabled` is off while the write is in flight and comes back
-                // on a failure, so the label never sticks).
-                CYPillButton(LocalizedStringKey(sent && !enabled ? "playkit.answer.submitting" : "playkit.hangman.submit"), action: send)
-                    .disabled(!enabled || currentPayload == nil || overLimit)
-                    .accessibilityIdentifier("playkit.submit.hangman")
-            }
+            // G8: MP 提交中… while the answer is out (`enabled` is off while the write is in flight and comes back
+            // on a failure, so the label never sticks). Submit exists only while unsolved (`wx:if="{{!solved}}"`).
+            CYPillButton(LocalizedStringKey(sent && !enabled ? "playkit.answer.submitting" : "playkit.hangman.submit"), action: send)
+                .disabled(!enabled || currentPayload == nil || overLimit)
+                .accessibilityIdentifier("playkit.submit.hangman")
         }
     }
 
