@@ -97,7 +97,9 @@ enum ClubStoryChapterText {
     private static let chineseOrdinals = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
     static func title(_ chapter: ClubStoryChapter, locale: Locale) -> String {
         let name = chapter.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if name.hasPrefix("第"), name.contains("章") { return name }
+        // MP chapterTitle: keep the raw name only when it matches /^第.{1,3}章/.
+        // 第1234章 夜路 does not match, so it becomes 第N章 · 第1234章 夜路.
+        if name.range(of: #"^第.{1,3}章"#, options: .regularExpression) != nil { return name }
         let ordinal: String
         if locale.language.languageCode?.identifier == "zh" {
             let word = chapter.id >= 0 && chapter.id < chineseOrdinals.count ? chineseOrdinals[chapter.id] : String(chapter.id + 1)
@@ -107,15 +109,27 @@ enum ClubStoryChapterText {
         }
         return name.isEmpty ? ordinal : ordinal + " · " + name
     }
-    /// MP `durationText`: 90 → 1h 30min, 60 → 1h, 25 → 25min; a missing or non-positive value is left out.
+    /// MP `durationText` (topic-story index.js): no integer rounding.
+    /// `h = floor(n / 60)`, `m = n % 60`. 90 → 1h 30min, 60 → 1h, 25 → 25min, 90.4 → 1h 30.4min, 0.4 → 0.4min.
+    /// A whole remainder has no trailing ".0". A missing or non-positive value is left out.
     static func duration(_ minutes: Double?) -> String? {
         guard let minutes, minutes.isFinite, minutes > 0 else { return nil }
-        let total = Int(minutes.rounded())
-        guard total > 0 else { return nil }
-        let hours = total / 60, rest = total % 60
-        if hours > 0, rest > 0 { return "\(hours)h \(rest)min" }
+        let hours = Int(floor(minutes / 60))
+        let rest = minutes.truncatingRemainder(dividingBy: 60)
+        let restText = quantity(rest)
+        if hours > 0, restText != "0" { return "\(hours)h \(restText)min" }
         if hours > 0 { return "\(hours)h" }
-        return "\(rest)min"
+        return restText + "min"
+    }
+    /// Prints the JS remainder: 30 stays "30", 30.4 stays "30.4". The 1e-7 snap only drops binary noise from `%`.
+    private static func quantity(_ value: Double) -> String {
+        let scaled = (value * 10_000_000).rounded() / 10_000_000
+        let whole = scaled.rounded()
+        if abs(scaled - whole) < 0.00000005 { return String(Int(whole)) }
+        var text = String(format: "%.7f", locale: Locale(identifier: "en_US_POSIX"), scaled)
+        while text.hasSuffix("0") { text.removeLast() }
+        if text.hasSuffix(".") { text.removeLast() }
+        return text
     }
     static func meta(_ chapter: ClubStoryChapter, locale: Locale) -> String {
         guard !chapter.stops.isEmpty else { return appLocalized("club.story.awaitingMerchants", locale: locale) }
@@ -259,10 +273,8 @@ struct ClubStoryChapterHeader: View {
             cover
             VStack(alignment: .leading, spacing: 4) {
                 chipRow
-                Group {
-                    if let title = play.title { Text(verbatim: title) }
-                    else { Text("discovery.untitledPlay") }
-                }
+                // MP title: template title, else the node name, else "". A blank title stays blank.
+                Text(verbatim: playTitle)
                 .font(.headline)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("club.gov.fact.title")
@@ -281,12 +293,23 @@ struct ClubStoryChapterHeader: View {
         }
         .accessibilityElement(children: .combine)
     }
+    /// Template title, else the node name. Missing or blank stays "".
+    private var playTitle: String {
+        let title = play.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return title
+    }
     /// MP `joinMeta(['第 N 站 ' + node, players, duration + ' 分钟', '难度' + difficulty])`.
     private var metaLine: String {
         var stopText = appLocalized("club.story.stop \(play.sequence)", locale: locale)
         if let node = play.nodeName?.trimmingCharacters(in: .whitespacesAndNewlines), !node.isEmpty { stopText += " " + node }
         let duration = play.duration.map { appLocalized("club.story.minutes \($0.formatted(.number.precision(.fractionLength(0...2))))", locale: locale) }
-        let difficulty = play.difficulty.map { appLocalized("club.story.difficulty \($0)", locale: locale) }
+        // MP joins '难度' + value with no space (难度3, 难度简单). The catalog key paints 难度 %@.
+        let difficulty = play.difficulty.flatMap { raw -> String? in
+            let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !value.isEmpty else { return nil }
+            if locale.language.languageCode?.identifier == "zh" { return "难度" + value }
+            return appLocalized("club.story.difficulty \(value)", locale: locale)
+        }
         return [stopText, play.players, duration, difficulty]
             .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
