@@ -163,6 +163,7 @@ private struct ProfileFavoriteRemovalLifecycleEvidence: ViewModifier {
             presentation.finish(controller: controller, isCurrent: isCurrent, onRemoved: onRemoved)
             return
         }
+        // The row sends bookmark 0. prepare does not read /api/creativesquare/info.
         await controller.prepare(presentation.id)
         guard !presentation.isFinished, controller.presentationID == presentation.id else { return }
         if controller.phase == .reviewed, let review = controller.review {

@@ -199,15 +199,15 @@ public struct ProfileFavoriteRemovalReview: Equatable, Identifiable {
             pendingState.clear(owner: record.ownerKey, target: record.targetKey)
         }
     }
+    /// Opens the review only. Live `postUnlike` does not read `/api/creativesquare/info` before the write.
     public func prepare(_ id: UUID) async {
         guard let value = intent, value.id == id, phase == .loading else { return }
         do {
             try fence(value)
-            // A finished attempt must not turn the next tap into a read-back. Posts send bookmark 0 again.
-            if let stale = try pending(value) { release(stale) }
-            let marked = try await bookmarked(value); try fence(value)
-            if marked { review = .init(value); phase = .reviewed }
-            else { phase = .removed }
+            if let stale = try? pending(value) { release(stale) }
+            guard intent == value, phase == .loading else { return }
+            review = .init(value)
+            phase = .reviewed
         } catch {
             expireIfCurrent(error, intent: value)
             if intent == value { phase = .failed }
@@ -227,10 +227,6 @@ public struct ProfileFavoriteRemovalReview: Equatable, Identifiable {
         var accepted = false
         do {
             try fence(value)
-            if let stale = try pending(value) { release(stale) }
-            guard try pending(value) == nil else { throw ProfileFavoriteRemovalFailure.pending }
-            let marked = try await bookmarked(value); try fence(value)
-            if !marked { phase = .removed; return }
             if let stale = try pending(value) { release(stale) }
             guard try pending(value) == nil else { throw ProfileFavoriteRemovalFailure.pending }
             let prepared = OperationPendingRecord(ownerKey: owner(value), targetKey: target(value))
