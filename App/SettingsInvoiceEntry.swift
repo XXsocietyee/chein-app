@@ -14,33 +14,20 @@ import SwiftUI
                 if case .loaded(let flags) = await reader.load(token: session.token) { invoiceFeatureOn = flags.isOn("userInvoice") }
             }
     }
+    /// shezhi.wxml paints 发票 only while `invoiceOn`. There is no order-center row beside it, and none when the flag is off.
     @ViewBuilder private var content: some View {
         if invoiceFeatureOn, let invoice = session.makeInvoiceLaunchPresentation() {
             SettingsEntrySection {
                 NavigationLink {
                     InvoiceLaunchSessionHistory(session: session, model: invoice)
                 } label: {
-                    // G8 mine-settings: MP shezhi.wxml:32 names this row 发票 (the pushed page keeps 我的发票).
+                    // G8 mine-settings: MP shezhi.wxml names this row 发票 (the pushed page keeps 我的发票).
                     Label { Text("g8.settings.invoice") } icon: {
                         AccountPublishMPGlyph(MPAsset.FeatureIcon.iconAgreement)
                     }
                 }
                 .accessibilityIdentifier("settings.invoices")
-                orderCenterLink
             }
-        } else {
-            SettingsEntrySection { orderCenterLink }
-        }
-    }
-    /// G2 order center lookup, shown only when the player grant carries `api/order-center/detail`.
-    @ViewBuilder private var orderCenterLink: some View {
-        if let service = CreatorEditorProduction.orderCenter(session: session) {
-            NavigationLink { OrderCenterEntryView(model: OrderCenterEntryModel(service: service)) } label: {
-                Label { Text("orderCenter.navigation", tableName: "CreatorEditorUI") } icon: {
-                    Image(systemName: "list.bullet.rectangle").accessibilityHidden(true)
-                }
-            }
-            .accessibilityIdentifier("settings.orderCenter")
         }
     }
 }
