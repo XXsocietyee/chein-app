@@ -21,7 +21,7 @@ import SwiftUI
 
     var body: some View {
         Cloud03Screen(
-            title: phrase("bundle.cancel.title"),
+            title: screenTitle,
             seed: reservationID.isEmpty ? "bundle-cancel" : reservationID,
             symbol: "calendar.badge.minus"
         ) {
@@ -29,18 +29,24 @@ import SwiftUI
         }
         .cyAnimation(value: model.state)
         .onChange(of: model.state) { _, new in
-            if !reduceMotion {
-                switch new {
-                case .cancelled: CYHaptics.success.play()
-                case .failed: CYHaptics.warning.play()
-                default: break
-                }
+            guard !reduceMotion else { return }
+            switch new {
+            case .cancelled: CYHaptics.success.play()
+            case .failed: CYHaptics.warning.play()
+            default: break
             }
-            // A quote-changed confirm returns to idle and must quote again with the same waiver.
-            if case .idle = new { Task { await quoteChosenWaiverIfNeeded() } }
         }
         // MP cancelReservation quotes immediately with the button's useWaiver. The hub list still starts idle.
         .task { await quoteChosenWaiverIfNeeded() }
+    }
+
+    /// Sheet title only while the free-explore path is confirming. The hub keeps 取消预约.
+    /// MP `modal.show` title; `modal-host` does not repeat it on the button.
+    private var screenTitle: String {
+        guard chosenUseWaiver != nil, case .awaitingConfirmation(_, let waiver, _) = model.state else {
+            return phrase("bundle.cancel.title")
+        }
+        return confirmTitle(useWaiver: waiver)
     }
 
     /// MP modal title (`index.js` cancelReservation). The body under it stays the server quote message.
@@ -49,6 +55,9 @@ import SwiftUI
             ? ChannelCopy.text("使用本月豁免取消预约？", "Use this month's waiver to cancel?", locale: locale)
             : ChannelCopy.text("确认取消预约？", "Cancel this reservation?", locale: locale)
     }
+
+    /// `modal-host` default confirmText. No catalog string is exactly 确定 except the unlike dialog.
+    private var okTitle: String { ChannelCopy.text("确定", "OK", locale: locale) }
 
     private func quoteChosenWaiverIfNeeded() async {
         guard let waiver = chosenUseWaiver, case .idle = model.state else { return }
@@ -60,8 +69,9 @@ import SwiftUI
     @ViewBuilder private var stateBody: some View {
         switch model.state {
         case .idle:
+            // 取消 calls model.dismiss() and must not quote again. The opening .task is what requests the quote.
             if chosenUseWaiver != nil {
-                quotingSection
+                EmptyView()
             } else {
                 Section {
                     Toggle(isOn: $useWaiver) { Text(verbatim: phrase("bundle.cancel.useWaiver")) }
@@ -79,20 +89,25 @@ import SwiftUI
             quotingSection
         case .cancelling:
             loading(phrase("bundle.cancel.cancelling"))
-        case .awaitingConfirmation(_, let waiver, let quote):
+        case .awaitingConfirmation(_, _, let quote):
             Section {
-                Text(verbatim: confirmTitle(useWaiver: waiver))
-                    .font(.headline)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
                 Cloud03Note(text: Text(verbatim: Cloud03Copy.shown(quote.message)), symbol: "text.quote", tone: .neutral)
             }
             Section {
-                Button(role: .destructive) { Task { await canceler.confirm(on: model) } } label: {
-                    Text(verbatim: confirmTitle(useWaiver: waiver))
-                }
-                .accessibilityLabel(Text(verbatim: confirmTitle(useWaiver: waiver)))
-                if chosenUseWaiver == nil {
+                if chosenUseWaiver != nil {
+                    // modal-host defaults: confirmText 确定, cancelText 取消. Cancel closes the dialog only.
+                    Button { Task { await canceler.confirm(on: model) } } label: {
+                        Text(verbatim: okTitle)
+                    }
+                    .accessibilityLabel(Text(verbatim: okTitle))
+                    Button { model.dismiss() } label: {
+                        Text("action.cancel")
+                    }
+                } else {
+                    Button(role: .destructive) { Task { await canceler.confirm(on: model) } } label: {
+                        Text(verbatim: phrase("bundle.cancel.confirm"))
+                    }
+                    .accessibilityLabel(Text(verbatim: phrase("bundle.cancel.confirm")))
                     Button { model.dismiss() } label: {
                         Text("action.back")
                     }
@@ -108,7 +123,11 @@ import SwiftUI
             }
         case .failed(let message):
             Section {
-                Cloud03Note(text: Text(verbatim: failureText(message)), symbol: "exclamationmark.triangle", tone: .danger)
+                Cloud03Note(
+                    text: Text(verbatim: chosenUseWaiver == nil ? Cloud03Copy.shown(message) : failureText(message)),
+                    symbol: "exclamationmark.triangle",
+                    tone: .danger
+                )
             }
             Section {
                 Button {
@@ -120,6 +139,10 @@ import SwiftUI
                 if chosenUseWaiver == nil {
                     Button { model.dismiss() } label: {
                         Text("action.back")
+                    }
+                } else {
+                    Button { model.dismiss() } label: {
+                        Text("action.cancel")
                     }
                 }
             }
