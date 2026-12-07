@@ -13,35 +13,57 @@ struct NearbyMapDiscoveryFilter: Equatable {
     var layer: NearbyMapDiscoveryLayer = .all
     var tag = ""
     var includesTeams: Bool { layer == .all || layer == .team }
+    /// MP `utils/roam-hangout.js` `isMapItem`: activities, plus topics whose productType is 1 (城市定向) or 2 (自由探索).
+    static func isMapEvent(_ event: RoamEvent) -> Bool {
+        event.isSupported && (event.kind == "activity" || (event.kind == "topic" && (event.productType == 1 || event.productType == 2)))
+    }
+    /// MP `roam-place-map.js` `visibleTags`: reserved `roam:*` tags stay off the player menu and badge.
+    static func playerTags(_ tags: [String]) -> [String] {
+        var seen = Set<String>()
+        return tags.filter { !$0.isEmpty && !$0.hasPrefix("roam:") && seen.insert($0).inserted }
+    }
+    /// MP `fmtKm`: `1.5km` / `10km` / `820m`. A missing distance is omitted, never written as 0.
+    static func metricDistance(_ meters: Double?) -> String? {
+        guard let meters, meters.isFinite else { return nil }
+        if meters >= 1000 {
+            let digits = meters >= 10000 ? 0 : 1
+            return String(format: "%.\(digits)fkm", locale: Locale(identifier: "en_US_POSIX"), meters / 1000)
+        }
+        return "\(Int(meters.rounded()))m"
+    }
     func includes(_ item: RoamMapItem) -> Bool {
         switch item {
         case .event(let event):
-            guard event.kind == "activity" || (event.kind == "topic" && event.productType == 2) else { return false }
+            guard Self.isMapEvent(event) else { return false }
             return layer == .all || (layer == .place && (tag.isEmpty || tag == (event.kind == "topic" ? "主题" : "活动")))
         case .place(let place):
             guard place.isSupported else { return false }
-            return layer == .all || (layer == (place.type == 2 ? .shop : .place) && (tag.isEmpty || place.tags.contains(tag)))
+            let visible = Self.playerTags(place.tags)
+            return layer == .all || (layer == (place.type == 2 ? .shop : .place) && (tag.isEmpty || visible.contains(tag)))
         case .route, .player: return false
         }
     }
     static func options(items: [RoamMapItem], layer: NearbyMapDiscoveryLayer) -> [String] {
         var values: [String] = []
-        func add(_ value: String) { if !values.contains(value), values.count < 12 { values.append(value) } }
+        func add(_ value: String) {
+            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, !trimmed.hasPrefix("roam:"), !values.contains(trimmed), values.count < 12 else { return }
+            values.append(trimmed)
+        }
+        // map-layers.js filterOptions: 主题 / 活动 from this screen's items, then that layer's visible tags. Cap 12.
         if layer == .place {
             for item in items {
-                if case .event(let event) = item {
-                    if event.kind == "activity" { add("活动") }
-                    else if event.kind == "topic", event.productType == 2 { add("主题") }
-                }
+                if case .event(let event) = item, isMapEvent(event) { add(event.kind == "topic" ? "主题" : "活动") }
             }
         }
         for item in items {
             if case .place(let place) = item, (place.type == 2 ? NearbyMapDiscoveryLayer.shop : .place) == layer {
-                for tag in place.tags { add(tag) }
+                for tag in playerTags(place.tags) { add(tag) }
             }
         }
         return values
     }
+    func count(in items: [RoamMapItem]) -> Int { items.filter(includes).count }
 }
 
 /// One original reader, identity and exact manually submitted query. No device fix or credential.
@@ -89,6 +111,9 @@ struct NearbyMapDiscoveryInput: Equatable {
     @Published private(set) var eventsPhase: Phase = .unavailable
     @Published private(set) var placesIssue: RoamScreenIssue?
     @Published private(set) var eventsIssue: RoamScreenIssue?
+    /// HTTP 403 on that read. MP nearby sets `nearbyReadAccess = 'denied'` and titles the banner 当前内容无法查看.
+    @Published private(set) var placesAccessDenied = false
+    @Published private(set) var eventsAccessDenied = false
     @Published private var places: [RoamMapItem] = []
     @Published private var events: [RoamMapItem] = []
     @Published private(set) var snapshotID = UUID()
@@ -118,14 +143,14 @@ struct NearbyMapDiscoveryInput: Equatable {
         snapshotID = UUID(); places = []; events = []; placesOwner = nil; eventsOwner = nil
         placesPhase = placesReader?.isConfigured == true ? .waiting : .unavailable
         eventsPhase = eventsReader?.isConfigured == true ? .waiting : .unavailable
-        placesIssue = nil; eventsIssue = nil
+        placesIssue = nil; eventsIssue = nil; placesAccessDenied = false; eventsAccessDenied = false
     }
     func load(sources: NearbyMapDiscoverySources?, query: NearbyQueryContext?, active: Bool, force: Bool = false) {
         let next = NearbyMapDiscoveryInput(sources: sources, query: query)
         if input == next, wasActive == active, !force || placesPhase == .loading || eventsPhase == .loading { return }
         cancel(); input = next; wasActive = active; self.query = query
         placesReader = sources?.places; eventsReader = sources?.events
-        placesIssue = nil; eventsIssue = nil
+        placesIssue = nil; eventsIssue = nil; placesAccessDenied = false; eventsAccessDenied = false
         placesPhase = sources?.places?.isConfigured == true ? .waiting : .unavailable
         eventsPhase = sources?.events?.isConfigured == true ? .waiting : .unavailable
         if let reader = placesReader, reader.isConfigured, reader.identity == nil { placesPhase = .failed; placesIssue = .unauthorized }
@@ -146,7 +171,8 @@ struct NearbyMapDiscoveryInput: Equatable {
                 } catch {
                     guard !Task.isCancelled, !(error is CancellationError), self.generation == ticket,
                           captured == NearbyMapDiscoveryScope(reader: self.placesReader, query: self.query) else { return }
-                    self.places = []; self.placesIssue = RoamScreenIssue(error: error); self.placesPhase = .failed
+                    self.places = []; self.placesAccessDenied = Self.accessDenied(error)
+                    self.placesIssue = RoamScreenIssue(error: error); self.placesPhase = .failed
                 }
             }
         }
@@ -159,12 +185,13 @@ struct NearbyMapDiscoveryInput: Equatable {
                     let result = try await reader.roamEvents(radiusM: captured.query.radius)
                     guard !Task.isCancelled, self.generation == ticket,
                           captured == NearbyMapDiscoveryScope(reader: self.eventsReader, query: self.query) else { return }
-                    self.events = RoamMapItem.unique(result.items.filter { $0.isSupported && ($0.kind == "activity" || ($0.kind == "topic" && $0.productType == 2)) }.map(RoamMapItem.event))
+                    self.events = RoamMapItem.unique(result.items.filter(NearbyMapDiscoveryFilter.isMapEvent).map(RoamMapItem.event))
                     self.eventsOwner = captured; self.snapshotID = UUID(); self.eventsPhase = .loaded
                 } catch {
                     guard !Task.isCancelled, !(error is CancellationError), self.generation == ticket,
                           captured == NearbyMapDiscoveryScope(reader: self.eventsReader, query: self.query) else { return }
-                    self.events = []; self.eventsIssue = RoamScreenIssue(error: error); self.eventsPhase = .failed
+                    self.events = []; self.eventsAccessDenied = Self.accessDenied(error)
+                    self.eventsIssue = RoamScreenIssue(error: error); self.eventsPhase = .failed
                 }
             }
         }
@@ -182,41 +209,121 @@ struct NearbyMapDiscoveryInput: Equatable {
         switch selection.item { case .place: reader = placesReader; case .event: reader = eventsReader; default: return false }
         return selection.scope == NearbyMapDiscoveryScope(reader: reader, query: query)
     }
+    /// MP `session.failureStatus` 403 → 当前内容无法查看. 401 stays a normal load failure.
+    private static func accessDenied(_ error: Error) -> Bool {
+        if case APIError.httpStatus(let code) = error { return code == 403 }
+        if case APIError.businessCode(let code) = error { return code == 403 }
+        return false
+    }
 }
 
 struct NearbyMapDiscoveryControls: View {
     @Environment(\.locale) private var locale
     @Binding var filter: NearbyMapDiscoveryFilter
     let items: [RoamMapItem]
+    /// MP `layerSheet`: 地点 / 商家 open the menu; they do not switch the layer until a row is chosen.
+    @State private var layerSheet: NearbyMapDiscoveryLayer?
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Picker(selection: $filter.layer) {
-                Text("nearby.map.all", tableName: "NearbyMapDiscovery").tag(NearbyMapDiscoveryLayer.all)
-                G8JS.text("g8js.nearby.teamsChip").tag(NearbyMapDiscoveryLayer.team) // MP nearby wxml:34 主题队伍
-                Text("nearby.map.places", tableName: "NearbyMapDiscovery").tag(NearbyMapDiscoveryLayer.place)
-                Text("nearby.map.shops", tableName: "NearbyMapDiscovery").tag(NearbyMapDiscoveryLayer.shop)
-            } label: { Text("nearby.map.layers", tableName: "NearbyMapDiscovery") }
-                .cyAdaptiveSegmented()
-                .padding(4)
-                .accessibilityIdentifier("nearby.discovery.layers")
-            if filter.layer == .place || filter.layer == .shop {
-                let options = NearbyMapDiscoveryFilter.options(items: items, layer: filter.layer)
-                if filter.tag.isEmpty || options.contains(filter.tag) {
-                    Picker(selection: $filter.tag) {
-                        G8JS.text(filter.layer == .shop ? "g8js.nearby.allShops" : "g8js.nearby.allPlaces").tag("") // MP map-layers.js:30
-                        ForEach(options, id: \.self) { value in Text(verbatim: value).tag(value) }
-                    } label: { Text("nearby.map.category", tableName: "NearbyMapDiscovery") }
-                        .accessibilityIdentifier("nearby.discovery.category")
-                } else {
-                    HStack {
-                        Text(verbatim: filter.tag)
-                        CYPillButton(verbatim: G8JS.string(filter.layer == .shop ? "g8js.nearby.allShops" : "g8js.nearby.allPlaces", locale: locale), style: .secondary, fullWidth: false) { filter.tag = "" }
-                    }
-                    Text("nearby.map.selectedCondition", tableName: "NearbyMapDiscovery").cyText(.meta)
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: CYSpacing.sm) {
+                    directChip(.all, accessibility: locale.pick("全部节点", "All nodes"))
+                    directChip(.team, accessibility: locale.pick("只看主题队伍", "Theme teams only"))
+                    menuChip(.place)
+                    menuChip(.shop)
                 }
             }
+            .accessibilityIdentifier("nearby.discovery.layers")
+            if let layerSheet, layerSheet == .place || layerSheet == .shop {
+                menu(layerSheet)
+            }
         }
-        .onChange(of: filter.layer) { _, _ in filter.tag = "" }
+        .onChange(of: filter.layer) { _, _ in layerSheet = nil }
+    }
+    private func directChip(_ layer: NearbyMapDiscoveryLayer, accessibility: String) -> some View {
+        Button {
+            layerSheet = nil
+            filter.layer = layer
+            filter.tag = ""
+        } label: {
+            chipLabel(layer)
+        }
+        .buttonStyle(.cy(filter.layer == layer ? .primary : .secondary, fullWidth: false))
+        .accessibilityLabel(Text(verbatim: accessibility))
+        .accessibilityAddTraits(filter.layer == layer ? .isSelected : [])
+    }
+    private func menuChip(_ layer: NearbyMapDiscoveryLayer) -> some View {
+        let open = layerSheet == layer
+        let sub = filter.layer == layer ? filter.tag : ""
+        let prefix = layer == .shop ? "商家" : "地点玩法"
+        let prefixEn = layer == .shop ? "Merchants" : "Places"
+        let accessibility = open
+            ? locale.pick("收起选项", "Hide options")
+            : locale.pick("\(prefix)\(sub.isEmpty ? "" : "：\(sub)")，展开选项", "\(prefixEn)\(sub.isEmpty ? "" : ": \(sub)"), show options")
+        return Button {
+            layerSheet = open ? nil : layer
+        } label: {
+            HStack(spacing: CYSpacing.xs) {
+                chipLabel(layer)
+                Image(systemName: open ? "chevron.up" : "chevron.down")
+                    .accessibilityHidden(true)
+            }
+        }
+        .buttonStyle(.cy(filter.layer == layer ? .primary : .secondary, fullWidth: false))
+        .accessibilityLabel(Text(verbatim: accessibility))
+        .accessibilityAddTraits(filter.layer == layer ? .isSelected : [])
+    }
+    @ViewBuilder private func chipLabel(_ layer: NearbyMapDiscoveryLayer) -> some View {
+        switch layer {
+        case .all: Text("nearby.map.all", tableName: "NearbyMapDiscovery")
+        case .team: G8JS.text("g8js.nearby.teamsChip")
+        case .place:
+            if filter.layer == .place, !filter.tag.isEmpty { optionLabel(filter.tag) }
+            else { Text("nearby.map.places", tableName: "NearbyMapDiscovery") }
+        case .shop:
+            if filter.layer == .shop, !filter.tag.isEmpty { optionLabel(filter.tag) }
+            else { Text("nearby.map.shops", tableName: "NearbyMapDiscovery") }
+        }
+    }
+    /// Menu words: 活动 / 主题 use the catalog; a place tag is the server's own word.
+    @ViewBuilder private func optionLabel(_ tag: String) -> some View {
+        if tag == "活动" { Text("roam.filter.activity") }
+        else if tag == "主题" { Text("roam.filter.topic") }
+        else { Text(verbatim: tag) }
+    }
+    private func menu(_ layer: NearbyMapDiscoveryLayer) -> some View {
+        let options = NearbyMapDiscoveryFilter.options(items: items, layer: layer)
+        let chosen = filter.layer == layer ? filter.tag : nil
+        return VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            menuRow(layer: layer, tag: "", hot: false, on: chosen?.isEmpty == true) {
+                G8JS.text(layer == .shop ? "g8js.nearby.allShops" : "g8js.nearby.allPlaces")
+            }
+            ForEach(options, id: \.self) { tag in
+                menuRow(layer: layer, tag: tag, hot: tag == "活动", on: chosen == tag) { optionLabel(tag) }
+            }
+        }
+        .padding(CYSpacing.sm)
+        .background(CYColor.sheetGlass, in: RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
+        .accessibilityIdentifier("nearby.discovery.category")
+    }
+    private func menuRow<Title: View>(layer: NearbyMapDiscoveryLayer, tag: String, hot: Bool, on: Bool, @ViewBuilder title: () -> Title) -> some View {
+        let count = NearbyMapDiscoveryFilter(layer: layer, tag: tag).count(in: items)
+        return Button {
+            filter.layer = layer
+            filter.tag = tag
+            layerSheet = nil
+        } label: {
+            HStack(spacing: CYSpacing.sm) {
+                title()
+                if hot { Text("roam.goals.period.week").cyText(.caption).foregroundStyle(CYColor.dangerText) }
+                Spacer(minLength: CYSpacing.sm)
+                Text(verbatim: String(count)).cyText(.caption).monospacedDigit().foregroundStyle(CYColor.textTertiary)
+                if on { Image(systemName: "checkmark").foregroundStyle(CYColor.successText).accessibilityHidden(true) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(.cy(on ? .primary : .secondary, fullWidth: true))
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
@@ -225,74 +332,116 @@ struct NearbyMapDiscoveryStatusView: View {
     let filter: NearbyMapDiscoveryFilter
     let retry: () -> Void
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if filter.layer != .team {
-                status(model.placesPhase, issue: model.placesIssue, events: false)
-                if filter.layer != .shop { status(model.eventsPhase, issue: model.eventsIssue, events: true) }
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            // MP nearby wxml:61-62: one cy-error. 403 is 当前内容无法查看; 401 and a topics failure are 附近信息获取失败. Both offer 重试.
+            // A non-auth place failure only clears the pins (fetchPois fail) and does not add a second banner.
+            if model.eventsAccessDenied || model.placesAccessDenied {
+                CYErrorState(LocalizedStringKey("nearby.w208.issue.denied"), onRetry: retry)
+            } else if model.eventsPhase == .failed || model.eventsIssue == .unauthorized || model.placesIssue == .unauthorized {
+                CYErrorState(LocalizedStringKey("nearby.w208.issue.failed"), onRetry: retry)
+            } else if filter.layer != .team {
+                if model.eventsPhase == .loading || (model.placesPhase == .loading && model.eventsPhase != .loaded) {
+                    CYSkeleton(variant: .row, label: model.eventsPhase == .loading ? "nearby.map.eventsLoading" : "nearby.map.poisLoading")
+                } else if model.eventsPhase != .loaded && model.placesPhase != .loaded && (model.eventsPhase == .waiting || model.placesPhase == .waiting) {
+                    CYEmptyState(systemImage: "location.slash", LocalizedStringKey("nearby.map.areaRequired"), tableName: "NearbyMapDiscovery", kind: .location)
+                }
             }
-        }.accessibilityIdentifier("nearby.discovery.readStatus")
-    }
-    @ViewBuilder private func failedLine(events: Bool) -> some View {
-        if events { Text("nearby.map.eventsFailed", tableName: "NearbyMapDiscovery") }
-        else { Text("nearby.map.poisFailed", tableName: "NearbyMapDiscovery") }
-    }
-    @ViewBuilder private func status(_ phase: NearbyMapDiscoveryModel.Phase, issue: RoamScreenIssue?, events: Bool) -> some View {
-        switch phase {
-        case .loading:
-            // k60-states #14 (P42): the layer's rows load as the shared row skeleton; its MP words are the spoken label.
-            // When places and events both load, only the places skeleton draws so one placeholder stands for the list.
-            if !events {
-                CYSkeleton(variant: .row, label: "nearby.map.poisLoading")
-            } else if model.placesPhase != .loading {
-                CYSkeleton(variant: .row, label: "nearby.map.eventsLoading")
-            }
-        case .failed:
-            // mp-states r3 (MP subpackageRoam/nearby/index.wxml:62 cy-error 附近信息获取失败 · 重试): one titled state with
-            // 重试 inside when the read can be retried; the per-layer sentence only when there is no issue to show.
-            if let issue {
-                RoamStatusView(issue: issue, retry: retry, failureTitle: "nearby.w208.issue.failed")
-            } else {
-                failedLine(events: events)
-                    .cyText(.label).foregroundStyle(CYColor.warningText)
-            }
-        case .unavailable:
-            if events {
-                CYEmptyState(systemImage: "wifi.slash", LocalizedStringKey("nearby.map.eventsUnavailable"), tableName: "NearbyMapDiscovery", kind: .offline)
-            } else {
-                CYEmptyState(systemImage: "wifi.slash", LocalizedStringKey("nearby.map.poisUnavailable"), tableName: "NearbyMapDiscovery", kind: .offline)
-            }
-        case .waiting:
-            CYEmptyState(systemImage: "location.slash", LocalizedStringKey("nearby.map.areaRequired"), tableName: "NearbyMapDiscovery", kind: .location)
-        case .loaded: EmptyView()
         }
+        .accessibilityIdentifier("nearby.discovery.readStatus")
     }
 }
 
 struct NearbyMapDiscoveryRow: View {
     let item: RoamMapItem
     let open: () -> Void
+    @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         Button(action: open) {
-            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.md)) : AnyLayout(HStackLayout(alignment: .top, spacing: CYSpacing.md))
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.md)) : AnyLayout(HStackLayout(alignment: .center, spacing: CYSpacing.md))
             layout {
-                // MP nearby `.mt-card__cover`: item.img, else /images/home-route-city-placeholder.jpg (places and events).
-                if case .place(let place) = item {
-                    RoamEntryCover(source: place.coverImage.flatMap { QuestifyCardArtwork.safeURL($0) != nil ? $0 : nil },
-                                   fallbackArt: MPAsset.BannerCover.homeRouteCityPlaceholder)
-                        .frame(width: 72, height: 72).clipShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
-                } else if case .event = item {
-                    RoamEntryCover(source: nil, fallbackArt: MPAsset.BannerCover.homeRouteCityPlaceholder)
-                        .frame(width: 72, height: 72).clipShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
-                }
+                cover
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    RoamItemRow(item: item, showsCurrentReadStatus: true)
-                    if case .place(let place) = item, !place.tags.isEmpty {
-                        Text(verbatim: place.tags.prefix(4).joined(separator: " · ")).cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                    title.cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary).lineLimit(1)
+                    if let subtitle {
+                        Text(verbatim: subtitle).cyText(.caption).foregroundStyle(CYColor.textTertiary).lineLimit(2)
                     }
                 }
-            }.frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
-        }.buttonStyle(.plain).accessibilityIdentifier("nearby.discovery.row.\(item.id)")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                badge
+            }
+            .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("nearby.discovery.row.\(item.id)")
+    }
+    /// MP list row: round photo for topics, activities and landmarks; shops stay rounded-rect. Missing art uses the bundled city placeholder (live `discover.webp` is not in the asset catalog).
+    private var cover: some View {
+        let shape: AnyShape = coverIsRound
+            ? AnyShape(Circle())
+            : AnyShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+        return RoamEntryCover(source: coverSource, fallbackArt: MPAsset.BannerCover.homeRouteCityPlaceholder)
+            .frame(width: CYSpacing.jumbo, height: CYSpacing.jumbo)
+            .clipShape(shape)
+            .accessibilityHidden(true)
+    }
+    private var coverIsRound: Bool {
+        if case .place(let place) = item { return place.type != 2 }
+        return true
+    }
+    private var coverSource: String? {
+        guard case .place(let place) = item else { return nil }
+        return place.coverImage.flatMap { QuestifyCardArtwork.safeURL($0) != nil ? $0 : nil }
+    }
+    @ViewBuilder private var title: some View {
+        if case .place(let place) = item, place.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            Text("roam.unnamed")
+        } else if item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            Text(verbatim: "")
+        } else {
+            Text(verbatim: item.title)
+        }
+    }
+    /// MP `_listRows`: events join address and distance; places show the address only.
+    private var subtitle: String? {
+        switch item {
+        case .event(let event):
+            var parts: [String] = []
+            if let address = event.addressName?.trimmingCharacters(in: .whitespacesAndNewlines), !address.isEmpty { parts.append(address) }
+            if let distance = NearbyMapDiscoveryFilter.metricDistance(event.distance) { parts.append(distance) }
+            return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        case .place(let place):
+            let address = place.address?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return address.isEmpty ? nil : address
+        case .route, .player: return nil
+        }
+    }
+    @ViewBuilder private var badge: some View {
+        switch item {
+        case .event(let event) where event.kind == "topic" && event.productType == 2:
+            CYStatusChip("roam.freeExploration", tone: .success).singleLine()
+        case .event(let event) where event.kind == "topic" && event.productType == 1:
+            CYStatusChip("roam.cityOrientation", tone: .success).singleLine()
+        case .event:
+            CYStatusChip(verbatim: locale.pick("热门活动", "Popular events"), tone: .success).singleLine()
+        case .place(let place):
+            if let tag = NearbyMapDiscoveryFilter.playerTags(place.tags).first {
+                CYStatusChip(verbatim: tag, tone: place.type == 2 ? .warning : .success).singleLine()
+            } else if place.type == 2 {
+                CYStatusChip("nearby.map.shops", tone: .warning, tableName: "NearbyMapDiscovery").singleLine()
+            } else {
+                CYStatusChip(placeCategoryKey(place), tone: .success).singleLine()
+            }
+        case .route, .player:
+            EmptyView()
+        }
+    }
+    /// MP `presentationForPoi` when a landmark has no player-visible tag.
+    private func placeCategoryKey(_ place: RoamPlace) -> LocalizedStringKey {
+        if place.tags.contains("roam:park") { return "roam.cityGuide.category.park" }
+        if place.tags.contains("roam:street") { return "roam.cityGuide.category.street" }
+        if place.tags.contains("roam:shop") { return "roam.cityGuide.category.shop" }
+        return "roam.cityGuide.category.landmark"
     }
 }
 
@@ -302,7 +451,7 @@ struct NearbyMapDiscoveryRow: View {
     var body: some View {
         NavigationStack {
             content.toolbar { ToolbarItem(placement: .cancellationAction) {
-                Button("action.close") { dismiss() }
+                Button("action.close") { dismiss() }.buttonStyle(.cy(.text, fullWidth: false))
             } }
         }
     }
