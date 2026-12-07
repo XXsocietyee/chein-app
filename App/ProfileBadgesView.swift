@@ -2,7 +2,7 @@ import SwiftUI
 
 /// MP `subpackageP3/pages/badge-wall/index` (收集册 · 勋章). Identity cards stay in server order inside
 /// 已点亮 / 未解锁; medals follow the medal-wall API order and are never locked. A missing medal wall hides the
-/// list. Signed-out copy is the access gate: 登录后查看, button 登录.
+/// list. Signed out, the wall paints cy-error: 登录后查看我的勋章 (`badgeWall.signIn`) and 登录.
 @MainActor
 struct ProfileBadgesView: View {
     let reader: any ProfileReading
@@ -66,16 +66,11 @@ struct ProfileBadgesView: View {
         }
     }
 
-    /// Access gate words, not the longer badge-wall error title.
+    /// MP badge-wall `wallAuthRequired`: cy-error title 登录后查看我的勋章, retry 登录. No access-gate title.
     private var signInGate: some View {
-        CYEmptyState(systemImage: "person.crop.circle",
-                     LocalizedStringKey(ChannelCopy.text("登录后查看", "Sign in to view", locale: locale)),
-                     messageIdentifier: "profile.badges.signIn",
-                     actionTitle: signIn == nil ? nil : LocalizedStringKey(ChannelCopy.text("登录", "Sign in", locale: locale)),
-                     actionIdentifier: "profile.badges.signIn.action",
-                     actionStyle: .primary,
-                     action: signIn)
+        CYErrorState("badgeWall.signIn", retryTitle: "auth.signIn") { signIn?() }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+            .accessibilityIdentifier("profile.badges.signIn")
     }
 
     private var emptyState: some View {

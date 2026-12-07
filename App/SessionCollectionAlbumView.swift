@@ -3,13 +3,13 @@ import SwiftUI
 /// MP 收集册 (owner P-3, 2026-10-30): the badge-wall, stamp-album and object-cards pages each draw `album-head`
 /// (收集册 + 勋章 / 邮票 / 藏品) and swap segments in place, whichever page was opened. This builds the same book from
 /// the session, so an entry that opens one of the three pages lands on that segment with the head, as the MP does.
-/// Signed out, the book stays behind the access gate (登录后查看, button 登录) instead of each segment's own prompt.
+/// Signed out, the opened segment keeps its own sentence and the stamp and object pages stay unopened.
+/// 勋章: 登录后查看我的勋章 and 登录. 邮票 / 藏品: 登录后查看自己的册子 and 去登录.
 @MainActor struct SessionCollectionAlbumView: View {
     let initial: CollectionAlbumSegment
     /// Play-side `badgeCode` read back on the 勋章 segment (MP badge-wall `?badgeCode=`).
     var focusBadgeCode: String? = nil
     @EnvironmentObject private var session: AppSession
-    @Environment(\.locale) private var locale
     @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.rootTabSwitch) private var rootTabSwitch
 
@@ -27,18 +27,22 @@ import SwiftUI
     }
 
     private var signedOutGate: some View {
-        CYEmptyState(systemImage: "person.crop.circle",
-                     LocalizedStringKey(ChannelCopy.text("登录后查看", "Sign in to view", locale: locale)),
-                     messageIdentifier: "collection.album.signIn",
-                     actionTitle: signIn == nil ? nil : LocalizedStringKey(ChannelCopy.text("登录", "Sign in", locale: locale)),
-                     actionIdentifier: "collection.album.signIn.action",
-                     actionStyle: .primary,
-                     action: signIn)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-            .navigationTitle(Text("u10.album.title"))
-            .navigationBarTitleDisplayMode(.inline)
-            .cyDomainPageBackground()
-            .themeDomain(.player)
+        Group {
+            if initial == .medal {
+                CYErrorState("badgeWall.signIn", retryTitle: "auth.signIn") { signIn?() }
+            } else {
+                CYEmptyState(systemImage: "person.crop.circle", "objectCards.signIn",
+                             actionTitle: signIn == nil ? nil : "action.goSignIn",
+                             actionIdentifier: "collection.album.signIn.action",
+                             action: signIn)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .accessibilityIdentifier("collection.album.signIn")
+        .navigationTitle(Text("u10.album.title"))
+        .navigationBarTitleDisplayMode(.inline)
+        .cyDomainPageBackground()
+        .themeDomain(.player)
     }
 
     private var medalDestination: () -> AnyView {
