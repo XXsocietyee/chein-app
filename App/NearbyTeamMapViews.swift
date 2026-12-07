@@ -502,6 +502,34 @@ struct NearbyMineMembersText: View {
     }
 }
 
+/// my-teams `mt-err`: the whole sentence is the control. Visible copy uses · ; VoiceOver uses ，.
+struct NearbyRetryLine: View {
+    let visible: String
+    let spoken: String
+    let englishVisible: String
+    let englishSpoken: String
+    let identifier: String
+    let action: () -> Void
+    @Environment(\.locale) private var locale
+    var body: some View {
+        let copy = CoreLoopCopy(locale: locale)
+        Button(action: action) {
+            Text(verbatim: copy.t(visible, englishVisible))
+                .cyText(.body)
+                .foregroundStyle(CYColor.dangerText)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(CYSpacing.lg)
+                .frame(minHeight: CYSpacing.minTouchTarget)
+                .background(CYColor.dangerSoft, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: copy.t(spoken, englishSpoken)))
+        .accessibilityIdentifier(identifier)
+    }
+}
+
 /// 附近在招募 under an empty 我的: NONE rows only, 需购票 / 可申请, 在地图上看.
 struct NearbyRecruitingSection: View {
     let state: NearbyRecruitingLoad
@@ -520,12 +548,16 @@ struct NearbyRecruitingSection: View {
             case .idle: EmptyView()
             case .loading: CYLoadingStateView(rows: 1, label: "nearby.w208.recruit.loading")
             case .failed:
-                // MP my-teams `openError`: 附近的队伍获取失败 (· 轻点重试 is the retry button).
-                CYEmptyState(systemImage: "exclamationmark.triangle", "nearby.w208.recruit.failedTitle", messageIdentifier: "nearby.w208.recruit.failed",
-                             actionTitle: "action.retry", actionIdentifier: "nearby.w208.recruit.retry", kind: .failure, action: retry)
+                // my-teams `openError`: the tappable line 附近的队伍获取失败 · 轻点重试.
+                NearbyRetryLine(visible: "附近的队伍获取失败 · 轻点重试", spoken: "附近的队伍获取失败，轻点重试",
+                                englishVisible: "Couldn't load nearby teams · tap to retry",
+                                englishSpoken: "Couldn't load nearby teams, tap to retry",
+                                identifier: "nearby.w208.recruit.retry", action: retry)
             case .noArea:
-                CYEmptyState(systemImage: "location.slash", "nearby.w208.recruit.noAreaTitle", messageIdentifier: "nearby.w208.recruit.noArea",
-                             actionTitle: "action.retry", actionIdentifier: "nearby.w208.recruit.retry", action: retry)
+                NearbyRetryLine(visible: "需要定位才能看附近的队伍 · 轻点重试", spoken: "需要定位才能看附近的队伍，轻点重试",
+                                englishVisible: "Location is needed to see nearby teams · tap to retry",
+                                englishSpoken: "Location is needed to see nearby teams, tap to retry",
+                                identifier: "nearby.w208.recruit.retry", action: retry)
             case .loaded:
                 if teams.isEmpty {
                     Text("nearby.w208.recruit.empty").cyText(.body).foregroundStyle(CYColor.textSecondary)
