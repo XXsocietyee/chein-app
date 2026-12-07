@@ -71,11 +71,14 @@ import Observation
 }
 
 /// Covers by the original author's pages do not end the account-owned route.
+/// `goPost` opens that post. The detail skeleton's spoken line is 正在加载内容. A retired
+/// selection is not a second login wall: the post open has no signed-out sentence.
 @MainActor struct ProfileFavoriteDetailDestination: View {
     let selection: ProfileFavoritePostSelection
     let makeReader: () -> ProfileFavoriteDetailReader
     let accountReader: (any SocialAccountReading)?
     let actions: SocialActionCoordinator?
+    @Environment(\.locale) private var locale
     @State private var reader: ProfileFavoriteDetailReader?
     var body: some View {
         ZStack {
@@ -83,8 +86,11 @@ import Observation
                 SquareDetailView(id: selection.route.id, contentGeneration: selection.route.generation,
                     reader: reader, accountReader: accountReader, actions: actions).id(reader.scope)
                 ProfileFavoriteDetailAccessibilityProjection(label: reader.confirmedProjectionAccessibilityLabel)
-            } else if selection.isCurrent { CYSkeleton(variant: .detail, label: "square.loading").padding(.horizontal, CYSpacing.md).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top) }
-            else { AccountCollectionIssueView(issue: .login) }
+            } else if selection.isCurrent {
+                CYSkeleton(variant: .detail, labelText: Text(verbatim: locale.pick("正在加载内容", "Loading content")))
+                    .padding(.horizontal, CYSpacing.md)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
         }
         .onAppear {
             guard reader == nil, selection.isCurrent else { return }
