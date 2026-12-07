@@ -144,9 +144,7 @@ extension RootTabSwitch {
                     .opacity(0.32)
                     .background(CYDS.Tone.card)
             } caption: {
-                Text("growth.currentPoints")
-                    .cyText(.meta, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.text2)
+                // growthcenter/index.wxml (de13d8e3): the score card is avatar, name, and the number. No 当前积分 label.
                 scoreHeroHeadline(overview)
             }
             CYGroupedSectionCard {

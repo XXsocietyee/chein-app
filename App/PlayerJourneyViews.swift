@@ -609,10 +609,7 @@ private struct ParticipationCoverPlaceholder: View {
                         }
                     }
                 }
-                // mp-mine r3: MP `cyinfobottom` holds 取消参与 and 联系客服, so they live in the bottom bar; 订单进度 (app-only) stays a row.
-                if !detail.sourceCanCancel() {
-                    Section { lifecycleLink(detail) }
-                }
+                // scene-member-participation-detail (de13d8e3) has no 订单进度 row. 取消参与 stays in the footer.
                 // a11y-dt r3: at accessibility sizes up to four full-width buttons pinned to the bottom covered a third of
                 // the screen. Only 开始游戏 stays pinned; 取消参与 / 去修改 / 联系客服 close the page in MP footer order.
                 if typeSize.isAccessibilitySize {
@@ -666,7 +663,7 @@ private struct ParticipationCoverPlaceholder: View {
     /// MP footer order after 开始游戏: 取消参与 (canCancel) → 去修改 → 联系客服 (showContactService).
     @ViewBuilder private func footerSecondaryActions(_ detail: ParticipationDetail) -> some View {
         if detail.sourceCanCancel() {
-            lifecycleLink(detail).buttonStyle(.cySecondary(fullWidth: true))
+            lifecycleLink.buttonStyle(.cySecondary(fullWidth: true))
         }
         if detail.needsModification {
             if PlayerLaunch.merchantCenterEnabled { // Lane G: merchant apply editor hidden in Release
@@ -686,10 +683,10 @@ private struct ParticipationCoverPlaceholder: View {
             .accessibilityIdentifier("playerJourney.support")
         }
     }
-    /// 取消参与 (bottom bar) or 订单进度 (row); both open the reviewed order lifecycle page.
-    private func lifecycleLink(_ detail: ParticipationDetail) -> some View {
+    /// 取消参与 in the footer opens the reviewed order lifecycle page. The live detail has no 订单进度 row.
+    private var lifecycleLink: some View {
         NavigationLink { OrderLifecycleView(id: id, coordinator: lifecycle).id(lifecycle.scope) } label: {
-            Label(detail.sourceCanCancel() ? "playerJourney.cancellation" : "playerJourney.orderProgress", systemImage: "list.bullet.rectangle")
+            Label("playerJourney.cancellation", systemImage: "list.bullet.rectangle")
         }.accessibilityIdentifier("playerJourney.orderLifecycle")
     }
     private func load() async {

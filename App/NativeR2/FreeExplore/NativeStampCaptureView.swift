@@ -39,12 +39,14 @@ import UIKit
                 } description: {
                     Text("media.stamp.cameraDenied.message")
                 } actions: { CYStateActions {
-                    Button("roam.poi.location.openSettings") {
+                    // stamp-camera/index.wxml: denied camera offers 去设置里开启, not a second back button.
+                    Button {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    } label: {
+                        Text(verbatim: ChannelCopy.text("去设置里开启", "Turn it on in Settings", locale: locale))
                     }
                     .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("media.stamp.openSettings")
-                    Button("action.back") { dismiss() }
                 } }
                 .accessibilityIdentifier("media.stamp.cameraDenied")
             } else {
@@ -106,9 +108,11 @@ import UIKit
                     if !cameraEnabled { Label("media.stamp.disabled", systemImage: "camera") }
                     if cameraIssue {
                         Label("media.stamp.cameraIssue", systemImage: "exclamationmark.triangle")
-                        // MP sc-err: a camera error that cannot open Settings offers 返回上一页.
-                        Button("action.back") { dismiss() }
-                            .accessibilityIdentifier("media.stamp.cameraIssue.back")
+                        // stamp-camera/index.wxml (de13d8e3): a camera error that cannot open Settings offers 返回上一页.
+                        Button { dismiss() } label: {
+                            Text(verbatim: ChannelCopy.text("返回上一页", "Back", locale: locale))
+                        }
+                        .accessibilityIdentifier("media.stamp.cameraIssue.back")
                     }
                 }
             }

@@ -22,8 +22,6 @@ struct ProfileOrdersView: View {
     /// MP 登录 on the signed-out state. Nil keeps the state without a button.
     var onSignIn: (() -> Void)? = nil
     @State private var filterSelection = ProfileOrderFilterSelection()
-    /// G-052: local search text; matches only rows already read, never sends a request.
-    @State private var orderQuery = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var payButtonsTypeSize
     @Environment(\.locale) private var rowLocale
@@ -205,8 +203,7 @@ struct ProfileOrdersView: View {
                     let owner = filterOwner
                     let filter = filterSelection.value(for: owner)
                     let visible = filter.orders(in: orders, now: clock.date)
-                    // G-052: local search over the rows already on screen (no request); filter first, then search.
-                    let matches = ProfileOrderSearch.matches(visible, query: orderQuery)
+                    // scene-member-order-history (de13d8e3) filters with chips only. No search field.
                     ScrollView {
                         LazyVStack(spacing: CYDS.Space.x3) {
                             CYGroupedSectionCard {
@@ -215,18 +212,12 @@ struct ProfileOrdersView: View {
                                     set: { filterSelection.choose($0, rendered: owner, current: filterOwner) }),
                                     isEmpty: visible.isEmpty)
                             }
-                            if !visible.isEmpty, matches.isEmpty {
-                                ContentUnavailableView.search(text: orderQuery)
-                                    .padding(.top, CYDS.Space.x6)
-                                    .accessibilityIdentifier("profile.orders.search.empty")
-                                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                            }
-                            ForEach(matches) { order in
+                            ForEach(visible) { order in
                                 CYGroupedSectionCard {
                                     orderListRow(order, now: clock.date)
                                 }
                             }
-                            if historyMore, ProfileOrderSearch.isIdle(orderQuery) {
+                            if historyMore {
                                 Group {
                                     if historyLoading {
                                         CYGroupedSectionCard {
@@ -253,9 +244,7 @@ struct ProfileOrdersView: View {
                         .padding(.bottom, CYDS.Space.x8)
                     }
                     .background(CYDS.Tone.bg)
-                    .cyMotion(.smooth, value: matches.map(\.id))
-                    .searchable(text: $orderQuery, placement: .navigationBarDrawer(displayMode: .automatic),
-                                prompt: Text("profile.orders.search.prompt"))
+                    .cyMotion(.smooth, value: visible.map(\.id))
                     .accessibilityIdentifier("profile.orders.list")
                 }
             }
@@ -287,7 +276,7 @@ struct ProfileOrdersView: View {
         .cyPushedChrome(domain: .player)
         .onAppear { appearOrderSupport() }
         .onChange(of: filterOwner) { _, _ in
-            filterSelection.retire(); orderEntry = nil; lookedUpOrderID = nil; orderQuery = ""
+            filterSelection.retire(); orderEntry = nil; lookedUpOrderID = nil
         }
         .onChange(of: filterOwner) { _, _ in
             appendedOrders = []; nextHistoryPage = 2; historyMore = false; historyLoading = false; historyPageFailed = false; historyGeneration += 1
@@ -390,23 +379,6 @@ extension OwnedOrderSessionReader: ProfileOrderPageReading {}
 /// R7-MEM-16-1: sheet item for the card cancel action.
 private struct ProfileOrderCardExit: Identifiable {
     let id: Int
-}
-
-/// G-052: case- and diacritic-insensitive match on the order's own text facts (title, registration and order number,
-/// place, ticket, organizer). Pure; the list stays in server order.
-enum ProfileOrderSearch {
-    static func isIdle(_ query: String) -> Bool {
-        query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-    static func matches(_ orders: [ProfileOrder], query: String) -> [ProfileOrder] {
-        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !needle.isEmpty else { return orders }
-        return orders.filter { order in
-            let fields: [String?] = [order.title, order.registrationNo, order.orderNum.map { String($0) },
-                                     order.addressName, order.ticketName, order.organizerName]
-            return fields.contains { $0?.localizedStandardContains(needle) == true }
-        }
-    }
 }
 
 private struct ProfileOrderRow: View {

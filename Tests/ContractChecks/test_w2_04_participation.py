@@ -50,7 +50,9 @@ class ParticipationParityChecks(unittest.TestCase):
             self.assertNotIn(text, self.views)
         detail = self.journey.split('@MainActor struct ParticipationDetailView: View {', 1)[1].split('@MainActor struct CompletedPlayHistoryView', 1)[0]
         self.assertIn('OrderLifecycleView(id: id, coordinator: lifecycle).id(lifecycle.scope)', detail)
-        self.assertIn('detail.sourceCanCancel() ? "playerJourney.cancellation" : "playerJourney.orderProgress"', detail)
+        # scene-member-participation-detail (de13d8e3) paints 取消参与 only. No 订单进度 row.
+        self.assertIn('Label("playerJourney.cancellation", systemImage: "list.bullet.rectangle")', detail)
+        self.assertNotIn('playerJourney.orderProgress', detail)
         self.assertIn('if detail.showsContactService() {', detail)
         self.assertIn('order.refundable == true', self.core)
         # 需修改 shows 去修改 and hides 取消参与 / 联系客服. Cancel and 开始游戏 stay on their existing paths.
@@ -63,7 +65,7 @@ class ParticipationParityChecks(unittest.TestCase):
         self.assertIn('Button("playerJourney.start", systemImage: "ticket") { open(.ticketWallet) }', bottom)
         # a11y-dt r3: 取消参与 / 去修改 / 联系客服 live in footerSecondaryActions (bar below AX sizes, last list section at AX).
         self.assertIn('footerSecondaryActions(detail)', bottom)
-        footer = detail.split('@ViewBuilder private func footerSecondaryActions(_ detail: ParticipationDetail) -> some View {', 1)[1].split('private func lifecycleLink(', 1)[0]
+        footer = detail.split('@ViewBuilder private func footerSecondaryActions(_ detail: ParticipationDetail) -> some View {', 1)[1].split('private var lifecycleLink', 1)[0]
         modify = footer.split('if detail.needsModification {', 1)[1]
         self.assertEqual(footer.count('if detail.needsModification {'), 1)
         self.assertIn('Button("participation.editMerchantApply") {', modify)

@@ -48,9 +48,10 @@ class ProfileOrderFilterChecks(unittest.TestCase):
         block=self.app.split('TimelineView(')[1].split('.appNavigationTitle("profile.orders.title")')[0]
         self.assertNotIn('await ',block);self.assertNotIn('Task {',block)
     def test_visible_links_keep_original_ids(self):
-        # G-052: local search narrows the filtered rows; original ids still open the detail.
-        self.assertIn('let matches = ProfileOrderSearch.matches(visible, query: orderQuery)',self.app)
-        self.assertIn('ForEach(matches) { order in',self.app)
+        # scene-member-order-history (de13d8e3) has chips, not a search field. Original ids still open the detail.
+        self.assertNotIn('.searchable', self.app)
+        self.assertNotIn('ProfileOrderSearch', self.app)
+        self.assertIn('ForEach(visible) { order in',self.app)
         self.assertIn('ProfileOrderDetailView(id: order.id, reader: reader,',self.app)
         # NIT-R11-1: the row moved into orderListRow (MP scene-member-order-history/index.wxml:84-90 visible card actions);
         # it still reads the TimelineView clock.

@@ -14,6 +14,7 @@ import UIKit
     var showsCaption = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
+    @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     @Environment(\.cyCelebrationCenter) private var celebrations
     @Environment(\.cyPalette) private var palette
@@ -59,15 +60,18 @@ import UIKit
                     VStack(alignment: .leading, spacing: 6) {
                         Label("media.stamp.cameraDenied.title", systemImage: "camera.badge.ellipsis").cyText(.bodyMedium)
                         Text("media.stamp.cameraDenied.message").cyText(.bodyCompact).foregroundStyle(.secondary)
-                        Button("roam.poi.location.openSettings") {
+                        Button {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        } label: {
+                            Text(verbatim: ChannelCopy.text("去设置里开启", "Turn it on in Settings", locale: locale))
                         }.frame(minHeight: 44).accessibilityIdentifier("media.stamp.openSettings")
-                            .accessibilityLabel(Text("roam.poi.location.openSettings"))
                     }.accessibilityIdentifier("media.stamp.cameraDenied")
                 } else if cameraIssue {
                     Label("media.stamp.cameraIssue", systemImage: "exclamationmark.triangle").foregroundStyle(palette.warning)
-                    // Mini-program sc-err: a camera error that cannot open Settings offers 返回上一页.
-                    Button("action.back") { dismiss() }.frame(minHeight: 44)
+                    // stamp-camera/index.wxml (de13d8e3): a camera error that cannot open Settings offers 返回上一页.
+                    Button { dismiss() } label: {
+                        Text(verbatim: ChannelCopy.text("返回上一页", "Back", locale: locale))
+                    }.frame(minHeight: 44)
                         .accessibilityIdentifier("media.stamp.cameraIssue.back")
                 }
             } footer: { Text("media.stamp.purpose") }

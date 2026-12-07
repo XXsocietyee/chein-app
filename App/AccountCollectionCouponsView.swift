@@ -12,11 +12,10 @@ import SwiftUI
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.couponCodeFactory) private var makeCode
     @State private var filter = AccountCollectionCouponFilter.all
-    @State private var searchText = ""
-    @State private var submittedQuery = ""
     @State private var needsReturnRefresh = false
-    private var key: AccountCollectionLoadKey { AccountCollectionLoadKey(reader: reader, query: submittedQuery) }
-    private var request: OwnedCouponReadRequest { .list(ownerScope: key.scope, keyword: submittedQuery.isEmpty ? nil : submittedQuery) }
+    // scene-game-coupon-wallet (de13d8e3) filters with tabs. It does not search.
+    private var key: AccountCollectionLoadKey { AccountCollectionLoadKey(reader: reader) }
+    private var request: OwnedCouponReadRequest { .list(ownerScope: key.scope, keyword: nil) }
     private func activePermit(foreground: Bool) -> OwnedCouponReadLifetime? {
         viewPresentation.permit ?? viewPresentation.begin(model: model, request: request, foreground: foreground)
     }
@@ -34,7 +33,6 @@ import SwiftUI
         let offeredRequest = request
         return ScrollView {
             VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                headerSection
                 if !reader.isAuthenticated {
                     AccountCollectionIssueView(issue: .login, couponWallet: true)
                         .frame(maxWidth: .infinity)
@@ -61,7 +59,7 @@ import SwiftUI
                     } else if let coupons = model.rows(for: offeredRequest) {
                         let rows = coupons.filter { filter.includes($0) }
                         if rows.isEmpty {
-                            emptyStateView(isUnfiltered: filter == .all && submittedQuery.isEmpty)
+                            emptyStateView(isUnfiltered: filter == .all)
                         } else {
                             let selections = model.selections(for: offeredRequest, filter: filter)
                             LazyVStack(spacing: CYDS.Space.x3) {
@@ -82,11 +80,6 @@ import SwiftUI
         .cyDomainScreen(.player)
         .cyPageTitle("accountCollection.coupons.title")
         .cyHideTabBar()
-        .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("accountCollection.coupons.search"))
-        .onSubmit(of: .search) { submittedQuery = searchText }
-        .onChange(of: searchText) { _, text in
-            if text.isEmpty, !submittedQuery.isEmpty { submittedQuery = "" }
-        }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -138,13 +131,6 @@ import SwiftUI
         }
     }
 
-    private var headerSection: some View {
-        Text("accountCollection.coupons.title")
-            .cyText(.pageTitle)
-            .foregroundStyle(CYDS.Tone.text)
-            .accessibilityAddTraits(.isHeader)
-    }
-
     private var filterPillsRow: some View {
         HStack(spacing: CYDS.Space.x1) {
             ForEach(AccountCollectionCouponFilter.allCases) { option in
@@ -176,14 +162,11 @@ import SwiftUI
 
     @ViewBuilder
     private func emptyStateView(isUnfiltered: Bool) -> some View {
+        // scene-game-coupon-wallet wxml: the empty state is the title only.
         VStack(spacing: CYDS.Space.x2) {
             Text(isUnfiltered ? "accountCollection.coupons.empty" : "accountCollection.coupons.filteredEmpty")
                 .cyText(.sectionTitle)
                 .foregroundStyle(CYDS.Tone.text)
-                .multilineTextAlignment(.center)
-            Text(isUnfiltered ? "accountCollection.coupons.emptyHint" : "accountCollection.coupons.filteredEmptyHint")
-                .cyText(.bodyCompact)
-                .foregroundStyle(CYDS.Tone.text2)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)

@@ -671,8 +671,6 @@ struct JourneySeatsView: View {
     @State private var inviteShown = false
     @State private var cancelTarget: JourneyInvitedRow?
     @State private var transferSeat: JourneyTransferSeat?
-    /// N-JOURNEY-2 (r10): the start asks once in a system dialog instead of a hold gesture.
-    @State private var confirmStart = false
     @State private var heroScrolledAway = false
 
     var body: some View {
@@ -743,8 +741,7 @@ struct JourneySeatsView: View {
                 if content.showsParty {
                     CYGroupedSectionCard { party(content) }
                 }
-                // MP section 3 怎么玩: the route facts card sits in the same slot, above the mode tiles.
-                JourneyLobbyHowToCard(stops: content.stopCount, minutes: content.estimatedMinutes)
+                // seats/index.wxml (de13d8e3): 怎么玩 is the mode tiles only, and only when more than one seat.
                 if content.multi && !content.tiles.isEmpty {
                     CYGroupedSectionCard {
                         JourneyModeTilesView(tiles: content.tiles, active: .constant(nil), showsRules: false, selectable: false)
@@ -773,20 +770,12 @@ struct JourneySeatsView: View {
                                     }
                                     Spacer()
                                     if row.canCancel {
-                                        // verify-r1 2.4 / MC-20 pattern: 撤回 lives in the row's ⋯ menu, not as a small red word.
-                                        Menu {
-                                            Button("mp.seats.cancel", role: .destructive) { cancelTarget = row }
-                                                .accessibilityIdentifier("journeySeats.cancel.\(row.no)")
-                                        } label: {
-                                            Image(systemName: "ellipsis")
-                                                .cyText(.body)
-                                                .foregroundStyle(CYDS.Tone.text2)
-                                                .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
-                                                .contentShape(Rectangle())
-                                        }
-                                        // MP seats wxml aria-label 撤回第{{item.no}}席邀请 (the menu holds only 撤回).
-                                        .accessibilityLabel(G1TJ.text("g1tj.seats.cancelSeat \(row.no)"))
-                                        .accessibilityIdentifier("journeySeats.more.\(row.no)")
+                                        // seats/index.wxml (de13d8e3): 撤回 is the row's own word, then the confirm.
+                                        Button("mp.seats.cancel") { cancelTarget = row }
+                                            .buttonStyle(.plain)
+                                            .foregroundStyle(CYColor.dangerText)
+                                            .accessibilityLabel(G1TJ.text("g1tj.seats.cancelSeat \(row.no)"))
+                                            .accessibilityIdentifier("journeySeats.cancel.\(row.no)")
                                     }
                                 }
                             }
@@ -813,25 +802,19 @@ struct JourneySeatsView: View {
             .padding(.bottom, content.canGoToStart ? 112 : CYDS.Space.x8)
         }
         .background(CYDS.Tone.bg)
-        .ignoresSafeArea(edges: .top)
-        .toolbarBackground(heroScrolledAway ? .visible : .hidden, for: .navigationBar)
+        .ignoresSafeArea(edges: content.headCoverURL?.isEmpty == false ? .top : [])
+        .toolbarBackground(content.headCoverURL?.isEmpty == false ? (heroScrolledAway ? .visible : .hidden) : .automatic, for: .navigationBar)
         .cyTracksHeroScroll($heroScrolledAway)
         .cyRefreshable { onRetry() }
         .cyFloatingPrimary {
             if content.canGoToStart {
-                // N-JOURNEY-2 (r10): floating 52pt primary 去起点 (MP subpackageJourney/pages/seats/index.wxml goStart)
-                // and a system confirmation dialog in place of the hold gesture; the caption is the dialog message.
-                Button { confirmStart = true } label: {
-                    Label("mp.seats.goStart", systemImage: "flag.fill").frame(maxWidth: .infinity)
+                // seats/index.wxml onGoStart: 去起点 opens play at once. No second confirm.
+                Button(action: onStart) {
+                    Text("mp.seats.goStart").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("journeySeats.start")
             }
-        }
-        .cyDialogSheet(Text("mp.seats.goStart"), isPresented: $confirmStart, titleVisibility: .visible) {
-            Button("mp.seats.goStart") { onStart() }
-        } message: {
-            Text("mp.seats.holdCaption")
         }
         // Next round (motion): success when the server issues the invite link, success when a 撤回 lands, warning with the MP inline error.
         .cyHaptic(.success, trigger: content.inviteShareURL, where: Self.inviteIssued)
@@ -846,24 +829,29 @@ struct JourneySeatsView: View {
         }
     }
 
-    private func seatsHero(_ content: JourneySeatsContent) -> some View {
-        CYFullBleedHero(height: content.headCoverURL != nil ? 260 : 200, blurStart: 0.36) {
-            if let cover = content.headCoverURL, !cover.isEmpty {
+    @ViewBuilder private func seatsHero(_ content: JourneySeatsContent) -> some View {
+        // seats/index.wxml lb-head: the cover only when the server sent one, then the topic name.
+        if let cover = content.headCoverURL, !cover.isEmpty {
+            CYFullBleedHero(height: 260, blurStart: 0.36) {
                 CYCachedAsyncImage(cover, role: .cover)
-            } else {
-                MPAsset.BannerCover.coverRoute
-                    .resizable()
-                    .scaledToFill()
+            } caption: {
+                seatsHeadName(content.headName)
             }
-        } caption: {
-            // JSEAT-8: 开局大厅 is the navigation title; the topic name stays as a headline.
-            if let name = content.headName {
-                Text(verbatim: name)
-                    .cyText(.pageTitle)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                    .cyHeroTitleRise()
-            }
+        } else {
+            seatsHeadName(content.headName)
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.top, CYDS.Space.x3)
+        }
+    }
+
+    @ViewBuilder private func seatsHeadName(_ name: String?) -> some View {
+        // JSEAT-8: 开局大厅 is the navigation title; the topic name stays as a headline.
+        if let name {
+            Text(verbatim: name)
+                .cyText(.pageTitle)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .cyHeroTitleRise()
         }
     }
 
@@ -875,9 +863,6 @@ struct JourneySeatsView: View {
                 Text(verbatim: content.occupied.map { o in "\(o)/\(MPText.orDash(content.seatCount))" } ?? MPText.orDash(content.seatCount))
                     .cyText(.body).monospacedDigit().foregroundStyle(CYColor.textSecondary)
                 Spacer()
-                if content.openCount > 0 {
-                    CYStatusTag("mp.seats.waiting", state: .neutral).accessibilityIdentifier("journeySeats.waiting")
-                }
                 if content.canInvite || !content.invited.isEmpty {
                     Button("mp.seats.invite") { openInvite(content) }
                         .cyText(.body).frame(minHeight: CYSpacing.minTouchTarget)
@@ -950,35 +935,6 @@ struct JourneySeatsView: View {
         guard content.canInvite else { return }
         if content.inviteShareURL == nil { onInvite() }
         inviteShown = true
-    }
-}
-
-/// 怎么玩 (Figma `204:15032`): N 站 · 约 N 分钟 · 需要到场. Rows with unknown facts are left out; with neither fact known the
-/// card is not drawn (the arrival row alone would not explain the play).
-struct JourneyLobbyHowToCard: View {
-    let stops: Int?
-    let minutes: Int?
-    var body: some View {
-        if stops != nil || minutes != nil {
-            CYGroupedSectionCard {
-                if let stops { row("point.topleft.down.to.point.bottomright.curvepath", Text("mp.seats.howTo.stops \(stops)"), Text("mp.seats.howTo.stopsNote")) }
-                if let minutes { row("clock", Text("mp.seats.howTo.minutes \(minutes)"), Text("mp.seats.howTo.minutesNote")) }
-                row("mappin", Text("mp.seats.howTo.arrive"), Text("mp.seats.howTo.arriveNote"))
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("journeySeats.howTo")
-        }
-    }
-    private func row(_ symbol: String, _ title: Text, _ note: Text) -> some View {
-        HStack(alignment: .top, spacing: CYDS.Space.x3) {
-            Image(systemName: symbol).cyText(.body).foregroundStyle(CYDS.Tone.text2).frame(width: 24).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                title.cyText(.label, weight: .semibold).foregroundStyle(CYDS.Tone.text)
-                note.cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 

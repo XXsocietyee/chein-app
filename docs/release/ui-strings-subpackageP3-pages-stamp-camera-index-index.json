@@ -4,10 +4,6 @@
   "mapStatus": "exists",
   "unknownMark": "—",
   "strings": {
-    "action.back": {
-      "en": "Back",
-      "zh-Hans": "返回"
-    },
     "action.retry": {
       "en": "Retry",
       "zh-Hans": "重试"
@@ -111,10 +107,6 @@
     "roam.experience.captionLimit": {
       "en": "Caption is too long",
       "zh-Hans": "配文超出字数限制"
-    },
-    "roam.poi.location.openSettings": {
-      "en": "Open Settings",
-      "zh-Hans": "打开设置"
     },
     "roam.stamp.exchange.button": {
       "en": "Swap for another traveler's stamp",
