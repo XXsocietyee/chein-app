@@ -10,7 +10,7 @@ import Observation
 }
 
 @MainActor @Observable final class ProfileWeeklyPointsScreenModel {
-    enum State: Equatable { case unavailable, loading, failed, signIn, changed, content(ProfileWeeklyPoints) }
+    enum State: Equatable { case unavailable, loading, failed, signInFailed, signIn, changed, content(ProfileWeeklyPoints) }
     private let reader: any ProfileWeeklyPointsReading
     private let isCurrent: @MainActor () -> Bool
     private var loadedIdentity: ProfileReadIdentity?
@@ -66,7 +66,8 @@ import Observation
         } catch {
             guard current(), !(error is CancellationError) else { return }
             loadedIdentity = captured
-            storedState = error as? APIError == .unauthorized ? .signIn : .failed
+            // A 401 on this read is the metrics error 登录未成功, not the page sign-in gate.
+            storedState = error as? APIError == .unauthorized ? .signInFailed : .failed
         }
     }
 }
@@ -90,6 +91,7 @@ import Observation
 
 @MainActor struct ProfileWeeklyPointsSection: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
     @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     /// Signed out 登录: the sign-in sheet over the page (nil = no dead button).
@@ -99,7 +101,7 @@ import Observation
         _model = State(initialValue: .init(reader: reader, isCurrent: isCurrent))
     }
     var body: some View {
-        Section("profile.weekly.title") {
+        Section {
             // One stable child owns the lifecycle, including loading and unavailable states.
             VStack(alignment: .leading, spacing: 10) {
                 switch model.state {
@@ -110,9 +112,9 @@ import Observation
                     ContentUnavailableView("profile.weekly.unavailable", systemImage: "exclamationmark.circle")
                         .accessibilityIdentifier("profile.weekly.unavailable")
                 case .signIn:
-                    // mp-states r3: MP global 登录 (cy-empty no-permission · cta 登录): the sign-in sheet over the profile.
+                    // pages/member/index: signed out is 登录后查看我的主页, cta 登录.
                     ContentUnavailableView {
-                        Label("profile.signInRequired", systemImage: "person.crop.circle")
+                        Label("fixr9.ap.mine.signedOutTitle", systemImage: "person.crop.circle")
                     } actions: { CYStateActions {
                         if let signIn = signInAction {
                             Button("mp.common.signIn", action: signIn)
@@ -124,30 +126,30 @@ import Observation
                 case .changed:
                     ContentUnavailableView("social.changed", systemImage: "arrow.triangle.2.circlepath")
                         .accessibilityIdentifier("profile.weekly.changed")
+                case .signInFailed:
+                    ContentUnavailableView {
+                        Label("profile.selfOrders.signIn.title", systemImage: "exclamationmark.triangle")
+                            .accessibilityIdentifier("profile.weekly.error")
+                    } description: {
+                        Text(verbatim: locale.pick("请重新进入小程序", "Open the mini program again."))
+                    } actions: { CYStateActions {
+                        Button("growth.retry") { model.refresh() }
+                            .buttonStyle(.cy(.secondary))
+                            .accessibilityIdentifier("profile.weekly.retry")
+                    } }
                 case .failed:
                     ContentUnavailableView {
-                        Label("profile.loadFailed", systemImage: "exclamationmark.triangle")
+                        Label("profile.selfGrowth.failed", systemImage: "exclamationmark.triangle")
                             .accessibilityIdentifier("profile.weekly.error")
                     } description: {
                         EmptyView()
                     } actions: { CYStateActions {
-                        Button("action.retry") { model.refresh() }
+                        Button("growth.retry") { model.refresh() }
                             .buttonStyle(.cy(.secondary))
                             .accessibilityIdentifier("profile.weekly.retry")
                     } }
                 case .content(let value):
-                    LabeledContent("profile.weekly.points", value: String(value.weekPoints))
-                        .accessibilityIdentifier("profile.weekly.points")
-                    LabeledContent("profile.weekly.rank", value: value.rankPercentage)
-                        .accessibilityIdentifier("profile.weekly.rank")
-                    // a11y-dt r3: the text-only borderless button was ~22 pt tall; 44 pt hit area inside the label.
-                    Button { model.refresh() } label: {
-                        Text("profile.refresh")
-                            .frame(minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                        .buttonStyle(.cy(.link))
-                        .accessibilityIdentifier("profile.weekly.refresh")
+                    statistics(value)
                 }
             }
             .onAppear { model.appear(active: scenePhase == .active) }
@@ -155,5 +157,35 @@ import Observation
             .onChange(of: scenePhase) { _, phase in model.sceneChanged(active: phase == .active) }
             .onChange(of: model.identity) { _, _ in model.refresh() }
         }
+    }
+
+    /// Achievements at de13d8e3: title 总积分排名, then 本周获得 +N.
+    /// TOP0% or userRank 0 paints 0. A blank percentage stays blank. A real week total of 0 stays +0.
+    @ViewBuilder private func statistics(_ value: ProfileWeeklyPoints) -> some View {
+        LabeledContent {
+            Text(verbatim: rankLine(value)).monospacedDigit()
+        } label: {
+            Text("总积分排名")
+        }
+        .accessibilityIdentifier("profile.weekly.rank")
+        LabeledContent {
+            Text(verbatim: pointsLine(value.weekPoints)).monospacedDigit()
+        } label: {
+            Text(verbatim: locale.pick("本周获得", "Earned this week"))
+        }
+        .accessibilityIdentifier("profile.weekly.points")
+    }
+
+    /// Live sheet: `+{{pointsStat.weekPoints}}`. A negative count is not a real week total, so it stays blank.
+    private func pointsLine(_ weekPoints: Int) -> String {
+        weekPoints < 0 ? "" : "+\(weekPoints)"
+    }
+
+    /// Live `rankDisplay.no`: blank stays blank; the unranked sentinel paints 0; any other percentage is shown as sent.
+    private func rankLine(_ value: ProfileWeeklyPoints) -> String {
+        let rank = value.rankPercentage.trimmingCharacters(in: .whitespacesAndNewlines)
+        if rank.isEmpty { return "" }
+        if rank == "TOP0%" || value.userRank == 0 { return "0" }
+        return rank
     }
 }
