@@ -159,8 +159,9 @@ import Observation
         }
     }
 
-    /// Achievements at de13d8e3: title 总积分排名, then 本周获得 +N.
-    /// TOP0% or userRank 0 paints 0. A blank percentage stays blank. A real week total of 0 stays +0.
+    /// Achievements rank block: title 总积分排名 and rankDisplay.no.
+    /// Trimmed TOP0%, or userRank 0, paints 0. Any other percentage is shown as sent.
+    /// weekPoints is not experience and is not this card.
     @ViewBuilder private func statistics(_ value: ProfileWeeklyPoints) -> some View {
         LabeledContent {
             Text(verbatim: rankLine(value)).monospacedDigit()
@@ -168,24 +169,14 @@ import Observation
             Text("总积分排名")
         }
         .accessibilityIdentifier("profile.weekly.rank")
-        LabeledContent {
-            Text(verbatim: pointsLine(value.weekPoints)).monospacedDigit()
-        } label: {
-            Text(verbatim: locale.pick("本周获得", "Earned this week"))
-        }
-        .accessibilityIdentifier("profile.weekly.points")
     }
 
-    /// Live sheet: `+{{pointsStat.weekPoints}}`. A negative count is not a real week total, so it stays blank.
-    private func pointsLine(_ weekPoints: Int) -> String {
-        weekPoints < 0 ? "" : "+\(weekPoints)"
-    }
-
-    /// Live `rankDisplay.no`: blank stays blank; the unranked sentinel paints 0; any other percentage is shown as sent.
+    /// Live `rankDisplay.no`.
     private func rankLine(_ value: ProfileWeeklyPoints) -> String {
-        let rank = value.rankPercentage.trimmingCharacters(in: .whitespacesAndNewlines)
-        if rank.isEmpty { return "" }
-        if rank == "TOP0%" || value.userRank == 0 { return "0" }
-        return rank
+        let sent = value.rankPercentage
+        let trimmed = sent.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return "" }
+        if trimmed == "TOP0%" || value.userRank == 0 { return "0" }
+        return sent
     }
 }
