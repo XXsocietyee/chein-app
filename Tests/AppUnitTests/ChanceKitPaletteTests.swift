@@ -33,10 +33,9 @@ import SwiftUI
         XCTAssertEqual(CYChanceKitPalette.diceInk(look), look.colors.ink.swiftUIColor)
     }
 
-    /// playkit-dailysign `TEAR_PX` 80 / `DRAG_DAMP` 0.7 and playkit-random `SWIPE_RATIO` 0.22.
+    /// playkit-dailysign `TEAR_PX` 80 / `DRAG_DAMP` 0.7. (playkit-random has no swipe any more: tap to flip.)
     func testGestureThresholdsMatchTheMiniProgram() {
         XCTAssertEqual(ChoiceDailySignKit.tearDistance, 80)
         XCTAssertEqual(ChoiceDailySignKit.dragDamp, 0.7, accuracy: 0.0001)
-        XCTAssertEqual(ChanceRandomKit.swipeRatio, 0.22, accuracy: 0.0001)
     }
 }
