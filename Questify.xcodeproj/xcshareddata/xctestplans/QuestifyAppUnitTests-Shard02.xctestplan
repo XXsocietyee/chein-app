@@ -177,6 +177,7 @@
         "EndToEndReleaseCandidateGateSectionViewTests",
         "EnvironmentBranchAndRewardLedgerViewTests",
         "FinalReleaseSignoffAndZeroGapCertificateViewTests",
+        "FirstLaunchOnboardingTests",
         "Fix1128bMapsCompositionTests",
         "Fix1128bPlayReleaseCompositionTests",
         "Fix1128bTeamRegCompositionTests",
@@ -743,6 +744,7 @@
         "WorkshopUpgradeDraftEntryTests",
         "WorldAndCityLifecycleSectionViewTests",
         "XcodeGenAndScaffoldDiagnosticsSectionViewTests",
+        "XmasHuntLogicTests",
         "ZeroRegressionLegacyServerIsolationSectionViewTests"
       ],
       "target": {

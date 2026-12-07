@@ -67,6 +67,7 @@
         "CYCelebrationQueueTests",
         "CYRemoteImagePipelineTests",
         "CYThemeLookChapterPaletteTests",
+        "CYThemeLookPaletteTests",
         "ChannelAdmissionGovernanceEntryTests",
         "ChannelDirectoryTransportInjectionTests",
         "CityAcquisitionNormalEntryTests",
@@ -170,6 +171,7 @@
         "FinalThreeDocumentAndSevenDayGoalCompletionViewTests",
         "FinalTwentyBatchMasterCompletionViewTests",
         "Finding4LocalizationTests",
+        "FirstLaunchOnboardingTests",
         "Fix1128bClubReadRouteTests",
         "Fix1128bMineCompositionTests",
         "Fix1128bPlayReleaseCompositionTests",
@@ -747,6 +749,7 @@
         "WorkshopUpgradeDraftEntryTests",
         "WorldAndCityLifecycleSectionViewTests",
         "XcodeGenAndScaffoldDiagnosticsSectionViewTests",
+        "XmasHuntLogicTests",
         "ZeroHPNormalHostRegressionTests"
       ],
       "target": {
