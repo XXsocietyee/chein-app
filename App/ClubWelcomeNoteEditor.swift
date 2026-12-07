@@ -9,15 +9,37 @@ import SwiftUI
     var onConfirmed: ((ClubWelcomeNoteConfirmedReturn) -> Void)? = nil
     @State private var visit: ClubWelcomeNoteVisit?
     @Environment(\.scenePhase) private var scenePhase
+    /// MP detail wxml:858: the saved note, or the unset sentence when it is blank.
+    private var welcomeNoteText: String {
+        let note = club.welcomeNote?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return note.isEmpty ? locale.pick("新成员加入后看到的第一段话，未设置", "The first words a new member sees. Not set yet.") : note
+    }
+    private var welcomeNoteIsSet: Bool {
+        !(club.welcomeNote?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+    }
     var body: some View {
-        Section(locale.pick("入会欢迎语", "Welcome message")) {
-            Text(verbatim: club.welcomeNote.flatMap { $0.isEmpty ? nil : $0 } ?? locale.pick("尚未设置欢迎语", "No welcome message set yet"))
-            Button(locale.pick("编辑入会欢迎语", "Edit welcome message")) {
+        // MP detail wxml:854-860: one row, title 入会欢迎语, the note or the unset sentence, trailing 去写 / 修改.
+        Section {
+            Button {
                 guard visit == nil, scenePhase == .active, enabled, club.isOwner,
                       let identity, identity.isSignedIn, access.identity == identity else { return }
                 visit = ClubWelcomeNoteVisit(clubID: club.id, identity: identity, access: access)
+            } label: {
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: locale.pick("入会欢迎语", "Welcome message"))
+                        Text(verbatim: welcomeNoteText)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.leading)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(verbatim: locale.pick(welcomeNoteIsSet ? "修改" : "去写", welcomeNoteIsSet ? "Edit" : "Write"))
+                        .foregroundStyle(.secondary)
+                }
             }
             .disabled(!enabled || !club.isOwner || identity == nil || access.identity != identity)
+            .accessibilityLabel(Text(verbatim: locale.pick("编辑入会欢迎语", "Edit the welcome message")))
             .accessibilityIdentifier("club.welcome.edit")
         }
         .cySheet(item: Binding(get: { visit }, set: { next in
@@ -68,7 +90,7 @@ import SwiftUI
                 CYRevolutTextArea(
                     label: locale.pick("入会欢迎语", "Welcome message"),
                     text: $flow.draft,
-                    placeholder: locale.pick("输入新成员首次加入后看到的欢迎语", "Write a welcome message for new members"),
+                    placeholder: locale.pick("比如：欢迎！我们每周六晚上夜行，第一次来先看「活动」报个名", "For example: welcome — we walk on Saturday nights. Sign up under Activities for your first time."),
                     helper: locale.pick("新成员首次加入后会看到这段话。仅主理人可以修改；可清空，最多 200 字。", "New members see this message after joining. Only the owner can edit it; it can be cleared. Up to 200 characters."),
                     errorMessage: flow.count > 200 ? locale.pick("超出 200 字限制", "Over the 200-character limit") : nil,
                     maxLength: 200,
