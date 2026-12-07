@@ -13,7 +13,6 @@ private struct ActivityListDestination: Hashable { let id: Int }
     var peopleProfile: ActivityPeopleProfileContext? = nil
     var registrationEnabled=false
     @StateObject private var model = ActivityListModel()
-    @State private var query = ""
     @State private var path: [ActivityListDestination] = []
     @State private var readerChange: UInt64 = 0
     @State private var loads = SignedInContentDetailLoadOwner()
@@ -23,9 +22,6 @@ private struct ActivityListDestination: Hashable { let id: Int }
     @Environment(\.openURL) private var openURL
     @Environment(\.timeZone) private var timeZone
     private var identity: ActivityListReadIdentity { _ = readerChange; return ActivityListReadIdentity(reader) }
-    private var submittedSearch: Bool {
-        !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
     var body: some View {
         NavigationStack(path: $path) {
             ZStack {
@@ -55,12 +51,11 @@ private struct ActivityListDestination: Hashable { let id: Int }
                         messageIdentifier: "activity.list.error",
                         actionIdentifier: "activity.list.retry"
                     ) {
-                        loads.start { await model.load(reader: reader, reset: true, keyword: query) }
+                        loads.start { await model.load(reader: reader, reset: true, keyword: "") }
                     }
                 } else if model.items.isEmpty {
-                    // Submitted search keeps the browser's empty title. An unfiltered page uses the home stream's 暂时没有活动.
                     activityIssue(
-                        submittedSearch ? "activity.empty" : "homeFeed.activitiesEmpty",
+                        "homeFeed.activitiesEmpty",
                         systemImage: "tray",
                         messageIdentifier: "activity.list.empty",
                         kind: .generic
@@ -78,11 +73,11 @@ private struct ActivityListDestination: Hashable { let id: Int }
                                     messageIdentifier: "activity.list.more.error",
                                     actionIdentifier: "activity.list.loadMore"
                                 ) {
-                                    loads.start { await model.load(reader: reader, reset: false, keyword: query) }
+                                    loads.start { await model.load(reader: reader, reset: false, keyword: "") }
                                 }
                             } else if model.hasMore {
                                 CYLoadMoreRow("homeFeed.loadingMore", isLoading: model.isLoading) {
-                                    loads.start { await model.load(reader: reader, reset: false, keyword: query) }
+                                    loads.start { await model.load(reader: reader, reset: false, keyword: "") }
                                 }
                                 .accessibilityIdentifier("activity.list.loadMore")
                             } else if !model.isLoading {
@@ -102,7 +97,7 @@ private struct ActivityListDestination: Hashable { let id: Int }
                     }
                     .scrollIndicators(.hidden)
                     .background(CYDS.Tone.bg.ignoresSafeArea())
-                    .refreshable { await loads.run { await model.load(reader: reader, reset: true, keyword: query) } }
+                    .refreshable { await loads.run { await model.load(reader: reader, reset: true, keyword: "") } }
                     .accessibilityIdentifier("activity.list.content")
                     .cyLoadSwapBranch()
                 }
@@ -111,16 +106,8 @@ private struct ActivityListDestination: Hashable { let id: Int }
             .appNavigationTitle("activity.browse")
             .navigationBarTitleDisplayMode(.inline)
             .cyTransparentEdgeNav()
-            .searchable(text:$query,placement:.navigationBarDrawer(displayMode:.always),prompt:"activity.search")
-            .onSubmit(of:.search) { loads.start { await model.load(reader: reader, reset: true, keyword: query) } }
-            .onChange(of: query) { _, text in
-                if text.isEmpty, model.canClearSearch(reader: reader) {
-                    loads.start { await model.clearSearchIfNeeded(reader: reader) }
-                }
-            }
             .task(id: identity) {
-                if model.identity != identity { query = "" }
-                await loads.run { await model.resume(reader: reader, keyword: query) }
+                await loads.run { await model.resume(reader: reader, keyword: "") }
             }
             .onDisappear { loads.cancel(); model.cancelPending() }
             // Kept outside replaceable content, preserving a pushed Activity→topic route.
@@ -264,14 +251,10 @@ private struct ActivityStreamCard: View {
                     .foregroundStyle(Color.white.opacity(0.78))
                     .lineLimit(1)
             }
-            if item.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text("homeFeed.untitled").cyText(.pageTitle).foregroundStyle(Color.white).lineLimit(1)
-            } else {
-                Text(verbatim: item.name)
-                    .cyText(.pageTitle)
-                    .foregroundStyle(Color.white)
-                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-            }
+            Text(verbatim: item.name)
+                .cyText(.pageTitle)
+                .foregroundStyle(Color.white)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             if !tags.isEmpty {
                 HStack(spacing: CYDS.Space.x1) {
                     ForEach(tags, id: \.self) { tag in
