@@ -19,7 +19,8 @@ import SwiftUI
 }
 /// A navigation destination rather than an editing sheet: back never commits a draft.
 /// Player read of `pages/templatedetail/templatedetail?scope=my` (de13d8e3). The member
-/// projection has no `canEdit`, so this screen does not offer 继续编辑.
+/// projection has no `canEdit`, so the header action is 去模板广场选用 (`goPrimary`
+/// switches to `pages/template/index`) and this screen does not open the editor.
 @MainActor struct MemberTemplateDetailView: View {
     let id: MemberPlayTemplateID
     let reader: any MemberTemplateReading
@@ -115,6 +116,17 @@ import SwiftUI
                 ) { coverArt(item, gallery: parity.gallery, scenes: parity.sceneChips) }
                     .padding(.horizontal, CYDS.Space.pageX)
                     .padding(.top, CYDS.Space.x4)
+                // scope=my and canEdit is not true: 去模板广场选用 → pages/template/index (the 发布 tab).
+                Button {
+                    guard rootTabSwitch.isAvailable else { return }
+                    rootTabSwitch(.publish)
+                } label: {
+                    EditorKitText.text("editorKit.state.noPermission.action")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.cy(.primary))
+                .padding(.horizontal, CYDS.Space.pageX)
+                .accessibilityIdentifier("memberTemplate.templateSquare")
                 TemplateXbTabs(selection: $tab)
                     .padding(.horizontal, CYDS.Space.pageX)
                 if tab == .details {
