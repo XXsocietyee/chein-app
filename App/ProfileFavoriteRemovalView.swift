@@ -171,13 +171,12 @@ private struct ProfileFavoriteRemovalLifecycleEvidence: ViewModifier {
                 return
             }
             await controller.confirm(review)
-        } else if controller.phase == .unknown {
-            await controller.reconcile(presentation.id)
         }
         guard !presentation.isFinished, controller.presentationID == presentation.id else { return }
         switch controller.phase {
-        case .failed: failure = "i18nR3.actionFailed"
-        case .unknown: failure = "club.follow.networkFailed"
+        case .failed: failure = "i18nR3.actionFailed" // A body came back and its code was not 200.
+        case .unknown: failure = "club.follow.networkFailed" // The request did not come back.
+        case .removed: break // Code 200 drops the card. No success toast.
         default: break
         }
         lifecycle.record("entry.finished", scene: scenePhase, presentation: presentation, controller: controller)
@@ -197,8 +196,8 @@ private struct ProfileFavoriteRemovalLifecycleEvidence: ViewModifier {
     }
 }
 
-/// Live mylike does not open a second screen for an unresolved removal. The card stays,
-/// and the next 取消收藏 checks the saved state without sending another write.
+/// Live mylike does not open a second screen after a removal. The card stays only when
+/// the write was refused or did not come back, and the next 取消收藏 sends bookmark 0 again.
 @MainActor struct ProfileFavoriteRecoverySection: View {
     let scope: UUID
     let controller: ProfileFavoriteRemovalController
