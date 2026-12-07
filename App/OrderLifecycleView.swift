@@ -331,8 +331,7 @@ import SwiftUI
     /// a11y-dt r3: the step icon is hidden from VoiceOver, so done / current is spoken as the row value.
     private static let stepDoneKey: LocalizedStringKey = "comp.steps.state.done"
     private static let stepCurrentKey: LocalizedStringKey = "comp.steps.state.current"
-    /// Live `buildOrderTimeline`: only the steps this read can prove. No first-scan or city-meetup
-    /// step — those need fields this detail does not carry.
+    /// Live `buildOrderTimeline`: created, paid, a real first scan, then refund or verification.
     private func timeline(_ detail: OrderLifecycleDetail) -> some View {
         let rows = progressSteps(detail)
         return CYGroupedSectionCard("orderLifecycle.timeline.title") {
@@ -465,6 +464,7 @@ import SwiftUI
         }
         switch state {
         case .refunding: return "profile.orderParity.notice.refunding"
+        case .refunded: return "profile.orderParity.notice.refunded"
         case .manualRefund: return "profile.orderParity.notice.manualRefund"
         default: return nil
         }
@@ -569,6 +569,12 @@ import SwiftUI
             ? Text("profile.orderParity.timeline.free")
             : Text("motion2.pay.done")
         var rows = [created, step("paid", paidTitle, detail.paymentTime, true)]
+        if civil(detail.firstSuccessfulScanAt) != nil {
+            let scanTitle: Text = OrderInAppRepayPolicy.isSelfPlayPass(detail.purchaseKind)
+                ? Text("play.prep.start")
+                : Text("profile.orderParity.timeline.firstScan")
+            rows.append(step("first_scan", scanTitle, detail.firstSuccessfulScanAt, true))
+        }
         if state == .refunding || state == .refunded {
             let refundTime = present(detail.refundApplication?.payoutTime) ?? present(detail.refundApplication?.updateTime)
             let finished = state == .refunded
@@ -580,11 +586,16 @@ import SwiftUI
         if OrderInAppRepayPolicy.isSelfPlayPass(detail.purchaseKind), !verified, state != .manualRefund {
             return rows
         }
-        let verificationTitle: Text = verified
-            ? Text("orderLifecycle.timeline.verified")
-            : (state == .manualRefund
-                ? Text("profile.orderParity.timeline.notVerified")
-                : Text("profile.orderParity.timeline.awaitingStore"))
+        let verificationTitle: Text
+        if verified {
+            verificationTitle = Text("orderLifecycle.timeline.verified")
+        } else if state == .manualRefund {
+            verificationTitle = Text("profile.orderParity.timeline.notVerified")
+        } else if detail.productType == 1 {
+            verificationTitle = Text(verbatim: locale.pick("到集合点开场", "Start at the meeting point"))
+        } else {
+            verificationTitle = Text("profile.orderParity.timeline.awaitingStore")
+        }
         rows.append(step("verification", verificationTitle, verified ? detail.verificationTime : nil, verified))
         if state == .manualRefund {
             let settled = detail.manualRefundCaseStatus == "NO_REFUND"
