@@ -136,6 +136,7 @@ import SwiftUI
     @ViewBuilder private func leaderboardRows(_ board: GrowthLeaderboard) -> some View {
         // LEADER-1: the viewer's own row in the list is highlighted, and the closing 我 row is added only
         // when the viewer is not already listed (matched by memberId).
+        // MP .gc-row is padding and radius only. .gc-row-me is the highlighted card, not a divider.
         let meID = board.me.memberID
         let listed = meID != nil && board.list.contains { $0.memberID == meID }
         let restEntries = Array(board.list.enumerated().dropFirst(3))
@@ -144,13 +145,11 @@ import SwiftUI
             CYGroupedSectionCard {
                 LazyVStack(alignment: .leading, spacing: CYDS.Space.x2) {
                     ForEach(restEntries, id: \.offset) { item in
-                        if item.offset > 3 { Divider().overlay(CYDS.Tone.hairline) }
                         GrowthLeaderboardRow(entry: item.element, fallback: "growth.explorer", metric: board.metric,
                                              isMe: meID != nil && item.element.memberID == meID, listIndex: item.offset)
                             .accessibilityIdentifier("growth.board.row.\(item.offset)")
                     }
                     if !listed, let rank = board.me.rank {
-                        if !restEntries.isEmpty { Divider().overlay(CYDS.Tone.hairline) }
                         GrowthLeaderboardRow(entry: board.me, fallback: "growth.me", metric: board.metric, isMe: true, listIndex: -1)
                             .accessibilityIdentifier("growth.board.me.\(rank)")
                     }
