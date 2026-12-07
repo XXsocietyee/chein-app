@@ -89,9 +89,14 @@ import SwiftUI
                            && challenge["success"].bool != true && (challenge["disabledReason"].text ?? "").isEmpty) {
                     onDirty(); stage.begin(active: active)
                 }
-            if let issue = stage.issue, issue == .permissionDenied || issue == .sensorUnavailable && kind != .compass || issue == .configurationUnavailable {
+            // Shout / quiet mic denial stays on the board as one line (需要授权麦克风才能开始).
+            // Ball-shake start failure stays on the board as the local notice. Compass is unchanged.
+            let audioMicDenied = (kind == .shout || kind == .quietHold) && stage.issue == .permissionDenied
+            let ballDidNotStart = kind == .ballShake && stage.issue == .sensorUnavailable
+            if let issue = stage.issue, !audioMicDenied, !ballDidNotStart,
+               (issue == .permissionDenied || (issue == .sensorUnavailable && kind != .compass) || issue == .configurationUnavailable) {
                 Section { permissionView(issue) }
-            } else if !stage.supported {
+            } else if !stage.supported, !audioMicDenied, !ballDidNotStart {
                 Section { permissionView(.configurationUnavailable) }
             } else {
                 liveSection
@@ -228,9 +233,14 @@ import SwiftUI
             }
         }
         // MP `bl__notice`: hidden while a team challenge is closed.
-        if let issue = stage.issue, challenge["success"].bool != true, (challenge["disabledReason"].text ?? "").isEmpty,
-           let key = issueKey(issue) {
-            Text(key).foregroundStyle(.secondary).frame(maxWidth: .infinity).accessibilityIdentifier("playkit.sensor.issue")
+        // A start failure (`holdAccelerometer` fail) is 动作读取未能开始，重新开始会重新校准。
+        if let issue = stage.issue, challenge["success"].bool != true, (challenge["disabledReason"].text ?? "").isEmpty {
+            if issue == .sensorUnavailable {
+                Text(verbatim: locale.pick("动作读取未能开始，重新开始会重新校准。", "Motion reading could not start. Starting again recalibrates."))
+                    .foregroundStyle(.secondary).frame(maxWidth: .infinity).accessibilityIdentifier("playkit.sensor.issue")
+            } else if let key = issueKey(issue) {
+                Text(key).foregroundStyle(.secondary).frame(maxWidth: .infinity).accessibilityIdentifier("playkit.sensor.issue")
+            }
         }
         if skipped { Text("playkit.sensor.skipped").foregroundStyle(.secondary).frame(maxWidth: .infinity) }
         if challenge["success"].bool == true {
@@ -338,6 +348,11 @@ import SwiftUI
                 .opacity(stage.phase == .calibrating ? 0.4 : 1)
             if let sub = serverText("sub") { Text(verbatim: sub).foregroundStyle(ink.opacity(0.75)) }
             if xpBadgeOnly { Text("playkit.rewardNote.xpBadgeOnly").foregroundStyle(ink.opacity(0.75)) }
+            if micDeniedBeforeStart {
+                Text(verbatim: locale.pick("需要授权麦克风才能开始", "Allow the microphone to start"))
+                    .foregroundStyle(ink.opacity(0.75))
+                    .accessibilityIdentifier("playkit.sensor.issue")
+            }
             if let issue = stage.issue, let key = issueKey(issue) {
                 Text(key).foregroundStyle(ink.opacity(0.75)).accessibilityIdentifier("playkit.sensor.issue")
             }
@@ -375,6 +390,11 @@ import SwiftUI
         if xpBadgeOnly { Text("playkit.rewardNote.xpBadgeOnly").foregroundStyle(.secondary).frame(maxWidth: .infinity) }
         if !running {
             Text("playkit.shout.safe").font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+        }
+        if micDeniedBeforeStart {
+            Text(verbatim: locale.pick("需要授权麦克风才能开始", "Allow the microphone to start"))
+                .foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                .accessibilityIdentifier("playkit.sensor.issue")
         }
         if let issue = stage.issue, let key = issueKey(issue) {
             Text(key).foregroundStyle(.secondary).frame(maxWidth: .infinity).accessibilityIdentifier("playkit.sensor.issue")
@@ -502,7 +522,13 @@ import SwiftUI
 
     private var skinOK: Color { skin?.ok.swiftUIColor ?? NativeSensorTone.ok }
 
+    /// MP shout / quiet: 需要授权麦克风才能开始 is one inline line while the round has not started.
+    private var micDeniedBeforeStart: Bool {
+        (kind == .shout || kind == .quietHold) && stage.issue == .permissionDenied && stage.phase != .running && !skipped
+    }
+
     /// Permission denied / no sensor: a system empty state with Open Settings (denied only).
+    /// Shout and quiet hold do not use it for a denied microphone.
     @ViewBuilder private func permissionView(_ issue: PlayKitSensorError) -> some View {
         if issue == .permissionDenied {
             switch kind {
@@ -510,9 +536,8 @@ import SwiftUI
                 NativeGamePermissionView(title: "nativeGames.permission.location", systemImage: "location.slash",
                                          description: "nativeGames.permission.location.detail", retry: retry)
             case .shout, .quietHold:
-                // MP quiethold / shout inline line: 需要授权麦克风才能开始.
-                NativeGamePermissionView(title: "playkit.sensor.micDenied", systemImage: "mic.slash",
-                                         description: "nativeGames.permission.mic.detail", retry: retry)
+                // The denied microphone is the board line 需要授权麦克风才能开始, not this empty state.
+                EmptyView()
             default:
                 NativeGamePermissionView(title: "nativeGames.permission.motion", systemImage: "figure.walk.motion",
                                          description: "nativeGames.permission.motion.detail", retry: retry)
