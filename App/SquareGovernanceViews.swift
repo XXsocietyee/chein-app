@@ -9,214 +9,245 @@ import SwiftUI
     let signIn: () -> Void
 }
 /// Normal Square/profile host embeds this entry in its existing NavigationStack.
+/// The player opens the same sheet the settings page mounts: 帖文处置与申诉.
 @MainActor struct SquareGovernanceEntryView: View {
     let context: SquareGovernanceContext
     var body: some View {
         NavigationLink { SquareGovernanceView(context: context) } label: {
-            Label("square.gov.title", systemImage: "checkmark.shield")
+            Label("mpd.postGov.title", systemImage: "checkmark.shield")
         }.accessibilityIdentifier("square.gov.entry")
     }
 }
 @MainActor struct SquareGovernanceView: View {
     let context: SquareGovernanceContext
+    @Environment(\.locale) private var locale
     @State private var snapshot: SquareGovernanceSnapshot?
-    @State private var loading = false
-    @State private var message: String?
-    @State private var review: SquareGovernanceReview?
-    @State private var appeal: SquareEnforcement?
+    @State private var phase: Phase = .loading
+    @State private var editingID: Int?
     @State private var reason = ""
-    @State private var pendingAppeal: SquareGovernanceAction?
+    @State private var submitting = false
+    @State private var notice: Banner?
+    @State private var toast: LocalizedStringKey?
+    @State private var pageError = false
+    @State private var loadingMore = false
     @State private var enforcementPages = 1
-    @State private var notificationPages = 1
     @State private var generation = UUID()
+    private static let reasonMax = 500
+
+    /// MP `post-governance` `state`. Signed-out wins before a load flash.
+    private enum Phase: Equatable { case loading, signedOut, failed, ready }
+    /// Catalog line, or a live sentence that has no catalog key.
+    private enum Banner: Equatable { case key(String), text(String) }
+
+    private var phaseShown: Phase { context.access.identity == nil ? .signedOut : phase }
+
     var body: some View {
         List {
-            if context.access.identity == nil {
-                Section {
-                    Button("square.gov.signIn", action: context.signIn).accessibilityIdentifier("square.gov.signIn")
+            Text("mpd.postGov.intro")
+            switch phaseShown {
+            case .loading:
+                Text(verbatim: locale.pick("正在加载…", "Loading…"))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("square.gov.loading")
+            case .signedOut:
+                Text("mpd.postGov.signedOut").accessibilityIdentifier("square.gov.signedOut")
+                Button("mp.common.signIn", action: context.signIn).accessibilityIdentifier("square.gov.signIn")
+            case .failed:
+                // Title and sub are the same sentence when the read has no separate server line.
+                inlineError("mpd.postGov.loadFailed", sub: "mpd.postGov.loadFailed", retry: true)
+                    .accessibilityIdentifier("square.gov.message")
+            case .ready:
+                let rows = PostGovernanceRow.rows(snapshot?.enforcements ?? [])
+                if rows.isEmpty {
+                    Text("mpd.postGov.empty").accessibilityIdentifier("square.gov.empty")
+                } else {
+                    ForEach(rows) { row in rowView(row) }
+                    if loadingMore || (snapshot?.enforcements.count ?? 0) >= enforcementPages * 30 {
+                        Button { loadMore() } label: {
+                            Text(LocalizedStringKey(loadingMore ? "mpd.common.loading" : "mpd.postGov.more"))
+                                .frame(maxWidth: .infinity)
+                        }
+                        .disabled(loadingMore)
+                        .accessibilityIdentifier("square.gov.more")
+                    }
                 }
-            } else {
-                if loading, snapshot == nil {
-                    CYSkeleton(variant: .formSection, label: "cy.state.loading").accessibilityIdentifier("square.gov.loading").listRowBackground(Color.clear)
-                } else if loading {
-                    ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("square.gov.loading").listRowBackground(Color.clear)
-                }
-                if let message { Text(LocalizedStringKey(message)).accessibilityIdentifier("square.gov.message") }
-                if let snapshot {
-                    Button("square.gov.drafts", action: context.openDrafts)
-                    preferenceSection(snapshot)
-                    notificationSection(snapshot)
-                    enforcementSection(snapshot)
-                    commentSection(snapshot)
+                if pageError {
+                    inlineError("mpd.postGov.refreshFailed", sub: "mpd.postGov.refreshFailed", retry: false)
                 }
             }
         }
         .listStyle(.insetGrouped)
-        .cyPageTitle("square.gov.title")
-        .refreshable { if context.access.identity != nil, !loading { await reload() } }
+        .cyPageTitle("mpd.postGov.title")
+        .refreshable { await reload() }
         .task { await reload() }
         .onChange(of: context.access.identity) { _, _ in
-            generation = UUID(); snapshot = nil; review = nil; appeal = nil; pendingAppeal = nil; reason = ""; message = nil
-            enforcementPages = 1; notificationPages = 1
+            generation = UUID(); snapshot = nil; editingID = nil; reason = ""; notice = nil; pageError = false
+            enforcementPages = 1; loadingMore = false; submitting = false
+            phase = context.access.identity == nil ? .signedOut : .loading
             Task { await reload() }
         }
-        .onDisappear { generation = UUID(); review = nil; appeal = nil; pendingAppeal = nil; reason = "" }
-        .cySheet(item: $appeal, onDismiss: {
-            if let action = pendingAppeal { pendingAppeal = nil; prepare(action) }
-        }) { record in Group {
-            NavigationStack {
-                Form {
-                    Text("square.gov.appealFacts")
-                    TextField("square.gov.reason", text: $reason, axis: .vertical).lineLimit(3...6).accessibilityIdentifier("square.gov.reason")
-                    Text(verbatim: "\(reason.count)/1000").font(.footnote).foregroundStyle(.secondary).monospacedDigit().accessibilityLabel(Text("a11y.value.characters \(Int(reason.count)) \(Int(1000))"))
-                    Button("square.gov.review") {
-                        pendingAppeal = .appeal(enforcementID: record.id, reason: reason)
-                        appeal = nil
-                    }.disabled(reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || reason.count > 1000)
-                }
-                .navigationTitle("square.gov.appeal").navigationBarTitleDisplayMode(.inline)
-                .toolbar { Button("square.gov.cancel") { appeal = nil; reason = "" } }
-            }
-        }.cySheet() }
-        .cySheet(item: $review) { item in Group {
-            NavigationStack {
-                Form {
-                    Text("square.gov.reviewWarning")
-                    reviewDetails(item)
-                    if !context.coordinator.service.allows(item.action) { Text("square.gov.liveDisabled") }
-                    Button("square.gov.confirm") { Task { await confirm(item) } }
-                        .disabled(loading || !context.coordinator.service.allows(item.action))
-                        .accessibilityIdentifier("square.gov.confirm")
-                    Button("square.gov.cancel") { review = nil }.disabled(loading)
-                }.navigationTitle("square.gov.review").navigationBarTitleDisplayMode(.inline)
-            }.interactiveDismissDisabled(loading)
-        }.cySheet() }
+        .onDisappear { generation = UUID(); editingID = nil; reason = ""; notice = nil; submitting = false }
+        .cyToast(message: $toast, tone: .success)
         .cyDomainScreen(.player)
     }
-    @ViewBuilder private func preferenceSection(_ snapshot: SquareGovernanceSnapshot) -> some View {
-        Section("square.gov.preferences") {
-            ForEach(SquarePreference.allCases, id: \.rawValue) { preference in
-                if let value = snapshot.preferences[preference.rawValue].bool {
-                    Toggle(LocalizedStringKey("square.gov." + preference.rawValue), isOn: Binding(get: { value }, set: { prepare(.preferences([preference: $0])) }))
-                        .disabled(loading).accessibilityIdentifier("square.gov.preference." + preference.rawValue)
-                } else { Text("square.gov.unknownLocked") }
+
+    @ViewBuilder private func inlineError(_ title: LocalizedStringKey, sub: LocalizedStringKey, retry: Bool) -> some View {
+        VStack(alignment: .leading) {
+            Text(title)
+            Text(sub)
+            if retry {
+                Button("mpd.common.retry") { Task { await reload() } }.accessibilityIdentifier("square.gov.retry")
             }
-            Label("square.gov.governanceAlways", systemImage: "lock.shield")
         }
     }
-    @ViewBuilder private func notificationSection(_ snapshot: SquareGovernanceSnapshot) -> some View {
-        Section("square.gov.notifications") {
-            if snapshot.notifications.isEmpty { ContentUnavailableView("square.gov.emptyNotifications", systemImage: "bell.slash") }
-            ForEach(snapshot.notifications) { notice in
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(LocalizedStringKey(notificationKey(notice.action)))
-                    if let note = notice.publicNote, !note.isEmpty { Text(note) }
-                    Text(LocalizedStringKey(notice.unread ? "square.gov.unread" : "square.gov.read"))
-                    if notice.unread { Button("square.gov.markRead") { prepare(.markRead(notificationID: notice.id)) }.disabled(loading) }
-                    if let postID = notice.postID, postID > 0 {
-                        Button("square.gov.openPost") { context.openPost(postID) }.disabled(!context.communityPostRead)
+
+    @ViewBuilder private func banner(_ banner: Banner) -> some View {
+        switch banner {
+        case .key(let key): Text(LocalizedStringKey(key))
+        case .text(let value): Text(verbatim: value)
+        }
+    }
+
+    @ViewBuilder private func rowView(_ row: PostGovernanceRow) -> some View {
+        VStack(alignment: .leading) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(LocalizedStringKey("mpd.postGov.type." + row.typeKey))
+                Spacer(minLength: 8)
+                Text(LocalizedStringKey("mpd.postGov.state." + row.state.rawValue))
+            }
+            metaLine(row)
+            if row.state != .expired && row.state != .unknown {
+                Text(LocalizedStringKey("mpd.postGov.note." + row.state.rawValue))
+            }
+            if !row.decisionReason.isEmpty {
+                Text("mpd.postGov.decision \(row.decisionReason)")
+            }
+            if pendingUnknown(row) {
+                Text("mpd.postGov.unknown")
+            }
+            if row.canAppeal { appealArea(row) }
+        }
+    }
+
+    private func metaLine(_ row: PostGovernanceRow) -> Text {
+        var line = Text(LocalizedStringKey(row.isPost ? "mpd.postGov.target.post" : "mpd.postGov.target.account"))
+        if !row.created.isEmpty { line = line + Text(verbatim: " · " + row.created) }
+        if !row.ends.isEmpty { line = line + Text(verbatim: " · ") + Text("mpd.postGov.until \(row.ends)") }
+        return line
+    }
+
+    private func pendingUnknown(_ row: PostGovernanceRow) -> Bool {
+        guard row.canAppeal, let snapshot else { return false }
+        return context.coordinator.dispatched(.appeal(enforcementID: row.id, reason: ""), snapshot: snapshot)
+    }
+
+    @ViewBuilder private func appealArea(_ row: PostGovernanceRow) -> some View {
+        if editingID != row.id {
+            Button("mpd.postGov.appeal") {
+                reason = ""; notice = nil; editingID = row.id
+            }
+            .disabled(submitting)
+            .accessibilityIdentifier("square.gov.appeal.\(row.id)")
+        } else {
+            VStack(alignment: .leading) {
+                TextField("mpd.postGov.reasonPlaceholder", text: $reason, axis: .vertical)
+                    .lineLimit(3...6)
+                    .disabled(submitting)
+                    .onChange(of: reason) { _, value in
+                        notice = nil
+                        if value.count > Self.reasonMax { reason = String(value.prefix(Self.reasonMax)) }
                     }
+                    .accessibilityIdentifier("square.gov.reason")
+                if let notice { banner(notice) }
+                Text(verbatim: "\(reason.count)/\(Self.reasonMax)")
+                    .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                    .accessibilityLabel(Text("a11y.value.characters \(Int(reason.count)) \(Int(Self.reasonMax))"))
+                HStack {
+                    Button("action.cancel") {
+                        guard !submitting else { return }
+                        editingID = nil; reason = ""; notice = nil
+                    }
+                    Button { Task { await submit(row.id) } } label: {
+                        Text(LocalizedStringKey(submitting ? "mpd.postGov.submitting" : "mpd.postGov.submit"))
+                    }
+                    .disabled(submitting)
                 }
             }
-            if snapshot.notifications.count >= notificationPages * 50 {
-                CYLoadMoreRow("square.gov.moreNotifications", isLoading: loading) { notificationPages += 1; Task { await reload() } }
-            }
         }
     }
-    @ViewBuilder private func enforcementSection(_ snapshot: SquareGovernanceSnapshot) -> some View {
-        Section("square.gov.enforcements") {
-            if snapshot.enforcements.isEmpty { ContentUnavailableView("square.gov.emptyEnforcements", systemImage: "checkmark.shield") }
-            ForEach(snapshot.enforcements) { record in
-                VStack(alignment: .leading) {
-                    LabeledContent { Text(verbatim: record.type) } label: { Text("square.gov.enforcement.type") }
-                    if !record.rule.isEmpty { LabeledContent { Text(verbatim: record.rule) } label: { Text("square.gov.enforcement.rule") } }
-                    LabeledContent { Text(verbatim: record.status) } label: { Text("square.gov.enforcement.status") }
-                    if let status = record.appealStatus { LabeledContent { Text(verbatim: status) } label: { Text("square.gov.enforcement.appeal") } }
-                    else if record.canRequestReview, context.coordinator.service.allows(.appeal(enforcementID: record.id, reason: "review")) {
-                        Button("square.gov.appeal") { reason = ""; appeal = record }.disabled(loading).accessibilityIdentifier("square.gov.appeal.\(record.id)")
-                    }
-                }
-            }
-            if snapshot.enforcements.count >= enforcementPages * 30 {
-                CYLoadMoreRow("square.gov.moreEnforcements", isLoading: loading) { enforcementPages += 1; Task { await reload() } }
-            }
-        }
+
+    private func loadMore() {
+        guard !loadingMore, let snapshot, snapshot.enforcements.count >= enforcementPages * 30 else { return }
+        enforcementPages += 1
+        Task { await reload(more: true) }
     }
-    @ViewBuilder private func commentSection(_ snapshot: SquareGovernanceSnapshot) -> some View {
-        Section("square.gov.comments") {
-            Text("square.gov.commentRoles")
-            ForEach(snapshot.comments) { comment in
-                VStack(alignment: .leading) {
-                    Text("#\(comment.postID) / #\(comment.id)")
-                    Text(comment.approvalState ?? "UNKNOWN")
-                    if comment.canApprove(snapshot.identity), context.coordinator.service.allows(.approveComment(postID: comment.postID, commentID: comment.id)) {
-                        Button("square.gov.approveComment") { prepare(.approveComment(postID: comment.postID, commentID: comment.id)) }.disabled(loading).accessibilityIdentifier("square.gov.approve.\(comment.id)")
-                    }
-                    if comment.canDelete(snapshot.identity), context.coordinator.service.allows(.deleteOwnComment(commentID: comment.id)) {
-                        Button("square.gov.deleteComment", role: .destructive) { prepare(.deleteOwnComment(commentID: comment.id)) }.disabled(loading).accessibilityIdentifier("square.gov.delete.\(comment.id)")
-                    }
-                    if !comment.canApprove(snapshot.identity) && !comment.canDelete(snapshot.identity) { Text("square.gov.unknownLocked") }
-                }
-            }
-        }
-    }
-    /// Round 3 P0/P1: the confirm sheet names the change in words. It used to print the account id, "#<id>" targets and
-    /// the comment's expected version (−1 when unknown), which a player can't check against anything they see.
-    @ViewBuilder private func reviewDetails(_ review: SquareGovernanceReview) -> some View {
-        switch review.action {
-        case .appeal(_, let reason):
-            Text("square.gov.appeal").font(.headline)
-            LabeledContent { Text(verbatim: reason) } label: { Text("square.gov.reason") }
-        case .markRead(let id):
-            Text("square.gov.markRead").font(.headline)
-            if let notice = review.snapshot.notifications.first(where: { $0.id == id }) { Text(LocalizedStringKey(notificationKey(notice.action))) }
-        case .preferences(let values):
-            ForEach(SquarePreference.allCases, id: \.rawValue) { key in
-                if let value = values[key] {
-                    LabeledContent { Text(LocalizedStringKey(value ? "square.gov.enabled" : "square.gov.disabled")) } label: { Text(LocalizedStringKey("square.gov." + key.rawValue)) }
-                }
-            }
-        case .approveComment:
-            Text("square.gov.approveComment").font(.headline)
-        case .deleteOwnComment:
-            Text("square.gov.deleteComment").font(.headline)
-            Text("square.gov.deleteWarning").foregroundStyle(.secondary)
-        }
-    }
-    private func notificationKey(_ action: String) -> String {
-        let known = ["LIKE", "BOOKMARK", "COMMENT", "REPLY", "COMMENT_LIKE", "POST_MENTION", "APPROVED", "REMOVED", "APPEAL_SUBMITTED", "APPEAL_UPHELD", "APPEAL_REVERSED", "FEATURED", "FOLLOW", "GUIDELINE_UPDATED", "REPORT_RECEIVED"]
-        return "square.gov.notice." + (action.hasPrefix("REPORT_STAGE_") ? "REPORT_STAGE" : (known.contains(action) ? action : "UNKNOWN"))
-    }
-    private func prepare(_ action: SquareGovernanceAction) {
-        guard let snapshot else { return }
-        do { review = try context.coordinator.prepare(action, snapshot: snapshot, access: context.access); message = nil }
-        catch { message = failureKey(error) }
-    }
-    private func reload() async {
+
+    private func reload(more: Bool = false) async {
         generation = UUID()
         let ticket = generation
-        loading = true; defer { if ticket == generation { loading = false } }
-        do {
-            let value = try await context.coordinator.load(access: context.access, enforcementPages: enforcementPages, notificationPages: notificationPages)
-            guard ticket == generation else { return }; snapshot = value; message = nil
-        } catch { guard ticket == generation else { return }; snapshot = nil; message = failureKey(error) }
-    }
-    private func confirm(_ item: SquareGovernanceReview) async {
-        let ticket = generation
-        loading = true; defer { if ticket == generation { loading = false } }
-        do {
-            _ = try await context.coordinator.confirm(item, access: context.access)
-            guard ticket == generation else { return }; review = nil; reason = ""; message = "square.gov.acknowledged"
-        } catch { guard ticket == generation else { return }; review = nil; message = failureKey(error) }
-    }
-    private func failureKey(_ error: Error) -> String {
-        switch error as? SquareGovernanceFailure {
-        case .signedOut: return "square.gov.signIn"
-        case .disabled: return "square.gov.liveDisabled"
-        case .staleReview: return "square.gov.stale"
-        case .unknown, .outcomeLocked: return "square.gov.unknownOutcome"
-        case .forbidden: return "square.gov.forbidden"
-        default: return "square.gov.error"
+        guard context.access.identity != nil else {
+            phase = .signedOut; snapshot = nil; pageError = false; loadingMore = false; enforcementPages = 1
+            return
         }
+        if more { loadingMore = true }
+        else if snapshot == nil { phase = .loading; pageError = false }
+        else { pageError = false }
+        do {
+            let value = try await context.coordinator.load(access: context.access, enforcementPages: enforcementPages, notificationPages: 1)
+            guard ticket == generation else { return }
+            snapshot = value; phase = .ready; pageError = false; loadingMore = false
+        } catch SquareGovernanceFailure.signedOut {
+            guard ticket == generation else { return }
+            snapshot = nil; phase = .signedOut; pageError = false; loadingMore = false; enforcementPages = 1
+        } catch {
+            guard ticket == generation else { return }
+            loadingMore = false
+            if more, snapshot != nil {
+                enforcementPages = max(1, enforcementPages - 1)
+                pageError = true; phase = .ready
+            } else {
+                snapshot = nil; phase = .failed; pageError = false; enforcementPages = 1
+            }
+        }
+    }
+
+    private func submit(_ enforcementID: Int) async {
+        let text = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty { notice = .key("mpd.postGov.reasonRequired"); return }
+        guard context.access.identity != nil else { notice = .key("mpd.postGov.signInFirst"); return }
+        guard let snapshot, !submitting else { return }
+        let action = SquareGovernanceAction.appeal(enforcementID: enforcementID, reason: text)
+        submitting = true; notice = nil
+        defer { submitting = false }
+        do {
+            let review = try context.coordinator.prepare(action, snapshot: snapshot, access: context.access)
+            _ = try await context.coordinator.confirm(review, access: context.access)
+            editingID = nil; reason = ""; notice = nil
+            toast = "mpd.postGov.submitted"
+            await reload()
+        } catch SquareGovernanceFailure.signedOut {
+            notice = .key("mpd.postGov.signInFirst")
+        } catch SquareGovernanceFailure.unknown, SquareGovernanceFailure.outcomeLocked {
+            notice = .key("mpd.postGov.confirming")
+            await reload()
+            let rows = PostGovernanceRow.rows(self.snapshot?.enforcements ?? [])
+            if let row = rows.first(where: { $0.id == enforcementID }), !row.canAppeal {
+                editingID = nil; reason = ""; notice = nil
+            } else if self.snapshot != nil, phase == .ready {
+                notice = .text(locale.pick("没有查到这条申诉，可以再次提交（不会重复提交）", "This appeal wasn't found. You can submit again (it will not be duplicated)."))
+            } else {
+                notice = .key("mpd.postGov.unconfirmed")
+            }
+        } catch SquareGovernanceFailure.appealRefused(let message) {
+            notice = refusalLine(message)
+        } catch {
+            notice = .text(locale.pick("申诉未提交", "Appeal not submitted"))
+        }
+    }
+
+    /// MP `requestError`: the server sentence when it is safe to show. English keeps the fixed fallback.
+    private func refusalLine(_ message: String?) -> Banner {
+        if let message, !message.isEmpty, AppLanguage.interfaceIsChinese(locale) { return .text(message) }
+        return .text(locale.pick("申诉未提交", "Appeal not submitted"))
     }
 }
