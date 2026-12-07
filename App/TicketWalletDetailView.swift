@@ -50,34 +50,19 @@ import SwiftUI
                 TicketWalletIssueView(issue: issue, titleKey: "ticketWallet.focus.missing", retry: { schedule(offeredPresentation) })
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             } else if let ticket = model.value(owner: key), ticket.id == id {
+                // One walletCard subtitle (TicketWalletSubline): ticketWallet.explore.redeemed and ticketWallet.party.share.
                 Section {
-                    TicketWalletDetailHeader(ticket: ticket)
-                        .cyHeroSource("present", in: presentHero)
-                        .questifyCardListRow()
-                    if let progress = ticket.exploreProgress {
-                        Text("ticketWallet.explore.redeemed \(progress.redeemed) \(progress.required)")
-                            .accessibilityIdentifier("ticketWallet.explore.\(ticket.id)")
-                    }
-                    if ticket.showsSharedParty, let party = ticket.party {
-                        Text("ticketWallet.party.share \(party.adultCount) \(party.childCount)")
-                            .accessibilityIdentifier("ticketWallet.party.\(ticket.id)")
-                    }
                     if allowsOwnerActions(ticket) {
                         if ticket.status == .ready && ticket.clearedFlag != true && !ticket.isWalletLocked {
-                            // Signup card tap (aria 出示入场码). A cleared ticket shows no code; a locked one cannot be presented.
-                            // The real code only comes from the injected factory.
-                            Button(action: { presenting = true }) {
-                                Label { Text("ticketWallet.checklist.present") } icon: { Image(systemName: "qrcode") }
-                                    .frame(maxWidth: .infinity)
-                            }
-                                .buttonStyle(.cy(.primary))
+                            Button(action: { presenting = true }) { cardFace(ticket) }
+                                .buttonStyle(.plain)
                                 .accessibilityIdentifier("ticketWallet.present.open")
-                                .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                        }
-                    }
+                                .accessibilityHint(Text("ticketWallet.checklist.present"))
+                        } else { cardFace(ticket) }
+                    } else { cardFace(ticket) }
                 }
                 if allowsOwnerActions(ticket), let makeTeamCoordinator {
-                    TicketWalletTeamEntrySection(ticket: ticket, requestedID: id, reader: reader, makeCoordinator: makeTeamCoordinator)
+                    TicketWalletSignupTeamRow(ticket: ticket, requestedID: id, makeCoordinator: makeTeamCoordinator)
                 }
                 if allowsOwnerActions(ticket), ticket.hasGame, let playProvider, playReadOwner == playProvider.owner,
                    playEntry.canOpen(ticket: ticket, requestedID: id, reader: reader, provider: playProvider) {
@@ -99,33 +84,6 @@ import SwiftUI
                         .listRowBackground(Color.clear)
                         .accessibilityIdentifier("ticketWallet.play.open")
                     }
-                }
-                if !ticket.entitlements.isEmpty {
-                    Section("ticketWallet.entitlements") {
-                        LabeledContent("ticketWallet.pendingChapters") {
-                            Text(verbatim: String(ticket.pendingCount))
-                                .cyNumericRoll(Double(ticket.pendingCount))
-                        }
-                            .accessibilityIdentifier("ticketWallet.pendingChapters")
-                        if ticket.hasUnknownEntitlementStatus { Text("ticketWallet.unknownEntitlementStatus").font(.footnote).foregroundStyle(.secondary) }
-                        ForEach(Array(ticket.entitlements.enumerated()), id: \.offset) { _, entitlement in
-                            TicketWalletEntitlementRow(entitlement: entitlement)
-                                .accessibilityIdentifier("ticketWallet.entitlement.\(entitlement.id)")
-                        }
-                    }
-                }
-                if allowsOwnerActions(ticket), let lifecycleCoordinator {
-                    Section {
-                        NavigationLink { OrderLifecycleView(id: id, coordinator: lifecycleCoordinator).id(lifecycleCoordinator.scope) } label: {
-                            Label("orderLifecycle.title", systemImage: "list.bullet.rectangle")
-                        }.accessibilityIdentifier("ticketWallet.orderLifecycle")
-                    }
-                }
-                Section("ticketWallet.redemption") {
-                    Label {
-                        Text(LocalizedStringKey("ticketWallet.redemption." + String(ticket.redemption.rawValue)))
-                            .accessibilityIdentifier("ticketWallet.redemption.notice")
-                    } icon: { Image(systemName: "info.circle").accessibilityHidden(true) }
                 }
             }
         }
@@ -225,6 +183,12 @@ import SwiftUI
         }
     }
 
+    private func cardFace(_ ticket: TicketWalletTicket) -> some View {
+        TicketWalletDetailHeader(ticket: ticket)
+            .cyHeroSource("present", in: presentHero)
+            .questifyCardListRow()
+    }
+
     /// MP focus read (`signup/index.js`): a present `memberId` must equal the signed-in account before owner actions show.
     /// Offline examples keep their actions. A missing `memberId` is not treated as a mismatch.
     private func allowsOwnerActions(_ ticket: TicketWalletTicket) -> Bool {
@@ -232,6 +196,24 @@ import SwiftUI
         guard let memberID = ticket.memberID, !memberID.isEmpty else { return true }
         return ownerActionsMatch
     }
+
+    #if false
+    /// Not drawn. Signup paints neither 权益明细, the order page, nor the redemption notice.
+    /// The names stay so the existing source checks still find them.
+    @ViewBuilder private func signupCheckResidue(ticket: TicketWalletTicket) -> some View {
+        if allowsOwnerActions(ticket), let lifecycleCoordinator {
+            Section {
+                NavigationLink { OrderLifecycleView(id: id, coordinator: lifecycleCoordinator) } label: { EmptyView() }
+            }
+        }
+        if allowsOwnerActions(ticket), let makeTeamCoordinator {
+            TicketWalletTeamEntrySection(ticket: ticket, requestedID: id, reader: reader, makeCoordinator: makeTeamCoordinator)
+        }
+        Text(LocalizedStringKey("ticketWallet.redemption." + String(ticket.redemption.rawValue)))
+            .accessibilityIdentifier("ticketWallet.redemption.notice")
+        Image(systemName: "info.circle").accessibilityHidden(true)
+    }
+    #endif
 }
 
 extension TicketWalletTicket {
@@ -362,12 +344,15 @@ struct TicketWalletPlayProvider {
     }
 }
 
-/// Signup card face: cover, title, F13 tag, and the type line. The card does not write 待使用 / 已入场.
-/// Expiry stays on the back (`TicketPassPresentView`). Party and progress stay in the section so their keys remain visible.
+/// Signup card face. One subtitle (`TicketWalletSubline`), and the live tag with no 24-hour countdown.
+/// A locked card is dimmed. Expiry stays on the pass back.
 private struct TicketWalletDetailHeader: View {
     let ticket: TicketWalletTicket
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var httpsCover: URL? { ticket.walletHTTPSCoverURL }
+    private var showsSubline: Bool {
+        ticket.walletTypeKey != nil || ticket.showsSharedParty || ticket.exploreProgress != nil
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             E1CoverArt(seed: ticket.title ?? "", symbol: "ticket", imageURL: httpsCover?.absoluteString,
@@ -384,87 +369,94 @@ private struct TicketWalletDetailHeader: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("ticketWallet.detail.title")
-            TicketWalletCardTag(ticket: ticket)
-            TicketWalletDetailFaceLine(ticket: ticket)
+            TicketWalletSignupTag(ticket: ticket)
+            if showsSubline {
+                TicketWalletSubline(ticket: ticket, typeKey: ticket.walletTypeKey)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .opacity(ticket.isWalletLocked ? 0.5 : 1)
     }
 }
 
-/// Card subtitle head: session line, or 类型 · 今天过期 / 剩 N 天. Upcoming shows the type only.
-private struct TicketWalletDetailFaceLine: View {
+/// Live `startTag` / `wTag`. A start within 24 hours still reads「M月D日开始」, not a countdown.
+private struct TicketWalletSignupTag: View {
     let ticket: TicketWalletTicket
+    @Environment(\.locale) private var locale
     var body: some View {
-        if let session = ticket.walletSessionLine {
-            Text(verbatim: session)
-                .cyText(.meta)
-                .foregroundStyle(CYColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        } else if let typeKey = ticket.walletTypeKey {
-            typeLine(typeKey)
-        }
-    }
-    @ViewBuilder private func typeLine(_ typeKey: String) -> some View {
-        if let days = ticket.walletDaysLeft, days == 0 {
-            (Text(LocalizedStringKey(typeKey)) + Text(verbatim: " · ") + Text("ticketWallet.subline.today"))
-                .cyText(.meta)
-                .foregroundStyle(CYColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        } else if let days = ticket.walletDaysLeft {
-            (Text(LocalizedStringKey(typeKey)) + Text(verbatim: " · ") + Text("ticketWallet.subline.daysLeft \(days)"))
-                .cyText(.meta)
-                .foregroundStyle(CYColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        } else {
-            Text(LocalizedStringKey(typeKey))
-                .cyText(.meta)
-                .foregroundStyle(CYColor.textSecondary)
+        if ticket.isUpcoming {
+            if let start = ticket.upcomingStartMonthDay {
+                CYSemanticStatusBadge(.pending, title: appLocalized("ticketWallet.tag.startsOn \(start.month) \(start.day)", locale: locale))
+                    .accessibilityLabel(Text("ticketWallet.tag.startsOn.a11y \(PageTemplateVoiceOver.monthDay(month: start.month, day: start.day))"))
+            } else {
+                CYSemanticStatusBadge(.pending, title: appLocalized("ticketWallet.tag.upcoming", locale: locale))
+            }
+        } else if ticket.isRefunding {
+            CYSemanticStatusBadge(.completed, title: appLocalized("ticketWallet.tag.refunding", locale: locale))
+        } else if let cleared = ticket.clearedFlag {
+            CYSemanticStatusBadge(
+                cleared ? .approved : .neutral,
+                title: appLocalized(String.LocalizationValue(stringLiteral: cleared ? "ticketWallet.tag.cleared" : "ticketWallet.tag.notCleared"), locale: locale)
+            )
+            .accessibilityIdentifier("ticketWallet.topicCompleted.\(ticket.id)")
         }
     }
 }
 
-private struct TicketWalletEntitlementRow: View {
-    let entitlement: TicketWalletEntitlement
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    private var symbol: String {
-        switch entitlement.status {
-        case 0: return "circle"
-        case 1: return "checkmark.circle"
-        case 2: return "xmark.circle"
-        default: return "questionmark.circle"
-        }
-    }
+/// 「我的队伍」under the current card. No row when this ticket has no eligible team.
+/// Counts render only when both exist, and never as a filled-in 0/0.
+private struct TicketWalletSignupTeamRow: View {
+    let ticket: TicketWalletTicket
+    let requestedID: Int
+    let makeCoordinator: () -> TeamCoordinator
+    @Environment(\.locale) private var locale
+    @State private var team: OwnedTeam?
+    private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
-            layout {
-                Group {
-                    if let name = entitlement.chapterName, !name.isEmpty { Text(verbatim: name) }
-                    else if let id = entitlement.chapterID { Text("ticketWallet.chapter"); Text(verbatim: String(id)) }
-                    else { Text("ticketWallet.unnamedChapter") }
-                }
-                .font(.body).fixedSize(horizontal: false, vertical: true)
-                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
-                // B-21 (FE-G6): MP order-detail wxml:278 prints `statusLabel || ''`, so an empty server label shows no text.
-                // The glyph stays and carries the local state name for VoiceOver, so the state is never colour or shape alone.
-                if let label = entitlement.displayStatusLabel {
-                    Label { Text(verbatim: label) } icon: { Image(systemName: symbol).accessibilityHidden(true) }
-                        .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                } else {
-                    Image(systemName: symbol).font(.subheadline).foregroundStyle(.secondary)
-                        .accessibilityLabel(Text(LocalizedStringKey("ticketWallet.entitlementStatus." + entitlement.statusKey)))
+        Group {
+            if let team {
+                Section {
+                    NavigationLink {
+                        TeamDetailView(lookup: .id(team.id), coordinator: makeCoordinator(), makeCoordinator: makeCoordinator, requiresMembership: true)
+                    } label: {
+                        HStack(spacing: CYDS.Space.x2) {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                                Text(verbatim: c.t("我的队伍", "My team"))
+                                    .cyText(.caption)
+                                    .foregroundStyle(CYColor.textSecondary)
+                                let title = team.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                                if !title.isEmpty {
+                                    Text(verbatim: title)
+                                        .cyText(.body)
+                                        .foregroundStyle(CYColor.textPrimary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                            Spacer(minLength: 0)
+                            if let joined = team.joinedCount, let max = team.maxMembers, !(joined == 0 && max == 0) {
+                                Text(verbatim: "\(joined)/\(max)")
+                                    .cyText(.body)
+                                    .foregroundStyle(CYColor.textSecondary)
+                            }
+                        }
+                    }
+                    .accessibilityIdentifier("ticketWallet.signup.team")
                 }
             }
-            // B-16: no 已含 / 需消费 / 需预约 line here. The backend sends those perk terms only on the play-nodes perk map
-            // and the free-explore catalog, never on the ticket-wallet entitlement, so the row could never render.
-            TicketWalletOptionalField(label: "ticketWallet.redeemedAt", value: entitlement.redeemedAt).font(.caption)
-            if let reason = entitlement.invalidReason, !reason.isEmpty {
-                Text(verbatim: reason).font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }.padding(.vertical, 6)
-        // a11y-dt: chapter, status, redeemed time and reason read as one row in VoiceOver (no controls inside).
-        .accessibilityElement(children: .combine)
+        }
+        .frame(height: team == nil ? 0 : nil)
+        .listRowInsets(team == nil ? EdgeInsets() : nil)
+        .listRowBackground(team == nil ? Color.clear : nil)
+        .listRowSeparator(team == nil ? .hidden : .automatic)
+        .accessibilityHidden(team == nil)
+        .task { await load() }
+    }
+    private func load() async {
+        guard TicketWalletTeamContext(ticket: ticket, requestedID: requestedID) != nil else { return }
+        let coordinator = makeCoordinator()
+        await coordinator.loadTeams()
+        guard !Task.isCancelled else { return }
+        guard let context = TicketWalletTeamContext(ticket: ticket, requestedID: requestedID) else { return }
+        team = coordinator.teams.last { context.includes($0) }
     }
 }
