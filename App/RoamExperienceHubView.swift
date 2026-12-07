@@ -10,9 +10,9 @@ import UIKit
     var sessionFactReader: RoamSessionFactReader? = nil
     var stampDestination: (() -> AnyView)? = nil
     var liveDestination: (() -> AnyView)? = nil
-    /// 那年今日 / 月度回顾. nil keeps the rows; each page shows its own not-configured state.
+    /// Passed into 漫游记录, where 那年今日 / 月度回顾 / 导出 live. Not rows on this hub.
     var toolsReader: (any RoamPassportToolsReading)? = nil
-    /// 探索目标 / 导出. nil keeps the rows on their not-configured page.
+    /// 探索目标. Also passed into 漫游记录 for 导出. nil keeps 探索目标 on its not-configured page.
     var privateToolsReader: (any RoamPrivateToolsServing)? = nil
     /// Host's existing topic detail for an anniversary card's current route; nil = honestly unavailable.
     var anniversaryRouteDestination: ((String) -> AnyView)? = nil
@@ -31,6 +31,13 @@ import UIKit
     let privateToolsReader: (any RoamPrivateToolsServing)?
     let anniversaryRouteDestination: ((String) -> AnyView)?
     @State private var passport = RoamPassportOverviewState()
+    @Environment(\.playerGapService) private var gapService
+    /// One open official event, from the existing gap service. Nil opens the task list.
+    @State private var activeOfficial: OfficialRoamActiveCard?
+    /// Same flag as 设置 · 附近的人位置分享. Off is the product default.
+    @State private var presenceOn = false
+    @State private var showSettingsFromRunners = false
+    @State private var runnerToast: LocalizedStringKey?
     var body: some View {
         let _ = (tileMemoryReader, sessionFactReader)
         List {
@@ -49,8 +56,8 @@ import UIKit
             }
             RoamPassportOverviewView(phase: passport.phase(reader: reader), retry: { passport.load(reader: reader) },
                                      officialEventDestination: { [reader] in AnyView(RoamActiveOfficialEventDestination(roamReader: reader, eventID: $0)) })
-            // Live player tools (pages/roam/index de13d8e3): passport tiles, then the history tools
-            // (月度回顾 is the month list), then the 更多 drawer. 玩法说明 opens the existing 怎么玩 sheet.
+            // pages/roam/index de13d8e3: tiles, then the always-on play cards, then the three drawer rows.
+            // 官方路线 is not listed: this hub has no preset route list to read.
             Section {
                 NavigationLink { RoamHistoryView(reader: reader, liveDestination: liveDestination, toolsReader: toolsReader, privateToolsReader: privateToolsReader, anniversaryRouteDestination: anniversaryRouteDestination) } label: { CYListRow("roam.experience.history", trailing: .none) { CYRowIcon(systemImage: "clock.arrow.circlepath") } }
                     .accessibilityIdentifier("roam.experience.history.open")
@@ -61,24 +68,39 @@ import UIKit
                     .accessibilityIdentifier("roam.experience.album.open")
                 NavigationLink { RoamExplorationGoalsView(tools: privateToolsReader) } label: { CYListRow("roam.goals.title", trailing: .none) { CYRowIcon(systemImage: "flag") } }
                     .accessibilityIdentifier("roam.goals.open")
-                NavigationLink { RoamAnniversaryView(reader: toolsReader, routeDestination: anniversaryRouteDestination) } label: { CYListRow("roam.tools.anniversary", trailing: .none) { CYRowIcon(systemImage: "calendar") } }
-                    .accessibilityIdentifier("roam.tools.anniversary.open")
-                NavigationLink { RoamMonthlyRecapView(reader: toolsReader, routeDestination: anniversaryRouteDestination) } label: { CYListRow("roam.tools.recap", trailing: .none) { CYRowIcon(systemImage: "list.bullet") } }
-                    .accessibilityIdentifier("roam.tools.recap.open")
-                NavigationLink { RoamExplorationExportView(tools: privateToolsReader) } label: { CYListRow("roamSub.w208.history.tool.export", trailing: .none) { CYRowIcon(systemImage: "arrow.down.doc") } }
-                    .accessibilityLabel(Text("roamSub.w208.history.tool.exportLabel"))
-                    .accessibilityIdentifier("roam.export.open")
-                NavigationLink { RoamHubNearbyRunnersView() } label: { CYListRow("roamTools.runners.section", trailing: .none) { CYRowIcon(systemImage: "person.2") } }
-                    .accessibilityIdentifier("roamTools.more.runners")
-                NavigationLink { RoamLiveHowToView() } label: { CYListRow("roamTools.more.howto", trailing: .none) { CYRowIcon(systemImage: "info.circle") } }
-                    .accessibilityIdentifier("roam.live.rules")
-                NavigationLink { RoamHubSettingsView() } label: { CYListRow("roamTools.more.settings", trailing: .none) { CYRowIcon(systemImage: "gearshape") } }
+                NavigationLink {
+                    RoamActiveOfficialEventDestination(roamReader: reader, eventID: activeOfficial?.count == 1 ? activeOfficial?.eventID : nil)
+                } label: {
+                    CYListRow("roam.w208.passport.play.event", meta: "roam.w208.passport.play.event.sub", trailing: .none) { CYRowIcon(systemImage: "calendar") }
+                }
+                .accessibilityIdentifier("roam.home.passport.play.event")
+                NavigationLink { SessionRoamNearbyTeamsView() } label: {
+                    CYListRow("roam.w208.passport.play.discover", meta: "roam.w208.passport.play.discover.sub", trailing: .none) { CYRowIcon(systemImage: "storefront") }
+                }
+                .accessibilityIdentifier("roam.home.passport.play.discover")
+                Button {
+                    if presenceOn { runnerToast = "roamTools.runners.empty" }
+                    else { showSettingsFromRunners = true }
+                } label: {
+                    CYListRow("roamTools.runners.section", trailing: .chevron) { CYRowIcon(systemImage: "person.2") }
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("roamTools.more.runners")
+                NavigationLink { RoamPreflightRulesView() } label: { CYListRow("roamTools.more.howto", trailing: .none) { CYRowIcon(systemImage: "info.circle") } }
+                    .accessibilityIdentifier("roam.preflightRules.open")
+                NavigationLink { RoamHubSettingsView(presenceOn: $presenceOn) } label: { CYListRow("roamTools.more.settings", trailing: .none) { CYRowIcon(systemImage: "gearshape") } }
                     .accessibilityIdentifier("roamTools.more.settings")
             }
         }.cyGroupedSurface().cyPageTitle("roam.experience.title")
+            .navigationDestination(isPresented: $showSettingsFromRunners) { RoamHubSettingsView(presenceOn: $presenceOn) }
+            .cyToast(message: $runnerToast)
+            .task { activeOfficial = await gapService?.activeOfficialForRoam() }
             .onAppear { passport.load(reader: reader) }
             .onChange(of: RoamPassportReadOwner(reader: reader)) { _, _ in passport.load(reader: reader) }
-            .refreshable { passport.load(reader: reader) }
+            .refreshable {
+                passport.load(reader: reader)
+                activeOfficial = await gapService?.activeOfficialForRoam()
+            }
             .onDisappear { passport.invalidate() }
             // A screen-level identifier is only exposed when the screen is an accessibility container (iOS 27 SwiftUI drops
             // it otherwise); `.contain` keeps every child element as it was.
@@ -87,30 +109,10 @@ import UIKit
     }
 }
 
-/// Drawer row 附近正在走的人. This hub is not an active walk, so presence is off and the live
-/// `openNearestRunner` path is the sharing explanation plus 设置.
-@MainActor private struct RoamHubNearbyRunnersView: View {
-    var body: some View {
-        List {
-            Section {
-                CYEmptyState(systemImage: "location.slash", "roamTools.runners.needPresence")
-                    .listRowBackground(Color.clear)
-                NavigationLink { RoamHubSettingsView() } label: {
-                    CYListRow("roamTools.more.settings", trailing: .none) { CYRowIcon(systemImage: "gearshape") }
-                }
-                .accessibilityIdentifier("roamTools.runners.openSettings")
-            }
-        }
-        .cyGroupedSurface()
-        .navigationTitle(Text("roamTools.runners.section"))
-        .navigationBarTitleDisplayMode(.inline)
-        .accessibilityIdentifier("roamTools.runners.needPresence")
-    }
-}
-
 /// Drawer 设置, in the live roam-settings order. Local map preferences write the same stores as the in-roam sheet.
 /// 附近的人位置分享 and 清空本机缓存 use the roam session environment when the host provides it.
 @MainActor private struct RoamHubSettingsView: View {
+    @Binding var presenceOn: Bool
     @AppStorage(RoamFogPreference.storageKey) private var fogOff = false
     @AppStorage(FreeMapKind.storageKey) private var mapKindRaw = FreeMapKind.black.rawValue
     @AppStorage(PlayReducedMotionPreference.storageKey) private var reduceMotionStored = false
@@ -120,7 +122,6 @@ import UIKit
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var locationStatus: CLAuthorizationStatus = .notDetermined
-    @State private var presenceOn = false
     @State private var presenceSubmitting = false
     @State private var presenceFailed = false
     @State private var presenceConsentShown = false
@@ -143,7 +144,7 @@ import UIKit
                     }
                 )) {
                     ForEach(FreeMapKind.allCases, id: \.self) { kind in
-                        Text(LocalizedStringKey("roamTools.mapKind." + kind.rawValue)).tag(kind)
+                        Text(verbatim: kind.label).tag(kind)
                     }
                 }
                 .accessibilityIdentifier("roamTools.mapKind")
