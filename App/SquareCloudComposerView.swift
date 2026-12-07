@@ -174,9 +174,21 @@ import SwiftUI
                 .accessibilityIdentifier("square.cloud.tool.play")
             }
             if canAnnounce && clubID != nil && !editing {
+                // MP post-compose wxml:96-99: the switch speaks 作为公告发布. The row paints
+                // 作为公告发布 / 普通动态, and 已开启 / 设为公告 beside it.
                 Toggle(isOn: $asAnnouncement) {
-                    Text("square.compose.postAsAnAnnouncement")
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: asAnnouncement
+                             ? appLocalized("square.compose.postAsAnAnnouncement", locale: locale)
+                             : locale.pick("普通动态", "Regular post"))
+                        Text(verbatim: asAnnouncement
+                             ? locale.pick("已开启", "On")
+                             : locale.pick("设为公告", "Post as an announcement"))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                 }
+                .accessibilityLabel(Text("square.compose.postAsAnAnnouncement"))
                 .accessibilityIdentifier("square.cloud.announce")
             }
         }

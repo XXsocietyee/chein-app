@@ -18,6 +18,8 @@ import SwiftUI
 
 @MainActor struct PublicMerchantHomeView: View {
     @Environment(\.locale) private var locale
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.memberPopupActions) private var popupActions
     let target: PublicMerchantHomeTarget?
     var context = PublicMerchantHomeContext()
@@ -154,12 +156,51 @@ import SwiftUI
             }
         }
     }
+    /// `pages/merchant/profile` is a redirect shell. These are the states a player actually sees
+    /// (index.wxml:10-26): invalid is 链接已失效 · 返回, a closed store is 商家不存在或未开放 · 回首页,
+    /// and a failed read is 资料加载失败 with the fallback sub 商家资料加载失败 · 重试.
+    /// 回首页 and 返回上一页 are the shell exits (network failure always offers 回首页; 返回上一页 pops).
     @ViewBuilder private func issue(_ failure: PublicMerchantHomeFailure) -> some View {
-        Text(LocalizedStringKey(failure.localizationKey)).accessibilityIdentifier(failure.localizationKey)
-        if failure == .retryable {
+        switch failure {
+        case .notConfigured:
+            Text(LocalizedStringKey(failure.localizationKey)).accessibilityIdentifier(failure.localizationKey)
+        case .invalid:
+            Text(verbatim: locale.pick("链接已失效", "This link is no longer valid"))
+                .accessibilityIdentifier("merchant.publicHome.invalid")
+            shellExit("userinfo.missing.back", id: "merchant.publicHome.back", action: onBack)
+            shellExit("merchant.gate.backToPrevious", id: "merchant.publicHome.previous", action: { dismiss() })
+        case .unavailable:
+            Text("merchant.publicHome.unavailable").accessibilityIdentifier("merchant.publicHome.unavailable")
+            shellExit(verbatim: locale.pick("回首页", "Back to home"), id: "merchant.publicHome.home", action: goHome)
+            shellExit("merchant.gate.backToPrevious", id: "merchant.publicHome.previous", action: { dismiss() })
+        case .retryable:
+            Text(verbatim: locale.pick("资料加载失败", "Couldn’t load this profile"))
+                .accessibilityIdentifier("merchant.publicHome.failed")
+            Text(verbatim: locale.pick("商家资料加载失败", "Couldn’t load the store profile"))
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("merchant.publicHome.failed.detail")
             CYPillButton("merchant.publicHome.retry") { Task { await load() } }
                 .accessibilityIdentifier("merchant.publicHome.retry")
+            shellExit(verbatim: locale.pick("回首页", "Back to home"), id: "merchant.publicHome.home", action: goHome)
+            shellExit("merchant.gate.backToPrevious", id: "merchant.publicHome.previous", action: { dismiss() })
         }
+    }
+
+    private func shellExit(_ title: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
+        CYPillButton(title, style: .secondary, fullWidth: false, action: action)
+            .accessibilityIdentifier(id)
+    }
+
+    private func shellExit(verbatim title: String, id: String, action: @escaping () -> Void) -> some View {
+        CYPillButton(verbatim: title, style: .secondary, fullWidth: false, action: action)
+            .accessibilityIdentifier(id)
+    }
+
+    /// Live `onBack` when a page sits underneath: pop. 回首页 is the separate exit.
+    private func onBack() { dismiss() }
+
+    private func goHome() {
+        if rootTabSwitch.isAvailable { rootTabSwitch(.home) } else { dismiss() }
     }
     @ViewBuilder private func profile(_ value: PublicMerchantHome) -> some View {
         if context.reader.isOfflineExample {
