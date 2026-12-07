@@ -388,6 +388,7 @@ extension PlayKitScreen {
     let onOpen: (Bool) -> Void
     @State private var closedAt = Date()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
     private static let tasteSeconds = 3
 
     var body: some View {
@@ -407,9 +408,16 @@ extension PlayKitScreen {
                 }
                 .foregroundStyle(.white)
                 .frame(width: 120, height: 120)
-                Text(left > 0 ? LocalizedStringKey("playkit.blind.dontPeek") : LocalizedStringKey("playkit.blind.openEyes"))
-                    .font(.headline).foregroundStyle(.white.opacity(0.8))
-                    .multilineTextAlignment(.center)
+                Group {
+                    if left > 0 {
+                        Text("playkit.blind.dontPeek")
+                    } else {
+                        // MP `bt__dark`: 尝好了，松手睁眼 once the count ends.
+                        Text(verbatim: locale.pick("尝好了，松手睁眼", "Done tasting. Let go to open your eyes"))
+                    }
+                }
+                .font(.headline).foregroundStyle(.white.opacity(0.8))
+                .multilineTextAlignment(.center)
             }
             .padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity)

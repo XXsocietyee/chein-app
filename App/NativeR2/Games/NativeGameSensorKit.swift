@@ -37,6 +37,9 @@ import SwiftUI
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.nativeGameSkin) private var skin
     @Environment(\.cyThemeLook) private var look
+    @Environment(\.locale) private var locale
+    /// MP compass `_failed`: `cyToast('方向读取失败，请重试或退出')`.
+    @State private var compassReadFailureToast: String?
 
     init(kind: PlayKitScreenKind, segment: PlayWireValue, enabled: Bool, active: Bool,
          onDirty: @escaping () -> Void, requestReview: @escaping PlayKitReviewRequest,
@@ -103,6 +106,12 @@ import SwiftUI
         }
         .accessibilityIdentifier("playkit.sensor." + kind.rawValue)
         .modifier(NativeSensorFailureReport(kind: kind, issue: stage.issue, report: reportFailure))
+        .onChange(of: stage.issue) { _, next in
+            // Compass read failure only. Ball shake, shout and quiet hold keep their own lines.
+            guard kind == .compass, (next == .missingSamples || next == .sensorUnavailable) else { return }
+            compassReadFailureToast = locale.pick("方向读取失败，请重试或退出", "Could not read the direction. Try again or leave")
+        }
+        .cyToast(verbatimMessage: $compassReadFailureToast)
     }
 
     /// MP `bl__skip` / `cp__skip` / `qt__skip` / `sh__skip`: 跳过这一站 only when the server says `canSkip` (two failed

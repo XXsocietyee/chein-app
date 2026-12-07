@@ -19,6 +19,7 @@ import SwiftUI
     @State private var restored = false
     /// MP `onPick` toast on a card that cannot be used: 这一步已经换过了 / 背包里还没有「X」.
     @State private var hint: Text?
+    @Environment(\.locale) private var locale
 
     private var plan: PlayKitBarterPlan { PlayKitBarterPlan(segment) }
     private var locked: Bool { segment["passed"].bool == true || segment["finished"].bool == true || !enabled }
@@ -146,10 +147,15 @@ import SwiftUI
         guard segment["passed"].bool != true else { return nil }
         let payload: [String: PlayWireValue] = ["order": .array(order.map(PlayWireValue.string))]
         let cooling = cooldownLeft > 0
-        return NativeGameSubmit(title: cooling ? Text("playkit.cooldown.retryShort \(cooldownLeft)") : Text("playkit.barter.submit"),
-                                enabled: !locked && view.canSubmit && !cooling, busy: busy,
+        // MP `submitting`: the button stays 提交中… and is spoken as 提交中. The shell's busy flag
+        // would replace that title with a spinner and speak 正在判定….
+        let submitting = busy
+        return NativeGameSubmit(title: submitting ? Text(verbatim: locale.pick("提交中…", "Submitting…"))
+                                    : (cooling ? Text("playkit.cooldown.retryShort \(cooldownLeft)") : Text("playkit.barter.submit")),
+                                enabled: !locked && view.canSubmit && !cooling && !submitting, busy: false,
                                 identifier: "playkit.submit.barter", action: { requestReview("SUBMIT_BARTER", payload, {}) },
-                                accessibilityLabel: cooling ? Text("playkit.cooldown.a11ySubmit \(cooldownLeft)") : nil)
+                                accessibilityLabel: submitting ? Text(verbatim: locale.pick("提交中", "Submitting"))
+                                    : (cooling ? Text("playkit.cooldown.a11ySubmit \(cooldownLeft)") : nil))
     }
 }
 
