@@ -3,6 +3,7 @@ import SwiftUI
 @MainActor struct SessionHomeFeedView:View {
     @EnvironmentObject private var session:AppSession
     var onSignIn:(()->Void)? = nil
+    /// Call sites still pass this. `pages/index/index.wxml` at de13d8e3 does not paint a roam rail, so the home does not call it.
     var onStartRoam:(()->Void)? = nil
     @State private var router = AppRouter()
     /// R8-PC-A1-1 MP-first: the 首页 city is a local label only (MP `onManualCityChange`), never the global roam centre.
@@ -11,43 +12,22 @@ import SwiftUI
     private var homeCityLabel: String? { homeCityStored.isEmpty ? nil : homeCityStored }
     /// One hero namespace for the Explore stack: feed cards are zoom sources, the pushed detail is the destination.
     @Namespace private var hero
-    @State private var activeContinuationScope:PlaySessionScope?=nil
-    @State private var continuationCoordinator = HomeContinuationCoordinator()
-    @State private var continuationCards:[HomeIndexParityPresentation.ContinuationCard]=[]
-    @State private var continuationReadAvailability:HomeContinuationReadAvailability = .unauthenticated
     @State private var todayTicket:HomeTodayCandidate?=nil
     @State private var showsTodayTickets=false
-    /// P-021 / P-026: 首页 searches in place with the system search field; one model for list and map.
-    @State private var search = GlobalSearchSession()
-    @QuestifyReduceMotion private var reduceMotion
-    @State private var showsTemplates=false
-    @State private var showsCreate=false
-    @State private var showsSquare=false
-    /// Plan audit H-17: the 动态 entry shows only while the owner-bound community read gate is open
-    /// (`communityFeatures().read`, the same gate `SquareBrowserView` reads); closed / unread → no dead entry (P27).
-    @State private var squareCommunityOpen=false
     @State private var showsOfficialEvents=false
-    @State private var showsProjectEditor=false
     @State private var showsClubApplication=false
     @State private var showsMerchantApplication=false
     @State private var showsMiniGames = false
-    @State private var showsSearchMap = false
     /// mp-nav r3: a link / notification page pushed on this stack (see `HomeLanding`).
     @State private var landingRoute: MPParityRoute?
     @Environment(RootPresentationCoordinator.self) private var presentation: RootPresentationCoordinator?
     @Environment(\.locale) private var locale
-    @Environment(\.rootTabSwitch) private var rootTabSwitch
     @StateObject private var cityConsent = HomeCityLocationConsentModel()
     @State private var showsHomeCitySettings = false
     @State private var homeCitySettingsOffered = false
     var body:some View {
         navigationRoot
         .id(session.homeFeedReader.scope)
-        // MP pages/index/index.js:1122: live load 继续探索 active game sessions & joined registrations for signed-in users.
-        .task(id: session.currentHomeContinuationOwnerScope) {
-            guard session.isSignedIn && session.isConfigured else { return }
-            await reloadContinuationCards()
-        }
         .task(id:session.ticketWalletReader.scope) { await reloadTodayTicket() }
         .task(id:session.homeFeedReader.scope) { await cityConsent.refresh(session) }
         .task(id:session.sessionRevision) { await cityConsent.refresh(session) }
@@ -56,84 +36,13 @@ import SwiftUI
         .onChange(of:session.homeFeedReader.scope) { _,_ in resetForHomeScopeChange() }
         .onChange(of:session.officialEventReader.scope) { _,_ in showsOfficialEvents=false }
         .onChange(of:session.sessionRevision) { _,_ in resetForSessionRevisionChange() }
-        .cySheet(isPresented:$showsProjectEditor) { Group {
-            NavigationStack {
-                ProjectEditLaunchView().toolbar {
-                    ToolbarItem(placement:.cancellationAction) {
-                        Button("action.close") { showsProjectEditor=false }
-                            .accessibilityIdentifier("projectEditor.close")
-                    }
-                }
-            }.id(session.sessionRevision)
-            .themeDomain(.topicEditor)
-        }.cySheet(detents: [.large])
-        }
-        .cySheet(isPresented:$showsCreate) {
-            NavigationStack {
-                DiscoveryTemplateBrowserView(reader: session, authoringFactory: { session.templateAuthoringEditor(adopting: $0) }, authoringRevision: session.sessionRevision, authoringCompletion: session.templateAuthoringCompletionContext,
-                    publishDestination: { AnyView(SessionPublishingModesView().environmentObject(session).id(session.publishingSession?.epoch)) },
-                    searchDestination: { AnyView(SessionLinkedSearchView().environmentObject(session)) },
-                    inboxDestination: { AnyView(SessionMessagingHome(session: session)) })
-                    .toolbar {
-                        ToolbarItem(placement:.cancellationAction) {
-                            Button("action.close") { showsCreate=false }
-                                .accessibilityIdentifier("create.close")
-                        }
-                    }
-            }
-            .id(session.templateAuthoringViewIdentity)
-            .cyPlayerSheetGlass()
-        }
-        .cySheet(isPresented:$showsTemplates) {
-            NavigationStack {
-                // PC-A-2-6: 浏览模板 keeps 发布 like the 发布 tab entry.
-                DiscoveryTemplateBrowserView(reader: session, authoringFactory: { session.templateAuthoringEditor(adopting: $0) }, authoringRevision: session.sessionRevision, authoringCompletion: session.templateAuthoringCompletionContext,
-                    publishDestination: { AnyView(SessionPublishingModesView().environmentObject(session).id(session.publishingSession?.epoch)) },
-                    searchDestination: { AnyView(SessionLinkedSearchView().environmentObject(session)) },
-                    inboxDestination: { AnyView(SessionMessagingHome(session: session)) }).id(session.templateAuthoringViewIdentity)
-                    .toolbar {
-                        ToolbarItem(placement:.cancellationAction) {
-                            Button("action.close") { showsTemplates=false }
-                                .accessibilityIdentifier("templates.close")
-                        }
-                    }
-            }
-            .cyPlayerSheetGlass()
-        }
-    }
-    /// Plan audit H-17: one gate read per reader scope; any failure keeps the entry hidden.
-    private func loadSquareCommunityGate() async {
-        let features: SquareCommunityFeatures? = try? await session.squareReader.communityFeatures()
-        squareCommunityOpen = features?.read == true
-    }
-    /// verify-r1 2.5: the former header ⋯ items, shown in the 更多玩法 menu under the greeting.
-    private var homeMoreMenuContent: AnyView {
-        AnyView(Group {
-            if squareCommunityOpen {
-                Button("square.title",systemImage:"square.grid.2x2") { showsSquare=true }
-                    .accessibilityIdentifier("homeFeed.openSquare")
-            }
-            Button("official.title",systemImage:"sparkles") { showsOfficialEvents=true }
-                .accessibilityIdentifier("homeFeed.openOfficialEvents")
-            // Templates stay reachable for guests: browse-only, so the capability is the discovery read (`isConfigured`).
-            if session.isConfigured {
-                // mp-nav r3: templates are the MP 发布 tab (pages/template/index, switchTab); the sheet copy is only for hosts without a tab switch.
-                Button("discovery.browseTemplates",systemImage:"square.stack.3d.up") { if rootTabSwitch.isAvailable { rootTabSwitch(.publish) } else { showsTemplates=true } }
-                    .accessibilityIdentifier("homeFeed.openTemplates")
-            }
-            Button("projectEdit.title", systemImage:"square.and.pencil") { showsProjectEditor=true }
-                .accessibilityIdentifier("homeFeed.openProjectEditor")
-        })
     }
     /// Opens a landed link page as the only page above 首页, so back returns to the feed (MP home button).
     private func openHomeLanding() {
         guard let presentation, let landing = presentation.homeLanding else { return }
         presentation.homeLanding = nil
-        search.isPresented = false
-        activeContinuationScope = nil
         showsOfficialEvents = false
         showsClubApplication = false
-        showsSearchMap = false
         router.resetHome()
         switch landing.target {
         case .page(let route):
@@ -157,46 +66,15 @@ import SwiftUI
                 viewerIsMerchant: session.account?.role == "merchant",
                 selectedCity: homeCityLabel ?? session.roamArea?.label,
                 showsHeroBanners: true,
-                continuationCards: continuationCards,
-                continuationReadAvailability: continuationReadAvailability,
                 onActionBanner: handleActionBanner,
-                onContinuation: handleContinuation,
-                onRetryContinuation: { Task { await reloadContinuationCards() } },
                 todayTicket: todayTicket,
                 onOpenTodayTicket: { showsTodayTickets=true },
-                onStartRoam: onStartRoam,
                 // R7-PC-A1-1 (r1 PC-A-1-3): MP `onManualCityChange` — the 首页 city menu is live.
                 onSelectCity: { city, nationwide in selectHomeCity(city, nationwide: nationwide) },
                 onLocateCity: session.account == nil ? nil : { relocateHomeCity() },
-                cityLocationConsent: cityConsent.asks ? (agree: { agreeAndLocateHomeCity() }, decline: { cityConsent.decline() }) : nil,
-                // R7-PC-A5-1 (r1 PC-A-5-1): the hero map button opens the city map, the field opens the list search.
-                onOpenUnifiedSearch: { mode in if mode == .map { showsSearchMap = true } else { search.isPresented = true } },
-                cityRail: AnyView(CitySessionHomeRail(onOpenMap: { onStartRoam?() })),
-                aiShowcase: AnyView(SessionHomeAIShowcase())
+                cityLocationConsent: cityConsent.asks ? (agree: { agreeAndLocateHomeCity() }, decline: { cityConsent.decline() }) : nil
             ) { router.pushHome($0) }
                 .cyHeroNamespace(hero)
-                // P-021: results cover the feed while the field is active; VoiceOver reads only the visible layer.
-                .accessibilityHidden(search.isPresented)
-                .overlay { searchResults }
-                .animation(reduceMotion ? nil : .default, value: search.isPresented)
-                .globalSearchField(search)
-                .onChange(of: search.isPresented) { _, presented in if !presented { search.reset() } }
-                // Design hand-off r1 PL-11: 消息 is the first trailing action on every tab root.
-                .modifier(SessionMessagingToolbarEntry(session: session))
-                // verify-r1 2.5 / N-12 (owner Q9): the 首页 bar is 消息 then map. Search is the system field under the
-                // title (P-021); the map button opens the map presentation of the same search (P-026).
-                .toolbar {
-                    ToolbarItem(placement:.topBarTrailing) {
-                        Button { showsSearchMap = true } label: {
-                            Label { Text(verbatim: UnifiedSearchExperience.PresentationMode.map.title(locale: locale)) } icon: { Image(systemName: "map") }
-                        }
-                            .labelStyle(.iconOnly).frame(minWidth:44,minHeight:44)
-                            .accessibilityHint(Text("homeSearch.mapHint"))
-                            .accessibilityIdentifier("homeFeed.openGlobalSearch")
-                    }
-                }
-                .environment(\.homeMoreMenuContent, homeMoreMenuContent)
-                .task(id: session.squareReader.scope) { await loadSquareCommunityGate() }
                 .navigationDestination(for:AppRoute.self) { route in
                     Group {
                         switch route.homeFeedDestination {
@@ -208,10 +86,6 @@ import SwiftUI
                         }
                     }
                     .cyPushedChrome()
-                }
-                .navigationDestination(item:$activeContinuationScope) { scope in
-                    continuationDestination(scope)
-                        .cyPushedChrome()
                 }
                 // mp-nav r3: MP banners navigateTo /pages/activity/list/index and /pages/club/apply/index (full pages): push.
                 .navigationDestination(isPresented:$showsOfficialEvents) {
@@ -229,12 +103,6 @@ import SwiftUI
                     MPParityDestination(route: route)
                         .cyPushedChrome()
                 }
-                // mp-nav r3: 动态 is MP pages/square/list/index (navigateTo): a push with system back, no 关闭, no nested stack.
-                .navigationDestination(isPresented:$showsSquare) {
-                    SessionSquareBrowserView(session: session, onClose: nil, onSignIn: { showsSquare = false; onSignIn?() }, embedsNavigationStack: false)
-                        .id(session.squareReader.scope)
-                        .cyPushedChrome()
-                }
                 // mp-nav r3: today's ticket opens the MP 票夹 page (subpackageMember/signup/index, navigateTo): a push like 我的 → 票夹.
                 .navigationDestination(isPresented:$showsTodayTickets) {
                     SessionTicketWalletHost(isPushed: true).environmentObject(session)
@@ -248,26 +116,9 @@ import SwiftUI
                         .accessibilityIdentifier("homeIndex.miniGames")
                         .cyPushedChrome()
                 }
-                // mp-nav r3: MP pages/searchmap/index is a page (map search, not play): push it with an inline title.
-                .navigationDestination(isPresented:$showsSearchMap) {
-                    SessionLinkedSearchView(initialQuery: mapQuery, startsOnMap: true, initialArea: homeMapArea, onSignIn: { showsSearchMap = false; onSignIn?() })
-                        .environmentObject(session)
-                        .cyPushedChrome()
-                }
         }
         .onChange(of: presentation?.homeLanding, initial: true) { _, _ in openHomeLanding() }
         .cySheet(isPresented:$showsMerchantApplication) { merchantApplicationSheet.themeDomain(.merchant).cySheet(detents: [.large]) }
-    }
-    @ViewBuilder private func continuationDestination(_ scope: PlaySessionScope) -> some View {
-        if session.playExperience(for: scope) != nil {
-            SessionPlayRuntimeView(session: session, destination: .journey(scope))
-                .environment(\.playThemeAuxiliaryProvider, session.playThemeAuxiliaryProvider)
-        } else {
-            switch scope {
-            case .activity(let id): ActivityDetailView(id:id,reader:session,playReaderForActivity:{ session.playReader(for:.activity($0)) },registrationEnabled:true)
-            case .topic(let id): SessionTopicDetailView(id: id, session: session)
-            }
-        }
     }
     /// R7-PC-A1-2 (r1 PC-A-1-5): MP `/pages/club/apply/index` — the club host application, the same screen the
     /// deep link opens, not the club browser.
@@ -292,53 +143,13 @@ import SwiftUI
     }
     private func resetForHomeScopeChange() {
         router.resetHome()
-        activeContinuationScope=nil
-        continuationCoordinator.reset()
-        continuationCards=[]
-        continuationReadAvailability = .unauthenticated
-        search.isPresented = false
-        search.reset()
-        showsTemplates=false
-        showsSquare=false
         showsOfficialEvents=false
-        showsProjectEditor=false
         showsClubApplication=false
         showsMerchantApplication=false
-        showsSearchMap=false
     }
     private func resetForSessionRevisionChange() {
-        activeContinuationScope=nil
-        continuationCoordinator.reset()
-        continuationCards=[]
-        continuationReadAvailability = .unauthenticated
-        showsProjectEditor=false
         showsClubApplication=false
         showsMerchantApplication=false
-    }
-    // MARK: In-place search (P-021)
-
-    /// Settings / Mail pattern: the system field sits in the 首页 bar; while it is active, history, suggestions and
-    /// results cover the feed in place. The feed stays mounted underneath, so Cancel returns to it as it was.
-    @ViewBuilder private var searchResults: some View {
-        if search.isPresented {
-            SessionGlobalSearchView(searchSession: search, onSignIn: { search.isPresented = false; onSignIn?() })
-                .environment(\.globalTemplateSearch, .session(session))
-                .cyGroupedBackground()
-                .transition(.opacity)
-                .id(session.searchMapReader.scope)
-        }
-    }
-    /// The map presentation of the same query (P-026): the keyword typed so far travels with it.
-    private var mapQuery: GlobalSearchQuery? {
-        let keyword = search.keyword.trimmingCharacters(in: .whitespacesAndNewlines)
-        return keyword.isEmpty ? nil : GlobalSearchQuery(keyword: keyword)
-    }
-    /// Function audit P2-3: the area the 首页 map opens on — the area already chosen for roam/search, else the centre of
-    /// the 首页 city label (`HomeCityCentre`). Nil (unknown city) keeps the 选择区域 prompt. Reads no location.
-    private var homeMapArea: RoamSearchArea? {
-        if let area = session.roamArea { return area }
-        guard let city = homeCityLabel, let centre = HomeCityCentre.coordinate(for: city) else { return nil }
-        return RoamSearchArea(coordinate: centre, label: city)
     }
     /// Function audit P2-3b, MP `getHomeCityLocation` after 同意: record consent, then one foreground fix (the tap is the
     /// permission ask) matched on the device to the nearest supported 首页 city. The coordinate is not sent anywhere;
@@ -411,27 +222,7 @@ import SwiftUI
             break
         }
     }
-    private func handleContinuation(_ card: HomeIndexParityPresentation.ContinuationCard) {
-        Task {
-            let decision = await continuationCoordinator.verifyNavigation(
-                for: card,
-                currentOwnerScope: { session.currentHomeContinuationOwnerScope },
-                canEnterRuntime: { session.playExperience(for: $0) != nil },
-                hasDurableOrLivePause: { await session.hasResumablePlayState(for: $0) }
-            )
-            continuationCards = continuationCoordinator.cards
-            continuationReadAvailability = continuationCoordinator.readAvailability
-            switch decision {
-            case .enterRuntime(let scope):
-                activeContinuationScope = scope
-            case .openDetail(let destination):
-                router.pushHome(destination)
-            case .staleRejected:
-                await reloadContinuationCards()
-            }
-        }
-    }
-    /// Ticket-within-24h from the wallet read. Not configured, signed out, failed or cancelled => nil (card stays "start a roam").
+    /// Ticket-within-24h from the wallet read. Not configured, signed out, failed or cancelled => nil.
     /// There is no club-event input: the club home read carries id/title/cover/clubId with no start date, so "today" is unknown.
     private func reloadTodayTicket() async {
         let reader = session.ticketWalletReader
@@ -442,19 +233,6 @@ import SwiftUI
             todayTicket = HomeTodayCandidate.nextTicket(from: snapshot.tickets, now: Date())
             QuestWidgetBoardPublisher.nextTicket(todayTicket)
         } catch is CancellationError { return } catch { todayTicket = nil }
-    }
-    private func reloadContinuationCards() async {
-        let reader = session.playerJourneyReader
-        let cards = await continuationCoordinator.reload(
-            ownerScope: session.currentHomeContinuationOwnerScope,
-            isAuthenticated: session.isSignedIn && session.account != nil && reader.isAuthenticated,
-            isJourneyReadConfigured: reader.isConfigured,
-            currentOwnerScope: { session.currentHomeContinuationOwnerScope },
-            loadParticipations: { try await reader.participations() },
-            loadPausedRuns: { records in await session.loadPausedContinueRuns(participations: records) }
-        )
-        continuationCards = cards
-        continuationReadAvailability = continuationCoordinator.readAvailability
     }
 }
 
