@@ -11,7 +11,6 @@ import QuestifyCore
     private enum LoadState: Equatable { case loading, ready([OfficialRoute]), empty, failed, offline }
     @State private var state: LoadState = .loading
     @Environment(\.locale) private var locale
-    @Environment(\.dismiss) private var dismiss
     @ScaledMetric(relativeTo: .body) private var coverSide: CGFloat = 44
     private var isChinese: Bool { locale.language.languageCode?.identifier == "zh" }
 
@@ -28,14 +27,9 @@ import QuestifyCore
                         .accessibilityIdentifier("officialRoute.row." + route.id)
                 }
             case .empty:
-                ContentUnavailableView {
-                    Label("nativeR2.mapHome.routes.empty", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-                } actions: { CYStateActions {
-                    Button("roamSub.w208.poi.backToMap") { dismiss() }
-                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
-                        .accessibilityIdentifier("officialRoute.list.empty.backToMap")
-                } }
-                .accessibilityIdentifier("officialRoute.list.empty").listRowBackground(Color.clear)
+                // MP official-routes cy-empty: title only (还没有上架的官方线路). No subtitle and no action.
+                ContentUnavailableView("nativeR2.mapHome.routes.empty", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                    .accessibilityIdentifier("officialRoute.list.empty").listRowBackground(Color.clear)
             case .failed, .offline:
                 ContentUnavailableView {
                     // MP official-routes/index.wxml:10: one error title (线路加载失败); offline only changes the glyph.
@@ -111,25 +105,25 @@ import QuestifyCore
                 CYSkeleton(variant: .feedCard, label: "nativeR2.mapHome.loading")
                     .listRowBackground(Color.clear)
             case .ready(let detail):
-                // MP official-route: title = route name, subtitle = metaText (city · distance · duration), the cover,
+                // MP official-route body, after cy-page-title (name + metaText): cover only when the route has one,
                 // then 节点（N） and the stop rows (order, name, address, 参考停留).
-                Section {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: detail.route.name).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                        let meta = OfficialRouteMeta.text(detail.route, chinese: isChinese)
+                let meta = OfficialRouteMeta.text(detail.route, chinese: isChinese)
+                let cover = detail.route.previewImage.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !meta.isEmpty || !cover.isEmpty {
+                    Section {
                         if !meta.isEmpty {
                             Text(verbatim: meta).font(.subheadline).foregroundStyle(.secondary)
                         }
-                    }
-                    if !detail.route.previewImage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Color.clear.aspectRatio(1.6, contentMode: .fit)
-                            .overlay {
-                                E1CoverArt(seed: detail.route.name, symbol: "point.topleft.down.to.point.bottomright.curvepath",
-                                           imageURL: detail.route.previewImage)
-                            }
-                            .clipShape(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
-                            .listRowInsets(EdgeInsets())
-                            .accessibilityHidden(true)
+                        if !cover.isEmpty {
+                            Color.clear.aspectRatio(1.6, contentMode: .fit)
+                                .overlay {
+                                    E1CoverArt(seed: detail.route.name, symbol: "point.topleft.down.to.point.bottomright.curvepath",
+                                               imageURL: detail.route.previewImage)
+                                }
+                                .clipShape(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+                                .listRowInsets(EdgeInsets())
+                                .accessibilityHidden(true)
+                        }
                     }
                 }
                 Section {
@@ -157,6 +151,8 @@ import QuestifyCore
             }
         }
         .listStyle(.insetGrouped)
+        // MP cy-page-title: route.name, or 线路详情 while loading and on error / not-found.
+        .navigationTitle(detailNavigationTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let share = shareLink {
@@ -174,6 +170,15 @@ import QuestifyCore
         }
         .task(id: routeID) { await load() }
         .accessibilityIdentifier("officialRoute.detail")
+    }
+
+    /// MP `route.name || '线路详情'` on `cy-page-title` (official-route/index.wxml). The name is the bar title, not a body heading.
+    private var detailNavigationTitle: Text {
+        if case .ready(let detail) = state {
+            let name = detail.route.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !name.isEmpty { return Text(verbatim: name) }
+        }
+        return Text("officialRoute.detail.title")
     }
 
     /// Only a loaded route with a canonical id has a public link (the MP shares the ready route's name).
