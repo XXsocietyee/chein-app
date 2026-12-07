@@ -31,6 +31,7 @@ import SwiftUI
                         .padding(.horizontal, CYDS.Space.pageX)
                 }
                 // Mini-program order: 周榜 / 总榜 chips first; 积分榜 / 成长榜 chips sit between the podium and the rows.
+                // MP leaderboard index.wxml (de13d8e3): 分隔线去掉. No hairline between the chips and the board.
                 VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                     GrowthBoardChips(title: "growth.board.period", selection: $query.period, options: GrowthBoardPeriod.allCases) { "growth.period." + $0.rawValue }
                         .accessibilityIdentifier("growth.board.period")
@@ -38,9 +39,6 @@ import SwiftUI
                 }
                 .padding(.horizontal, CYDS.Space.pageX)
                 .padding(.top, CYDS.Space.x2)
-                Divider()
-                    .overlay(CYDS.Tone.hairline)
-                    .padding(.horizontal, CYDS.Space.pageX)
                 if !reader.isAuthenticated {
                     CYGroupedSectionCard { GrowthCenterIssueView(issue: .login) }
                 } else if !reader.isConfigured {
