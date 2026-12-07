@@ -47,6 +47,8 @@ public struct OfficialAttendanceSnapshot: Equatable {
     public var dutyEndMs: Double? = nil
     public var receiving: Bool? = nil
     public var receivingReason: String = ""
+    /// MP `config.publicConfirmed`: the organizer has confirmed the duty phones may be shown.
+    public var publicConfirmed: Bool = false
 
     public init(dutyState: String = "", configVersion: Int? = nil, meetingName: String = "",
                 meetingAddress: String = "", latitude: Double? = nil, longitude: Double? = nil,
@@ -90,6 +92,11 @@ public struct OfficialAttendanceSnapshot: Equatable {
         dutyEndMs = dbl(cfg, "dutyEnd")
         receiving = raw["receiving"] as? Bool
         receivingReason = str(raw, "receivingReason")
+        if let flag = cfg["publicConfirmed"] as? Bool {
+            publicConfirmed = flag
+        } else if let number = cfg["publicConfirmed"] as? NSNumber {
+            publicConfirmed = number.boolValue
+        }
     }
 }
 

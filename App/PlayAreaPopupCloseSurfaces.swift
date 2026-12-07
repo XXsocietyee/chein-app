@@ -179,7 +179,8 @@ struct PlayAttendanceDialModal: View {
 
     var body: some View {
         CYModal(
-            title: PlayCloseCopy.text("拨打电话", "Call organizer", locale),
+            // event-attendance/index.js contact(): title is empty; the question is the body. Confirm is 拨打.
+            title: "",
             message: PlayCloseCopy.text("拨打「\(hostName)」的电话？", "Call \(hostName)?", locale),
             cancelTitle: PlayCloseCopy.cancel(locale),
             confirmTitle: PlayCloseCopy.text("拨打", "Call", locale),
@@ -336,8 +337,15 @@ struct PlayCloseResultSheet: View {
     @State private var snapshot: OfficialAttendanceSnapshot?
     @State private var contact: OfficialPlayContact?
     @State private var loaded = false
-    @State private var showingCodeSheet = false
     @State private var showingMyCode = false
+    @State private var showingScan = false
+    @State private var scanFilled = false
+    @State private var notice = ""
+    @State private var form: [String: String] = [:]
+    @State private var publicConfirmed = false
+    @State private var formSeeded = false
+    @State private var showingSaveConfirm = false
+    @State private var showingVerifyConfirm = false
     @State private var showingRotateConfirm = false
     @State private var showingDialConfirm = false
     @State private var claimUnknown = false
@@ -358,26 +366,62 @@ struct PlayCloseResultSheet: View {
             if organizer {
                 organizerSection
             } else if !loaded {
-                // P10: say what is happening while the first read runs (also keeps the load task attached).
-                Section {
-                    Label { Text(verbatim: PlayCloseCopy.text("正在读取集合与签到信息…", "Loading meeting and check-in info…", locale)) } icon: { ProgressView() }
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("attendance.player.loading")
-                }
+                // Player wxml paints nothing until the read returns or fails. The task stays on this group.
+                EmptyView()
             } else {
                 meetSection
                 checkinSection
             }
         }
-        .task(id: eventID) { await load() }
-        .cySheet(isPresented: $showingCodeSheet) { organizerCodeSheet }
+        .task(id: eventID) {
+            formSeeded = false
+            await load()
+        }
         .sheet(isPresented: $showingMyCode) { myCodeSheet }
-        .cyModalOverlay(isPresented: showingRotateConfirm) {
-            PlayAttendanceRotateModal(
-                busy: busy,
-                onCancel: { showingRotateConfirm = false },
-                onConfirm: { rotateCode() }
+        .sheet(isPresented: $showingScan, onDismiss: {
+            if !scanFilled {
+                notice = PlayCloseCopy.text("未取得签到码，可手动输入后核验", "No code was read. Type it, then verify.", locale)
+            }
+        }) {
+            NativeQRScanner { code in
+                scanFilled = true
+                inputCredential = code
+                notice = PlayCloseCopy.text("请核对候选码后点击核验", "Check the code, then tap verify.", locale)
+            }
+        }
+        .onChange(of: showingScan) { _, open in
+            if open { scanFilled = false }
+        }
+        .cyModalOverlay(isPresented: showingSaveConfirm) {
+            organizerConfirm(
+                message: PlayCloseCopy.text("保存并公开本场值班电话、岗位、时段和集合点；不会发送通知。",
+                                            "This saves and publishes the duty phone, role, window, and meeting point. It does not send a notice.", locale),
+                onCancel: { showingSaveConfirm = false },
+                onConfirm: { showingSaveConfirm = false; submitConfig() }
             )
+        }
+        .cyModalOverlay(isPresented: showingVerifyConfirm) {
+            organizerConfirm(
+                message: PlayCloseCopy.text("核验到场签到，不核销任何权益。", "This records attendance. It does not redeem anything.", locale),
+                onCancel: { showingVerifyConfirm = false },
+                onConfirm: { showingVerifyConfirm = false; submitVerify() }
+            )
+        }
+        .cyModalOverlay(isPresented: showingRotateConfirm) {
+            if organizer {
+                organizerConfirm(
+                    message: PlayCloseCopy.text("换码后旧码立即失效，已经签到的记录不会撤销。",
+                                                "The old code stops working immediately. Check-ins already recorded stay.", locale),
+                    onCancel: { showingRotateConfirm = false },
+                    onConfirm: { showingRotateConfirm = false; rotateCode() }
+                )
+            } else {
+                PlayAttendanceRotateModal(
+                    busy: busy,
+                    onCancel: { showingRotateConfirm = false },
+                    onConfirm: { rotateCode() }
+                )
+            }
         }
         .cyModalOverlay(isPresented: showingDialConfirm) {
             PlayAttendanceDialModal(
@@ -537,23 +581,15 @@ struct PlayCloseResultSheet: View {
         if snapshot?.credential.isEmpty != false, !busy { claimCode() }
     }
 
-    /// MP cy-error 加载失败 · 重试 for the check-in code: one system state with the reason and one retry.
+    /// MP `ev-code__state`: one tappable line, 正在加载… or 加载失败 · 轻点重试.
     private var myCodeFailure: some View {
-        ContentUnavailableView {
-            Label {
-                Text(verbatim: PlayCloseCopy.text("签到码加载失败", "Couldn't load your check-in code", locale))
-            } icon: {
-                Image(systemName: "exclamationmark.triangle")
-            }
-        } description: {
-            Text(verbatim: PlayCloseCopy.text("请检查网络后重试", "Check your connection and try again.", locale))
-        } actions: {
-            CYStateActionButton(style: .secondary, action: { claimCode() }) {
-                Text(verbatim: PlayCloseCopy.text("重试", "Retry", locale))
-            }
-            .disabled(busy)
-            .accessibilityIdentifier("attendance.code.retry")
+        Button { claimCode() } label: {
+            Text(verbatim: PlayCloseCopy.text("加载失败 · 轻点重试", "Couldn't load. Tap to retry.", locale))
+                .multilineTextAlignment(.center)
         }
+        .buttonStyle(.plain)
+        .disabled(busy)
+        .accessibilityIdentifier("attendance.code.retry")
     }
 
     /// MP `cy-sheet` 我的签到码: QR (or 正在加载… / 加载失败 · 轻点重试), 号码布, 更换签到码 before check-in.
@@ -567,13 +603,13 @@ struct PlayCloseResultSheet: View {
                         } else if phase.error != nil {
                             myCodeFailure
                         } else {
-                            ProgressView { Text(verbatim: PlayCloseCopy.text("加载中…", "Loading…", locale)) }
+                            ProgressView { Text(verbatim: PlayCloseCopy.text("正在加载…", "Loading…", locale)) }
                         }
                     }
                         .frame(maxWidth: 240, maxHeight: 240)
                         .accessibilityLabel(Text(verbatim: PlayCloseCopy.text("我的签到码", "My check-in code", locale)))
                 } else if busy || !loaded {
-                    ProgressView { Text(verbatim: PlayCloseCopy.text("加载中…", "Loading…", locale)) }
+                    ProgressView { Text(verbatim: PlayCloseCopy.text("正在加载…", "Loading…", locale)) }
                 } else {
                     myCodeFailure
                 }
@@ -605,56 +641,216 @@ struct PlayCloseResultSheet: View {
         .accessibilityIdentifier("attendance.code.sheet")
     }
 
-    // MARK: Organizer (unchanged entry: code settings and verification)
+    // MARK: Organizer — pages/activity/components/event-attendance (organizer=true)
 
-    private var organizerSection: some View {
+    private static let organizerFields: [(key: String, label: String)] = [
+        ("phone", "公开值班电话"), ("role", "值班岗位"), ("backupPhone", "备用电话（选填）"), ("backupRole", "备用岗位"),
+        ("dutyStart", "值班开始（北京时间 YYYY-MM-DDTHH:mm）"), ("dutyEnd", "值班结束（北京时间 YYYY-MM-DDTHH:mm）"),
+        ("meetingName", "集合点名称"), ("meetingAddress", "集合点地址"), ("latitude", "纬度"), ("longitude", "经度"),
+        ("checkinOpenAt", "签到开始（北京时间 YYYY-MM-DDTHH:mm）"), ("checkinCloseAt", "签到结束（北京时间 YYYY-MM-DDTHH:mm）")
+    ]
+    private static let organizerTimes: Set<String> = ["dutyStart", "dutyEnd", "checkinOpenAt", "checkinCloseAt"]
+
+    @ViewBuilder private var organizerSection: some View {
         Section {
-            if let snapshot {
-                if !snapshot.meetingName.isEmpty {
-                    LabeledContent(PlayCloseCopy.text("集合点", "Meeting point", locale), value: snapshot.meetingName)
+            if !loaded {
+                Text(verbatim: PlayCloseCopy.text("正在读取", "Loading", locale))
+                    .accessibilityIdentifier("attendance.organizer.loading")
+            } else if loadFailed {
+                CYInlineError(
+                    text: Text(verbatim: PlayCloseCopy.text("联系及签到信息读取失败，请重试", "Couldn't read contact and check-in info. Try again.", locale)),
+                    retryTitle: nil,
+                    retryText: Text(verbatim: PlayCloseCopy.text("重试读取", "Read again", locale)),
+                    retryIdentifier: "attendance.organizer.retry",
+                    onRetry: { Task { await load() } }
+                )
+            } else if let snapshot {
+                Text(verbatim: dutyLabel(snapshot.dutyState))
+                Text(verbatim: dutyWindow(snapshot) + PlayCloseCopy.text("（北京时间）", " (Beijing time)", locale))
+                if !snapshot.phone.isEmpty {
+                    Text(verbatim: "\(snapshot.role) \(snapshot.phone)")
+                    Button { callDuty(backup: false) } label: {
+                        Text(verbatim: PlayCloseCopy.text("联系值班岗位", "Call the duty post", locale))
+                    }
+                    .disabled(busy)
                 }
+                if !snapshot.backupPhone.isEmpty {
+                    Text(verbatim: "\(snapshot.backupRole) \(snapshot.backupPhone)")
+                    Button { callDuty(backup: true) } label: {
+                        Text(verbatim: PlayCloseCopy.text("联系备用岗位", "Call the backup post", locale))
+                    }
+                    .disabled(busy)
+                }
+                if !snapshot.meetingName.isEmpty || !snapshot.meetingAddress.isEmpty {
+                    Text(verbatim: PlayCloseCopy.text("集合点：\(snapshot.meetingName) · \(snapshot.meetingAddress)",
+                                                      "Meeting point: \(snapshot.meetingName) · \(snapshot.meetingAddress)", locale))
+                }
+                if let latitude = snapshot.latitude, let longitude = snapshot.longitude {
+                    Text(verbatim: PlayCloseCopy.text("集合点坐标：\(latitude), \(longitude)",
+                                                      "Meeting coordinates: \(latitude), \(longitude)", locale))
+                }
+                Text(verbatim: PlayCloseCopy.text("拨号不代表已接听或救援已受理；不上传你的位置。保险不是参与必要条件。",
+                                                  "Dialing does not mean the call was answered or a rescue was accepted. Your location is not uploaded. Insurance is not required to take part.", locale))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: PlayCloseCopy.text("签到窗口：\(checkinWindow(snapshot))（北京时间）",
+                                                  "Check-in window: \(checkinWindow(snapshot)) (Beijing time)", locale))
+                if snapshot.receiving != true, !snapshot.receivingReason.isEmpty {
+                    Text(verbatim: snapshot.receivingReason)
+                }
+                ForEach(Self.organizerFields, id: \.key) { field in
+                    CYField(label: PlayCloseCopy.text(field.label, field.label, locale), text: formBinding(field.key), isDisabled: busy)
+                }
+                Toggle(isOn: $publicConfirmed) {
+                    Text(verbatim: PlayCloseCopy.text("我已确认以上岗位电话可公开，并负责其有效性",
+                                                      "I confirm these duty phones may be shown, and I am responsible for them.", locale))
+                }
+                .disabled(busy)
+                .accessibilityLabel(Text(verbatim: PlayCloseCopy.text("确认岗位电话可公开", "Confirm the duty phones may be shown", locale)))
+                Button { beginSave() } label: {
+                    Text(verbatim: PlayCloseCopy.text("保存联系与签到配置", "Save contact and check-in settings", locale))
+                }
+                .disabled(busy)
+                .accessibilityIdentifier("attendance.organizer.save")
+                CYField(
+                    label: PlayCloseCopy.text("签到码", "Check-in code", locale),
+                    placeholder: PlayCloseCopy.text("完整签到码（不是号码布）", "Full check-in code (not the bib)", locale),
+                    text: $inputCredential,
+                    isDisabled: busy
+                )
+                Button { showingScan = true } label: {
+                    Text(verbatim: PlayCloseCopy.text("扫描候选码", "Scan a candidate code", locale))
+                }
+                .disabled(busy)
+                .accessibilityIdentifier("attendance.organizer.scan")
+                Button { askVerify() } label: {
+                    Text(verbatim: PlayCloseCopy.text("核验到场签到", "Verify check-in", locale))
+                }
+                .disabled(busy)
+                .accessibilityIdentifier("attendance.organizer.verify")
+                Button { showingRotateConfirm = true } label: {
+                    Text(verbatim: PlayCloseCopy.text("更换签到码", "Change check-in code", locale))
+                }
+                .disabled(busy)
             }
-            Button {
-                showingCodeSheet = true
-            } label: {
-                Text(verbatim: PlayCloseCopy.text("签到码设置与核验", "Check-in code & verification", locale))
+            if !notice.isEmpty {
+                Text(verbatim: notice)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("attendance.organizer.notice")
             }
-            .accessibilityIdentifier("attendance.organizer.open")
         } header: {
             Text(verbatim: PlayCloseCopy.text("赛事联络与到场签到", "Event contact & check-in", locale))
         }
     }
 
-    private var organizerCodeSheet: some View {
-        PlayCloseSheetHost(
-            title: PlayCloseCopy.text("现场签到管理", "Attendance Management", locale),
-            detents: [.half],
-            onClose: { showingCodeSheet = false }
-        ) {
-            VStack(alignment: .leading, spacing: CYSpacing.md) {
-                Button {
-                    showingCodeSheet = false
-                    showingRotateConfirm = true
-                } label: {
-                    Text(verbatim: PlayCloseCopy.text("更换签到码", "Rotate check-in code", locale))
-                }
-                .buttonStyle(CYSecondaryButtonStyle(isFullWidth: true))
-                CYField(
-                    label: PlayCloseCopy.text("签到码", "Check-in code", locale),
-                    placeholder: PlayCloseCopy.text("完整签到码（不是号码布）", "Full check-in code (not the bib)", locale),
-                    text: $inputCredential
-                )
-                Button {
-                    submitVerify()
-                } label: {
-                    Text(verbatim: PlayCloseCopy.text("核验到场签到", "Verify check-in", locale))
-                }
-                .buttonStyle(CYPrimaryButtonStyle(isFullWidth: true, isLoading: busy))
-                .disabled(busy || inputCredential.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-            .padding(CYSpacing.pageHorizontal)
-            .padding(.bottom, CYSpacing.lg)
+    private func organizerConfirm(message: String, onCancel: @escaping () -> Void, onConfirm: @escaping () -> Void) -> some View {
+        CYModal(
+            title: PlayCloseCopy.text("确认操作", "Confirm this action", locale),
+            message: message,
+            cancelTitle: PlayCloseCopy.cancel(locale),
+            confirmTitle: PlayCloseCopy.text("确定", "OK", locale),
+            isConfirmLoading: busy,
+            onCancel: onCancel,
+            onConfirm: onConfirm
+        )
+    }
+
+    private func formBinding(_ key: String) -> Binding<String> {
+        Binding(get: { form[key] ?? "" }, set: { form[key] = $0 })
+    }
+
+    private func dutyLabel(_ state: String) -> String {
+        switch state {
+        case "UNCONFIGURED": return PlayCloseCopy.text("未配置值班联络", "Duty contact is not set", locale)
+        case "NOT_STARTED": return PlayCloseCopy.text("值班尚未开始", "Duty has not started", locale)
+        case "ON_DUTY": return PlayCloseCopy.text("配置的值班时段内", "Inside the configured duty window", locale)
+        case "ENDED": return PlayCloseCopy.text("值班已结束", "Duty has ended", locale)
+        default: return PlayCloseCopy.text("值班状态未知", "Duty status is unknown", locale)
         }
+    }
+
+    private func dutyWindow(_ snapshot: OfficialAttendanceSnapshot) -> String {
+        guard let start = snapshot.dutyStartMs, let end = snapshot.dutyEndMs else { return "" }
+        return "\(beijingStamp(start)) 至 \(beijingStamp(end))"
+    }
+
+    private func checkinWindow(_ snapshot: OfficialAttendanceSnapshot) -> String {
+        guard let start = snapshot.checkinOpenAtMs, let end = snapshot.checkinCloseAtMs else {
+            return PlayCloseCopy.text("尚未配置", "Not set yet", locale)
+        }
+        return "\(beijingStamp(start)) 至 \(beijingStamp(end))"
+    }
+
+    private func beijingStamp(_ ms: Double) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 8 * 3600)
+        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        return formatter.string(from: Date(timeIntervalSince1970: ms / 1000))
+    }
+
+    private func callDuty(backup: Bool) {
+        guard let snapshot else { return }
+        let phone = backup ? snapshot.backupPhone : snapshot.phone
+        guard !phone.isEmpty else { return }
+        notice = PlayCloseCopy.text(
+            "正在打开拨号；平台无法判断接听或救援是否受理。无人接听可重拨或联系备用岗位；紧急情况请按现场情况拨打110/120。",
+            "Opening the phone app. This app cannot tell whether anyone answered. If nobody answers, call again or use the backup post. In an emergency, call 110 or 120.",
+            locale)
+        guard let url = PhoneDialLink.url(phone) else {
+            notice = PlayCloseCopy.text("拨号未完成。可重试或联系备用岗位；平台未受理救援请求。",
+                                        "The call did not start. Try again or use the backup post. No rescue request was filed.", locale)
+            return
+        }
+        openURL(url)
+    }
+
+    private func beginSave() {
+        guard snapshot != nil, !busy else { return }
+        switch configJSON() {
+        case .failure(let reason):
+            notice = reason
+        case .success:
+            notice = ""
+            showingSaveConfirm = true
+        }
+    }
+
+    private func configJSON() -> Result<String, String> {
+        var object: [String: Any] = ["publicConfirmed": publicConfirmed]
+        for field in Self.organizerFields {
+            let value = (form[field.key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if Self.organizerTimes.contains(field.key) {
+                guard value.range(of: #"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$"#, options: .regularExpression) != nil else {
+                    return .failure(PlayCloseCopy.text("时段请填写完整北京时间", "Enter the full Beijing time.", locale))
+                }
+                let parser = DateFormatter()
+                parser.locale = Locale(identifier: "en_US_POSIX")
+                parser.timeZone = TimeZone(secondsFromGMT: 8 * 3600)
+                parser.dateFormat = "yyyy-MM-dd'T'HH:mm"
+                guard let date = parser.date(from: value), beijingStamp(date.timeIntervalSince1970 * 1000) == value else {
+                    return .failure(PlayCloseCopy.text("时间无效", "That time is not valid.", locale))
+                }
+                object[field.key] = date.timeIntervalSince1970 * 1000
+            } else if field.key == "latitude" || field.key == "longitude" {
+                guard !value.isEmpty else {
+                    return .failure(PlayCloseCopy.text("请填写集合点坐标", "Enter the meeting-point coordinates.", locale))
+                }
+                guard let number = Double(value), number.isFinite else {
+                    return .failure(PlayCloseCopy.text("坐标无效", "Those coordinates are not valid.", locale))
+                }
+                object[field.key] = number
+            } else {
+                object[field.key] = form[field.key] ?? ""
+            }
+        }
+        guard publicConfirmed else {
+            return .failure(PlayCloseCopy.text("请确认联系方式可公开", "Confirm the contact details may be shown.", locale))
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: object),
+              let json = String(data: data, encoding: .utf8) else {
+            return .failure(PlayCloseCopy.text("时间无效", "That time is not valid.", locale))
+        }
+        return .success(json)
     }
 
     // MARK: Reads and commands
@@ -666,8 +862,27 @@ struct PlayCloseResultSheet: View {
         if !organizer, activityID > 0, let loadContact = popupCloseActions.loadOfficialContact {
             contact = await loadContact(activityID)
         }
-        if snapshot != nil { claimUnknown = false }
+        if let snapshot {
+            claimUnknown = false
+            seedForm(snapshot)
+        }
         loaded = true
+    }
+
+    private func seedForm(_ snapshot: OfficialAttendanceSnapshot) {
+        guard organizer, !formSeeded else { return }
+        formSeeded = true
+        func stamp(_ ms: Double?) -> String { ms.map { beijingStamp($0) } ?? "" }
+        form = [
+            "phone": snapshot.phone, "role": snapshot.role,
+            "backupPhone": snapshot.backupPhone, "backupRole": snapshot.backupRole,
+            "dutyStart": stamp(snapshot.dutyStartMs), "dutyEnd": stamp(snapshot.dutyEndMs),
+            "meetingName": snapshot.meetingName, "meetingAddress": snapshot.meetingAddress,
+            "latitude": snapshot.latitude.map { String($0) } ?? "",
+            "longitude": snapshot.longitude.map { String($0) } ?? "",
+            "checkinOpenAt": stamp(snapshot.checkinOpenAtMs), "checkinCloseAt": stamp(snapshot.checkinCloseAtMs)
+        ]
+        publicConfirmed = snapshot.publicConfirmed
     }
 
     /// MP `attendance-claim` with no fields: the server issues this player's code.
@@ -692,16 +907,39 @@ struct PlayCloseResultSheet: View {
             defer { busy = false; showingRotateConfirm = false }
             let receipt = await sendCommand(eventID, .attendanceRotate, [:])
             if receipt?.state == .applied {
-                toastMessage = PlayCloseCopy.text("签到码已更换", "Check-in code rotated", locale)
                 successTicks += 1
                 if let loadAttendance = popupCloseActions.loadAttendance {
                     snapshot = await loadAttendance(eventID, organizer)
                 }
-            } else {
-                toastMessage = PlayCloseCopy.text(receipt?.message.isEmpty == false ? (receipt?.message ?? "") : "更换签到码失败",
-                                                  "Could not rotate code", locale)
+            } else if let message = receipt?.message, !message.isEmpty {
+                if organizer { notice = message } else { toastMessage = message }
                 warningTicks += 1
             }
+        }
+    }
+
+    private func askVerify() {
+        let code = inputCredential.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard code.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil else {
+            notice = PlayCloseCopy.text("请使用完整的本场签到码，不是号码布或核销码",
+                                        "Use this event's full check-in code, not a bib or a redemption code.", locale)
+            return
+        }
+        notice = ""
+        showingVerifyConfirm = true
+    }
+
+    private func submitConfig() {
+        guard case .success(let json) = configJSON(), let sendCommand = popupCloseActions.sendAttendanceCommand else { return }
+        var fields = ["attendanceConfig": json]
+        if let version = snapshot?.configVersion { fields["configVersion"] = String(version) }
+        busy = true
+        Task {
+            defer { busy = false }
+            let receipt = await sendCommand(eventID, .attendanceConfig, fields)
+            if let message = receipt?.message, !message.isEmpty { notice = message }
+            if receipt?.state == .applied { successTicks += 1; formSeeded = false; await load() }
+            else if receipt != nil { warningTicks += 1 }
         }
     }
 
@@ -713,14 +951,11 @@ struct PlayCloseResultSheet: View {
             defer { busy = false }
             let receipt = await sendCommand(eventID, .attendanceVerify, ["credential": code])
             if receipt?.state == .applied {
-                showingCodeSheet = false
                 inputCredential = ""
-                toastMessage = PlayCloseCopy.text("核验成功", "Verified", locale)
                 successTicks += 1
                 await load()
-            } else {
-                toastMessage = PlayCloseCopy.text(receipt?.message.isEmpty == false ? (receipt?.message ?? "") : "操作未成功",
-                                                  "Action failed", locale)
+            } else if let message = receipt?.message, !message.isEmpty {
+                notice = message
                 warningTicks += 1
             }
         }
