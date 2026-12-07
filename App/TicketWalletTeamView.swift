@@ -93,12 +93,13 @@ struct TicketWalletTeamContext: Hashable {
     /// Classified read failure for the issue shell (网络没连上 / 当前队伍无法查看 / 无法查看这支队伍). Nil for a local rejection such as duplicate team ids.
     private(set) var failure: TeamReadFailureKind?
     private(set) var refused = false
+    /// 401, or a read attempted with no session. Same shell as a 403: 当前队伍无法查看 · 重新加载.
+    private(set) var authDenied = false
     init(target: TicketWalletTeamEntryState.Target, reader: any TicketWalletReading, coordinator: TeamCoordinator) {
         context = target.context; owner = target.owner; self.reader = reader; self.coordinator = coordinator
         coordinator.synchronizeSession(); teamScope = coordinator.scope
     }
-    /// mp-states r3: the session ended (sign-out or an expired token): MP `pages/team/detail` sends a guest to the global
-    /// 登录, so the page shows 登录后查看我的队伍 · 登录 instead of the "access changed, reopen this ticket" state.
+    /// The session is gone. Live detail still paints 当前队伍无法查看 · 重新加载, not a sign-in title.
     var signedOut: Bool {
         coordinator.synchronizeSession()
         return !coordinator.authenticated
@@ -116,7 +117,7 @@ struct TicketWalletTeamContext: Hashable {
     }
     func end() {
         task?.cancel(); task = nil; presentation = nil; generation = UUID(); coordinator.leaveScreen()
-        rows = []; detail = nil; selectedID = nil; loaded = false; loading = false; issue = nil; failure = nil; refused = false
+        rows = []; detail = nil; selectedID = nil; loaded = false; loading = false; issue = nil; failure = nil; refused = false; authDenied = false
     }
     private func active(_ permit: UUID) -> Bool {
         !Task.isCancelled && presentation == permit && ownerIsCurrent && coordinator.configured
@@ -143,27 +144,29 @@ struct TicketWalletTeamContext: Hashable {
     func loadTeams(presentation permit: UUID) async {
         guard active(permit) else { return }
         let request = UUID(); generation = request
-        rows = []; detail = nil; selectedID = nil; loaded = false; issue = nil; failure = nil; refused = false; loading = true
+        rows = []; detail = nil; selectedID = nil; loaded = false; issue = nil; failure = nil; refused = false; authDenied = false; loading = true
         defer { if generation == request { loading = false } }
         await coordinator.loadTeams()
         guard active(permit), generation == request else { return }
         failure = coordinator.readFailure
         refused = coordinator.readRefused
+        authDenied = coordinator.messageKey == "team.signIn"
         guard coordinator.messageKey == nil else { issue = .failed; return }
         let matches = coordinator.teams.filter(context.includes)
         guard Set(matches.map(\.id)).count == matches.count else { issue = .failed; return }
-        failure = nil; refused = false
+        failure = nil; refused = false; authDenied = false
         rows = matches; loaded = true
     }
     func loadDetail(_ team: OwnedTeam, presentation permit: UUID) async {
         guard active(permit), loaded, rows.contains(team), context.includes(team) else { return }
         let request = UUID(); generation = request
-        detail = nil; selectedID = team.id; issue = nil; failure = nil; refused = false; loading = true
+        detail = nil; selectedID = team.id; issue = nil; failure = nil; refused = false; authDenied = false; loading = true
         defer { if generation == request { loading = false } }
         await coordinator.loadDetail(.id(team.id), requireMembership: true)
         guard active(permit), generation == request else { return }
         failure = coordinator.readFailure
         refused = coordinator.readRefused
+        authDenied = coordinator.messageKey == "team.signIn"
         guard coordinator.messageKey == nil, let value = coordinator.detail else { issue = .failed; return }
         guard value.team.id == team.id, value.joined == true, context.includes(value.team) else {
             issue = .membershipChanged; return
@@ -178,8 +181,6 @@ struct TicketWalletTeamContext: Hashable {
     @State private var model: TicketWalletTeamModel
     @State private var visible = false
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.rootTabSwitch) private var rootTabSwitch
-    @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.dismiss) private var dismiss
     /// MP signup `goMyTeam` → pages/team/detail?teamId=. One owner keeps one team (the last my-teams row wins).
     /// This page opens that detail; it does not ask the player to pick a team.
@@ -189,7 +190,6 @@ struct TicketWalletTeamContext: Hashable {
         self.target = target; self.reader = reader; self.openTeam = openTeam
         _model = State(initialValue: TicketWalletTeamModel(target: target, reader: reader, coordinator: coordinator))
     }
-    private var signIn: (() -> Void)? { rootSignIn.signedOutAction(fallback: rootTabSwitch) }
     /// Live loadMyTeams overwrites ownerType:ownerId, so the last eligible row is the one goMyTeam opens.
     private var resolvedTeam: OwnedTeam? {
         guard model.loaded, model.issue == nil else { return nil }
@@ -223,7 +223,7 @@ struct TicketWalletTeamContext: Hashable {
     }
     @ViewBuilder private func content(_ offeredPresentation: UUID?) -> some View {
         if model.signedOut {
-            signInState
+            deniedShell(model.presentation)
         } else if !model.ownerIsCurrent {
             RouteUnavailableState(identifier: "ticketTeam.changed", title: Text("ticketTeam.changed"))
         } else if let issue = model.issue {
@@ -234,8 +234,12 @@ struct TicketWalletTeamContext: Hashable {
             TeamDetailView(lookup: .id(detail.team.id), coordinator: openTeam(), makeCoordinator: openTeam, requiresMembership: true)
                 .id(detail.team.id)
         } else if model.loaded && model.rows.isEmpty && model.issue == nil {
-            CYEmptyState(systemImage: "person.3", "ticketTeam.empty", detail: "ticketTeam.emptyHint")
-                .refreshable { await reloadList() }
+            // onLoad with no teamId: 队伍链接不完整, no subtitle, 返回上一页.
+            CYEmptyState(systemImage: "exclamationmark.triangle", "team.page.linkIncomplete",
+                         actionTitle: "team.page.goBack",
+                         actionStyle: .secondary,
+                         action: { dismiss() })
+                .accessibilityIdentifier("ticketTeam.issue")
         } else if let detail = model.detail {
             readOnlyMembers(detail)
                 .refreshable { await reloadList() }
@@ -247,17 +251,13 @@ struct TicketWalletTeamContext: Hashable {
                 .refreshable { await reloadList() }
         }
     }
-    @ViewBuilder private var signInState: some View {
-        if let signIn {
-            CYEmptyState(systemImage: "person.crop.circle", "team.signIn",
-                         actionTitle: "mp.common.signIn",
-                         actionStyle: .primary,
-                         action: signIn)
-                .accessibilityIdentifier("ticketTeam.signedOut")
-        } else {
-            CYEmptyState(systemImage: "person.crop.circle", "team.signIn")
-                .accessibilityIdentifier("ticketTeam.signedOut")
-        }
+    /// 401/403 and a missing session: 当前队伍无法查看, no subtitle, 重新加载.
+    @ViewBuilder private func deniedShell(_ permit: UUID?) -> some View {
+        CYEmptyState(systemImage: "exclamationmark.triangle", LocalizedStringKey(G1TJ.string("g1tj.team.denied")),
+                     actionTitle: "ticketTeam.retry",
+                     actionStyle: .secondary,
+                     action: { model.scheduleList(permit ?? model.appear()) })
+            .accessibilityIdentifier("ticketTeam.signedOut")
     }
     /// Same shells as `pages/team/detail` `cy-state-shell`: 网络没连上, 当前队伍无法查看, 无法查看这支队伍, 队伍暂时不可用.
     @ViewBuilder private func issueState(_ issue: TicketWalletTeamModel.Issue, offeredPresentation: UUID?) -> some View {
@@ -294,7 +294,7 @@ struct TicketWalletTeamContext: Hashable {
             if model.failure == .network {
                 return ("wifi.slash", "team.page.offline", "team.page.offline.detail", false)
             }
-            if model.failure == .forbidden {
+            if model.failure == .forbidden || model.authDenied {
                 return ("exclamationmark.triangle", LocalizedStringKey(G1TJ.string("g1tj.team.denied")), nil, false)
             }
             let detail: LocalizedStringKey = model.failure == .data ? "team.page.teamUnavailable.detail" : "ticketTeam.failed"
