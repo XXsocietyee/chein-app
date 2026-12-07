@@ -274,8 +274,9 @@ extension PlayKitScreen {
 
     // MARK: predict
 
-    // MP `playkit-predict`: question → option cards (seal on the committed one) → reveal (wait / won / lost / void)
-    // → hint (截止 / 揭晓 time, or 今天这一轮已经截止) → 就选这个 · 已经选了 · 不选，继续 (bottom bar).
+    // MP `playkit-predict`: question → option cards (seal character 选 on the committed one) → reveal
+    // (wait / won / lost / void) → hint (截止 / 揭晓 time, or 今天这一轮已经截止) → bottom button
+    // 就选这个, then 已经选了, spoken 选定这一个 either way · 不选，继续. 继续故事 stays outside this button.
     @ViewBuilder var nativePredict: some View {
         let mine = raw["myOptionKey"].text ?? ""
         let skipped = raw["skipped"].bool == true
@@ -286,7 +287,14 @@ extension PlayKitScreen {
                 } else {
                     LabeledContent {
                         if option.id == mine {
-                            Label("playkit.predict.mine", systemImage: "seal.fill").foregroundStyle(.tint)
+                            // MP `pd__seal-ch` is the character 选, and the seal is not spoken (`aria-hidden`).
+                            Label {
+                                Text(verbatim: "选")
+                            } icon: {
+                                Image(systemName: "seal.fill")
+                            }
+                            .foregroundStyle(.tint)
+                            .accessibilityHidden(true)
                         }
                     } label: {
                         Text(verbatim: option.label)
@@ -367,6 +375,32 @@ extension PlayKitScreen {
         if let reveal { return [reveal] }
         if let close { return [Text("playkit.predict.closeThenShop \(close)")] }
         return []
+    }
+
+    /// A committed pick keeps this button. 继续故事 is the stage outside the kit (`de13d8e3` `playkit-predict/index.wxml`).
+    var nativePredictHoldsItsButton: Bool {
+        kind == .predict && !(raw["myOptionKey"].text ?? "").isEmpty
+    }
+
+    /// MP `g-btn`: visible 就选这个, then 已经选了. `aria-label` stays 选定这一个 and does not follow the visible words.
+    /// A closed round with no pick keeps 不选，继续. After 不选，继续 the kit button is gone.
+    var nativePredictSubmit: NativeGameSubmit? {
+        let spoken = Text(verbatim: Locale.current.pick("选定这一个", "Select this one"))
+        if nativePredictHoldsItsButton {
+            return NativeGameSubmit(title: Text(verbatim: Locale.current.pick("已经选了", "Already picked")),
+                                    enabled: false, identifier: "playkit.predict.committed", action: {},
+                                    accessibilityLabel: spoken)
+        }
+        if raw["skipped"].bool == true { return nil }
+        if raw["closed"].bool == true {
+            return nativeSubmit("SKIP_CLOSED_PREDICT", [:], valid: true, title: Text("playkit.predict.skip"),
+                                identifier: "playkit.predict.skip")
+        }
+        return NativeGameSubmit(title: cooldownTitle ?? Text(verbatim: Locale.current.pick("就选这个", "Pick this one")),
+                                enabled: enabled && !selected.isEmpty && !cooldownBlocksSubmit,
+                                busy: model.phase == "submitting", identifier: "playkit.submit.predict",
+                                action: { nativePrepare("SUBMIT_PREDICT", ["optionKey": .string(selected.first ?? "")]) },
+                                accessibilityLabel: cooldownAccessibilityLabel ?? spoken)
     }
 
     // MARK: estimate
