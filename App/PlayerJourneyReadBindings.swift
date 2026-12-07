@@ -543,11 +543,9 @@ struct PlayerJourneySignInSheet: ViewModifier {
         rank.phase = .loading
     }
 
-    /// U08-02 feedback needs this run's id and a host that sends the write.
-    var feedbackAvailable: Bool {
-        guard source.sendsRunFeedback, case .ready(let report) = phase, !report.legacy, let run = report.runID else { return false }
-        return JourneyLoopSource.isID(run)
-    }
+    /// `subpackageJourney/pages/report/index.wxml` (de13d8e3) has no 反馈问题 row.
+    /// The write stays on the source; this page does not paint the entry.
+    var feedbackAvailable: Bool { false }
 
     func load() {
         Task { await loadNow() }
