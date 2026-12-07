@@ -28,6 +28,8 @@ import SwiftUI
     @StateObject private var discovery = NearbyMapDiscoveryModel()
     @State private var discoveryFilter = NearbyMapDiscoveryFilter()
     @State private var discoverySelection: NearbyMapDiscoverySelection?
+    /// MP nearby place card (`pb__ft`, `wx:if="{{!poiExpand}}"`). Collapsed until 上滑展开; the same sheet then shows the place.
+    @State private var placeCardExpanded = false
     @State private var submittedContext: NearbyQueryContext?
     @StateObject private var model: NearbyTeamScreenModel
     @State private var latitude = ""
@@ -189,16 +191,10 @@ import SwiftUI
             .onDisappear { ownedReadVisible = false; ownedReadVisit = UUID(); discovery.cancel(); coordinator.leave() }
             .task(id: ownedReadVisit) { reloadCommandRecovery() }
             .cySheet(item: $discoverySelection, onDismiss: {
+                placeCardExpanded = false
                 if ownedReadVisible { reloadDiscovery(force: true) }
-            }) { selection in Group {
-                if scenePhase == .active, let sources = discoverySources,
-                   selection.scope == currentDiscoveryScope(selection.item), discovery.mayRemainOpen(selection) {
-                    sources.destination(selection.item)
-                } else { RoamStatusView(issue: .unauthorized) }
-                }
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
-            }
+            }) { selection in discoverySheet(selection) }
+            .onChange(of: discoverySelection?.item.id) { _, _ in placeCardExpanded = false }
     }
     /// Tab 0 in map mode with a centre: the map fills the screen and the list rides in the panel.
     private var mapFirst: Bool { tab == 0 && viewMode == .map && mapCenter != nil }
@@ -325,10 +321,55 @@ import SwiftUI
         switch item { case .place: reader = discoverySources?.places; case .event: reader = discoverySources?.events; default: return nil }
         return .init(reader: reader, query: submittedContext)
     }
+    /// Place pin card only. Team rows and the list stay as they are. Events keep the full sheet.
+    private func discoveryPlaceCollapsed(_ selection: NearbyMapDiscoverySelection) -> Bool {
+        guard !placeCardExpanded, case .place = selection.item else { return false }
+        return true
+    }
+    @ViewBuilder private func discoverySheet(_ selection: NearbyMapDiscoverySelection) -> some View {
+        let allowed = scenePhase == .active && discoverySources != nil
+            && selection.scope == currentDiscoveryScope(selection.item) && discovery.mayRemainOpen(selection)
+        let collapsed = allowed && discoveryPlaceCollapsed(selection)
+        Group {
+            if allowed, let sources = discoverySources {
+                if collapsed { discoveryPlaceFooter(selection.item) }
+                else { sources.destination(selection.item) }
+            } else { RoamStatusView(issue: .unauthorized) }
+        }
+        .presentationDetents(collapsed ? [.height(128)] : [.large])
+        .presentationDragIndicator(.visible)
+    }
+    /// `pb__ft` (`wx:if="{{!poiExpand}}"`): visible 上滑展开, spoken 展开, then `poiCard.chipText`.
+    private func discoveryPlaceFooter(_ item: RoamMapItem) -> some View {
+        let copy = CoreLoopCopy(locale: locale)
+        return HStack(alignment: .center, spacing: CYSpacing.md) {
+            Button { placeCardExpanded = true } label: {
+                HStack(spacing: CYSpacing.xs) {
+                    Image(systemName: "chevron.up").accessibilityHidden(true)
+                    Text(verbatim: copy.t("上滑展开", "Swipe up to expand"))
+                }
+            }
+            .buttonStyle(.cy(.text, fullWidth: false))
+            .accessibilityLabel(Text(verbatim: copy.t("展开", "Expand")))
+            .accessibilityIdentifier("nearby.poi.expand")
+            discoveryPlaceChip(item)
+            Spacer(minLength: 0)
+        }
+        .padding(CYSpacing.lg)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+    }
+    @ViewBuilder private func discoveryPlaceChip(_ item: RoamMapItem) -> some View {
+        if case .place(let place) = item, let tag = place.tags.first(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
+            Text(verbatim: tag).cyText(.body).foregroundStyle(CYColor.textSecondary).lineLimit(1)
+        } else {
+            Text(item.kindLabel).cyText(.body).foregroundStyle(CYColor.textSecondary).lineLimit(1)
+        }
+    }
     private func openDiscovery(_ item: RoamMapItem, rendered: UUID) {
         guard discoverySelection == nil, discoveryFilter.includes(item),
               let selected = discovery.select(item, rendered: rendered, active: ownedReadVisible && scenePhase == .active),
               selected.scope == currentDiscoveryScope(item) else { return }
+        placeCardExpanded = false
         discoverySelection = selected
     }
     private func recruitAfterOwnedRead() {
