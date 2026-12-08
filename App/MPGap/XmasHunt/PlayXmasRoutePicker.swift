@@ -54,6 +54,8 @@ struct PlayXmasRoutePicker: View {
     let city: XmasCity
     /// Opens the route's topic detail. Nil (or a route without a topic yet) disables 选择这条路线.
     var topicDestination: ((Int) -> AnyView)?
+    /// Called when 选择这条路线 opens the topic (the 继续 row remembers it).
+    var onChoose: ((XmasRoute) -> Void)? = nil
 
     @State private var selected: Int?
     @State private var camera: MapCameraPosition = .automatic
@@ -260,7 +262,7 @@ struct PlayXmasRoutePicker: View {
                 Button { back() } label: { Text("xmasHunt.route.back") }
                     .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("xmasHunt.route.back")
-                Button { if let id = route.topicId { openTopic = id } } label: { Text("xmasHunt.route.choose") }
+                Button { if let id = route.topicId { onChoose?(route); openTopic = id } } label: { Text("xmasHunt.route.choose") }
                     .buttonStyle(.cy(.primary))
                     .disabled(route.topicId == nil || topicDestination == nil)
                     .accessibilityIdentifier("xmasHunt.route.choose")

@@ -16,20 +16,38 @@ struct CYChapterGate: View {
     var subtitle: String? = nil
     var autoAdvanceAfter: Duration? = .seconds(3)
     let onContinue: () -> Void
-    /// The theme look; nil reads it from the environment. 圣诞 (STARDUST + XMAS) opens on a knitted panel.
+    /// The theme look; nil reads it from the environment. 圣诞 (STARDUST + XMAS) opens on a knitted panel; the other
+    /// looks open on their own gate (`CYChapterGateVariant`: 星尘 pyramid, 城市 board, 纸本 brush + seal, 末世 fog).
     var look: CYThemeLook? = nil
+    /// Chapter images for the 星尘 pyramid faces (remote URLs, in chapter order). Empty draws look-coloured faces.
+    var images: [String] = []
     @Environment(\.cyThemeLook) private var environmentLook
     @QuestifyReduceMotion private var reduceMotion
     @State private var entered = false
     @State private var leaving = false
-    /// 圣诞: the knitted panel has flipped up and landed.
+    /// The gate's moving part (knit panel, pyramid face, board dots, seal, fog) has landed: one haptic.
     @State private var landed = false
 
-    private var isXmas: Bool { (look ?? environmentLook)?.isXmas == true }
+    private var resolvedLook: CYThemeLook? { look ?? environmentLook }
+    private var isXmas: Bool { resolvedLook?.isXmas == true }
+    private var variant: CYChapterGateVariant { CYChapterGateVariant.variant(for: resolvedLook) }
+    /// Looks with their own gate paint in the look's ink; the numeral gate and the knit keep white on dark.
+    private var lookInk: Color? {
+        guard let resolvedLook, variant != .dots, variant != .knit else { return nil }
+        return resolvedLook.colors.ink.swiftUIColor
+    }
+    private var ink: Color { lookInk ?? .white }
+    private var isLightGround: Bool {
+        guard let resolvedLook, lookInk != nil else { return false }
+        let bg = resolvedLook.colors.bg
+        return 0.2126 * bg.r + 0.7152 * bg.g + 0.0722 * bg.b > 0.55
+    }
 
     var body: some View {
         ZStack {
-            if isXmas {
+            if let resolvedLook, lookInk != nil {
+                gateGround(resolvedLook)
+            } else if isXmas {
                 // Prototype `xmFlipUp`: a knitted sweater panel flips up from the bottom edge on the standard spring
                 // (400 / 30) and lands with one light haptic. Reduce Motion: it is simply there.
                 CYKnitTexture(yoke: true)
@@ -43,42 +61,48 @@ struct CYChapterGate: View {
             }
             VStack(alignment: .leading, spacing: CYSpacing.md) {
                 Spacer(minLength: 0)
-                Text(verbatim: number == 0 ? "00" : String(format: "%02d", number))
-                    .font(.system(size: 120, weight: .heavy, design: .rounded)).monospacedDigit()
-                    .foregroundStyle(.white.opacity(0.92))
-                    .offset(y: entered || reduceMotion ? 0 : -24)
-                    .accessibilityHidden(true)
+                if let resolvedLook, lookInk != nil {
+                    CYChapterGateArt(variant: variant, look: resolvedLook, number: number, images: images, landed: $landed)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: variant == .pyramid ? 240 : variant == .board ? 150 : variant == .brush ? 96 : 150)
+                } else {
+                    Text(verbatim: number == 0 ? "00" : String(format: "%02d", number))
+                        .font(.system(size: 120, weight: .heavy, design: .rounded)).monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.92))
+                        .offset(y: entered || reduceMotion ? 0 : -24)
+                        .accessibilityHidden(true)
+                }
                 Group {
                     if number == 0 { Text("chapterFlip.prologue") }
                     else { Text("chapterFlip.meta \(number) \(max(total, 1))") }
                 }
                 .cyText(.caption)
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(ink.opacity(0.66))
                 if let title, !title.isEmpty {
-                    Text(verbatim: title).cyText(.pageTitle).foregroundStyle(.white)
+                    Text(verbatim: title).cyText(.pageTitle).foregroundStyle(ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let subtitle, !subtitle.isEmpty {
-                    Text(verbatim: subtitle).cyText(.body).foregroundStyle(.white.opacity(0.72))
+                    Text(verbatim: subtitle).cyText(.body).foregroundStyle(ink.opacity(0.78))
                         .lineLimit(4).fixedSize(horizontal: false, vertical: true)
                 }
                 if number > 0, total > 1 {
                     HStack(spacing: CYSpacing.xs) {
                         ForEach(Array(1...total), id: \.self) { index in
                             Capsule()
-                                .fill(index < number ? Color.white.opacity(0.55) : index == number ? CYNight.lantern : Color.white.opacity(0.14))
+                                .fill(index < number ? ink.opacity(0.55) : index == number ? (resolvedLook.map { lookInk == nil ? CYNight.lantern : $0.colors.a.swiftUIColor } ?? CYNight.lantern) : ink.opacity(0.14))
                                 .frame(height: 4)
                         }
                     }.frame(maxWidth: 280).accessibilityHidden(true)
                 }
                 Spacer(minLength: 0)
-                Text("chapterFlip.tapToContinue").cyText(.meta).foregroundStyle(.white.opacity(0.5))
+                Text("chapterFlip.tapToContinue").cyText(.meta).foregroundStyle(ink.opacity(0.6))
                     .frame(maxWidth: .infinity)
             }
             .padding(.horizontal, CYSpacing.xxl).padding(.bottom, CYSpacing.xxl)
             .opacity(entered && !leaving ? 1 : 0)
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(isLightGround ? .light : .dark)
         .contentShape(Rectangle())
         .onTapGesture { finish() }
         .accessibilityElement(children: .combine)
@@ -99,6 +123,21 @@ struct CYChapterGate: View {
             guard let autoAdvanceAfter else { return }
             try? await Task.sleep(for: autoAdvanceAfter)
             if !Task.isCancelled { finish() }
+        }
+    }
+
+    /// The ground of a look's own gate: 星尘 deep sky, 城市 the board's dark panel, 纸本 the paper, 末世 the sky.
+    @ViewBuilder private func gateGround(_ look: CYThemeLook) -> some View {
+        switch variant {
+        case .brush:
+            CYPaperTexture(paper: look.paper ?? .wujin).ignoresSafeArea()
+        case .fog:
+            CYGateSky(look: look).ignoresSafeArea()
+        case .pyramid:
+            RadialGradient(colors: [look.colors.card.swiftUIColor, look.colors.bg.swiftUIColor], center: .center,
+                           startRadius: 0, endRadius: 520).ignoresSafeArea()
+        default:
+            look.colors.bg.swiftUIColor.ignoresSafeArea()
         }
     }
 

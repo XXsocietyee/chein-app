@@ -286,11 +286,19 @@ extension CYThemeLook {
     /// - 圣诞 (STARDUST + XMAS): calm snow (`xmas.js` depth snow, slowed);
     /// - 末世: the palette is the sky — 晴 / 雪 / 雷暴 / 沙尘暴 / 雾. 晴, 雷暴 and 沙尘暴 run the MP story-climate timeline
     ///   (CLEAR / STORM / SAND with the author's volatility); 雪 and 雾 have no MP climate and draw the map weather kinds.
-    ///   A look without a palette (each chapter keeps its atmosphere) keeps the author's `params.climate`.
+    ///   The palette only *suggests* the weather (wave-2 default): an author's `params.climate` always wins
+    ///   (CLEAR / RAIN / STORM / SAND run the timeline, SNOW / FOG draw the map kinds, as the looks lane added them).
+    ///   A look without a palette and without a climate keeps the MP default timeline (RAIN).
     /// Nil for every other look. Reduce Motion / Low Power still draw only the static tint (`CYWeatherScene`).
     var weatherScene: CYWeatherScene.Spec? {
         if isXmas { return CYWeatherScene.Spec(kind: .snow, intensity: 0.3) }
         guard style == .survival else { return nil }
+        switch authoredClimate {
+        case "SNOW"?: return CYWeatherScene.Spec(kind: .snow, intensity: 0.6)
+        case "FOG"?: return CYWeatherScene.Spec(kind: .fog, intensity: 0.7)
+        case "CLEAR"?, "RAIN"?, "STORM"?, "SAND"?: return storyClimate.map { CYWeatherScene.Spec(story: $0) }
+        default: break
+        }
         guard paletteSet, let sky else { return storyClimate.map { CYWeatherScene.Spec(story: $0) } }
         func climate(_ key: String) -> CYWeatherScene.Spec? {
             StoryClimate(style: Style.survival.rawValue, climate: key, volatility: volatility).map { CYWeatherScene.Spec(story: $0) }
@@ -302,5 +310,12 @@ extension CYThemeLook {
         case .snow: return CYWeatherScene.Spec(kind: .snow, intensity: 0.6)
         case .fog: return CYWeatherScene.Spec(kind: .fog, intensity: 0.7)
         }
+    }
+
+    /// The author's `params.climate` when it names a known sky (CLEAR / RAIN / STORM / SAND / SNOW / FOG), else nil.
+    var authoredClimate: String? {
+        guard let key = climate?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(),
+              ["CLEAR", "RAIN", "STORM", "SAND", "SNOW", "FOG"].contains(key) else { return nil }
+        return key
     }
 }
