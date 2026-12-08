@@ -343,8 +343,8 @@ import SwiftUI
         guard !generating, errorDetail != nil else { return false }
         if let notice { return notice == .signInToGenerate }
         switch model.flow.failure {
-        case .quota, .unknown, .none: return false
-        case .empty, .parse, .identity, .unavailable, .invalid: return true
+        case .quota, .none: return false
+        case .empty, .parse, .identity, .unavailable, .invalid, .unknown: return true
         }
     }
 
@@ -401,7 +401,7 @@ import SwiftUI
 
     private func startGenerate() {
         if generating || model.flow.busy { return }
-        if model.flow.failure == .quota || model.flow.failure == .unknown { return }
+        if model.flow.failure == .quota { return }
         if notice == .signInToEdit || notice == .couldNotCarry { return }
         guard trimmed(idea) != nil else {
             toast = t("先用一句话说说想法", "Say the idea in one sentence first.")
@@ -412,7 +412,7 @@ import SwiftUI
             return
         }
         guard let input = try? ClubAIDesignInput(idea: idea, style: style, minutes: minutesValue) else { return }
-        let retryIdentity = model.flow.failure == .identity
+        let retryLocked = model.flow.failure == .identity || model.flow.failure == .unknown
         notice = nil
         focused = false
         let request = UUID()
@@ -420,7 +420,7 @@ import SwiftUI
         generating = true
         Task {
             guard operationID == request, generating, !Task.isCancelled else { return }
-            if retryIdentity { model.flow.cancel() }
+            if retryLocked { model.flow.cancel() }
             guard operationID == request, generating, !Task.isCancelled else { return }
             await model.flow.generate(input)
             guard operationID == request else { return }
