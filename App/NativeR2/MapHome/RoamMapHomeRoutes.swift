@@ -8,6 +8,9 @@ import QuestifyCore
 @MainActor struct RoamMapHomeRoutesList: View {
     let reader: OfficialRouteReader
     @Bindable var model: RoamMapHomeModel
+    /// 圣诞寻树 card + 继续 row on top (wave 2, MP `.orl-xmas`); nil without a topic destination.
+    struct Xmas { let account: String; let isLive: (() async -> Bool)? }
+    var xmas: Xmas? = nil
     private enum LoadState: Equatable { case loading, ready([OfficialRoute]), empty, failed, offline }
     @State private var state: LoadState = .loading
     @Environment(\.locale) private var locale
@@ -17,6 +20,10 @@ import QuestifyCore
 
     var body: some View {
         List {
+            if let xmas {
+                XmasHuntEntrySection(account: xmas.account, isLive: xmas.isLive,
+                                     homeValue: RoamMapHomeRoute.xmasHunt, topicValue: { RoamMapHomeRoute.xmasTopic($0) })
+            }
             switch state {
             case .loading:
                 // MP `cy-skeleton type="feed-card"` (P42: the page's own skeleton, not a spinner).

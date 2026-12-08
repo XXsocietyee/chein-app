@@ -101935,7 +101935,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Night city"
+            "value" : "City"
           }
         },
         "zh-Hans" : {
@@ -185886,7 +185886,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Night city"
+            "value" : "City"
           }
         },
         "zh-Hans" : {
@@ -396786,6 +396786,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "圣诞寻树"
+          }
+        }
+      }
+    },
+    "xmasHunt.entry.meta %lld %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld cities · %2$lld Christmas trees · a Dickens Christmas story"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld 座城 · %2$lld 棵圣诞树 · 一个狄更斯的圣诞故事"
+          }
+        }
+      }
+    },
+    "xmasHunt.resume.again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See it again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再看一遍"
+          }
+        }
+      }
+    },
+    "xmasHunt.resume.continue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续"
+          }
+        }
+      }
+    },
+    "xmasHunt.unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The tree hunt is not available right now"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圣诞寻树暂时打不开"
           }
         }
       }

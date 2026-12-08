@@ -9,7 +9,27 @@ import CoreLocation
 
 /// Catalogue of cities. Remote JSON (future OSS manifest key `upload/xfer-20261207/xmas/catalog.json`).
 struct XmasHuntCatalog: Codable, Equatable {
+    var version: Int?
+    /// "wgs84" (prototype data, the default) or "gcj02" (the mini-program generator: mainland GCJ-02, Hong Kong /
+    /// Macau WGS-84, i.e. already what MapKit draws in each place). See `XmasMapDatum`.
+    var datum: String?
+    /// 「本故事改编自查尔斯·狄更斯《圣诞颂歌》（1843）。」
+    var credit: String?
+    /// Entry card cover (remote).
+    var cover: String?
     var cities: [XmasCity]
+
+    init(version: Int? = nil, datum: String? = nil, credit: String? = nil, cover: String? = nil, cities: [XmasCity]) {
+        self.version = version; self.datum = datum; self.credit = credit; self.cover = cover; self.cities = cities
+    }
+
+    /// Every official topic id of the hunt (one per route).
+    var topicIDs: [Int] { cities.flatMap { $0.routes.compactMap(\.topicId) } }
+    var treeCount: Int { cities.reduce(0) { $0 + $1.trees.count } }
+    func route(topicID: Int) -> (city: XmasCity, route: XmasRoute)? {
+        for city in cities { if let route = city.routes.first(where: { $0.topicId == topicID }) { return (city, route) } }
+        return nil
+    }
 
     /// The future OSS location of the catalogue (owner uploads it; see `docs/handoff/xfer-20261207-oss-manifest.json`).
     static let remoteURL = URL(string: "https://chengyin-oss.oss-cn-shanghai.aliyuncs.com/upload/xfer-20261207/xmas/catalog.json")!
@@ -24,6 +44,7 @@ struct XmasCity: Codable, Identifiable, Equatable, Hashable {
     let name: String
     var blurb: String?
     var bestTime: String?
+    var cover: String?
     var trees: [XmasTree]
     var routes: [XmasRoute]
 
@@ -70,6 +91,10 @@ struct XmasRoute: Codable, Identifiable, Equatable, Hashable {
     let name: String
     let km: Double
     let mins: Int
+    /// Minutes of story (longer than the walk: there is time to sit down and listen).
+    var storyMins: Int?
+    /// 「室内多 · 好歇脚」 and the like.
+    var fit: String?
     let start: Start
     /// Tree ids in walking order.
     let stops: [String]
