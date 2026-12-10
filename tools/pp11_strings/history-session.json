@@ -1,0 +1,4 @@
+{
+  "pp11.history.fogMap.fog": ["Still in fog", "仍有迷雾", "Roam history fog map legend: areas not yet explored (MP scene-roam-history hs-fogmap)."],
+  "pp11.history.fogMap.lit": ["Lit up", "已点亮区域", "Roam history fog map legend: areas lit by past walks (MP scene-roam-history hs-fogmap)."]
+}

@@ -163,13 +163,17 @@ enum RoamHistoryToolDestination: Hashable {
             .accessibilityIdentifier(id)
             .background { RoamHostedAccessibilityAnchor(identifier: id, action: { openTool(destination) }) }
     }
+    /// pp11: MP `.hs-tool` is a pill with the icon beside the label (`border-radius: pill`); Liquid Dark card fill.
     private func tool(_ key: LocalizedStringKey, _ symbol: String) -> some View {
-        VStack(spacing: 6) { Image(systemName: symbol).font(.title3).accessibilityHidden(true); Text(key).font(.caption.weight(.medium)) }
-            .foregroundStyle(CYColor.textPrimary)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, minHeight: 64)
-            // N-r11-4: system grouped surface instead of night glass.
-            .background(CYColor.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+        HStack(spacing: CYDS.Space.x2) {
+            Image(systemName: symbol).cyText(.label, weight: .medium).accessibilityHidden(true)
+            Text(key).cyText(.label, weight: .medium).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        }
+            .foregroundStyle(CYDS.Tone.text)
+            .padding(.horizontal, CYDS.Space.x2)
+            .padding(.vertical, CYDS.Space.x2)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background(CYDS.Tone.card, in: Capsule())
     }
 }
 
