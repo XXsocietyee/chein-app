@@ -36,6 +36,8 @@ import VisionKit
     @State private var capturedIdentity: String?
     @State private var confirmWithout = false
     @State private var cameraPurpose = false
+    /// Set by the purpose prompt; the camera opens once the prompt has finished closing.
+    @State private var pendingCapture = false
     @State private var uploadReview = false
     @State private var mounted = false
     @Environment(\.openURL) private var openURL
@@ -188,9 +190,15 @@ import VisionKit
                 subtitle: appLocalized("playkit.camera.photoPurpose", locale: locale),
                 primaryTitle: appLocalized("playkit.photo.capture", locale: locale),
                 secondaryTitle: appLocalized("playkit.cancel", locale: locale),
-                onPrimary: {
-                    cameraPurpose = false
+                // A second presentation cannot start while the prompt's cover is closing.
+                onDismiss: {
+                    guard pendingCapture else { return }
+                    pendingCapture = false
                     takePhoto()
+                },
+                onPrimary: {
+                    pendingCapture = true
+                    cameraPurpose = false
                 },
                 onSecondary: { cameraPurpose = false }
             )
@@ -261,6 +269,8 @@ import VisionKit
     let onDirty: () -> Void
     let onCode: (String) -> Void
     @State private var purpose = false
+    /// Set by the purpose prompt; the scan starts once the prompt has finished closing.
+    @State private var pendingScan = false
     @State private var scanning = false
     @State private var liveCode: (identity: String, code: String)?
     @State private var capturedIdentity: String?
@@ -339,8 +349,10 @@ import VisionKit
                 subtitle: appLocalized("playkit.camera.scanPurpose", locale: locale),
                 primaryTitle: appLocalized("playkit.scan.capture", locale: locale),
                 secondaryTitle: appLocalized("playkit.cancel", locale: locale),
-                onPrimary: {
-                    purpose = false
+                // A second presentation cannot start while the prompt's cover is closing.
+                onDismiss: {
+                    guard pendingScan else { return }
+                    pendingScan = false
                     let expected = identity
                     capturedIdentity = expected
                     Task {
@@ -348,6 +360,10 @@ import VisionKit
                         if !mounted || identity != expected { model.cancel() }
                         else if let output = model.output, case .scan = output { onDirty() }
                     }
+                },
+                onPrimary: {
+                    pendingScan = true
+                    purpose = false
                 },
                 onSecondary: { purpose = false }
             )

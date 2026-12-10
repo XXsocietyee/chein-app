@@ -6,7 +6,6 @@ import SwiftUI
 struct RoamAreaPicker: View {
     let onSelect: (RoamSearchArea) -> Void
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.locale) private var locale
     @State private var latitude = ""
     @State private var longitude = ""
     @State private var name = ""
@@ -71,7 +70,10 @@ struct RoamAreaPicker: View {
                                             .accessibilityIdentifier("roam.area.longitude.error")
                                     }
                                 }
-                                CYField(label: String(localized: LocalizedStringResource("roam.area.name", locale: locale)), text: $name)
+                                // UI tests type into `app.textFields["roam.area.name.input"]`: bare TextField, Liquid fill style.
+                                Text("roam.area.name").cyText(.label).foregroundStyle(CYDS.Tone.text2)
+                                TextField("roam.area.name", text: $name)
+                                    .playLiquidField()
                                     .accessibilityIdentifier("roam.area.name.input")
                             }
                         }

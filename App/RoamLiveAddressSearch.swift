@@ -164,7 +164,7 @@ struct RoamLiveAddressSearchSheet: View {
                     .accessibilityIdentifier("roam.live.addressSearch.remoteError")
             }
         }
-        .onSubmit(pickFirst)
+        .onSubmit(of: [.text, .search], pickFirst)
         .task(id: SearchKey(query: query, account: capabilities?.accountID)) { await runRemote() }
         .confirmationDialog(PlatformMapApp.reviewTitle(maps?.apps ?? []), isPresented: navigateShown, titleVisibility: .visible) {
             navigateChoices
