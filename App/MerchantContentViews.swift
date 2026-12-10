@@ -104,6 +104,8 @@ struct MerchantContentBoundary: View {
     let focusedMerchantID: Int?
     let projectEntryIsCurrent: (() -> Bool)?
     @StateObject private var model: MerchantContentViewModel
+    /// pq-merchant 12-10: MP merchantinfo drawers, rules toggle and join registration detail for `.project`.
+    @StateObject private var workspace = MerchantInfoWorkspace()
     init(service: any MerchantContentServing, query: MerchantContentQuery, focusedTopicID: Int? = nil, focusedMerchantID: Int? = nil, projectEntryIsCurrent: (() -> Bool)? = nil, readOnlyProject: Bool = false, participantsFactory: MerchantProjectParticipantsReadFactory? = nil) {
         self.participantsFactory = participantsFactory
         self.readOnlyProject = readOnlyProject
@@ -112,6 +114,15 @@ struct MerchantContentBoundary: View {
         _model = StateObject(wrappedValue: .init(service: service, query: query, focusedTopicID: focusedTopicID, focusedMerchantID: focusedMerchantID, projectEntryIsCurrent: projectEntryIsCurrent))
     }
     private var c: MerchantContentCoordinator { model.coordinator }
+    /// The current `api/project/home` projection (MP merchantinfo), nil for every other query.
+    private var projectValue: MerchantContentValue? {
+        guard case .project = query, model.projectPresentationIsCurrent, c.isCurrent, let snapshot = c.snapshot else { return nil }
+        return snapshot.value
+    }
+    private var projectTopicID: Int? {
+        if case .project(let id) = query { return id }
+        return nil
+    }
     var body: some View {
         // R10-PC-B-N9: a system inset-grouped List (was ScrollView + LazyVStack). Each block is its own row or Section.
         List {
@@ -133,6 +144,14 @@ struct MerchantContentBoundary: View {
         // Scope changes still invalidate via load(), and isCurrent rejects stale display data.
         .onDisappear { model.suspend() }
         .cySheet(item: Binding(get: { c.isCurrent && model.projectActionsAreCurrent ? c.review : nil }, set: { if $0 == nil { model.cancel() } })) { value in Group { MerchantContentReviewView(model: model, review: value) }.presentationDetents([.large]).presentationDragIndicator(.visible) }
+        // pq-merchant 12-10: MP merchantinfo drawers (俱乐部 / 招商 / 客户 / 更多 / 二维码 / 分润明细 / 供给角色) and the
+        // bottom bar (rules line over the one primary). Both exist only for the project workspace.
+        .modifier(MerchantInfoDrawerHost(service: service, model: model, workspace: workspace, value: projectValue, topicID: projectTopicID))
+        .safeAreaInset(edge: .bottom) {
+            if let projectValue, !readOnlyProject {
+                MerchantInfoBottomBar(service: service, workspace: workspace, value: projectValue)
+            }
+        }
     }
     @ViewBuilder private func content(_ s: MerchantContentSnapshot) -> some View {
         switch query {
@@ -146,7 +165,7 @@ struct MerchantContentBoundary: View {
             if focus.unavailable { Text("merchant.insightNavigation.notLoaded").font(.footnote).accessibilityIdentifier("merchant.insightNavigation.notLoaded") }
             MerchantContentRows(service: service, model: model, rows: focus.rows, kind: .query(query), focusedTopicID: focus.matchedID)
         case .chapters(let topic): MerchantContentRecruitView(service: service, snapshot: s, topicID: topic).buttonStyle(.plain)
-        case .project(let topic): MerchantContentProjectView(service: service, model: model, value: s.value, topicID: topic, readOnly: readOnlyProject, participantsDestination: participantsDestination(s))
+        case .project(let topic): MerchantContentProjectView(service: service, model: model, workspace: workspace, value: s.value, topicID: topic, readOnly: readOnlyProject, participantsDestination: participantsDestination(s))
         case .city:
             let quota = MerchantCityQuota(catalog: s.value)
             MerchantCityQuotaSummary(quota: quota, canRetry: !c.busy && !c.locked && c.review == nil) {

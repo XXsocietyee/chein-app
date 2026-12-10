@@ -726,7 +726,7 @@ enum MerchantDecorEditorTarget: String, CaseIterable {
     private var avatarFallback: some View {
         Circle()
             .fill(CYColor.bgSurfaceSubtle)
-            .overlay { Image(systemName: "storefront").foregroundStyle(CYColor.textSecondary) }
+            .overlay { Image(systemName: "storefront").foregroundStyle(CYColor.textSecondary).accessibilityHidden(true) }
     }
 
     private var editBadge: some View {
