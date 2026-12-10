@@ -230,24 +230,51 @@ struct RoamItemDetailView: View {
             }.accessibilityIdentifier("roamPlaceRead.detail")
         }
         if let node {
-            // Mini-program order: merchant hero and 招牌主推, the node card, then 地点详情.
+            // pp11 poi-detail — MP scene-roam-poi-detail order, top to bottom: tags of a node without a merchant →
+            // 店铺相册 → merchant hero → 招牌主推 → node card + 收藏 / 导航 / 投一张 → 商家信息无法打开 → 品牌故事 →
+            // 基本信息 → 地点详情 → 玩家评价 → footer CTA (我的进度: check-in, pending recovery, 核销码).
+            if merchant == nil, !merchantFailed, let tags = node.tags {
+                Section { Text(verbatim: tags).cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
+                    .accessibilityIdentifier("pp11.poiDetail.tags")
+            }
+            if let merchant { merchantHeroContent(merchant) }
+            Section {
+                RoamPOINodeParityCard(node: node, stampDestination: place.isDemoBrowse ? nil : stampDestination, showsFavorite: poiActions == nil && !place.isDemoBrowse)
+                // MP wxml:47-55 node action row: 收藏 / 导航 (暂无导航 is the card's line) / 投一张.
+                if !place.isDemoBrowse { poiNodeActions(place: place, node: node) }
+            }
             if let merchant { merchantContent(merchant) }
             else if merchantFailed {
                 merchantRetrySection(node: node)
             }
-            Section { RoamPOINodeParityCard(node: node, stampDestination: place.isDemoBrowse ? nil : stampDestination, showsFavorite: poiActions == nil && !place.isDemoBrowse) }
+            Section("roam.about") {
+                if let text = node.description ?? place.description { Text(verbatim: text) }
+                // 门店地址 sits in 基本信息 when the merchant has one (MP wxml:58).
+                if merchant?.merchant.address == nil, let address = node.merchantAddress ?? place.address { LabeledContent("roam.address", value: address) }
+                if merchant != nil || merchantFailed, let tags = node.tags { LabeledContent("roam.tags", value: tags) }
+                if let template = node.templateTitle { LabeledContent("roam.template", value: template) }
+                if let radius = node.radiusM, radius > 0 {
+                    LabeledContent("roam.checkInRadius") {
+                        // G6-a11y: "50 m" is spoken as the letter "m" in Chinese; VoiceOver hears the full unit.
+                        Text(verbatim: "\(radius) m")
+                            .accessibilityLabel(Text(Measurement(value: Double(radius), unit: UnitLength.meters).formatted(.measurement(width: .wide, usage: .asProvided))))
+                    }
+                }
+                if let xp = place.xp, xp >= 0 { LabeledContent("roam.potentialXP") { Text(xp, format: .number) } }
+            }
+            // Official place extras (play, Xiaohongshu, quotes, 玩家评价 + 写评价, 资料来源); hidden without a binding.
+            RoamPlaceExtrasMount(poiID: node.poiId)
             if !place.isDemoBrowse {
+            // MP wxml:79-83 footer + 103-108 recovery: the check-in CTA and its pending rows close the page.
             Section("roam.yourStatus") {
                 let isCompleted = poiActionModel.completedOverride ?? node.completed
                 Label(LocalizedStringKey(isCompleted ? "roam.completed" : "roam.notCompleted"), systemImage: isCompleted ? "checkmark.circle" : "circle")
-                // RPOI-2: favorite shows once — the action row's toggle when writes exist, else the node card's state line.
+                // RPOI-2: favorite shows once — the node action row's toggle when writes exist, else the node card's state line.
                 if let poiActions {
-                    RoamPOIActionRows(node: node, actions: poiActions, model: poiActionModel, ownerID: checkInOwnerID) {
+                    RoamPOIActionRows(node: node, actions: poiActions, model: poiActionModel, ownerID: checkInOwnerID, part: .checkIn) {
                         startLoad(visit: eventPresentationID)
                     }
                 }
-                // ROAM-2 / RSTAMP-1: the citystamp 投一张换一张 flow (城市贴纸 / 今日城市签) for this place.
-                RoamCheckinStampRows(place: node.name.isEmpty ? nil : node.name)
                 NavigationLink {
                     CYCityNodeCodeView(
                         poiID: node.poiId,
@@ -265,28 +292,16 @@ struct RoamItemDetailView: View {
                 .accessibilityIdentifier("roam.detail.citynodeCode")
             }
             }
-            Section("roam.about") {
-                if let text = node.description ?? place.description { Text(verbatim: text) }
-                if let address = node.merchantAddress ?? place.address { LabeledContent("roam.address", value: address) }
-                if let tags = node.tags { LabeledContent("roam.tags", value: tags) }
-                if let template = node.templateTitle { LabeledContent("roam.template", value: template) }
-                if let radius = node.radiusM, radius > 0 {
-                    LabeledContent("roam.checkInRadius") {
-                        // G6-a11y: "50 m" is spoken as the letter "m" in Chinese; VoiceOver hears the full unit.
-                        Text(verbatim: "\(radius) m")
-                            .accessibilityLabel(Text(Measurement(value: Double(radius), unit: UnitLength.meters).formatted(.measurement(width: .wide, usage: .asProvided))))
-                    }
-                }
-                if let xp = place.xp, xp >= 0 { LabeledContent("roam.potentialXP") { Text(xp, format: .number) } }
-                if !place.isDemoBrowse {
-                    PlatformExternalMapHost(destination: .init(name: node.name, address: node.merchantAddress ?? place.address, latitude: node.coordinate?.latitude, longitude: node.coordinate?.longitude), scope: mediaScope, makeModel: makeExternalMaps)
-                }
-            }
-            // Official place extras (play, Xiaohongshu, quotes, player reviews, photo credit); hidden without a binding.
-            // MP scene-roam-poi-detail order: node card + 收藏/导航/投一张, 地点详情, then 玩家评价 — so the
-            // extras (which carry the reviews) follow 地点详情.
-            RoamPlaceExtrasMount(poiID: node.poiId)
         }
+    }
+    /// MP wxml:47-55 `poi-node__actions`: 收藏 (the live toggle when writes exist), 导航, then 投一张
+    /// (ROAM-2 / RSTAMP-1: the citystamp 投一张换一张 flow — 城市贴纸 / 今日城市签 — for this place).
+    @ViewBuilder private func poiNodeActions(place: RoamPlace, node: RoamNodeDetail) -> some View {
+        if let poiActions {
+            RoamPOIActionRows(node: node, actions: poiActions, model: poiActionModel, ownerID: checkInOwnerID, part: .favorite)
+        }
+        PlatformExternalMapHost(destination: .init(name: node.name, address: node.merchantAddress ?? place.address, latitude: node.coordinate?.latitude, longitude: node.coordinate?.longitude), scope: mediaScope, makeModel: makeExternalMaps)
+        RoamCheckinStampRows(place: node.name.isEmpty ? nil : node.name)
     }
     /// P15 header. The challenge is the one prominent capsule (P3) while it is open; stamp camera and share follow
     /// as bordered capsules. Function audit P1-19: no 扫海报码 — the MP poi-detail actions are 收藏 / 导航 / 投一张 only,
@@ -372,25 +387,50 @@ struct RoamItemDetailView: View {
     }
     @ViewBuilder private func merchantContent(_ detail: RoamMerchantDetail) -> some View {
         let merchant = detail.merchant
-        // G8-journey S: MP scene-roam-poi-detail wxml:58 `基本信息` group, first row 商家名称.
+        // MP wxml:57: `storyTitle || '品牌故事'` above the description, its own section after the node card.
+        if merchant.storyTitle != nil || merchant.description != nil {
+            Section {
+                if let description = merchant.description { Text(verbatim: description) }
+            } header: {
+                if let title = merchant.storyTitle { Text(verbatim: title) } else { G8JS.text("g8js.poi.brandStory") }
+            }
+            .accessibilityIdentifier("pp11.poiDetail.story")
+        }
+        // G8-journey S: MP scene-roam-poi-detail wxml:58 `基本信息` group: 商家名称 · 品类 · 收费方式 · 营业状态 · 门店地址.
         Section {
-            if let name = merchant.name { LabeledContent { Text(verbatim: name) } label: { G8JS.text("g8js.poi.merchantName") } }
-            if let role = merchant.cityRole { Text(verbatim: role).cyText(.bodyCompact).foregroundStyle(.secondary) }
+            LabeledContent { Text(verbatim: merchant.name ?? "—") } label: { G8JS.text("g8js.poi.merchantName") }
+            if !merchant.categories.isEmpty {
+                LabeledContent { Text(verbatim: merchant.categories.joined(separator: " · ")) } label: { Text("discovery.category") }
+            }
             LabeledContent("roamSub.w208.poi.chargeLabel") { Text(LocalizedStringKey(RoamPOINodePresentation.chargeKey(merchant.chargeType))) }
                 .accessibilityIdentifier("roamSub.w208.poi.charge")
-            // MP wxml:57: `storyTitle || '品牌故事'` above the description.
-            if let title = merchant.storyTitle { Text(verbatim: title) }
-            else if merchant.description != nil { G8JS.text("g8js.poi.brandStory") }
-            if let description = merchant.description { Text(verbatim: description) }
-            if let address = merchant.address { LabeledContent("roam.address", value: address) }
-            RoamMerchantBusinessStatusLabel(state: merchant.businessState)
-            if let time = merchant.businessTime { LabeledContent("roam.hours", value: time) }
-            if !merchant.categories.isEmpty { Text(verbatim: merchant.categories.joined(separator: " · ")) }
-            if !merchant.tags.isEmpty { Text(verbatim: merchant.tags.joined(separator: " · ")) }
-            if !merchant.gallery.isEmpty {
-                NativeMediaGalleryEntry(sources: merchant.gallery, scope: mediaScope, titleKey: "media.destination.poiGallery")
+            LabeledContent {
+                Text(LocalizedStringKey(RoamMerchantBusinessStatusLabel(state: merchant.businessState).localizationKey))
+            } label: { Text("merchant.operations.businessStatus") }
+            if let address = merchant.address {
+                LabeledContent { Text(verbatim: address) } label: { Text("merchantMapPoint.address") }
             }
+            if let time = merchant.businessTime { LabeledContent("roam.hours", value: time) }
         } header: { G8JS.text("g8js.poi.basicInfo") }
+    }
+    /// MP wxml:12-36, above the node card: 店铺相册, the hero (name · 营业状态 · city role · tags), then 招牌主推.
+    @ViewBuilder private func merchantHeroContent(_ detail: RoamMerchantDetail) -> some View {
+        let merchant = detail.merchant
+        if !merchant.gallery.isEmpty {
+            Section {
+                NativeMediaGalleryEntry(sources: merchant.gallery, scope: mediaScope, titleKey: "media.destination.poiGallery")
+            } header: { Text("pp11.poiDetail.merchantGallery") }
+        }
+        Section {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                if let name = merchant.name { Text(verbatim: name).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text) }
+                RoamMerchantBusinessStatusLabel(state: merchant.businessState).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                if let role = merchant.cityRole { Text(verbatim: role).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2) }
+                if !merchant.tags.isEmpty { Text(verbatim: merchant.tags.joined(separator: " · ")).cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .accessibilityIdentifier("pp11.poiDetail.hero")
         if let featured = detail.featured {
             Section("roam.featured") {
                 Text(verbatim: featured.name)
