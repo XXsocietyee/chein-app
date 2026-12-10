@@ -76,6 +76,14 @@ import QuestifyCore
                         .padding(.vertical, 2)
                         .background(.fill.tertiary, in: .capsule)
                         .accessibilityIdentifier("roam.mapHome.card.kind")
+                    // MP `pc-demo`: a seeded example point says so before anything else, so nobody walks to it.
+                    if pin.isDemo {
+                        Label("nativeR2.mapHome.demo.card", systemImage: "eye")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(CYColor.warningText)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("roam.mapHome.card.demo")
+                    }
                     // MP `rpc__addr`: the address sits under the name, before the rating / distance row.
                     if let address = pin.address, !address.isEmpty {
                         Text(verbatim: address)
@@ -178,7 +186,7 @@ import QuestifyCore
     private func loadRating() async {
         rating = nil
         ratingFailed = false
-        guard case .place(let place) = pin.payload, place.type == 1, place.id > 0 else { return }
+        guard !pin.isDemo, case .place(let place) = pin.payload, place.type == 1, place.id > 0 else { return }
         do {
             let detail = try await dependencies.roamReader.roamNodeDetail(id: place.id)
             guard !Task.isCancelled else { return }
@@ -192,6 +200,11 @@ import QuestifyCore
     // MARK: Action row (Maps: one prominent action, then bordered ones)
 
     private var primaryAction: CardAction? {
+        // MP `zc-demo-state` 仅浏览: a demo point offers no check-in, challenge or detail.
+        if pin.isDemo {
+            return CardAction(titleKey: "nativeR2.mapHome.demo.browseOnly", systemImage: "eye", disabled: true,
+                              identifier: "roam.mapHome.card.browseOnly", run: {})
+        }
         switch pin.payload {
         case .place(let place):
             let detail = { model.push(.placeDetail(pin.id)) }
@@ -242,17 +255,18 @@ import QuestifyCore
 
     /// 查看详情 next to a state button (Maps' "More"), only when the primary is not already the detail.
     private var showsDetailButton: Bool {
-        guard case .place(let place) = pin.payload, dependencies.placeDetailDestination != nil else { return false }
+        guard !pin.isDemo, case .place(let place) = pin.payload, dependencies.placeDetailDestination != nil else { return false }
         return place.readStatus.pendingRedemption == .yes || place.readStatus.discovered == .yes || place.type == 1
     }
 
     private var shareURL: URL? {
-        guard case .place(let place) = pin.payload, place.type == 1, place.id > 0 else { return nil }
+        guard !pin.isDemo, case .place(let place) = pin.payload, place.type == 1, place.id > 0 else { return nil }
         return PublicContentShareLink.poi(id: place.id)
     }
 
     private var canNavigate: Bool {
-        dependencies.makeExternalMaps != nil && mapDestination.hasCoordinates
+        // MP `pc-action--nav` is hidden for a demo point (`!paceCard.demo`).
+        !pin.isDemo && dependencies.makeExternalMaps != nil && mapDestination.hasCoordinates
     }
 
     private var mapDestination: PlatformMapDestination {

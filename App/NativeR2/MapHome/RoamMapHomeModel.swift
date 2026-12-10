@@ -47,6 +47,9 @@ struct RoamMapHomePin: Identifiable, Equatable {
     let longitude: Double
     /// Server distance in metres, or the distance from the search centre.
     let distanceMeters: Double?
+    /// cloud-1209 (MP `poi.demo`): a seeded example point from an offline example read, not a real place.
+    /// It is browse only: no check-in, no directions, no share link (演示点 · 仅浏览).
+    var isDemo = false
 
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
 
@@ -132,6 +135,18 @@ struct RoamMapHomePin: Identifiable, Equatable {
         guard let raw, raw.hasPrefix("https://") else { return nil }
         return URL(string: raw)
     }
+
+    /// MP `zc-tag` / callout: 演示点 · 非真实商家 for a demo shop, 演示点 · 非真实地点 for any other demo pin.
+    var demoTagKey: LocalizedStringKey {
+        if case .place(let place) = payload, place.type == 2 { return "nativeR2.mapHome.demo.tag.merchant" }
+        return "nativeR2.mapHome.demo.tag.place"
+    }
+
+    /// The secondary line on rows, peek cards and the map pop card: the demo tag wins over the kind.
+    var tagKey: LocalizedStringKey { isDemo ? demoTagKey : kindKey }
+
+    /// MP 去这儿 (`onShopStripGo`): offered on rows that open a place page; never on a demo point.
+    var offersGoHere: Bool { !isDemo && roamItem != nil }
 
     /// The place the old roam browser opened for this pin (`RoamItemDetailView`), when there is one.
     var roamItem: RoamMapItem? {
@@ -291,6 +306,21 @@ enum RoamMapHomeLoadPhase: Equatable { case idle, loading, loaded, failed }
     var searchRevision = 0
     @ObservationIgnored private var searchTask: Task<Void, Never>?
 
+    /// cloud-1209 (MP `poi.demo`): the places / stops came from an offline example read, so they are demo points.
+    var demoPlaces = false
+    /// MP 去这儿: bumped to fly the map to `flyPinID`.
+    var flyRevision = 0
+    var flyPinID: String?
+    /// MP `footprintHint` (足迹边缘): the end of the latest saved walk, read once per launch of the tab.
+    var footprintEdge: RoamCoordinate?
+    var footprintPrepared = false
+    var footprintDismissed = false
+    /// The 足迹边缘 card and circle show only on the resting map: peeking, nothing selected, no search, no route.
+    var showsFootprintEdge: Bool {
+        footprintEdge != nil && !footprintDismissed && selectedPinID == nil && path.isEmpty && !searchActive
+            && !hasSubmittedSearch && officialRoute == nil
+    }
+
     // Presentations owned by the bottom panel's content.
     var showsLive = false
     var showsCityBoard = false
@@ -316,6 +346,13 @@ enum RoamMapHomeLoadPhase: Equatable { case idle, loading, loaded, failed }
 
     func allPins(reader: (any RoamEntryNearbyReading)?, center: RoamCoordinate?) -> [RoamMapHomePin] {
         var pins = RoamMapHomePin.make(places: places, stops: stops, cards: cards(reader: reader), teams: teams, center: center)
+        if demoPlaces {
+            pins = pins.map { pin in
+                var marked = pin
+                if pin.category == .places || pin.category == .routes { marked.isDemo = true }
+                return marked
+            }
+        }
         if let officialRoute { pins += RoamMapHomePin.make(officialRoute: officialRoute) }
         pins += searchPins(center: center)
         return pins
@@ -386,13 +423,29 @@ enum RoamMapHomeLoadPhase: Equatable { case idle, loading, loaded, failed }
     /// Selecting a marker pushes its card at `.medium`, like Maps.
     func open(pinID: String?) {
         guard let pinID else { return }
-        if path.last == .pin(pinID) { return }
+        // 去这儿 pushes the pin and its place page together; the selection that follows must not pop the page.
+        if path.last == .pin(pinID) || path.contains(.placeDetail(pinID)) { return }
         if officialRoute != nil, pinID.hasPrefix("official-") {
             path.append(.pin(pinID))
         } else {
             path = [.pin(pinID)]
         }
         if detent == Self.peek { detent = .medium }
+    }
+
+    /// MP 去这儿 = move the map to the place and open its place page, the same path as tapping its pin.
+    func goHere(_ pin: RoamMapHomePin, opensDetail: Bool) {
+        guard pin.offersGoHere else { return }
+        flyPinID = pin.id
+        flyRevision += 1
+        path = opensDetail ? [.pin(pin.id), .placeDetail(pin.id)] : [.pin(pin.id)]
+        selectedPinID = pin.id
+        detent = opensDetail ? .large : .medium
+    }
+
+    /// MP `closeFootprintHint`: closed for the rest of this visit.
+    func dismissFootprintEdge() {
+        footprintDismissed = true
     }
 
     func push(_ route: RoamMapHomeRoute) {
@@ -422,6 +475,7 @@ enum RoamMapHomeLoadPhase: Equatable { case idle, loading, loaded, failed }
 
     func loadPlaces(reader: any RoamReading) async {
         guard reader.isConfigured, reader.searchArea != nil else { places = []; placesPhase = .idle; return }
+        demoPlaces = reader.isOfflineExample
         placesPhase = .loading
         do {
             let rows = try await reader.roamPlaces(radiusM: radius)

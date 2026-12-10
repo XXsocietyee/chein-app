@@ -36,9 +36,9 @@ import MapKit
     /// P-059: the route draws itself on the thumbnail and the metrics roll up from zero once, on appear.
     @State private var draw = NativeR2DrawOn()
     @State private var revealed = false
-    /// OWNER RULE 3 (celebration, run finished): one confetti burst while the record reveals; never under Reduce Motion
-    /// (the reveal is instant there) and `CYBurst` itself draws nothing in Low Power (`CYLightBudget`).
-    @State private var burst = false
+    /// cloud-1209 (design v3 §10.3 / §10.4): the run-end reward moment goes through the app celebration queue
+    /// (`.cyCelebrationRoot()`), one at a time and deduped by id; no confetti or particles. Nil in previews.
+    @Environment(\.cyCelebrationCenter) private var celebrations
     /// design-r2-play P16: when the finish screen opened, for the record's "date · place" line.
     @State private var finishedAt = Date()
     @State private var recapShareText: String?
@@ -261,7 +261,6 @@ import MapKit
         // G11: the finish summary is plain player black, shown from theme play.
         .cyPlainPlayer()
         .motionR2EdgeGlowOnAppear()
-        .overlay { if burst { CYBurst(origin: UnitPoint(x: 0.5, y: 0.22), count: 60, duration: CYMotion.Duration.burst, style: .confetti, reach: 220) } }
         // P30: the finish moment fires one success haptic when the record is revealed (also under Reduce Motion,
         // where the reveal is instant).
         .cyHaptic(.success, trigger: revealed, where: CYHapticTransition.turnedOn)
@@ -395,12 +394,23 @@ import MapKit
     /// Reduce Motion (or the motion flag off): final values and the whole route at once.
     private func reveal() async {
         guard !revealed else { return }
+        celebrateMedals()
         guard NativeR2Flags.motion, !reduceMotion else { revealed = true; await draw.run(reduceMotion: true); return }
         withAnimation(CYMotion.reveal) { revealed = true }
-        burst = true
         await draw.run(reduceMotion: reduceMotion)
-        try? await Task.sleep(for: .seconds(1.6))
-        burst = false
+    }
+
+    /// The finish medals this screen lists, queued once each. Theme badges (`badge-…`) are already queued by the play
+    /// screen when the reward receipt lands (`PlayRewardMoments`), so they are skipped here. The id carries the topic,
+    /// so reopening the summary never replays a medal (the queue dedupes by id).
+    private func celebrateMedals() {
+        guard let celebrations else { return }
+        let topic = model.snapshot?.result.topicID.map(String.init) ?? "0"
+        for medal in medals where !medal.id.hasPrefix("badge-") {
+            let art = medal.imageURL.flatMap { $0.hasPrefix("https://") ? $0 : nil }
+            celebrations.enqueue(.badge(CYBadgePayload(id: "orient-\(topic)-\(medal.id)", name: medal.name,
+                                                       symbol: medal.systemImage, artURL: art)))
+        }
     }
 
     /// The starting frame of a rolling value: every digit reads 0 ("00:12:40" → "00:00:00", "3/8" → "0/8" keeps the total).

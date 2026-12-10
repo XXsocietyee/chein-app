@@ -131,7 +131,6 @@ import QuestifyCore
     }
     private var isSearching: Bool { !model.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var isPeeking: Bool { model.detent == RoamMapHomeModel.peek && !model.searchActive }
-    private var isChinese: Bool { locale.language.languageCode?.identifier.hasPrefix("zh") ?? true }
     private var locationDenied: Bool {
         guard let location else { return false }
         return !location.servicesEnabled || location.authorization == .denied || location.authorization == .restricted
@@ -186,7 +185,7 @@ import QuestifyCore
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: CYDS.Space.x3) {
                         ForEach(pins) { pin in
-                            RoamMapHomePeekCard(pin: pin, isChinese: isChinese) {
+                            RoamMapHomePeekCard(pin: pin) {
                                 model.selectedPinID = pin.id
                             }
                         }
@@ -235,7 +234,7 @@ import QuestifyCore
                     Text("roam.w208.entry.empty")
                         .cyText(.body, weight: .medium)
                         .foregroundStyle(CYDS.Tone.text)
-                    Text(isChinese ? "移动地图看看其他区域" : "Move the map to explore other areas")
+                    Text("nativeR2.mapHome.empty.moveMap")
                         .cyText(.meta)
                         .foregroundStyle(CYDS.Tone.text2)
                 }
@@ -530,7 +529,7 @@ import QuestifyCore
     /// MP 附近活动 tab body: loaded rows, skeleton, sign-in / denied / cy-error / empty states.
     @ViewBuilder private var nearbyRows: some View {
         if !pins.isEmpty {
-            ForEach(pins) { pin in RoamMapHomePinRow(pin: pin) }
+            ForEach(pins) { pin in RoamMapHomePinRow(pin: pin, onGo: goHere) }
         } else if isLoading {
             CYSkeleton(variant: .row, label: "nativeR2.mapHome.loading")
         } else if entryState == .login, model.places.isEmpty {
@@ -613,6 +612,11 @@ import QuestifyCore
         }
     }
 
+    /// MP 去这儿: fly to the place and open its place page (the card alone when no page is wired).
+    private func goHere(_ pin: RoamMapHomePin) {
+        model.goHere(pin, opensDetail: dependencies.placeDetailDestination != nil)
+    }
+
     private var canSearchMap: Bool {
         guard let reader = dependencies.searchReader else { return false }
         return reader.isConfigured && area != nil
@@ -654,7 +658,7 @@ import QuestifyCore
             } else if pins.isEmpty {
                 ContentUnavailableView.search(text: model.query)
             } else {
-                ForEach(pins) { pin in RoamMapHomePinRow(pin: pin) }
+                ForEach(pins) { pin in RoamMapHomePinRow(pin: pin, onGo: goHere) }
             }
         } footer: {
             if model.hasSubmittedSearch, model.searchPhase == .failed, !pins.isEmpty {
@@ -698,7 +702,7 @@ import QuestifyCore
             Picker("nativeR2.mapHome.range", selection: $model.radius) {
                 ForEach(RoamMapHomeModel.radiusOptions, id: \.self) { meters in
                     Text(Measurement(value: Double(meters) / 1000, unit: UnitLength.kilometers),
-                         format: .measurement(width: .abbreviated)).tag(meters)
+                         format: .measurement(width: .abbreviated, usage: .road)).tag(meters)
                 }
             }
             .accessibilityIdentifier("roam.radius")
@@ -720,6 +724,8 @@ import QuestifyCore
 /// One 附近 row: kind symbol, title, kind · distance (Maps' search result row).
 @MainActor struct RoamMapHomePinRow: View {
     let pin: RoamMapHomePin
+    /// MP 去这儿 (`poi__go`): a text link at the row's end for places with a place page. Nil hides it.
+    var onGo: ((RoamMapHomePin) -> Void)? = nil
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// a11y-dt r3: one line each at normal sizes (Maps row); at AX sizes the title wraps to 2 lines and kind · distance stacks.
     private var lines: Int { dynamicTypeSize.isAccessibilitySize ? 2 : 1 }
@@ -734,11 +740,26 @@ import QuestifyCore
 
     var body: some View {
         NavigationLink(value: RoamMapHomeRoute.pin(pin.id)) {
+            HStack(spacing: CYDS.Space.x2) {
+                label
+                if let onGo, pin.offersGoHere {
+                    Spacer(minLength: 0)
+                    Button { onGo(pin) } label: { Text("nativeR2.mapHome.goHere") }
+                        .buttonStyle(.cy(.text, fullWidth: false))
+                        .accessibilityLabel(Text("nativeR2.mapHome.goHere.a11y \(pin.title)"))
+                        .accessibilityIdentifier("roam.mapHome.goHere." + pin.id)
+                }
+            }
+        }
+        .accessibilityIdentifier("city.nearby." + pin.id)
+    }
+
+    private var label: some View {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: pin.title).lineLimit(lines)
                     metaLayout {
-                        Text(pin.kindKey)
+                        Text(pin.tagKey)
                         if let meters = pin.distanceMeters {
                             if !dynamicTypeSize.isAccessibilitySize { Text(verbatim: "·").accessibilityHidden(true) }
                             Text(Measurement(value: meters, unit: UnitLength.meters), format: .measurement(width: .abbreviated, usage: .road))
@@ -756,8 +777,6 @@ import QuestifyCore
             } icon: {
                 Image(systemName: pin.systemImage).foregroundStyle(pin.tint)
             }
-        }
-        .accessibilityIdentifier("city.nearby." + pin.id)
     }
 }
 
@@ -765,24 +784,19 @@ import QuestifyCore
 /// glass tag pill, bold title, and distance/meta line (`距你 1.1km`).
 @MainActor private struct RoamMapHomePeekCard: View {
     let pin: RoamMapHomePin
-    let isChinese: Bool
     let onTap: () -> Void
+    @Environment(\.locale) private var locale
 
     static let width: CGFloat = 230
     static let height: CGFloat = 140
 
+    /// MP `距你 1.1km`: the distance in the app's language (`LocaleDisplay`), else the address, else 查看详情.
     private var metaText: String {
-        if let meters = pin.distanceMeters, meters.isFinite, meters >= 0 {
-            let formatted: String
-            if meters < 1000 {
-                formatted = "\(Int(meters.rounded()))m"
-            } else {
-                formatted = String(format: "%.1fkm", meters / 1000)
-            }
-            return isChinese ? "距你 \(formatted)" : "\(formatted) away"
+        if let meters = pin.distanceMeters, let formatted = LocaleDisplay.distance(meters: meters, locale: locale) {
+            return appLocalized("roam.w208.entry.away \(formatted)", locale: locale)
         }
         if let address = pin.address { return address }
-        return isChinese ? "查看活动详情" : "View details"
+        return appLocalized("roam.w208.entry.viewDetail", locale: locale)
     }
 
     var body: some View {
@@ -798,7 +812,7 @@ import QuestifyCore
                 )
 
                 VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                    Text(pin.kindKey)
+                    Text(pin.tagKey)
                         .cyText(.caption, weight: .medium)
                         .foregroundStyle(CYDS.Tone.text)
                         .padding(.horizontal, CYDS.Space.x2)
