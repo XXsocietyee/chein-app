@@ -1,0 +1,7 @@
+# Lane test-fix-2 (cloud-1209, wave 6)
+After #247 the full `QuestifyAppUnitTests` run on `parity/g11-integrated` (≈ 359a3956c) is: 8312 tests, 62 failures (26 unexpected), ~34 distinct tests — list with messages in `docs/cloud-1209/test-failures-20261210b.txt`.
+Most are hosted roam navigation tests failing with SwiftUI `InvalidTransition` (#247 found they already failed in the 11-28 K17 triage). Goal: make the suite fully green WITHOUT weakening any test:
+1. For the `InvalidTransition` hosted-navigation family: find the shared cause (test hosting helper / NavigationStack path mutation during a transition / presenting while another presentation is in flight) and fix it — in the app if the app really mutates navigation state mid-transition (that is a user-visible bug), or in the shared test host helper if the helper drives navigation unrealistically. Explain the root cause in the PR.
+2. Every other failure: A/B/C as in docs/cloud-1209/test-fix.md (A = fix code, B = update test with cited commit, C = test env). Never delete tests, never add XCTExpectFailure, never relax gate tests.
+3. Also review the 36 EXPECTED failures (XCTExpectFailure) listed in the run: any whose reason is now fixed should drop its XCTExpectFailure (an expected failure that passes fails the run strictly in some configs).
+You cannot run Xcode; reason carefully; Swift must compile by construction. Branch `cloud/1209-test-fix-2` from origin/parity/g11-integrated, draft PR with a per-test table. Never merge.
