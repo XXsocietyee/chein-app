@@ -915,36 +915,26 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
     }
     /// pages/shezhi/marketing/index read model over the coordinator state already on screen. No extra request.
     private var marketingPage: ShezhiMarketingIndexPageModel { ShezhiMarketingIndexPageModel(state: model.state) }
-    /// marketing-consent shapeMerchant: blank name is 商家. The mark is a circle; no logo uses the first character.
+    /// marketing-consent shapeMerchant: blank name is 商家. The mark is a circle.
     private func merchantDisplayName(_ row: ComplianceMarketingConsent) -> String {
         let name = row.merchantName ?? ""
         if name.isEmpty { return appLocalized("compliance.merchant", locale: locale) }
         return name
     }
-    /// B-MK-06: a non-empty https `merchantLogo` replaces the initial. `""` keeps the initial.
-    @ViewBuilder private func merchantMark(_ row: ComplianceMarketingConsent) -> some View {
-        let name = merchantDisplayName(row)
-        let initial = Text(verbatim: String(name.prefix(1)))
-            .cyText(.bodyMedium)
-            .foregroundStyle(CYColor.textSecondary)
-            .frame(width: merchantMarkSide, height: merchantMarkSide)
-            .background(CYColor.bgSurfaceSubtle, in: Circle())
-            .accessibilityHidden(true)
-        if let logo = QuestifyCardArtwork.safeURL(row.merchantLogo) {
-            CYAsyncImage(url: logo) { phase in
-                switch phase {
-                case .success(let image):
-                    image.resizable().scaledToFill()
-                default:
-                    initial
+    /// B-MK-06: a non-empty https `merchantLogo` replaces the MP default logo `/images/d_logo.png`.
+    /// One fallback app-wide (design consistency `monogram avatar`): never a per-screen letter disc.
+    private func merchantMark(_ row: ComplianceMarketingConsent) -> some View {
+        ZStack {
+            MPAsset.BrandLogo.dLogo.resizable().scaledToFill()
+            if let logo = QuestifyCardArtwork.safeURL(row.merchantLogo) {
+                CYAsyncImage(url: logo) { phase in
+                    if let image = phase.image { image.resizable().scaledToFill() } else { Color.clear }
                 }
             }
-            .frame(width: merchantMarkSide, height: merchantMarkSide)
-            .clipShape(Circle())
-            .accessibilityHidden(true)
-        } else {
-            initial
         }
+        .frame(width: merchantMarkSide, height: merchantMarkSide)
+        .clipShape(Circle())
+        .accessibilityHidden(true)
     }
     private var marketing: some View {
         let page = marketingPage
