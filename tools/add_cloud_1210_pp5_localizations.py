@@ -56,8 +56,8 @@ S = {
     'merchant.insight.metric.checkins %lld': ({'one': '%lld check-in', 'other': '%lld check-ins'}, '%lld 次打卡'),
     'merchant.insight.metric.checkinsWait %lld %lld': ('%1$lld check-ins · avg wait %2$lld min', '%1$lld 次打卡 · 平均等待 %2$lld 分钟'),
     'merchant.insight.metric.sample %lld': ({'one': 'Based on %lld redeeming customer', 'other': 'Based on %lld redeeming customers'}, '基于 %lld 位核销顾客'),
-    'merchant.insightInterpretation.tag.opportunity': ('Opportunity', '机会'),
-    'merchant.insightInterpretation.tag.problem': ('Watch out', '问题'),
+    'merchant.insightInterpretation.tag.opportunity': ('Upside', '机会'),
+    'merchant.insightInterpretation.tag.problem': ('Issue', '问题'),
 }
 
 

@@ -1111,17 +1111,20 @@ private enum MerchantWorkbenchMoreItem: String, Hashable, Identifiable, CaseIter
         case .brand: return "storefront"
         }
     }
-    /// Keeps the identifiers the rows had when they sat in the workbench list.
-    var accessibilityID: String {
-        switch self {
-        case .coopInvites: return "merchant.coopInbox.open"
-        case .aftercare: return "merchant.workbench.direct.aftercare"
-        case .verifyRecords: return "merchant.workbench.verifyRecords"
-        case .manualCode: return "merchant.workbench.manualCode"
-        case .bundleReservations: return "merchant.workbench.bundleReservations"
-        case .payoutAccount: return "merchant.payoutAccount.open"
-        case .coupons: return "merchant.workbench.coupons"
-        case .brand: return "merchant.operations.open"
+}
+
+private extension View {
+    /// Keeps the identifiers the rows had when they sat in the workbench list (literal ids, not catalog keys).
+    @ViewBuilder func workbenchMoreRowID(_ item: MerchantWorkbenchMoreItem) -> some View {
+        switch item {
+        case .coopInvites: self.accessibilityIdentifier("merchant.coopInbox.open")
+        case .aftercare: self.accessibilityIdentifier("merchant.workbench.direct.aftercare")
+        case .verifyRecords: self.accessibilityIdentifier("merchant.workbench.verifyRecords")
+        case .manualCode: self.accessibilityIdentifier("merchant.workbench.manualCode")
+        case .bundleReservations: self.accessibilityIdentifier("merchant.workbench.bundleReservations")
+        case .payoutAccount: self.accessibilityIdentifier("merchant.payoutAccount.open")
+        case .coupons: self.accessibilityIdentifier("merchant.workbench.coupons")
+        case .brand: self.accessibilityIdentifier("merchant.operations.open")
         }
     }
 }
@@ -1142,7 +1145,7 @@ private struct MerchantWorkbenchMoreMenu: View {
                 CYGroupedCard {
                     ForEach(items) { item in
                         CYCardRow(systemImage: item.systemImage, title: item.titleKey, action: { onSelect(item) })
-                            .accessibilityIdentifier(item.accessibilityID)
+                            .workbenchMoreRowID(item)
                     }
                 }
             }

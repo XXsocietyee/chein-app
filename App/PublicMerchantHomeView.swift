@@ -181,19 +181,19 @@ import UIKit
         case .invalid:
             // pp5: MP cy-empty kind="missing-param" (链接已失效) · 返回, then 返回上一页 while the page can pop.
             PP5MerchantShellState(title: "userinfo.missing.title", titleID: "merchant.publicHome.invalid",
-                                  primaryTitle: "userinfo.missing.back", primaryID: "merchant.publicHome.back",
+                                  primaryTitle: "userinfo.missing.back", primaryID: .back,
                                   primaryAction: onBack,
                                   showsPreviousExit: canPop, onPrevious: { dismiss() })
                 .listRowBackground(Color.clear)
         case .unavailable:
             PP5MerchantShellState(title: "merchant.publicHome.unavailable", titleID: "merchant.publicHome.unavailable",
-                                  primaryTitle: "merchant.publicHome.goHome", primaryID: "merchant.publicHome.home",
+                                  primaryTitle: "merchant.publicHome.goHome", primaryID: .home,
                                   primaryAction: goHome,
                                   showsPreviousExit: canPop, onPrevious: { dismiss() })
                 .listRowBackground(Color.clear)
         case .retryable:
             PP5MerchantShellState(title: "merchant.publicHome.failedTitle", titleID: "merchant.publicHome.failed",
-                                  primaryTitle: "merchant.publicHome.retry", primaryID: "merchant.publicHome.retry",
+                                  primaryTitle: "merchant.publicHome.retry", primaryID: .retry,
                                   primaryIsRetry: true, primaryAction: { Task { await load() } },
                                   showsHomeExit: true, onHome: goHome,
                                   showsPreviousExit: canPop, onPrevious: { dismiss() })

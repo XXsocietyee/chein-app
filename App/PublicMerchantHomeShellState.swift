@@ -7,7 +7,9 @@ struct PP5MerchantShellState: View {
     let title: LocalizedStringKey
     let titleID: String
     let primaryTitle: LocalizedStringKey
-    let primaryID: String
+    /// Which UI-test identifier the primary action keeps (literal ids, applied in `primaryIdentified`).
+    enum PrimaryID { case back, home, retry }
+    let primaryID: PrimaryID
     var primaryIsRetry = false
     let primaryAction: () -> Void
     var showsHomeExit = false
@@ -27,11 +29,11 @@ struct PP5MerchantShellState: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(titleID)
             CYPillButton(primaryTitle, style: primaryIsRetry ? .primary : .secondary, fullWidth: false, action: primaryAction)
-                .accessibilityIdentifier(primaryID)
+                .modifier(PP5MerchantShellPrimaryID(id: primaryID))
             if showsHomeExit || showsPreviousExit {
                 HStack(spacing: CYSpacing.lg) {
-                    if showsHomeExit { exitLink("merchant.publicHome.goHome", id: "merchant.publicHome.home", action: onHome) }
-                    if showsPreviousExit { exitLink("merchant.gate.backToPrevious", id: "merchant.publicHome.previous", action: onPrevious) }
+                    if showsHomeExit { exitLink("merchant.publicHome.goHome", action: onHome).accessibilityIdentifier("merchant.publicHome.home") }
+                    if showsPreviousExit { exitLink("merchant.gate.backToPrevious", action: onPrevious).accessibilityIdentifier("merchant.publicHome.previous") }
                 }
             }
         }
@@ -39,12 +41,23 @@ struct PP5MerchantShellState: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func exitLink(_ key: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
+    private func exitLink(_ key: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(key).cyText(.label).foregroundStyle(CYColor.textSecondary)
         }
         .buttonStyle(.cy(.text, fullWidth: false))
         .frame(minHeight: CYSpacing.minTouchTarget)
-        .accessibilityIdentifier(id)
+    }
+}
+
+/// Literal accessibility identifiers for the shell's primary action (kept for existing UI tests).
+private struct PP5MerchantShellPrimaryID: ViewModifier {
+    let id: PP5MerchantShellState.PrimaryID
+    func body(content: Content) -> some View {
+        switch id {
+        case .back: content.accessibilityIdentifier("merchant.publicHome.back")
+        case .home: content.accessibilityIdentifier("merchant.publicHome.home")
+        case .retry: content.accessibilityIdentifier("merchant.publicHome.retry")
+        }
     }
 }
