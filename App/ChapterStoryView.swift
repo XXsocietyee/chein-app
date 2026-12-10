@@ -44,6 +44,12 @@ import UIKit
     @State private var transitionCoverage: Double = 0
     /// MP index.js:4858-4877 「开机」: the opening sweep, once per run on the first reader open (nil = not playing).
     @State private var bootStage: CYBootSweep.Stage?
+    /// cloud-1209 (`NativeR2Flags.gameplayPieces`): the opening (boot line → cloud descent → chapter cube) in place of
+    /// the boot sweep, once per run on the first reader open.
+    @State private var showOpening = false
+    /// cloud-1209 (`NativeR2Flags.gameplayPieces`): story paragraphs that have reached the viewport and play the look's
+    /// line entrance (星尘 focus, 纸本 ink, 末世 fog, 城市 typed). Reset per chapter.
+    @State private var enteredSegments = Set<String>()
     @Environment(\.playThemePresentationReader) private var themeReader
     /// MP theme-look.js `storyFont` for the story paragraphs; nil when the route has no look (legacy app font).
     private var storyFont: String? {
@@ -220,7 +226,7 @@ import UIKit
             .onChange(of: nodeID) { _, _ in audioPresentationID = UUID(); audioURL = nil; zoomedImage = nil }
             .onChange(of: model.identity) { _, _ in audioPresentationID = UUID(); advancedVariables = [:]; dirtyNodes = []; activeInlineNodeID = nil; audioURL = nil; resumeTried = false; readingSegmentID = nil; zoomedImage = nil }
             .onChange(of: narrator?.playbackState) { _, state in narrator?.playbackChanged(state) }
-            .onChange(of: chapterID) { _, _ in narrator?.stop(); runLookTransition(fromCovered: false) }
+            .onChange(of: chapterID) { _, _ in narrator?.stop(); enteredSegments = []; runLookTransition(fromCovered: false) }
             .onAppear { if !playBootOnce() { runLookTransition(fromCovered: true) } }
             .onDisappear { narrator?.dispose(); narrator = nil }
             .onChange(of: sound.voiceOn) { _, on in narrator?.setOn(on) }
@@ -247,6 +253,43 @@ import UIKit
         }
     }
 
+    /// cloud-1209: paragraphs whose top has come above the bottom edge start their line entrance (once per chapter).
+    private func enterLines(_ offsets: [String: CGFloat]) {
+        guard lineEntranceStyle != nil, viewportHeight > 0 else { return }
+        let lower = viewportHeight - 40
+        let entering = segments.map(\.id).filter { id in
+            !enteredSegments.contains(id) && (offsets[id].map { $0 < lower } ?? false)
+        }
+        if !entering.isEmpty { enteredSegments.formUnion(entering) }
+    }
+
+    /// cloud-1209 (`NativeR2Flags.gameplayPieces`): the look whose line entrance the story paragraphs play; nil (no
+    /// flag, no look, or the play page's own Reduce Motion) shows them at once. System Reduce Motion is handled inside.
+    private var lineEntranceStyle: CYThemeLook.Style? {
+        guard NativeR2Flags.gameplayPieces, !playReducedMotion else { return nil }
+        return themeLook?.style
+    }
+
+    /// The first story paragraph enters at the look's own pace; later ones faster (prototype `intro.js` inkIO).
+    private func lineEntranceSpeed(_ segment: ChapterStorySegment) -> Double {
+        let first = segments.first { if case .text = $0.content { return true } else { return false } }
+        return first?.id == segment.id ? 1 : CYGameplayLineEntrance.laterSpeed(lineEntranceStyle)
+    }
+
+    /// A paragraph plays its entrance once it reached the viewport and nothing covers the flow.
+    private func lineRevealed(_ segment: ChapterStorySegment) -> Bool {
+        enteredSegments.contains(segment.id) && !showOpening && !showGate
+    }
+
+    /// The run's stops for the opening's route map (walking order, stops without coordinates left out).
+    private var openingRoutePoints: [CGPoint] {
+        let stops = (model.snapshot?.visibleNodes ?? []).compactMap { node -> (latitude: Double, longitude: Double)? in
+            guard let latitude = node.latitude, let longitude = node.longitude else { return nil }
+            return (latitude, longitude)
+        }
+        return CYGameplayRouteSketch.unitPoints(stops)
+    }
+
     /// The theme chapter transition (`CYThemeMotion.run`, look.js `tx`): cover → swap → uncover. Opening the reader
     /// starts covered and only uncovers. Reduce Motion (system or play setting): a 0.2 s cross-fade layer.
     private func runLookTransition(fromCovered: Bool) {
@@ -267,6 +310,10 @@ import UIKit
         guard NativeR2Flags.storyFlow, !(reduceMotion || playReducedMotion), visible,
               !readingStore.runOnceSeen(runIdentity: model.identity, flag: "boot") else { return false }
         readingStore.markRunOnceSeen(runIdentity: model.identity, flag: "boot")
+        if NativeR2Flags.gameplayPieces {
+            showOpening = true
+            return true
+        }
         bootStage = .on
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 30_000_000)
@@ -363,7 +410,11 @@ import UIKit
                 if transitionCoverage > 0 { CYLookTransition(kind: lookTransition, coverage: transitionCoverage, uncovering: transitionUncovering).ignoresSafeArea() }
             }
             .overlay { if let bootStage { CYBootSweep(stage: bootStage) } }
-            .toolbar(showGate ? .hidden : .automatic, for: .navigationBar)
+            .cyGameplayOpening(isPresented: $showOpening, look: themeLook, chapter: chapterPosition?.number ?? 1,
+                               chapterTitle: chapterPosition?.name ?? chapter?.title ?? "") {
+                CYGameplayRouteSketch(look: themeLook, points: openingRoutePoints)
+            }
+            .toolbar(showGate || showOpening ? .hidden : .automatic, for: .navigationBar)
             .toolbar {
                 if visible && !showGate {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -579,6 +630,7 @@ import UIKit
             })
             .onPreferenceChange(ChapterSegmentOffsetKey.self) { offsets in
                 revealNarration(offsets)
+                enterLines(offsets)
                 // The last segment whose top has reached the upper band is where the reader is.
                 let order = segments.map(\.id)
                 let reached = order.last { (offsets[$0] ?? .infinity) <= 120 } ?? order.first
@@ -602,7 +654,16 @@ import UIKit
     /// progressive blur + gradient melt into `storyGround`).
     @ViewBuilder private var chapterFullBleedHero: some View {
         if visible, chapter != nil, !model.leadHolds(chapterID: chapterID) {
-            if let coverURL = chapterHeroCoverURL {
+            if let coverURL = chapterHeroCoverURL, NativeR2Flags.gameplayPieces, themeLook != nil {
+                // cloud-1209: the hero melts into the page (elliptical mask + fade into the look ground).
+                CYGameplayHeroBlend(look: themeLook, height: 280) {
+                    CYAsyncImage(url: coverURL) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        storyGround
+                    }
+                }
+            } else if let coverURL = chapterHeroCoverURL {
                 CYFullBleedHero(height: 280, blurStart: 0.36) {
                     CYAsyncImage(url: coverURL) { image in
                         image.resizable().scaledToFill()
@@ -1010,8 +1071,14 @@ import UIKit
 
     @ViewBuilder private func segmentBody(_ segment: ChapterStorySegment) -> some View {
         switch segment.content {
-        case .text(let text) where NativeR2Flags.storyFlow: NR2NarrationText(text: text, hand: segment.hand, storyFont: storyFont)
-        case .text(let text): legacyStoryText(text, hand: segment.hand)
+        case .text(let text) where NativeR2Flags.storyFlow:
+            NR2NarrationText(text: text, hand: segment.hand, storyFont: storyFont)
+                .cyLookLineEntrance(lineEntranceStyle, characters: text.count, revealed: lineRevealed(segment),
+                                    speed: lineEntranceSpeed(segment))
+        case .text(let text):
+            legacyStoryText(text, hand: segment.hand)
+                .cyLookLineEntrance(lineEntranceStyle, characters: text.count, revealed: lineRevealed(segment),
+                                    speed: lineEntranceSpeed(segment))
         case .image(let url):
             ChapterStoryArtwork(url: url, alt: segment.alt, reader: imageReader) { image in zoomedImage = .init(image: image, alt: segment.alt) }
                 .id(mediaScope)

@@ -105,9 +105,39 @@ MERGE = {
     'playkit.itemArt.charm': ('Charm', '护身符'),
     'playkit.itemArt.plaster': ('Bandage', '创可贴'),
     'playkit.itemArt.ticket': ('Ticket', '车票'),
+    # 边走边听 walk mode (PlayWalkModeView, from #151's uncommitted-work commit, which had no strings for it).
+    'play.walk.title': ('Walk & listen', '边走边听'),
+    'play.walk.progress %lld %lld': ('%1$lld of %2$lld stops', '%1$lld / %2$lld 站'),
+    'play.walk.noStop': ('No next stop', '没有下一站了'),
+    'play.walk.close': ('Close', '关闭'),
+    'play.walk.arrived': ("You're here", '到了'),
+    'play.walk.minutes %lld': ('About %lld min', '约 %lld 分钟'),
 }
 
-PIECES = {}
+PIECES = {
+    # Opening (boot line → cloud descent → chapter cube)
+    'gameplay.opening.skip': ('Skip', '跳过'),
+    'gameplay.opening.route.start': ('Start', '起点'),
+    'gameplay.opening.route.finish': ('Finish', '终点'),
+    'gameplay.opening.route.a11y %lld': ({'one': 'Route map, %lld stop', 'other': 'Route map, %lld stops'}, '路线图，%lld 站'),
+    'gameplay.cube.kicker %lld': ('Chapter %lld', '第 %lld 章'),
+    'gameplay.cube.a11y %lld %@': ('Chapter %1$lld, %2$@', '第 %1$lld 章，%2$@'),
+    # Design fixtures (DEBUG only; translated so the English screenshots read English)
+    'gameplay.fixture.replay': ('Play again', '再放一次'),
+    'gameplay.fixture.chapterTitle': ('The Lamplighter', '点灯人'),
+    'gameplay.fixture.para1': (
+        'At dusk the lamplighter walks the old street one lamp at a time. You follow the warm light he leaves '
+        'behind, and the first stop waits where the lane bends towards the river.',
+        '黄昏时分，点灯人沿着老街一盏一盏地点灯。你跟着他身后留下的暖光往前走，第一站就在小巷拐向江边的地方等你。'),
+    'gameplay.fixture.para2': (
+        'A brass plate on the wall carries a date nobody remembers. Read it closely: the number is the key to '
+        'the next door.',
+        '墙上一块铜牌刻着一个没人记得的日子。看仔细些：这个数字就是打开下一扇门的钥匙。'),
+    'gameplay.fixture.para3': (
+        'When the last lamp is lit, the street looks the way it did a hundred years ago — just for a moment, '
+        'just for you.',
+        '最后一盏灯亮起时，整条街像一百年前一样——只有一瞬间，只给你看。'),
+}
 
 
 IND = '  '

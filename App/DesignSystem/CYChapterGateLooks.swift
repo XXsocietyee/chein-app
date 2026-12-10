@@ -261,8 +261,11 @@ struct CYGateBrush: View {
 /// Kaiti at a fixed display size (the gate's art, not body text); the system serif when Kaiti is missing.
 enum CYGateBrushFont {
     static func kai(_ size: CGFloat) -> Font {
-        if let name = CYStoryFont.installedName(.kai) { return .custom(name, fixedSize: size).weight(.black) }
-        return .system(size: size, weight: .black, design: .serif)
+        if let name = CYStoryFont.installedName(.kai) ?? CYStoryFont.installedName(.song) {
+            return .custom(name, fixedSize: size).weight(.black)
+        }
+        // Neither Chinese face: Georgia (always on iOS) keeps the serif for "Chapter 3"; CJK falls back to the system face.
+        return .custom("Georgia", fixedSize: size).weight(.black)
     }
 }
 
@@ -299,10 +302,12 @@ struct CYGateFogNumber: View {
     var body: some View {
         let ink = look.colors.ink.swiftUIColor
         ZStack {
+            // The 42 pt hero number (`data2XL`) drawn at the gate's 120 pt; the storm flash brightens it (no glow).
             Text(verbatim: number == 0 ? "00" : String(format: "%02d", number))
-                .font(.system(size: 120, weight: .heavy, design: .default)).monospacedDigit()
+                .cyText(.data2XL, weight: .heavy, monospacedDigit: true)
+                .scaleEffect(120 / 42)
                 .foregroundStyle(ink)
-                .shadow(color: Color.white.opacity(flash ? 0.8 : 0), radius: flash ? 18 : 0)
+                .brightness(flash ? 0.35 : 0)
             if !reduceTransparency {
                 GeometryReader { proxy in
                     let w = proxy.size.width

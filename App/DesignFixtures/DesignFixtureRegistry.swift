@@ -14,6 +14,8 @@ enum DesignFixtureRegistry {
         // xfer-20261207: 圣诞寻树 and the prototype look palettes (App/DesignFixtures/XmasHuntFixtures.swift).
         case let xmas where xmas.hasPrefix("xmas-"): return XmasHuntFixtures.make(xmas)
         case let look where look.hasPrefix("look-"): return LookPaletteFixtures.make(look)
+        // cloud-1209 gameplay pieces: opening and reading entrances (App/DesignFixtures/GameplayPiecesFixtures.swift).
+        case let gameplay where gameplay.hasPrefix("gameplay-"): return GameplayPiecesFixtures.make(gameplay)
         // ui/h-code-r3-player: the shared in-place result kit (App/DesignFixtures/R3InPlaceKitFixtures.swift).
         case "r3-inplace": return AnyView(R3InPlaceKitFixture())
         case "r3-inplace-light": return AnyView(R3InPlaceKitFixture(domain: .topicEditor))

@@ -74,6 +74,7 @@
         "CloseW5dPageStateTests",
         "CloseW5dRoamAnniversaryErrorTests",
         "CloseW5dStampAlbumErrorTests",
+        "Cloud1209GameplayPiecesTests",
         "ClubAIDesignCandidateRetentionAppTests",
         "ClubAccessAndSettlementSectionViewTests",
         "ClubActivityOverviewReadTests",
@@ -749,6 +750,8 @@
         "WorkshopUpgradeDraftEntryTests",
         "WorldAndCityLifecycleSectionViewTests",
         "XcodeGenAndScaffoldDiagnosticsSectionViewTests",
+        "XferWave2LookTests",
+        "XferWave2PlayTests",
         "XmasHuntLogicTests",
         "ZeroHPNormalHostRegressionTests"
       ],
