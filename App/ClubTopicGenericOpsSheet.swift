@@ -30,6 +30,7 @@ struct ClubTopicGenericOpsSelection: Identifiable, Equatable {
     @State private var pendingPayload: [String: PlayWireValue]?
     @State private var confirming = false
     @State private var busy = false
+    @Environment(\.locale) private var locale
 
     private static let beijing = TimeZone(identifier: "Asia/Shanghai") ?? .current
     private var revision: Int? { control["revision"].integer }
@@ -81,8 +82,11 @@ struct ClubTopicGenericOpsSelection: Identifiable, Equatable {
 
     @ViewBuilder private var footer: some View {
         VStack(alignment: .leading, spacing: 4) {
-            // MP wxml:215 时间为北京时间.
+            // MP wxml:214-215: 时间为北京时间, then the guide note when the action records a team answer.
             Text("club.topic.genericOps.beijingTime")
+            if PlaySharedRunOps.isGuide(action, draft: draft) {
+                Text(verbatim: locale.pick("录入队伍答案，提交后核验", "Enter the team's answer. It is checked after you submit."))
+            }
             ForEach(ledger, id: \.self) { row in
                 ledgerText(row).textSelection(.enabled)
             }
