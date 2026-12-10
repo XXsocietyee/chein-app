@@ -277,6 +277,9 @@ struct ClubGovernanceReadView: View {
     @State private var sort = "composite"
     @State private var page = 1
     @State private var editor: ClubGovernanceFormRoute?
+    /// pq-club (MP club/apply wxml:6-170): 成为主理人 turns the same page into the 4-step form (n / 4, progress bar,
+    /// 下一步 / 成为俱乐部主理人), so the native form is pushed onto the stack instead of rising as a sheet.
+    @State private var hostApplyRoute: ClubGovernanceFormRoute?
     private var title: LocalizedStringKey { LocalizedStringKey("club.gov." + operation.rawValue) }
     /// 1128 gap #13: re-run the topic-manage-stats read after a failure.
     private func retryTopicStats() {
@@ -877,12 +880,18 @@ struct ClubGovernanceReadView: View {
         // CLB-r7-D-02 (fix-r3-club-b): MP customers onShow re-reads the list, so a tag/remark saved on the
         // customer page shows when the owner comes back.
         .onAppear { rereadCustomersOnReturn() }
+        .navigationDestination(isPresented: Binding(get: { hostApplyRoute != nil }, set: { if !$0 { hostApplyRoute = nil } })) {
+            if let route = hostApplyRoute {
+                ClubGovernanceCommandForm(route: route, identity: identity, access: access, coordinator: coordinator)
+            }
+        }
         .cySheet(item: $editor, onDismiss: { rereadCustomerAfterEditor() }) { route in
             NavigationStack { ClubGovernanceCommandForm(route: route, identity: identity, access: access, coordinator: coordinator)
                 // CLB-group-code-04 (MP group-code wxml:38-39): the topic-detail 出示团码 carries its session label.
                 .environment(\.clubRoleActivityLabel, groupCodeSessionLabel(route)) }
-                // CLB-r10-nat-topic-detail-04: system detents for the editor sheet.
-                .presentationDetents([.large])
+                // CLB-r10-nat-topic-detail-04: system detents for the editor sheet. pq-club (MP cy-club-game-code-sheet):
+                // 出示团码 is a half sheet that can grow.
+                .presentationDetents(route.operation == .issueGroupCode ? Set([PresentationDetent.medium, .large]) : Set([PresentationDetent.large]))
                 .presentationDragIndicator(.visible)
         }
         .background {
@@ -1347,7 +1356,7 @@ struct ClubGovernanceReadView: View {
         if operation == .topicSettings { topicSettingsReads.retire() }
         if operation == .bans { banReads.retire() }
         if operation == .customers { customerKeywordDebounce.cancel() }
-        generation &+= 1; snapshot = nil; snapshotContext = nil; failure = nil; editor = nil; customerTopic = nil; feedClub = nil; feedMediaScope = UUID(); coordinator.cancelReview()
+        generation &+= 1; snapshot = nil; snapshotContext = nil; failure = nil; editor = nil; hostApplyRoute = nil; customerTopic = nil; feedClub = nil; feedMediaScope = UUID(); coordinator.cancelReview()
         leaderboardMember = nil
     }
     /// Customer detail re-reads its server tags/remark when the reviewed editor closes; the read keeps every existing fence.
@@ -1513,6 +1522,9 @@ struct ClubGovernanceReadView: View {
             } else if self.operation == .cases, [.report, .appeal].contains(operation) {
                 caseSubmissionReturn.open(operation, source: caseSubmissionSource,
                                           visible: caseHostVisible, active: scenePhase == .active)
+            } else if operation == .hostApply, self.operation == .hostStatus {
+                guard editor == nil, hostApplyRoute == nil else { return }
+                hostApplyRoute = .init(operation: operation, scope: scope ?? self.scope, seed: seed)
             } else { editor = .init(operation: operation, scope: scope ?? self.scope, seed: seed) }
         } label: {
             // The one prominent action fills the row width; every other command reads as a plain list row action.
@@ -2069,8 +2081,13 @@ struct ClubGovernanceReadView: View {
                                         }
                                         .accessibilityIdentifier("club.topic.more")
                                     }
-                                    // pp3 (MP topic-detail wxml:474-540): 编辑主题内容 / 确认终价 / 承接审核 lead the settings block, then the
-                                    // switches + 结束主题 (活动设置); 活动数据 and 报名名册 are native extras after them.
+                                    // pq-club (MP topic-detail wxml:474-530): the settings head and the three switches sit inline in
+                                    // 更多 after 编辑主题内容 / 确认终价 / 承接审核, instead of behind a pushed 活动设置 page.
+                                    if scope.clubID != nil, scope.topicID != nil {
+                                        ClubTopicMoreSettingsBlock(scope: .init(clubID: scope.clubID, topicID: scope.topicID), access: access, coordinator: coordinator)
+                                    }
+                                    // pp3 (MP topic-detail wxml:474-540): chapter rows + 结束主题 (活动设置) follow the switches;
+                                    // 活动数据 and 报名名册 are native extras after them.
                                     CYGroupedSectionCard { link(.topicSettings); Divider().overlay(CYDS.Tone.hairline); link(.topicStats); Divider().overlay(CYDS.Tone.hairline); enrollmentLink(focusTopicID: scope.topicID) }
                                 }
                                 .padding(.top, CYDS.Space.x3)
@@ -2222,6 +2239,9 @@ struct ClubGovernanceReadView: View {
 
     @ViewBuilder private func contentDissolutionBlockers(_ snapshot: ClubGovernanceSnapshot) -> some View {
         let value = snapshot.value
+            // pq-club (MP scene-club-edit wxml:211-213 cy-sheet 解散前待处理): the sheet's lead sentence before the rows.
+            Text("club.pqClub.dissolve.blockersCopy").font(.footnote).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             Section("club.gov.deposits") { dataRows(value["deposits"].array ?? []) }
             Section("club.gov.settlements") { dataRows(value["settlements"].array ?? []) }
             edit(.dissolve, role: .destructive)
@@ -2685,6 +2705,7 @@ struct ClubGovernanceEventView: View {
     var groupCodePage: ClubGroupCodePage? = nil
     /// CLB-roles-02: 「活动名 · 开始时间」 for the session role page; nil shows 未命名.
     var activityLabel: String? = nil
+    @State private var groupCodeSheetShown = false
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
@@ -2735,8 +2756,9 @@ struct ClubGovernanceEventView: View {
                        groupCodePage.map({ !$0.hidden && $0.sessions?.contains(where: { $0.id == activity }) == true }) ?? true {
                         Divider().overlay(CYDS.Tone.hairline)
                         // CLB-group-code-04 (fix-r3-club-b round 3): the session label rides in the environment, not the command.
-                        NavigationLink { ClubGovernanceCommandForm(route: .init(operation: .issueGroupCode, scope: scope), identity: identity, access: access, coordinator: coordinator)
-                            .environment(\.clubRoleActivityLabel, activityLabel) } label: {
+                        // pq-club (MP group-code wxml:41-50 cy-club-game-code-sheet, Figma 335:1275): 出示团码 opens the code
+                        // card as a half sheet over the session page instead of pushing a page.
+                        Button { groupCodeSheetShown = true } label: {
                             HStack(spacing: CYDS.Space.x3) {
                                 Label("club.gov.action.issueGroupCode", systemImage: "qrcode")
                                     .cyText(.cardTitle)
@@ -2756,6 +2778,14 @@ struct ClubGovernanceEventView: View {
         }
         .socialLiquidCanvas()
         .cyPageTitle("club.gov.events")
+        .cySheet(isPresented: $groupCodeSheetShown) {
+            NavigationStack {
+                ClubGovernanceCommandForm(route: .init(operation: .issueGroupCode, scope: scope), identity: identity, access: access, coordinator: coordinator)
+                    .environment(\.clubRoleActivityLabel, activityLabel)
+            }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
     }
 }
 

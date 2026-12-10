@@ -129,6 +129,8 @@ struct ClubOperationsWorkspaceView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var snapshot: ClubOperationsSnapshot?
     @State private var transferInsteadShown = false
+    /// pq-club (MP scene-club-edit wxml:207-234): 解散前待处理 is a pop-up sheet over the edit page, not a pushed page.
+    @State private var dissolveSheetShown = false
     @State private var draft = ClubOperationsDraft()
     @State private var baseline = ClubOperationsDraft()
     @State private var state: ClubOperationsState = .idle
@@ -503,11 +505,24 @@ struct ClubOperationsWorkspaceView: View {
             // Mini-program club/edit: owner-only dissolve. The blockers read gates the destructive step
             // and the transfer-owner alternative lives on the governance members list.
             Section {
-                NavigationLink {
+                // pq-club (MP scene-club-edit wxml:146-156 + 207-234, danger-actions `club.dissolve`): 解散俱乐部 opens the
+                // dissolve pop-up over the edit page — the 解散前待处理 blocker list with the three-part confirm — instead
+                // of pushing a page. 改为转让主理人 (the confirm's lighter alternative) still opens 成员治理 inside it.
+                Button(role: .destructive) { dissolveSheetShown = true } label: {
+                    Label("club.ops.dissolve", systemImage: "trash").foregroundStyle(CYColor.dangerText)
+                }
+                    .disabled(loading || state.locksForm)
+                    .accessibilityIdentifier("club.ops.dissolve")
+            } header: {
+                // CLB-edit-02 (parity r2): MP 危险操作 section with its consequence beside the button.
+                Text("club.ops.danger")
+            } footer: { Text("club.ops.dissolve.consequence") }
+            .cyLayeredSheet(isPresented: $dissolveSheetShown, detents: [.medium, .large]) {
+                NavigationStack {
                     ClubGovernanceReadView(operation: .dissolutionBlockers, scope: .init(clubID: profile.club.id), identity: identity,
                         access: governance.access, coordinator: governance.coordinator)
                         .environment(\.clubProfileDraftFlow, profileDraft)
-                        .environment(\.clubDissolvedReturn, ClubDissolvedReturn(leave: { dismiss() }, clubName: profile.club.name,
+                        .environment(\.clubDissolvedReturn, ClubDissolvedReturn(leave: { dissolveSheetShown = false; dismiss() }, clubName: profile.club.name,
                             transferInstead: { transferInsteadShown = true }))
                         // mp-club r3 pass 17 (MP scene-club-edit 危险操作 + danger-actions `club.dissolve.alt`, edit js:35-39
                         // goGovernance): 改为转让主理人 is the dissolve confirm's lighter alternative, not a permanent row here.
@@ -515,13 +530,8 @@ struct ClubOperationsWorkspaceView: View {
                             ClubGovernanceReadView(operation: .bans, scope: .init(clubID: profile.club.id), identity: identity,
                                 access: governance.access, coordinator: governance.coordinator)
                         }
-                } label: { Label("club.ops.dissolve", systemImage: "trash").foregroundStyle(CYColor.dangerText) }
-                    .disabled(loading || state.locksForm)
-                    .accessibilityIdentifier("club.ops.dissolve")
-            } header: {
-                // CLB-edit-02 (parity r2): MP 危险操作 section with its consequence beside the button.
-                Text("club.ops.danger")
-            } footer: { Text("club.ops.dissolve.consequence") }
+                }
+            }
         }
         if let profile = value.profile, profile.club.isOwner {
             ClubWelcomeNoteEntry(club: profile.club, identity: identity, access: access,
