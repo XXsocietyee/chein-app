@@ -559,8 +559,12 @@ extension EnvironmentValues {
             }
             .cyToast(message: $toast)
             .sensoryFeedback(.selection, trigger: drawer, condition: CYHapticTransition.turnedOn)
-            .fullScreenCover(item: $ritual) { target in
-                PlayFaceDownRitualView(ritual: target.ritual) { ritual = nil }
+            // Tier 3 (§7): the ritual is an immersive full-screen glass cover; dragging it down = skip.
+            .cyFullScreenGlassCover(isPresented: Binding(get: { ritual != nil }, set: { if !$0 { ritual = nil } })) {
+                if let target = ritual {
+                    PlayFaceDownRitualView(ritual: target.ritual) { ritual = nil }
+                        .id(target.id)
+                }
             }
             .task(id: ritualKey) { openRitualIfNeeded() }
     }
@@ -810,18 +814,20 @@ struct PlayFaceDownRitualTarget: Identifiable {
                     .cyTextSwap(value: done ? 3 : fallback ? 2 : faceDown ? 1 : 0)
                     .padding(.horizontal, CYSpacing.lg)
                 VStack(spacing: CYSpacing.sm) {
-                    if done {
-                        Button(action: onClose) { Text("play.ritual.continue").frame(maxWidth: .infinity) }
-                            .buttonStyle(.cy(.primary))
-                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                            .accessibilityIdentifier("play.ritual.continue")
-                    } else {
-                        if !active {
-                            Button { fallback = true } label: { Text("play.ritual.fallback").frame(maxWidth: .infinity) }
-                                .buttonStyle(.cy(.primary))
-                                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                                .accessibilityIdentifier("play.ritual.fallback")
+                    // One white primary (§5): 继续 once done, otherwise 手动计时 while the phone is not face down.
+                    if done || !active {
+                        Button {
+                            if done { onClose() } else { fallback = true }
+                        } label: {
+                            Text(done ? LocalizedStringKey("play.ritual.continue") : LocalizedStringKey("play.ritual.fallback"))
+                                .frame(maxWidth: .infinity)
                         }
+                        .buttonStyle(.cy(.primary))
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        .accessibilityIdentifier(done ? "play.ritual.continue" : "play.ritual.fallback")
+                        .id(done)
+                    }
+                    if !done {
                         Button(action: onClose) { Text("play.ritual.skip").frame(maxWidth: .infinity) }
                             .buttonStyle(.cy(.secondary))
                             .accessibilityIdentifier("play.ritual.skip")
@@ -1004,15 +1010,9 @@ struct PlayRoleCardTarget: Identifiable { let id: String }
     @ViewBuilder private var actions: some View {
         VStack(spacing: CYSpacing.sm) {
             if confirmed {
-                Button(action: close) { Text("play.roleCard.accept").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.primary))
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                    .accessibilityIdentifier("play.roleCard.accept")
+                rolePrimary("play.roleCard.accept", action: close)
             } else if player.phase == "unknown" {
-                Button { Task { await player.recover() } } label: { Text("play.roleCard.checkResult").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.primary))
-                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                    .accessibilityIdentifier("play.roleCard.checkResult")
+                rolePrimary("play.roleCard.checkResult") { Task { await player.recover() } }
                 Button { Task { await player.retryExact() } } label: { Text("play.roleCard.retryExact").frame(maxWidth: .infinity) }
                     .buttonStyle(.cy(.secondary))
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
@@ -1033,5 +1033,14 @@ struct PlayRoleCardTarget: Identifiable { let id: String }
             }
         }
         .cyMotion(.smooth, value: roleActionStateKey)
+    }
+
+    /// The card's one white primary (§5): accept once confirmed, or check the result after an unknown outcome.
+    /// The states are exclusive. The key doubles as the accessibility identifier.
+    private func rolePrimary(_ key: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text(LocalizedStringKey(key)).frame(maxWidth: .infinity) }
+            .buttonStyle(.cy(.primary))
+            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+            .accessibilityIdentifier(key)
     }
 }

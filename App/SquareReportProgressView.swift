@@ -116,8 +116,7 @@ struct MemberReportProgressTimeView: View {
                     ContentUnavailableView {
                         Label { memberReportProgressText("report.error.title") } icon: { Image(systemName: "exclamationmark.triangle") }
                     } actions: { CYStateActions {
-                        Button { load(rendered) } label: { memberReportProgressText("report.retry") }
-                            .buttonStyle(.cy(.primary, fullWidth: false))
+                        statePrimary("report.retry", identifier: "report.progress.retry") { load(rendered) }
                     } }
                     .accessibilityIdentifier("report.progress.error").listRowBackground(Color.clear)
                 }
@@ -126,9 +125,7 @@ struct MemberReportProgressTimeView: View {
                 ContentUnavailableView {
                     Label { memberReportProgressText("report.signIn.title").accessibilityIdentifier("report.progress.signIn") } icon: { Image(systemName: "lock") }
                 } actions: { CYStateActions {
-                    Button { showsSignIn = true } label: { memberReportProgressText("report.signIn.action") }
-                        .buttonStyle(.cy(.primary, fullWidth: false))
-                        .accessibilityIdentifier("report.progress.signIn.action")
+                    statePrimary("report.signIn.action", identifier: "report.progress.signIn.action") { showsSignIn = true }
                 } }.listRowBackground(Color.clear)
             } else {
                 // mp-states r3: reader unavailable while signed in — one state view, not a bare list line.
@@ -166,6 +163,12 @@ struct MemberReportProgressTimeView: View {
         .cyToast(message: $refreshToast, tone: .warning)
         .cyDomainScreen(.player)
         .cyPlainPlayer()
+    }
+    /// The one white primary of a state shell (§5): retry on a failed first load, or sign in. The states are exclusive.
+    private func statePrimary(_ key: String, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { memberReportProgressText(key) }
+            .buttonStyle(.cy(.primary, fullWidth: false))
+            .accessibilityIdentifier(identifier)
     }
     private func start() {
         guard visible, scene == .active else { return }; retire()

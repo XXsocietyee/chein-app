@@ -131,18 +131,16 @@ import SwiftUI
         .accessibilityValue(Text(verbatim: clockLabel))
         .accessibilityLabel(Text(kind == .stopwatch && running && elapsed >= 1000 ? "playkit.stopwatch.hidden" : "playkit.challenge.clock"))
         if timing.phase == .idle || timing.phase == .interrupted {
-            CYPillButton("playkit.challenge.start") { start() }
-                .disabled(!enabled || !validConfiguration).accessibilityIdentifier("playkit.challenge.start")
+            phasePrimary("playkit.challenge.start", identifier: "playkit.challenge.start", disabled: !enabled || !validConfiguration) { start() }
         }
         if timing.phase == .running && kind != .countdown {
-            CYPillButton(kind == .stopwatch ? "playkit.stopwatch.stop" : "playkit.type.finish") {
+            phasePrimary(kind == .stopwatch ? "playkit.stopwatch.stop" : "playkit.type.finish", identifier: "playkit.challenge.measure", disabled: !enabled) {
                 timing.measure(now: ProcessInfo.processInfo.systemUptime); elapsed = timing.elapsedMilliseconds; typingFocused = false
-            }.disabled(!enabled).accessibilityIdentifier("playkit.challenge.measure")
+            }
         }
         if timing.phase == .measured, kind == .stopwatch, let card = stopwatchCard { card }
         if timing.phase == .measured {
-            CYPillButton("playkit.review") { reviewMeasurement() }
-                .disabled(!enabled || (kind == .typeIn && input.isEmpty)).accessibilityIdentifier("playkit.challenge.submit")
+            phasePrimary("playkit.review", identifier: "playkit.challenge.submit", disabled: !enabled || (kind == .typeIn && input.isEmpty)) { reviewMeasurement() }
         }
         if !validConfiguration {
             CYEmptyState(systemImage: "exclamationmark.triangle", "playkit.configurationInvalid")
@@ -209,7 +207,7 @@ import SwiftUI
             }
             .frame(maxWidth: .infinity).padding(CYSpacing.xl)
             .background(CYColor.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.xl, style: .continuous))
-            CYPillButton("playkit.challenge.start") { start() }.disabled(!enabled)
+            phasePrimary("playkit.challenge.start", disabled: !enabled) { start() }
         } else if reaction.phase == .waiting || reaction.phase == .signal {
             Button {
                 reaction.tap(now: ProcessInfo.processInfo.systemUptime); onDirty()
@@ -243,9 +241,15 @@ import SwiftUI
                 .sensoryFeedback(.success, trigger: reaction.phase == .measured)
         }
         if reaction.phase == .measured {
-            CYPillButton("playkit.review") { requestReview("SUBMIT_REACTION", ["times": .array(reaction.roundsMilliseconds.map(PlayWireValue.int))], {}) }
-                .disabled(!enabled)
+            phasePrimary("playkit.review", disabled: !enabled) { requestReview("SUBMIT_REACTION", ["times": .array(reaction.roundsMilliseconds.map(PlayWireValue.int))], {}) }
         }
+    }
+    /// The challenge's one white primary (§5). Start, stop / finish and review belong to exclusive phases of the run,
+    /// so only one is ever on screen.
+    @ViewBuilder private func phasePrimary(_ title: LocalizedStringKey, identifier: String? = nil, disabled: Bool,
+                                           action: @escaping () -> Void) -> some View {
+        let button = CYPillButton(title, action: action).disabled(disabled)
+        if let identifier { button.accessibilityIdentifier(identifier) } else { button }
     }
     private func start() {
         guard enabled, validConfiguration else { return }

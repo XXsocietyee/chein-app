@@ -84,7 +84,7 @@ import SwiftUI
                               let next = controller.apply(edited, session: session, current: draft, isCurrent: isCurrent) else { return false }
                         draft = next; return true
                     }
-                }.presentationDetents([.medium, .large])
+                }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
             }
             .onChange(of: current, initial: true) { _, valid in
                 if !valid { controller.close(expectedID: session.id) }

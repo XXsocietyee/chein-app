@@ -13,6 +13,9 @@
     "App/ChapterStoryView.swift": {
       "raw cover": "pinch-zoom image viewer: a 2-D pan surface; the glass cover drag-to-dismiss would fight panning a zoomed image (closes from its toolbar). Video and start state use .cyFullScreenGlassCover"
     },
+    "App/CityKit/CityClaimFlow.swift": {
+      "raw cover": "圈下了 claimed moment: a reward celebration with its own fading ground and a photo flying from the thumbnail into the deed (xrefs-1 C1); the glass cover's backdrop, grabber and drag-to-dismiss would break that hand-off. The camera uses .cyFullScreenGlassCover"
+    },
     "App/CityKit/CityMonoScreen.swift": {
       "raw cover": "City Monopoly game moments (throwable die, claim celebration) are full-screen game surfaces that own their drag gestures; the glass cover's drag-to-dismiss would steal the dice flick"
     },
@@ -30,6 +33,10 @@
     },
     "App/ClubDetailView.swift": {
       "extra primary": "burn6: header CTA — signed-out 加入 vs signed-in 申请 / 加入 are if/else branches; one primary renders"
+    },
+    "App/ClubGovernanceCommandForm.swift": {
+      "extra primary": "one primary per mutually exclusive state (review confirm vs prepare; apply next vs submit; save / direct / review by operation — if/else branches never render together)",
+      "raw sheet": "checker false positive: `ClubGovernanceConsequence.sheet(locale:…)` is a view factory, not a presentation; the presenting `.cySheet(isPresented:)` applies `.cySheet()` (detents + grabber)"
     },
     "App/ClubGovernanceViews.swift": {
       "extra primary": "one primary per mutually exclusive state (the signed-out 登录 state never renders with the topic's one club.topic.primary)",
@@ -67,6 +74,9 @@
     },
     "App/CouponManagementView.swift": {
       "extra primary": "burn6: state if/else chain — signed-out 登录 vs no-permission 返回 / 查看我的优惠券; one primary per state"
+    },
+    "App/DiscoveryTemplateDetailView.swift": {
+      "switch popup": "node photo viewer (NativeMediaGallery) in the tier-3 glass cover: its TabView pages between photos with prev/next buttons; not tabs/steps in a pop-up"
     },
     "App/IMConversationReadAllView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 登录 only when signed out, 全部已读 only in the signed-in review"
@@ -110,6 +120,12 @@
     },
     "App/NativeR2/Games/ChanceKits.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 摇骰 before a receipt, 判定 after it"
+    },
+    "App/NativeR2/Games/NativeGameAnswerKits.swift": {
+      "raw button": "NativeGameChoiceCardStyle is the design-system answer card (App/DesignSystem/CYGameSkin.swift); only its name lacks the CY prefix, and a lane-local ButtonStyle wrapper is barred by the G11 design lint"
+    },
+    "App/NativeR2/Games/NativeGameKitsB.swift": {
+      "raw cover": "blind-taste eyes-closed stage is a press-and-hold game screen; the glass cover's drag-to-dismiss would turn a slipping finger into an unreported peek"
     },
     "App/NativeR2/Games/NativeGameShell.swift": {
       "extra primary": "the result sheet owns one primary (继续 or 完成, exclusive branches) over the game page's submit bar"
@@ -165,6 +181,9 @@
     "App/PlayerTaskEvidenceView.swift": {
       "extra primary": "one primary per mutually exclusive state (scan and photo targets never render together; 上传 turns secondary once the photo is uploaded)"
     },
+    "App/ProfileCurrentMediaPreview.swift": {
+      "switch popup": "saved-photo viewer: the TabView pages between the player's own saved images (zoom + swipe); it is the photo viewer itself, not tabs/steps in a pop-up"
+    },
     "App/ProjectNodeTemplateCreationField.swift": {
       "switch popup": "hosts the full-height TemplateAuthoringView editor in a NavigationStack; its intro/name/edit steps are page states, not a switching pop-up card"
     },
@@ -195,6 +214,9 @@
     },
     "App/SquareComponents.swift": {
       "switch popup": "full-screen photo viewer (tier 3 glass cover): TabView pages the post photos, it is not a tab / step pop-up"
+    },
+    "App/SquareDetailView.swift": {
+      "switch popup": "the report sheet hosts SquareReportView (not in lane burn3): confirm dialog → reason list flow; converting it to CYFloatingCard belongs with that file"
     },
     "App/TeamHomeView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): the invitation bar is one if / else-if chain (open team / joined / buy ticket / join)"

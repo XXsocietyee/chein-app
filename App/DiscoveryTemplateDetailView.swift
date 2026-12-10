@@ -811,8 +811,12 @@ struct DiscoveryTopicTemplatePreview: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .cyFullScreenCover(item: $nodeGallery) { selected in
-            NativeMediaGallery(snapshot: selected.snapshot, titleKey: "u10.template.nodes", reader: RetainedPublicImageReader())
+        // Tier 3 (§7): the node photo viewer is a full-screen glass cover (drag down or Close to dismiss).
+        .cyFullScreenGlassCover(isPresented: Binding(get: { nodeGallery != nil }, set: { if !$0 { nodeGallery = nil } })) {
+            if let selected = nodeGallery {
+                NativeMediaGallery(snapshot: selected.snapshot, titleKey: "u10.template.nodes", reader: RetainedPublicImageReader())
+                    .id(selected.id)
+            }
         }
         .navigationDestination(item: $copiedDraft) { draft in
             if let editorDestination { editorDestination(draft.id, scope) }

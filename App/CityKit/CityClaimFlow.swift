@@ -189,7 +189,8 @@ struct CityClaimSheet: View {
                 .presentationBackground(.clear)
                 .themeDomain(.player)
         }
-        .cyFullScreenCover(isPresented: $showsCamera) {
+        // Tier 3 (§7): the on-site camera opens in the full-screen glass cover; dragging it down = cancel.
+        .cyFullScreenGlassCover(isPresented: $showsCamera) {
             CityCameraCapture(onCapture: { image in showsCamera = false; Task { await accept(image) } }, onCancel: { showsCamera = false })
                 .ignoresSafeArea()
         }

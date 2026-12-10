@@ -188,6 +188,7 @@ import PhotosUI
         func installFrame(_ frame: PlayKitPhotoFrame?, in picker: UIImagePickerController) {
             guard let frame else { return }
             let host = UIHostingController(rootView: PlayKitViewfinderFrame(frame: frame))
+            host.overrideUserInterfaceStyle = .dark // §3: the viewfinder guide is player domain (dark-only).
             host.view.backgroundColor = .clear; host.view.isUserInteractionEnabled = false
             host.view.frame = picker.view.bounds; host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             frameHost = host; picker.cameraOverlayView = host.view

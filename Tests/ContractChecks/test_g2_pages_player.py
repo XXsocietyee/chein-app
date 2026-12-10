@@ -108,7 +108,8 @@ class G2PagesPlayerParity(unittest.TestCase):
             self.assertEqual(nick[key]['localizations']['zh-Hans']['stringUnit']['value'], value)
         self.assertIn('Text("mpr3.baoming.addParticipant")', read('App/ProfileParticipantsView.swift'))
         self.assertIn('LocalizedStringKey("settingsNative.about.privacyGuide")', read('App/SettingsAboutView.swift'))
-        self.assertIn('Button(action: reloadTapped) { Text("mp.common.reload") }', read('App/ProfileEditView.swift'))
+        # burn3: the reload is the page's shared state primary (one white primary per exclusive state).
+        self.assertIn('statePrimary(identifier: "profile.edit.loadRetry", action: reloadTapped) { Text("mp.common.reload") }', read('App/ProfileEditView.swift'))
         self.assertIn('.init(id: "lucide", title: "Lucide 图标 · ISC License"', read('Core/SettingsAboutContracts.swift'))
         self.assertCopy({'participant.list.deleteTitle': '删除这条参与人信息？',
                          'mpr3.baoming.addParticipant': '新增参与人信息',
