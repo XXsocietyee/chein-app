@@ -106,11 +106,15 @@ import SwiftUI
 
 /// Labels only. The original compiler, not this list, defines arithmetic semantics.
 enum NativeComponentAuthorLabels {
-    static let operations = [
-        "ADD": String(localized: "nativeComponentAuthor.operation.add", defaultValue: "ADD · Add to the original attribute", comment: "Component modifier operation label"),
-        "MIN": String(localized: "nativeComponentAuthor.operation.min", defaultValue: "MIN · Original attribute lower bound", comment: "Component modifier operation label"),
-        "MAX": String(localized: "nativeComponentAuthor.operation.max", defaultValue: "MAX · Original attribute upper bound", comment: "Component modifier operation label"),
-        "RESET": String(localized: "nativeComponentAuthor.operation.reset", defaultValue: "RESET · Original initial value", comment: "Component modifier operation label"),
-        "CLAMP": String(localized: "nativeComponentAuthor.operation.clamp", defaultValue: "CLAMP · Original defined range", comment: "Component modifier operation label"),
-    ]
+    /// Computed so a language switch inside the app re-reads the catalog (app language, not system region).
+    static var operations: [String: String] {
+        let locale = AppLanguageRuntime.active?.locale ?? .current
+        return [
+            "ADD": appLocalized("nativeComponentAuthor.operation.add", locale: locale),
+            "MIN": appLocalized("nativeComponentAuthor.operation.min", locale: locale),
+            "MAX": appLocalized("nativeComponentAuthor.operation.max", locale: locale),
+            "RESET": appLocalized("nativeComponentAuthor.operation.reset", locale: locale),
+            "CLAMP": appLocalized("nativeComponentAuthor.operation.clamp", locale: locale),
+        ]
+    }
 }

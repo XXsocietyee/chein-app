@@ -165,7 +165,7 @@ enum ActivityPublishingStatusHelper {
     private func primary(_ current: Int) -> some View {
         let advances = current < ActivityPublishingWizard.steps.count - 1
         let title: LocalizedStringKey = advances ? "publishModes.wizard.next" : "publishModes.review"
-        let identifier = advances ? "publishModes.activity.wizard.next" : "publishModes.activity.review"
+        let identifier = "publishModes.activity.\(advances ? "wizard.next" : "review")"  // UI tests: …wizard.next / …review
         return Button(action: advances ? onNext : onReview) { Text(title).frame(maxWidth: .infinity) }
             .buttonStyle(.cy(.primary, .l))
             .disabled(!enabled)
