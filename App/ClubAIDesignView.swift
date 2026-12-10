@@ -68,7 +68,7 @@ import SwiftUI
             }
         }
         .cyToast(verbatimMessage: $toast)
-        .alert(t("方案已带到发布页", "Plan added to the publish page"), isPresented: $confirmAdopt) {
+        .cyDialogSheet(t("方案已带到发布页", "Plan added to the publish page"), isPresented: $confirmAdopt) {
             Button("myProject.cta.topic") {
                 if let pendingDraft { onAdopt(pendingDraft) }
                 pendingDraft = nil
@@ -155,7 +155,8 @@ import SwiftUI
                     Text("context.ai.generate")
                 }
             }
-            .buttonStyle(.cy(.primary))
+            // v3 §5: once a plan shows, 用这个方案去发布 is the one white primary; 换一版 steps down to secondary.
+            .buttonStyle(.cy(showsPlan ? CYButtonVariant.secondary : .primary))
             .accessibilityIdentifier("club.context.ai.generate")
         }
     }

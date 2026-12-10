@@ -208,6 +208,7 @@ import UIKit
                         if !valid { host.retire(item) }
                     }
                 }
+                .cySheet(detents: [.large])
             }
     }
 }

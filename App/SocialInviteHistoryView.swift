@@ -152,6 +152,7 @@ import SwiftUI
                         backKey: "action.done",
                         showsCopy: true
                     )
+                    .cySheet()
                 }
             }
             .onAppear { model.appear(reader) }

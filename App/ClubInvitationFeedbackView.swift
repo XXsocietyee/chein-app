@@ -381,6 +381,7 @@ struct ClubInvitationFeedbackDetailRoute: Identifiable, Equatable {
                     }
                     .onDisappear { model.leave(item.context) }
                 }
+                .cySheet()
             }
     }
     private func retry() {

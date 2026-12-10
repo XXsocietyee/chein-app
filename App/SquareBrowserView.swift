@@ -836,7 +836,7 @@ private struct CYTalentCreator: Identifiable, Hashable {
                     .cyPushedChrome(domain: .player)
             }
         }
-        .sheet(item: $sheetCreator) { creator in
+        .cySheet(item: $sheetCreator) { creator in
             CYTalentCreatorSheet(
                 creator: creator,
                 isFollowed: followedIDs.contains(creator.id),

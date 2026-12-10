@@ -50,11 +50,11 @@ import SwiftUI
             }
         }
         .nativeChannelScreen()
-        .cySheet(isPresented:$mentionsPresented) {
+        .cySheet(isPresented:$mentionsPresented) { Group {
             if let flow,flow.canOpenMentionTargets,let targets=flow.mentionTargets {
                 NavigationStack { NativeChannelMentionEntry(source:targets,original:flow.originalDraftReference,canApply:{ flow.canPrepareMentions },apply:flow.prepareOriginalMentions) }
             } else { RouteUnavailableState(identifier: "channel.mentions.unavailable", title: Text("d7.channelChat.mentionsUnavailable")) }
-        }
+        }.cySheet() }
         .onAppear { resume() }
         .onChange(of: session.contentDetailRevision) { _, _ in close(); resume() }
         .onChange(of: routeIsPresented.wrappedValue) { _, presented in

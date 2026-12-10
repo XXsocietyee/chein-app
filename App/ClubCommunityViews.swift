@@ -586,7 +586,7 @@ struct ClubCommunityFeedView: View {
         // Identity changes still clear all private snapshots in the task above.
         .onDisappear { model.suspend() }
         .cySheet(isPresented: $composing, onDismiss: { Task { await model.reviewPendingDraft() } }) {
-            if let clubID { ClubCommunityComposer(model: model, clubID: clubID, post: nil) }
+            Group { if let clubID { ClubCommunityComposer(model: model, clubID: clubID, post: nil) } }.cySheet(detents: [.large])
         }
         .clubIslandStatus(message: $toastMessage, tone: .info, surface: "community")
         .cySheet(item: $model.review, onDismiss: { model.cancelReview() }) { review in
@@ -979,7 +979,7 @@ struct ClubCommunityPostTile: View {
             evidence = nil
             if let clubID, let fresh = try? await model.context.evidence(clubID, post, nil), fresh.identity == identity { evidence = fresh }
         }
-        .cySheet(isPresented: $editing, onDismiss: { Task { await model.reviewPendingDraft() } }) { if let clubID { ClubCommunityComposer(model: model, clubID: clubID, post: post) } }
+        .cySheet(isPresented: $editing, onDismiss: { Task { await model.reviewPendingDraft() } }) { Group { if let clubID { ClubCommunityComposer(model: model, clubID: clubID, post: post) } }.cySheet(detents: [.large]) }
     }
     @ViewBuilder private func tileActions<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         if typeSize.isAccessibilitySize {

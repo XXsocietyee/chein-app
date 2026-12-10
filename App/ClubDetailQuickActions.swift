@@ -87,6 +87,7 @@ import SwiftUI
                     scanning = false
                     Task { await handle(raw) }
                 }
+                .cySheet(detents: [.large])
             }
             .cyDialogSheet(Text("club.scan.wrongEntry"), isPresented: Binding(get: { wrongEntry != nil }, set: { if !$0 { wrongEntry = nil } })) {
                 Button("club.scan.gotIt", role: .cancel) {}
@@ -163,7 +164,7 @@ import SwiftUI
                 HStack(spacing: CYDS.Space.x2) {
                     if let onEventCalendar {
                         hubPill(
-                            title: locale.pick("活动日历", "Event Calendar"),
+                            title: appLocalized("club.quick.calendar", locale: locale),
                             systemImage: "calendar",
                             identifier: "club.quick.calendar",
                             action: onEventCalendar
@@ -171,7 +172,7 @@ import SwiftUI
                     }
                     if let onPublicActivities {
                         hubPill(
-                            title: locale.pick("公开活动", "Public Events"),
+                            title: appLocalized("club.quick.publicActivities", locale: locale),
                             systemImage: "sparkles.rectangle.stack",
                             identifier: "club.quick.publicActivities",
                             action: onPublicActivities
@@ -179,7 +180,7 @@ import SwiftUI
                     }
                     if let onStatsOverview {
                         hubPill(
-                            title: locale.pick("频道数据", "Channel Stats"),
+                            title: appLocalized("club.quick.statsOverview", locale: locale),
                             systemImage: "chart.bar.xaxis",
                             identifier: "club.quick.statsOverview",
                             action: onStatsOverview

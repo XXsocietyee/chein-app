@@ -121,6 +121,7 @@ import Observation
                             .accessibilityIdentifier("social.fixture.openEditor")
                             .cySheet(isPresented: $showsEditor) {
                                 NavigationStack { SocialActionEditorView(purpose: .createPost, target: .newPost, coordinator: actions) }
+                                    .cySheet(detents: [.large])
                             }
                     case "editor": SocialActionEditorView(purpose: .createPost, target: .newPost, coordinator: actions)
                     case "square": SquareDetailView(id: 701, reader: square, accountReader: reader, actions: actions)

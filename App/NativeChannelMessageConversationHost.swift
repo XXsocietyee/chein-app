@@ -142,6 +142,8 @@ import SwiftUI
                 NativeChannelCheckinLaunchView(makeFlow: { expanded?.checkinCoordinator?(history.conversation.id) },
                     current: { history.isCurrent && history.loaded && !history.isLoading && coordinator.isCurrent })
             }
+            .cySheet(detents: [.large])
+            .preferredColorScheme(.dark)
         }
         .cySheet(isPresented: $chainPresented, onDismiss: {
             Task { if history.isCurrent, coordinator.isCurrent { await coordinator.refreshHistory() } }
@@ -150,6 +152,8 @@ import SwiftUI
                 NativeChannelChainLaunchView(makeFlow: { expanded?.chainCoordinator?(history.conversation.id, nil) },
                     current: { history.isCurrent && history.loaded && !history.isLoading && coordinator.isCurrent })
             }
+            .cySheet(detents: [.large])
+            .preferredColorScheme(.dark)
         }
         .cySheet(isPresented:$pollPresented) { Group {
             if history.isCurrent,history.loaded,
@@ -174,7 +178,9 @@ import SwiftUI
                         current: { history.isCurrent && history.loaded && !history.isLoading
                             && history.client.identity == owner.scope.identity })
                 }
-            } else { Text("im.reply.unavailable") }
+                .cySheet(detents: [.large])
+                .preferredColorScheme(.dark)
+            } else { Text("im.reply.unavailable").cySheet(detents: [.medium]) }
         }
         .cySheet(isPresented: $reportPresented) {
             if let reportFlow, reportFlow.isCurrent { NativeChannelReportSheet(owner: reportFlow) }

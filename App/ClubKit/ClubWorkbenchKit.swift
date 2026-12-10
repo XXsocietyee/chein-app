@@ -226,6 +226,7 @@ struct ClubInviteShareLink<LabelContent: View>: View {
                     saveKey: "playerShare.session.save",
                     backKey: "action.done"
                 )
+                .cySheet()
             }
     }
 }

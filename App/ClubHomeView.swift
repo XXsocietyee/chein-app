@@ -287,7 +287,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         }
         .onDisappear { locality.leaveScreen() }
         .onChange(of: discoveryScope) { _, _ in inlineJoin = [:] }
-        .sheet(isPresented: $showingAIDesignSheet, onDismiss: {
+        .cySheet(isPresented: $showingAIDesignSheet, onDismiss: {
             guard pendingAICreateOpen else { return }
             pendingAICreateOpen = false
             openAICreateClubSheet()
