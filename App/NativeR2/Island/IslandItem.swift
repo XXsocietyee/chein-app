@@ -139,5 +139,29 @@ struct IslandItem: Identifiable {
     /// Start expanded (invitations and hints carry their actions up front).
     var startsExpanded: Bool = false
 
+    // MARK: Opt-in Apple-style live island (Maps navigation / Timer). All nil: today's behaviour, unchanged.
+
+    /// Compact layout either side of the hardware island: a leading mark and a short trailing value.
+    var compactStyle: IslandCompactStyle? = nil
+    /// After expanding (a new step, a long press) fold back to compact after this delay instead of staying open.
+    var autoCollapse: Duration? = nil
+    /// A plain tap on the compact pill runs this (the step's main action); nil reopens the expanded card.
+    var compactTap: (@MainActor () -> Void)? = nil
+
     var symbol: String { systemImage ?? kind.systemImage }
+}
+
+/// Compact content of a live island (HIG: leading identifies the activity, trailing shows the one value that changes).
+struct IslandCompactStyle: Equatable {
+    /// An SF Symbol, tinted with `leadingHex` or the kind's tint.
+    var leadingSymbol: String?
+    /// A colour dot (the shop type) when there is no symbol; the symbol's tint when there is one.
+    var leadingHex: UInt32?
+    /// "445 m", "1/3", "+14"; nil leaves the trailing side empty.
+    var trailing: String?
+
+    var leadingColor: Color? {
+        guard let hex = leadingHex else { return nil }
+        return Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
 }

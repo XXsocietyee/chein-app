@@ -16,12 +16,15 @@ import UIKit
     private(set) var presentationCount = 0
     /// Items waiting for the current one to leave.
     private(set) var queued: [IslandItem] = []
+    /// Bumped when an `autoCollapse` item opens again in place (new step, long press): one light impact, like a new one.
+    private(set) var expansionCount = 0
 
     /// Screen frame of the island in window coordinates; the pass-through window only takes touches inside it.
     @ObservationIgnored var interactiveFrame: CGRect = .zero
     @ObservationIgnored private var interacting = false
     @ObservationIgnored private var dismissTask: Task<Void, Never>?
     @ObservationIgnored private var advanceTask: Task<Void, Never>?
+    @ObservationIgnored private var collapseTask: Task<Void, Never>?
     private let maxQueued = 5
 
     private init() {}
@@ -39,8 +42,12 @@ import UIKit
             var replacement = item
             replacement.id = shown.id
             current = replacement
-            if item.startsExpanded { isExpanded = true }
+            if item.startsExpanded {
+                isExpanded = true
+                if replacement.autoCollapse != nil { expansionCount &+= 1 }
+            }
             scheduleDismiss()
+            scheduleCollapse()
             return
         }
         if let key = item.dedupeKey, let index = queued.firstIndex(where: { $0.dedupeKey == key }) {
@@ -86,17 +93,31 @@ import UIKit
         guard current != nil, !isExpanded else { return }
         isExpanded = true
         scheduleDismiss()
+        scheduleCollapse()
     }
 
     func collapse() {
+        collapseTask?.cancel()
         guard isExpanded else { return }
         isExpanded = false
         scheduleDismiss()
     }
 
+    /// Long press on an `autoCollapse` island: open it again for a moment (other islands ignore it).
+    func longPress() {
+        guard current?.autoCollapse != nil, !isExpanded else { return }
+        expansionCount &+= 1
+        expand()
+    }
+
     /// Tap: compact expands; an expanded card with an `open` target runs it and leaves.
+    /// `autoCollapse` islands: compact runs `compactTap` (or opens), expanded folds back to compact.
     func tap() {
         guard let item = current else { return }
+        if item.autoCollapse != nil {
+            if isExpanded { collapse() } else if let compactTap = item.compactTap { compactTap() } else { expand() }
+            return
+        }
         if !isExpanded, !(item.actions.isEmpty && item.subtitle == nil && item.open != nil) {
             expand()
             return
@@ -111,6 +132,12 @@ import UIKit
     }
 
     func perform(_ action: IslandAction) {
+        if current?.autoCollapse != nil, !action.keepsIsland {
+            // A live island stays as the compact pill; the handler withdraws it when its content ends.
+            collapse()
+            action.handler()
+            return
+        }
         if action.keepsIsland {
             action.handler()
             scheduleDismiss()
@@ -124,12 +151,13 @@ import UIKit
     func setInteracting(_ value: Bool) {
         guard interacting != value else { return }
         interacting = value
-        if value { dismissTask?.cancel() } else { scheduleDismiss() }
+        if value { dismissTask?.cancel(); collapseTask?.cancel() } else { scheduleDismiss(); scheduleCollapse() }
     }
 
     /// Swipe up, the close action, or the end of the lifetime.
     func dismiss() {
         dismissTask?.cancel()
+        collapseTask?.cancel()
         guard current != nil else { return }
         current = nil
         isExpanded = false
@@ -151,6 +179,20 @@ import UIKit
         isExpanded = item.startsExpanded
         presentationCount &+= 1
         scheduleDismiss()
+        scheduleCollapse()
+    }
+
+    /// Folds an expanded `autoCollapse` island back to compact; never while a finger or VoiceOver is on it.
+    private func scheduleCollapse() {
+        collapseTask?.cancel()
+        guard isExpanded, !interacting, let delay = current?.autoCollapse else { return }
+        let wait = UIAccessibility.isVoiceOverRunning ? delay * 3 : delay
+        let id = current?.id
+        collapseTask = Task { [weak self] in
+            try? await Task.sleep(for: wait)
+            guard !Task.isCancelled, let self, self.current?.id == id, self.isExpanded, !self.interacting else { return }
+            self.isExpanded = false
+        }
     }
 
     private func scheduleDismiss() {
