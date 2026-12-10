@@ -128,6 +128,7 @@ import SwiftUI
                 }
                 push(.occurrenceStatus, eventScope) {
                     // CLB-event-ops-07: the consequence lives in the confirm only (MP 1121), not on the row.
+                    // A payload that does not normalize is not a failed cancel, so this idle row stays 取消本场.
                     Label("club.gov.action.cancelOccurrence", systemImage: "calendar.badge.minus")
                 }
             } header: { Text("clubOpsEvent.section.occurrence", tableName: "ClubOpsEvent") }

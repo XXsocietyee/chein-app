@@ -258,7 +258,7 @@ struct MessagingMessageContent: View {
             Label("messaging.imagePlaceholder", systemImage: "photo").foregroundStyle(.secondary)
                 .accessibilityIdentifier("messaging.message.image")
         case 3:
-            if let card = message.card { MessagingCardContent(card: card, isTrustedSystem: message.senderID == 0, showsRespondHint: inTranscript,
+            if let card = message.card { MessagingCardContent(card: card, extraJSON: message.extraJSON, isTrustedSystem: message.senderID == 0, showsRespondHint: inTranscript,
                 showsNavigateFoot: inTranscript && MessagingCardTap.opensMaps(message)) }
             else { Label("messaging.cardUnavailable", systemImage: "rectangle.slash").foregroundStyle(.secondary) }
         case 4:
@@ -283,6 +283,8 @@ struct MessagingMessageContent: View {
 
 private struct MessagingCardContent: View {
     let card: MessagingCard
+    /// Card payload. Mileage and stop count are read only for the live route/signup line.
+    var extraJSON: String? = nil
     /// Kept so the call site still records whether the sender is the trusted system account.
     let isTrustedSystem: Bool
     /// Design pass P11: in the transcript a card that carries answers says so, since the row opens the answers.
@@ -320,9 +322,11 @@ private struct MessagingCardContent: View {
                 case .route:
                     Text("messaging.card.route").font(.footnote.weight(.semibold)).foregroundStyle(tint)
                     if let title = card.title { Text(verbatim: title).font(.headline).fixedSize(horizontal: false, vertical: true) }
+                    routeStatLine
                 case .signup:
                     Text("messaging.card.signup").font(.footnote.weight(.semibold)).foregroundStyle(tint)
                     if let title = card.title { Text(verbatim: title).font(.headline).fixedSize(horizontal: false, vertical: true) }
+                    routeStatLine
                 case .generic:
                     if let title = card.title { Text(verbatim: title).font(.headline).fixedSize(horizontal: false, vertical: true) }
                     else { Text("messaging.card.notification").font(.headline).fixedSize(horizontal: false, vertical: true) }
@@ -339,6 +343,14 @@ private struct MessagingCardContent: View {
             }
         }
         .accessibilityElement(children: .contain)
+    }
+    /// Live `num.n(totalMileage) km · num.n(locationCount) 个点`. A missing side stays an em dash.
+    private var routeStatLine: some View {
+        Text(verbatim: IMChatRouteCountLine.text(extraJSON: extraJSON))
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("im.card.route.stats")
     }
     private var symbol: String {
         switch card.kind {

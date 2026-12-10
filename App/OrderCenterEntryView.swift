@@ -131,8 +131,9 @@ import QuestifyCore
                     Section {
                         LabeledContent { Text(verbatim: summary.title) } label: { Text("orderCenter.title", tableName: "CreatorEditorUI") }
                         LabeledContent { Text(verbatim: summary.statusText) } label: { Text("orderCenter.status", tableName: "CreatorEditorUI") }
-                        // MP order-center-entry wxml:9 `money.amount(summary.amountText)`: the amount carries ¥.
-                        LabeledContent { Text(verbatim: MemberBalanceDisplay.text(summary.amountText, locale: locale)).monospacedDigit() } label: { Text("orderCenter.amount", tableName: "CreatorEditorUI") }
+                        // de13d8e3 order-center-entry wxml:9 `money.amount(summary.amountText)`.
+                        // Whole yuan has no fraction; a missing amount is ¥0. Not the two-decimal balance tile.
+                        LabeledContent { Text(verbatim: OrderCenterAmountText.amount(summary.amountText, locale: locale)).monospacedDigit() } label: { Text("orderCenter.amount", tableName: "CreatorEditorUI") }
                         // MP wxml:10 `user-select`: the order number can be copied.
                         LabeledContent { Text(verbatim: summary.orderNo).textSelection(.enabled) } label: { Text("orderCenter.orderNo", tableName: "CreatorEditorUI") }
                         if let created = summary.createdAtText {
@@ -160,5 +161,38 @@ import QuestifyCore
     private func lookUp() {
         guard canLookUp else { return }
         Task { await model.load(number) }
+    }
+}
+
+/// `chengyinhub-xcx/utils/wxs/money.wxs` `amount` at de13d8e3.
+/// Empty, null, and a real zero paint ¥0. Whole yuan has no fraction, one decimal otherwise,
+/// and two decimals only when the hundredths digit is non-zero. A negative is ¥ plus a leading minus (`¥-12`).
+/// A value that is not a number is ¥ plus the raw text. Chinese paints that string; other languages keep
+/// `LocaleDisplay.money` (two decimals) for a number, as the balance tile did.
+enum OrderCenterAmountText {
+    static func amount(_ raw: String, locale: Locale = Locale(identifier: "zh-Hans")) -> String {
+        let yuan = LocaleDisplay.currencySymbol(locale: locale)
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return yuan + "0" }
+        guard let value = Decimal(string: trimmed, locale: Locale(identifier: "en_US_POSIX")), !value.isNaN else {
+            return yuan + trimmed
+        }
+        if !LocaleDisplay.isChinese(locale) { return LocaleDisplay.money(value, locale: locale) }
+        let negative = value < 0
+        var magnitude = negative ? -value : value
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &magnitude, 2, .plain)
+        var scaled = rounded * 100
+        var cents = Decimal()
+        NSDecimalRound(&cents, &scaled, 0, .plain)
+        let centsInt = NSDecimalNumber(decimal: cents).int64Value
+        if centsInt <= 0 { return yuan + "0" }
+        let whole = centsInt / 100
+        let frac = centsInt % 100
+        let digits: String
+        if frac == 0 { digits = String(whole) }
+        else if frac % 10 == 0 { digits = "\(whole).\(frac / 10)" }
+        else { digits = String(format: "%d.%02d", whole, frac) }
+        return yuan + (negative ? "-" : "") + digits
     }
 }

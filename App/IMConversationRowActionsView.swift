@@ -126,17 +126,15 @@ struct IMConversationRowButtonToken: Equatable {
                     }
                 } else {
                     // MP im/list cy-empty no-permission: 登录后查看消息 + 登录 (same as MessagingIssueView).
-                    ContentUnavailableView {
-                        Label("messaging.signInRequired", systemImage: "lock")
-                    } description: {
-                        if !rootSignIn.isAvailable { Text("messaging.signInHint") }
-                    } actions: { CYStateActions {
-                        if rootSignIn.isAvailable {
-                            Button("mp.common.signIn") { signInFromSheet() }
-                                .buttonStyle(.cy(.primary, fullWidth: false))
-                                .accessibilityIdentifier("messaging.row.signIn")
-                        }
-                    } }
+                    CYEmptyState(
+                        systemImage: "lock",
+                        "messaging.signInRequired",
+                        detail: rootSignIn.isAvailable ? nil : LocalizedStringKey("messaging.signInHint"),
+                        actionTitle: rootSignIn.isAvailable ? LocalizedStringKey("mp.common.signIn") : nil,
+                        actionIdentifier: "messaging.row.signIn",
+                        actionStyle: .primary,
+                        action: signInFromSheet
+                    )
                     .listRowBackground(Color.clear)
                 }
             }
@@ -151,8 +149,7 @@ struct IMConversationRowButtonToken: Equatable {
                 }
             }
         }
-        .presentationDetents([.medium])
-        .presentationDragIndicator(.visible)
+        .cySheet(detents: [.medium])
         .privacySensitive()
         .accessibilityIdentifier("im.row.review")
         .onAppear { model.observe() }
@@ -177,10 +174,10 @@ struct IMConversationRowButtonToken: Equatable {
             .disabled(model.isActionPending)
             .accessibilityIdentifier("im.row.confirm")
         case .submitting:
-            loadingBlock("im.full.submitting").accessibilityIdentifier("im.row.submitting")
+            CYLoadingState("im.full.submitting", messageIdentifier: "im.row.submitting")
         case .outcomeUnknown:
             Text("d7.rowActions.unknown")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(CYColor.textSecondary)
             Button {
                 guard let token = model.prepare(.retryUnchanged, appearance: appearance) else { return }
                 Task { _ = await model.perform(token) }
@@ -201,7 +198,7 @@ struct IMConversationRowButtonToken: Equatable {
                 .accessibilityIdentifier("im.row.acknowledged")
             } else {
                 Text("d7.rowActions.mismatch")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(CYColor.textSecondary)
             }
         case .rejected:
             Label {
@@ -211,20 +208,11 @@ struct IMConversationRowButtonToken: Equatable {
             }
         case .closed:
             Text("im.full.closed")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(CYColor.textSecondary)
         case .idle:
             Text("im.full.disabled")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(CYColor.textSecondary)
         }
-    }
-    private func loadingBlock(_ key: LocalizedStringKey) -> some View {
-        HStack {
-            Text(key)
-                .foregroundStyle(.secondary)
-            Spacer()
-            ProgressView()
-        }
-        .accessibilityElement(children: .combine)
     }
     private var isReviewing: Bool {
         if case .reviewing = model.state { return true }

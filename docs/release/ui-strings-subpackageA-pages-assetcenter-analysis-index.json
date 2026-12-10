@@ -17,12 +17,6 @@
       "table": "WalletIncomeAnalysis"
     },
     {
-      "key": "wallet.analysis.empty",
-      "en": "No records yet",
-      "zh-Hans": "还没有收支记录",
-      "table": "WalletIncomeAnalysis"
-    },
-    {
       "key": "wallet.analysis.excluded",
       "en": "Records with missing direction, amount, currency or date are not treated as zero. Currencies are shown separately.",
       "zh-Hans": "缺失方向、金额、币种或日期的记录不按零计算；不同币种分别展示。",

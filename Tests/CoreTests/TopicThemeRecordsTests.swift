@@ -47,7 +47,22 @@ final class TopicThemeRecordsTests: XCTestCase {
         XCTAssertEqual(value.values.first?.label, "Stamina")
         XCTAssertEqual(value.items, [.init(name: "Key", quantity: 2)])
         XCTAssertEqual(value.nextScene, "Harbor")
+        XCTAssertFalse(value.showsDiscoveredEndings)
+        XCTAssertTrue(value.knownEndings.isEmpty)
+        XCTAssertTrue(value.exhibits.isEmpty)
         do { _ = try await service(RecordsTransport { _ in (Data(#"{"code":401}"#.utf8), 200) }).themeCard(sessionID: 9, token: "synthetic-token"); XCTFail() }
         catch { XCTAssertEqual(error as? APIError, .unauthorized) }
+    }
+
+    func testCardShowsDiscoveredEndingsWhenUnlocksIsPresent() async throws {
+        let card = #"{"code":200,"data":{"title":"Run","unlocks":{"known":[{"title":"Harbor ending"},{"title":""}]},"exhibits":["A paper crane"]}}"#
+        let value = try await service(RecordsTransport { _ in (Data(card.utf8), 200) }).themeCard(sessionID: 9, token: "synthetic-token")
+        XCTAssertTrue(value.showsDiscoveredEndings)
+        XCTAssertEqual(value.knownEndings, ["Harbor ending"])
+        XCTAssertEqual(value.exhibits, ["A paper crane"])
+        let empty = #"{"code":200,"data":{"title":"Run","unlocks":{}}}"#
+        let blank = try await service(RecordsTransport { _ in (Data(empty.utf8), 200) }).themeCard(sessionID: 9, token: "synthetic-token")
+        XCTAssertTrue(blank.showsDiscoveredEndings)
+        XCTAssertTrue(blank.knownEndings.isEmpty)
     }
 }

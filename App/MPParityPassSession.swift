@@ -579,7 +579,7 @@ struct MPParityRegistrationOrder: View {
     func dismissResult() {}
 
     private func reload() async {
-        state.unlockSteps = []
+        state.unlockSteps = PassSeatUnlock.display(enabled: MPCommerceGate.purchasesEnabled, product: nil, order: nil)
         state.giftShare = nil
         guard let session, !productID.isEmpty, let reader = session.makePlatformPassReader() else {
             state.product = .failed(nil)

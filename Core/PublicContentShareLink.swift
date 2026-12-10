@@ -265,3 +265,29 @@ public enum PublicContentShareLink {
         return value
     }
 }
+
+/// A code an iPhone camera can scan: https, http, or the registered `chein` scheme.
+/// A WeChat-only code (`weixin` / `wxacode`) is refused, so it is never the only mark on a share image.
+///
+/// `QUESTIFY_ASSOCIATED_DOMAINS` is NO. `www.chengyinhub.com` does not host `apple-app-site-association`.
+/// This type does not flip that entitlement and does not invent the file. An https code opens in Safari
+/// until that file is hosted. It does not open the app. `chein://` can open the app via the registered scheme.
+public enum PlayerShareScanLink {
+    /// Camera-scannable https URL on the existing public origin. Not an associated-domain claim.
+    public static func https(_ path: String) -> URL? {
+        guard path.hasPrefix("/"), !path.contains(" "), !path.contains("#"),
+              let url = URL(string: PublicContentShareLink.httpsOrigin + path),
+              url.scheme == "https", url.host == "www.chengyinhub.com" else { return nil }
+        return accepts(url) ? url : nil
+    }
+
+    public static func accepts(_ url: URL) -> Bool {
+        switch url.scheme?.lowercased() {
+        case "https", "http", "chein":
+            let raw = url.absoluteString.lowercased()
+            return !raw.contains("weixin") && !raw.contains("wxacode")
+        default:
+            return false
+        }
+    }
+}

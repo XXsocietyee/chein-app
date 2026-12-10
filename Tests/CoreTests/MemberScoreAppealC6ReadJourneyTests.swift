@@ -59,6 +59,35 @@ import FoundationNetworking
         XCTAssertEqual(detail.status, .accepted); XCTAssertEqual(detail.resolutionNote, " 原来源理由 ")
         XCTAssertEqual(f.wire.requests.map(\.httpMethod), ["GET", "GET"])
     }
+    /// appeal-mine/view.js node picker, locked by appeal-mine-node-id.test.js. The list view suffixes only an appeal with a positive id.
+    func testAppealNodeIdWinsAndAMissingNullOrZeroNodeKeepsTheRow() async throws {
+        let f = try ScoreC6Fixture()
+        func decoded(_ patch: [String: Any] = [:], dropNodeId: Bool = false, kind: String = "appeal", status: String = "open") throws -> MemberScoreAppealRow {
+            var row = ScoreC6Fixture.row(kind: kind, status: status)
+            if dropNodeId { row.removeValue(forKey: "nodeId") }
+            for (key, value) in patch { row[key] = value }
+            return try f.decodeRow(row)
+        }
+        XCTAssertEqual(try decoded(["nodeId": 3, "nodeIndex": 9]).nodeID, 3)
+        XCTAssertEqual(try decoded(["nodeIndex": 4], dropNodeId: true).nodeID, 4)
+        XCTAssertNil(try decoded(["nodeId": NSNull(), "nodeIndex": 4]).nodeID)
+        XCTAssertNil(try decoded(["nodeId": 0, "nodeIndex": 4]).nodeID)
+        XCTAssertNil(try decoded(dropNodeId: true).nodeID)
+        XCTAssertNil(try decoded(["nodeId": NSNull()]).nodeID)
+        XCTAssertNil(try decoded(["nodeIndex": 0], dropNodeId: true).nodeID)
+        let dispute = try decoded(["nodeId": NSNull(), "nodeIndex": 4], kind: "dispute", status: "rejected")
+        XCTAssertEqual(dispute.kind, .dispute)
+        XCTAssertNil(dispute.nodeID)
+        XCTAssertEqual(try decoded(["nodeId": 3, "nodeIndex": 9], kind: "dispute", status: "rejected").nodeID, 3)
+        var kept = ScoreC6Fixture.row()
+        kept["nodeId"] = 0
+        kept["nodeIndex"] = 4
+        f.wire.payload = { _ in ["rows": [kept], "total": 1] }
+        let page = try await f.client.list()
+        XCTAssertEqual(page.rows.count, 1)
+        XCTAssertNil(page.rows[0].nodeID)
+        XCTAssertEqual(page.rows[0].kind, .appeal)
+    }
     func testNullableLeftJoinContextDoesNotDestroyListOrInventNavigation() async throws {
         let f = try ScoreC6Fixture(); var row = ScoreC6Fixture.row(); row["sessionId"] = NSNull(); row["topicId"] = NSNull(); row["topicName"] = NSNull()
         f.wire.payload = { _ in ["rows": [row], "total": 1] }

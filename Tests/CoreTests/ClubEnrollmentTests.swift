@@ -118,9 +118,9 @@ final class ClubEnrollmentTests: XCTestCase {
     @MainActor func testDetailIsLazyAndRepeatExpandUsesAcceptedSnapshot() async {
         let access = ClubGovernanceFixtureAccess(); var reads = 0; access.onRead = { reads += 1 }
         let reader = ClubEnrollmentReader(clubID: 81, access: access)
-        await reader.activate(identity: access.identity); XCTAssertEqual(reads, 1); XCTAssertTrue(reader.rosters.isEmpty)
-        await reader.toggle(topicID: 91); XCTAssertEqual(reads, 2)
-        await reader.toggle(topicID: 91); await reader.toggle(topicID: 91); XCTAssertEqual(reads, 2)
+        await reader.activate(identity: access.identity); XCTAssertEqual(reads, 2); XCTAssertTrue(reader.rosters.isEmpty)
+        await reader.toggle(topicID: 91); XCTAssertEqual(reads, 3)
+        await reader.toggle(topicID: 91); await reader.toggle(topicID: 91); XCTAssertEqual(reads, 3)
     }
     @MainActor func testReturnRefreshReloadsExpandedDetailsAndDropsCollapsedCaches() async {
         let access = ClubGovernanceFixtureAccess(); let reader = ClubEnrollmentReader(clubID: 81, focusTopicID: 91, access: access)
@@ -192,7 +192,7 @@ final class ClubEnrollmentTests: XCTestCase {
         let task = Task { await old.activate(identity: access.identity) }
         await access.waitUntilHeld(); access.authorizationGeneration = UUID(); access.release(); await task.value
         XCTAssertFalse(old.isCurrentAccess); XCTAssertFalse(old.hasLoaded); XCTAssertTrue(old.teams.isEmpty)
-        XCTAssertTrue(old.rosters.isEmpty); XCTAssertEqual(access.reads, [.topics])
+        XCTAssertTrue(old.rosters.isEmpty); XCTAssertEqual(access.reads, [.access, .topics])
         let fresh = ClubEnrollmentReader(clubID: 81, focusTopicID: 91, access: access)
         await fresh.activate(identity: access.identity)
         XCTAssertTrue(fresh.isCurrentAccess); XCTAssertNotNil(fresh.rosters[91])
@@ -232,7 +232,7 @@ final class ClubEnrollmentTests: XCTestCase {
         let reader = ClubEnrollmentReader(clubID: 81, access: access)
         let first = Task { await reader.activate(identity: access.identity) }
         await access.waitUntilHeld(); await reader.activate(identity: access.identity)
-        XCTAssertEqual(access.reads, [.topics]); access.release(); await first.value
+        XCTAssertEqual(access.reads, [.access, .topics]); access.release(); await first.value
         XCTAssertTrue(reader.hasLoaded)
     }
     func testDepartedReadCannotPublishAfterFreshGenerationStarts() async {

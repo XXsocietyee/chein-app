@@ -77,7 +77,7 @@ class ClubEnrollmentContractChecks(unittest.TestCase):
         code = self.text('Core/ClubEnrollmentReader.swift')
         for part in ['access.authorizationGeneration == authorization', 'access.storageNamespace == namespace', 'access.journalRealm == realm', 'ObjectIdentifier(access) == ObjectIdentifier(candidate)', 'guard isCurrentAccess else', 'isCurrentAccess && generation == revision']:
             self.assertIn(part, code)
-        self.assertEqual(code.count('options: [:], check: {'), 2)
+        self.assertEqual(code.count('options: [:], check: {'), 3)
         self.assertIn('self.current(expected, revision)', code)
         self.assertIn('self.detailGenerations[topicID] == detailRevision', code)
     def test_page_identity_rebuilds_reader_for_changed_authority(self):

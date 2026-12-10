@@ -9,56 +9,65 @@ import SwiftUI
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scene
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var flow: MemberReportProgressCoordinator?
     @State private var owner: MemberReportProgressPresentation?
     @State private var visible = false
     /// Survives the detail reload that clears `flow.detail`. An unconfirmed appeal keeps the id written before the first send.
     @State private var appealRetention = ReportAppealRetention()
+    /// MP `load` keeps a ready page (`keep`) while a refresh is in flight. The coordinator clears `detail` for that read.
+    @State private var kept: MemberReportProgressRecord?
+    @State private var keptReason: String?
+    @State private var refreshToast: LocalizedStringKey?
+    /// MP `rd-card__head`: title on the left, stage tag at the end; the tag drops under the title at accessibility sizes.
+    private var headLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
+    }
     var body: some View {
         let rendered = readIntent()
         List {
             // PLY-29-5: the title is the bar's inline title; pull-to-refresh replaces the 刷新 pill.
-            if let flow, let original = flow.detailRecord {
-                if let record = flow.detail {
-                    // Source report-detail head card: 「对象 · 原因」 with the stage on the right, then 编号 N · 提交于 time.
+            if let flow, flow.detailRecord != nil {
+                if let record = displayedRecord(flow) {
+                    let stage = normalizedStage(record.stage)
+                    // Source report-detail head card: 「对象举报 · 原因」 with the stage tag on the right, then the hint,
+                    // 提交于, ETA, and the privacy line. 提交于 is omitted when the time does not format.
                     Section {
                         VStack(alignment: .leading, spacing: 6) {
-                            Label {
-                                Text(verbatim: copy("report.stage.\(record.stageKey)"))
-                            } icon: {
-                                Image(systemName: "circle.fill").foregroundStyle(stageTint(record.stage))
+                            headLayout {
+                                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                    Text(verbatim: copy("report.target.\(record.targetKey)"))
+                                    Text(verbatim: "·").accessibilityHidden(true)
+                                    Text(verbatim: reasonText(flow: flow, record: record))
+                                }
+                                .font(.headline)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                stageChip(stage)
                             }
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                                Text(verbatim: copy("report.target.\(record.targetKey)"))
-                                Text(verbatim: "·").accessibilityHidden(true)
-                                if let label = flow.reasonLabel(for: record) { Text(verbatim: shown(label)) }
-                                else { Text(verbatim: copy("report.reason.fallback")) }
-                            }
-                            .font(.headline)
-                            .fixedSize(horizontal: false, vertical: true)
                             // PLY-29-3: mini-program stage hint (report-common STAGES[].hint); an unrecognised
                             // stage reads 状态暂时无法识别，请稍后刷新 as in MP normalizeReport.
-                            Text(verbatim: copy(stageHintKey(record.stageKey)))
+                            Text(verbatim: copy(stageHintKey(stage)))
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
-                            // MP hides 提交于 when the time is missing (wxml:22).
-                            if record.createTime != nil {
+                            if let submitted = record.createTime?.display() {
                                 HStack(spacing: 4) {
                                     Text("u9cde.report.submittedAt")
-                                    MemberReportProgressTimeView(value: record.createTime)
-                                }.font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                                    Text(verbatim: submitted).monospacedDigit()
+                                }
+                                .font(.subheadline)
+                                .foregroundStyle(CYColor.textTertiary)
                             }
-                            // Round 4: MP head-card ETA line 「预计 … 前给出结论」 (report-detail wxml:23), as on 我的举报.
-                            if !record.isDecided, let eta = record.estimatedResolveAt?.display() {
+                            // Round 4: MP head-card ETA line 「预计 … 前给出结论」 while the stage is not RESOLVED/CLOSED.
+                            if stage != "RESOLVED" && stage != "CLOSED", let eta = record.estimatedResolveAt?.display() {
                                 Text("report.eta \(eta)", tableName: "MemberReportProgress")
                                     .font(.subheadline)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(CYColor.textTertiary)
                             }
-                            // MP head card ends with the privacy line (wxml:24), above 处理结论.
+                            // MP head card ends with the privacy line (wxml privacyText), above 处理结论.
                             if record.anonymityPolicy == "SUBJECT_HIDDEN" {
+                                Divider()
                                 memberReportProgressText("report.privacy.source")
                                     .font(.footnote).foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -68,57 +77,65 @@ import SwiftUI
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("report.detail.head")
                     }
-                }
-                if let record = flow.detail {
-                    if let summary = record.decisionSummary, !summary.isEmpty {
-                        Section { Text(verbatim: shown(summary)).fixedSize(horizontal: false, vertical: true) } header: { Text("u9cde.report.decision") }
+                    if let summary = trimmed(record.decisionSummary) {
+                        Section { Text(verbatim: summary).fixedSize(horizontal: false, vertical: true) } header: { Text("u9cde.report.decision") }
                     }
-                    if let description = record.description, !description.isEmpty {
+                    if let description = trimmed(record.description) {
                         Section {
-                            Text(verbatim: shown(description))
+                            Text(verbatim: description)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         } header: { Text("u9cde.report.yourNote") }
                     }
-                    if let timeline = record.timeline, !timeline.isEmpty {
-                        Section {
-                            ForEach(Array(timeline.enumerated()), id: \.offset) { _, event in
-                                timelineRow(event)
+                    Section {
+                        if let timeline = record.timeline, !timeline.isEmpty {
+                            ForEach(Array(timeline.enumerated()), id: \.offset) { index, event in
+                                timelineRow(event, index: index, count: timeline.count, stage: record.stage)
                             }
-                        } header: { Text("u9cde.report.progress") }
-                    } else {
-                        Section {
-                            ContentUnavailableView("u9cde.report.progressEmpty", systemImage: "clock")
+                        } else {
+                            Text("u9cde.report.progressEmpty")
+                                .font(.body)
+                                .foregroundStyle(CYColor.textTertiary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("report.timeline.empty")
-                        } header: { Text("u9cde.report.progress") }
-                    }
-                    // mp-mine r3: MP report-detail puts 提交申诉 / 申诉已受理 after the timeline (wxml:42-47).
-                    if record.stageKey == "APPEALED" {
+                        }
+                    } header: { Text("u9cde.report.progress") }
+                    // mp-mine r3: MP report-detail puts 提交申诉 / 申诉已受理 after the timeline (wxml appealable / appealing).
+                    if stage == "APPEALED" {
                         Section {} footer: {
                             memberReportProgressText("report.appealed.note")
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("report.detail.appealed")
                         }
                     }
-                }
-                if keepsAppeal(flow), let client = session.playerCapabilityClient() {
-                    ReportAppealSection(reportID: Int(original.id), client: client,
-                                        stageLabel: { CommunityTrustPlayerService.stageLabels[$0] },
-                                        readBack: { load(readIntent()) },
-                                        retention: $appealRetention)
-                }
-                // k60 #130 (P42): first read is the detail skeleton; a re-read over a shown record stays the inline busy row (P10).
-                if flow.busy && flow.detail == nil {
+                    if keepsAppeal(flow), let client = session.playerCapabilityClient() {
+                        ReportAppealSection(reportID: Int(record.id), client: client,
+                                            stageLabel: { CommunityTrustPlayerService.stageLabels[$0] },
+                                            readBack: { load(readIntent()) },
+                                            retention: $appealRetention)
+                    }
+                    // R7-MEM-29-1: MP report-detail 查看我的全部举报 is inside the ready page, centered.
                     Section {
-                        CYSkeleton(variant: .detail, label: "cy.state.loading")
+                        Group {
+                            if returnsToList {
+                                Button { dismiss() } label: { allReportsLabel }
+                            } else {
+                                NavigationLink { SquareReportProgressView(session: session) } label: { allReportsLabel }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("report.progress.detail.allReports")
+                    }
+                } else if let failure = flow.failure {
+                    failureState(failure, rendered: rendered)
+                } else {
+                    // k60 #130 (P42): first read is the page skeleton (MP cy-skeleton type feed-card, count 2).
+                    Section {
+                        CYSkeleton(variant: .feedCard, label: "cy.state.loading")
                             .listRowBackground(Color.clear)
                             .accessibilityIdentifier("report.detail.loading")
                     }
-                } else if flow.busy {
-                    Section { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity) }
-                }
-                if let failure = flow.failure {
-                    failureState(failure, rendered: rendered)
                 }
             } else {
                 // mp-states r3: reader unavailable — one state view with a title, the reason as description.
@@ -133,23 +150,20 @@ import SwiftUI
                 }
                 .accessibilityIdentifier("report.detail.unavailable").listRowBackground(Color.clear)
             }
-            // PLY-29-2: the developer boundary footer (which contradicted the appeal button) is gone.
-            // R7-MEM-29-1: MP report-detail 查看我的全部举报 (wxml:48-49) opens 我的举报.
-            Section {
-                Group {
-                    if returnsToList {
-                        Button { dismiss() } label: { allReportsLabel }
-                    } else {
-                        NavigationLink { SquareReportProgressView(session: session) } label: { allReportsLabel }
-                    }
-                }
-                .accessibilityIdentifier("report.progress.detail.allReports")
-            }
         }
         .listStyle(.insetGrouped)
         .cyPushedChrome(domain: .player)
         .navigationTitle(memberReportProgressText("report.detail.title")).navigationBarTitleDisplayMode(.inline)
-        .cyRefreshable { if let (original, intent) = readIntent(), original.accepts(intent) { await original.loadDetail(intent: intent) } }
+        .cyRefreshable {
+            guard let (original, intent) = readIntent(), original.accepts(intent) else { return }
+            let hadRecord = original.detail != nil || kept != nil
+            await original.loadDetail(intent: intent)
+            // MP onPullDownRefresh: a failed refresh over a ready page toasts and keeps the record.
+            if hadRecord, original.detail == nil, original.failure != nil {
+                refreshToast = "profile.refreshFailed"
+            }
+        }
+        .cyToast(message: $refreshToast, tone: .warning)
         .privacySensitive()
         .accessibilityIdentifier("report.progress.detail")
         .onAppear { visible = true; start() }
@@ -157,34 +171,65 @@ import SwiftUI
         .onChange(of: scene) { _, phase in retire(); if phase == .active { start() } }
         .onChange(of: session.memberReportProgressIdentity) { _, _ in retire() }
         .onChange(of: selection.reader.isCurrent) { _, valid in if !valid { retire() } }
+        .onChange(of: flow?.detail) { _, detail in if detail != nil { remember(flow) } }
+        .onChange(of: reasonStamp) { _, _ in if flow?.detail != nil { remember(flow) } }
         .cyDomainScreen(.player)
         .cyPlainPlayer()
     }
     private static let knownStages: Set<String> = ["SUBMITTED", "TRIAGED", "INVESTIGATING", "RESOLVED", "CLOSED", "APPEALED"]
+    /// MP `STAGES[].tone` → cy-tag: blue info, warning clock, done is the neutral close mark, unknown is mono.
+    @ViewBuilder
+    private func stageChip(_ stage: String) -> some View {
+        switch stage {
+        case "SUBMITTED", "TRIAGED":
+            CYStatusChip(verbatim: copy("report.stage.\(stage)"), tone: .info, systemImage: "info.circle").singleLine()
+        case "INVESTIGATING", "APPEALED":
+            CYStatusChip(verbatim: copy("report.stage.\(stage)"), tone: .warning, systemImage: "clock").singleLine()
+        case "RESOLVED", "CLOSED":
+            CYStatusChip(verbatim: copy("report.stage.\(stage)"), tone: .neutral, systemImage: "xmark").singleLine()
+        default:
+            CYStatusChip(verbatim: copy("report.stage.UNKNOWN"), tone: .neutral).singleLine()
+        }
+    }
+    /// MP `normalizeReport` uppercases `stage` before the label, tone, and hint lookup.
+    private func normalizedStage(_ stage: String) -> String {
+        let code = stage.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        return Self.knownStages.contains(code) ? code : "UNKNOWN"
+    }
     private func stageHintKey(_ stage: String) -> String {
         Self.knownStages.contains(stage) ? "report.stageHint.\(stage)" : "report.stageHint.UNKNOWN"
     }
     /// MP report-common `eventTitle`: 举报已提交 / 已提交申诉, else 进入「stage」, else 进度更新.
+    /// An empty destination stage is 进度更新. An unrecognised stage is 进入「—」.
     private func timelineTitle(_ event: MemberReportProgressEvent) -> String {
-        if event.eventType == "SUBMITTED" || event.eventType == "APPEALED" { return copy(event.titleKey) }
-        guard let stage = event.stageKey else { return copy("report.timeline.event") }
-        let label = Self.knownStages.contains(stage) ? copy("report.stage.\(stage)") : "—"
+        let type = event.eventType.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if type == "SUBMITTED" || type == "APPEALED" { return copy("report.timeline.\(type)") }
+        let to = event.toStage?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() ?? ""
+        guard !to.isEmpty else { return copy("report.timeline.event") }
+        let label = Self.knownStages.contains(to) ? copy("report.stage.\(to)") : "—"
         return String(format: copy("report.timeline.entered"), label)
     }
-    private func timelineRow(_ event: MemberReportProgressEvent) -> some View {
-        Label {
+    /// MP `timelineNodes`: the last step is doing until the report is RESOLVED or CLOSED; otherwise every step is done.
+    /// Time and the public note share one meta line, and a missing time or note is left off.
+    private func timelineMeta(time: String?, note: String?) -> String? {
+        if let time, let note { return "\(time) · \(note)" }
+        return time ?? note
+    }
+    private func timelineRow(_ event: MemberReportProgressEvent, index: Int, count: Int, stage: String) -> some View {
+        let code = stage.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let doing = index == count - 1 && code != "RESOLVED" && code != "CLOSED"
+        let meta = timelineMeta(time: event.createTime?.display(), note: trimmed(event.publicNote))
+        return CYTimelineItem(first: index == 0, last: index == count - 1, symbol: "circle.fill",
+                              tint: doing ? CYColor.infoText : CYColor.successText) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: shown(timelineTitle(event)))
-                if let note = event.publicNote, !note.isEmpty {
-                    Text(verbatim: shown(note))
+                Text(verbatim: timelineTitle(event))
+                if let meta {
+                    Text(verbatim: meta)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                MemberReportProgressTimeView(value: event.createTime)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
             }
-        } icon: {
-            Image(systemName: "clock")
         }
         .accessibilityElement(children: .combine)
     }
@@ -197,24 +242,48 @@ import SwiftUI
     }
     private var allReportsLabel: some View {
         Text(verbatim: CoreLoopCopy(locale: locale).t("查看我的全部举报", "View all my reports"))
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .font(.body)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .frame(minHeight: CYSpacing.minTouchTarget)
     }
 
+    /// The record on screen. A refresh clears `flow.detail`; the last ready record stays up, as MP `keep` does.
+    private func displayedRecord(_ flow: MemberReportProgressCoordinator) -> MemberReportProgressRecord? {
+        if let detail = flow.detail { return detail }
+        guard let kept, flow.busy || flow.failure != nil else { return nil }
+        return kept
+    }
+    private func remember(_ flow: MemberReportProgressCoordinator?) {
+        guard let flow, let detail = flow.detail else { return }
+        kept = detail
+        if let label = trimmed(flow.reasonLabel(for: detail)) { keptReason = label }
+    }
+    private var reasonStamp: String {
+        guard let flow, let detail = flow.detail else { return "" }
+        return "\(detail.id)#\(detail.version)#\(detail.stage)#\(flow.reasonLabel(for: detail) ?? "")"
+    }
+    private func reasonText(flow: MemberReportProgressCoordinator, record: MemberReportProgressRecord) -> String {
+        if let label = trimmed(flow.reasonLabel(for: record)) { return label }
+        if let keptReason = trimmed(keptReason) { return keptReason }
+        return copy("report.reason.fallback")
+    }
     /// Appeal stays mounted while a reload clears `detail`, so the id written before the send is not dropped.
     /// `APPEALED` on the following read is the case moving on; any other unread or still-open stage keeps the attempt.
     private func keepsAppeal(_ flow: MemberReportProgressCoordinator) -> Bool {
+        let stage = displayedRecord(flow).map { normalizedStage($0.stage) }
         if !appealRetention.requestID.isEmpty, appealRetention.result == nil {
-            return flow.detail?.stage != "APPEALED"
+            return stage != "APPEALED"
         }
-        guard let stage = flow.detail?.stage else { return false }
+        guard let stage else { return false }
         return CommunityTrustPlayerService.appealableStages.contains(stage)
     }
     private func copy(_ key: String) -> String {
         String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: key), table: "MemberReportProgress", locale: locale))
     }
     private func failureKey(_ failure: MemberReportProgressFailure) -> String { "report.error.\(failure)" }
-    /// mp-states r3: MP report-detail (index.wxml:11-14) — no-permission 暂时不能查看这条举报 · 仅举报人可查看 (no action);
-    /// data error 举报进度加载失败 · errorSub · 重试.
+    /// mp-states r3: MP report-detail — no-permission 暂时不能查看这条举报 · 仅举报人可查看 (no action);
+    /// data error 举报进度加载失败 · errorSub · 重试. A failed refresh over a shown record toasts instead.
     @ViewBuilder
     private func failureState(_ failure: MemberReportProgressFailure,
                               rendered: (MemberReportProgressCoordinator, MemberReportProgressIntent)?) -> some View {
@@ -237,7 +306,11 @@ import SwiftUI
                     Image(systemName: "exclamationmark.triangle")
                 }
             } description: {
-                Text(LocalizedStringKey(failureKey(failure)), tableName: "MemberReportProgress")
+                if let message = flow?.reader.failureMessage {
+                    Text(verbatim: message)
+                } else {
+                    Text(LocalizedStringKey(failureKey(failure)), tableName: "MemberReportProgress")
+                }
             } actions: { CYStateActions {
                 Button { load(rendered) } label: { Text("report.retry", tableName: "MemberReportProgress") }
                     .buttonStyle(.cy(.secondary, fullWidth: false))
@@ -245,18 +318,16 @@ import SwiftUI
             .accessibilityIdentifier("report.detail.error")
         }
     }
-    private func stageTint(_ stage: String) -> Color {
-        switch stage {
-        case "RESOLVED", "CLOSED": return .green
-        case "APPEALED": return .orange
-        case "INVESTIGATING", "TRIAGED": return .blue
-        default: return .secondary
-        }
-    }
     /// Blank server copy is unknown. Numeric ids, versions and evidence counts stay as written, including 0.
     private func shown(_ value: String) -> String {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? "—" : trimmed
+    }
+    /// MP `text()`: whitespace-only copy is absent, not an em dash. The live page hides that row.
+    private func trimmed(_ value: String?) -> String? {
+        guard let value else { return nil }
+        let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
     }
     private func start() {
         guard visible, scene == .active else { return }; retire()
@@ -271,7 +342,13 @@ import SwiftUI
         guard let (original, intent) = read, original.accepts(intent) else { return }
         Task { await original.loadDetail(intent: intent) }
     }
-    private func retire() { if let owner { flow?.end(owner) }; flow = nil; owner = nil }
+    private func retire() {
+        if let owner { flow?.end(owner) }
+        flow = nil
+        owner = nil
+        kept = nil
+        keptReason = nil
+    }
 }
 
 /// `subpackageMember/report-detail/index?reportId=` for the page router (PLY-29-1). Finds the report in the owner's
@@ -283,6 +360,8 @@ import SwiftUI
     @State private var selection: MemberReportProgressSelection?
     @State private var phase: Phase = .loading
     @State private var showsSignIn = false
+    /// Server `msg` from a failed lookup. Empty keeps the failed state without a subtitle.
+    @State private var loadFailureMessage: String?
     private enum Phase: Equatable { case loading, ready, notFound, failed, signedOut }
 
     var body: some View {
@@ -305,7 +384,7 @@ import SwiftUI
         switch phase {
         case .loading, .ready:
             ScrollView {
-                CYSkeleton(variant: .detail, label: "cy.state.loading")
+                CYSkeleton(variant: .feedCard, label: "cy.state.loading")
                     .padding(.horizontal)
             }
             .accessibilityIdentifier("report.detail.pageLoading")
@@ -324,13 +403,17 @@ import SwiftUI
                     .accessibilityIdentifier("report.detail.signIn")
             } }
         case .notFound:
+            // MP 403 no-permission: 暂时不能查看这条举报 / 仅举报人可查看, no action.
             ContentUnavailableView {
                 Label {
-                    Text("report.detail.notFound", tableName: "MemberReportProgress")
+                    Text("report.detail.denied.title", tableName: "MemberReportProgress")
                 } icon: {
-                    Image(systemName: "doc.text.magnifyingglass")
+                    Image(systemName: "lock")
                 }
+            } description: {
+                Text("report.detail.denied.reason", tableName: "MemberReportProgress")
             }
+            .accessibilityIdentifier("report.detail.notFound")
         case .failed:
             ContentUnavailableView {
                 Label {
@@ -339,7 +422,11 @@ import SwiftUI
                     Image(systemName: "exclamationmark.triangle")
                 }
             } description: {
-                EmptyView()
+                if let loadFailureMessage {
+                    Text(verbatim: loadFailureMessage)
+                } else {
+                    EmptyView()
+                }
             } actions: { CYStateActions {
                 Button { Task { await resolve() } } label: { Text("report.retry", tableName: "MemberReportProgress") }
                     .buttonStyle(.cy(.secondary, fullWidth: false))
@@ -349,6 +436,7 @@ import SwiftUI
 
     private func resolve() async {
         selection = nil
+        loadFailureMessage = nil
         guard session.account != nil else { phase = .signedOut; return }
         guard let reader = session.makeMemberReportProgressReader() else { phase = .notFound; return }
         phase = .loading
@@ -359,6 +447,7 @@ import SwiftUI
         } catch is CancellationError {
             return
         } catch {
+            loadFailureMessage = reader.failureMessage
             phase = .failed
         }
     }

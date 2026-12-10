@@ -66,7 +66,9 @@ import UIKit
         // r11 B-SZ-10: MP shezhi.wxml:31-35 用户服务协议 → 账号注销 → 关于; app-only rows (sound) come after 关于.
         Section {
             NavigationLink {
+                // About paints the raw aigcFilingNo. AI tools keep the labeled filing line.
                 SettingsAboutView(market: market, appInformation: appInformation, legalReader: legalReader, copyText: copyText)
+                    .environment(\.aigcFilingOmitsGeneratedPrefix, true)
             } label: {
                 // MP shezhi.wxml:35: the row reads 关于 only (no description line).
                 Label { Text("settingsNative.about.title") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconLcInfo) }
@@ -215,12 +217,22 @@ import UIKit
                     Text(verbatim: attribution.title).font(.subheadline.weight(.semibold))
                         .accessibilityIdentifier("settingsNative.attribution.\(attribution.id)")
                     Text(verbatim: attribution.detail).font(.subheadline)
-                    Text(verbatim: attribution.sourceURL).font(.subheadline).foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                    NativeCopyTextButton(text: attribution.sourceURL,
-                        title: LocalizedStringKey(attribution.copyTitleKey),
-                        identifier: "settingsNative.attribution.copy.\(attribution.id)", copyText: copyText)
+                    if attribution.offersCopy {
+                        Text(verbatim: attribution.sourceURL).font(.subheadline).foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                        NativeCopyTextButton(text: attribution.sourceURL,
+                            title: LocalizedStringKey(attribution.copyTitleKey),
+                            identifier: "settingsNative.attribution.copy.\(attribution.id)", copyText: copyText)
+                    } else if let plainLine = attribution.plainLine {
+                        Text(verbatim: plainLine).font(.subheadline)
+                    }
                 }
+            }
+            let longCang = SettingsPlainCreditLine.longCang
+            VStack(alignment: .leading, spacing: 8) {
+                Text(verbatim: longCang.title).font(.subheadline.weight(.semibold))
+                    .accessibilityIdentifier("settingsNative.attribution.longcang")
+                Text(verbatim: longCang.detail).font(.subheadline)
             }
         }
         .listRowBackground(CYDS.Tone.card)

@@ -139,8 +139,14 @@ extension EnvironmentValues {
                 }
             }
         } else if model.phase == .loading {
-            // mp-states r3: P10 — the loader says what it is doing (正在获取实时码…), not a bare spinner.
-            ProgressView { Text(LocalizedStringKey(phaseKey)) }
+            // City-voucher auto-issue uses the live qr-voucher placeholder. Ticket codes keep 正在获取实时码….
+            ProgressView {
+                if model.target.kind == .cityVoucher, autoIssue {
+                    Text(verbatim: locale.pick("二维码加载中", "Loading the QR code"))
+                } else {
+                    Text(LocalizedStringKey(phaseKey))
+                }
+            }
         } else if [.failed, .invalid].contains(model.phase), model.target.kind == .cityVoucher, autoIssue {
             // mp-roam r3 (MP components/cy/qr-voucher `qr__error`: icon + errorText + 重试, nothing else on the card):
             // the same ContentUnavailableView error pattern as the entry code, the MP error line as its title.

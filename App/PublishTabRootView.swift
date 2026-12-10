@@ -10,6 +10,7 @@ import SwiftUI
 /// same three choices in the same order, and tapping outside the menu is 返回.
 @MainActor struct PublishTabRootView: View {
     @EnvironmentObject private var session: AppSession
+    @Environment(\.locale) private var locale
     @State private var showsProjects = false
     @State private var showsCreatorCenter = false
     @State private var publishRoute: PublishTabRoute?
@@ -121,33 +122,30 @@ import SwiftUI
     }
 
     /// MP `cy-publish-sheet`: 自由探索, 城市定向, 互动 (in that order); dismissing the menu is 返回.
+    /// VoiceOver uses the sheet aria-labels; the short visible titles stay as they are.
     private var publishMenu: some View {
         Menu {
-            // fix/1128c-ai-showcase (owner 11-28): AI is the visible first step of creating; the MP choices follow.
-            Button {
-                publishRoute = .aiCreation
-            } label: {
-                Label("aiCreation.title", systemImage: "wand.and.stars")
-            }
-            .accessibilityIdentifier("publishTab.publish.ai")
-            Divider()
+            // V3-44 (owner 2026-11-09): no quick-AI row. Choosing a type opens the professional editor.
             Button {
                 choose(.freeExplore)
             } label: {
                 Label("projectEdit.freeExplore", systemImage: "location.magnifyingglass")
             }
+            .accessibilityLabel(Text(verbatim: locale.pick("发布自由探索", "Publish free exploration")))
             .accessibilityIdentifier("publishTab.publish.freeExplore")
             Button {
                 choose(.city)
             } label: {
                 Label("projectEdit.city", systemImage: "map")
             }
+            .accessibilityLabel(Text(verbatim: locale.pick("发布城市定向", "Publish city orienteering")))
             .accessibilityIdentifier("publishTab.publish.city")
             Button {
                 choose(.interaction)
             } label: {
                 Label("publishTab.publish.interaction", systemImage: "puzzlepiece.extension")
             }
+            .accessibilityLabel(Text(verbatim: locale.pick("发布互动", "Publish interactive")))
             .accessibilityIdentifier("publishTab.publish.interaction")
         } label: {
             Label("discovery.templateTab.publish", systemImage: "plus")

@@ -289,8 +289,9 @@ public struct AccountMarketingReadIntent {
             self.state.status = result
             let application = try self.service.unresolved("deregister", session: session)
             let cancellation = try self.service.unresolved("deregisterCancel", session: session)
+            // PENDING stays the cooling-off card, including an application recorded in this session.
+            // freshLogin is the signed-out empty, not a cover for 注销申请已提交.
             if cancellation != nil { self.state.step = .unknown }
-            else if result.pending, application?.epoch == session.epoch { self.state.step = .freshLogin }
             else if result.completed { self.state.step = .completed }
             else if application != nil, !result.pending { self.state.step = .unknown }
             else { self.state.step = result.pending ? .pending : result.completed ? .completed : result.blocked ? .blocked : result.startable ? .notice : .unknown }
@@ -434,9 +435,8 @@ public struct AccountMarketingReadIntent {
                 try self.deregistrationFence(session, stamp, issuance: issuance); self.state.status = result
                 if result.blocked { self.state.step = .blocked; self.noticeAccepted = false; self.state.smsSent = false }
                 else if result.pending {
-                    self.state.step = .freshLogin; self.state.busy = false; self.state.smsSent = false; self.noticeAccepted = false; self.changed()
-                    // Host callback MUST compare this session before touching the existing auth controller.
-                    await self.invalidateSession(session)
+                    // scene-settings-deregister stays on the PENDING card. Do not switch to the login empty.
+                    self.state.step = .pending; self.state.smsSent = false; self.noticeAccepted = false
                 } else if result.completed {
                     self.state.step = .completed; self.state.busy = false; self.state.smsSent = false; self.noticeAccepted = false; self.changed()
                     await self.invalidateSession(session)
@@ -560,7 +560,7 @@ public struct AccountMarketingReadIntent {
     /// applied, so the screen returns to verification with a clear error instead of the unknown state.
     public func adoptContractApply(_ outcome: AccountPublishMPContract.DeregisterApplyOutcome?, refusal: String? = nil, intent: AccountDeregistrationIntent? = nil) async {
         guard acceptsDeregistrationIntent(intent), noticeAccepted, state.step == .review, hasReviewProof,
-              let session = current() else { return }
+              current() != nil else { return }
         let usedApple = reviewAppleProof != nil
         reviewCode = nil; reviewAppleProof = nil
         if outcome == nil, let refusal {
@@ -578,12 +578,9 @@ public struct AccountMarketingReadIntent {
             state.smsSent = false
         case .pending(let when):
             state.status = decodedDeregistration(status: "PENDING", blockers: [], method: nil, executeAfter: when.isEmpty ? nil : when)
-            state.step = .freshLogin
+            state.step = .pending
             state.smsSent = false
             noticeAccepted = false
-            changed()
-            await invalidateSession(session)
-            return
         case nil:
             state.step = .unknown
         }

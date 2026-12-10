@@ -9,7 +9,9 @@ public enum MemberReportProgressFilter: String, CaseIterable, Identifiable {
     case all, active, decided
     public var id: String { rawValue }
 }
-/// Preserve source time bytes. A timezone-free timestamp is not silently assigned a timezone.
+/// Report-row clock. Nil means the line stays off: a missing or unreadable time is not an em dash.
+/// A zoned instant is `yyyy-MM-dd HH:mm` in `timeZone`. An unzoned `yyyy-MM-dd HH:mm:ss` keeps that
+/// date and the hour and minute, and is not assigned a zone.
 public enum MemberReportProgressTime: Decodable, Equatable {
     case text(String), milliseconds(Int64)
     public init(from decoder: Decoder) throws {
@@ -18,43 +20,58 @@ public enum MemberReportProgressTime: Decodable, Equatable {
         else { self = .milliseconds(try value.decode(Int64.self)) }
     }
     public func display(locale: Locale = .current, timeZone: TimeZone = .current) -> String? {
-        let date: Date
+        _ = locale // The pattern is fixed digits, the same string in every language.
         switch self {
         case .milliseconds(let raw):
             // No Date or formatter receives unbounded/negative wire values.
             guard (1...253_402_300_799_999).contains(raw) else { return nil }
-            date = Date(timeIntervalSince1970: Double(raw) / 1000)
+            return Self.clock(Date(timeIntervalSince1970: Double(raw) / 1000), timeZone: timeZone)
         case .text(let raw):
             guard raw.utf8.count <= 128 else { return nil }
-            if raw.range(of: #"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$"#, options: .regularExpression) != nil {
-                let parser = DateFormatter(); parser.locale = Locale(identifier: "en_US_POSIX")
-                parser.calendar = Calendar(identifier: .gregorian); parser.timeZone = TimeZone(secondsFromGMT: 0)
-                parser.dateFormat = "yyyy-MM-dd HH:mm:ss"; parser.isLenient = false
-                guard let parsed = parser.date(from: raw), parser.string(from: parsed) == raw,
-                      raw.prefix(4) != "0000" else { return nil }
-                return raw // Source supplied no offset; do not invent one.
-            }
-            guard raw.range(of: #"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})$"#, options: .regularExpression) != nil else { return nil }
-            let wallText = String(raw.prefix(19)).replacingOccurrences(of: "T", with: " ")
-            let wall = DateFormatter(); wall.locale = Locale(identifier: "en_US_POSIX")
-            wall.calendar = Calendar(identifier: .gregorian); wall.timeZone = TimeZone(secondsFromGMT: 0)
-            wall.dateFormat = "yyyy-MM-dd HH:mm:ss"; wall.isLenient = false
-            guard let wallDate = wall.date(from: wallText), wall.string(from: wallDate) == wallText,
-                  raw.prefix(4) != "0000" else { return nil }
-            var isoText = raw
-            if raw.range(of: #"[+-]\d{4}$"#, options: .regularExpression) != nil {
-                isoText.insert(":", at: isoText.index(isoText.endIndex, offsetBy: -2))
-            }
-            let iso = ISO8601DateFormatter(); iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            var parsed = iso.date(from: isoText)
-            if parsed == nil { iso.formatOptions = [.withInternetDateTime]; parsed = iso.date(from: isoText) }
-            guard let parsed else { return nil }; date = parsed
+            let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.isEmpty { return nil }
+            if let kept = Self.unzonedMinute(text) { return kept }
+            guard let date = Self.zonedInstant(text) else { return nil }
+            return Self.clock(date, timeZone: timeZone)
         }
+    }
+    /// `yyyy-MM-dd HH:mm:ss` (space or `T`) with no offset. Invalid calendar days are nil.
+    private static func unzonedMinute(_ raw: String) -> String? {
+        guard raw.range(of: #"^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}$"#, options: .regularExpression) != nil else { return nil }
+        let normalized = raw.replacingOccurrences(of: "T", with: " ")
+        let parser = DateFormatter(); parser.locale = Locale(identifier: "en_US_POSIX")
+        parser.calendar = Calendar(identifier: .gregorian); parser.timeZone = TimeZone(secondsFromGMT: 0)
+        parser.dateFormat = "yyyy-MM-dd HH:mm:ss"; parser.isLenient = false
+        guard let parsed = parser.date(from: normalized), parser.string(from: parsed) == normalized,
+              !normalized.hasPrefix("0000") else { return nil }
+        return String(normalized.prefix(16))
+    }
+    private static func zonedInstant(_ raw: String) -> Date? {
+        guard raw.range(of: #"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})$"#, options: .regularExpression) != nil else { return nil }
+        let wallText = String(raw.prefix(19)).replacingOccurrences(of: "T", with: " ")
+        let wall = DateFormatter(); wall.locale = Locale(identifier: "en_US_POSIX")
+        wall.calendar = Calendar(identifier: .gregorian); wall.timeZone = TimeZone(secondsFromGMT: 0)
+        wall.dateFormat = "yyyy-MM-dd HH:mm:ss"; wall.isLenient = false
+        guard let wallDate = wall.date(from: wallText), wall.string(from: wallDate) == wallText,
+              raw.prefix(4) != "0000" else { return nil }
+        var isoText = raw
+        if raw.range(of: #"[+-]\d{4}$"#, options: .regularExpression) != nil {
+            isoText.insert(":", at: isoText.index(isoText.endIndex, offsetBy: -2))
+        }
+        let iso = ISO8601DateFormatter(); iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        var parsed = iso.date(from: isoText)
+        if parsed == nil { iso.formatOptions = [.withInternetDateTime]; parsed = iso.date(from: isoText) }
+        return parsed
+    }
+    private static func clock(_ date: Date, timeZone: TimeZone) -> String? {
         let seconds = date.timeIntervalSince1970
         guard seconds.isFinite, seconds > 0, seconds <= 253_402_300_799.999 else { return nil }
-        let formatter = DateFormatter(); formatter.locale = locale; formatter.timeZone = timeZone
-        formatter.calendar = Calendar(identifier: .gregorian); formatter.dateStyle = .medium; formatter.timeStyle = .short
-        return formatter.string(from: date)
+        let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian); formatter.timeZone = timeZone
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"; formatter.isLenient = false
+        let text = formatter.string(from: date)
+        guard text.range(of: #"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$"#, options: .regularExpression) != nil else { return nil }
+        return text
     }
 }
 public struct MemberReportProgressEvent: Decodable, Equatable {

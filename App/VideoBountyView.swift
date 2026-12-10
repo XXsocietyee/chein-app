@@ -126,6 +126,15 @@ struct VideoBountyView: View {
     @State private var groupKey = ""
     @State private var appealTarget: VideoBountySubmissionRow?
     @State private var cancelTarget: VideoBountySubmissionRow?
+    /// Field and submit errors stay in the binding. These flags only hide a sentence the page already cleared.
+    @State private var hideFieldError = false
+    @State private var hideSubmitError = false
+    /// Which write is in flight, so the toast can use that write's sentence when it finishes.
+    @State private var pendingWrite: VideoBountyWrite?
+    @State private var toastMessage: String?
+    /// What the lists last painted. A reload does not replace it with a skeleton; the page waits for the new read.
+    @State private var paintedSubmissions: MPLoad<[VideoBountySubmissionRow]> = .loading
+    @State private var paintedAccruals: MPLoad<[VideoBountyAccrualRow]> = .loading
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.rootSignIn) private var rootSignIn
 
@@ -136,7 +145,8 @@ struct VideoBountyView: View {
             if state.signedOut {
                 // PC-D-7-1: a permission problem is not a retryable error; 登录 opens the sign-in sheet over this page (mp-states r3).
                 ContentUnavailableView {
-                    Label("mp.vb.signedOut", systemImage: "person.crop.circle")
+                    // cy-access-gate kind=login paints 登录后查看. The longer signed-out sentence is not on this page.
+                    Label { Text("mp.vb.gate.login", tableName: "VideoBounty") } icon: { Image(systemName: "person.crop.circle") }
                         .accessibilityIdentifier("videoBounty.signedOut")
                 } actions: { CYStateActions {
                     if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
@@ -164,8 +174,6 @@ struct VideoBountyView: View {
                     case .submissions: submissions
                     case .accruals: accruals
                     }
-                } footer: {
-                    if showsAccrualNote { accrualNote }
                 }
                 // R7-PC-D7-1 MP-first: subpackageA/pages/video-bounty/index.wxml has no campaign-ID attribution block.
             }
@@ -174,14 +182,53 @@ struct VideoBountyView: View {
         .refreshable { onLoad() }
         .navigationTitle("mp.vb.title")
         .navigationBarTitleDisplayMode(.inline) // PC-D-7-2: pushed page, inline title
+        .onChange(of: state.submissions, initial: true) { _, load in
+            guard !state.signedOut else { return }
+            if case .loading = load { return }
+            paintedSubmissions = load
+        }
+        .onChange(of: state.accruals, initial: true) { _, load in
+            guard !state.signedOut else { return }
+            if case .loading = load { return }
+            paintedAccruals = load
+        }
+        .onChange(of: state.signedOut) { _, signedOut in
+            if signedOut {
+                paintedSubmissions = .loading
+                paintedAccruals = .loading
+            }
+        }
+        .onChange(of: platform) { _, _ in hideFieldError = true }
+        .onChange(of: state.submitting) { wasSubmitting, submitting in
+            guard wasSubmitting, !submitting, let write = pendingWrite else { return }
+            pendingWrite = nil
+            if let error = state.submitError {
+                // Submit failures stay under the form. Appeal and cancel failures are toasts.
+                guard write != .submit else { return }
+                hideSubmitError = true
+                toastMessage = error
+            } else {
+                toastMessage = MemberPopupCopy.table(write.successKey, table: "VideoBounty", locale: locale)
+            }
+        }
         .onChange(of: state.submitRevision) { _, _ in
             platform = nil; sourceURL = ""; groupKey = ""; tab = .submissions
         }
+        .cyToast(verbatimMessage: $toastMessage)
         .cySheet(item: $appealTarget) { target in
-            VideoBountyAppealSheet(onSubmit: { note in onAppeal(target.id, note); appealTarget = nil }, onClose: { appealTarget = nil })
+            VideoBountyAppealSheet(onSubmit: { note in
+                pendingWrite = .appeal
+                onAppeal(target.id, note)
+                appealTarget = nil
+            }, onClose: { appealTarget = nil })
         }
         .cyDialogSheet(Text("mp.vb.cancel.title"), isPresented: Binding(get: { cancelTarget != nil }, set: { if !$0 { cancelTarget = nil } }), titleVisibility: .visible) {
-            Button("mp.vb.cancel.confirm", role: .destructive) { if let target = cancelTarget { onCancel(target.id) } }
+            Button("mp.vb.cancel.confirm", role: .destructive) {
+                if let target = cancelTarget {
+                    pendingWrite = .cancel
+                    onCancel(target.id)
+                }
+            }
             Button("mp.vb.cancel.keep", role: .cancel) {}
         } message: { Text("mp.vb.cancel.message") }
     }
@@ -190,17 +237,31 @@ struct VideoBountyView: View {
 
     @ViewBuilder private func form(_ campaign: (String, String)) -> some View {
         Section {
-            Picker("mp.vb.form.platform", selection: $platform) {
-                Text("mp.vb.form.platform").tag(VideoBountyPlatform?.none)
+            // Platform chips paint only TikTok / Instagram Reels / YouTube. 请选择平台 appears after a submit with none chosen.
+            HStack(spacing: CYSpacing.sm) {
                 ForEach(VideoBountyPlatform.allCases) { item in
-                    Text(verbatim: item.label).tag(Optional(item))
+                    Button {
+                        platform = item
+                    } label: {
+                        Text(verbatim: item.label)
+                            .cyText(.label)
+                            .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                    }
+                    .buttonStyle(.cyPressable)
+                    .foregroundStyle(platform == item ? CYColor.textPrimary : CYColor.textSecondary)
+                    .accessibilityAddTraits(platform == item ? .isSelected : [])
                 }
             }
             .accessibilityIdentifier("videoBounty.platform")
             TextField("mp.vb.form.url", text: $sourceURL)
                 .textContentType(.URL).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 .submitLabel(.next)
-                .onChange(of: sourceURL) { _, value in if value.count > 512 { sourceURL = String(value.prefix(512)) } }
+                .onChange(of: sourceURL) { _, value in
+                    if value.count > 512 { sourceURL = String(value.prefix(512)) }
+                    // onUrl clears the field error and the submit error. The group field does not.
+                    hideFieldError = true
+                    hideSubmitError = true
+                }
                 .accessibilityIdentifier("videoBounty.form.url")
             TextField("mp.vb.form.group", text: $groupKey)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -209,15 +270,20 @@ struct VideoBountyView: View {
                 .accessibilityIdentifier("videoBounty.form.group")
         } footer: {
             // Validation in the section footer (native r2), same texts as the MP inline errors.
-            if let text = state.fieldError?.text, state.fieldError?.field == .platform || state.fieldError?.field == .sourceURL {
+            if let text = visibleFieldError {
                 Text(verbatim: text).foregroundStyle(CYColor.dangerText)
-            } else if let error = state.submitError {
+            }
+            if let error = visibleSubmitError {
                 Text(verbatim: error).foregroundStyle(CYColor.dangerText)
             }
         }
         Section {
             Button {
-                onSubmit(campaign.0, campaign.1, platform, sourceURL.trimmingCharacters(in: .whitespacesAndNewlines), groupKey.trimmingCharacters(in: .whitespacesAndNewlines))
+                hideFieldError = false
+                hideSubmitError = false
+                let link = sourceURL.trimmingCharacters(in: .whitespacesAndNewlines)
+                if platform != nil, !link.isEmpty { pendingWrite = .submit }
+                onSubmit(campaign.0, campaign.1, platform, link, groupKey.trimmingCharacters(in: .whitespacesAndNewlines))
             } label: {
                 HStack {
                     Text("mp.vb.form.submit")
@@ -235,7 +301,7 @@ struct VideoBountyView: View {
     // MARK: Submissions
 
     @ViewBuilder private var submissions: some View {
-        MPLoadSwitch(load: state.submissions, errorTitle: "mp.common.readFailed", identifier: "videoBounty.submissions", onRetry: onLoad) { rows in
+        MPLoadSwitch(load: displayed(state.submissions, painted: paintedSubmissions), errorTitle: "mp.common.readFailed", identifier: "videoBounty.submissions", onRetry: onLoad) { rows in
             if rows.isEmpty {
                 CYEmptyState(systemImage: "tray", "mp.vb.empty.submissions", messageIdentifier: "videoBounty.submissions.empty")
             } else {
@@ -247,17 +313,13 @@ struct VideoBountyView: View {
 
     private func submissionRow(_ row: VideoBountySubmissionRow) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            CYStatusChip(row.status.label, tone: .neutral, systemImage: "film")
-            HStack(spacing: CYSpacing.xs) {
-                if let platform = row.platform { Text(verbatim: platform.label) } else { Text("mp.vb.video") }
-            }
-            .cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
-            .fixedSize(horizontal: false, vertical: true)
+            // index.wxml paints one title: platform (or 视频) · status.
+            submissionTitle(row)
+                .cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
             if let url = row.sourceURL, !url.isEmpty {
-                // R7-PC-D7-2: the full link can be copied (it is middle-truncated on screen).
                 Text(verbatim: url).cyText(.meta).foregroundStyle(CYColor.textSecondary).lineLimit(1).truncationMode(.middle)
                     .textSelection(.enabled)
-                    .contextMenu { Button { LocalPasteboard.copy(url) } label: { Label("requestReference.copy", systemImage: "doc.on.doc") } }
             }
             if let end = row.windowEndText { Text("mp.vb.windowEnd \(end)").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
             if let note = row.reviewNote, !note.isEmpty { Text(verbatim: note).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
@@ -283,35 +345,108 @@ struct VideoBountyView: View {
 
     // MARK: Accruals (record only)
 
-    private var showsAccrualNote: Bool {
-        guard tab == .accruals, case .ready(let rows) = state.accruals else { return false }
-        return !rows.isEmpty
-    }
-
-    private var accrualNote: some View {
-        Label("mp.vb.accrual.note", systemImage: "lock")
-            .accessibilityIdentifier("videoBounty.payoutOff")
-    }
-
     @ViewBuilder private var accruals: some View {
-        MPLoadSwitch(load: state.accruals, errorTitle: "mp.common.readFailed", identifier: "videoBounty.accruals", onRetry: onLoad) { rows in
+        MPLoadSwitch(load: displayed(state.accruals, painted: paintedAccruals), errorTitle: "mp.common.readFailed", identifier: "videoBounty.accruals", onRetry: onLoad) { rows in
             if rows.isEmpty {
                 CYEmptyState(systemImage: "tray", "mp.vb.empty.accruals", messageIdentifier: "videoBounty.accruals.empty")
             } else {
-                // R10-PC-D-N15: one LabeledContent row per accrual; the payout note is the Section footer (accrualNote).
+                // Amount and the plays line on the left; each row paints 已记录（未开放兑付）. Payout stays off.
                 ForEach(rows) { row in
                     LabeledContent {
-                        VStack(alignment: .trailing, spacing: CYSpacing.xs) {
-                            Text("mp.vb.views \(MPText.orDash(row.views)) \(MPText.orDash(row.groupViews))")
-                            Text("mp.vb.accrual.recorded")
-                        }
+                        Text("mp.vb.accrual.state", tableName: "VideoBounty")
+                            .accessibilityIdentifier("videoBounty.payoutOff")
                     } label: {
-                        Text(verbatim: MPText.orDash(row.amountText.map { LocaleDisplay.yuanAmounts(in: $0, locale: locale) }))
-                            .accessibilityLabel(row.amountText == nil ? Text("growth.unknownValue") : Text(verbatim: LocaleDisplay.yuanAmounts(in: row.amountText ?? "", locale: locale)))
+                        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                            Text(verbatim: paintedAmount(row.amountText))
+                                .accessibilityLabel(row.amountText == nil ? Text("growth.unknownValue") : Text(verbatim: paintedAmount(row.amountText)))
+                            Text("mp.vb.views \(MPText.orDash(row.views)) \(MPText.orDash(row.groupViews))")
+                                .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                        }
                     }
                 }
             }
         }
+    }
+
+    /// While a read is in flight, keep the skeleton, the rows, the empty line, or 读取失败 that is already painted.
+    private func displayed<Row>(_ load: MPLoad<[Row]>, painted: MPLoad<[Row]>) -> MPLoad<[Row]> {
+        if case .loading = load { return painted }
+        return load
+    }
+
+    private var visibleFieldError: String? {
+        guard !hideFieldError, let error = state.fieldError, error.field == .platform || error.field == .sourceURL else { return nil }
+        return error.text
+    }
+
+    /// Appeal and cancel failures are toasts, so they do not also sit under the submit form.
+    private var visibleSubmitError: String? {
+        guard !hideSubmitError, pendingWrite != .appeal, pendingWrite != .cancel else { return nil }
+        return state.submitError
+    }
+
+    private func submissionTitle(_ row: VideoBountySubmissionRow) -> Text {
+        let status = Text(row.status.label)
+        let separator = Text(verbatim: " · ")
+        if let platform = row.platform { return Text(verbatim: platform.label) + separator + status }
+        return Text("mp.vb.video") + separator + status
+    }
+
+    /// `video-bounty-view.js` accrualRow: `¥` or `CODE ` plus `money-format.js` decimalText. Unknown stays an em dash.
+    private func paintedAmount(_ text: String?) -> String {
+        guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return MPText.unknown }
+        let painted = VideoBountyAmountPaint.display(text, locale: locale)
+        return LocaleDisplay.yuanAmounts(in: painted, locale: locale)
+    }
+}
+
+private enum VideoBountyWrite {
+    case submit, appeal, cancel
+
+    var successKey: String.LocalizationValue {
+        switch self {
+        case .submit: "mp.vb.toast.submitted"
+        case .appeal: "mp.vb.toast.appealed"
+        case .cancel: "mp.vb.toast.cancelled"
+        }
+    }
+}
+
+/// Trailing-zero trim from `chengyinhub-xcx/utils/money-format.js` `decimalText`, which this page's accrual row paints.
+private enum VideoBountyAmountPaint {
+    static func display(_ raw: String, locale: Locale) -> String {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let yuan = LocaleDisplay.currencySymbol(currencyCode: "CNY", locale: locale)
+        if text.hasPrefix(yuan) {
+            let number = text.dropFirst(yuan.count).trimmingCharacters(in: .whitespaces)
+            guard !number.isEmpty else { return text }
+            return yuan + decimalText(String(number))
+        }
+        if let space = text.firstIndex(of: " ") {
+            let code = String(text[..<space])
+            let number = text[text.index(after: space)...].trimmingCharacters(in: .whitespaces)
+            if !code.isEmpty, code.allSatisfy({ $0.isLetter && $0.isASCII }), !number.isEmpty {
+                return code + " " + decimalText(String(number))
+            }
+        }
+        return text
+    }
+
+    /// Whole yuan drops the fraction. A trailing zero drops one place. A real second digit stays.
+    private static func decimalText(_ raw: String) -> String {
+        let negative = raw.hasPrefix("-")
+        let body = negative ? String(raw.dropFirst()) : raw
+        guard body.range(of: #"^[0-9]+(?:\.[0-9]+)?$"#, options: .regularExpression) != nil else { return raw }
+        let trimmed: String
+        if let dot = body.firstIndex(of: ".") {
+            var fraction = String(body[body.index(after: dot)...])
+            while fraction.last == "0" { fraction.removeLast() }
+            trimmed = fraction.isEmpty ? String(body[..<dot]) : String(body[..<dot]) + "." + fraction
+        } else {
+            trimmed = body
+        }
+        if negative, trimmed != "0" { return "-" + trimmed }
+        return trimmed
     }
 }
 
@@ -332,7 +467,11 @@ private struct VideoBountyAppealSheet: View {
                         .lineLimit(4...8)
                         .focused($focused)
                         .submitLabel(.done)
-                        .onChange(of: note) { _, _ in showsRequired = false }
+                        .onChange(of: note) { _, value in
+                            showsRequired = false
+                            // cy-modal-host textarea maxlength falls back to 140 when the page does not pass one.
+                            if value.count > 140 { note = String(value.prefix(140)) }
+                        }
                         .accessibilityIdentifier("videoBounty.appeal.note")
                 } footer: {
                     if showsRequired { Text("mp.vb.appeal.required").foregroundStyle(CYColor.dangerText) }

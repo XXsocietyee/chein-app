@@ -163,7 +163,9 @@ public struct CharacterCardPageModel: Equatable {
         let values = card.attributes.map { String($0.value) }
         let percents = card.attributes.map { Self.percentText(value: $0.value, min: $0.min, max: $0.max) }
         let quantities = card.equipment.items.map { Self.statText($0.quantity) }
-        self.init(phase: card.attributes.isEmpty ? .empty : .ready,
+        // character/index.wxml: an empty attribute list still shows the card when `card.rpg` is present.
+        let showsCard = !card.attributes.isEmpty || card.rpgSheet != nil
+        self.init(phase: showsCard ? .ready : .empty,
                   attributeCountText: String(card.attributes.count),
                   attributeValueTexts: values,
                   attributePercentTexts: percents,

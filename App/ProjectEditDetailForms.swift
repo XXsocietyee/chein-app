@@ -1,4 +1,10 @@
 import SwiftUI
+import UIKit
+import PhotosUI
+import AVFoundation
+import CoreFoundation
+import CoreTransferable
+import UniformTypeIdentifiers
 
 @MainActor struct ProjectEditChapterView: View {
     @ObservedObject var model: ProjectEditModel
@@ -16,9 +22,20 @@ import SwiftUI
     @StateObject private var storyTemplates: ProjectStoryTemplatePresentation
     @StateObject private var pendingNodeRemoval: ProjectPendingNodeRemovalController
     @StateObject private var audioPreview: ProjectEditorAudioPreviewController
+    @StateObject private var storyUndo: ProjectEditStoryMoveUndo
     @Environment(\.locale) private var storyImageLocale
     @Environment(\.scenePhase) private var audioPreviewScenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.playerContentImageUploader) private var chapterVideoUploader
+    /// `chapterVideoError`. Cleared when a pick starts. After both uploads succeed it is the review sentence, or empty when `APPROVED`.
+    @State private var chapterVideoError = ""
+    @State private var chapterVideoSources = false
+    @State private var chapterVideoSource: ChapterVideoSource?
+    @State private var chapterVideoPicking = false
+    @State private var chapterVideoCamera = false
+    @State private var chapterVideoItem: PhotosPickerItem?
+    @State private var chapterVideoToken = 0
+    @State private var chapterVideoTask: Task<Void, Never>?
     @State private var showsPlayChoice = false
     @State private var showsGalleryLayouts = false
     @State private var showsSpeakers = false
@@ -26,6 +43,8 @@ import SwiftUI
     @State private var pendingSingleImage = false
     @State private var draggingBlockID: String?
     @State private var draggingNodeID: String?
+    /// `storyEditor.selectedBlockKey`. A long press selects the image group so 删除图片组 can appear.
+    @State private var selectedStoryBlockID: String?
     init(model: ProjectEditModel, chapterID: String, starterLease: ProjectEditStarterController.Destination? = nil,
          chapterOverride: Binding<ProjectEditChapter>? = nil, chapterIsCurrent: (() -> Bool)? = nil,
          mediaScope: ProjectStoryMediaChapterScope? = nil,
@@ -40,6 +59,7 @@ import SwiftUI
         _storyTemplates = StateObject(wrappedValue: .init(editor: model, host: host))
         _pendingNodeRemoval = StateObject(wrappedValue: .init(model: model, chapterID: chapterID))
         _audioPreview = StateObject(wrappedValue: .init(editor: model, chapterID: chapterID))
+        _storyUndo = StateObject(wrappedValue: .init())
     }
     private func imageText(_ key: StaticString, _ fallback: String.LocalizationValue) -> String {
         String(localized: LocalizedStringResource(key, defaultValue: fallback, locale: storyImageLocale))
@@ -212,6 +232,7 @@ import SwiftUI
                 .padding(.horizontal, CYDS.Space.pageX)
                 .padding(.vertical, CYDS.Space.x4)
             }
+            .overlay(alignment: .bottom) { storyUndoBar }
         }
         .cyCreatorAuthoringRoot()
         .modifier(ProjectEditIssueInitialScroll(anchor: initialIssueAnchor)).disabled(exists && !model.fullEdit)
@@ -241,6 +262,8 @@ import SwiftUI
             .onChange(of: model.canEdit) { _, allowed in if !allowed { audioPreview.retire() } }
             .onChange(of: audioPreviewScenePhase) { _, next in if next != .active { audioPreview.retire() } }
             .onDisappear {
+                chapterVideoToken += 1
+                chapterVideoTask?.cancel()
                 pendingNodeRemoval.retire(); audioPreview.retire()
                 if let templateOpening { storyTemplates.close(templateOpening) }
                 if let imagePresentation { storyImages.close(imagePresentation) }
@@ -249,84 +272,361 @@ import SwiftUI
         }.id(ProjectCityStoryNodeRemovalHostIdentity(owner: ObjectIdentifier(model), chapter: Data(chapterID.utf8)))
     }
 
-    private var chapterCompleteAllBinding: Binding<Bool> {
-        Binding(
-            get: { chapter.wrappedValue.preserved["completionMode"]?.text != "ANY_N" },
-            set: { completeAll in
-                var updated = chapter.wrappedValue
-                if completeAll {
-                    updated.preserved["completionMode"] = .string("ALL")
-                    updated.preserved.removeValue(forKey: "minNodes")
-                } else {
-                    updated.preserved["completionMode"] = .string("ANY_N")
-                    let maxNodes = max(1, updated.nodes.count)
-                    let current = updated.preserved["minNodes"]?.integer ?? 1
-                    updated.preserved["minNodes"] = .number(Decimal(min(max(1, current), maxNodes)))
+    private var authoringChapterIndex: Int? { model.draft.chapters.firstIndex { $0.id == chapterID } }
+
+    private var savedNodeIDs: [Int] { chapter.wrappedValue.nodes.compactMap { $0.localMetadata["id"]?.integer } }
+
+    private func commitChapterRules(all: Bool, quantity: Int, overflow: String, groups: [[Int]]) {
+        guard let index = authoringChapterIndex else { return }
+        var draft = model.draft
+        var slot = overflow
+        if slot == ProjectEditChapterAuthoring.ownSlot {
+            let existing = ProjectEditChapterAuthoring.completion(in: draft, chapterIndex: index).overflowSlot
+            slot = existing.isEmpty ? ProjectEditChapterAuthoring.uniqueOverflowSlot(chapterIndex: index, existing: []) : existing
+        }
+        let issue = ProjectEditChapterAuthoring.saveRules(.init(all: all, quantity: quantity, overflowSlot: slot), groups: groups, chapterIndex: index, nodeIDs: savedNodeIDs, in: &draft)
+        chapterAuthoringIssue = issue
+        if issue == nil { model.draft = draft }
+    }
+
+    @State private var chapterAuthoringIssue: String?
+
+    @ViewBuilder
+    private var storyUndoBar: some View {
+        if let text = storyUndo.text {
+            HStack {
+                Text(verbatim: text).cyText(.body).foregroundStyle(CYDS.Tone.text)
+                Spacer(minLength: CYDS.Space.x3)
+                if storyUndo.canUndo {
+                    Button { undoStoryMove() } label: { Text(verbatim: isChinese ? "撤销" : "Undo") }
+                        .buttonStyle(.cy(.text, fullWidth: false))
+                        .accessibilityIdentifier("projectEdit.storyUndo")
                 }
-                chapter.wrappedValue = updated
             }
-        )
+            .padding(CYDS.Space.x4)
+            .cyGlass(in: Capsule())
+            .padding(CYDS.Space.pageX)
+            .accessibilityIdentifier("projectEdit.storyUndoBar")
+        }
     }
 
-    private func chapterMinNodesValue(maxNodes: Int) -> Int {
-        let raw = chapter.wrappedValue.preserved["minNodes"]?.integer ?? 1
-        return min(max(1, raw), maxNodes)
-    }
-
-    private func chapterMinNodesBinding(maxNodes: Int) -> Binding<Int> {
-        Binding(
-            get: { chapterMinNodesValue(maxNodes: maxNodes) },
-            set: { value in
-                var updated = chapter.wrappedValue
-                updated.preserved["minNodes"] = .number(Decimal(min(max(1, value), maxNodes)))
-                chapter.wrappedValue = updated
-            }
-        )
+    private func undoStoryMove() {
+        guard let blocks = storyUndo.undo() else { return }
+        var updated = chapter.wrappedValue
+        updated.blocks = blocks
+        chapter.wrappedValue = updated
     }
 
     @ViewBuilder
     private var chapterCompletionRequirementCard: some View {
-        // MP fabu/index.wxml:1110-1126: 章节完成要求 (全部完成 Toggle + 至少完成几站 Stepper).
-        let isStandaloneStory = chapter.wrappedValue.preserved["opening"] == .bool(true) || chapter.wrappedValue.preserved["ending"]?.object != nil
-        if !isStandaloneStory {
-            let nodeCount = max(1, chapter.wrappedValue.nodes.count)
-            let completeAll = chapter.wrappedValue.preserved["completionMode"]?.text != "ANY_N"
+        // fabu/index.wxml chapter sheet: 章节奖励, 完成要求, 超出后补做一站, 章末配给, 章末消耗, 互斥选项, 背包, 途中彩蛋, 开场/结尾视频.
+        let bookend = ProjectEditChapterAuthoring.isBookend(chapter.wrappedValue)
+        if let index = authoringChapterIndex {
+            let rules = ProjectEditChapterAuthoring.completion(in: model.draft, chapterIndex: index)
+            let nodeCount = max(1, savedNodeIDs.count)
             CYGlassModuleCard(tint: authoringPalette.glassTint) {
                 VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                        Text(verbatim: isChinese ? "章节完成要求" : "Chapter Completion")
-                            .cyText(.cardTitle)
-                            .foregroundStyle(CYDS.Tone.text)
-                        Text(verbatim: isChinese ? "默认全部完成；关掉后设置至少完成几站" : "All stops required by default; turn off to set minimum stops")
-                            .cyText(.meta)
-                            .foregroundStyle(CYDS.Tone.text2)
+                    if !bookend {
+                        Text(verbatim: isChinese ? "章节奖励" : "Chapter reward").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                        TextField(isChinese ? "选填" : "Optional", text: Binding(
+                            get: { ProjectEditChapterAuthoring.rewardText(in: chapter.wrappedValue) },
+                            set: { text in var updated = chapter.wrappedValue; ProjectEditChapterAuthoring.setReward(text, on: &updated); chapter.wrappedValue = updated }
+                        ))
+                        .accessibilityIdentifier("projectEdit.chapter.reward")
+                        Divider()
                     }
-                    Toggle(isOn: chapterCompleteAllBinding) {
-                        Text(verbatim: isChinese ? "全部完成" : "Complete All Stops")
-                            .cyText(.body)
-                            .foregroundStyle(CYDS.Tone.text)
+                    Text(verbatim: isChinese ? "完成要求" : "Completion").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                    Toggle(isOn: Binding(get: { rules.all }, set: { commitChapterRules(all: $0, quantity: rules.quantity, overflow: $0 ? "" : rules.overflowSlot, groups: ProjectEditChapterAuthoring.exclusiveGroups(in: model.draft, chapterIndex: index)) })) {
+                        Text(verbatim: isChinese ? "全部完成" : "Complete all stops")
                     }
                     .accessibilityIdentifier("projectEdit.chapter.completeAll")
-                    if !completeAll {
-                        Divider()
-                        Stepper(value: chapterMinNodesBinding(maxNodes: nodeCount), in: 1...nodeCount) {
-                            HStack {
-                                Text(verbatim: isChinese ? "至少完成几站" : "Minimum Stops")
-                                    .cyText(.body)
-                                    .foregroundStyle(CYDS.Tone.text)
-                                Spacer(minLength: CYDS.Space.x2)
-                                Text(verbatim: isChinese ? "\(chapterMinNodesValue(maxNodes: nodeCount)) 站" : "\(chapterMinNodesValue(maxNodes: nodeCount))")
-                                    .cyText(.bodyMedium)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                                    .monospacedDigit()
-                            }
+                    if !rules.all {
+                        Stepper(value: Binding(get: { min(max(1, rules.quantity), nodeCount) }, set: { commitChapterRules(all: false, quantity: $0, overflow: rules.overflowSlot, groups: ProjectEditChapterAuthoring.exclusiveGroups(in: model.draft, chapterIndex: index)) }), in: 1...nodeCount) {
+                            Text(verbatim: isChinese ? "至少完成 \(min(max(1, rules.quantity), nodeCount)) 站" : "At least \(min(max(1, rules.quantity), nodeCount))")
                         }
                         .accessibilityIdentifier("projectEdit.chapter.minNodes")
+                        Picker(isChinese ? "超出后补做一站" : "One more stop after the quota", selection: Binding(get: { rules.overflowSlot.isEmpty ? "" : ProjectEditChapterAuthoring.ownSlot }, set: { commitChapterRules(all: false, quantity: rules.quantity, overflow: $0, groups: ProjectEditChapterAuthoring.exclusiveGroups(in: model.draft, chapterIndex: index)) })) {
+                            Text(verbatim: isChinese ? "不允许" : "Not allowed").tag("")
+                            Text(verbatim: isChinese ? "单独额度" : "Its own slot").tag(ProjectEditChapterAuthoring.ownSlot)
+                        }
+                        .accessibilityIdentifier("projectEdit.chapter.overflow")
+                    }
+                    chapterRuntimeExtras(index: index)
+                    if let chapterAuthoringIssue {
+                        Text(verbatim: chapterAuthoringIssue).cyText(.meta).foregroundStyle(CYDS.Tone.danger)
                     }
                 }
             }
             .id("project-issue-anchor-chapterCompletion")
         }
+    }
+
+    @ViewBuilder
+    private func chapterRuntimeExtras(index: Int) -> some View {
+        let bookend = ProjectEditChapterAuthoring.isBookend(chapter.wrappedValue)
+        if bookend {
+            Divider()
+            chapterVideoControl
+        }
+        Divider()
+        let cost = ProjectEditChapterAuthoring.costs(in: model.draft, chapterIndex: index)
+        Stepper(value: Binding(get: { cost.hp }, set: { value in
+            var draft = model.draft
+            chapterAuthoringIssue = ProjectEditChapterAuthoring.saveCosts(.init(hp: value, luck: cost.luck, stats: cost.stats), chapterIndex: index, in: &draft)
+            if chapterAuthoringIssue == nil { model.draft = draft }
+        }), in: 0...999) { Text(verbatim: isChinese ? "章末消耗 · 生命 \(cost.hp)" : "End cost · HP \(cost.hp)") }
+        .accessibilityIdentifier("projectEdit.chapter.hpCost")
+        Stepper(value: Binding(get: { cost.luck }, set: { value in
+            var draft = model.draft
+            chapterAuthoringIssue = ProjectEditChapterAuthoring.saveCosts(.init(hp: cost.hp, luck: value, stats: cost.stats), chapterIndex: index, in: &draft)
+            if chapterAuthoringIssue == nil { model.draft = draft }
+        }), in: 0...999) { Text(verbatim: isChinese ? "章末消耗 · 幸运 \(cost.luck)" : "End cost · luck \(cost.luck)") }
+        let ration = ProjectEditChapterAuthoring.ration(in: model.draft, chapterIndex: index)
+        Toggle(isOn: Binding(get: { ration.enabled }, set: { on in
+            var draft = model.draft
+            var next = ration
+            next.enabled = on
+            if next.itemID.isEmpty { next.itemID = ProjectEditChapterAuthoring.items(in: draft).first?.id ?? "" }
+            chapterAuthoringIssue = ProjectEditChapterAuthoring.saveRation(next, chapterIndex: index, in: &draft)
+            if chapterAuthoringIssue == nil { model.draft = draft }
+        })) { Text(verbatim: ration.enabled ? (isChinese ? "章末配给 · 已开启" : "End ration · on") : (isChinese ? "章末配给 · 不消耗物品" : "End ration · off")) }
+        .accessibilityIdentifier("projectEdit.chapter.ration")
+        if ration.enabled {
+            TextField(isChinese ? "物品" : "Item", text: Binding(get: { ration.itemID }, set: { value in
+                var draft = model.draft
+                var next = ration
+                next.itemID = value
+                chapterAuthoringIssue = ProjectEditChapterAuthoring.saveRation(next, chapterIndex: index, in: &draft)
+                if chapterAuthoringIssue == nil { model.draft = draft }
+            }))
+            .accessibilityIdentifier("projectEdit.chapter.rationItem")
+        }
+        let groups = ProjectEditChapterAuthoring.exclusiveGroups(in: model.draft, chapterIndex: index)
+        if savedNodeIDs.count >= 2 {
+            Button {
+                let pair = Array(savedNodeIDs.prefix(2))
+                commitChapterRules(all: false, quantity: max(1, savedNodeIDs.count - 1), overflow: "", groups: groups + [pair])
+            } label: { Text(verbatim: isChinese ? "添加互斥选项" : "Add exclusive group") }
+            .accessibilityIdentifier("projectEdit.chapter.exclusive")
+        }
+        ForEach(groups.indices, id: \.self) { groupIndex in
+            Text(verbatim: (isChinese ? "互斥 " : "Exclusive ") + LocaleDisplay.list(groups[groupIndex].map(String.init), locale: storyImageLocale))
+                .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+        }
+        let bagOn = ProjectEditChapterAuthoring.allowDiscard(in: model.draft)
+        Toggle(isOn: Binding(get: { bagOn }, set: { on in
+            var draft = model.draft
+            chapterAuthoringIssue = ProjectEditChapterAuthoring.saveBackpack(capacity: ProjectEditChapterAuthoring.capacity(in: draft), allowDiscard: on, grants: ProjectEditChapterAuthoring.grants(in: draft, chapterIndex: index), chapterIndex: index, in: &draft)
+            if chapterAuthoringIssue == nil { model.draft = draft }
+        })) { Text(verbatim: isChinese ? "背包 · 允许丢弃" : "Bag · allow discard") }
+        .accessibilityIdentifier("projectEdit.chapter.bag")
+        Button {
+            var draft = model.draft
+            var eggs = ProjectEditChapterAuthoring.eggs(in: draft, chapterIndex: index)
+            eggs.append(.init(id: "e\(eggs.count + 1)", name: isChinese ? "彩蛋" : "Egg", content: isChinese ? "内容" : "Content"))
+            chapterAuthoringIssue = ProjectEditChapterAuthoring.saveEggs(eggs, chapterIndex: index, in: &draft)
+            if chapterAuthoringIssue == nil { model.draft = draft }
+        } label: { Text(verbatim: isChinese ? "添加途中彩蛋" : "Add an egg") }
+        .accessibilityIdentifier("projectEdit.chapter.egg")
+        ForEach(ProjectEditChapterAuthoring.eggs(in: model.draft, chapterIndex: index)) { egg in
+            Text(verbatim: egg.name).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+        }
+    }
+
+    /// `fabu/index.wxml` chapter video: heading, 添加视频 / 更换视频, 移除, and `chapterVideoError`.
+    /// The live page does not paint a percent. The status line is that error, including 视频已提交审核，通过后可发布.
+    /// `uploadChapterVideo` is one button. `wx.chooseMedia` `sourceType` is album and camera, so this button asks which source, then records or opens the library.
+    @ViewBuilder
+    private var chapterVideoControl: some View {
+        let opening = chapter.wrappedValue.preserved["opening"] == .bool(true)
+        let clip = ProjectEditChapterAuthoring.video(in: chapter.wrappedValue)
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text(verbatim: opening ? (isChinese ? "开场视频" : "Opening video") : (isChinese ? "结尾视频" : "Ending video"))
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
+            Button {
+                chapterVideoToken += 1
+                chapterVideoTask?.cancel()
+                chapterVideoError = ""
+                chapterVideoSources = true
+            } label: {
+                HStack(spacing: CYDS.Space.x2) {
+                    Image(systemName: "plus")
+                        .accessibilityHidden(true)
+                    Text(verbatim: clip.url.isEmpty ? (isChinese ? "添加视频" : "Add video") : (isChinese ? "更换视频" : "Replace video"))
+                }
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(CYDS.Tone.link)
+            .accessibilityLabel(isChinese ? "上传章节视频" : "Upload chapter video")
+            .accessibilityIdentifier("projectEdit.chapter.uploadVideo")
+            .confirmationDialog(
+                Text(verbatim: isChinese ? "上传章节视频" : "Upload chapter video"),
+                isPresented: $chapterVideoSources,
+                titleVisibility: .hidden
+            ) {
+                Button(isChinese ? "拍摄" : "Camera") { chapterVideoSource = .camera }
+                Button(isChinese ? "从相册选择" : "Photo Library") { chapterVideoSource = .album }
+                Button(isChinese ? "取消" : "Cancel", role: .cancel) {}
+            }
+            .onChange(of: chapterVideoSources) { _, showing in
+                guard !showing, let source = chapterVideoSource else { return }
+                chapterVideoSource = nil
+                Task { @MainActor in
+                    switch source {
+                    case .album: chapterVideoPicking = true
+                    case .camera: openChapterVideoCamera()
+                    }
+                }
+            }
+            .photosPicker(isPresented: $chapterVideoPicking, selection: $chapterVideoItem, matching: .videos)
+            .fullScreenCover(isPresented: $chapterVideoCamera) {
+                ChapterVideoCameraCapture(
+                    onVideo: { url in
+                        chapterVideoCamera = false
+                        beginChapterVideoUpload(cameraFile: url)
+                    },
+                    onCancel: { chapterVideoCamera = false },
+                    onFail: {
+                        chapterVideoCamera = false
+                        chapterVideoError = appLocalized("projectEdit.chapterVideo.pickFailed", locale: storyImageLocale)
+                    }
+                )
+                .ignoresSafeArea()
+            }
+            .onChange(of: chapterVideoItem) { _, item in
+                guard let item else { return }
+                chapterVideoItem = nil
+                beginChapterVideoUpload(item)
+            }
+            if !clip.url.isEmpty {
+                Button(action: clearChapterVideo) { Text(verbatim: isChinese ? "移除" : "Remove") }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityLabel(isChinese ? "移除章节视频" : "Remove chapter video")
+                    .accessibilityIdentifier("projectEdit.chapter.clearVideo")
+            }
+            if !chapterVideoError.isEmpty {
+                Text(verbatim: chapterVideoError)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.danger)
+                    .accessibilityIdentifier("projectEdit.chapter.videoError")
+            }
+        }
+    }
+
+    private func clearChapterVideo() {
+        chapterVideoToken += 1
+        chapterVideoTask?.cancel()
+        chapterVideoError = ""
+        var updated = chapter.wrappedValue
+        ProjectEditChapterAuthoring.setVideo(url: "", poster: "", on: &updated)
+        chapter.wrappedValue = updated
+    }
+
+    /// `sourceType` includes `camera`. Recording is the system camera of this same button, not a second control.
+    private func openChapterVideoCamera() {
+        let movie = UTType.movie.identifier
+        guard UIImagePickerController.isSourceTypeAvailable(.camera),
+              UIImagePickerController.availableMediaTypes(for: .camera)?.contains(movie) == true else {
+            chapterVideoError = appLocalized("projectEdit.chapterVideo.pickFailed", locale: storyImageLocale)
+            return
+        }
+        chapterVideoCamera = true
+    }
+
+    /// Poster then video. A later pick or 移除 bumps the token so a late response cannot replace the clip.
+    private func beginChapterVideoUpload(_ item: PhotosPickerItem) {
+        guard ProjectEditChapterAuthoring.isBookend(chapter.wrappedValue) else { return }
+        chapterVideoTask?.cancel()
+        chapterVideoToken += 1
+        let token = chapterVideoToken
+        let chapterID = chapter.wrappedValue.id
+        chapterVideoError = ""
+        let uploader = chapterVideoUploader
+        chapterVideoTask = Task { @MainActor in
+            let picked: ChapterVideoPick
+            do {
+                guard let file = try await item.loadTransferable(type: ChapterVideoPick.self) else {
+                    if token == chapterVideoToken { chapterVideoError = appLocalized("projectEdit.chapterVideo.pickFailed", locale: storyImageLocale) }
+                    return
+                }
+                picked = file
+            } catch {
+                if token == chapterVideoToken, !Task.isCancelled { chapterVideoError = appLocalized("projectEdit.chapterVideo.pickFailed", locale: storyImageLocale) }
+                return
+            }
+            await uploadChapterVideo(file: picked.url, token: token, chapterID: chapterID, uploader: uploader)
+        }
+    }
+
+    /// The camera records a movie. WeChat's chooser hands the same button an mp4, so this exports one before `videoError`.
+    private func beginChapterVideoUpload(cameraFile url: URL) {
+        guard ProjectEditChapterAuthoring.isBookend(chapter.wrappedValue) else {
+            try? FileManager.default.removeItem(at: url)
+            return
+        }
+        chapterVideoTask?.cancel()
+        chapterVideoToken += 1
+        let token = chapterVideoToken
+        let chapterID = chapter.wrappedValue.id
+        chapterVideoError = ""
+        let uploader = chapterVideoUploader
+        chapterVideoTask = Task { @MainActor in
+            guard let mp4 = await ChapterVideoCameraFile.mp4(from: url) else {
+                try? FileManager.default.removeItem(at: url)
+                if token == chapterVideoToken, !Task.isCancelled { chapterVideoError = appLocalized("projectEdit.chapterVideo.pickFailed", locale: storyImageLocale) }
+                return
+            }
+            await uploadChapterVideo(file: mp4, token: token, chapterID: chapterID, uploader: uploader)
+        }
+    }
+
+    private func uploadChapterVideo(file url: URL, token: Int, chapterID: String, uploader: PlayerContentImageUploader?) async {
+        defer { try? FileManager.default.removeItem(at: url) }
+        guard token == chapterVideoToken, !Task.isCancelled else { return }
+        let inspection = await ChapterVideoInspection.load(url)
+            guard token == chapterVideoToken, !Task.isCancelled else { return }
+            if let rejection = ProjectEditChapterVideoUpload.rejection(
+                filename: inspection.filename, duration: inspection.duration, bytes: inspection.bytes, hasPoster: inspection.poster != nil
+            ) {
+                chapterVideoError = rejection
+                return
+            }
+            guard let poster = inspection.poster else {
+                chapterVideoError = appLocalized("projectEdit.chapterVideo.posterUnreadable", locale: storyImageLocale)
+                return
+            }
+            guard let video = try? Data(contentsOf: url) else {
+                chapterVideoError = appLocalized("projectEdit.chapterVideo.uploadFailed", locale: storyImageLocale)
+                return
+            }
+            guard let uploader else {
+                chapterVideoError = appLocalized("projectEdit.chapterVideo.posterUploadFailed", locale: storyImageLocale)
+                return
+            }
+            let posterResult = await ChapterVideoTransfer.post(
+                uploader: uploader, bytes: poster, fileName: ProjectEditChapterVideoUpload.posterName, fileType: "jpg", mime: "image/jpeg"
+            )
+            guard token == chapterVideoToken, !Task.isCancelled else { return }
+            guard posterResult.ok, let posterID = posterResult.assetID, ProjectEditChapterVideoUpload.reference(assetID: posterID) != nil else {
+                chapterVideoError = ChapterVideoTransfer.sentence(posterResult.message, fallback: appLocalized("projectEdit.chapterVideo.posterUploadFailed", locale: storyImageLocale))
+                return
+            }
+            let videoResult = await ChapterVideoTransfer.post(
+                uploader: uploader, bytes: video, fileName: ProjectEditChapterVideoUpload.videoName, fileType: "mp4", mime: "video/mp4"
+            )
+            guard token == chapterVideoToken, !Task.isCancelled else { return }
+            guard videoResult.ok, let stored = ProjectEditChapterVideoUpload.stored(assetID: videoResult.assetID, reviewState: videoResult.reviewState),
+                  let posterRef = ProjectEditChapterVideoUpload.reference(assetID: posterID) else {
+                chapterVideoError = ChapterVideoTransfer.sentence(videoResult.message, fallback: appLocalized("projectEdit.chapterVideo.uploadFailed", locale: storyImageLocale))
+                return
+            }
+            guard chapter.wrappedValue.id == chapterID, ProjectEditChapterAuthoring.isBookend(chapter.wrappedValue) else { return }
+            var updated = chapter.wrappedValue
+            ProjectEditChapterAuthoring.setVideo(url: stored.reference, poster: posterRef, on: &updated)
+            chapter.wrappedValue = updated
+            chapterVideoError = stored.notice
     }
 
     @ViewBuilder
@@ -600,7 +900,38 @@ import SwiftUI
                         .cyText(.meta).accessibilityIdentifier("projectStoryAudio.unavailable." + block.id)
                 }
             }
-        case .dream, .mood, .thought, .voice, .odd, .reveal, .gallery, .branch, .line, .divider:
+        case .branch:
+            ProjectEditStoryBranchCard(block: block, chapterCount: model.draft.chapters.count,
+                currentIndex: model.draft.chapters.firstIndex { $0.id == chapterID } ?? 0) {
+                ProjectEditRichBlockEditor(model: model, block: blockBinding(block.id), chapterID: chapterID, chapterOverride: chapter,
+                    allowsStoryConditionSource: chapterOverride == nil && mediaScope == nil && starterLease == nil,
+                    allowsAlbumImageSource: chapterOverride == nil && mediaScope == nil && starterLease == nil)
+            }
+            .accessibilityIdentifier("projectEdit.rich.block." + block.id)
+        case .gallery:
+            ProjectEditStoryGalleryCard(block: blockBinding(block.id))
+                .accessibilityIdentifier("projectEdit.rich.block." + block.id)
+                .overlay(alignment: .topTrailing) {
+                    // fabu/index.wxml gallery block: the close control is only on the selected group, labeled 删除图片组.
+                    if selectedStoryBlockID == block.id {
+                        Button { removeGalleryBlock(block.id) } label: {
+                            Image(systemName: "xmark")
+                                .cyText(.micro, weight: .bold)
+                                .foregroundStyle(.white)
+                                .frame(width: 22, height: 22)
+                                .background(CYDS.Tone.danger, in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(CYDS.Space.x1)
+                        .accessibilityLabel(Text(verbatim: isChinese ? "删除图片组" : "Delete image group"))
+                        .accessibilityIdentifier("projectEdit.gallery.delete." + block.id)
+                    }
+                }
+                .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
+                    guard model.fullEdit else { return }
+                    selectedStoryBlockID = block.id
+                })
+        case .dream, .mood, .thought, .voice, .odd, .reveal, .line, .divider:
             NavigationLink { ProjectEditRichBlockEditor(model: model, block: blockBinding(block.id), chapterID: chapterID, chapterOverride: chapter,
                 allowsStoryConditionSource: chapterOverride == nil && mediaScope == nil && starterLease == nil,
                 allowsAlbumImageSource: chapterOverride == nil && mediaScope == nil && starterLease == nil) } label: { ProjectEditRichBlockSummary(block: block, nodes: chapter.wrappedValue.nodes) }
@@ -832,9 +1163,22 @@ import SwiftUI
         }
     }
 
+    /// `removeStoryMedia` for a gallery block: drop the group and offer 撤销 for five seconds.
+    private func removeGalleryBlock(_ id: String) {
+        guard model.fullEdit else { return }
+        var current = chapter.wrappedValue
+        guard var blocks = current.blocks, let index = blocks.firstIndex(where: { $0.id == id && $0.kind == .gallery }) else { return }
+        storyUndo.record(blocks, message: isChinese ? "已删除" : "Deleted")
+        blocks.remove(at: index)
+        current.blocks = blocks
+        chapter.wrappedValue = current
+        if selectedStoryBlockID == id { selectedStoryBlockID = nil }
+    }
+
     private func moveBlock(id draggedID: String, to destinationID: String) -> Bool {
         guard model.fullEdit, draggedID != destinationID else { return false }
         var c = chapter.wrappedValue
+        storyUndo.record(c.blocks, message: isChinese ? "已移到" : "Moved")
         guard var blocks = c.blocks,
               let fromIndex = blocks.firstIndex(where: { $0.id == draggedID }),
               let toIndex = blocks.firstIndex(where: { $0.id == destinationID }) else { return false }
@@ -851,6 +1195,7 @@ import SwiftUI
     private func moveBlock(at index: Int, offset: Int) {
         guard model.fullEdit else { return }
         var c = chapter.wrappedValue
+        storyUndo.record(c.blocks, message: isChinese ? "已移到" : "Moved")
         guard var blocks = c.blocks else { return }
         let next = index + offset
         guard blocks.indices.contains(index), blocks.indices.contains(next) else { return }
@@ -899,6 +1244,10 @@ import SwiftUI
     var allowsGameplayRemoval: Bool? = nil
     var allowsRouteMapping: Bool? = nil
     @Environment(\.locale) private var locale
+    @Environment(\.projectBoundTemplateCopy) private var boundTemplateCopy
+    @State private var copySession = ProjectEditBoundTemplate.CopySession()
+    @State private var copyToken = 0
+    @State private var originalTemplateEditor: BoundTemplateEditorToken?
     private var isChinese: Bool { locale.language.languageCode?.identifier == "zh" }
     private var activeThemeLook: CYThemeLook {
         let neon = ProjectEditLook.styleDefinition(model.draft.preserved).params.first { $0.key == "neon" }
@@ -1013,8 +1362,46 @@ import SwiftUI
                         subtitle: (currentNode.templateID ?? 0) > 0 ? appLocalized("projectEdit.gameplayLinked", locale: locale) : nil,
                         tint: authoringPalette.glassTint
                     ) {
+                        let sharedSites = ProjectEditBoundTemplate.sites(model.draft, templateID: currentNode.templateID ?? 0, node: currentNode)
+                        let sharedTemplate = allowExtensions && model.draft.owner == .personal && sharedSites.count > 1
                         VStack(alignment: .trailing, spacing: CYDS.Space.x1) {
-                            if allowExtensions && model.draft.owner == .personal {
+                            if sharedTemplate {
+                                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                                    Text(verbatim: isChinese ? "此玩法用于 \(sharedSites.count) 个节点" : "This gameplay is on \(sharedSites.count) stops")
+                                        .cyText(.meta)
+                                        .foregroundStyle(CYDS.Tone.text)
+                                        .accessibilityIdentifier("projectEdit.template.sharedCount")
+                                    ForEach(sharedSites) { site in
+                                        Text(verbatim: site.label)
+                                            .cyText(.meta)
+                                            .foregroundStyle(CYDS.Tone.text2)
+                                    }
+                                    if !copySession.uncertain {
+                                        Button { copyBoundTemplate(sites: sharedSites.count) } label: {
+                                            Text(verbatim: copySession.busy
+                                                 ? (isChinese ? "正在另存…" : "Saving a copy…")
+                                                 : (isChinese ? "仅为本站另存副本" : "Save a copy for this stop"))
+                                        }
+                                        .disabled(copySession.busy)
+                                        .accessibilityIdentifier("projectEdit.template.copy")
+                                    }
+                                    Button {
+                                        if let id = currentNode.templateID, id > 0 { originalTemplateEditor = BoundTemplateEditorToken(id: id) }
+                                    } label: {
+                                        Text(verbatim: isChinese ? "修改原模板  影响 \(sharedSites.count) 个节点" : "Edit the original · affects \(sharedSites.count) stops")
+                                    }
+                                    .foregroundStyle(CYDS.Tone.link)
+                                    .accessibilityIdentifier("projectEdit.template.editOriginal")
+                                    if let error = copySession.error {
+                                        Text(verbatim: error)
+                                            .cyText(.meta)
+                                            .foregroundStyle(CYDS.Tone.danger)
+                                            .accessibilityIdentifier("projectEdit.template.copyFailure")
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            if allowExtensions && model.draft.owner == .personal && !sharedTemplate {
                                 ProjectNodeTemplateSelectionField(model: model, chapterID: chapterID, nodeID: nodeID)
                                     .id([Data(chapterID.utf8), Data(nodeID.utf8)])
                                     .cyText(.caption, weight: .semibold)
@@ -1022,7 +1409,7 @@ import SwiftUI
                                 ProjectNodeTemplateCreationField(model: model, chapterID: chapterID, nodeID: nodeID)
                                     .id([Data(chapterID.utf8), Data(nodeID.utf8)])
                                     .cyText(.caption)
-                            } else {
+                            } else if !(allowExtensions && model.draft.owner == .personal) {
                                 ProjectMerchantDraftField(context: .init(
                                     model: model,
                                     node: node,
@@ -1043,6 +1430,8 @@ import SwiftUI
                     if allowExtensions && model.draft.owner == .personal && (currentNode.templateID ?? 0) > 0 {
                         ProjectEditSharedTemplateCard(model: model, chapterID: chapterID, nodeID: nodeID)
                     }
+
+                    nodeResourceAndEndingCard
 
                     if allowExtensions {
                         CYGlassModuleCard(tint: authoringPalette.glassTint) {
@@ -1109,7 +1498,7 @@ import SwiftUI
 
                                 if showsRawNodeImages {
                                     if showsDescription || showsAddress { Divider() }
-                                    ProjectEditReferenceField(title: "projectEdit.nodeImages", value: node.imgUrl, identifier: "projectEdit.nodeImages")
+                                    ProjectEditNodePhotoList(imgUrl: node.imgUrl)
                                 }
                             }
                         }
@@ -1150,6 +1539,25 @@ import SwiftUI
             }
         }
         .cyCreatorAuthoringRoot()
+        .onDisappear {
+            copyToken += 1
+            copySession.leave()
+        }
+        .cySheet(item: $originalTemplateEditor) { token in
+            NavigationStack {
+                Group {
+                    if let id = MemberPlayTemplateID(rawValue: token.id) {
+                        SessionOwnedTemplateConfigurationView(id: id)
+                    }
+                }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("action.cancel") { originalTemplateEditor = nil }
+                    }
+                }
+            }
+            .cySheet()
+        }
         .modifier(ProjectEditIssueInitialScroll(anchor: initialIssueAnchor)).disabled(!model.fullEdit).appNavigationTitle("projectEdit.nodeDetails")
             .navigationBarTitleDisplayMode(.inline)
             .cyTransparentEdgeNav()
@@ -1162,8 +1570,126 @@ import SwiftUI
                 }.disabled(!model.fullEdit || !exists).accessibilityIdentifier("projectPrepared.saveNodeDraft")
             } }
     }
-    /// fabu 找不到时换个方式: a saved topic's saved node only. The MP shows it for personal and merchant topics alike and
-    /// reads back with `scope: operationScope` (theme-runtime-structure.js:338).
+    /// `fabu/index.js` `onCopyBoundTemplate`. The copy is posted and this node is rebound. It does not open an editor.
+    private func copyBoundTemplate(sites: Int) {
+        let sourceID = node.wrappedValue.templateID ?? 0
+        guard copySession.claim(templateID: sourceID, siteCount: sites) else { return }
+        guard let boundTemplateCopy else {
+            copySession.noteDetailMissing()
+            return
+        }
+        let scope = model.draft.owner == .merchant ? "MERCHANT" : ""
+        let nodeKey = ProjectEditTemplateBinding.nodeKey(node.wrappedValue)
+        let token = copyToken
+        Task {
+            let detail: [String: ProjectEditJSON]
+            do { detail = try await boundTemplateCopy.authorDetail(sourceID, scope) }
+            catch {
+                guard token == copyToken else { return }
+                copySession.noteDetailMissing()
+                return
+            }
+            guard token == copyToken else { return }
+            guard ProjectEditBoundTemplate.acceptedAuthorDetail(detail, sourceID: sourceID) else {
+                copySession.noteDetailMissing()
+                return
+            }
+            guard nodeStill(sourceID, key: nodeKey) else {
+                copySession.noteSheetChanged()
+                return
+            }
+            let payload = ProjectEditBoundTemplate.copyPayload(detail, scope: scope)
+            copySession.markDraftPosted()
+            let reply: ProjectEditBoundTemplate.DraftReply
+            do {
+                let data = try await boundTemplateCopy.postDraft(payload)
+                reply = ProjectEditBoundTemplate.interpretDraft(httpFailed: false, code: 200, data: data, message: nil)
+            } catch let error as PlayerCapabilityFailure {
+                switch error {
+                case .outcomeUnknown:
+                    reply = .uncertain(ProjectEditBoundTemplate.uncertainTransport)
+                case .rejected(_, let message):
+                    reply = ProjectEditBoundTemplate.interpretDraft(httpFailed: false, code: nil, data: nil, message: message)
+                default:
+                    reply = .refused(ProjectEditBoundTemplate.draftFailed)
+                }
+            } catch {
+                reply = .uncertain(ProjectEditBoundTemplate.uncertainTransport)
+            }
+            guard token == copyToken else {
+                if case .created(let id) = reply, nodeStill(sourceID, key: nodeKey) {
+                    var draft = model.draft
+                    if ProjectEditBoundTemplate.rebind(&draft, nodeID: nodeID, sourceID: sourceID, source: detail, newID: id, nodeKeyAtStart: nodeKey) {
+                        model.draft = draft
+                    }
+                }
+                return
+            }
+            switch reply {
+            case .created(let id):
+                guard nodeStill(sourceID, key: nodeKey) else {
+                    copySession.noteNodeMoved()
+                    return
+                }
+                var draft = model.draft
+                if ProjectEditBoundTemplate.rebind(&draft, nodeID: nodeID, sourceID: sourceID, source: detail, newID: id, nodeKeyAtStart: nodeKey) {
+                    model.draft = draft
+                    copySession.finish(.created(id))
+                } else {
+                    copySession.noteNodeMoved()
+                }
+            case .refused, .uncertain:
+                copySession.finish(reply)
+            }
+        }
+    }
+    private func nodeStill(_ sourceID: Int, key: String) -> Bool {
+        let current = node.wrappedValue
+        return current.templateID == sourceID && ProjectEditTemplateBinding.nodeKey(current) == key
+            && targetChapter.wrappedValue.nodes.contains { $0.id == nodeID }
+    }
+    @ViewBuilder private var nodeResourceAndEndingCard: some View {
+        let template = node.wrappedValue.localMetadata["templateInfo"]?.object ?? [:]
+        let slots = ProjectEditTemplateBinding.slots(in: template)
+        let plans = ProjectEditTemplateBinding.plans(in: template)
+        let stored = ProjectEditTemplateBinding.binding(in: model.draft, node: node.wrappedValue)
+        if !slots.isEmpty || !plans.isEmpty {
+            CYGlassModuleCard(tint: authoringPalette.glassTint) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    if !slots.isEmpty {
+                        Text(verbatim: isChinese ? "对应主题资源" : "Theme resources").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                        ForEach(slots) { slot in
+                            TextField(slot.label, text: Binding(get: { ProjectEditTemplateBinding.target(in: stored, slot: slot) }, set: { value in
+                                var draft = model.draft
+                                _ = ProjectEditTemplateBinding.bind(slot, target: value, node: node.wrappedValue, slots: slots, in: &draft)
+                                model.draft = draft
+                            }))
+                            .accessibilityIdentifier("projectEdit.resource." + slot.key)
+                        }
+                    }
+                    if !plans.isEmpty {
+                        Text(verbatim: isChinese ? "方案对应的结局" : "Ending for each plan").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                        let endings = ProjectEditTemplateBinding.endingChapters(model.draft)
+                        ForEach(plans) { plan in
+                            Picker(plan.title.isEmpty ? plan.planKey : plan.title, selection: Binding(get: {
+                                ProjectEditTemplateBinding.planEnding(in: stored, planKey: plan.planKey)
+                            }, set: { value in
+                                var draft = model.draft
+                                _ = ProjectEditTemplateBinding.setPlanEnding(value, plan: plan, plans: plans, node: node.wrappedValue, in: &draft)
+                                model.draft = draft
+                            })) {
+                                Text(verbatim: isChinese ? "请选择" : "Choose").tag("")
+                                ForEach(endings, id: \.id) { ending in Text(verbatim: ending.title).tag(ending.id) }
+                            }
+                        }
+                        if let issue = ProjectEditTemplateBinding.planIssue(binding: stored, plans: plans, chapterIndex: nil, finalChapterIndex: ProjectEditTemplateBinding.finalChapterIndex(model.draft)) {
+                            Text(verbatim: issue).cyText(.meta).foregroundStyle(CYDS.Tone.danger)
+                        }
+                    }
+                }
+            }
+        }
+    }
     private func arrivalAlternative(_ value: ProjectEditNode) -> ProjectNodeArrivalAlternative? {
         guard let topicID = model.coordinator.snapshot?.topicID, topicID > 0,
               let taskID = value.localMetadata["id"]?.integer, taskID > 0 else { return nil }
@@ -1224,7 +1750,7 @@ import SwiftUI
                 }
                 .disabled(!(0...ProjectNodeDuration.maximumMinutes).contains(node.nodeTime))
                 .id("project-issue-anchor-nodeTime")
-                ProjectEditReferenceField(title: "projectEdit.nodeImages", value: $node.imgUrl, identifier: "projectEdit.nodeImages")
+                ProjectEditNodePhotoList(imgUrl: $node.imgUrl)
             }
             Section {
                 // The template is chosen by the selection field below; its number isn't shown to people.
@@ -1556,5 +2082,262 @@ struct ProjectPublishPreviewSummary: View {
             }
             .accessibilityIdentifier("projectEdit.review.checks")
         }
+    }
+}
+
+/// `fabu/index.wxml` story undo bar: move, insert, delete, or split leaves 已移到 / 撤销 for 5 seconds.
+@MainActor final class ProjectEditStoryMoveUndo: ObservableObject {
+    @Published private(set) var text: String?
+    private var blocks: [ProjectEditBlock]?
+    private var token = UUID()
+    var canUndo: Bool { blocks != nil }
+    func record(_ blocks: [ProjectEditBlock]?, message: String) {
+        self.blocks = blocks
+        text = message
+        let token = UUID()
+        self.token = token
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            guard self.token == token else { return }
+            self.text = nil
+            self.blocks = nil
+        }
+    }
+    func undo() -> [ProjectEditBlock]? {
+        let saved = blocks
+        text = nil
+        blocks = nil
+        token = UUID()
+        return saved
+    }
+}
+
+/// Comma-separated node photos, at most 9 (`fabu/index.wxml`).
+@MainActor struct ProjectEditNodePhotoList: View {
+    @Binding var imgUrl: String
+    @Environment(\.locale) private var locale
+    @State private var adding = ""
+    private var photos: [String] { ProjectEditNodePhotos.list(imgUrl) }
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text(verbatim: (locale.language.languageCode?.identifier == "zh" ? "照片 " : "Photos ") + "\(photos.count)/\(ProjectEditNodePhotos.maximum)")
+                .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+            ForEach(photos.indices, id: \.self) { index in
+                TextField(locale.language.languageCode?.identifier == "zh" ? "图片地址" : "Image", text: Binding(get: { photos.indices.contains(index) ? photos[index] : "" }, set: { value in
+                    var next = photos
+                    guard next.indices.contains(index) else { return }
+                    next[index] = value
+                    imgUrl = ProjectEditNodePhotos.joined(next)
+                }))
+                .accessibilityIdentifier("projectEdit.nodeImages." + String(index))
+            }
+            if photos.count < ProjectEditNodePhotos.maximum {
+                TextField(locale.language.languageCode?.identifier == "zh" ? "再加一张" : "Add a photo", text: $adding)
+                    .onSubmit(commitAdded)
+                    .accessibilityIdentifier("projectEdit.nodeImages.add")
+            }
+        }
+    }
+    private func commitAdded() {
+        let value = adding.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return }
+        imgUrl = ProjectEditNodePhotos.joined(photos + [value])
+        adding = ""
+    }
+}
+
+/// `author-myinfo` then `POST /api/template/draft` for one bound-template copy. The copy does not open an editor.
+struct ProjectBoundTemplateCopyClient {
+    var authorDetail: (Int, String) async throws -> [String: ProjectEditJSON]
+    var postDraft: ([String: ProjectEditJSON]) async throws -> ProjectEditJSON
+    init(authorDetail: @escaping (Int, String) async throws -> [String: ProjectEditJSON],
+         postDraft: @escaping ([String: ProjectEditJSON]) async throws -> ProjectEditJSON) {
+        self.authorDetail = authorDetail
+        self.postDraft = postDraft
+    }
+}
+
+/// The original template id `修改原模板` opens. `pages/publish/temp/index?id=` is this configuration screen.
+struct BoundTemplateEditorToken: Identifiable {
+    let id: Int
+}
+
+private struct ProjectBoundTemplateCopyKey: EnvironmentKey {
+    static let defaultValue: ProjectBoundTemplateCopyClient? = nil
+}
+
+extension EnvironmentValues {
+    var projectBoundTemplateCopy: ProjectBoundTemplateCopyClient? {
+        get { self[ProjectBoundTemplateCopyKey.self] }
+        set { self[ProjectBoundTemplateCopyKey.self] = newValue }
+    }
+}
+
+private enum ChapterVideoSource { case album, camera }
+
+/// System camera for the same 添加视频 / 更换视频 button. `maxDuration` is 30, and cancel does not set an error.
+private struct ChapterVideoCameraCapture: UIViewControllerRepresentable {
+    let onVideo: (URL) -> Void
+    let onCancel: () -> Void
+    let onFail: () -> Void
+
+    func makeUIViewController(context: Context) -> Host { Host(coordinator: context.coordinator) }
+    func updateUIViewController(_ uiViewController: Host, context: Context) {}
+    func makeCoordinator() -> Coordinator { Coordinator(onVideo: onVideo, onCancel: onCancel, onFail: onFail) }
+
+    final class Host: UIViewController {
+        let coordinator: Coordinator
+        private var presentedCamera = false
+        init(coordinator: Coordinator) {
+            self.coordinator = coordinator
+            super.init(nibName: nil, bundle: nil)
+        }
+        required init?(coder: NSCoder) { return nil }
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            view.backgroundColor = .clear
+        }
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            guard !presentedCamera, presentedViewController == nil else { return }
+            presentedCamera = true
+            let picker = UIImagePickerController()
+            picker.sourceType = .camera
+            picker.mediaTypes = [UTType.movie.identifier]
+            picker.cameraCaptureMode = .video
+            picker.videoMaximumDuration = 30
+            if UIImagePickerController.isCameraDeviceAvailable(.rear) { picker.cameraDevice = .rear }
+            picker.delegate = coordinator
+            present(picker, animated: true)
+        }
+    }
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let onVideo: (URL) -> Void
+        let onCancel: () -> Void
+        let onFail: () -> Void
+        init(onVideo: @escaping (URL) -> Void, onCancel: @escaping () -> Void, onFail: @escaping () -> Void) {
+            self.onVideo = onVideo
+            self.onCancel = onCancel
+            self.onFail = onFail
+        }
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { onCancel() }
+        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            guard let url = info[.mediaURL] as? URL else { onFail(); return }
+            let ext = url.pathExtension.isEmpty ? "mov" : url.pathExtension
+            let dest = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "." + ext)
+            do {
+                if FileManager.default.fileExists(atPath: dest.path) { try FileManager.default.removeItem(at: dest) }
+                try FileManager.default.copyItem(at: url, to: dest)
+                onVideo(dest)
+            } catch { onFail() }
+        }
+    }
+}
+
+/// Camera output is a movie. WeChat's chooser stores an mp4, so a recording is exported before the mp4 check.
+private enum ChapterVideoCameraFile {
+    static func mp4(from source: URL) async -> URL? {
+        if source.pathExtension.lowercased() == "mp4" { return source }
+        let asset = AVURLAsset(url: source)
+        guard let session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetMediumQuality) else { return nil }
+        let dest = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp4")
+        session.outputURL = dest
+        session.outputFileType = .mp4
+        let status: AVAssetExportSession.Status = await withCheckedContinuation { continuation in
+            session.exportAsynchronously { continuation.resume(returning: session.status) }
+        }
+        guard status == .completed else {
+            try? FileManager.default.removeItem(at: dest)
+            return nil
+        }
+        try? FileManager.default.removeItem(at: source)
+        return dest
+    }
+}
+
+/// Album or camera file from the chapter-video button. The extension is kept so a non-mp4 still fails `videoError`.
+private struct ChapterVideoPick: Transferable {
+    let url: URL
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(contentType: .movie) { SentTransferredFile($0.url) } importing: { received in
+            let ext = received.file.pathExtension
+            let name = UUID().uuidString + (ext.isEmpty ? "" : ".\(ext)")
+            let dest = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+            if FileManager.default.fileExists(atPath: dest.path) { try FileManager.default.removeItem(at: dest) }
+            try FileManager.default.copyItem(at: received.file, to: dest)
+            return Self(url: dest)
+        }
+    }
+}
+
+private struct ChapterVideoInspection {
+    var filename: String
+    var duration: Double
+    var bytes: Int
+    var poster: Data?
+    @MainActor static func load(_ url: URL) async -> ChapterVideoInspection {
+        let filename = url.lastPathComponent
+        let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        let asset = AVURLAsset(url: url)
+        let seconds: Double
+        if let time = try? await asset.load(.duration) {
+            let value = CMTimeGetSeconds(time)
+            seconds = value.isFinite ? value : 0
+        } else { seconds = 0 }
+        let poster = Self.posterJPEG(asset, at: seconds)
+        return .init(filename: filename, duration: seconds, bytes: bytes, poster: poster)
+    }
+    private static func posterJPEG(_ asset: AVURLAsset, at seconds: Double) -> Data? {
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        let time = CMTime(seconds: min(max(seconds, 0), 0.1), preferredTimescale: 600)
+        guard let image = try? generator.copyCGImage(at: time, actualTime: nil) else { return nil }
+        return UIImage(cgImage: image).jpegData(compressionQuality: 0.85)
+    }
+}
+
+/// `uploadOne` to `api/common/uploadOSS`. The page reads top-level `assetId` and `reviewState`. No percent is returned.
+private enum ChapterVideoTransfer {
+    struct Result { var ok = false; var assetID: String?; var reviewState: String?; var message: String? }
+    static func sentence(_ message: String?, fallback: String) -> String {
+        let trimmed = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? fallback : trimmed
+    }
+    static func post(uploader: PlayerContentImageUploader, bytes: Data, fileName: String, fileType: String, mime: String) async -> Result {
+        guard let auth = uploader.token(), AuthRequestBuilder.isValidToken(auth) else { return Result() }
+        let boundary = "chapter-video-" + UUID().uuidString
+        var request = URLRequest(url: uploader.configuration.baseURL.appendingPathComponent(ProjectEditChapterVideoUpload.path))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 60
+        request.httpShouldHandleCookies = false
+        request.setValue(auth, forHTTPHeaderField: "Authorization")
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        var body = Data()
+        for (key, value) in ProjectEditChapterVideoUpload.formFields(fileName: fileName, fileType: fileType).sorted(by: { $0.key < $1.key }) {
+            body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(key)\"\r\n\r\n\(value)\r\n".utf8))
+        }
+        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(fileName)\"\r\nContent-Type: \(mime)\r\n\r\n".utf8))
+        body.append(bytes)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+        request.httpBody = body
+        do {
+            let (payload, _) = try await uploader.transport.send(request)
+            if Task.isCancelled { return Result() }
+            return parse(payload)
+        } catch { return Result() }
+    }
+    private static func parse(_ payload: Data) -> Result {
+        guard payload.count <= 1024 * 1024, let object = try? JSONSerialization.jsonObject(with: payload) as? [String: Any] else { return Result() }
+        let code = object["code"] as? Int
+        let message = object["msg"] as? String
+        guard code == 200 else { return Result(ok: false, message: message) }
+        return Result(ok: true, assetID: assetID(object["assetId"]), reviewState: object["reviewState"] as? String, message: message)
+    }
+    private static func assetID(_ value: Any?) -> String? {
+        if let text = value as? String { return text }
+        guard let number = value as? NSNumber else { return nil }
+        if CFGetTypeID(number) == CFBooleanGetTypeID() { return nil }
+        return number.stringValue
     }
 }

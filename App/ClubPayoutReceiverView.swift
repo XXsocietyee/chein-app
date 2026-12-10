@@ -230,15 +230,7 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                 case .empty:
                     Section { ClubMPEmptyState(title: Text("clubSettlement.empty", tableName: "PayoutReceiver"), messageIdentifier: "clubSettlement.mine.empty") }
                 case .failed(let issue):
-                    Section {
-                        // CLB-r9-native-03: system failure state with 重新加载.
-                        ContentUnavailableView {
-                            Label { PayoutReceiverIssueText(issue: issue, fallbackKey: "clubSettlement.unavailable") } icon: { Image(systemName: "exclamationmark.triangle") }
-                        } actions: { CYStateActions {
-                            Button { Task { await load() } } label: { Text("payoutReceiver.reload", tableName: "PayoutReceiver") }
-                                .buttonStyle(.cy(.secondary))
-                        } }
-                    }
+                    Section { ClubSettlementLoadFailure(issue: issue) { await load() } }
                 case .ready(let clubs):
                     Section {
                         ForEach(clubs) { club in
@@ -271,14 +263,14 @@ enum PayoutPageState<Value: Equatable>: Equatable {
             state = clubs.isEmpty ? .empty : .ready(clubs)
         } catch {
             guard reads.accepts(ticket, revision: session.sessionRevision) else { return }
-            if ticket.quiet { toastMessage = payoutText("clubSettlement.refreshFailed", locale) }
+            if ticket.quiet { toastMessage = clubSettlementQuietRefreshNotice(error, locale: locale) }
             else { state = .failed(error as? PayoutReceiverIssue ?? .network) }
         }
     }
 }
 
-/// Mini-program `pages/club/settlement?clubId=&personal=1`: sessions (F-16), topics, the direct ledger (club view only)
-/// and the personal receiver entry for the owner. Withdrawal goes to platform support, never a bank form.
+/// Mini-program `pages/club/settlement?clubId=&personal=1`: sessions (F-16), topics, and the owner direct ledger.
+/// 提现 and 个人收款 stay off while those switches are closed. Withdrawal is never a bank form.
 @MainActor struct ClubPersonalSettlementView: View {
     @Environment(\.locale) private var locale
     @EnvironmentObject private var session: AppSession
@@ -315,15 +307,7 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                 case .loading: Section { CYLoadingState() }
                 case .empty: Section { ClubMPEmptyState(title: Text("clubSettlement.empty", tableName: "PayoutReceiver")) }
                 case .failed(let issue):
-                    Section {
-                        // CLB-r9-native-03: system failure state with 重新加载.
-                        ContentUnavailableView {
-                            Label { PayoutReceiverIssueText(issue: issue, fallbackKey: "clubSettlement.unavailable") } icon: { Image(systemName: "exclamationmark.triangle") }
-                        } actions: { CYStateActions {
-                            Button { Task { await load() } } label: { Text("payoutReceiver.reload", tableName: "PayoutReceiver") }
-                                .buttonStyle(.cy(.secondary))
-                        } }
-                    }
+                    Section { ClubSettlementLoadFailure(issue: issue) { await load() } }
                 case .ready(let summary): ready(summary)
                 }
             }
@@ -340,8 +324,9 @@ enum PayoutPageState<Value: Equatable>: Equatable {
     }
 
     @ViewBuilder private func ready(_ summary: ClubSettlementSummaryView) -> some View {
-        if !summary.personal { ClubDirectLedgerSection(scope: .club(clubID: clubID, topicID: nil)) }
-        else { ClubFEReferenceSettlementHost() } // CLB-G17: MP shows the payer reference block on the personal view too.
+        // Live wxml: the direct ledger is the owner's only; 自由探索参考结算 follows for every club summary.
+        if summary.isOwner { ClubDirectLedgerSection(scope: .club(clubID: clubID, topicID: nil)) }
+        else { ClubFEReferenceSettlementHost() }
         // CLB-r9-settlement-01 (MP settlement wxml:13): cy-funds-stages for the owner or the personal view.
         if summary.isOwner || summary.personal {
             ClubPersonalFundsStagesSection(context: session.clubOwnerFundsContext(),
@@ -353,45 +338,42 @@ enum PayoutPageState<Value: Equatable>: Equatable {
         }
         if !summary.topics.isEmpty {
             Section {
-                // CLB-settlement-07 (fix-r3-club-b), MC-29: the same card as 管理 → 结算: an unverified total is "—"
-                // (VoiceOver: 金额待核验) and the unverified count is a warning chip.
-                // CLB-r10-nat-settlement-02: a LabeledContent row (amount `.monospacedDigit()`), the warning as plain text.
-                LabeledContent {
-                    if let amount = summary.settledAmountText {
-                        Text(verbatim: ClubMoneyText.display(amount)).monospacedDigit()
-                    } else {
-                        Text(verbatim: ClubOpsGovernanceCount.unknownDisplay).monospacedDigit()
-                            .accessibilityLabel(Text("clubSettlement.amountUnverified", tableName: "PayoutReceiver"))
-                    }
-                } label: {
+                // Live .settled-card: caption, server amount, and the unverified-count caption. Unknown is 金额待核验.
+                VStack(alignment: .leading, spacing: CYSpacing.s2_5) {
                     Text("clubSettlement.settled", tableName: "PayoutReceiver")
+                        .cyText(.caption)
+                        .foregroundStyle(CYColor.textTertiary)
+                    Group {
+                        if let amount = summary.settledAmountText {
+                            Text(verbatim: ClubMoneyText.display(amount))
+                        } else {
+                            Text("clubSettlement.amountUnverified", tableName: "PayoutReceiver")
+                        }
+                    }
+                    .cyText(.data2XL)
+                    .foregroundStyle(CYColor.textPrimary)
+                    if summary.unverifiedSettledCount > 0 {
+                        Text(verbatim: String(localized: LocalizedStringResource("clubSettlement.unverifiedCount \(summary.unverifiedSettledCount)", table: "PayoutReceiver", locale: locale)))
+                            .cyText(.caption)
+                            .foregroundStyle(CYColor.textTertiary)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("clubSettlement.settledCard")
-                if summary.unverifiedSettledCount > 0 {
-                    Label(String(localized: LocalizedStringResource("clubSettlement.unverifiedCount \(summary.unverifiedSettledCount)", table: "PayoutReceiver", locale: locale)),
-                          systemImage: "questionmark.circle")
-                        .font(.subheadline)
-                        .foregroundStyle(CYColor.warningText)
-                }
             }
         }
-        // mp-club r3 pass 87 (MP settlement wxml:31-51): 联系平台客服提现 sits right under the 已入账分润 card, before
-        // 各场次结算 / 各主题结算, and only in the ready state (the MP empty state shows no withdraw button).
-        if !summary.isEmpty {
+        // Live wxml paints 联系平台客服提现 under the card. It stays hidden while withdrawals are off.
+        if ReleaseMoneyWriteSwitch.withdrawalEnabled, !summary.isEmpty {
             Section {
-                // CLB-settlement-06 (MP settlement wxml:43-49): 联系平台客服提现 is disabled unless the funds stages read a
-                // positive withdrawable amount. No write is sent either way; withdrawal is a support hand-off.
                 NavigationLink { WithdrawalSupportContactView() } label: { Text("clubSettlement.withdrawSupport", tableName: "PayoutReceiver") }
                     .disabled(!fundsAvailability.allowsWithdraw)
                     .accessibilityIdentifier("clubSettlement.withdrawSupport")
             } footer: {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: CYSpacing.xs) {
                     if fundsAvailability == .zero && complaintWaiting {
-                        // MP wxml:48 客诉期结束后可提现.
                         Text("clubSettlement.withdraw.complaintWaiting").accessibilityIdentifier("clubSettlement.withdraw.complaintWaiting")
                     } else if fundsAvailability == .unknown && !summary.isOwner && !summary.personal {
-                        // MP wxml:49 仅主理人可发起提现.
                         Text("clubOps.settlement.withdraw.ownerOnly", tableName: "ClubOpsCustomer")
                     }
                     Text("clubSettlement.withdrawSupportHint", tableName: "PayoutReceiver")
@@ -445,10 +427,53 @@ enum PayoutPageState<Value: Equatable>: Equatable {
             state = .ready(summary)
         } catch {
             guard reads.accepts(ticket, revision: session.sessionRevision) else { return }
-            if ticket.quiet { toastMessage = payoutText("clubSettlement.refreshFailed", locale) }
+            if ticket.quiet { toastMessage = clubSettlementQuietRefreshNotice(error, locale: locale) }
             else { state = .failed(error as? PayoutReceiverIssue ?? .network) }
         }
     }
+}
+
+/// Live `cy-error`: 网络连接失败 / 网络没有连上, otherwise 结算数据暂不可用, both with 重新加载.
+@MainActor private struct ClubSettlementLoadFailure: View {
+    @Environment(\.locale) private var locale
+    let issue: PayoutReceiverIssue
+    let reload: () async -> Void
+    var body: some View {
+        if issue == .closed {
+            PayoutReceiverIssueText(issue: issue, fallbackKey: "clubSettlement.unavailable")
+        } else if issue == .network {
+            ContentUnavailableView {
+                Label {
+                    Text(verbatim: ChannelCopy.text("网络连接失败", "Network connection failed", locale: locale))
+                } icon: { Image(systemName: "exclamationmark.triangle") }
+            } description: {
+                Text(verbatim: ChannelCopy.text("网络没有连上", "Not connected", locale: locale))
+            } actions: { reloadButton }
+        } else {
+            ContentUnavailableView {
+                Label {
+                    Text("clubSettlement.unavailable", tableName: "PayoutReceiver")
+                } icon: { Image(systemName: "exclamationmark.triangle") }
+            } description: {
+                if let sentence = issue.serverSentence { Text(verbatim: sentence) }
+            } actions: { reloadButton }
+        }
+    }
+
+    private var reloadButton: some View {
+        CYStateActions {
+            Button { Task { await reload() } } label: { Text("payoutReceiver.reload", tableName: "PayoutReceiver") }
+                .buttonStyle(.cy(.secondary))
+        }
+    }
+}
+
+/// Quiet refresh (MP onShow background): a transport failure says the network did not connect; any other miss keeps the catalog sentence.
+private func clubSettlementQuietRefreshNotice(_ error: Error, locale: Locale) -> String {
+    if (error as? PayoutReceiverIssue) == .network {
+        return ChannelCopy.text("网络没有连上，结算数据没刷新", "Not connected, so the settlement did not refresh", locale: locale)
+    }
+    return payoutText("clubSettlement.refreshFailed", locale)
 }
 
 /// 各场次结算 (F-16 session money, paid straight to the owner). Shared by the personal settlement page and the
@@ -569,7 +594,11 @@ struct ClubPayoutReceiverLink: View {
             .accessibilityIdentifier("directLedger.row.\(row.id)")
         }
         if !ledger.rows.isEmpty {
-            NavigationLink { WithdrawalSupportContactView() } label: { Text("directLedger.support", tableName: "PayoutReceiver") }
+            // Live hint under the rows. The mini-program button is WeChat contact; this build has no WeChat SDK
+            // and does not open the withdraw sheet from the ledger.
+            Text("directLedger.support", tableName: "PayoutReceiver")
+                .cyText(.caption)
+                .foregroundStyle(CYColor.textTertiary)
         }
     }
 

@@ -1,14 +1,16 @@
 import SwiftUI
 
-/// Mini-program pages/privacy (route title 隐私保护): the gate summary, both document links,
-/// and this device's agreement state. Signed-in revoke actions (roam location, marketing)
-/// stay in Settings › Privacy and location, which already hosts them.
+/// Mini-program pages/privacy (route title 隐私保护): the gate summary, the document links,
+/// and this device's agreement state. The settled page's guide link is
+/// `查看《隐私保护指引》` (index.wxml). 首页城市自动定位, 附近的人, 漫游定位, 我的待审媒体,
+/// and 转动模型 stay on Settings › Privacy and location.
 struct PrivacyProtectionView: View {
     let market: RegionalMarket?
     var policy: UsageConsentPolicy = UsageConsentEnvironment.policy
     var legalReader: any SettingsLegalReading = SettingsBundledLegalReader(
         privacyPolicyApproved: RegionalLaunchConfiguration.composition.reviewed?.legalCatalogApproved == true
     )
+    @Environment(\.locale) private var locale
     @State private var granted: Bool
     private let signedIn: Bool
     @State private var document: AuthEntryLegalSheet?
@@ -56,18 +58,27 @@ struct PrivacyProtectionView: View {
             }
             .accessibilityIdentifier("privacy.guide.summaryItems")
             Section {
-                Button { document = AuthEntryLegalSheet(type: .privacyPolicy) } label: { Text("authEntry.gate.openPrivacyGuide", tableName: "AuthEntry") }
-                    .accessibilityIdentifier("authEntry.privacy.guide")
-                    .accessibilityLabel(Text("authEntry.gate.openPrivacyGuide", tableName: "AuthEntry"))
+                // pages/privacy/index.wxml:13 settled link. The settings sheet's
+                // 查看《用户隐私保护指引》 is a different row and stays off this page.
+                // Pending still opens the agreement; the settled page does not list it.
+                Button { document = AuthEntryLegalSheet(type: .privacyPolicy) } label: {
+                    Text(verbatim: locale.pick("查看《隐私保护指引》", "View the Privacy Policy"))
+                }
+                .buttonStyle(.cy(.link, fullWidth: false))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("authEntry.privacy.guide")
+                .accessibilityLabel(Text(verbatim: locale.pick("查看《隐私保护指引》", "View the Privacy Policy")))
                 if !isPrivacyPolicyBundled {
                     ContentUnavailableView {
                         Label { Text("authEntry.privacy.guideUnavailable", tableName: "AuthEntry") } icon: { Image(systemName: "doc.questionmark") }
                     }
                     .accessibilityIdentifier("privacy.page.guideUnavailable")
                 }
-                Button { document = AuthEntryLegalSheet(type: .userAgreement) } label: { Text("authEntry.gate.openAgreement", tableName: "AuthEntry") }
-                    .accessibilityIdentifier("authEntry.privacy.agreement")
-                    .accessibilityLabel(Text("authEntry.gate.openAgreement", tableName: "AuthEntry"))
+                if !granted {
+                    Button { document = AuthEntryLegalSheet(type: .userAgreement) } label: { Text("authEntry.gate.openAgreement", tableName: "AuthEntry") }
+                        .accessibilityIdentifier("authEntry.privacy.agreement")
+                        .accessibilityLabel(Text("authEntry.gate.openAgreement", tableName: "AuthEntry"))
+                }
             }
             if granted, signedIn, let moreSettings {
                 Section {

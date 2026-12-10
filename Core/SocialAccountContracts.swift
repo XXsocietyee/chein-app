@@ -21,6 +21,8 @@ public struct SocialPublicProfile: Decodable, Equatable, Identifiable {
     public let joinDate: String?
     /// `res.data.role` on the same public-info object the mini-program stores as `userInfo`. Nil when the server omits it.
     public let role: String?
+    /// MP `parseCity` reads only `userInfo.city`. Nil when missing, blank, or the placeholder "—".
+    public let city: String?
     public var published: Int? {
         guard let topics, let activities else { return nil }
         let sum = topics.addingReportingOverflow(activities)
@@ -41,6 +43,12 @@ public struct SocialPublicProfile: Decodable, Equatable, Identifiable {
         workImages = (v["casePics"].text ?? "").split(separator: ";").compactMap { SocialText.nonempty(String($0)) }
         joinDate = SocialText.nonempty(v["createTime"].text ?? "").map { String($0.prefix(10)).replacingOccurrences(of: "-", with: ".") }
         role = SocialText.nonempty(v["role"].text ?? "")
+        city = Self.paintedCity(v["city"].text)
+    }
+    /// Empty and "—" stay hidden. A workplace or address field is not a city.
+    private static func paintedCity(_ text: String?) -> String? {
+        guard let text, text != "—" else { return nil }
+        return text
     }
     /// The viewed member id the mini-program posts to `api/merchant/public-home` as `memberId`.
     /// The merchant row id is `PublicMerchantHome.id` from that read, not a public-info field.

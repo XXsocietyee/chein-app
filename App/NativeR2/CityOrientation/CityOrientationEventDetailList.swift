@@ -1,5 +1,4 @@
 import SwiftUI
-import MapKit
 
 /// The one prominent action of the event detail (S2). Built by `ActivityDetailContentView` from the
 /// same rules as its footer pill, so the paid-registration gate, the guest sign-in, the wallet and the
@@ -12,10 +11,9 @@ struct CityOrientationEventCTA {
     let action: () -> Void
 }
 
-/// S2 event detail for a playable (topic-linked) activity: Maps place card layout in an inset grouped
-/// `List` with `LabeledContent` facts and the CTA in the bottom toolbar. Sections follow the MP detail order:
-/// header → cancelled → facts → 主题路线 → 关于 → people / plays → 票种 → 评价; then native extras. Read-only; every action is a
-/// closure supplied by the existing detail screen.
+/// Topic-linked activity detail. Section order follows `scene-play-activity-detail`: status, title and date,
+/// then a cancel banner, 分类 / 集合点 / 已报名, 主题路线, 关于, people and plays, 票种, 写评价, reviews.
+/// The bottom bar is 分享 plus the one primary action. Read-only; every action is a closure from the detail screen.
 @MainActor struct CityOrientationEventDetailList<More: View>: View {
     @Environment(\.locale) private var locale
     let detail: ActivityDetail
@@ -35,23 +33,26 @@ struct CityOrientationEventCTA {
     private var facts: ActivityDetailHeaderFacts { ActivityDetailHeaderFacts(detail: detail) }
 
     var body: some View {
+        // The host may pass a price summary and an in-game channel. The live detail paints neither:
+        // price sits on each ticket, and there is no channel row.
+        let _ = (channel, priceLine)
         List {
-            // design-r2-play P15: place facts in one line, actions as a pill row (Apple Maps place card).
-            // name → category · area → live status in colour ("Starts in 12 min") → Directions · Share capsules.
+            // MP activity-hero copy: status, title, date. No countdown and no directions/share pills
+            // (分享 is the bottom action; 集合点 opens the map).
             Section {
                 VStack(alignment: .leading, spacing: 6) {
+                    if let state = E1ActivityState.of(start: detail.summary.startDate, end: detail.summary.endDate) {
+                        state.chip(CoreLoopCopy(locale: locale))
+                            .accessibilityIdentifier("activity.detail.state")
+                    }
                     Text(verbatim: detail.summary.name).font(.title2.bold())
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    if let line = placeLine {
-                        Text(verbatim: line).foregroundStyle(.secondary)
+                    if let time = timeText {
+                        Text(verbatim: time).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("activity.detail.category")
+                            .accessibilityIdentifier("activity.detail.when")
                     }
-                    if !detail.isCancelled {
-                        ExploreStartsInLine(startRaw: detail.summary.startDate, endRaw: detail.summary.endDate, tint: CYColor.successText)
-                    }
-                    actionPills
                 }
                 .padding(.vertical, 4)
             }
@@ -64,10 +65,12 @@ struct CityOrientationEventCTA {
                 }
                 .accessibilityIdentifier("activity.detail.cancelled")
             }
-            Section("nativeR2.city.event.info") {
-                if let time = timeText {
-                    LabeledContent("nativeR2.city.event.time") { Text(verbatim: time) }
+            // MP activity-meta rows, in order, with no section title: 分类, 集合点, 已报名.
+            Section {
+                LabeledContent("activityParity.header.category") {
+                    Text(verbatim: facts.categoryText ?? "—")
                 }
+                .accessibilityIdentifier("activity.detail.category")
                 // MP `openLocation`: the 集合点 row opens Maps (the page has no embedded map).
                 if let onDirections, detail.summary.hasValidCoordinates {
                     Button(action: onDirections) {
@@ -85,10 +88,6 @@ struct CityOrientationEventCTA {
                         .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: facts.registrationCount.map(String.init)))
                 }
                 .accessibilityIdentifier("activity.detail.registeredCount")
-                if let priceLine {
-                    LabeledContent("nativeR2.city.event.price") { priceLine }
-                        .accessibilityIdentifier("activity.pinned.summary")
-                }
             }
             if let topicDestination {
                 Section {
@@ -107,33 +106,31 @@ struct CityOrientationEventCTA {
                     Text("activity.source.noTickets").foregroundStyle(.secondary)
                 }
                 ForEach(detail.tickets) { ticket in
-                    LabeledContent {
-                        Text(verbatim: ticket.price.map { LocaleDisplay.money($0, locale: locale) } ?? "—").monospacedDigit()
-                            .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: ticket.price.map { LocaleDisplay.money($0, locale: locale) }))
-                    } label: {
-                        Text(verbatim: ticket.name)
-                        if let left = ticket.remainingInventory { Text("nativeR2.city.event.remaining \(left)") }
-                    }
+                    ActivityTicketRow(ticket: ticket, startsExpanded: ticket.id == onlySelectableTicketID)
                 }
             }
-            if let reviews { reviews }
-            Section {
-                if let onReview {
+            // MP activity-review-head puts 写评价 with the score, above the comments. The reviews view
+            // is already built, so the button is the section immediately before it.
+            if let onReview {
+                Section {
                     Button(action: onReview) { Label("context.review.title", systemImage: "square.and.pencil") }
                         .accessibilityIdentifier("activity.openReview")
                 }
-                Label("activity.reviewPointsNote", systemImage: "star")
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("activity.detail.readOnly")
             }
-            // Native extra (no MP section): the in-game channel, after the MP sections.
-            if let channel { Section { channel } }
+            if let reviews { reviews }
             more()
         }
         .listStyle(.insetGrouped)
+        .navigationTitle(Text("activity.details"))
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if let cta {
-                ToolbarItem(placement: .bottomBar) {
+            // MP activity-action: 分享, then the one primary (报名 / 去玩 / 取消活动并退款 / disabled).
+            ToolbarItemGroup(placement: .bottomBar) {
+                ShareLink(item: shareItem) {
+                    Label("nativeR2.city.finish.share", systemImage: "square.and.arrow.up")
+                }
+                .accessibilityIdentifier("activity.detail.share")
+                if let cta {
                     Button(role: cta.destructive ? .destructive : nil, action: cta.action) {
                         Text(LocalizedStringKey(cta.titleKey)).frame(maxWidth: .infinity)
                     }
@@ -147,12 +144,12 @@ struct CityOrientationEventCTA {
         .accessibilityIdentifier("activity.detail.content")
     }
 
-    /// P15 "category · area": the MP category names, then the named meeting place when there is one.
-    private var placeLine: String? {
-        var parts: [String] = []
-        if let category = facts.categoryText { parts.append(category) }
-        if case .named(let place) = facts.meetingPoint { parts.append(place) }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    /// MP `onlyTicket`: the lineup starts open only when this is the one ticket still on sale.
+    private var onlySelectableTicketID: Int? {
+        let selectable = detail.tickets.filter { ticket in
+            !ticket.isSoldOut && TicketWindowRule.state(for: ticket) == .available
+        }
+        return selectable.count == 1 ? selectable[0].id : nil
     }
 
     private var shareText: String {
@@ -163,30 +160,6 @@ struct CityOrientationEventCTA {
     private var shareItem: String {
         guard let url = PublicContentShareLink.activity(id: detail.summary.id) else { return shareText }
         return shareText + "\n" + url.absoluteString
-    }
-
-    /// P15 capsule row. Scrolls sideways when English labels run long (P12); Directions keeps its identifier.
-    private var actionPills: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                if let onDirections, detail.summary.hasValidCoordinates {
-                    Button(action: onDirections) {
-                        Label("nativeR2.city.event.directions", systemImage: "arrow.triangle.turn.up.right.diamond")
-                    }
-                    .accessibilityIdentifier("nativeR2.city.event.directions")
-                }
-                // MP pages/activity/detail onShareAppMessage path `?id=`: share the activity link, not bare text.
-                ShareLink(item: shareItem) {
-                    Label("nativeR2.city.finish.share", systemImage: "square.and.arrow.up")
-                }
-                .accessibilityIdentifier("activity.detail.share")
-            }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .controlSize(.small)
-            .font(.subheadline.weight(.semibold))
-        }
-        .padding(.top, 4)
     }
 
     private var timeText: String? {

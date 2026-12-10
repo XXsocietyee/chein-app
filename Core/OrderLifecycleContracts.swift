@@ -22,6 +22,10 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
     public let paymentTime: String?
     public let verificationTime: String?
     public let payExpireTime: String?
+    /// Server `firstSuccessfulScanAt`. Nil when absent. A zero or unreadable value is kept only as text; the timeline skips it.
+    public let firstSuccessfulScanAt: String?
+    /// `cmsTopic.productType`, else `cmsActivity.productType`. 1 is 城市定向. Nil when neither owner sent it.
+    public let productType: Int?
     public let ownerStartDate: String?
     public let ownerEndDate: String?
     public let ownerMemberID: Int?
@@ -44,7 +48,7 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case id, memberId, ownerType, ownerId, registrationNo, registrationStatus, paymentStatus, verificationStatus
-        case payableAmount, cancelRefundAmount, ticketName, purchaseKind, createTime, paymentTime, verificationTime, payExpireTime
+        case payableAmount, cancelRefundAmount, ticketName, purchaseKind, createTime, paymentTime, verificationTime, payExpireTime, firstSuccessfulScanAt
         case cmsActivity, cmsTopic, refundInfo, refundApplication, manualRefundCaseStatus, entitlements
         case delivery, settlementSummary, paymentChannels, currency
     }
@@ -81,6 +85,8 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
         paymentTime = try c.decodeIfPresent(String.self, forKey: .paymentTime)
         verificationTime = try c.decodeIfPresent(String.self, forKey: .verificationTime)
         payExpireTime = try c.decodeIfPresent(String.self, forKey: .payExpireTime)
+        firstSuccessfulScanAt = Self.scanTime(c)
+        productType = Self.ownerProductType(c)
         let owner = try c.decodeIfPresent(Owner.self, forKey: .cmsActivity) ?? c.decodeIfPresent(Owner.self, forKey: .cmsTopic)
         title = owner?.name; ownerMemberID = owner?.memberId?.value
         teamMode = owner?.teamMode?.value; teamMaxMembers = owner?.teamMaxMembers?.value
@@ -97,6 +103,34 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
         let rawCurrency: String? = try? c.decodeIfPresent(String.self, forKey: .currency)
         let trimmedCurrency = rawCurrency?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         currency = trimmedCurrency.isEmpty ? nil : trimmedCurrency.uppercased()
+    }
+
+    /// String, or a numeric instant. Zero stays `"0"` so the timeline can drop it. A bad type stays nil and does not fail the order.
+    private static func scanTime(_ c: KeyedDecodingContainer<CodingKeys>) -> String? {
+        if let text = try? c.decode(String.self, forKey: .firstSuccessfulScanAt) {
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : trimmed
+        }
+        if let number = try? c.decode(Int64.self, forKey: .firstSuccessfulScanAt) { return String(number) }
+        if let number = try? c.decode(Double.self, forKey: .firstSuccessfulScanAt), number.isFinite, number == number.rounded(),
+           number >= Double(Int64.min), number <= Double(Int64.max) {
+            return String(Int64(number))
+        }
+        return nil
+    }
+
+    /// Live `isCityOrder`: `cmsTopic.productType` when that key is present, otherwise `cmsActivity.productType`.
+    private static func ownerProductType(_ c: KeyedDecodingContainer<CodingKeys>) -> Int? {
+        enum OwnerKey: String, CodingKey { case productType }
+        func read(_ key: CodingKeys) -> (present: Bool, value: Int?) {
+            guard let nested = try? c.nestedContainer(keyedBy: OwnerKey.self, forKey: key) else { return (false, nil) }
+            guard nested.contains(.productType), (try? nested.decodeNil(forKey: .productType)) != true else { return (false, nil) }
+            if let value = try? nested.decode(OrderLifecycleInteger.self, forKey: .productType) { return (true, value.value) }
+            return (true, nil)
+        }
+        let topic = read(.cmsTopic)
+        if topic.present { return topic.value }
+        return read(.cmsActivity).value
     }
 }
 

@@ -37,7 +37,10 @@ class G8PagesMineSettings(unittest.TestCase):
     def test_mine_rules(self):
         src = read('App/MemberHomeHeader.swift')
         self.assertIn('if let knownLevel, knownLevel > 0 {', src)
-        self.assertEqual(src.count('Label { Text("member.card.streak", tableName: "MemberProfile") }'), 2)
+        # de13d8e3 paints 连续探索 once, on the identity header, not again under 成就.
+        self.assertEqual(src.count('Label { Text("member.card.streak", tableName: "MemberProfile") }'), 1)
+        self.assertNotIn('member.achievements.streak', src)
+        self.assertNotIn('member.about.joinDate', src)
         self.assertNotIn('Text("profile.selfGrowth.streak")', src)
         self.assertNotIn('"checkmark.circle.fill" : "lock.fill"', src)
         self.assertIn('static func symbol(_ kind: MemberBenefit.Kind) -> String', src)

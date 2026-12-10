@@ -56,6 +56,14 @@ import SwiftUI
                 // PLY-26-2: the mini-program shelf search is gone. The page stays; the keyword field does not.
                 readStateCopy
             }
+            // MP myproject template tab: 正在同步最新节点玩法… only while tplLoading && tplLoaded.
+            // The rows stay in the list. A first load (no rows yet) stays the skeleton. A failure is not this line.
+            if appliedKeyword == keyword, coordinator.canRead, readSnapshot, busy, !rows.isEmpty, readMessageKey == nil {
+                Text("templateOwnShelf.read.syncing")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .accessibilityAddTraits(.updatesFrequently)
+                    .accessibilityIdentifier("templateOwnShelf.read.syncing")
+            }
             ForEach(appliedKeyword == keyword ? rows : []) { row in
                 Section {
                     // PLY-26-4: MP card cover (imgUrl, else the title-initial fallback) with the N 次引用 overlay.
@@ -200,6 +208,8 @@ import SwiftUI
                                             toastMessage = value.action == .remove ? "templateOwnShelf.delete.confirm" : (value.desiredPublishStatus == 1 ? "templateAuthor.shelf.addConfirm" : "templateAuthor.shelf.removeConfirm")
                                         }
                                         review = nil
+                                        readMessageKey = nil
+                                        readSnapshot = !rows.isEmpty
                                         await coordinator.shelfReader.refresh(keyword: keyword)
                                         guard stamp == viewRequest, !Task.isCancelled else { return }
                                         sync(); busy = false
@@ -262,14 +272,12 @@ import SwiftUI
                                      identifier: "templateOwnShelf.read.signIn", systemImage: "person.crop.circle.badge.questionmark", prominent: true,
                                      perform: rootSignIn.signedOutAction(fallback: rootTabSwitch))
         } else if readMessageKey == "templateOwnShelf.read.denied" || !coordinator.canRead {
-            // MP myproject.wxml:110 cy-empty no-permission has no CTA; pull to refresh stays.
-            TemplateOwnShelfReadCopy(title: "templateOwnShelf.read.denied", subtitle: "templateOwnShelf.read.deniedHint", systemImage: "lock")
+            // MP myproject.wxml:110 cy-empty no-permission has a title and no sub; pull to refresh stays.
+            TemplateOwnShelfReadCopy(title: "templateOwnShelf.read.denied", systemImage: "lock")
         } else if appliedKeyword == keyword, busy, rows.isEmpty, readMessageKey == nil {
             CYSkeleton(variant: .row, label: "templateOwnShelf.read.loading").accessibilityIdentifier("templateOwnShelf.read.loading").listRowBackground(Color.clear)
         } else if appliedKeyword == keyword, readMessageKey == "templateAuthor.listUnavailable", rows.isEmpty {
             TemplateOwnShelfReadCopy(title: "templateOwnShelf.read.failed", action: "templateOwnShelf.read.retry", identifier: "templateOwnShelf.read.retry", systemImage: "exclamationmark.triangle") { Task { await refresh() } }
-        } else if appliedKeyword == keyword, readMessageKey == "templateAuthor.listUnavailable" {
-            Text("templateOwnShelf.read.failedKept").accessibilityIdentifier("templateOwnShelf.read.failedKept")
         } else if appliedKeyword == keyword, readMessageKey == "templateAuthor.shelf.empty" {
             TemplateOwnShelfEmptyState(destination: createTemplate.map { make in make(shelfOperationScope) })
         }
@@ -394,10 +402,9 @@ private struct TemplateOwnShelfReadCopy: View {
 private struct TemplateOwnShelfEmptyState: View {
     let destination: AnyView?
     var body: some View {
+        // MP myproject template tab: title 还没有模板, no sub, cta 做一个玩法.
         ContentUnavailableView {
             Label { Text("templateOwnShelf.read.empty") } icon: { Image(systemName: "square.stack.3d.up") }
-        } description: {
-            Text("templateOwnShelf.read.emptyHint")
         } actions: { CYStateActions {
             if let destination {
                 NavigationLink { destination } label: { Text("templateOwnShelf.read.create") }

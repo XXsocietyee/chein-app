@@ -18,7 +18,7 @@ import SwiftUI
     @State private var snapshotKey: ReadKey?
     @State private var generation: UInt64 = 0
     @State private var loading = false
-    @State private var failed = false
+    @State private var fault: RosterFault?
     @State private var active = true
     @State private var profileTarget: ProfileTarget?
     private struct ReadKey: Equatable {
@@ -57,12 +57,16 @@ import SwiftUI
             if !reader.clubIdentity.isSignedIn {
                 rosterSignInGate
             } else if source?.authorization == nil {
-                rosterGate(systemImage: "lock", "club.publicRoster.unavailable", table: "ClubPublicRoster")
+                if isLeaderboard {
+                    rosterGate(systemImage: "lock", "clubR8.lb.failed", table: nil)
+                } else {
+                    rosterGate(systemImage: "lock", "club.members.loadFailed", table: nil)
+                }
             } else {
                 rosterList
             }
         }
-        .navigationTitle(isLeaderboard ? Text("club.detail.leaderboard.title") : Text("club.members"))
+        .navigationTitle(rosterNavigationTitle)
         .navigationBarTitleDisplayMode(.inline)
         .cyHideTabBar()
         .accessibilityIdentifier("club.publicRoster.root")
@@ -86,12 +90,12 @@ import SwiftUI
         }
         .cyDomainScreen(.player)
     }
-    /// mp-states r3: MP club detail signed out = cy-empty no-permission · cta 登录 (`pages/club/detail/index.wxml:22-23`).
+    /// Signed out on this pushed page uses the club page line (`index.wxml` loginRequired): 登录后查看俱乐部, button 登录.
     /// The roster is pushed while signed in; after a sign-out or account change it offered no way back (dead end).
     private var rosterSignInGate: some View {
         let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch)
         return ContentUnavailableView {
-            Label("club.signInRequired", systemImage: "person.crop.circle.badge.exclamationmark")
+            Label("club.detail.signIn", systemImage: "person.crop.circle.badge.exclamationmark")
         } actions: { CYStateActions {
             if let signIn {
                 Button("mp.common.signIn", action: signIn)
@@ -99,6 +103,12 @@ import SwiftUI
                     .accessibilityIdentifier("club.publicRoster.signIn")
             }
         } }
+    }
+    /// Live block title. Members: `成员 · N` once the club is loaded; the board title is already `本团贡献榜 · 本周`.
+    private var rosterNavigationTitle: Text {
+        if isLeaderboard { return Text("club.detail.leaderboard.title") }
+        if let count = accepted?.club.memberCount { return Text("club.detail.membersCount \(count)") }
+        return Text("club.members")
     }
     private func rosterGate(systemImage: String, _ message: LocalizedStringKey, table: String?) -> some View {
         ContentUnavailableView {
@@ -109,16 +119,18 @@ import SwiftUI
         List {
             if isLeaderboard {
                 Section {
-                    Picker("club.gov.sort", selection: $mode) {
-                        ForEach([ClubPublicRosterMode.composite, .mileage, .pace, .duration], id: \.self) { value in
-                            Text(LocalizedStringKey("club.gov.sort." + value.rawValue)).tag(value)
-                        }
+                    // RANK_TABS: 综合 / 里程 / 完成用时. 配速 is not a live sort.
+                    Picker("club.detail.leaderboard.sortTitle", selection: $mode) {
+                        Text("club.gov.sort.composite").tag(ClubPublicRosterMode.composite)
+                        Text("club.gov.sort.mileage").tag(ClubPublicRosterMode.mileage)
+                        Text("club.detail.leaderboard.sort.duration").tag(ClubPublicRosterMode.duration)
                     }
                     .accessibilityIdentifier("club.publicRoster.sort")
                 }
             }
             if loading { rosterLoading }
-            if failed { rosterError }
+            if fault == .locked { rosterLocked }
+            else if fault != nil { rosterError }
             else if let current = accepted { rosterRows(current) }
         }
     }
@@ -126,55 +138,81 @@ import SwiftUI
         CYSkeleton(variant: .row, label: "club.loading")
             .accessibilityElement(children: .combine)
     }
+    /// Members: 成员列表加载失败 / 网络连接失败, retry 重新加载. Board: 榜单加载失败 plus the live subtitle, retry 重试.
     private var rosterError: some View {
         Section {
-            CYSectionFailure {
-                Text(verbatim: rosterCopy("club.publicRoster.revoked"))
+            CYSectionFailure(detail: isLeaderboard ? leaderboardFailureDetail : nil) {
+                if isLeaderboard {
+                    Text("clubR8.lb.failed")
+                } else if case .network? = fault {
+                    Text("club.topic.director.network")
+                } else {
+                    Text("club.members.loadFailed")
+                }
             } actions: {
-                Button { Task { await load() } } label: { Label("action.retry", systemImage: "arrow.clockwise") }
-                    .disabled(loading)
+                Button { Task { await load() } } label: {
+                    if isLeaderboard {
+                        Label("action.retry", systemImage: "arrow.clockwise")
+                    } else {
+                        Label("club.members.reload", systemImage: "arrow.clockwise")
+                    }
+                }
+                .disabled(loading)
             }
             .accessibilityIdentifier("club.publicRoster.error")
         }
     }
-    private func rosterCopy(_ key: String) -> String {
-        String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: key), table: "ClubPublicRoster", locale: locale))
+    private var leaderboardFailureDetail: Text {
+        switch fault {
+        case .network?:
+            return Text(verbatim: locale.pick("网络异常，榜单加载失败", "Network error. The board failed to load."))
+        case .rejected(let message)?:
+            let trimmed = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if !trimmed.isEmpty { return Text(verbatim: trimmed) }
+            return Text(verbatim: locale.pick("榜单没能加载出来", "The board did not load."))
+        case .locked?, nil:
+            return Text(verbatim: locale.pick("榜单没能加载出来", "The board did not load."))
+        }
     }
-    private func shown(_ text: String) -> String {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? "—" : trimmed
+    /// `canSeeRoster` false inside the member list is 加入俱乐部后可查看成员. The board uses 加入后可看贡献榜.
+    private var rosterLocked: some View {
+        ContentUnavailableView {
+            Label {
+                Group {
+                    if isLeaderboard { Text("club.detail.leaderboard.locked") }
+                    else { Text("club.members.joinToView") }
+                }
+                .accessibilityIdentifier("club.publicRoster.locked")
+            } icon: { Image(systemName: isLeaderboard ? "trophy" : "person.2") }
+        }
     }
+    /// de13d8e3 overview expand (`#club-member-list`) paints member rows only: no club name, role summary, or 邀请成员.
     @ViewBuilder private func rosterRows(_ current: ClubPublicRosterSnapshot) -> some View {
         Section {
-        if current.memberIDs.isEmpty { rosterEmpty(memberCount: current.club.memberCount) }
-        ForEach(current.members) { member in
-            memberLink(id: member.memberId, nickname: member.nickname, avatar: member.avatar) {
-                if let level = member.levelId, level > 0 { Text("club.memberLevel \(level)") }
-                if let time = member.joinTime, !time.isEmpty { Text("club.memberJoined \(LocaleDisplay.civil(time, locale: locale))").fixedSize(horizontal: false, vertical: true) }
+            if current.memberIDs.isEmpty { rosterEmpty }
+            ForEach(current.members) { member in
+                memberLink(id: member.memberId, nickname: member.nickname, avatar: member.avatar) {
+                    memberMeta(member).fixedSize(horizontal: false, vertical: true)
+                }
             }
-        }
-        // Mini `foldLeaderboard`: top 3, a hidden-count gap, then the tail (viewer id is not in the snapshot).
-        ForEach(Array(ClubDetailRankingPort.fold(current.ranks.map(\.memberId), me: nil).enumerated()), id: \.offset) { _, row in
-            switch row {
-            case .gap(let hidden):
-                Text("club.publicRoster.rankGap \(hidden)", tableName: "ClubPublicRoster").font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("club.publicRoster.rankGap")
-            case .member(let rank, let memberID, _):
-                if let member = current.ranks.first(where: { $0.memberId == memberID }) {
-                    memberLink(id: member.memberId, nickname: member.nickname, avatar: member.avatar) {
-                        rankFacts(rank: rank, member: member)
+            // Mini `foldLeaderboard`: top 3, a hidden-count gap, then the tail (viewer id is not in the snapshot).
+            ForEach(Array(ClubDetailRankingPort.fold(current.ranks.map(\.memberId), me: nil).enumerated()), id: \.offset) { _, row in
+                switch row {
+                case .gap(let hidden):
+                    Text("clubR8.lb.gap \(hidden)").font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("club.publicRoster.rankGap")
+                case .member(let rank, let memberID, _):
+                    if let member = current.ranks.first(where: { $0.memberId == memberID }) {
+                        memberLink(id: member.memberId, nickname: member.nickname, avatar: member.avatar) {
+                            rankFacts(rank: rank, member: member)
+                        }
                     }
                 }
             }
         }
-        } header: {
-            Text(verbatim: shown(current.club.name))
-        } footer: {
-            Text("club.publicRoster.readOnly", tableName: "ClubPublicRoster")
-        }
     }
-    @ViewBuilder private func rosterEmpty(memberCount: Int) -> some View {
+    @ViewBuilder private var rosterEmpty: some View {
         if isLeaderboard {
             ContentUnavailableView {
                 Label {
@@ -182,29 +220,43 @@ import SwiftUI
                         .accessibilityIdentifier("club.publicRoster.empty")
                 } icon: { Image(systemName: "trophy") }
             }
-        } else if memberCount > 0 {
-            ContentUnavailableView {
-                Label { Text("club.membersUnavailable").accessibilityIdentifier("club.publicRoster.empty") } icon: { Image(systemName: "person.2") }
-            }
         } else {
             ContentUnavailableView {
                 Label { Text("club.emptyMembers").accessibilityIdentifier("club.publicRoster.empty") } icon: { Image(systemName: "person.2") }
             }
         }
     }
+    /// Live member meta: `Lv.N · 公开资料 · 加入 {joinTime}`. No owner flag on this read, so 创建俱乐部 is not guessed.
+    private func memberMeta(_ member: ClubPublicRosterMember) -> Text {
+        let profile = Text("club.detail.leaderboard.member.public", tableName: "ClubPublicRoster")
+        let head: Text
+        if let level = member.levelId, level > 0 {
+            head = Text("club.memberLevel \(level)") + Text(verbatim: " · ") + profile
+        } else {
+            head = profile
+        }
+        let time = member.joinTime?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if time.isEmpty { return head }
+        return head + Text(verbatim: " · ") + Text("club.memberJoined \(time)")
+    }
     private func rankFacts(rank: Int, member: ClubPublicRosterRank) -> some View {
         let rankLayout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
             : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
         return rankLayout {
-            Text("#\(rank)").monospacedDigit()
-            if mode == .duration {
-                Text(verbatim: ClubDetailRankingPort.durationText(minutes: member.metric(mode))).monospacedDigit()
-            } else {
-                Text(verbatim: member.metric(mode).map { ClubDetailRankingPort.oneDecimal($0) } ?? "—").monospacedDigit()
-                Text(LocalizedStringKey("club.publicRoster.unit." + mode.rawValue), tableName: "ClubPublicRoster")
-            }
+            Text(verbatim: String(rank)).monospacedDigit()
+            rankValue(member).monospacedDigit()
         }.font(.subheadline)
+    }
+    /// Live primary: mileage `N.N km`, duration `N小时M分` / `N分`, otherwise `N.N 分`.
+    private func rankValue(_ member: ClubPublicRosterRank) -> Text {
+        let metric = member.metric(mode)
+        if mode == .duration {
+            return Text(verbatim: ClubDetailRankingPort.durationText(minutes: metric))
+        }
+        let number = metric.map { ClubDetailRankingPort.oneDecimal($0) } ?? "—"
+        if mode == .mileage { return Text(verbatim: number + " km") }
+        return Text(verbatim: String(format: appLocalized("clubR8.lb.points %@", locale: locale), number))
     }
     @ViewBuilder private func memberLink<Detail: View>(id: Int, nickname: String?, avatar: String? = nil, @ViewBuilder detail: () -> Detail) -> some View {
         let trimmed = nickname?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -247,7 +299,7 @@ import SwiftUI
             profile.squareReader.scope == target.squareScope
     }
     private func invalidate() {
-        generation &+= 1; snapshot = nil; snapshotKey = nil; profileTarget = nil; loading = false; failed = false
+        generation &+= 1; snapshot = nil; snapshotKey = nil; profileTarget = nil; loading = false; fault = nil
     }
     private func load(selecting memberID: Int? = nil) async {
         invalidate()
@@ -268,9 +320,26 @@ import SwiftUI
             }
         } catch {
             guard active, generation == operation, key == expected, !Task.isCancelled else { return }
-            snapshot = nil; profileTarget = nil; failed = true
+            if let url = error as? URLError, url.code == .cancelled { return }
+            snapshot = nil; profileTarget = nil; fault = Self.fault(for: error)
         }
     }
+    private static func fault(for error: Error) -> RosterFault {
+        if error is URLError { return .network }
+        if let failure = error as? ClubReadFailure {
+            if case .membershipRequired = failure { return .locked }
+            return .rejected(failure.message)
+        }
+        return .rejected(nil)
+    }
+}
+
+/// What the live list says when a read fails. A transport error is 网络连接失败 / 网络异常，榜单加载失败.
+/// `membershipRequired` is the list's not-visible line, not a load failure.
+private enum RosterFault: Equatable {
+    case network
+    case rejected(String?)
+    case locked
 }
 
 private enum ClubCloud14HTTPS {

@@ -186,12 +186,28 @@ struct TeamMemberRow: View {
         }
     }
 
+    /// MP `utils/danger-actions.js` at de13d8e3: member quit does not list handover or 此操作不可撤销.
+    private var leaderLeaving: Bool {
+        guard case .leave = review.action else { return false }
+        return (review.detail?.viewer?.leader ?? review.detail?.leader) == true
+    }
+
+    private var kickName: String {
+        guard case .remove(_, let memberID) = review.action,
+              let member = review.detail?.members.first(where: { $0.id == memberID }) else {
+            return G1TJ.string("g1tj.team.thisMember", locale: locale)
+        }
+        let name = member.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? G1TJ.string("g1tj.team.thisMember", locale: locale) : name
+    }
+
+    /// Catalog lines, then any sentence that has no catalog key (`Locale.pick` at the call site).
     private var consequenceKeys: [String] {
         switch review.action {
         case .disband:
             return ["team.consequence.disband.1", "team.consequence.disband.2", "team.consequence.disband.3"]
         case .leave:
-            return ["team.consequence.leave.1", "team.consequence.leave.2", "team.consequence.leave.3"]
+            return ["team.consequence.leave.1"]
         case .remove:
             return ["team.consequence.remove.1", "team.consequence.remove.2", "team.consequence.remove.3"]
         default:
@@ -201,16 +217,39 @@ struct TeamMemberRow: View {
 
     private var actionTitle: String {
         switch review.action {
-        case .disband: return appLocalized("team.disband", locale: locale)
-        case .leave: return appLocalized("team.leave", locale: locale)
+        case .disband: return locale.pick("解散这支队伍？", "Disband this team?")
+        case .leave:
+            return leaderLeaving
+                ? locale.pick("退出并移交队长？", "Leave and hand over the captain role?")
+                : locale.pick("退出这支队伍？", "Leave this team?")
+        case .remove(_, _):
+            return locale.pick("把「\(kickName)」移出队伍？", "Remove “\(kickName)” from the team?")
         default: return appLocalized(String.LocalizationValue(stringLiteral: review.action.key), locale: locale)
+        }
+    }
+
+    /// Quit, kick and disband use the danger-confirm questions. Other reviews keep the team summary.
+    private var showsTeamFacts: Bool {
+        switch review.action {
+        case .leave, .disband, .remove: return false
+        default: return true
+        }
+    }
+
+    private var confirmLabel: Text {
+        if model.coordinator.canSimulate { return Text("team.simulate") }
+        switch review.action {
+        case .disband: return Text(verbatim: locale.pick("解散队伍", "Disband the team"))
+        case .leave: return Text(verbatim: locale.pick("退出队伍", "Leave the team"))
+        case .remove: return Text(verbatim: locale.pick("移出队员", "Remove this teammate"))
+        default: return Text("team.confirmLive")
         }
     }
 
     var body: some View {
         NavigationStack {
             List {
-                if let detail = review.detail {
+                if showsTeamFacts, let detail = review.detail {
                     Section {
                         // MP never shows the team id; the sheet names the team and its seats.
                         if detail.team.title.isEmpty {
@@ -223,14 +262,7 @@ struct TeamMemberRow: View {
                         }
                     }
                 }
-                if case .remove(_, let memberID) = review.action, let member = review.detail?.members.first(where: { $0.id == memberID }) {
-                    Section {
-                        // MP team/detail kick: `name || '这名队员'`.
-                        (member.name.isEmpty ? G1TJ.text("g1tj.team.thisMember") : Text(verbatim: member.name))
-                            .font(.headline)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
+                // Kick names the player in the title (把「name」移出队伍？); no second name row.
                 if case .create(let context, let size, let inviteOnly) = review.action {
                     Section {
                         Text(verbatim: context.title)
@@ -260,18 +292,21 @@ struct TeamMemberRow: View {
                     }
                 } else {
                     Section {
-                        ForEach(Array(consequenceKeys.enumerated()), id: \.offset) { idx, key in
-                            Label {
-                                Text(LocalizedStringKey(key))
-                                    .fixedSize(horizontal: false, vertical: true)
-                            } icon: {
-                                Image(systemName: idx == consequenceKeys.count - 1 ? "exclamationmark.triangle" : "info.circle")
-                                    .foregroundStyle(idx == consequenceKeys.count - 1 ? CYColor.dangerText : Color.secondary)
-                                    .accessibilityHidden(true)
-                            }
+                        if case .leave = review.action {
+                            Text(verbatim: locale.pick("退队不会同步退票，你的票仍然有效。", "Leaving doesn't refund your ticket; it stays valid."))
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
-                    } footer: {
-                        Text(LocalizedStringKey(TeamSeatPresentation.consequenceKey(review.action, detail: review.detail)))
+                        ForEach(Array(consequenceKeys.enumerated()), id: \.offset) { _, key in
+                            Text(LocalizedStringKey(key))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        if case .leave = review.action, leaderLeaving {
+                            Text(verbatim: locale.pick("队长会移交给最早加入的队员；只剩你一人时队伍直接解散", "The captain role passes to the earliest-joined teammate. If you are the only one left, the team disbands."))
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text("club.topic.genericOps.irreversible")
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
                 Section {
@@ -283,7 +318,7 @@ struct TeamMemberRow: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("team.leaveInstead")
-                                Text("team.page.leaveAndTransfer")
+                                Text("team.leaveInsteadHint")
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -309,13 +344,15 @@ struct TeamMemberRow: View {
     }
 
     @ViewBuilder private var confirmActionButton: some View {
-        let button = Button(LocalizedStringKey(model.coordinator.canSimulate ? "team.simulate" : "team.confirmLive")) {
+        let button = Button {
             let permit = model.captureRun()
             Task {
                 guard model.coordinator.review == review else { return }
                 model.rememberRecovery(review.action)
                 if await model.run(permit: permit, { await model.coordinator.confirm(review) }) { dismiss() }
             }
+        } label: {
+            confirmLabel
         }
         .disabled(!model.coordinator.canSubmit || model.running)
         .accessibilityIdentifier("team.review.confirm")

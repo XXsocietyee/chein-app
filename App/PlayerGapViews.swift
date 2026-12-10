@@ -528,10 +528,12 @@ struct LeadMemberActionsSection: View {
 /// BL-71 personal invite code from `data.qr` only, plus the latest join record.
 struct PlayerCodeAndJoinSection: View {
     @Environment(\.playerGapService) private var service
+    @Environment(\.locale) private var locale
     @State private var qr: URL?
     @State private var join: RegistrationJoinInfo?
     @State private var loading = false
     @State private var failed = false
+    @State private var showInviteCard = false
 
     var body: some View {
         if service != nil {
@@ -618,14 +620,47 @@ struct PlayerCodeAndJoinSection: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
-        if let qr {
-            ShareLink(item: qr, subject: Text("playerGap.invite.title"), message: Text("playerGap.invite.description")) {
+        if let scan = inviteScanURL {
+            // The server image above can be a WeChat code from `/api/user/player-code`.
+            // This local QR is the one an iPhone camera can scan (`pages/index/index?inviter=`).
+            TopicShareScanMark(shareURLString: scan.absoluteString)
+            Button { showInviteCard = true } label: {
                 Label("playerGap.invite.share", systemImage: "square.and.arrow.up")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.cy(.secondary))
             .accessibilityIdentifier("gap.playerCode.share")
+            .cySheet(isPresented: $showInviteCard) {
+                PlayerShareCardSheet(
+                    content: inviteCard(scan),
+                    titleKey: "playerGap.invite.title",
+                    saveKey: "playerShare.session.save",
+                    backKey: "action.done",
+                    showsCopy: true
+                )
+            }
         }
+    }
+
+    /// MP `subpackageMember` profile `goInvite` / `scene-share-invite`. The saved card uses this URL, not the server image.
+    private var inviteScanURL: URL? {
+        guard let service, let account = service.accountID, let link = MemberInviteShareLink(userID: String(account)) else { return nil }
+        return PlayerShareScanLink.https(link.path)
+    }
+
+    private func inviteCard(_ scan: URL) -> CYShareCardContent {
+        CYShareCardContent(
+            kind: .activity,
+            eyebrow: appLocalized("playerShare.inviteEyebrow", locale: locale),
+            title: appLocalized("playerGap.invite.title", locale: locale),
+            subtitle: appLocalized("playerGap.invite.description", locale: locale),
+            showsPlace: false,
+            artSeed: scan.absoluteString,
+            artSymbol: "person.badge.plus",
+            brand: appLocalized("share.card.brand", locale: locale),
+            mpRouteArt: true,
+            scanURL: scan
+        )
     }
 
     private func retry() {
@@ -847,7 +882,9 @@ struct AssetCreditText: View {
     }
 }
 
-/// BL-79 object-card rename. The server validates; its text is shown as is.
+/// BL-79 object-card rename. MP `onRenameSubmit`: a refused save shows the server sentence, or
+/// 改名没成功，请稍后重试 when there is none and on `successStatusAbnormal`. A dropped request (`fail`)
+/// is 网络异常，请重试. Success stays 已改名.
 struct ObjectCardRenameButton: View {
     @Environment(\.playerGapService) private var service
     @Environment(\.locale) private var locale
@@ -882,7 +919,11 @@ struct ObjectCardRenameButton: View {
             defer { busy = false }
             switch await service.renameObjectCard(id: cardID, title: text) {
             case .renamed(let saved): renamed(saved); editing = false
-            case .failed(let message): error = message ?? appLocalized("playerGap.card.renameFailed", locale: locale)
+            case .dropped:
+                error = locale.language.languageCode?.identifier == "zh" ? "网络异常，请重试" : "Network error. Try again."
+            case .failed(let message):
+                let sentence = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                error = sentence.isEmpty ? appLocalized("playerGap.card.renameFailed", locale: locale) : sentence
             }
         }
     }

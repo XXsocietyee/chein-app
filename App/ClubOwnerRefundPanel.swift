@@ -30,7 +30,7 @@ extension EnvironmentValues {
             // CLB-r10-nat-checkin-02 (MP checkin-detail refund): system text styles; the review is a
             // NavigationStack { List } sheet with toolbar cancel / destructive confirm. Refund stays money-gated.
             VStack(alignment: .leading, spacing: 12) {
-                Text("club.refund.title").font(.headline).accessibilityIdentifier("club.refund.panel")
+                // MP checkin-detail wxml:79-88: the footer is the button 清退并退款 / 正在退款…, not a 清退退款 heading.
                 if let coordinator, coordinator.identity == identity {
                     // mp-club K50 (MP checkin-detail wxml:80-83): an unconfirmed refund is titled 退款结果待确认,
                     // a refund that was not sent 退款没有完成; the phase sentence stays under it.
@@ -43,7 +43,7 @@ extension EnvironmentValues {
                     }
                     Text(LocalizedStringKey("club.refund.phase." + status.phase.rawValue))
                         .accessibilityIdentifier("club.refund.phase")
-                    if status.inFlight { ProgressView("club.refund.working") }
+                    if status.inFlight { refundingProgress }
                     if let receipt = status.receipt { receiptRows(receipt) }
                     if model.showsNoReplayNote {
                         Text("club.refund.noReplay").font(.subheadline)
@@ -54,8 +54,13 @@ extension EnvironmentValues {
                         if let message = failure.message { fact("club.refund.serverMessage", message) }
                     }
                     if model.showsReviewButton {
-                        Button("club.refund.review") { Task { await prepare(coordinator) } }
-                            .disabled(!model.reviewEnabled).accessibilityIdentifier("club.refund.review")
+                        Button { Task { await prepare(coordinator) } } label: {
+                            Text(verbatim: status.inFlight
+                                 ? ChannelCopy.text("正在退款…", "Refunding…", locale: locale)
+                                 : appLocalized("club.refund.review", locale: locale))
+                        }
+                        .disabled(!model.reviewEnabled || status.inFlight)
+                        .accessibilityIdentifier("club.refund.review")
                     }
                     if model.showsReadbackButton {
                         Button("club.refund.readback") {
@@ -64,26 +69,15 @@ extension EnvironmentValues {
                     }
                     if !coordinator.canDispatch { Text("club.refund.disabled").font(.subheadline).accessibilityIdentifier("club.refund.disabled") }
                 } else { Text("club.refund.disabled").font(.subheadline) }
-                Text("club.refund.policy").font(.subheadline).foregroundStyle(.secondary)
             }
+            .accessibilityIdentifier("club.refund.panel")
             .cySheet(item: $review, onDismiss: cancelPending) { pending in
                 NavigationStack {
                     List {
+                        // danger-actions `club.enroll.refund`: title 取消「{name}」的报名？, one consequence, confirm 退款并清退, cancel 取消.
                         Section {
-                            fact("club.refund.player", pending.evidence.displayName)
-                            fact("club.refund.topic", pending.evidence.topicName)
-                            fact("club.refund.ticket", pending.evidence.ticketText)
-                            fact("club.refund.order", pending.evidence.orderNo)
-                            fact("club.refund.paid", pending.evidence.paidAmountText)
-                        }
-
-                        Section {
-                            refundConsequenceRow("arrow.uturn.backward.circle", "club.refund.consequence1")
-                            refundConsequenceRow("ticket", "club.refund.consequence2")
-                            refundConsequenceRow("exclamationmark.triangle", "club.refund.consequence3")
-                        } header: {
-                            Text("club.refund.scopeWarning")
-                                .textCase(nil)
+                            Text(verbatim: refundConfirmBody(pending))
+                                .font(.subheadline)
                         }
 
                         if coordinator?.canDispatchOffline == true {
@@ -94,12 +88,12 @@ extension EnvironmentValues {
 
                         if status.inFlight {
                             Section {
-                                ProgressView("club.refund.working")
+                                refundingProgress
                                     .frame(maxWidth: .infinity)
                             }
                         }
                     }
-                    .navigationTitle(Text(verbatim: appLocalized("club.refund.question", locale: locale)))
+                    .navigationTitle(Text(verbatim: refundConfirmTitle(pending)))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
@@ -135,6 +129,23 @@ extension EnvironmentValues {
             }
         }
     }
+    private var refundingProgress: some View {
+        ProgressView { Text(verbatim: ChannelCopy.text("正在退款…", "Refunding…", locale: locale)) }
+    }
+    private func refundConfirmTitle(_ pending: ClubOwnerRefundReview) -> String {
+        let name = trimmed(pending.evidence.displayName) ?? ChannelCopy.text("该玩家", "this player", locale: locale)
+        return ChannelCopy.text("取消「\(name)」的报名？", "Cancel \(name)'s registration?", locale: locale)
+    }
+    private func refundConfirmBody(_ pending: ClubOwnerRefundReview) -> String {
+        let amount = trimmed(pending.evidence.paidAmountText) ?? ChannelCopy.text("实付金额", "the amount paid", locale: locale)
+        return ChannelCopy.text("原路退还 \(amount)，对方从本团名册移出。此操作不可撤销。",
+                                 "Refund \(amount) the way it was paid and remove them from this roster. This cannot be undone.",
+                                 locale: locale)
+    }
+    private func trimmed(_ value: String?) -> String? {
+        let text = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return text.isEmpty ? nil : text
+    }
     private func cancelPending() { coordinator?.leave(ownerID: ownerID) }
     private func prepare(_ coordinator: ClubOwnerRefundCoordinator) async {
         failure = nil
@@ -146,16 +157,6 @@ extension EnvironmentValues {
     }
     private func fact(_ title: LocalizedStringKey, _ value: String?) -> some View {
         LabeledContent(title) { if let value { Text(verbatim: value) } else { Text("club.refund.unknownValue") } }
-    }
-    private func refundConsequenceRow(_ systemImage: String, _ key: String.LocalizationValue) -> some View {
-        Label {
-            Text(verbatim: appLocalized(key, locale: locale))
-                .fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: systemImage)
-                .foregroundStyle(CYColor.dangerText)
-                .accessibilityHidden(true)
-        }
     }
     private func receiptRows(_ receipt: ClubOwnerRefundReceipt) -> some View {
         VStack(alignment: .leading, spacing: 8) {

@@ -33,6 +33,14 @@ extension AppSession {
         retainedDoorCoordinator = DoorEntryCoordinator(session: doorReferralSession, service: service)
     }
     var doorReferralQueue: DoorReferralQueue? { prepareDoorRuntime(); return retainedDoorQueue }
+    /// MP referral.js `capture` plus the home inviter, called first in `receiveNativeURL` (stored before routing drops the query).
+    /// A numeric inviter also joins the existing setInviter queue. That bind is not a payout.
+    func captureIncomingShare(_ url: URL) {
+        let captured = IncomingShareCaptureStore.record(url)
+        if let raw = captured.inviterID {
+            try? doorReferralQueue?.capture(raw)
+        }
+    }
     /// mp-nav r3: MP index.js:388 resends scan-entry once after the guest's 登录后继续. Sign-in sets the token before the
     /// account, so the guest's door code waits in `guestDoorResend` until the account arrives (`dismissNativeEntry` clears it).
     func holdGuestDoor(_ door: DoorIntent, oldAccount: Int?) {

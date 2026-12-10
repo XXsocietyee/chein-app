@@ -396,7 +396,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已有订单锁定活动时间和地点，文字及封面仍可编辑。"
+            "value": "已售出，时间和地点不可改。文字及封面仍可编辑。"
           }
         }
       }

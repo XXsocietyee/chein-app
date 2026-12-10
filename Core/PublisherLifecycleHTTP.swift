@@ -91,38 +91,62 @@ public struct PublisherLifecycleGrants {
         return try PublisherXPBudget(await read("api/topic/xp-budget", fields: ["topic_id": .string(String(topicID))]))
     }
     public func partner(topicID: Int, type: String, id: Int) async throws -> PublisherPartnerInspection {
-        guard ["club", "merchant"].contains(type), id > 0, let captured = credentials() else { throw PublisherLifecycleError.incomplete }
-        let preview = try await pricing(PublisherPricingInput(topicID: topicID, subtype: .selfPlay))
+        let termsFallback = "合作条款加载失败，请重试。"
+        guard ["club", "merchant"].contains(type), id > 0, let captured = credentials() else { throw PublisherLifecycleError.rejected(termsFallback) }
+        let preview: PublisherPricingPreview
+        do { preview = try await pricing(PublisherPricingInput(topicID: topicID, subtype: .selfPlay)) }
+        catch { throw partnerLoadError(error, fallback: termsFallback) }
         try check(captured)
         let matches = preview.lineup.filter { $0.type == type && $0.partnerID == id }
-        guard matches.count == 1, let row = matches.first, row.validTerms else { throw PublisherLifecycleError.incomplete }
+        guard matches.count == 1, let row = matches.first else {
+            throw PublisherLifecycleError.rejected("该合作方不在当前主题的生效阵容中，条款无法展示")
+        }
+        guard row.validTerms else { throw PublisherLifecycleError.rejected("合作条款信息不完整，请稍后重试") }
+        let isClub = type == "club"
+        let profileFallback = isClub ? "未能读取合作俱乐部资料，请稍后重试。" : "未能读取承接商家资料，请稍后重试。"
+        let missingName = isClub ? "合作俱乐部资料缺少名称，请稍后重试。" : "承接商家资料缺少名称，请稍后重试。"
         let profile: ProjectEditJSON
-        if type == "club" {
+        if isClub {
             // Pinned controller requires @RequestBody Club, not legacy multipart.
-            profile = try await read("api/club/detail", fields: ["id": .number(Decimal(id))], json: true)
+            do { profile = try await read("api/club/detail", fields: ["id": .number(Decimal(id))], json: true) }
+            catch { throw partnerLoadError(error, fallback: profileFallback) }
             try check(captured)
-            guard profile.object?["id"]?.integer == id else { throw PublisherLifecycleError.incomplete }
+            guard profile.object?["id"]?.integer == id else { throw PublisherLifecycleError.rejected(profileFallback) }
         } else {
             // Cooperation order toId is the merchant OWNER MEMBER, never merchant row id.
             // The legacy public-detail grant cannot authorize public-home or resolve this identity.
             guard let reader = merchantPartnerReader, reader.isConfigured,
-                  let owner = PublicMerchantOwnerID(id) else { throw PublisherLifecycleError.unavailable }
+                  let owner = PublicMerchantOwnerID(id) else { throw PublisherLifecycleError.rejected(profileFallback) }
             let scope = reader.scope
             let home: PublicMerchantHome
             do { home = try await reader.home(.ownerMemberID(owner)) }
             catch {
                 try check(captured)
                 guard reader.isConfigured, reader.scope == scope else { throw PublisherLifecycleError.stale }
-                throw error
+                throw partnerLoadError(error, fallback: profileFallback)
             }
             try check(captured)
             guard reader.isConfigured, reader.scope == scope, home.memberId == id,
-                  let merchantID = home.id, merchantID > 0 else { throw PublisherLifecycleError.incomplete }
+                  let merchantID = home.id, merchantID > 0 else { throw PublisherLifecycleError.rejected(profileFallback) }
             profile = TopicPricingXcx.merchantPartnerProfile(home, ownerMemberID: id)
         }
         try check(captured)
-        guard let name = profile.object?["name"]?.text, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw PublisherLifecycleError.incomplete }
+        guard let name = profile.object?["name"]?.text, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw PublisherLifecycleError.rejected(missingName)
+        }
         return PublisherPartnerInspection(terms: row, profile: profile)
+    }
+    /// A partner read keeps the server sentence. A missing sentence uses the page's fallback, not incomplete or unavailable.
+    /// A credential change stays stale. Sign-in failure stays unauthorized.
+    private func partnerLoadError(_ error: Error, fallback: String) -> Error {
+        if error is CancellationError { return error }
+        if case PublisherLifecycleError.stale = error { return error }
+        if case APIError.unauthorized = error { return error }
+        if case PublisherLifecycleError.rejected(let message) = error {
+            let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+            return PublisherLifecycleError.rejected(trimmed.isEmpty ? fallback : trimmed)
+        }
+        return PublisherLifecycleError.rejected(fallback)
     }
     /// Source pricing lineup row name (one read per row, no terms re-check): club `api/club/detail`,
     /// merchant through the approved public merchant home read keyed by owner member id.

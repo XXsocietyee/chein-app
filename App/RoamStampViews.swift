@@ -238,8 +238,15 @@ struct RoamAlbumReadOwner: Hashable {
                     StampAlbumContinuationRetry(retry: read)
                 }
                 if presentation.loading {
-                    CYSkeleton(label: pager.stamps.isEmpty ? "roam.loading" : "stampAlbum.loadingNext")
-                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    if pager.stamps.isEmpty {
+                        CYSkeleton(label: "roam.loading")
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    } else {
+                        // MP stamp-album wxml:36 paints 正在读取下一页 once a page is already on screen.
+                        ProgressView(LocalizedStringKey("stampAlbum.loadingNext"))
+                            .frame(maxWidth: .infinity)
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    }
                 }
                 if pager.hasMore && !presentation.loading && pager.loaded && pager.error == nil {
                     CYLoadMoreRow("roam.experience.loadMore", action: read)

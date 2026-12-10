@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 /// Edits local drafts only. The parent chapter binding enforces current session, FULL scope,
 /// pending/unknown locks and review invalidation. These forms never construct a transport.
@@ -146,6 +147,11 @@ import SwiftUI
                         VStack(alignment: .leading, spacing: 4) {
                             TextField("fixr9.ap.story.branch.optionPrompt", text: branchText(index))
                                 .accessibilityIdentifier("projectEdit.rich.branch.option." + String(index))
+                            if let trust = branchOptions[index]["trust"]?.array, !trust.isEmpty {
+                                Text("projectEdit.story.branch.trust \(trust.count)")
+                                    .cyText(.caption)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                            }
                             Picker("fixr9.ap.story.branch.to", selection: branchTo(index)) {
                                 Text("fixr9.ap.story.branch.to.continue").tag("continue")
                                 Text("fixr9.ap.story.branch.to.end").tag("end")
@@ -374,6 +380,244 @@ import SwiftUI
             var rows = conditions; guard rows.indices.contains(index) else { return }
             if let value { rows[index] = value } else { rows.remove(at: index) }; setConditions(rows)
         })
+    }
+}
+
+/// `fabu/index.wxml` story-branch: 分支任务, 编辑, 预览, the question or 写一个问题, and A/B/C with 选项 and a destination.
+struct ProjectEditStoryBranchCard<Editor: View>: View {
+    let block: ProjectEditBlock
+    let chapterCount: Int
+    let currentIndex: Int
+    @ViewBuilder var editor: () -> Editor
+    @Environment(\.locale) private var locale
+    @State private var showingPreview = false
+    private var isChinese: Bool { locale.language.languageCode?.identifier == "zh" }
+    private var rows: [ProjectEditStoryBranchPaint.Row] {
+        ProjectEditStoryBranchPaint.rows(options: block.sourceFields?["options"]?.array ?? [], chapterCount: chapterCount, currentIndex: currentIndex)
+    }
+    var body: some View {
+        let questionEmpty = block.content.isEmpty
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            HStack(spacing: CYDS.Space.x2) {
+                Image(systemName: "arrow.turn.up.right")
+                    .accessibilityHidden(true)
+                Text(verbatim: isChinese ? "分支任务" : "Branch task")
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text2)
+                Spacer(minLength: CYDS.Space.x2)
+                NavigationLink {
+                    editor()
+                } label: {
+                    Text(verbatim: isChinese ? "编辑" : "Edit")
+                        .cyText(.caption, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                }
+                .accessibilityIdentifier("projectEdit.branch.edit")
+                Button { showingPreview = true } label: {
+                    Text(verbatim: isChinese ? "预览" : "Preview")
+                        .cyText(.caption, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("projectEdit.branch.preview")
+            }
+            Text(verbatim: ProjectEditStoryBranchPaint.cardQuestion(block.content))
+                .cyText(.body, weight: questionEmpty ? .regular : .semibold)
+                .foregroundStyle(questionEmpty ? CYDS.Tone.text3 : CYDS.Tone.text)
+                .accessibilityIdentifier("projectEdit.branch.question")
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                HStack(spacing: CYDS.Space.x2) {
+                    Text(verbatim: row.letter)
+                        .cyText(.caption, weight: .bold)
+                        .foregroundStyle(CYDS.Tone.onAccent)
+                        .frame(width: 22, height: 22)
+                        .background(CYDS.Tone.text, in: Circle())
+                        .accessibilityIdentifier("projectEdit.branch.letter." + row.letter)
+                    Text(verbatim: row.text)
+                        .cyText(.body)
+                        .foregroundStyle(row.isPlaceholder ? CYDS.Tone.text3 : CYDS.Tone.text)
+                        .lineLimit(1)
+                    Spacer(minLength: CYDS.Space.x2)
+                    Text(verbatim: row.destination)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("projectEdit.branch.to." + row.letter)
+                }
+            }
+        }
+        .cySheet(isPresented: $showingPreview) {
+            NavigationStack {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    Text(verbatim: isChinese ? "分支任务" : "Branch task")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                    Text(verbatim: ProjectEditStoryBranchPaint.previewTitle(block.content))
+                        .cyText(.cardTitle, weight: .bold)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .accessibilityIdentifier("projectEdit.branch.previewTitle")
+                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                        HStack(spacing: CYDS.Space.x2) {
+                            Text(verbatim: row.letter).cyText(.caption, weight: .bold)
+                            Text(verbatim: row.preview).cyText(.body)
+                        }
+                        .accessibilityIdentifier("projectEdit.branch.previewOption." + row.letter)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(CYDS.Space.pageX)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .navigationTitle(Text(verbatim: isChinese ? "分支选择" : "Branch choice"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("action.cancel") { showingPreview = false }
+                            .accessibilityIdentifier("projectEdit.branch.previewClose")
+                    }
+                }
+            }
+            .cySheet()
+        }
+    }
+}
+
+/// `fabu/index.wxml` story-gallery: layout 1–4, 选图 on an empty cell, 换这一格的图 on a filled cell, 图片说明 under the grid.
+struct ProjectEditStoryGalleryCard: View {
+    @Binding var block: ProjectEditBlock
+    @Environment(\.locale) private var locale
+    @Environment(\.playerContentImageUploader) private var uploader
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var picks: [PhotosPickerItem?] = Array(repeating: nil, count: 4)
+    @State private var uploading: Int?
+    private var isChinese: Bool { locale.language.languageCode?.identifier == "zh" }
+    private var slots: [String] {
+        ProjectEditStoryGalleryPaint.cells(images: block.sourceFields?["images"]?.array ?? [], layout: block.sourceFields?["layout"])
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            grid
+            captionField
+        }
+    }
+    @ViewBuilder private var grid: some View {
+        let gap = CYDS.Space.x1
+        switch slots.count {
+        case 1:
+            face(0).aspectRatio(16.0 / 10.0, contentMode: .fit)
+        case 2:
+            HStack(spacing: gap) {
+                face(0).aspectRatio(1, contentMode: .fit)
+                face(1).aspectRatio(1, contentMode: .fit)
+            }
+        case 3:
+            Color.clear.aspectRatio(3.0 / 2.0, contentMode: .fit).overlay {
+                GeometryReader { geo in
+                    let right = (geo.size.width - gap) / 3
+                    let left = geo.size.width - gap - right
+                    let stacked = (geo.size.height - gap) / 2
+                    HStack(spacing: gap) {
+                        face(0).frame(width: left, height: geo.size.height)
+                        VStack(spacing: gap) {
+                            face(1).frame(width: right, height: stacked)
+                            face(2).frame(width: right, height: stacked)
+                        }
+                    }
+                }
+            }
+        default:
+            VStack(spacing: gap) {
+                HStack(spacing: gap) {
+                    face(0).aspectRatio(1, contentMode: .fit)
+                    face(1).aspectRatio(1, contentMode: .fit)
+                }
+                HStack(spacing: gap) {
+                    face(2).aspectRatio(1, contentMode: .fit)
+                    face(3).aspectRatio(1, contentMode: .fit)
+                }
+            }
+        }
+    }
+    private func face(_ index: Int) -> some View {
+        let url = slots.indices.contains(index) ? slots[index] : ""
+        let empty = url.isEmpty
+        let label = empty ? (isChinese ? "选图" : "Choose image") : (isChinese ? "换这一格的图" : "Replace this image")
+        return PhotosPicker(selection: pickBinding(index), matching: .images) {
+            ZStack {
+                if empty {
+                    RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                        .fill(CYDS.Tone.raised)
+                    VStack(spacing: CYDS.Space.x1) {
+                        Image(systemName: "plus")
+                            .cyText(.body, weight: .semibold)
+                        Text(verbatim: label).cyText(.caption)
+                    }
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                            .strokeBorder(CYDS.Tone.hairline, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                    }
+                } else {
+                    CYAsyncImage(url: URL(string: url)) { phase in
+                        if let image = phase.image {
+                            image.resizable().scaledToFill()
+                        } else {
+                            CYDS.Tone.raised
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+                }
+                if uploading == index { ProgressView() }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled || uploader == nil || uploading != nil)
+        .accessibilityLabel(Text(verbatim: label))
+        .accessibilityIdentifier("projectEdit.gallery.cell." + String(index))
+    }
+    private var captionField: some View {
+        let prompt = isChinese ? "图片说明" : "Image caption"
+        return ZStack(alignment: .leading) {
+            if block.fieldText("altText").isEmpty {
+                Text(verbatim: prompt)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .accessibilityHidden(true)
+            }
+            TextField("", text: caption)
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+                .accessibilityLabel(Text(verbatim: prompt))
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("projectEdit.gallery.caption")
+    }
+    private var caption: Binding<String> {
+        Binding(get: { block.fieldText("altText") }, set: { value in
+            block.setField("altText", ProjectEditStoryGalleryPaint.caption(value).map(ProjectEditJSON.string))
+        })
+    }
+    private func pickBinding(_ index: Int) -> Binding<PhotosPickerItem?> {
+        Binding(get: { picks.indices.contains(index) ? picks[index] : nil }, set: { next in
+            if picks.count < 4 { picks = Array(repeating: nil, count: 4) }
+            guard picks.indices.contains(index) else { return }
+            picks[index] = next
+            guard let next else { return }
+            Task { await upload(next, index: index) }
+        })
+    }
+    private func upload(_ item: PhotosPickerItem, index: Int) async {
+        guard let uploader, uploading == nil else { return }
+        uploading = index
+        let result = await uploader.upload(items: [item], bizType: "image_free")
+        if let url = result.urls.first,
+           let images = ProjectEditStoryGalleryPaint.filling(images: block.sourceFields?["images"]?.array ?? [], layout: block.sourceFields?["layout"], index: index, url: url) {
+            block.setField("layout", .number(Decimal(ProjectEditStoryGalleryPaint.layout(block.sourceFields?["layout"]))))
+            block.setField("images", .array(images.map(ProjectEditJSON.object)))
+        }
+        if picks.indices.contains(index) { picks[index] = nil }
+        uploading = nil
     }
 }
 

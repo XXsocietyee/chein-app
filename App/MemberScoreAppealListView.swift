@@ -109,12 +109,13 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
                                                 }
                                                 if let layer = MemberScorePlayLayer.opening(row) {
                                                     Button { playLayer = layer } label: {
-                                                        MemberScoreAppealMineRow(row: row, showsChevron: true)
+                                                        MemberScoreAppealMineRow(row: row)
                                                     }
                                                     .buttonStyle(.plain)
                                                     .accessibilityIdentifier("score.mine.row.\(row.id)")
                                                 } else {
-                                                    MemberScoreAppealMineRow(row: row, showsChevron: false)
+                                                    // openAppeal returns without navigating when topicId is missing; the arrow still paints.
+                                                    MemberScoreAppealMineRow(row: row)
                                                         .accessibilityIdentifier("score.mine.row.\(row.id)")
                                                 }
                                             }
@@ -223,9 +224,8 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
 }
 
 /// Mini-program appeal-mine 账号信誉 sheet: 正常 and 受限, with the sentence under each.
+/// The live cy-sheet closes with an icon, not the word 完成.
 private struct MemberScoreReputationSheet: View {
-    @Environment(\.dismiss) private var dismiss
-
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -253,7 +253,6 @@ private struct MemberScoreReputationSheet: View {
             .background(CYDS.Tone.bg)
             .navigationTitle(memberScoreText("score.reputation.sheet.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { CYTextPill("action.done") { dismiss() } } }
         }
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
@@ -278,9 +277,9 @@ private struct MemberScoreReputationRow: View {
 }
 
 /// List row from appeal-mine view.js: kind title, status tag, and topic · day when either exists.
+/// index.wxml paints `rp-row__arrow` on every row, with no condition.
 private struct MemberScoreAppealMineRow: View {
     let row: MemberScoreAppealRow
-    var showsChevron: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
 
@@ -304,13 +303,10 @@ private struct MemberScoreAppealMineRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            if showsChevron {
-                // The row opens a pushed screen from a Button, so it draws the system-style disclosure glyph itself.
-                Image(systemName: "chevron.forward")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
-            }
+            Image(systemName: "chevron.forward")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())

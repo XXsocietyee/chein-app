@@ -84,7 +84,6 @@ private struct ProfileComplaintPresentationKey: Hashable {
     let reader: any CoopFlowReading
     @State private var model: ProfileComplaintPreparationController
     @State private var progress: ProfileComplaintProgressController
-    @State private var confirmingSend = false
     @State private var submittedToast: LocalizedStringKey?
     @State private var sending: ProfileComplaintSubmissionController
     @Environment(\.dismiss) private var dismiss
@@ -157,8 +156,14 @@ private struct ProfileComplaintPresentationKey: Hashable {
                                     Image(systemName: issue == .signIn ? "person.crop.circle.badge.exclamationmark" : issue == .denied ? "lock" : "exclamationmark.triangle")
                                 }
                             } description: {
-                                if issue == .failed {
-                                    Text(LocalizedStringKey(model.isNetworkFailure ? "profile.complaint.read.network" : issue.titleKey))
+                                // index.wxml:31 sub="{{errorMsg}}". issueSourceSubtitle is the server msg, or
+                                // 可投诉活动加载失败，请重试, or 网络异常，请重试 for a network failure.
+                                if issue == .failed, let subtitle = model.issueSourceSubtitle {
+                                    Text(verbatim: subtitle)
+                                        .accessibilityIdentifier("profile.complaint.issue")
+                                } else if issue == .signIn {
+                                    // index.js:176 401 → _showReadLogin fallback 请重新登录 (wxml:19 sub).
+                                    Text(verbatim: locale.pick("请重新登录", "Please sign in again"))
                                         .accessibilityIdentifier("profile.complaint.issue")
                                 }
                             } actions: { CYStateActions {
@@ -242,13 +247,6 @@ private struct ProfileComplaintPresentationKey: Hashable {
             }
         }
         .cyToast(message: $submittedToast, tone: .success)
-        .cySheet(isPresented: $confirmingSend) {
-            MemberComplaintSubmitConfirmSheet {
-                confirmingSend = false
-                if let review = model.review { Task { await sending.send(review: review, isCurrent: { model.contextMatches }) } }
-            }
-            .themeDomain(.player)
-        }
     }
     private func complaintStateTitleKey(_ issue: ProfileComplaintReadIssue) -> String {
         switch issue {
@@ -269,14 +267,16 @@ private struct ProfileComplaintPresentationKey: Hashable {
                         kind: .primary,
                         fullWidth: true
                     ) {
-                        confirmingSend = true
+                        if let review = model.review {
+                            Task { await sending.send(review: review, isCurrent: { model.contextMatches }) }
+                        }
                     }
                     .disabled(!sending.canSend(review: model.review))
                     .accessibilityIdentifier("profile.complaint.submit.action")
                 }
             } else if let topics = model.topics, !topics.isEmpty {
-                // PLY-27-3: one primary 提交投诉 (complaint/index.wxml:75-76). A valid draft goes straight to the
-                // confirm sheet; the review section below only remains as the fallback after a cancel or failure.
+                // PLY-27-3: one primary 提交投诉 (complaint/index.wxml:75-76). A configured draft posts from this
+                // form (index.js:297). With no writer, beginReview stays on the local review screen.
                 CYSubmitButton(
                     LocalizedStringKey(sending.isConfigured ? "profile.complaint.submit.action" : "profile.complaint.review"),
                     doneTitle: "profile.complaint.submit.done",
@@ -284,16 +284,7 @@ private struct ProfileComplaintPresentationKey: Hashable {
                     kind: .primary,
                     fullWidth: true
                 ) {
-                    focused = nil
-                    if !model.beginReview() {
-                        switch model.validation {
-                        case .reasonShort, .reasonLong: focused = .reason
-                        case .contactLong: focused = .contact
-                        default: break
-                        }
-                    } else if sending.isConfigured, sending.canSend(review: model.review) {
-                        confirmingSend = true
-                    }
+                    prepareAndSubmit(topics)
                 }
                 // PLY-27-6: MP complaint/index.js:283-287 keeps 提交投诉 disabled until a topic is chosen and the reason
                 // has 5 characters; over-limit text still reaches the inline message on tap.
@@ -310,10 +301,14 @@ private struct ProfileComplaintPresentationKey: Hashable {
         Group {
             CYGroupedSectionCard("profile.complaint.topic") {
                 HStack(spacing: CYDS.Space.x2) {
-                    Text("profile.complaint.topic").cyText(.body).foregroundStyle(CYDS.Tone.text)
+                    // index.wxml:42 投诉活动* — the asterisk is the required mark (wxss .cp-req).
+                    HStack(spacing: CYDS.Space.x1) {
+                        Text("profile.complaint.topic").cyText(.body).foregroundStyle(CYDS.Tone.text)
+                        Text(verbatim: "*").cyText(.body).foregroundStyle(CYDS.Tone.danger).accessibilityHidden(true)
+                    }
                     Spacer(minLength: 0)
                     Picker("profile.complaint.topic", selection: Binding<Int?>(
-                        get: { model.draft.topicID }, set: { value in model.change { $0.topicID = value } })) {
+                        get: { model.draft.topicID }, set: { value in noteDraftEdit { $0.topicID = value } })) {
                         Text("profile.complaint.chooseTopicPrompt").tag(Optional<Int>.none)
                         ForEach(topics) { topic in
                             topicLabel(topic).tag(Optional(topic.id))
@@ -329,7 +324,7 @@ private struct ProfileComplaintPresentationKey: Hashable {
                     Text("profile.complaint.kind").cyText(.body).foregroundStyle(CYDS.Tone.text)
                     Spacer(minLength: 0)
                     Picker("profile.complaint.kind", selection: Binding<ProfileComplaintKind?>(
-                        get: { model.draft.kind }, set: { value in model.change { $0.kind = value } })) {
+                        get: { model.draft.kind }, set: { value in noteDraftEdit { $0.kind = value } })) {
                         Text("profile.complaint.chooseKindPrompt").tag(Optional<ProfileComplaintKind>.none)
                         ForEach(ProfileComplaintKind.allCases) { kind in
                             Text(LocalizedStringKey(kind.titleKey)).tag(Optional(kind))
@@ -342,8 +337,8 @@ private struct ProfileComplaintPresentationKey: Hashable {
                 .frame(minHeight: CYDS.Size.touch)
             }
             CYRevolutTextArea(
-                label: appLocalized("profile.complaint.reason", locale: locale),
-                text: Binding(get: { model.draft.reason }, set: { value in model.change { $0.reason = value } }),
+                label: appLocalized("profile.complaint.reason", locale: locale) + " *",
+                text: Binding(get: { model.draft.reason }, set: { value in noteDraftEdit { $0.reason = value } }),
                 placeholder: appLocalized("profile.complaint.reasonPlaceholder", locale: locale),
                 errorMessage: reasonErrorMessage,
                 maxLength: 500,
@@ -355,7 +350,7 @@ private struct ProfileComplaintPresentationKey: Hashable {
             .padding(.horizontal, CYDS.Space.pageX)
             CYRevolutField(
                 label: appLocalized("profile.complaint.contact", locale: locale),
-                text: Binding(get: { model.draft.contact }, set: { value in model.change { $0.contact = value } }),
+                text: Binding(get: { model.draft.contact }, set: { value in noteDraftEdit { $0.contact = value } }),
                 placeholder: appLocalized("profile.complaint.contactPlaceholder", locale: locale),
                 errorMessage: contactErrorMessage
             )
@@ -372,6 +367,58 @@ private struct ProfileComplaintPresentationKey: Hashable {
                     .padding(.horizontal, CYDS.Space.pageX)
                     .accessibilityIdentifier("profile.complaint.validation")
             }
+            if case .failed(let failure) = sending.state {
+                // index.wxml:73-74 cy-inline-error title 投诉没有提交, sub submitError, action 重试. The form stays.
+                CYSectionFailure(detail: submitFailureDetail(failure)) {
+                    Text("profile.complaint.notSubmittedTitle")
+                        .accessibilityIdentifier("profile.complaint.submit.failure")
+                } actions: {
+                    Button("action.retry") { prepareAndSubmit(topics) }
+                        .accessibilityIdentifier("profile.complaint.submit.retry")
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .accessibilityIdentifier("profile.complaint.submit.inline")
+            }
+        }
+    }
+    /// index.js:279-288 clears submitError when the activity, type, reason, or contact changes.
+    private func noteDraftEdit(_ update: (inout ProfileComplaintDraft) -> Void) {
+        model.change(update)
+        if case .failed = sending.state { sending.reset() }
+    }
+    /// index.js:297 submit() posts from the form. Validation toasts stay inline here. No writer keeps the local review.
+    private func prepareAndSubmit(_ topics: [ProfileComplaintTopic]) {
+        focused = nil
+        if !model.beginReview() {
+            switch model.validation {
+            case .reasonShort, .reasonLong: focused = .reason
+            case .contactLong: focused = .contact
+            default: break
+            }
+            return
+        }
+        guard sending.isConfigured, let review = model.review else { return }
+        model.continueEditing()
+        guard sending.canSend(review: review) else { return }
+        Task { await sending.send(review: review, isCurrent: { model.contextMatches }) }
+    }
+    /// index.js:335 / :341 / :346: server msg, 提交失败，请重试, 登录状态已失效，请重新进入, or 网络异常，请重试.
+    private func submitFailureDetail(_ failure: ProfileComplaintSubmitFailure) -> Text {
+        switch failure {
+        case .rejected(let message?):
+            let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { return Text(verbatim: trimmed) }
+            return Text("profile.complaint.submit.rejected")
+        case .rejected(nil):
+            return Text("profile.complaint.submit.rejected")
+        case .network:
+            return Text("profile.complaint.submit.network")
+        case .signIn:
+            return Text("profile.complaint.submit.signIn")
+        case .notAvailable:
+            return Text("profile.complaint.submit.notAvailable")
+        case .ambiguous:
+            return Text("profile.complaint.submit.ambiguous")
         }
     }
     private func reviewSection(_ review: ProfileComplaintReview) -> some View {
@@ -392,12 +439,10 @@ private struct ProfileComplaintPresentationKey: Hashable {
             }
             if case .failed(let failure) = sending.state {
                 CYGroupedSectionCard {
-                    Text(LocalizedStringKey(failure.titleKey)).cyText(.body).foregroundStyle(CYColor.dangerText)
+                    Text("profile.complaint.notSubmittedTitle").cyText(.body).foregroundStyle(CYColor.dangerText)
                         .accessibilityIdentifier("profile.complaint.submit.failure")
-                    if case .rejected(let message?) = failure {
-                        Text(verbatim: message).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-                            .accessibilityIdentifier("profile.complaint.submit.serverMessage")
-                    }
+                    submitFailureDetail(failure).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("profile.complaint.submit.serverMessage")
                 }
             }
             VStack(spacing: CYDS.Space.x3) {

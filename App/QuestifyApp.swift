@@ -364,7 +364,7 @@ struct SessionRootView: View {
                         .environment(\.cyTabBarVisibility, roamTabBarVisibility)
                         .modifier(activeSessionBar)
         } else {
-                    SessionCityRoamRoot(liveDestination: { AnyView(RoamLiveSessionView(controller: session.makeRoamLiveSessionController(), localHistoryReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader).environment(\.inGameChannelHost, session.inGameChannelHost).environment(\.roamOfficialArrival, RoamOfficialArrivalDeps(reader: session.officialEventReader, actions: session.officialActionCoordinator)).environment(\.roamRunnerActions, session.roamRunnerActions).environment(\.roamPresenceVisibility, { [weak presenceOwner = session] in await presenceOwner?.setRoamPresenceVisibility(sessionID: $0, visible: $1) }).environment(\.roamClearLocal, { [weak clearOwner = session] in clearOwner?.clearRoamLocalHistory() ?? false }).environment(\.roamDiscoverDestinations, session.roamDiscoverDestinations).environment(\.roamFinishedRecordsArchive, RoamFinishedRecordsUpload.install(on: session))) },
+                    SessionCityRoamRoot(liveDestination: { AnyView(RoamLiveSessionView(controller: session.makeRoamLiveSessionController(), localHistoryReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader, tileMemoryReader: session.roamTileMemoryReader, featureFlags: { await roamFeatureFlags() }).environment(\.inGameChannelHost, session.inGameChannelHost).environment(\.roamOfficialArrival, RoamOfficialArrivalDeps(reader: session.officialEventReader, actions: session.officialActionCoordinator)).environment(\.roamRunnerActions, session.roamRunnerActions).environment(\.roamPresenceVisibility, { [weak presenceOwner = session] in await presenceOwner?.setRoamPresenceVisibility(sessionID: $0, visible: $1) }).environment(\.roamClearLocal, { [weak clearOwner = session] in clearOwner?.clearRoamLocalHistory() ?? false }).environment(\.roamDiscoverDestinations, session.roamDiscoverDestinations).environment(\.roamFinishedRecordsArchive, RoamFinishedRecordsUpload.install(on: session))) },
                                         passportDestination: { AnyView(roamBrowser) }, onChooseArea: { showsAreaPicker = true })
                         .environment(\.cyTabBarVisibility, roamTabBarVisibility)
                         .modifier(activeSessionBar)
@@ -372,8 +372,15 @@ struct SessionRootView: View {
         }
     }
 
+    /// Flags for the live roam map. The `return` stays in this method so a view builder does not treat it as a view.
+    private func roamFeatureFlags() async -> LaunchFeatureFlags {
+        guard let reader = session.g6FeatureFlagsReader() else { return .allOff }
+        if case .loaded(let flags) = await reader.load(token: session.g6Token()) { return flags }
+        return .allOff
+    }
+
     private var roamLiveDestination: AnyView {
-        AnyView(RoamLiveSessionView(controller: session.makeRoamLiveSessionController(), localHistoryReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader).environment(\.inGameChannelHost, session.inGameChannelHost).environment(\.roamOfficialArrival, RoamOfficialArrivalDeps(reader: session.officialEventReader, actions: session.officialActionCoordinator)).environment(\.roamRunnerActions, session.roamRunnerActions).environment(\.roamPresenceVisibility, { [weak presenceOwner = session] in await presenceOwner?.setRoamPresenceVisibility(sessionID: $0, visible: $1) }).environment(\.roamClearLocal, { [weak clearOwner = session] in clearOwner?.clearRoamLocalHistory() ?? false }).environment(\.roamDiscoverDestinations, session.roamDiscoverDestinations).environment(\.roamFinishedRecordsArchive, RoamFinishedRecordsUpload.install(on: session)))
+        AnyView(RoamLiveSessionView(controller: session.makeRoamLiveSessionController(), localHistoryReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader, tileMemoryReader: session.roamTileMemoryReader, featureFlags: { await roamFeatureFlags() }).environment(\.inGameChannelHost, session.inGameChannelHost).environment(\.roamOfficialArrival, RoamOfficialArrivalDeps(reader: session.officialEventReader, actions: session.officialActionCoordinator)).environment(\.roamRunnerActions, session.roamRunnerActions).environment(\.roamPresenceVisibility, { [weak presenceOwner = session] in await presenceOwner?.setRoamPresenceVisibility(sessionID: $0, visible: $1) }).environment(\.roamClearLocal, { [weak clearOwner = session] in clearOwner?.clearRoamLocalHistory() ?? false }).environment(\.roamDiscoverDestinations, session.roamDiscoverDestinations).environment(\.roamFinishedRecordsArchive, RoamFinishedRecordsUpload.install(on: session)))
     }
 
     private func roamEventDestination(_ target: RoamEventDestination) -> AnyView {
@@ -421,12 +428,19 @@ struct SessionRootView: View {
             locateArea: { try await session.locateRoamArea() },
             onOpenAccount: openAccount,
             signInToStart: session.account == nil ? { resume in requestSignIn(then: resume) } : nil,
-            experienceReader: session.roamExperienceReader)
+            experienceReader: session.roamExperienceReader,
+            xmasTopicDestination: { AnyView(SessionTopicDetailView(id: $0, session: session)) },
+            xmasHuntLive: { @MainActor [weak xmasOwner = session] in
+                // Live once the first route's topic reads (the 31 topics are published together).
+                guard let session = xmasOwner, let first = XmasHuntCatalogSource.topicIDs.min() else { return false }
+                return (try? await session.topicReader.topicDetail(id: first)) != nil
+            },
+            xmasAccount: session.account.map { String(describing: $0.id) } ?? "")
     }
 
     /// The shipped roam page (走起, 漫游护照, tools). Owner Q9: the 漫游 root is the map; this page opens from it.
     @ViewBuilder private var roamBrowser: some View {
-                    RoamBrowserView(reader:session.roamReader,nearbyEventsReader:session.roamNearbyEventsReader,nearbyPlayersReader:session.roamNearbyPlayersReader,onChooseArea:{ showsAreaPicker=true },onOpenAccount:{ openAccountOrSignIn() },experienceReader:session.roamExperienceReader, albumMetadataReader:session.roamAlbumMetadataReader, tileMemoryReader:session.roamTileMemoryReader, sessionFactReader:session.roamSessionFactReader, cityDestination: { AnyView(SessionCityPlayerView()) }, territoryDestination: { AnyView(SessionRoamTerritoryView()) }, nearbyTeamsDestination: { AnyView(SessionRoamNearbyTeamsView().environment(\.nearbyTeamsSignIn, { requestSignIn() })) }, stampDestination: { AnyView(SessionRoamStampCameraView()) }, liveDestination: { AnyView(RoamLiveSessionView(controller: session.makeRoamLiveSessionController(), localHistoryReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader).environment(\.inGameChannelHost, session.inGameChannelHost).environment(\.roamOfficialArrival, RoamOfficialArrivalDeps(reader: session.officialEventReader, actions: session.officialActionCoordinator)).environment(\.roamRunnerActions, session.roamRunnerActions).environment(\.roamPresenceVisibility, { [weak presenceOwner = session] in await presenceOwner?.setRoamPresenceVisibility(sessionID: $0, visible: $1) }).environment(\.roamClearLocal, { [weak clearOwner = session] in clearOwner?.clearRoamLocalHistory() ?? false }).environment(\.roamDiscoverDestinations, session.roamDiscoverDestinations).environment(\.roamFinishedRecordsArchive, RoamFinishedRecordsUpload.install(on: session))) }, posterDestination: { AnyView(SessionRoamPosterView(node: $0)) }, eventDestination: { target in
+                    RoamBrowserView(reader:session.roamReader,nearbyEventsReader:session.roamNearbyEventsReader,nearbyPlayersReader:session.roamNearbyPlayersReader,onChooseArea:{ showsAreaPicker=true },onOpenAccount:{ openAccountOrSignIn() },experienceReader:session.roamExperienceReader, albumMetadataReader:session.roamAlbumMetadataReader, tileMemoryReader:session.roamTileMemoryReader, sessionFactReader:session.roamSessionFactReader, cityDestination: { AnyView(SessionCityPlayerView()) }, territoryDestination: { AnyView(SessionRoamTerritoryView()) }, nearbyTeamsDestination: { AnyView(SessionRoamNearbyTeamsView().environment(\.nearbyTeamsSignIn, { requestSignIn() })) }, stampDestination: { AnyView(SessionRoamStampCameraView()) }, liveDestination: { AnyView(RoamLiveSessionView(controller: session.makeRoamLiveSessionController(), localHistoryReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader, tileMemoryReader: session.roamTileMemoryReader, featureFlags: { await roamFeatureFlags() }).environment(\.inGameChannelHost, session.inGameChannelHost).environment(\.roamOfficialArrival, RoamOfficialArrivalDeps(reader: session.officialEventReader, actions: session.officialActionCoordinator)).environment(\.roamRunnerActions, session.roamRunnerActions).environment(\.roamPresenceVisibility, { [weak presenceOwner = session] in await presenceOwner?.setRoamPresenceVisibility(sessionID: $0, visible: $1) }).environment(\.roamClearLocal, { [weak clearOwner = session] in clearOwner?.clearRoamLocalHistory() ?? false }).environment(\.roamDiscoverDestinations, session.roamDiscoverDestinations).environment(\.roamFinishedRecordsArchive, RoamFinishedRecordsUpload.install(on: session))) }, posterDestination: { AnyView(SessionRoamPosterView(node: $0)) }, eventDestination: { target in
                         switch target {
                         case .activity(let id): return AnyView(ActivityDetailView(id: id, reader: session, playReaderForActivity: { session.playReader(for: .activity($0)) }, registrationEnabled: true))
                         case .topic(let id): return AnyView(SessionTopicDetailView(id: id, session: session))
@@ -441,7 +455,7 @@ struct SessionRootView: View {
                             return AnyView(TopicIssueView(issue: .unavailable))
                         }
                         return AnyView(SessionTopicDetailView(id: id, session: session))
-                    }, locationSettings: RoamSystemLocationSettingsProvider(), presentedAsSheet: true)
+                    }, locationSettings: RoamSystemLocationSettingsProvider(), featureFlags: { await roamFeatureFlags() }, presentedAsSheet: true)
                         .environment(\.roamPOIActions, session.makeRoamPOIActions())
                         .environment(\.roamReceivedStampReader, session.roamReceivedStampReader)
                         .environment(\.roamPassportHistoryReader, session.roamPassportHistoryReader)
@@ -776,12 +790,31 @@ struct SessionRootView: View {
         }
         .environment(\.nativeAttributeAuthorProjectFactory, session.nativeAttributeAuthorProjectFactory)
         .environment(\.projectCategoryReader, session)
+        .environment(\.projectEditClubCatalog, ProjectEditClubCatalog {
+            guard let configuration = session.regionalConfiguration?.apiConfiguration, let token = session.token else { return [] }
+            let clubs = (try? await ClubService(configuration: configuration, transport: session.runtimeHTTPTransport).owned(token: token)) ?? []
+            return clubs.map { ProjectEditClubOption(id: $0.id, name: $0.name) }
+        })
             .environment(\.projectNodePlaceReader, session.searchMapReader)
     }
 
     private func chain2<V: View>(_ v: V) -> some View {
         v
         .environment(\.projectChapterAudioPlayback, session.platformConsumers.audioFactory)
+        .environment(\.projectBoundTemplateCopy, ProjectBoundTemplateCopyClient(
+            authorDetail: { id, scope in
+                guard let client = session.playerCapabilityClient() else { throw PlayerCapabilityFailure.signedOut }
+                let raw = try await TemplateAdoptionService(client: client).authorDetail(templateID: id, myScope: scope)
+                guard let object = ProjectEditBoundTemplate.project(raw).object else { throw PlayerCapabilityFailure.malformed }
+                return object
+            },
+            postDraft: { body in
+                guard let client = session.playerCapabilityClient() else { throw PlayerCapabilityFailure.signedOut }
+                guard case .object(let json) = ProjectEditBoundTemplate.governance(.object(body)) else { throw PlayerCapabilityFailure.invalid }
+                let raw = try await TemplateAdoptionService(client: client).postDraft(json)
+                return ProjectEditBoundTemplate.project(raw)
+            }
+        ))
         .environment(\.projectNodeTemplateCreationFactory, {
             .init(coordinator: session.templateAuthoringEditor(), sessionRevision: session.sessionRevision, metadataReader: session,
                   imageSelectionApproved: { session.retainedImagePickerHost.nativeSelectionEnabled })

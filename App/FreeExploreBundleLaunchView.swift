@@ -3,7 +3,7 @@ import SwiftUI
 /// Real-data consumer only. No fixture, transport, factory, or production entry is installed here.
 @MainActor struct FreeExploreBundleLaunchView: View {
     @Bindable var model: FreeExploreBundleLaunchModel
-    /// MKT-7-3b: the authorized read host. With it the page offers the MP 取消预约 / 更换商家 / 商家评价;
+    /// MKT-7-3b: the authorized read host. With it the page offers the MP 取消预约 / 使用每月免费取消 / 更换商家 / 商家评价;
     /// without it (fixtures, the participation-detail mount) the page stays read-only.
     var host: FreeExploreBundleReadHost? = nil
     @State private var bundleAction: FreeExploreBundleAction?
@@ -361,23 +361,24 @@ import SwiftUI
                     } icon: { Image(systemName: "calendar.badge.checkmark") }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("freeBundle.reservation.\(reservation.id.text)")
-                    // BOOKED only. The cancel goes through the quote → confirm form (BundleCancelView); no refund is sent here.
+                    // BOOKED only. Each button opens the quote → confirm form (BundleCancelView) with its own
+                    // useWaiver; no refund is sent here. MP free-explore/index.wxml (de13d8e3): two secondary
+                    // buttons, 取消预约 (data-waiver false) then 使用每月免费取消 (data-waiver true).
                     if reservation.canCancel {
-                        // MKT-7-3b: MP free-explore/index.wxml:58-61 取消预约 (the waiver is the toggle in the quote form).
-                        if offers(.cancel) {
-                            Button(role: .destructive) { bundleAction = .cancel(reservation.id) } label: {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                            Button { bundleAction = .cancel(reservation.id, useWaiver: false) } label: {
                                 Text("reservation.cancel", tableName: table)
                             }
-                            .disabled(model.busy)
+                            .buttonStyle(.cy(.secondary))
+                            .disabled(!offers(.cancel) || model.busy)
                             .accessibilityIdentifier("freeBundle.reservation.canCancel.\(reservation.id.text)")
-                        } else {
-                            Text("reservation.cancel", tableName: table)
-                                .font(.subheadline).foregroundStyle(.secondary)
-                                .accessibilityIdentifier("freeBundle.reservation.canCancel.\(reservation.id.text)")
-                        }
-                        Text("reservation.monthlyWaiver", tableName: table)
-                            .font(.footnote).foregroundStyle(.secondary)
+                            Button { bundleAction = .cancel(reservation.id, useWaiver: true) } label: {
+                                Text("reservation.monthlyWaiver", tableName: table)
+                            }
+                            .buttonStyle(.cy(.secondary))
+                            .disabled(!offers(.cancel) || model.busy)
                             .accessibilityIdentifier("freeBundle.reservation.waiver.\(reservation.id.text)")
+                        }
                     }
                     // MKT-7-3b: MP free-explore/index.wxml:62 商家评价 (public-home → reviews/public → reviews/create).
                     if offers(.review) {

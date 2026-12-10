@@ -27,13 +27,13 @@ struct NearbyTeamCountLine: View {
     }
 }
 
-/// Native segmented 地图 / 列表 switch for the toolbar.
+/// MP nearby wxml:38–42: map and list are icon tabs (aria 地图 / 列表), the selected one filled.
 struct NearbyTeamViewModePicker: View {
     @Binding var mode: NearbyTeamViewMode
     var body: some View {
         Picker("nearby.w208.viewMode", selection: $mode) {
-            Text("nearby.w208.mode.map").tag(NearbyTeamViewMode.map)
-            Text("nearby.w208.mode.list").tag(NearbyTeamViewMode.list)
+            Label("nearby.w208.mode.map", systemImage: "map").labelStyle(.iconOnly).tag(NearbyTeamViewMode.map)
+            Label("nearby.w208.mode.list", systemImage: "list.bullet").labelStyle(.iconOnly).tag(NearbyTeamViewMode.list)
         }.pickerStyle(.segmented).fixedSize().accessibilityIdentifier("nearby.w208.viewMode")
     }
 }
@@ -80,6 +80,7 @@ struct NearbyTeamMapSection: View {
     let onSelectExtra: ((RoamMapItem) -> Void)?
     /// RNEAR-2: full-bleed host (CYMapScaffold) instead of the 270 pt inline map.
     let fillsHeight: Bool
+    @State private var mapHeight: CGFloat = 0
     init(center: RoamSearchArea, teams: [NearbyTeam], focusedID: NearbyTeamID?, items: [RoamMapItem] = [],
          selectedExtraID: String? = nil, onSelectExtra: ((RoamMapItem) -> Void)? = nil, fillsHeight: Bool = false,
          onFocus: @escaping (NearbyTeamID) -> Void) {
@@ -113,18 +114,185 @@ struct NearbyTeamMapSection: View {
                     if rows.count == 1, let item = rows.first { onSelectExtra?(item) }
                 }
             }, fillsHeight: fillsHeight)
+            .background {
+                GeometryReader { geo in
+                    Color.clear.preference(key: NearbyMapHeightKey.self, value: geo.size.height)
+                }
+            }
+            .onPreferenceChange(NearbyMapHeightKey.self) { mapHeight = $0 }
+            .overlay(alignment: .bottom) { strip }
             .accessibilityIdentifier("nearby.w208.map")
     }
+    /// MP `mt-strip` sits on the map, above the page panel's default medium detent (0.58).
+    @ViewBuilder private var strip: some View {
+        if fillsHeight, mapHeight > 0, !teams.isEmpty || !items.isEmpty {
+            VStack(spacing: 0) {
+                NearbyTeamCardStrip(teams: teams, items: items, onTeam: onFocus, onItem: { onSelectExtra?($0) })
+                Color.clear.frame(height: mapHeight * CYPanelDetent.medium.fraction + CYSpacing.sm).allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+private struct NearbyMapHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/// Bottom card strip. After scrolling settles for 2s, the nearest card aligns to the 32rpx page margin (`_snapStripCard`).
+private struct NearbyTeamCardStrip: View {
+    let teams: [NearbyTeam]
+    let items: [RoamMapItem]
+    let onTeam: (NearbyTeamID) -> Void
+    let onItem: (RoamMapItem) -> Void
+    @State private var offset: CGFloat = 0
+    @State private var viewport: CGFloat = 0
+    @State private var scrollID: String?
+    @State private var snap: Task<Void, Never>?
+    private struct Row: Identifiable { let id: String; let team: NearbyTeam?; let item: RoamMapItem? }
+    private var rows: [Row] {
+        teams.map { Row(id: "t\($0.id.rawValue)", team: $0, item: nil) }
+            + items.map { Row(id: "i\($0.id)", team: nil, item: $0) }
+    }
+    var body: some View {
+        let cards = rows
+        if !cards.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: CYSpacing.md) {
+                    ForEach(cards) { row in
+                        card(row)
+                            .containerRelativeFrame(.horizontal) { width, _ in width * 654 / 750 }
+                            .id(row.id)
+                    }
+                }
+                .scrollTargetLayout()
+                .padding(.horizontal, CYSpacing.lg)
+                .background {
+                    GeometryReader { geo in
+                        Color.clear.preference(key: NearbyStripOffsetKey.self, value: -geo.frame(in: .named("nearbyStripSpace")).minX)
+                    }
+                }
+            }
+            .coordinateSpace(name: "nearbyStripSpace")
+            .scrollPosition(id: $scrollID, anchor: .leading)
+            .frame(height: 130)
+            .background {
+                GeometryReader { geo in
+                    Color.clear.preference(key: NearbyStripWidthKey.self, value: geo.size.width)
+                }
+            }
+            .onPreferenceChange(NearbyStripWidthKey.self) { viewport = $0 }
+            .onPreferenceChange(NearbyStripOffsetKey.self) { value in
+                offset = value
+                scheduleSnap(ids: cards.map(\.id))
+            }
+            .onDisappear { snap?.cancel() }
+            .accessibilityIdentifier("nearby.w208.strip")
+        }
+    }
+    /// index.js `_scheduleStripSnap`: 2s after the last scroll, align to `(654 + 24) rpx`.
+    private func scheduleSnap(ids: [String]) {
+        snap?.cancel()
+        let width = viewport
+        guard ids.count >= 2, width > 0 else { return }
+        snap = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            let step = (654 + 24) / 750 * width
+            guard step > 0 else { return }
+            let index = min(ids.count - 1, max(0, Int((offset / step).rounded())))
+            let target = CGFloat(index) * step
+            guard abs(target - offset) >= 2 else { return }
+            scrollID = ids[index]
+        }
+    }
+    @ViewBuilder private func card(_ row: Row) -> some View {
+        let title = row.team.map { NearbyTeamPresentation.heading($0) } ?? row.item?.title ?? ""
+        let cover: String? = {
+            if let team = row.team { return Self.cover(team) }
+            if let item = row.item { return Self.cover(item) }
+            return nil
+        }()
+        Button {
+            if let team = row.team { onTeam(team.id) }
+            else if let item = row.item { onItem(item) }
+        } label: {
+            ZStack(alignment: .bottomLeading) {
+                RoamEntryCover(source: cover, fallbackArt: MPAsset.BannerCover.homeRouteCityPlaceholder)
+                LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
+                VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                    if let team = row.team {
+                        Text(verbatim: "\(team.joinedCount)/\(team.maxMembers)").cyText(.meta, weight: .semibold).foregroundStyle(CYColor.textPrimary)
+                    }
+                    Group {
+                        if title.isEmpty { Text("nearby.untitled") }
+                        else { Text(verbatim: title) }
+                    }
+                    .cyText(.cardTitle).foregroundStyle(CYColor.textPrimary).lineLimit(1)
+                    if let team = row.team { NearbyTeamSubLine(team: team).lineLimit(1) }
+                }
+                .padding(CYSpacing.md)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("nearby.w208.strip.\(row.id)")
+    }
+    private static func cover(_ team: NearbyTeam) -> String? {
+        let face = team.memberAvatars.first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        if let face { return face }
+        return team.leaderAvatar.isEmpty ? nil : team.leaderAvatar
+    }
+    private static func cover(_ item: RoamMapItem) -> String? {
+        if case .place(let place) = item { return place.coverImage }
+        return nil
+    }
+}
+
+private struct NearbyStripOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+private struct NearbyStripWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 struct NearbyTeamListHeader: View {
     @Environment(\.locale) private var locale
     let radius: Int
-    let count: Int
+    /// Nil while the list has not loaded (`num.n` of null → —). A loaded 0 stays 0.
+    let count: Int?
+    init(radius: Int, count: Int?) {
+        self.radius = radius
+        self.count = count
+    }
     var body: some View {
-        // G8-journey S: MP nearby wxml:47 `范围 N 公里内 · N 个` (kmText turns " km" into " 公里"; every list row counts).
-        G8JS.text("g8js.nearby.listHeader \(LocaleDisplay.isChinese(locale) ? G8JSNearbyHeader.chineseRange(radius, locale: locale) : (LocaleDisplay.radius(meters: Double(radius), locale: locale) ?? NearbyTeamPresentation.rangeText(radius))) \(count)")
-            .cyText(.bodyMedium).foregroundStyle(CYColor.textSecondary).accessibilityIdentifier("nearby.w208.listHeader")
+        // MP nearby wxml:47. Stepped ranges keep the catalog line. 全部距离 and an unloaded count are not an integer slot.
+        Group {
+            if radius == NearbyQueryContext.allRadius || count == nil {
+                Text(verbatim: unloadedOrAllLine).cyText(.bodyMedium).foregroundStyle(CYColor.textSecondary)
+            } else if let count {
+                G8JS.text("g8js.nearby.listHeader \(rangeUnit) \(count)")
+                    .cyText(.bodyMedium).foregroundStyle(CYColor.textSecondary)
+            }
+        }
+        .accessibilityIdentifier("nearby.w208.listHeader")
+    }
+    /// `kmText`: `20 公里` / `500 m`. English uses the locale's distance.
+    private var rangeUnit: String {
+        LocaleDisplay.isChinese(locale) ? G8JSNearbyHeader.chineseRange(radius, locale: locale) : (LocaleDisplay.radius(meters: Double(radius), locale: locale) ?? NearbyTeamPresentation.rangeText(radius))
+    }
+    /// `全部距离 · N 个`, or `范围 N 公里内 · — 个` before `listLoaded`.
+    private var unloadedOrAllLine: String {
+        let countText = count.map(String.init) ?? "—"
+        if radius == NearbyQueryContext.allRadius {
+            return PlayAreaPopupCopy.text("全部距离 · \(countText) 个", "All distances · \(countText)", locale: locale)
+        }
+        return PlayAreaPopupCopy.text("范围 \(rangeUnit)内 · \(countText) 个", "Within \(rangeUnit) · \(countText)", locale: locale)
     }
 }
 
@@ -178,9 +346,19 @@ struct NearbyTeamListRow: View {
     let expanded: Bool
     let toggle: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// MP `_listRows`: first of `memberAvatarsJoined`, else `leaderAvatar`. A missing or failed image uses the list fallback.
+    private var coverSource: String? {
+        let face = team.memberAvatars.first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        if let face { return face }
+        return team.leaderAvatar.isEmpty ? nil : team.leaderAvatar
+    }
     var body: some View {
         Button(action: toggle) {
             HStack(alignment: .top, spacing: 12) {
+                // wxml:50–51, 96rpx rounded cover. `discover.webp` is not in the asset catalog; this is the nearby cover already used for a missing image.
+                RoamEntryCover(source: coverSource, fallbackArt: MPAsset.BannerCover.homeRouteCityPlaceholder)
+                    .frame(width: 48, height: 48)
+                    .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
                 VStack(alignment: .leading, spacing: 4) {
                     if NearbyTeamPresentation.heading(team).isEmpty { Text("nearby.untitled").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true) }
                     else { Text(verbatim: NearbyTeamPresentation.heading(team)).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary).fixedSize(horizontal: false, vertical: true) }
@@ -324,6 +502,30 @@ struct NearbyMineMembersText: View {
     }
 }
 
+/// my-teams `mt-err`: the whole sentence is the control. Visible copy uses · ; VoiceOver uses ，.
+struct NearbyRetryLine: View {
+    let visible: LocalizedStringKey
+    let spoken: LocalizedStringKey
+    let identifier: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Text(visible)
+                .cyText(.body)
+                .foregroundStyle(CYColor.dangerText)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(CYSpacing.lg)
+                .frame(minHeight: CYSpacing.minTouchTarget)
+                .background(CYColor.dangerSoft, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(spoken))
+        .accessibilityIdentifier(identifier)
+    }
+}
+
 /// 附近在招募 under an empty 我的: NONE rows only, 需购票 / 可申请, 在地图上看.
 struct NearbyRecruitingSection: View {
     let state: NearbyRecruitingLoad
@@ -342,12 +544,12 @@ struct NearbyRecruitingSection: View {
             case .idle: EmptyView()
             case .loading: CYLoadingStateView(rows: 1, label: "nearby.w208.recruit.loading")
             case .failed:
-                // MP my-teams `openError`: 附近的队伍获取失败 (· 轻点重试 is the retry button).
-                CYEmptyState(systemImage: "exclamationmark.triangle", "nearby.w208.recruit.failedTitle", messageIdentifier: "nearby.w208.recruit.failed",
-                             actionTitle: "action.retry", actionIdentifier: "nearby.w208.recruit.retry", kind: .failure, action: retry)
+                // my-teams `openError`: the tappable line 附近的队伍获取失败 · 轻点重试.
+                NearbyRetryLine(visible: "nearby.w208.recruit.failedLine", spoken: "nearby.w208.recruit.failedSpoken",
+                                identifier: "nearby.w208.recruit.retry", action: retry)
             case .noArea:
-                CYEmptyState(systemImage: "location.slash", "nearby.w208.recruit.noAreaTitle", messageIdentifier: "nearby.w208.recruit.noArea",
-                             actionTitle: "action.retry", actionIdentifier: "nearby.w208.recruit.retry", action: retry)
+                NearbyRetryLine(visible: "nearby.w208.recruit.noAreaLine", spoken: "nearby.w208.recruit.noAreaSpoken",
+                                identifier: "nearby.w208.recruit.retry", action: retry)
             case .loaded:
                 if teams.isEmpty {
                     Text("nearby.w208.recruit.empty").cyText(.body).foregroundStyle(CYColor.textSecondary)

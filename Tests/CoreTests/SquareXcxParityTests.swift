@@ -90,6 +90,51 @@ final class SquareXcxParityTests: XCTestCase {
         XCTAssertFalse(SquarePostCardFacts(try body("a\nb\nc\nd\ne\nf")).bodyExpandable)
         XCTAssertFalse(SquarePostCardFacts(try body(String(repeating: "字", count: 120))).bodyExpandable)
     }
+
+    func testListCardTimeMatchesPostTimeLabel() {
+        XCTAssertEqual(SquareListTime.chinese(china(base.addingTimeInterval(-20)), now: base), "刚刚")
+        XCTAssertEqual(SquareListTime.chinese(china(base.addingTimeInterval(-5 * 60)), now: base), "5 分钟前")
+        XCTAssertEqual(SquareListTime.chinese(china(base.addingTimeInterval(-(2 * 3600 + 7 * 60))), now: base), "2 小时前")
+        XCTAssertEqual(SquareListTime.chinese(china(base.addingTimeInterval(-3 * 86_400)), now: base), "3 天前")
+        XCTAssertEqual(SquareListTime.chinese(china(base.addingTimeInterval(-8 * 86_400)), now: base), "9月13日")
+        XCTAssertEqual(SquareListTime.chinese(china(base.addingTimeInterval(-400 * 86_400)), now: base), "2025年8月17日")
+        XCTAssertNil(SquareListTime.chinese("not a time", now: base))
+    }
+
+    func testListCountBlanksZeroAndMissing() {
+        XCTAssertEqual(SquareCountDisplay.listText(nil), "")
+        XCTAssertEqual(SquareCountDisplay.listText(-2), "")
+        XCTAssertEqual(SquareCountDisplay.listText(0), "")
+        XCTAssertEqual(SquareCountDisplay.listText(4), "4")
+        XCTAssertEqual(SquareCountDisplay.text(nil), SquareCountDisplay.unknownMark)
+        XCTAssertEqual(SquareCountDisplay.text(0), "0")
+        XCTAssertEqual(SquareListCountSpeech.like(liked: false, count: nil), "点赞，当前 0")
+        XCTAssertEqual(SquareListCountSpeech.like(liked: true, count: 2), "取消点赞，当前 2")
+        XCTAssertEqual(SquareListCountSpeech.comment(count: nil), "查看评论，当前 0")
+        XCTAssertEqual(SquareListCountSpeech.repost(reposted: false, count: nil), "转发，当前 0")
+        XCTAssertEqual(SquareListCountSpeech.repost(reposted: true, count: 1), "撤销转发，当前 1")
+    }
+
+    func testListFollowLinkRepostAndSelfOnlyRejection() throws {
+        let hidden = try post(#"{"id":1,"memberId":2,"contents":"a","status":2}"#)
+        XCTAssertTrue(hidden.showsSelfOnlyRejection)
+        XCTAssertTrue(SquarePostCardFacts(hidden).selfOnlyRejection)
+        XCTAssertNil(hidden.isFollowTheUser)
+        XCTAssertNil(hidden.repostedByName)
+        let row = try post(#"{"id":2,"memberId":2,"isFollowTheUser":0,"link":"https://example.invalid/p","repostBy":{"nick":""},"lifecycle":"PUBLISHED","status":2}"#)
+        XCTAssertEqual(row.isFollowTheUser, 0)
+        XCTAssertEqual(row.linkText, "https://example.invalid/p")
+        XCTAssertEqual(row.repostedByName, "")
+        XCTAssertFalse(row.showsSelfOnlyRejection)
+        let club = try post(#"{"id":4,"memberId":2,"source":"club","repostCount":0,"clubId":10,"clubName":"Example"}"#)
+        XCTAssertTrue(club.showsListRepost)
+        XCTAssertEqual(club.repostCount, 0)
+        XCTAssertEqual(SquareCountDisplay.listText(club.repostCount), "")
+        let community = try post(#"{"id":5,"memberId":2,"source":"community","repostCount":3}"#)
+        XCTAssertFalse(community.showsListRepost)
+        XCTAssertEqual(community.repostCount, 3)
+        XCTAssertTrue(try post(#"{"id":6,"memberId":2}"#).showsListRepost)
+    }
 }
 
 private final class DeletionTransport: HTTPTransport {

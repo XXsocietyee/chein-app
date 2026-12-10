@@ -24,19 +24,15 @@ public struct ClubChannelMessagingView: View {
     @State private var activeReplyTarget: MessagingMessage?
     @State private var composerText: String = ""
     @State private var showChannelList: Bool
-    @State private var showRulesSheet: Bool = false
     @State private var showMemberRosterSheet: Bool = false
     @State private var activeChannelTool: ChannelToolbarTool?
     @State private var showRoutePickerSheet: Bool = false
-    @State private var showReportChannelDialog: Bool = false
-    /// mp-club r3 pass 118: the channel-row 举报该频道 names its own channel (not always the open one).
-    @State private var reportChannelTargetID: Int64?
-    @State private var reportChannelTargetName: String = ""
-    /// mp-club r3 pass 118 (MP `onReportPost` / `onReportComment`: 确认举报？平台将尽快处理。; delete behind a confirm):
-    /// message report / block / delete wait for a confirmation instead of acting on the first tap.
+    @State private var showPlusSheet: Bool = false
+    @State private var showMoreSheet: Bool = false
+    @State private var peerReportMemberID: Int?
+    /// Message report and delete wait for a confirmation. Block and hide stay on the IM history.
     @State private var pendingMessageReport: MessagingMessage?
     @State private var pendingMessageDelete: MessagingMessage?
-    @State private var pendingBlockAuthorID: Int?
     @State private var unreadByChannelID: [Int64: Int] = [:]
     @State private var mentionByChannelID: [Int64: Int] = [:]
     @State private var reactionCountsByMessageID: [String: [String: Int]] = [:]
@@ -57,6 +53,12 @@ public struct ClubChannelMessagingView: View {
         case progress
 
         var id: String { rawValue }
+    }
+
+    /// Live `moreItems` rows this screen can run without a second block or hide implementation.
+    private enum ChannelMoreAction: Hashable {
+        case reportMessage
+        case reportPeer
     }
 
     private let rawListing: ChannelDirectoryListing
@@ -220,12 +222,8 @@ public struct ClubChannelMessagingView: View {
             if directoryProjection.groups.isEmpty {
                 let emptyTitle = copy("暂无频道", "No channels yet")
                 let emptyDesc = copy("主理人创建频道后，这里会显示频道列表。", "Channels will appear here once the club owner creates them.")
-                ContentUnavailableView(
-                    emptyTitle,
-                    systemImage: "number",
-                    description: Text(verbatim: emptyDesc)
-                )
-                .frame(maxHeight: .infinity)
+                CYEmptyState(systemImage: "number", verbatimTitle: emptyTitle, verbatimSubtitle: emptyDesc)
+                    .frame(maxHeight: .infinity)
             } else if isCompact && showChannelList {
                 // iPhone: Discord 2-pane rail + dark channel tree.
                 discordCompactChannelWorkspace
@@ -239,58 +237,6 @@ public struct ClubChannelMessagingView: View {
         .background(CYDS.Tone.bg)
         .cyTransparentEdgeNav()
         .themeDomain(.player)
-        .cyDialogSheet(
-            copy("举报频道「#\(reportDialogChannelName)」", "Report channel #\(reportDialogChannelName)"),
-            isPresented: $showReportChannelDialog,
-            titleVisibility: .visible
-        ) {
-            Button(appLocalized("club.channel.report.spam", locale: locale), role: .destructive) {
-                submitChannelReport(reasonCode: "SPAM_SCAM", detail: "频道内容涉及垃圾广告或诈骗")
-            }
-            Button(appLocalized("club.channel.report.harassment", locale: locale), role: .destructive) {
-                submitChannelReport(reasonCode: "HARASSMENT", detail: "频道内容涉及骚扰或辱骂")
-            }
-            Button(appLocalized("club.channel.report.illegal", locale: locale), role: .destructive) {
-                submitChannelReport(reasonCode: "OBJECT_CONTENT", detail: "频道内容违法或令人反感")
-            }
-            Button("action.cancel", role: .cancel) {}
-        } message: {
-            Text(verbatim: copy("平台将尽快处理。", "We'll review it as soon as possible."))
-        }
-        .onChange(of: showReportChannelDialog) { _, isShown in
-            if !isShown { reportChannelTargetID = nil }
-        }
-        .cySheet(isPresented: $showRulesSheet) {
-            NavigationStack {
-                List {
-                    Section {
-                        Text(verbatim: rulesFullText)
-                            .cyText(.body)
-                            .foregroundStyle(CYDS.Tone.text)
-                    }
-                    .listRowBackground(CYDS.Tone.card)
-                }
-                .scrollContentBackground(.hidden)
-                .background(CYDS.Tone.bg)
-                .navigationTitle(copy("俱乐部频道公约与安全守则", "Club channel rules & safety EULA"))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("action.cancel") { showRulesSheet = false }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(copy("同意", "Accept")) {
-                            moderationCoordinator.acceptChannelRules(locale: locale)
-                            showRulesSheet = false
-                        }
-                        .accessibilityLabel(Text(verbatim: copy("我已阅读并同意频道公约", "Accept the channel rules & EULA")))
-                        .accessibilityIdentifier("club.channel.rulesGate.accept")
-                    }
-                }
-            }
-            .themeDomain(.player)
-            .presentationDetents([.medium, .large])
-        }
         .cySheet(isPresented: $showMemberRosterSheet) {
             ClubChannelMemberRosterSheet(
                 clubName: club.name,
@@ -311,6 +257,62 @@ public struct ClubChannelMessagingView: View {
                     sendRouteShareChannelMessage(topic)
                 }
             }
+        }
+        .cySheet(isPresented: Binding(get: { peerReportMemberID != nil }, set: { if !$0 { peerReportMemberID = nil } })) {
+            if let peerReportMemberID {
+                CommunityMemberReportSheet(memberID: peerReportMemberID)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
+        }
+    }
+
+    /// MP im/chat plus sheet: title 发送, items 图片 / 位置 / 路线, immediate select.
+    private var plusSheetItems: [CYOptionSheetItem<IMComposerPlusItem>] {
+        [
+            CYOptionSheetItem(id: .image, title: appLocalized("im.composer.plus.image", locale: locale), identifier: "im.composer.plus.image"),
+            CYOptionSheetItem(id: .location, title: appLocalized("im.composer.plus.location", locale: locale), identifier: "im.composer.plus.location"),
+            CYOptionSheetItem(id: .route, title: appLocalized("im.composer.plus.route", locale: locale), identifier: "im.composer.plus.route")
+        ]
+    }
+
+    /// MP `moreItems` rows this screen can run: 举报这条消息 and 举报对方.
+    /// Block and hide stay on the IM history.
+    private var moreSheetItems: [CYOptionSheetItem<ChannelMoreAction>] {
+        [
+            CYOptionSheetItem(id: .reportMessage, title: appLocalized("im.chat.more.report", locale: locale), isDanger: true, identifier: "im.chat.more.report"),
+            CYOptionSheetItem(id: .reportPeer, title: appLocalized("im.chat.more.reportPeer", locale: locale), isDanger: true, identifier: "im.chat.more.reportPeer")
+        ]
+    }
+
+    private func openPlusItem(_ item: IMComposerPlusItem) {
+        switch item {
+        case .route:
+            guard topicReader != nil else { return }
+            showRoutePickerSheet = true
+        case .image, .location, .poll:
+            break
+        }
+    }
+
+    private func openMoreItem(_ action: ChannelMoreAction) {
+        switch action {
+        case .reportMessage:
+            if let message = latestOtherMessage {
+                pendingMessageReport = message
+            }
+        case .reportPeer:
+            if let senderID = latestOtherMessage?.senderID, senderID > 0 {
+                peerReportMemberID = senderID
+            }
+        }
+    }
+
+    /// MP `doReport` / `doReportPeer`: the latest message from someone else, never the viewer's own row.
+    private var latestOtherMessage: MessagingMessage? {
+        viewportState.messages.map(\.wireMessage).last { message in
+            guard let sender = message.senderID else { return false }
+            return message.id > 0 && sender > 0 && sender != viewerMemberID
         }
     }
 
@@ -350,21 +352,10 @@ public struct ClubChannelMessagingView: View {
         .accessibilityIdentifier("club.channel.moderation.banner")
     }
 
-    private var selectedChannelName: String { selectedChannel?.name ?? "" }
-
-    private var reportDialogChannelName: String {
-        reportChannelTargetID == nil ? selectedChannelName : reportChannelTargetName
-    }
-
     /// mp-club r3 pass 27 (sweep ad55acd94, d4-channel-chat): in a read-only announcement channel a member cannot post,
     /// so the rules gate (which only unlocks posting) is not asked twice; the composer says who can post instead.
     private var isReadOnlyForViewer: Bool {
         selectedChannel?.isReadOnlyAnnouncement == true && !safetyPolicy.canModerateMessages
-    }
-
-    private var composerPlaceholder: String {
-        guard let name = selectedChannel?.name else { return copy("发消息…", "Message…") }
-        return copy("发消息至 #\(name)…", "Message #\(name)…")
     }
 
     private func replyLine(_ target: MessagingMessage) -> String {
@@ -374,58 +365,10 @@ public struct ClubChannelMessagingView: View {
         return copy("回复 \(name)：\(body)", "Replying to \(name): \(body)")
     }
 
-    private var rulesFullText: String {
-        copy(
-            "参与频道发言与治理前，请确认遵守社区安全准则：严禁发布违法违规、骚扰辱骂、欺诈广告及令人反感的内容。被举报内容将在 24 小时内由安全团队审核并处理，违规成员将被删帖并移出或封禁。", "Before posting or moderating, you must agree to our zero-tolerance policy against objectionable content, harassment, and spam. Reported content is reviewed within 24 hours and violators will be removed or banned."
-        )
-    }
-
-    /// One compact row; the full EULA text opens in a sheet. Accepting stays mandatory before posting.
-    private var channelRulesGateRow: some View {
-        ViewThatFits(in: .horizontal) {
-            rulesRowContent(horizontal: true)
-            rulesRowContent(horizontal: false)
-        }
-        .padding(.horizontal)
-        .padding(.vertical, CYSpacing.sm)
-        .background(CYDS.Tone.card)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("club.channel.rulesGate")
-    }
-
-    @ViewBuilder private func rulesRowContent(horizontal: Bool) -> some View {
-        let label = Label {
-            Text(copy("发言前请先阅读频道公约", "Review the channel rules to post"))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .lineLimit(horizontal ? 1 : nil)
-                .fixedSize(horizontal: !horizontal ? false : true, vertical: true)
-        } icon: {
-            Image(systemName: "hand.raised.shield.fill").foregroundStyle(CYColor.warningText)
-        }
-        let button = Button {
-            showRulesSheet = true
-        } label: {
-            Text(copy("查看公约", "Review rules"))
-                .frame(maxWidth: horizontal ? nil : .infinity)
-        }
-        .buttonStyle(.cy(.primary))
-        .accessibilityIdentifier("club.channel.rulesGate.review")
-        if horizontal {
-            HStack(spacing: CYSpacing.sm) { label; Spacer(minLength: CYSpacing.sm); button }
-        } else {
-            VStack(alignment: .leading, spacing: CYSpacing.sm) { label; button }
-        }
-    }
-
-    /// ADA 1128 d4-channel-chat: one header only. The channel name, list button and ··· live in the navigation bar
+    /// ADA 1128 d4-channel-chat: one header only. The channel name, list button and 更多 live in the navigation bar
     /// (`channelTopBar`), so no second bar sits under it.
     @ViewBuilder private var conversationColumn: some View {
         VStack(spacing: 0) {
-            if !moderationCoordinator.hasAcceptedRules && !isReadOnlyForViewer {
-                channelRulesGateRow
-                Divider()
-            }
             if isCompact {
                 channelTranscriptColumn
             } else {
@@ -534,203 +477,40 @@ public struct ClubChannelMessagingView: View {
         }
         ToolbarItem(placement: .principal) {
             if let channel = selectedChannel {
-                let onlineCount = max(1, effectiveMemberRoster.count)
-                VStack(alignment: .center, spacing: 2) {
-                    HStack(spacing: CYDS.Space.x1) {
-                        Image(systemName: channel.isReadOnlyAnnouncement ? "megaphone.fill" : "number")
-                            .cyText(.meta)
-                            .foregroundStyle(CYDS.Tone.text2)
-                            .accessibilityHidden(true)
-                        Text(channel.name)
-                            .cyText(.cardTitle)
-                            .foregroundStyle(CYDS.Tone.text)
-                            .lineLimit(1)
-                    }
-                    HStack(spacing: CYDS.Space.x1) {
-                        HStack(spacing: CYDS.Space.x1) {
-                            Circle()
-                                .fill(CYDS.Tone.success)
-                                .frame(width: 6, height: 6)
-                                .accessibilityHidden(true)
-                            Text(verbatim: copy("\(onlineCount) 在线", "\(onlineCount) online"))
-                                .cyText(.caption)
-                                .monospacedDigit()
-                                .foregroundStyle(CYDS.Tone.text2)
-                        }
-                        .padding(.horizontal, CYDS.Space.x2)
-                        .padding(.vertical, 2)
-                        .background(CYDS.Tone.raised, in: Capsule())
-
-                        if channel.isReadOnlyAnnouncement {
-                            Text(verbatim: copy("公告", "Read only"))
-                                .cyText(.caption)
-                                .foregroundStyle(CYDS.Tone.text3)
-                        } else if channel.isMuted {
-                            Image(systemName: "bell.slash.fill")
-                                .cyText(.caption)
-                                .foregroundStyle(CYDS.Tone.text3)
-                                .accessibilityLabel(Text(verbatim: copy("已开启免打扰", "Muted")))
-                        }
-                    }
-                }
-                .multilineTextAlignment(.center)
-                // a11y-dt r3 run 77: the navigation bar has a fixed height, so a wrapping AX5 headline spilled over the
-                // transcript. Cap it like the system inline title; long-press shows the Large Content Viewer.
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .accessibilityShowsLargeContentViewer()
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
+                // MP im/chat hero is the conversation name alone.
+                Text(channel.name)
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(composerTypeSize.isAccessibilitySize ? 1 : 2)
+                    .multilineTextAlignment(.center)
+                    // a11y-dt r3 run 77: the navigation bar has a fixed height, so a wrapping AX5 headline spilled over the
+                    // transcript. Cap it like the system inline title; long-press shows the Large Content Viewer.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityShowsLargeContentViewer()
+                    .accessibilityAddTraits(.isHeader)
             }
         }
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            if messageSearchDestination != nil {
-                Button {
-                    activeChannelTool = .search
-                } label: {
-                    Image(systemName: "magnifyingglass")
-                        .imageScale(.medium)
-                        .foregroundStyle(CYDS.Tone.text)
-                        .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(verbatim: copy("搜索消息", "Search messages")))
-                .accessibilityIdentifier("club.channel.toolbarSearchButton")
-            }
-
-            if pinnedMessagesDestination != nil {
-                Button {
-                    activeChannelTool = .pins
-                } label: {
-                    Image(systemName: "pin")
-                        .imageScale(.medium)
-                        .foregroundStyle(CYDS.Tone.text)
-                        .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(verbatim: copy("置顶消息", "Pinned messages")))
-                .accessibilityIdentifier("club.channel.toolbarPinsButton")
-            }
-
-            if progressBoardDestination != nil {
-                Button {
-                    activeChannelTool = .progress
-                } label: {
-                    Image(systemName: "chart.bar")
-                        .imageScale(.medium)
-                        .foregroundStyle(CYDS.Tone.text)
-                        .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(verbatim: copy("进度榜", "Progress board")))
-                .accessibilityIdentifier("club.channel.toolbarProgressButton")
-            }
-
+        ToolbarItem(placement: .topBarTrailing) {
+            // MP im/chat nav: one 更多 control. Pins, progress, the roster and channel mute are not `moreItems`.
+            // Block and hide stay on the IM history.
             Button {
-                showMemberRosterSheet = true
+                showMoreSheet = true
             } label: {
-                Image(systemName: "person.2")
-                    .imageScale(.medium)
+                Text("im.chat.more")
+                    .cyText(.bodyMedium)
                     .foregroundStyle(CYDS.Tone.text)
-                    .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(verbatim: copy("成员名册 · \(effectiveMemberRoster.count)", "Members & roles · \(effectiveMemberRoster.count)")))
-            .accessibilityIdentifier("club.channel.toolbarRosterButton")
-
-            Menu {
-                if messageSearchDestination != nil {
-                    Button {
-                        activeChannelTool = .search
-                    } label: {
-                        Label {
-                            Text(verbatim: copy("搜索消息", "Search messages"))
-                        } icon: {
-                            Image(systemName: "magnifyingglass")
-                        }
-                    }
-                    .accessibilityIdentifier("club.channel.menuSearchButton")
-                }
-
-                if pinnedMessagesDestination != nil {
-                    Button {
-                        activeChannelTool = .pins
-                    } label: {
-                        Label {
-                            Text(verbatim: copy("置顶消息", "Pinned messages"))
-                        } icon: {
-                            Image(systemName: "pin")
-                        }
-                    }
-                    .accessibilityIdentifier("club.channel.menuPinsButton")
-                }
-
-                if progressBoardDestination != nil {
-                    Button {
-                        activeChannelTool = .progress
-                    } label: {
-                        Label {
-                            Text(verbatim: copy("进度榜", "Progress board"))
-                        } icon: {
-                            Image(systemName: "chart.bar")
-                        }
-                    }
-                    .accessibilityIdentifier("club.channel.menuProgressButton")
-                }
-
-                Button {
-                    showMemberRosterSheet = true
-                } label: {
-                    Label {
-                        Text(verbatim: copy("成员名册 · \(effectiveMemberRoster.count)", "Members & roles · \(effectiveMemberRoster.count)"))
-                    } icon: {
-                        Image(systemName: "person.2")
-                    }
-                }
-                .accessibilityIdentifier("club.channel.memberRosterButton")
-
-                Divider()
-
-                Button {
-                    guard let channel = selectedChannel else { return }
-                    let nextMuted = !channel.isMuted
-                    Task {
-                        let ok = await moderationCoordinator.muteChannel(
-                            conversationID: Int(channel.id),
-                            muted: nextMuted,
-                            locale: locale
-                        )
-                        if ok { refreshDirectoryProjection() }
-                    }
-                } label: {
-                    Label(selectedChannel?.isMuted == true ? copy("取消频道免打扰", "Unmute channel") : copy("频道免打扰", "Mute channel"),
-                          systemImage: selectedChannel?.isMuted == true ? "bell.slash.fill" : "bell")
-                }
-                .accessibilityIdentifier("club.channel.muteButton")
-
-                Button(role: .destructive) {
-                    showReportChannelDialog = true
-                } label: {
-                    Label(copy("举报当前频道", "Report channel"), systemImage: "flag")
-                }
-                .accessibilityLabel(Text(verbatim: copy("举报当前频道", "Report channel")))
-                .accessibilityIdentifier("club.channel.reportChannelButton")
-            } label: {
-                Image(systemName: "ellipsis.circle")
-                    .imageScale(.large)
                     .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                     .contentShape(Rectangle())
             }
-            .accessibilityLabel(copy("更多", "More"))
-            .accessibilityIdentifier("club.channel.overflowMenu")
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("im.chat.more")
+            .cyOptionDialog(
+                appLocalized("im.chat.more", locale: locale),
+                isPresented: $showMoreSheet,
+                items: moreSheetItems,
+                onSelect: openMoreItem
+            )
         }
-    }
-
-    private var hasChannelToolDestinations: Bool {
-        messageSearchDestination != nil || pinnedMessagesDestination != nil || progressBoardDestination != nil
     }
 
     @ViewBuilder
@@ -757,80 +537,6 @@ public struct ClubChannelMessagingView: View {
         }
     }
 
-    @ViewBuilder
-    private var channelQuickToolStrip: some View {
-        if hasChannelToolDestinations {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: CYDS.Space.x2) {
-                    if messageSearchDestination != nil {
-                        channelQuickToolChip(
-                            title: copy("搜索消息", "Search"),
-                            symbol: "magnifyingglass",
-                            id: "club.channel.quickTool.search"
-                        ) {
-                            activeChannelTool = .search
-                        }
-                    }
-                    if pinnedMessagesDestination != nil {
-                        channelQuickToolChip(
-                            title: copy("置顶消息", "Pinned"),
-                            symbol: "pin.fill",
-                            id: "club.channel.quickTool.pins"
-                        ) {
-                            activeChannelTool = .pins
-                        }
-                    }
-                    if progressBoardDestination != nil {
-                        channelQuickToolChip(
-                            title: copy("进度榜", "Progress"),
-                            symbol: "chart.bar.fill",
-                            id: "club.channel.quickTool.progress"
-                        ) {
-                            activeChannelTool = .progress
-                        }
-                    }
-                    channelQuickToolChip(
-                        title: copy("成员名册", "Members"),
-                        symbol: "person.2.fill",
-                        id: "club.channel.quickTool.members"
-                    ) {
-                        showMemberRosterSheet = true
-                    }
-                }
-                .padding(.horizontal, CYDS.Space.x4)
-                .padding(.vertical, CYDS.Space.x2)
-            }
-            .background(CYDS.Tone.bg)
-            .sensoryFeedback(.selection, trigger: activeChannelTool)
-            .accessibilityIdentifier("club.channel.quickToolStrip")
-        }
-    }
-
-    private func channelQuickToolChip(
-        title: String,
-        symbol: String,
-        id: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: CYDS.Space.x1) {
-                Image(systemName: symbol)
-                    .cyText(.caption)
-                    .accessibilityHidden(true)
-                Text(verbatim: title)
-                    .cyText(.label)
-                    .lineLimit(1)
-            }
-            .foregroundStyle(CYDS.Tone.text)
-            .padding(.horizontal, CYDS.Space.x3)
-            .frame(minHeight: CYDS.Size.chip)
-            .cyGlass(in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: title))
-        .accessibilityIdentifier(id)
-    }
-
     // MARK: - Category-Grouped Sidebar
 
     private var channelCategorySidebar: some View {
@@ -841,23 +547,6 @@ public struct ClubChannelMessagingView: View {
                     .foregroundStyle(CYDS.Tone.text)
                     .lineLimit(1)
                 Spacer(minLength: 0)
-                Button {
-                    showMemberRosterSheet = true
-                } label: {
-                    HStack(spacing: CYDS.Space.x1) {
-                        Image(systemName: "person.2")
-                            .cyText(.caption)
-                        Text(verbatim: "\(effectiveMemberRoster.count)")
-                            .cyText(.caption)
-                            .monospacedDigit()
-                    }
-                    .foregroundStyle(CYDS.Tone.text2)
-                    .padding(.horizontal, CYDS.Space.x2)
-                    .frame(minHeight: CYDS.Size.chip)
-                    .background(CYDS.Tone.raised, in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(verbatim: copy("频道成员与身份组 · \(effectiveMemberRoster.count)", "Members & roles · \(effectiveMemberRoster.count)")))
             }
             .padding(.horizontal, CYDS.Space.x4)
             .padding(.vertical, CYDS.Space.x3)
@@ -942,6 +631,7 @@ public struct ClubChannelMessagingView: View {
                         .cyText(.caption)
                         .foregroundStyle(CYDS.Tone.text3)
                         .accessibilityLabel(Text("messaging.muted"))
+                        .accessibilityIdentifier("club.channel.muteButton")
                 }
             }
             .padding(.horizontal, CYDS.Space.x3)
@@ -957,17 +647,6 @@ public struct ClubChannelMessagingView: View {
         .sensoryFeedback(.selection, trigger: isSelected)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityValue(Text(verbatim: channelSpokenValue(channel)))
-        .contextMenu {
-            Button(role: .destructive) {
-                reportChannelTargetID = channel.id
-                reportChannelTargetName = channel.name
-                showReportChannelDialog = true
-            } label: {
-                Label(copy("举报该频道", "Report channel"), systemImage: "flag")
-            }
-            .accessibilityLabel(Text(verbatim: copy("举报该频道", "Report channel")))
-            .accessibilityIdentifier("club.channel.report")
-        }
     }
 
     /// a11y-dt r3 run 41: VoiceOver read the badge as a bare "2" / "@2" ("at 2"); speak what the count means.
@@ -993,32 +672,20 @@ public struct ClubChannelMessagingView: View {
 
     private var channelTranscriptColumn: some View {
         VStack(spacing: 0) {
-            channelQuickToolStrip
             ZStack(alignment: .bottom) {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: CYSpacing.xl) {
                             if viewportState.hasMoreOlderPages {
-                                Button {
+                                CYLoadMoreRow("messaging.earlier") {
                                     viewportState.prependOlderPage([], hasMore: false, currentTopVisibleMessageID: viewportState.oldestCursorID)
-                                } label: {
-                                    Label(copy("加载更早的频道消息", "Load earlier messages"), systemImage: "arrow.up.circle")
-                                        .font(.footnote)
-                                        .frame(maxWidth: .infinity)
-                                    .frame(minHeight: CYSpacing.minTouchTarget)
                                 }
-                                .buttonStyle(.plain)
                             }
 
                             if burstGroups.isEmpty {
-                                let emptyTitle = copy("还没有消息", "No messages yet")
-                                let emptyDesc = copy("发送第一条消息，开启这个频道的讨论。", "Send the first message to start the conversation.")
-                                ContentUnavailableView(
-                                    emptyTitle,
-                                    systemImage: "bubble.left.and.bubble.right",
-                                    description: Text(verbatim: emptyDesc)
-                                )
-                                .frame(maxWidth: .infinity, minHeight: 200)
+                                // MP im/chat wxml:43 — cy-empty title 还没有消息, no subtitle.
+                                CYEmptyState("messaging.history.empty")
+                                    .frame(maxWidth: .infinity, minHeight: 200)
                             }
 
                             ForEach(burstGroups) { group in
@@ -1045,9 +712,6 @@ public struct ClubChannelMessagingView: View {
                                     },
                                     onReportMessage: { msg in
                                         pendingMessageReport = msg
-                                    },
-                                    onBlockAuthor: { authorID in
-                                        pendingBlockAuthorID = authorID
                                     },
                                     onDeleteMessage: { msg in
                                         pendingMessageDelete = msg
@@ -1095,18 +759,10 @@ public struct ClubChannelMessagingView: View {
         ChannelMessageModerationPrompts(
             pendingReport: $pendingMessageReport,
             pendingDelete: $pendingMessageDelete,
-            pendingBlockAuthorID: $pendingBlockAuthorID,
             viewerMemberID: viewerMemberID,
-            authorName: { authorID in blockNickname(authorID) },
             onReport: { msg, reason in submitMessageReport(msg, reason: reason) },
-            onDelete: { msg in submitMessageDelete(msg) },
-            onBlock: { authorID in submitBlock(authorID) }
+            onDelete: { msg in submitMessageDelete(msg) }
         )
-    }
-
-    private func blockNickname(_ authorID: Int) -> String {
-        effectiveMemberRoster.first(where: { $0.memberID == authorID })?.nickname
-            ?? copy("成员 #\(authorID)", "Member #\(authorID)")
     }
 
     private func submitMessageReport(_ msg: MessagingMessage, reason: String) {
@@ -1129,23 +785,6 @@ public struct ClubChannelMessagingView: View {
                 message: msg,
                 locale: locale
             )
-        }
-    }
-
-    private func submitBlock(_ authorID: Int) {
-        let nickname = blockNickname(authorID)
-        let channelID = Int(selectedChannelID)
-        Task {
-            let didBlock = await moderationCoordinator.blockUser(
-                targetMemberID: authorID,
-                nickname: nickname,
-                shouldBlock: true,
-                activeChannelID: channelID,
-                locale: locale
-            )
-            if didBlock {
-                ugcSafety?.blockedStore.recordLocalBlock(memberID: authorID, authorName: nickname)
-            }
         }
     }
 
@@ -1178,19 +817,7 @@ public struct ClubChannelMessagingView: View {
                 .padding(.top, 6)
             }
 
-            if !moderationCoordinator.hasAcceptedRules && !isReadOnlyForViewer {
-                HStack(spacing: 6) {
-                    Image(systemName: "lock.shield")
-                        .accessibilityHidden(true).foregroundStyle(CYColor.warningText)
-                    Text(copy("请先在上方阅读并同意《俱乐部频道公约》后再发言。", "Please accept the Channel Rules & EULA above before sending messages."))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("club.channel.composer.rulesLocked")
-            } else if isReadOnlyForViewer {
+            if isReadOnlyForViewer {
                 HStack(spacing: 6) {
                     Image(systemName: "megaphone")
                         .accessibilityHidden(true).foregroundStyle(.secondary)
@@ -1204,55 +831,28 @@ public struct ClubChannelMessagingView: View {
             } else {
                 let isEmptyDraft = composerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 HStack(alignment: .bottom, spacing: CYDS.Space.x2) {
-                    if topicReader != nil {
-                        Button {
-                            showRoutePickerSheet = true
-                        } label: {
-                            Image(systemName: "plus")
-                                .cyText(.cardTitle)
-                                .foregroundStyle(CYDS.Tone.text2)
-                                .frame(width: 38, height: 38)
-                                .background(CYDS.Tone.raised, in: Circle())
-                                .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(copy("分享路线", "Share route"))
-                        .accessibilityIdentifier("club.channel.composer.routePicker")
-                    } else {
-                        Menu {
-                            if pinnedMessagesDestination != nil {
-                                Button {
-                                    activeChannelTool = .pins
-                                } label: {
-                                    Label(copy("置顶消息", "Pinned messages"), systemImage: "pin")
-                                }
-                            }
-                            if progressBoardDestination != nil {
-                                Button {
-                                    activeChannelTool = .progress
-                                } label: {
-                                    Label(copy("进度榜", "Progress board"), systemImage: "chart.bar")
-                                }
-                            }
-                            Button {
-                                showMemberRosterSheet = true
-                            } label: {
-                                Label(copy("成员名册", "Members"), systemImage: "person.2")
-                            }
-                        } label: {
-                            Image(systemName: "plus")
-                                .cyText(.cardTitle)
-                                .foregroundStyle(CYDS.Tone.text2)
-                                .frame(width: 38, height: 38)
-                                .background(CYDS.Tone.raised, in: Circle())
-                                .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
-                                .contentShape(Rectangle())
-                        }
-                        .accessibilityLabel(copy("更多操作", "More actions"))
+                    Button {
+                        showPlusSheet = true
+                    } label: {
+                        Image(systemName: "plus")
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .frame(width: 38, height: 38)
+                            .background(CYDS.Tone.raised, in: Circle())
+                            .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: copy("添加图片、位置或路线", "Add a photo, location, or route")))
+                    .accessibilityIdentifier("im.composer.plus")
+                    .cyOptionDialog(
+                        appLocalized("message.send.button", locale: locale),
+                        isPresented: $showPlusSheet,
+                        items: plusSheetItems,
+                        onSelect: openPlusItem
+                    )
 
-                    TextField(composerPlaceholder, text: $composerText, axis: .vertical)
+                    TextField("message.send.placeholder", text: $composerText, axis: .vertical)
                         .cyText(.body)
                         .foregroundStyle(CYDS.Tone.text)
                         .lineLimit(composerTypeSize.isAccessibilitySize ? 1...3 : 1...5)
@@ -1291,29 +891,6 @@ public struct ClubChannelMessagingView: View {
     }
 
     // MARK: - Actions
-
-    private func submitChannelReport(reasonCode: String, detail: String) {
-        let targetID: Int64
-        let targetName: String
-        if let rowID = reportChannelTargetID {
-            targetID = rowID
-            targetName = reportChannelTargetName
-        } else if let channel = selectedChannel {
-            targetID = channel.id
-            targetName = channel.name
-        } else {
-            return
-        }
-        Task {
-            _ = await moderationCoordinator.reportChannel(
-                channelID: Int(targetID),
-                channelName: targetName,
-                reasonCode: reasonCode,
-                detail: detail,
-                locale: locale
-            )
-        }
-    }
 
     private func toggleReaction(_ emoji: String, for messageID: String) {
         let key = "\(messageID)|\(emoji)"
@@ -1373,7 +950,6 @@ public struct ClubChannelMessagingView: View {
     }
 
     private func sendOptimisticChannelMessage() {
-        guard moderationCoordinator.hasAcceptedRules else { return }
         let trimmed = composerText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         let replyID = activeReplyTarget?.id
@@ -1407,7 +983,6 @@ public struct ClubChannelMessagingView: View {
     }
 
     private func sendRouteShareChannelMessage(_ topic: TopicSummary) {
-        guard moderationCoordinator.hasAcceptedRules else { return }
         let body = copy("【路线分享】\(topic.name) (#\(topic.id))", "[Route] \(topic.name) (#\(topic.id))")
         let channelID = Int(selectedChannelID)
         let clientID = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
@@ -1501,7 +1076,6 @@ private struct ChannelBurstGroupCard: View {
     let onReply: (MessagingMessage) -> Void
     let onRetrySend: (String) -> Void
     let onReportMessage: (MessagingMessage) -> Void
-    let onBlockAuthor: (Int) -> Void
     let onDeleteMessage: (MessagingMessage) -> Void
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -1693,18 +1267,9 @@ private struct ChannelBurstGroupCard: View {
                 Button(role: .destructive) {
                     onReportMessage(item.message)
                 } label: {
-                    Label(copy("举报该消息", "Report message"), systemImage: "exclamationmark.bubble")
+                    Label("im.chat.more.report", systemImage: "exclamationmark.bubble")
                 }
-                .accessibilityLabel(Text(verbatim: copy("举报该消息", "Report message")))
                 .accessibilityIdentifier("club.channel.message.report")
-
-                Button(role: .destructive) {
-                    onBlockAuthor(senderID)
-                } label: {
-                    Label(copy("拉黑该用户", "Block user"), systemImage: "hand.raised.fill")
-                }
-                .accessibilityLabel(Text(verbatim: copy("拉黑该用户", "Block user")))
-                .accessibilityIdentifier("club.channel.message.block")
             }
 
             if senderID == viewerMemberID || policy.canModerateMessages {
@@ -1916,23 +1481,6 @@ public struct ClubChannelMemberRosterSheet: View {
                                 .accessibilityElement(children: .combine)
                                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                     if member.memberID != policy.viewerMemberID {
-                                        let isBlocked = coordinator.blockedSenderIDs.contains(member.memberID)
-                                        Button(isBlocked ? copy("取消拉黑", "Unblock") : copy("拉黑", "Block")) {
-                                            Task {
-                                                _ = await coordinator.blockUser(
-                                                    targetMemberID: member.memberID,
-                                                    nickname: member.nickname,
-                                                    shouldBlock: !isBlocked,
-                                                    activeChannelID: activeChannelID,
-                                                    locale: locale
-                                                )
-                                            }
-                                        }
-                                        // a11y-dt r3: white swipe label on orange was ~2.2:1; dark grey keeps it above 4.5:1.
-                                        .tint(Color(uiColor: .darkGray))
-                                        .accessibilityLabel(Text(verbatim: isBlocked ? copy("取消拉黑", "Unblock") : copy("拉黑", "Block")))
-                                        .accessibilityIdentifier("club.channel.roster.block")
-
                                         Button(copy("举报", "Report")) {
                                             Task {
                                                 _ = await coordinator.reportUser(
@@ -2187,16 +1735,15 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
             case let .failed(message, _):
                 let titleText = copy("频道加载失败", "Couldn't load channels")
                 let retryText = copy("重试", "Retry")
-                ContentUnavailableView {
-                    Label(titleText, systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(verbatim: message)
-                } actions: { CYStateActions {
-                    Button(retryText) { reloadRevision &+= 1 }
-                        .buttonStyle(.cy(.secondary, fullWidth: false))
-                } }
+                CYEmptyState(
+                    systemImage: "exclamationmark.triangle",
+                    LocalizedStringKey(stringLiteral: titleText),
+                    detailVerbatim: message,
+                    messageIdentifier: "club.channels.error",
+                    actionTitle: LocalizedStringKey(stringLiteral: retryText),
+                    action: { reloadRevision &+= 1 }
+                )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityIdentifier("club.channels.error")
 
             case let .loaded(context):
                 let workspace = context.workspace, roster = context.roster, viewerMemberID = context.viewerMemberID
@@ -2342,18 +1889,14 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
     }
 }
 
-/// mp-club r3 pass 118: confirmations for the channel chat message menu. MP `pages/club/detail` reports a post or comment
-/// only after 确认举报？平台将尽快处理。 and deletes behind a confirm; the app adds the reason choice the toolbar
-/// 举报当前频道 already offers, and the reason text sent is the fixed Chinese label the review desk reads.
+/// Confirmations for the channel message menu. Report uses the live wording 举报这条消息.
+/// Block and hide stay on the IM history.
 struct ChannelMessageModerationPrompts: ViewModifier {
     @Binding var pendingReport: MessagingMessage?
     @Binding var pendingDelete: MessagingMessage?
-    @Binding var pendingBlockAuthorID: Int?
     let viewerMemberID: Int
-    let authorName: (Int) -> String
     let onReport: (MessagingMessage, String) -> Void
     let onDelete: (MessagingMessage) -> Void
-    let onBlock: (Int) -> Void
 
     @Environment(\.locale) private var locale
 
@@ -2367,22 +1910,14 @@ struct ChannelMessageModerationPrompts: ViewModifier {
         Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })
     }
 
-    private var blockShown: Binding<Bool> {
-        Binding(get: { pendingBlockAuthorID != nil }, set: { if !$0 { pendingBlockAuthorID = nil } })
-    }
-
     private var deleteIsOwn: Bool {
         (pendingDelete?.senderID ?? 0) == viewerMemberID
-    }
-
-    private var blockName: String {
-        authorName(pendingBlockAuthorID ?? 0)
     }
 
     func body(content: Content) -> some View {
         content
             .cyDialogSheet(
-                copy("举报该消息", "Report message"),
+                appLocalized("im.chat.more.report", locale: locale),
                 isPresented: reportShown,
                 titleVisibility: .visible,
                 presenting: pendingReport
@@ -2413,20 +1948,6 @@ struct ChannelMessageModerationPrompts: ViewModifier {
                 Button("action.cancel", role: .cancel) {}
             } message: { _ in
                 Text(verbatim: copy("频道里的所有人都将看不到这条消息，此操作无法撤销。", "Everyone in the channel will stop seeing it. This can't be undone."))
-            }
-            .cyDialogSheet(
-                copy("拉黑 \(blockName)？", "Block \(blockName)?"),
-                isPresented: blockShown,
-                titleVisibility: .visible,
-                presenting: pendingBlockAuthorID
-            ) { authorID in
-                Button(copy("拉黑", "Block"), role: .destructive) {
-                    onBlock(authorID)
-                }
-                .accessibilityIdentifier("club.channel.message.blockConfirm")
-                Button("action.cancel", role: .cancel) {}
-            } message: { _ in
-                Text(verbatim: copy("你将不再看到 TA 的消息。", "You won't see their messages anymore."))
             }
     }
 }

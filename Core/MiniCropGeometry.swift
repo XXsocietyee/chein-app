@@ -20,14 +20,33 @@ public enum MiniCropGeometry {
     /// Ratios callers pass through `cropInit` today: free, 1:1, 16:9, 4:3, 3:4, 5:4, 4:5, 9:16.
     public static let presets = ["free", "1:1", "16:9", "4:3", "3:4", "5:4", "4:5", "9:16"]
 
-    /// Largest frame of `ratio` (or the source ratio when free) that fits the available box.
+    /// pages/crop/index.js `FRAME_GAP`: the fitted image stays this far from every stage edge.
+    public static let frameGap = 24.0
+    /// pages/crop/index.js `FRAME_MAX_W`: the frame is never wider than this.
+    public static let frameMaxWidth = 342.0
+
+    /// Largest frame of `ratio` (or the source ratio when free) inside the image as fitted
+    /// into the stage inset by `frameGap` on every side. Width is capped at `frameMaxWidth`.
     public static func frame(ratio literal: String?, imageWidth: Double, imageHeight: Double,
                              availableWidth: Double, availableHeight: Double) -> (width: Double, height: Double)? {
         guard imageWidth > 0, imageHeight > 0, availableWidth > 0, availableHeight > 0 else { return nil }
-        let r = ratio(literal) ?? imageWidth / imageHeight
-        var w = availableWidth, h = w / r
-        if h > availableHeight { h = availableHeight; w = h * r }
-        return (w, h)
+        let insetWidth = availableWidth - frameGap * 2
+        let insetHeight = availableHeight - frameGap * 2
+        guard insetWidth > 0, insetHeight > 0 else { return nil }
+        let fit = min(insetWidth / imageWidth, insetHeight / imageHeight)
+        guard fit.isFinite, fit > 0 else { return nil }
+        let shownWidth = imageWidth * fit
+        let shownHeight = imageHeight * fit
+        let r = ratio(literal) ?? (imageWidth / imageHeight)
+        guard r.isFinite, r > 0 else { return nil }
+        var frameWidth = min(frameMaxWidth, shownWidth)
+        var frameHeight = frameWidth / r
+        if frameHeight > shownHeight {
+            frameHeight = shownHeight
+            frameWidth = frameHeight * r
+        }
+        guard frameWidth > 0, frameHeight > 0, frameWidth.isFinite, frameHeight.isFinite else { return nil }
+        return (frameWidth, frameHeight)
     }
 
     static func baseScale(imageWidth: Double, imageHeight: Double, frameWidth: Double, frameHeight: Double) -> Double {

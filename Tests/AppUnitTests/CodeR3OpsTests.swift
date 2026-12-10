@@ -81,6 +81,19 @@ final class CodeR3OpsTests: XCTestCase {
         let zero = try JSONDecoder().decode(ClubRecord.self, from: Data(#"{"id":9,"isOwner":true,"pendingJoinRequestCount":0}"#.utf8))
         XCTAssertEqual(ClubWorkbenchSummary(club: zero).now, .clear)
         XCTAssertEqual(ClubWorkbenchSummary.display(0), "0")
+
+        let known = ClubWorkbenchCounts(topicStats: [.object(["pendingVerifyCount": .integer(0)])], calendar: nil)
+        let wired = ClubWorkbenchSummary(club: unknown, counts: known)
+        XCTAssertEqual(wired.pendingCheckins, 0)
+        XCTAssertNil(wired.sessionsThisWeek)
+        XCTAssertEqual(ClubWorkbenchSummary.display(wired.pendingCheckins), "0")
+        XCTAssertEqual(ClubWorkbenchSummary.display(wired.sessionsThisWeek), "—")
+        let missing = ClubWorkbenchSummary(club: unknown, counts: ClubWorkbenchCounts(topicStats: [], calendar: nil))
+        XCTAssertNil(missing.pendingCheckins)
+        XCTAssertEqual(ClubWorkbenchSummary.display(missing.pendingCheckins), "—")
+        XCTAssertEqual(ClubGroupCodeAlbumSave.classify(message: "saveImageToPhotosAlbum:fail auth deny"), .denied)
+        XCTAssertEqual(ClubGroupCodeAlbumSave.classify(message: "saveImageToPhotosAlbum:fail cancel"), .cancelled)
+        XCTAssertEqual(ClubGroupCodeAlbumSave.classify(message: "saveImageToPhotosAlbum:fail"), .writeFailed)
     }
 
     func testClubR4CopyIsBilingual() {

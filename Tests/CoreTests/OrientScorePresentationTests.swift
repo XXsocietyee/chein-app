@@ -50,6 +50,17 @@ final class OrientScorePresentationTests: XCTestCase {
         XCTAssertEqual(summary.appeals.map(\.statusText), ["Pending"])
     }
 
+    func testSettlementKeepsSettledAtAndDropsNull() throws {
+        func settlement(_ extra: String) -> String {
+            "{\"state\":\"SETTLED\",\"settlementId\":\"5\",\"sessionId\":\"9\",\"totalCenti\":1700,\"pointsAwarded\":17,\"xpAwarded\":8,\"idempotencyKey\":\"k-s\"\(extra)}"
+        }
+        XCTAssertEqual(try decode(settlement: settlement(",\"settledAt\":1710000000000")).settlement?.settledAt, .integer(1710000000000))
+        XCTAssertEqual(try decode(settlement: settlement(",\"settledAt\":\"server sent\"")).settlement?.settledAt, .string("server sent"))
+        XCTAssertEqual(try decode(settlement: settlement(",\"settledAt\":true")).settlement?.settledAt, .bool(true))
+        XCTAssertNil(try decode(settlement: settlement(",\"settledAt\":null")).settlement?.settledAt)
+        XCTAssertNil(try decode(settlement: settlement("")).settlement?.settledAt)
+    }
+
     func testSettlementSummaryAndPhaseForDisqualified() throws {
         let settlement = "{\"state\":\"SETTLED\",\"settlementId\":\"5\",\"sessionId\":\"9\",\"totalCenti\":1700,\"pointsAwarded\":17,\"xpAwarded\":8,\"idempotencyKey\":\"k-s\"}"
         let summary = OrientScorePresentation.summary(from: try decode(settlement: settlement, status: 3))

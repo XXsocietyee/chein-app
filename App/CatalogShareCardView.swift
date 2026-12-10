@@ -39,6 +39,11 @@ import UIKit
             // A single pin is a position; only a route shape (two or more points) stays without the place name.
             if copy.silhouette.count < 2 { copy.silhouette = [] }
         }
+        // The page link becomes a camera-scannable QR on the bitmap. https opens in Safari until the
+        // association file is hosted (`QUESTIFY_ASSOCIATED_DOMAINS` stays NO).
+        if copy.scanURL == nil, let link, PlayerShareScanLink.accepts(link) {
+            copy.scanURL = link
+        }
         return copy
     }
 
@@ -215,5 +220,137 @@ import UIKit
         Task { @MainActor in
             machine.send(.rendered(CYShareCardRenderer.render(renderContent, style: renderStyle)))
         }
+    }
+}
+
+/// Image card plus save. The bitmap is `CYShareCard` (local QR when `scanURL` is a camera-scannable URL).
+/// Mini-program share cards put a WeChat code in the footer; this sheet does not.
+@MainActor struct PlayerShareCardSheet: View {
+    let content: CYShareCardContent
+    var style: CYShareCardStyle = CYShareCardStyle(template: .poster, ratio: .story, tint: .ink)
+    /// https cover downloaded before the bitmap is drawn. Non-https strings are ignored.
+    var coverHTTPS: String? = nil
+    var titleKey: LocalizedStringKey = "roam.share.title"
+    var saveKey: LocalizedStringKey = "playerShare.session.save"
+    var backKey: LocalizedStringKey = "playerShare.session.back"
+    var generatingKey: LocalizedStringKey = "playerShare.session.generating"
+    var showsCopy = false
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @QuestifyReduceMotion private var reduceMotion
+    @StateObject private var saver = JourneySettlePosterSaver()
+    @State private var image: UIImage?
+    @State private var rendering = true
+    @State private var copied = false
+    @State private var shareImage = false
+    @State private var stamped = CYShareCardContent(kind: .activity, eyebrow: "", title: "", artSeed: "", artSymbol: "", brand: "")
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: CYSpacing.lg) {
+                    if rendering && image == nil {
+                        ProgressView { Text(generatingKey) }
+                            .frame(maxWidth: .infinity, minHeight: 240)
+                            .accessibilityIdentifier("playerShare.generating")
+                    }
+                    if let image {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxWidth: 360)
+                            .clipShape(RoundedRectangle(cornerRadius: CYRadius.xl, style: .continuous))
+                            .accessibilityLabel(Text(verbatim: stamped.accessibilitySummary))
+                            .transition(.opacity)
+                    }
+                    if let notice = saver.notice { noticeLine(notice) }
+                    Button {
+                        saver.save(image)
+                    } label: {
+                        Group {
+                            if saver.notice == .saved { Label(saveKey, systemImage: "checkmark") }
+                            else { Label(saveKey, systemImage: "square.and.arrow.down") }
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.cy(.primary, fullWidth: true))
+                    .disabled(image == nil || saver.busy || saver.notice == .saved)
+                    .accessibilityIdentifier("playerShare.save")
+                    if image != nil {
+                        Button { shareImage = true } label: {
+                            Label("mp.common.share", systemImage: "square.and.arrow.up")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.cy(.secondary, fullWidth: true))
+                        .accessibilityIdentifier("playerShare.shareImage")
+                    }
+                    if showsCopy, let text = copyText {
+                        Button {
+                            LocalPasteboard.copy(text)
+                            copied = true
+                        } label: {
+                        Label {
+                            Text(LocalizedStringKey(copied ? "playerShare.copied" : "playerShare.copy"))
+                        } icon: {
+                            Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                        }
+                        .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.cy(.secondary, fullWidth: true))
+                        .accessibilityIdentifier("playerShare.copy")
+                    }
+                    Button(backKey) { dismiss() }
+                        .buttonStyle(.cy(.secondary, fullWidth: true))
+                        .accessibilityIdentifier("playerShare.back")
+                }
+                .padding(CYSpacing.pageHorizontal)
+                .animation(CYMotion.token(.enter, reduceMotion: reduceMotion), value: image != nil)
+            }
+            .background(CYColor.bgPage.ignoresSafeArea())
+            .navigationTitle(Text(titleKey))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(backKey) { dismiss() }
+                }
+            }
+        }
+        .task { await render() }
+        .sheet(isPresented: $shareImage) {
+            if let image { JourneyActivityShareSheet(items: [image]) }
+        }
+        .cyDialogSheet(Text("g5j.settle.photosTitle", tableName: G5J.table), isPresented: $saver.permissionPrompt) {
+            Button { saver.openSettings() } label: { G5J.text("g5j.settle.openSettings") }
+            Button(role: .cancel) { saver.dropPending() } label: { G5J.text("g5j.settle.notNow") }
+        } message: {
+            G5J.text("g5j.settle.photosBody")
+        }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { saver.resumeAfterSettings() } }
+    }
+
+    private var copyText: String? {
+        guard let url = stamped.scanURL, PlayerShareScanLink.accepts(url) else { return nil }
+        return url.absoluteString
+    }
+
+    @ViewBuilder private func noticeLine(_ notice: JourneySettlePosterSaver.Notice) -> some View {
+        switch notice {
+        case .rendering: EmptyView()
+        case .saved: Text("playerShare.saved").foregroundStyle(CYColor.textSecondary)
+        case .failed: Text("playerShare.saveFailed").foregroundStyle(CYColor.dangerText)
+        }
+    }
+
+    private func render() async {
+        var next = content
+        if next.coverImageData == nil, let raw = coverHTTPS, let url = URL(string: raw), url.scheme?.lowercased() == "https",
+           let (data, _) = try? await URLSession.shared.data(from: url), UIImage(data: data) != nil {
+            next.coverImageData = data
+        }
+        if let scan = next.scanURL, !PlayerShareScanLink.accepts(scan) { next.scanURL = nil }
+        stamped = next
+        image = CYShareCardRenderer.render(next, style: style)
+        rendering = false
     }
 }

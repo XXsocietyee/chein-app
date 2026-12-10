@@ -20,20 +20,11 @@ struct SquareDeletionConfirmView: View {
         switch target {
         case .post:
             if let excerpt {
-                return appLocalized("square.xcx.delete.postTitle \(excerpt)", locale: locale)
+                return locale.pick("删除这条动态「\(excerpt)」？", "Delete the post “\(excerpt)”?")
             }
-            return appLocalized("square.xcx.delete.postTitleImageOnly", locale: locale)
+            return locale.pick("删除这条动态「(仅图片动态)」？", "Delete this post (images only)?")
         case .comment:
-            return appLocalized("square.xcx.delete.commentTitle", locale: locale)
-        }
-    }
-
-    private var messageText: String {
-        switch target {
-        case .post:
-            return appLocalized("square.xcx.delete.postCascade", locale: locale)
-        case .comment:
-            return appLocalized("square.xcx.delete.commentIrreversible", locale: locale)
+            return locale.pick("删除这条评论？", "Delete this comment?")
         }
     }
 
@@ -50,12 +41,12 @@ struct SquareDeletionConfirmView: View {
         switch target {
         case .post:
             return [
-                (systemImage: "bubble.left.and.exclamationmark.bubble.right", text: appLocalized("square.delete.c1", locale: locale)),
-                (systemImage: "exclamationmark.triangle", text: appLocalized("square.delete.c2", locale: locale))
+                (systemImage: "bubble.left.and.exclamationmark.bubble.right", text: appLocalized("square.xcx.delete.postCascade", locale: locale)),
+                (systemImage: "exclamationmark.triangle", text: appLocalized("square.xcx.delete.postIrreversible", locale: locale))
             ]
         case .comment:
             return [
-                (systemImage: "exclamationmark.triangle", text: appLocalized("square.delete.c2", locale: locale))
+                (systemImage: "exclamationmark.triangle", text: appLocalized("square.xcx.delete.commentIrreversible", locale: locale))
             ]
         }
     }
@@ -69,8 +60,6 @@ struct SquareDeletionConfirmView: View {
                     }
                 } header: {
                     Text(verbatim: titleText)
-                } footer: {
-                    Text(verbatim: messageText)
                 }
                 Section {
                     Button(role: .destructive) { Task { await coordinator.confirm() } } label: {
@@ -98,11 +87,11 @@ struct SquareDeletionConfirmView: View {
         .presentationDetents([.medium, .large])
         .cyDomainScreen(.player)
     }
-    /// Source excerpt: first 12 characters plus "…", or nil for an image-only post.
+    /// `postExcerpt`: collapse whitespace, then the first 12 characters plus "…". Nil when blank so the title can fill 「(仅图片动态)」.
     static func excerpt(_ contents: String?) -> String? {
-        let text = (contents ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return nil }
-        return text.count > 12 ? String(text.prefix(12)) + "…" : text
+        let flat = (contents ?? "").split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        guard !flat.isEmpty else { return nil }
+        return flat.count > 12 ? String(flat.prefix(12)) + "…" : flat
     }
 }
 
@@ -110,12 +99,16 @@ struct SquareDeletionConfirmView: View {
 struct SquareDeletionStatusView: View {
     let coordinator: SquareDeletionCoordinator
     let verify: () -> Void
+    @Environment(\.locale) private var locale
     var body: some View {
         switch coordinator.phase {
         case .done(let target):
             if case .post = target {
-                Label { Text("square.xcx.delete.postDone") } icon: { Image(systemName: "checkmark.circle").foregroundStyle(CYColor.successText) }
-                    .accessibilityIdentifier("square.delete.done")
+                VStack(alignment: .leading, spacing: 4) {
+                    Label { Text(verbatim: locale.pick("已删除", "Deleted")) } icon: { Image(systemName: "checkmark.circle").foregroundStyle(CYColor.successText) }
+                        .accessibilityIdentifier("square.delete.done")
+                    Text(verbatim: locale.pick("你的推文已被删除", "Your post has been removed."))
+                }
             } else {
                 Label { Text("square.xcx.delete.commentDone") } icon: { Image(systemName: "checkmark.circle").foregroundStyle(CYColor.successText) }
                     .accessibilityIdentifier("square.delete.done")

@@ -38,6 +38,7 @@ import SwiftUI
     @State private var looking = false
     /// Counts rejected codes (format or lookup) so each rejection plays one warning haptic.
     @State private var rejectTicks = 0
+    @Environment(\.locale) private var locale
     private static let maxCodeLength = 40
     /// The preset values let design fixtures open the page on a typed code with its MP error showing;
     /// every app caller leaves them at their defaults (empty field, no error).
@@ -51,9 +52,18 @@ import SwiftUI
         _invalid = State(initialValue: presetInvalid)
         _lookupReason = State(initialValue: presetReason)
     }
+    private func clearCode() {
+        code = ""
+        invalid = false
+        lookupReason = nil
+    }
     private func open() {
         guard !looking else { return }
-        guard let value = try? TeamInvitationRoute(code: code) else { invalid = true; lookupReason = nil; rejectTicks += 1; return }
+        // MP submitCode: normalizeJoinCode (team-invite-qr.js). Any other shape stays on the field.
+        guard let normalized = TeamInviteQRView.normalizeJoinCode(code),
+              let value = try? TeamInvitationRoute(code: normalized) else {
+            invalid = true; lookupReason = nil; rejectTicks += 1; return
+        }
         invalid = false; lookupReason = nil
         Task { await lookUp(value) }
     }
@@ -64,7 +74,7 @@ import SwiftUI
         looking = true
         await coordinator.loadDetail(.invitation(value.code))
         looking = false
-        guard value.code == (try? TeamInvitationRoute(code: code))?.code else { return }
+        guard TeamInviteQRView.normalizeJoinCode(code) == value.code else { return }
         if coordinator.detail != nil || coordinator.messageKey == "team.signIn" { proceed(value); return }
         lookupReason = Self.reason(coordinator)
         rejectTicks += 1
@@ -72,7 +82,7 @@ import SwiftUI
     private func proceed(_ value: TeamInvitationRoute) {
         if let onOpen { onOpen(value) } else { route = TeamInvitationPresentation(route: value) }
     }
-    /// MP team/join index.js:154 and :168 reasons, in the same precedence.
+    /// MP `_backToCodeEntry` reasons, in the same precedence (network, 401/403, refused, other).
     private static func reason(_ coordinator: TeamCoordinator) -> LocalizedStringKey {
         if coordinator.readFailure == .network { return "mpr3.team.joinCodeNetwork" }
         if coordinator.readFailure == .forbidden { return "mpr3.team.joinCodeForbidden" }
@@ -80,52 +90,73 @@ import SwiftUI
         return "team.page.inviteUnavailable"
     }
     var body: some View {
-        Form {
-            // MP team/join `?entry=code` (C-J1, wxml:24-30): the 加入码 field (≤ 40) with its error under it,
-            // then 下一步 as the page's one primary button, which opens the invitation page.
-            Section {
-                LabeledContent {
-                    TextField("nativeNav.team.codePlaceholder", text: $code)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .onChange(of: code) { _, value in
-                            if value.count > Self.maxCodeLength { code = String(value.prefix(Self.maxCodeLength)) }
-                            invalid = false; lookupReason = nil
+        Group {
+            if looking {
+                // MP load with no team yet: the detail skeleton, 正在读取队伍邀请 (wxml skeleton, not the code field).
+                CYSkeleton(variant: .detail, label: "team.page.readingInvite")
+                    .accessibilityIdentifier("team.loading")
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            } else {
+                Form {
+                    // MP team/join `?entry=code`: 加入码 (≤ 40) with the error under it,
+                    // then 下一步, the page's one primary, which looks the code up.
+                    Section {
+                        LabeledContent {
+                            HStack(spacing: CYDS.Space.x2) {
+                                TextField("nativeNav.team.codePlaceholder", text: $code)
+                                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .onChange(of: code) { _, value in
+                                        if value.count > Self.maxCodeLength { code = String(value.prefix(Self.maxCodeLength)) }
+                                        invalid = false; lookupReason = nil
+                                    }
+                                    .submitLabel(.next).onSubmit(open)
+                                    .accessibilityIdentifier("nativeNav.team.code")
+                                if !code.isEmpty {
+                                    // cy-field clearable: aria-label 清空 + the field label.
+                                    Button(action: clearCode) {
+                                        Image(systemName: "xmark.circle.fill")
+                                            .foregroundStyle(CYDS.Tone.text3)
+                                            .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel(Text(verbatim: locale.pick("清空加入码", "Clear join code")))
+                                    .accessibilityIdentifier("nativeNav.team.codeClear")
+                                }
+                            }
+                        } label: { Text("nativeNav.team.code") }
+                    } footer: {
+                        if invalid {
+                            Label("mpr3.team.joinCodeInvalid", systemImage: "exclamationmark.circle")
+                                .foregroundStyle(CYColor.dangerText)
+                                .accessibilityIdentifier("nativeNav.team.codeError")
+                        } else if let lookupReason {
+                            Label(lookupReason, systemImage: "exclamationmark.circle")
+                                .foregroundStyle(CYColor.dangerText)
+                                .accessibilityIdentifier("nativeNav.team.codeLookupError")
                         }
-                        .submitLabel(.next).onSubmit(open)
-                        .accessibilityIdentifier("nativeNav.team.code")
-                } label: { Text("nativeNav.team.code") }
-            } footer: {
-                if invalid {
-                    Label("mpr3.team.joinCodeInvalid", systemImage: "exclamationmark.circle")
-                        .foregroundStyle(CYColor.dangerText)
-                        .accessibilityIdentifier("nativeNav.team.codeError")
-                } else if let lookupReason {
-                    Label(lookupReason, systemImage: "exclamationmark.circle")
-                        .foregroundStyle(CYColor.dangerText)
-                        .accessibilityIdentifier("nativeNav.team.codeLookupError")
-                }
-            }
-            Section {
-                Button(action: open) {
-                    // P10: while the code is looked up the button says so.
-                    Group {
-                        if looking { ProgressView { Text("mpr3.team.joinCodeLooking") } } else { Text("nativeNav.team.next") }
                     }
-                    .frame(maxWidth: .infinity)
+                    Section {
+                        Button(action: open) {
+                            Text("nativeNav.team.next").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.cy(.primary))
+                        .disabled(code.isEmpty)
+                        .accessibilityLabel(G1TJ.text("g1tj.team.findByCode"))
+                        .accessibilityIdentifier("nativeNav.team.next")
+                    }
+                    .listRowBackground(Color.clear)
                 }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
-                    .disabled(looking || code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityIdentifier("nativeNav.team.next")
             }
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
         }
-            .cyPageTitle("team.invitation")
-            .navigationDestination(item: $route) { item in
-                TeamInvitationDestination(route: item.route, makeCoordinator: makeCoordinator, onLogin: onLogin)
-            }
-            .privacySensitive()
-            .cyHaptic(.warning, trigger: rejectTicks)
+        .cyPageTitle("team.invitation")
+        .navigationDestination(item: $route) { item in
+            TeamInvitationDestination(route: item.route, makeCoordinator: makeCoordinator, onLogin: onLogin)
+        }
+        .privacySensitive()
+        .cyHaptic(.warning, trigger: rejectTicks)
         .cyDomainScreen(.player)
     }
 }

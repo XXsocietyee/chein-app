@@ -209,6 +209,8 @@ public struct ClubGovernanceSession: Equatable {
     var allowsOfflineWrites: Bool { get }
     var authorizationGeneration: UUID? { get }
     var journalRealm: String { get }
+    /// Signed-in account role when the session knows it. `club` means this viewer is already a host.
+    var viewerRole: String? { get }
     func canDispatch(_ command: ClubGovernanceCommand) -> Bool
     func readParticipationTrend(topicID: Int, check: () throws -> Void) async throws -> ClubParticipationTrend
     func readCalendarSessions(clubID: Int, month: ClubEventMonth, check: () throws -> Void) async throws -> ClubCalendarSessionsSnapshot
@@ -227,6 +229,7 @@ public extension ClubGovernanceAccess {
     }
     var authorizationGeneration: UUID? { nil }
     var journalRealm: String { storageNamespace }
+    var viewerRole: String? { nil }
     func read(_ operation: ClubGovernanceRead, scope: ClubGovernanceScope, options: [String: ClubGovernanceValue], check: () throws -> Void) async throws -> ClubGovernanceSnapshot {
         try check()
         do {
@@ -265,6 +268,7 @@ public extension ClubGovernanceAccess {
     private let viewerRevision: () -> UInt64
     private let onUnauthorized: (ClubReadIdentity) -> Void
     public var identity: ClubReadIdentity? { currentSession()?.identity }
+    public var viewerRole: String? { runtimeContext()?.role }
     public var isConfigured: Bool { service != nil }
     public var storageNamespace: String { currentSession()?.storageNamespace ?? "" }
     public var allowsOfflineWrites: Bool { service?.allowsOfflineWrites == true }

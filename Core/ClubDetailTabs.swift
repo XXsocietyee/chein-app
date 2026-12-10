@@ -65,6 +65,13 @@ public struct ClubDetailTabPolicy: Equatable, Sendable {
         return defaultTab
     }
 
+    /// `pages/club/workbench/index.js` redirects into `detail?tab=manage`. That link stays pending until
+    /// the access read admits 管理. A tab the viewer picked is kept; the pre-grant overview fallback is not a pick.
+    public func landingTab(requested: ClubDetailTab?, picked: ClubDetailTab?, viewerChose: Bool) -> ClubDetailTab {
+        if viewerChose { return resolve(picked) }
+        return initialTab(requested: requested)
+    }
+
     /// Re-validates a selection after detail or access changes (role revoked, account switch).
     public func resolve(_ selection: ClubDetailTab?) -> ClubDetailTab {
         guard let selection, tabs.contains(selection) else { return defaultTab }

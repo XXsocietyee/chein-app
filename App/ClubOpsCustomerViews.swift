@@ -103,6 +103,7 @@ struct ClubOpsFailureSection: View {
     private var list: ClubOpsCustomerListPresentation { pager.list ?? first }
     var body: some View {
         content
+            .padding(.horizontal, CYDS.Space.pageX)
             .onAppear {
                 pager.adopt(first, filterKey: filterKey)
                 Task { await pager.restoreDepth(readPage) }
@@ -113,27 +114,29 @@ struct ClubOpsFailureSection: View {
             }
     }
     @ViewBuilder private var content: some View {
-        // The count is data (it follows the filter), so it heads the list rather than sitting alone.
+        // MP customers wxml:13: the count is a label line that follows the filter, not a page subtitle.
         Section {
             if list.rows.isEmpty {
                 Group {
                     if filtered {
+                        // MP wxml:40 cy-empty with no kind: title only (no glyph, no subtitle). 查看全部客户 stays with the host.
                         ContentUnavailableView {
-                            Label { Text("clubOps.customers.filteredEmpty", tableName: "ClubOpsCustomer") } icon: {
-                                Image(systemName: "line.3.horizontal.decrease.circle")
-                            }
+                            Text("clubOps.customers.filteredEmpty", tableName: "ClubOpsCustomer")
+                                .accessibilityAddTraits(.isHeader)
                         } description: {
-                            Text("clubOps.customers.filteredEmptyDetail", tableName: "ClubOpsCustomer")
+                            EmptyView()
                         }
                     } else {
-                        // Round 2 MP asset: 还没有客户 is cy-empty kind="empty", the MP two-layer illustration.
+                        // MP wxml:42 cy-empty kind="empty": the two-layer illustration and 还没有客户, no subtitle.
                         ClubMPEmptyState(title: Text("clubOps.customers.empty", tableName: "ClubOpsCustomer"))
                     }
                 }
                 .accessibilityIdentifier("clubOps.customers.empty")
             }
             ForEach(list.rows) { row in
-                NavigationLink { destination(row.id) } label: { ClubOpsCustomerRowView(row: row) }
+                NavigationLink { destination(row.id) } label: {
+                    ClubOpsCustomerRowView(row: row, showsSeparator: row.id != list.rows.last?.id)
+                }
                     .accessibilityIdentifier("club.gov.route.customer")
                     .onAppear {
                         guard row.id == list.rows.last?.id, pager.hasMore, !pager.failed else { return }
@@ -150,70 +153,84 @@ struct ClubOpsFailureSection: View {
                 .accessibilityIdentifier("clubOps.customers.loadMoreRetry")
             }
         } header: {
-            // CLB-customers-06 (fix-r3-club-b): MP .cus-count is a label-size meta line.
+            // MP .cus-count: a statistic in label size, not a section heading (`N 位 · 本月新增 N`).
             Text("clubOps.customers.count \(list.total) \(list.monthNew)", tableName: "ClubOpsCustomer")
-                .monospacedDigit()
+                .cyText(.label, monospacedDigit: true)
+                .foregroundStyle(CYDS.Tone.text3)
                 .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("clubOps.customers.count")
         }
     }
 }
 
 struct ClubOpsCustomerRowView: View {
-    @Environment(\.locale) private var locale
     let row: ClubOpsCustomerRow
+    /// MP `.cus-row:last-child .cus-body` drops the hairline on the last row.
+    var showsSeparator = false
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
-        // Mini-program .cus-row: round initial avatar, then name (+ 备注 tag), meta, sub text.
+        // MP .cus-row: 40pt avatar, name + plain 备注 chip, meta, sub, then the thin › (cy-icon slide-arrow).
         let stack = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x2))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: CYDS.Space.x3))
         stack {
-            // CLB-customers-02 (parity r2): CYAvatarView with the customer's avatar and an initial fallback (MP cy-avatar).
-            // Round 2 MP asset: cy-avatar falls back to images/d_profile.png only when there is no name.
+            // cy-avatar size 80: initial when a name exists, images/d_profile.png only with no name.
             ClubMPAvatar(url: row.avatar.flatMap(URL.init(string:)), name: row.displayName ?? "", size: .md, usesDefaultFace: false)
+                .padding(.top, CYDS.Space.x1)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x1) {
                     if let name = row.displayName {
                         Text(verbatim: name)
-                            .font(.headline)
+                            .cyText(.cardTitle, weight: .bold)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("club.gov.fact.displayName")
                     } else {
                         Text("clubOps.customers.noName", tableName: "ClubOpsCustomer")
-                            .font(.headline)
+                            .cyText(.cardTitle, weight: .bold)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    // CLB-customers-03: MP puts the 备注 tag after the name.
                     if row.hasRemark {
-                        Label {
-                            Text(verbatim: String(localized: LocalizedStringResource("clubOps.customers.remarkBadge", table: "ClubOpsCustomer", locale: locale)))
-                        } icon: { Image(systemName: "note.text") }
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        Text("clubOps.customers.remarkBadge", tableName: "ClubOpsCustomer")
+                            .cyText(.micro)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .padding(.horizontal, CYDS.Space.x1)
+                            .padding(.vertical, CYDS.Space.x1)
+                            .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                     }
                 }
                 meta
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+                    .cyText(.label, monospacedDigit: true)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .fixedSize(horizontal: false, vertical: true)
                 if let sub = row.subText {
                     Text(verbatim: sub)
-                        .font(.footnote)
-                        .foregroundStyle(.tertiary)
-                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                        .cyText(.label)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.right")
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text3)
+                .padding(.top, typeSize.isAccessibilitySize ? 0 : CYDS.Space.x3)
+                .accessibilityHidden(true)
         }
-    }
-    private var initial: String {
-        guard let first = row.displayName?.trimmingCharacters(in: .whitespacesAndNewlines).first else { return "—" }
-        return String(first)
+        .padding(.vertical, CYDS.Space.x2)
+        .overlay(alignment: .bottom) {
+            if showsSeparator {
+                    Rectangle()
+                    .fill(CYDS.Tone.hairline)
+                    .frame(height: CYDS.Size.hairline)
+                    .padding(.leading, typeSize.isAccessibilitySize ? 0 : CYAvatarSize.md.rawValue + CYDS.Space.x3)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
     @ViewBuilder private var meta: some View {
         switch row.meta {
@@ -251,117 +268,152 @@ struct ClubOpsCustomerRowView: View {
         }
     }
     var body: some View {
-        Section {
-            let stack = typeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
-            stack {
-                if typeSize.isAccessibilitySize { avatarView }
-                VStack(alignment: .leading, spacing: 4) {
-                    // CLB-customer-detail-03 (fix-r3-club-b): MP — the customer's name is the page title (29 bold),
-                    // the avatar sits at the top right; the bar keeps the short page-type title.
-                    if let name = detail.displayName {
-                        Text(verbatim: name)
-                            .font(.title2.bold())
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("club.gov.fact.displayName")
-                    } else {
-                        Text("clubOps.customers.noName", tableName: "ClubOpsCustomer")
-                            .font(.title2.bold())
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    interaction
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-                if !typeSize.isAccessibilitySize { avatarView }
-            }
-            LabeledContent {
-                if let text = paidText {
-                    // CLB-customer-detail-08: MP 累计实付 is data-xl.
-                    Text(verbatim: text)
-                        .cyText(.numericTitle)
-                        .foregroundStyle(.primary)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    Text("clubOps.customer.amountHidden", tableName: "ClubOpsCustomer")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            } label: {
-                Text("clubOps.customer.paidAmount", tableName: "ClubOpsCustomer")
-            }
-            .accessibilityIdentifier("clubOps.customer.paidAmount")
-            if let phone = detail.phoneText {
-                HStack(spacing: 8) {
-                    Text(verbatim: phone)
-                        .monospacedDigit()
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    // CLB-customer-detail-01: call button only when the server grants phoneCallable.
-                    if let url = ClubPhoneCall.url(phoneText: phone, callable: detail.phoneCallable) {
-                        ClubPhoneCallButton(url: url, name: detail.displayName)
-                    }
-                }
-            }
-        }
-        Section {
-            // Mini-program customer-detail: three metrics (到店 / 待核销 / 已退款), one value row each.
-            ClubOpsCustomerMetricTile(value: page?.metrics?.arrived ?? .known(detail.arrivedCount), label: "clubOps.customer.arrived")
-            ClubOpsCustomerMetricTile(value: page?.metrics?.pending ?? .known(detail.pendingCount), label: "clubOps.customer.pending")
-            ClubOpsCustomerMetricTile(value: page?.metrics?.refunded ?? .known(detail.refundedCount), label: "clubOps.customer.refunded")
-        } header: { ClubOpsCustomerHeading("clubOps.customer.overview") }
-        Section {
-            if detail.records.isEmpty {
-                ContentUnavailableView {
-                    Label {
-                        Text("clubOps.customer.recordsEmpty", tableName: "ClubOpsCustomer")
-                            .accessibilityIdentifier("clubOps.customer.recordsEmpty")
-                    } icon: { Image(systemName: "clock.arrow.circlepath") }
-                }
-            }
-            ForEach(detail.records) { record in
-                if let action = topicAction(record) {
-                    Button(action: action.open) { ClubOpsCustomerRecordRow(record: record, linked: true) }
-                        .accessibilityIdentifier("club.gov.customer.topic.\(action.id)")
-                } else { ClubOpsCustomerRecordRow(record: record, linked: false) }
-            }
-        } header: { ClubOpsCustomerHeading("clubOps.customer.records") }
-        if detail.canEdit, let editSection {
-            editSection(AnyView(tagsAndRemarkRows))
-        } else {
+        Group {
             Section {
-                tagsAndRemarkRows
-            } header: { ClubOpsCustomerHeading("clubOps.customer.tagsAndRemark") }
+                let stack = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x2))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: CYDS.Space.x3))
+                stack {
+                    if typeSize.isAccessibilitySize { avatarView }
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        // MP wxml:22-27: the customer's name is the L1 title; the 112rpx avatar sits at the top right.
+                        // The navigation bar keeps the short page-type title 客户. The interaction line is not part of that title.
+                        if let name = detail.displayName {
+                            Text(verbatim: name)
+                                .cyText(.pageTitle)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityAddTraits(.isHeader)
+                                .accessibilityIdentifier("club.gov.fact.displayName")
+                        } else {
+                            Text("clubOps.customers.noName", tableName: "ClubOpsCustomer")
+                                .cyText(.pageTitle)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityAddTraits(.isHeader)
+                        }
+                        interaction
+                            .cyText(.label)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if !typeSize.isAccessibilitySize { avatarView }
+                }
+                // MP wxml:30-34: 累计实付 sits above the data-xl amount. A withheld amount is 无查看权限, never ¥0.
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text("clubOps.customer.paidAmount", tableName: "ClubOpsCustomer")
+                        .cyText(.label)
+                        .foregroundStyle(CYDS.Tone.text3)
+                    if let text = paidText {
+                        Text(verbatim: text)
+                            .cyText(.dataXL)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text("clubOps.customer.amountHidden", tableName: "ClubOpsCustomer")
+                            .cyText(.sectionTitle, weight: .bold)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.top, CYDS.Space.x4)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("clubOps.customer.paidAmount")
+                if let phone = detail.phoneText {
+                    HStack(spacing: CYDS.Space.x2) {
+                        Text(verbatim: phone)
+                            .cyText(.label, monospacedDigit: true)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        // Call control only when the server grants phoneCallable.
+                        if let url = ClubPhoneCall.url(phoneText: phone, callable: detail.phoneCallable) {
+                            ClubPhoneCallButton(url: url, name: detail.displayName)
+                        }
+                    }
+                    .padding(.top, CYDS.Space.x2)
+                }
+            }
+            Section {
+                // MP wxml:43-57: three tiles, number above the label (到店次数 / 待核销 / 已退款).
+                let tiles = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x3))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: CYDS.Space.x3))
+                tiles {
+                    ClubOpsCustomerMetricTile(value: page?.metrics?.arrived ?? .known(detail.arrivedCount), label: "clubOps.customer.arrived")
+                    ClubOpsCustomerMetricTile(value: page?.metrics?.pending ?? .known(detail.pendingCount), label: "clubOps.customer.pending")
+                    ClubOpsCustomerMetricTile(value: page?.metrics?.refunded ?? .known(detail.refundedCount), label: "clubOps.customer.refunded")
+                }
+            } header: { ClubOpsCustomerHeading("clubOps.customer.overview") }
+            Section {
+                if detail.records.isEmpty {
+                    // MP wxml:80 cy-empty with no kind, plus .cd-record-empty dashed box: title only, no glyph.
+                    Text("clubOps.customer.recordsEmpty", tableName: "ClubOpsCustomer")
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(CYDS.Space.x4)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                                .strokeBorder(CYColor.borderStrong, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                        }
+                        .accessibilityIdentifier("clubOps.customer.recordsEmpty")
+                } else {
+                    VStack(spacing: CYDS.Space.x3) {
+                        ForEach(detail.records) { record in
+                            if let action = topicAction(record) {
+                                Button(action: action.open) { ClubOpsCustomerRecordRow(record: record) }
+                                    .accessibilityIdentifier("club.gov.customer.topic.\(action.id)")
+                            } else { ClubOpsCustomerRecordRow(record: record) }
+                        }
+                    }
+                }
+            } header: { ClubOpsCustomerHeading("clubOps.customer.records") }
+            if detail.canEdit, let editSection {
+                editSection(AnyView(tagsAndRemarkRows))
+            } else {
+                Section {
+                    tagsAndRemarkRows
+                } header: { ClubOpsCustomerHeading("clubOps.customer.tagsAndRemark") }
+            }
         }
+        .padding(.horizontal, CYDS.Space.pageX)
     }
     @ViewBuilder private var tagsAndRemarkRows: some View {
-        if !detail.tags.isEmpty {
-            ClubOpsTagFlow(tags: detail.tags)
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            if !detail.tags.isEmpty {
+                ClubOpsTagFlow(tags: detail.tags)
+            }
+            if let remark = detail.remark {
+                Text("clubOps.customer.remark \(remark)", tableName: "ClubOpsCustomer")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("clubOps.customer.noRemark", tableName: "ClubOpsCustomer")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        if let remark = detail.remark {
-            Text("clubOps.customer.remark \(remark)", tableName: "ClubOpsCustomer")
-                .fixedSize(horizontal: false, vertical: true)
-        } else {
-            Text("clubOps.customer.noRemark", tableName: "ClubOpsCustomer")
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, CYDS.Space.x3)
+        .padding(.horizontal, CYDS.Space.x4)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
     }
     /// Withheld stays the permission sentence. Unknown is the page model's em dash, never 0.
+    /// The presentation already applied trimMoney (whole yuan, two decimals only when the amount is not whole).
     private var paidText: String? {
         if let paid = page?.paidAmount { return paid.displayText }
-        // Owner decision 9: server amount text reads with two decimals (¥12.50).
-        return detail.paidAmountText.map(ClubMoneyText.display)
+        return detail.paidAmountText
     }
     @ViewBuilder private var interaction: some View {
-        // CLB-customer-detail-06 (parity r2): the remark already has its own card, so it is not repeated here.
+        // MP view-model interactionText: 最近互动 M月D日, plus · remark when one exists. No day paints 尚未发生互动.
         if let day = detail.lastInteraction {
-            Text("clubOps.customer.interaction \(day.month) \(day.day)", tableName: "ClubOpsCustomer")
+            if let remark = detail.remark {
+                Text("clubOps.customer.interactionRemark \(day.month) \(day.day) \(remark)", tableName: "ClubOpsCustomer")
+            } else {
+                Text("clubOps.customer.interaction \(day.month) \(day.day)", tableName: "ClubOpsCustomer")
+            }
         } else { Text("clubOps.customer.noInteraction", tableName: "ClubOpsCustomer") }
     }
 }
@@ -370,7 +422,10 @@ struct ClubOpsCustomerHeading: View {
     let key: String
     init(_ key: String) { self.key = key }
     var body: some View {
+        // MP .cd-section: label size, medium weight, tertiary. Not a page heading.
         Text(LocalizedStringKey(key), tableName: "ClubOpsCustomer")
+            .cyText(.label)
+            .foregroundStyle(CYDS.Tone.text3)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -379,94 +434,92 @@ struct ClubOpsCustomerMetricTile: View {
     let value: ClubCustomerDetailCount
     let label: LocalizedStringKey
     var body: some View {
-        LabeledContent {
+        // MP .cd-stat: number, then the label, on a subtle surface. Unknown stays the em dash; a literal 0 stays 0.
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
             Text(verbatim: value.displayText)
-                .monospacedDigit()
-        } label: {
+                .cyText(.numericTitle, weight: .bold)
+                .foregroundStyle(CYDS.Tone.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             Text(label, tableName: "ClubOpsCustomer")
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text3)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, CYDS.Space.x4)
+        .padding(.horizontal, CYDS.Space.x3)
+        .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
 
 struct ClubOpsCustomerRecordRow: View {
     let record: ClubOpsCustomerRecord
-    let linked: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         let stack = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x2))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CYDS.Space.x2))
         stack {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                // MP dayOf / monthOf paint a blank when the date does not parse, not an em dash.
                 if let day {
                     Text(day, format: .number)
-                        .cyText(.numericTitle)
-                } else {
-                    Text(verbatim: "—")
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(.tertiary)
+                        .cyText(.numericTitle, weight: .bold)
+                        .foregroundStyle(CYDS.Tone.text)
                 }
                 if let month = record.month {
                     Text("clubOps.customer.month \(month)", tableName: "ClubOpsCustomer")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .frame(minWidth: 44, alignment: .leading)
-            VStack(alignment: .leading, spacing: 4) {
+            .frame(minWidth: 46, alignment: .leading)
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                 if let title = record.title {
                     Text(verbatim: title)
-                        .font(.headline)
+                        .cyText(.cardTitle, weight: .medium)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     Text("clubOps.customer.untitled", tableName: "ClubOpsCustomer")
-                        .font(.headline)
+                        .cyText(.cardTitle, weight: .medium)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Label {
+                // MP wxml:71-73: status and 「 · 查看活动」 share one line on every record. The words carry the status.
+                HStack(spacing: 0) {
                     Text(LocalizedStringKey(record.status.localizationKey), tableName: "ClubOpsCustomer")
-                } icon: {
-                    Image(systemName: symbol).foregroundStyle(tint)
-                }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                if linked {
+                        .foregroundStyle(statusColor)
                     Text("clubOps.customer.viewTopic", tableName: "ClubOpsCustomer")
-                        .font(.subheadline)
-                        .foregroundStyle(.tint)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(CYDS.Tone.text3)
                 }
+                .cyText(.caption)
+                .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if linked, !typeSize.isAccessibilitySize {
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
-            }
+            // MP record card uses arrow-right on every row, distinct from the list row's thin chevron.
+            // The host wraps a row in a button only when the returned topic is one this app can open.
+            Image(systemName: "arrow.right")
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text3)
+                .accessibilityHidden(true)
         }
-        .foregroundStyle(Color.primary)
+        .padding(.vertical, CYDS.Space.x3)
+        .padding(.horizontal, CYDS.Space.x4)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .foregroundStyle(CYDS.Tone.text)
         // G6-a11y: one stop per record (day, month, title, status) also when the row is not a link.
         .accessibilityElement(children: .combine)
     }
     private var day: Int? { record.day }
-    private var tint: Color {
+    private var statusColor: Color {
         switch record.status {
-        case .verified: return .green
-        case .pending, .contacted: return .orange
-        case .refunded: return .red
-        case .cancelled, .registered: return .secondary
-        }
-    }
-    private var symbol: String {
-        switch record.status {
-        case .verified: return "checkmark.circle"
-        case .pending, .contacted: return "clock"
-        case .refunded: return "arrow.uturn.backward.circle"
-        case .cancelled: return "xmark.circle"
-        case .registered: return "person"
+        case .verified: return CYDS.Tone.success
+        case .pending, .contacted: return CYDS.Tone.warning
+        case .refunded: return CYDS.Tone.danger
+        case .cancelled, .registered: return CYDS.Tone.text3
         }
     }
 }
@@ -475,22 +528,34 @@ struct ClubOpsTagFlow: View {
     let tags: [String]
     var removable: ((Int) -> Void)? = nil
     var body: some View {
-        // CLB-customer-detail-09 (fix-r3-club-b): tags wrap onto new lines like the MP .cd-tags; none are hidden off-edge.
-        ClubR1WrapLayout(spacing: 8) {
+        // MP .cd-tags: plain text chips that wrap. An editable chip shows × and removes that tag.
+        ClubR1WrapLayout(spacing: CYDS.Space.x2) {
             ForEach(Array(tags.enumerated()), id: \.offset) { index, tag in
                 if let removable {
                     Button { removable(index) } label: {
-                        Label { Text(verbatim: tag.isEmpty ? "—" : tag) } icon: { Image(systemName: "xmark") }
+                        HStack(spacing: CYDS.Space.x1) {
+                            Text(verbatim: tag)
+                            Text(verbatim: "×").accessibilityHidden(true)
+                        }
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .padding(.horizontal, CYDS.Space.x2)
+                        .padding(.vertical, CYDS.Space.x1)
+                        .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                        .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.cy(.secondary, fullWidth: false))
+                    .buttonStyle(.plain)
                     .accessibilityLabel(Text("clubOps.customer.removeTag \(tag)", tableName: "ClubOpsCustomer"))
                     .accessibilityIdentifier("clubOps.customer.removeTag.\(index)")
                 } else {
-                    Label { Text(verbatim: tag.isEmpty ? "—" : tag) } icon: { Image(systemName: "tag") }
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text(verbatim: tag.isEmpty ? "—" : tag))
+                    Text(verbatim: tag)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .padding(.horizontal, CYDS.Space.x2)
+                        .padding(.vertical, CYDS.Space.x1)
+                        .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                        .accessibilityLabel(Text(verbatim: tag))
                 }
             }
         }
@@ -506,44 +571,46 @@ struct ClubOpsCustomerTagRemarkEditor: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         let draft = ClubOpsCustomerTagRemarkDraft(tagsText: tagsText)
-        // CLB-customer-detail-04 (MP customer-detail/index.wxml:83-118): each tag is a plain row; swipe to delete
-        // (the MP chip's ×). The add field submits on Return; the remark is a multi-line field; 保存 sits on the form.
-        ForEach(Array(draft.tags.enumerated()), id: \.offset) { index, tag in
-            Label { Text(verbatim: tag.isEmpty ? "—" : tag) } icon: { Image(systemName: "tag").accessibilityHidden(true) }
-                .accessibilityIdentifier("clubOps.customer.tag.\(index)")
-        }
-        .onDelete { offsets in
-            var next = ClubOpsCustomerTagRemarkDraft(tagsText: tagsText)
-            for index in offsets.sorted(by: >) { next.remove(at: index) }
-            tagsText = next.tagsText; issue = nil
-        }
-        let composer = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
-        composer {
-            TextField(text: $input) { Text("clubOps.customer.tagPlaceholder", tableName: "ClubOpsCustomer") }
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .onSubmit(add)
-                .submitLabel(.done)
-                .accessibilityIdentifier("club.gov.input.tags")
-            Button(action: add) {
-                Label { Text("clubOps.customer.addTag", tableName: "ClubOpsCustomer") } icon: { Image(systemName: "plus") }
-                    .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil)
+        // MP customer-detail wxml:100-117: × chips, the add field, 添加, then the remark field.
+        // 保存 and 取消 stay on the host that owns the section heading.
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            if !draft.tags.isEmpty {
+                ClubOpsTagFlow(tags: draft.tags) { index in
+                    var next = ClubOpsCustomerTagRemarkDraft(tagsText: tagsText)
+                    next.remove(at: index)
+                    tagsText = next.tagsText
+                    issue = nil
+                }
             }
+            let composer = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x2))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: CYDS.Space.x2))
+            composer {
+                TextField(text: $input) { Text("clubOps.customer.tagPlaceholder", tableName: "ClubOpsCustomer") }
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .onSubmit(add)
+                    .submitLabel(.done)
+                    .accessibilityIdentifier("club.gov.input.tags")
+                Button(action: add) {
+                    Text("clubOps.customer.addTag", tableName: "ClubOpsCustomer")
+                        .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil)
+                }
                 .buttonStyle(.cy(.secondary, fullWidth: typeSize.isAccessibilitySize))
                 .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityIdentifier("clubOps.customer.addTag")
+            }
+            TextField(text: $remark, axis: .vertical) { Text("clubOps.customer.remarkPlaceholder", tableName: "ClubOpsCustomer") }
+                .accessibilityIdentifier("club.gov.input.remark")
+            if let current = issue ?? ClubOpsCustomerTagRemarkDraft.issue(tagsText: tagsText, remark: remark) {
+                Text(LocalizedStringKey(current.localizationKey), tableName: "ClubOpsCustomer")
+                    .cyText(.meta)
+                    .foregroundStyle(CYColor.dangerText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("clubOps.customer.draftIssue")
+            }
         }
-        TextField(text: $remark, axis: .vertical) { Text("clubOps.customer.remarkPlaceholder", tableName: "ClubOpsCustomer") }
-            .accessibilityIdentifier("club.gov.input.remark")
-        if let current = issue ?? ClubOpsCustomerTagRemarkDraft.issue(tagsText: tagsText, remark: remark) {
-            Text(LocalizedStringKey(current.localizationKey), tableName: "ClubOpsCustomer")
-                .font(.footnote)
-                .foregroundStyle(CYColor.dangerText)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("clubOps.customer.draftIssue")
-        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
     private func add() {
         var draft = ClubOpsCustomerTagRemarkDraft(tagsText: tagsText)

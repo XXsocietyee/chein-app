@@ -21,7 +21,7 @@
         <dict><key>CFBundleTypeRole</key><string>Editor</string><key>CFBundleURLName</key><string>alipay-return</string><key>CFBundleURLSchemes</key><array><string>$(QUESTIFY_ALIPAY_RETURN_URL_SCHEME)</string></array></dict>
     </array>
     <key>LSApplicationQueriesSchemes</key><array><string>weixin</string><string>weixinULAPI</string><string>weixinURLParamsAPI</string><string>alipay</string><string>alipays</string><string>iosamap</string><string>baidumap</string></array>
-    <key>NSPhotoLibraryAddUsageDescription</key><string>Save a walk card, a medal card, or a city stamp slip picture to Photos when you choose Save to Photos.</string>
+    <key>NSPhotoLibraryAddUsageDescription</key><string>Save a walk card, a medal card, a city stamp slip, or a club game code to Photos when you choose Save to Photos.</string>
     <key>NSSupportsLiveActivities</key><true/>
     <key>UIBackgroundModes</key><array><string>audio</string><string>location</string></array>
     <key>UILaunchScreen</key><dict><key>UIColorName</key><string>LaunchBackground</string><key>UIImageName</key><string>LaunchMark</string></dict>

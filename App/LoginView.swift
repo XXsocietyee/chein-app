@@ -6,12 +6,13 @@ struct LoginView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var username = ""
     @State private var password = ""
     @State private var consentGranted = UsageConsentEnvironment.policy.granted
     /// A sign-in button was tapped before the agreement was on record: the agreement sheet asks first (P33).
     @State private var asksConsent = false
+    /// Phone was the button that asked. Agreeing continues into the phone page, the same way the mini-program continues login after the gate.
+    @State private var resumePhoneAfterConsent = false
     @FocusState private var focusedField: Field?
     private enum Field { case username, password }
 
@@ -65,18 +66,26 @@ struct LoginView: View {
     }
 
     /// Split out of `stack(_:)` so the login form type-checks in time.
+    /// Live login is the `require-login` dialog: title 登录后继续, then the default reason. The confirm word stays 登录.
     private var loginHeaderSection: some View {
         Section {
-            // P27: one mark, then a left-aligned title that says what happens.
-            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                brandMark
-                Text("auth.login.headline").cyText(.pageTitle)
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                Text(verbatim: locale.pick("登录后继续", "Sign in to continue"))
+                    .cyText(.pageTitle)
                     .foregroundStyle(CYDS.Tone.text)
                     .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                Text("auth.login.subtitle").cyText(.body).foregroundStyle(CYDS.Tone.text2)
-                    .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("auth.login.headline")
+                Text(verbatim: locale.pick(
+                    "登录后即可报名、加入俱乐部和发帖",
+                    "Sign in to register, join a club, and post."
+                ))
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text2)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("auth.login.reason")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, CYDS.Space.x2)
@@ -114,35 +123,31 @@ struct LoginView: View {
             Section {
                 Button {
                     // Same as Apple: the button stays enabled and asks for the agreement first (P33).
-                    if !consentGranted { asksConsent = true; return }
-                    session.weChatAuth.cancel(); password=""; path.append(.phone)
-#if DEBUG
-                    recordIntegratedLoginPhase("other_action")
-#endif
+                    if !consentGranted {
+                        resumePhoneAfterConsent = true
+                        asksConsent = true
+                        return
+                    }
+                    openPhone()
                 } label: {
-                    Label("auth.channels.phoneTitle", systemImage: "iphone")
+                    Text("auth.signIn")
                         .frame(maxWidth: .infinity)
                 }
                 .modifier(LoginOtherChannelsStyle(prominent: prominent && !showsPasswordForm))
                 .disabled(working)
                 .accessibilityIdentifier("auth.otherChannels")
+                .accessibilityHint(Text("auth.channels.phoneTitle"))
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             }
         }
     }
 
-    /// P33 (audit P0-5): China storefront leads with WeChat (only when installed and configured), then phone +86, then
-    /// Sign in with Apple; any other storefront leads with Sign in with Apple, then phone +1. The order follows
-    /// `storefrontMarket` (presentation). The shipped composition pins the backend market to China for both storefronts,
-    /// so this must not read `operationalMarket`. Equal-width 50 pt buttons, one primary action, terms in the footnote.
-    /// No Alipay sign-in (Alipay is payment only). Gated channels render nothing (P27). WeChat stays off the US sheet.
+    /// China presentation leads with the 登录 button (phone), then Sign in with Apple. Any other storefront leads with
+    /// Sign in with Apple, then 登录. The confirm word is 登录, never 微信登录. No WeChat sign-in on this sheet.
     @ViewBuilder private func signInChannelSections(_ model: AuthChannelModel) -> some View {
-        if signInLeadsWithWeChat {
-            if consentGranted {
-                WeChatAppAuthSection(coordinator: session.weChatAuth, context: session.authChannelSnapshot)
-            }
-            phoneEntrySection(prominent: !weChatLeads)
+        if signInLeadsWithPhone {
+            phoneEntrySection(prominent: true)
             appleSignInSection(model)
         } else {
             appleSignInSection(model)
@@ -151,7 +156,7 @@ struct LoginView: View {
     }
 
     /// China presentation only. A nil storefront falls back to the backend market (unconfigured builds).
-    private var signInLeadsWithWeChat: Bool {
+    private var signInLeadsWithPhone: Bool {
         (RegionalLaunchConfiguration.storefrontMarket ?? session.operationalMarket) == .china
     }
 
@@ -160,19 +165,10 @@ struct LoginView: View {
         model.coordinator.appleConfigurationVerified && model.coordinator.isConfigured
     }
 
-    /// The WeChat button is on screen (it is then the first method and the primary action). US storefront never leads with it.
-    private var weChatLeads: Bool {
-        signInLeadsWithWeChat && consentGranted && (session.weChatAuth.isOffered || session.weChatAuth.isWorking)
-    }
-
     /// The sign-in form, split out of `stack(_:)` so each part type-checks in time.
     private func loginForm(_ model: AuthChannelModel) -> some View {
         Form {
             loginHeaderSection
-            if !consentGranted {
-                // Asked here only when the launch agreement was declined (P-008: consent is asked once).
-                UsageConsentSignInRequirement(market: session.operationalMarket, granted: $consentGranted)
-            }
             signInChannelSections(model)
             if showsPasswordForm {
                 Section {
@@ -225,14 +221,16 @@ struct LoginView: View {
                 }
             }
             SessionRestorationRetrySection(session: session)
-            // P-009: the legal note scrolls with the form (no pinned bar to overlap at accessibility sizes).
-            // P-008: the "by signing in you agree" sentence only while the agreement is not yet on record.
-            Section {} footer: { legalFooter }
         }
         .scrollContentBackground(.hidden)
         .background(CYDS.Tone.bg)
         .scrollDismissesKeyboard(.interactively)
-        .modifier(LoginConsentPrompt(isPresented: $asksConsent, granted: $consentGranted, market: session.operationalMarket))
+        .modifier(LoginConsentPrompt(
+            isPresented: $asksConsent,
+            granted: $consentGranted,
+            market: session.operationalMarket,
+            onAgreed: resumePendingPhone
+        ))
     }
 
     @ViewBuilder private func loginDestination(_ route: LoginRoute, model: AuthChannelModel) -> some View {
@@ -255,7 +253,6 @@ struct LoginView: View {
 
     private func stack(_ model: AuthChannelModel) -> some View {
         NavigationStack(path: $path) {
-            // Native r2: a grouped Form (Settings / Apple ID sign-in style). The brand header is the first section.
             loginForm(model)
 #if DEBUG
             .onAppear { if let o = designOverride, username.isEmpty, !o.username.isEmpty { username = o.username; password = "design-stub" } }
@@ -266,8 +263,10 @@ struct LoginView: View {
             .toolbar {
                 ToolbarItem(placement:.confirmationAction) { LanguageSwitcher() }
                 ToolbarItem(placement:.cancellationAction) {
-                    Button("action.close") {
+                    Button {
                         session.cancelPendingLogin(); model.clear(); password=""; dismiss()
+                    } label: {
+                        Text(verbatim: locale.pick("暂不登录", "Not now"))
                     }
                     .accessibilityIdentifier("auth.close")
                 }
@@ -295,37 +294,25 @@ struct LoginView: View {
         }
     }
 
-    private func askConsent() { asksConsent = true }
-
-    @ViewBuilder private var legalFooter: some View {
-        VStack(spacing: CYDS.Space.x1) {
-            if !consentGranted {
-                Text("auth.channels.legalConsent")
-                    .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.text2)
-                    .multilineTextAlignment(.center)
-            }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: CYDS.Space.x4) { agreementLink; privacyLink }
-                VStack(spacing: CYDS.Space.x1) { agreementLink; privacyLink }
-            }
-            .buttonStyle(.plain)
-            .cyText(.caption, weight: .semibold)
-            .foregroundStyle(CYDS.Tone.link)
-        }
-        .frame(maxWidth: .infinity)
+    private func askConsent() {
+        resumePhoneAfterConsent = false
+        asksConsent = true
     }
 
-    private var agreementLink: some View {
-        Button("auth.channels.userAgreement") { path.append(.legal(.userAgreement)) }
-            .frame(minHeight: 44)
-            .accessibilityIdentifier("auth.legal.agreement")
+    private func openPhone() {
+        guard !path.contains(.phone) else { return }
+        session.weChatAuth.cancel()
+        password = ""
+        path.append(.phone)
+#if DEBUG
+        recordIntegratedLoginPhase("other_action")
+#endif
     }
 
-    private var privacyLink: some View {
-        Button("auth.channels.privacyPolicy") { path.append(.legal(.privacyPolicy)) }
-            .frame(minHeight: 44)
-            .accessibilityIdentifier("auth.legal.privacy")
+    private func resumePendingPhone() {
+        guard resumePhoneAfterConsent, consentGranted else { return }
+        resumePhoneAfterConsent = false
+        openPhone()
     }
 
 #if DEBUG
@@ -343,19 +330,6 @@ struct LoginView: View {
         if type == .privacyPolicy { PrivacyProtectionView(market: session.operationalMarket, legalReader: session.legalReader, signedIn: session.account != nil) }
         else { SettingsLegalDocumentView(type: type, market: session.operationalMarket, reader: session.legalReader) }
     }
-    /// Brand mark, once. `images/d_logo.png` is the same mark at a smaller size (not a wordmark), so stacking it
-    /// under `cy_logo_mark` drew the logo twice (sweep login-player). The title below carries the words.
-    private var brandMark: some View {
-        MPAsset.BrandLogo.cyLogoMark
-            .renderingMode(.template)
-            .resizable()
-            .scaledToFit()
-            .frame(width: 56, height: 56)
-            .foregroundStyle(.primary)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: AppLanguage.interfaceIsChinese(locale) ? "城瘾" : "Chein"))
-    }
-
     private func submit() {
         guard showsPasswordForm, session.canUsePassword, !session.isWorking,
               !username.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty, !password.isEmpty else { return }
@@ -365,13 +339,13 @@ struct LoginView: View {
     }
 }
 
-/// The secondary sign-in channel button: the screen's one prominent action when no password form is shown.
-/// The agreement sheet a sign-in button opens when the agreement is not on record yet (same sheet as the inline
-/// `UsageConsentSignInRequirement` row). Agreeing records it; the player then taps the method again.
+/// The agreement sheet a sign-in button opens when the agreement is not on record yet.
+/// Agreeing records it. Phone continues into the phone page; Apple waits for another tap.
 private struct LoginConsentPrompt: ViewModifier {
     @Binding var isPresented: Bool
     @Binding var granted: Bool
     let market: RegionalMarket?
+    var onAgreed: () -> Void = {}
 
     func body(content: Content) -> some View {
         content.cySheet(isPresented: $isPresented) { sheet }
@@ -379,7 +353,7 @@ private struct LoginConsentPrompt: ViewModifier {
 
     private var sheet: some View {
         UsageConsentGateView(market: market, onAgree: agree, onDecline: decline)
-            .presentationDetents([.large])
+            .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
     }
 
@@ -388,6 +362,7 @@ private struct LoginConsentPrompt: ViewModifier {
         try? policy.agree(agreementChecked: true)
         granted = policy.granted
         isPresented = false
+        if granted { onAgreed() }
     }
 
     private func decline() {
@@ -397,6 +372,7 @@ private struct LoginConsentPrompt: ViewModifier {
     }
 }
 
+/// The screen's one prominent action when no password form is shown; otherwise a secondary button.
 private struct LoginOtherChannelsStyle: ViewModifier {
     let prominent: Bool
     @ViewBuilder func body(content: Content) -> some View {

@@ -57,7 +57,8 @@ public struct ProfileFavoriteRemovalReview: Equatable, Identifiable {
 }
 
 /// All transport is injected. Empty approvals keep every production action disabled.
-/// Unknown writes retain a durable lock across view dismissal and reauthentication.
+/// A saved-post write does not keep a lock after it finishes: code 200 drops the card,
+/// a returned refusal and a missing response both leave the card, and a later tap sends the write again.
 @MainActor @Observable public final class ProfileFavoriteRemovalController {
     public enum Phase: Equatable { case idle, loading, reviewed, working, removed, failed, unknown }
     public enum RecoveryAvailability: Equatable { case unavailable, unreadable, pending([Int]) }
@@ -188,14 +189,25 @@ public struct ProfileFavoriteRemovalReview: Equatable, Identifiable {
         }
         pendingState.clear(owner: record.ownerKey, target: record.targetKey)
     }
+    /// Drops a finished attempt so the next tap can send bookmark 0. A clear that does not
+    /// stick leaves the row in place; it never turns a known code 200 into a refusal.
+    private func release(_ record: OperationPendingRecord) {
+        defer { journalRevision &+= 1 }
+        pendingState.hold(record)
+        do { try journal.clear(record) } catch { /* The row may already be gone. */ }
+        if (try? journal.pending(ownerKey: record.ownerKey, targetKey: record.targetKey)) == nil {
+            pendingState.clear(owner: record.ownerKey, target: record.targetKey)
+        }
+    }
+    /// Opens the review only. Live `postUnlike` does not read `/api/creativesquare/info` before the write.
     public func prepare(_ id: UUID) async {
         guard let value = intent, value.id == id, phase == .loading else { return }
         do {
             try fence(value)
-            if try pending(value) != nil { phase = .unknown; return }
-            let marked = try await bookmarked(value); try fence(value)
-            if marked { review = .init(value); phase = .reviewed }
-            else { phase = .removed }
+            if let stale = try? pending(value) { release(stale) }
+            guard intent == value, phase == .loading else { return }
+            review = .init(value)
+            phase = .reviewed
         } catch {
             expireIfCurrent(error, intent: value)
             if intent == value { phase = .failed }
@@ -211,11 +223,11 @@ public struct ProfileFavoriteRemovalReview: Equatable, Identifiable {
         phase = .working; review = nil // Consume before the first suspension.
         var record: OperationPendingRecord?
         var dispatched = false
+        var received = false
+        var accepted = false
         do {
             try fence(value)
-            guard try pending(value) == nil else { throw ProfileFavoriteRemovalFailure.pending }
-            let marked = try await bookmarked(value); try fence(value)
-            if !marked { phase = .removed; return }
+            if let stale = try pending(value) { release(stale) }
             guard try pending(value) == nil else { throw ProfileFavoriteRemovalFailure.pending }
             let prepared = OperationPendingRecord(ownerKey: owner(value), targetKey: target(value))
             let write = try request("api/creativesquare/bookmark", fields: ["id": String(value.postID), "bookmark": "0", "request_id": proposed.id.uuidString], intent: value)
@@ -223,20 +235,32 @@ public struct ProfileFavoriteRemovalReview: Equatable, Identifiable {
             try fence(value)
             dispatched = true
             let (data, status) = try await transport.send(write)
-            try fence(value); _ = try envelope(data, status: status)
-            let stillMarked = try await bookmarked(value)
-            guard !stillMarked else { throw ProfileFavoriteRemovalFailure.pending }
+            received = true // A body came back. A throw before this is the fail callback (no response).
             try fence(value)
+            _ = try envelope(data, status: status) // code 200. Any other returned code throws .response.
+            accepted = true
             try clearResolved(prepared)
-            phase = .removed
+            phase = .removed // Code 200 drops the card. Posts do not read the list back.
         } catch {
+            let failure = error
+            if accepted {
+                if let record { release(record) }
+                if intent == value { phase = .removed }
+                return
+            }
             if !dispatched, let record {
                 defer { journalRevision &+= 1 }
                 do { try journal.clear(record) }
-                catch { if intent == value { phase = .unknown }; return }
+                catch {
+                    expireIfCurrent(failure, intent: value)
+                    if intent == value { phase = .failed }
+                    return
+                }
             }
-            expireIfCurrent(error, intent: value)
-            if intent == value { phase = dispatched ? .unknown : .failed }
+            if dispatched, let record { release(record) } // The next 取消收藏 sends bookmark 0 again.
+            expireIfCurrent(failure, intent: value)
+            // A returned refusal (code is not 200) is .failed. Only a missing response is .unknown.
+            if intent == value { phase = dispatched && !received ? .unknown : .failed }
         }
     }
     /// A pending write can be observed, never automatically submitted a second time.

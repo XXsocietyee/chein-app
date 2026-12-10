@@ -193,6 +193,17 @@ struct ClubManagementView: View {
         .scrollContentBackground(.hidden)
         .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyPageTitle(joinRequestsOnly ? "club.management.requests" : "club.management.title")
+        .overlay(alignment: .top) {
+            // MP join-requests wxml: the float is only while refreshing a ready list. First load stays 正在加载入会申请.
+            if joinRequestsOnly, loading, snapshot != nil, contextMatches {
+                ProgressView {
+                    Text(verbatim: locale.pick("正在更新入会申请…", "Updating join requests…"))
+                }
+                .accessibilityIdentifier("club.joinRequests.refreshing")
+                .padding(8)
+                .cyGlass(in: Capsule())
+            }
+        }
         .refreshable { await refresh() }
         // CLB-join-requests-05 (fix-r3-club-b), MC-21: a handled card slides out when the readback replaces the list.
         .animation(reduceMotion ? nil : CYMotion.smooth, value: snapshot?.requests.map(\.id))

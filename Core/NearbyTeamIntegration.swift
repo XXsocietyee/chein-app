@@ -26,7 +26,10 @@ public enum NearbyTeamBridge {
     public static func purchaseDestination(_ team: NearbyTeam) -> NearbyTeamDestination? {
         guard let id = team.activityID, id > 0 else { return nil }; return .activity(id)
     }
-    public static func roamQuery(latitude: Double, longitude: Double) -> NearbyQueryContext { .init(latitude: latitude, longitude: longitude, radius: 1000) }
+    /// Cold open of the nearby page. The session builds its query from this, including the fresh-evidence re-read.
+    public static func roamQuery(latitude: Double, longitude: Double) -> NearbyQueryContext {
+        .init(latitude: latitude, longitude: longitude, radius: NearbyQueryContext.defaultRadius)
+    }
     /// /team/my remains owned by Team. Preserve ownerType/ownerID by carrying OwnedTeam intact.
     /// Source dedupe: joined wins; ended/disbanded omitted; pending+rejected only from applications.
     public static func myRows(joined: [OwnedTeam], applications: [NearbyMyApplication]) -> [NearbyTeamOwnedRow] {

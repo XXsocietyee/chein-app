@@ -412,12 +412,19 @@ public struct PlayToolsAndLeadSheetView: View {
                 .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 .accessibilityIdentifier("playTools.currentScore")
             case .loading?:
+                // MP index.wxml sessStats loading: static text row, value …, spoken label only.
                 LabeledContent {
-                    ProgressView()
+                    Text(verbatim: "…")
                 } label: {
                     Label("playTools.sessionScore", systemImage: "clock")
                         .cyShimmer(active: true)
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: ChannelCopy.text(
+                    "正在读取本局用时与得分",
+                    "Reading run time and current score",
+                    locale: locale
+                )))
                 .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 .accessibilityIdentifier("playTools.sessionScore.loading")
             case .failed?:

@@ -24,13 +24,22 @@ enum OfficialScreenIssue {
         }
     }
 }
-/// Page-specific failure wording above the shared issue label; nil keeps the label alone.
+/// Page failure title and subtitle. A page that supplies this does not also show the shared issue line.
 struct OfficialIssueCopy {
     let title: LocalizedStringKey
     let detail: LocalizedStringKey
     var identifier = ""
     var backTitle: LocalizedStringKey? = nil
     var backIdentifier = ""
+    /// Server `sub` when the error already carries one. Empty keeps `detail` (邀约加载失败 for the inbox).
+    var serverDetail: String? = nil
+    func notingServer(_ error: Error) -> OfficialIssueCopy {
+        var copy = self
+        guard case .explained(_, let text) = error as? OfficialReadFailure else { return copy }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { copy.serverDetail = trimmed }
+        return copy
+    }
 }
 struct OfficialIssueView: View {
     let issue: OfficialScreenIssue
@@ -52,8 +61,8 @@ struct OfficialIssueView: View {
             }
         } description: {
             if let copy {
-                Text(copy.detail)
-                Text(label ?? issue.key).font(.footnote).accessibilityIdentifier("official.issue")
+                if let note = copy.serverDetail { Text(verbatim: note) }
+                else { Text(copy.detail) }
             }
         } actions: { CYStateActions {
             if case .unauthorized = issue, let onLogin {
@@ -139,7 +148,9 @@ struct OfficialIssueView: View {
                 // k60-states F6 (P42): first load draws the card skeleton in place; a pull on loaded cards keeps the
                 // cards and the refresh line below (PC-C-3-2), so no overlay spinner is needed.
                 else if loadedKey != key || loading {
-                    CYSkeleton(variant: .card, label: "official.loading")
+                    // pages/activity/list/index.wxml: cy-skeleton type="feed-card" and no page sentence.
+                    // CYSkeleton speaks only the label it is given, and it does not paint 正在加载官方活动.
+                    CYSkeleton(variant: .feedCard, labelText: Text(verbatim: ""))
                         .padding(.horizontal)
                         .accessibilityIdentifier("official.loading")
                 }
@@ -195,7 +206,7 @@ struct OfficialIssueView: View {
             guard !Task.isCancelled, !(error is CancellationError), generation == operation, key == captured else { return }
             // A failed pull keeps the cards (MP toast 刷新失败，稍后再试); a failed first load shows the issue.
             if keeps { refreshFailed = true; return }
-            copy = issueCopy?(error)
+            copy = issueCopy?(error)?.notingServer(error)
             issue = OfficialScreenIssue(error); loadedKey = captured
         }
     }

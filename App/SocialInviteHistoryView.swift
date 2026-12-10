@@ -7,9 +7,12 @@ import SwiftUI
     /// FIN-20-4: MP 登录 on the signed-out state. Nil keeps the state without a button.
     var onSignIn: (() -> Void)? = nil
     @StateObject private var model = SocialInviteHistoryModel()
+    @State private var showInviteCard = false
+    @State private var inviteCopied = false
     /// A2-03: re-applied on each pushed profile so 发消息 opens the chat in place.
     @Environment(\.socialConversationDestination) private var conversationDestination
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
     private var groups: [(String, [SocialInvitedMember])] {
         (model.timeline(reader)?.months ?? []).map { ($0.id, $0.members) }
     }
@@ -24,6 +27,25 @@ import SwiftUI
         guard let link = personalInviteLink else { return nil }
         return link.httpsURL()?.absoluteString ?? link.path
     }
+    /// Camera-scannable invite. `httpsURL()` stays nil while verified origins are empty; the scan URL is still
+    /// `https://www.chengyinhub.com` + `/pages/index/index?inviter=`. That page opens in Safari until the
+    /// association file is hosted. `personalInviteShareText` is unchanged for callers that read the path.
+    var personalInviteCard: (scan: URL, content: CYShareCardContent)? {
+        guard let link = personalInviteLink, let scan = PlayerShareScanLink.https(link.path) else { return nil }
+        let content = CYShareCardContent(
+            kind: .activity,
+            eyebrow: appLocalized("playerShare.inviteLink", locale: locale),
+            title: appLocalized("playerShare.inviteEyebrow", locale: locale),
+            subtitle: appLocalized("playerGap.invite.description", locale: locale),
+            showsPlace: false,
+            artSeed: link.path,
+            artSymbol: "link",
+            brand: appLocalized("share.card.brand", locale: locale),
+            mpRouteArt: true,
+            scanURL: scan
+        )
+        return (scan, content)
+    }
     var body: some View {
         let binding = model.bind(reader)
         let permit = model.permit(reader)
@@ -36,6 +58,30 @@ import SwiftUI
                 ProfileInviteHistoryIssueView(error: error)
             }
             else {
+                if let card = personalInviteCard {
+                    // MP `subpackageJourney/pages/promo/index.wxml` 我的邀请链接, and myinvite `onShareAppMessage`
+                    // (`/pages/index/index?inviter=`). The affiliate list has no plaintext token, so this row is the
+                    // link the player can copy. The https URL opens in Safari until the association file is hosted.
+                    Section {
+                        Button {
+                            LocalPasteboard.copy(card.scan.absoluteString)
+                            inviteCopied = true
+                        } label: {
+                            Label {
+                                Text(LocalizedStringKey(inviteCopied ? "playerShare.copied" : "playerShare.copy"))
+                            } icon: {
+                                Image(systemName: inviteCopied ? "checkmark" : "doc.on.doc")
+                            }
+                        }
+                        .accessibilityIdentifier("social.invites.copy")
+                        Button { showInviteCard = true } label: {
+                            Label("playerShare.shareImage", systemImage: "square.and.arrow.up")
+                        }
+                        .accessibilityIdentifier("social.invites.card")
+                    } header: {
+                        Text("playerShare.inviteLink")
+                    }
+                }
                 // FIN-20-4: with no rows the failure is the full-page state at the top; a next-page failure sits below the rows.
                 if let error = model.error, model.pagination.members.isEmpty {
                     inviteHistoryIssue(error, permit: permit)
@@ -87,14 +133,25 @@ import SwiftUI
             .environment(\.inviteHistorySignIn, onSignIn)
             .cyPageTitle("social.invites.title").cyPushedChrome(domain: .player).privacySensitive()
             .toolbar {
-                if let item = personalInviteShareText {
+                if personalInviteCard != nil {
                     ToolbarItem(placement: .topBarTrailing) {
-                        ShareLink(item: item, subject: Text("profile.inviteHistory.shareTitle")) {
+                        Button { showInviteCard = true } label: {
                             Label("mp.common.share", systemImage: "square.and.arrow.up")
                         }
                         .privacySensitive()
                         .accessibilityIdentifier("social.invites.share")
                     }
+                }
+            }
+            .cySheet(isPresented: $showInviteCard) {
+                if let card = personalInviteCard {
+                    PlayerShareCardSheet(
+                        content: card.content,
+                        titleKey: "playerShare.inviteLink",
+                        saveKey: "playerShare.session.save",
+                        backKey: "action.done",
+                        showsCopy: true
+                    )
                 }
             }
             .onAppear { model.appear(reader) }

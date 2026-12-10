@@ -6,7 +6,9 @@ public enum ProjectEditContract {
     public static let sourceUpdatePath = "/api/topic/update"
     public static let sourceDetailPath = "/api/topic/edit-detail"
     public static let sourcePrecheckPath = "/api/ai/safety/precheck"
-    public static let chapterCarryOver = ["imgArr", "audioUrl", "atmospherePreset", "recruitEnabled", "termsMode", "categoryId", "category", "maxMerchant", "perkMinValue", "maxPerHeadFee", "allowedValidationMethods", "maxNodeXp", "calculatedDistance"]
+    /// Chapter sheet fields the mini-program posts (`fabu/index.js` `CHAPTER_SHEET_FIELDS`): reward text, the
+    /// opening/ending video pair, and the audio file facts that sit beside `audioUrl`.
+    public static let chapterCarryOver = ["imgArr", "audioUrl", "audioDuration", "audioFileName", "rewardText", "videoUrl", "videoPosterUrl", "atmospherePreset", "recruitEnabled", "termsMode", "categoryId", "category", "maxMerchant", "perkMinValue", "maxPerHeadFee", "allowedValidationMethods", "maxNodeXp", "calculatedDistance"]
     /// `castConfig` and `look` ride with the topic. The editor stores cast as an object and look as a JSON string;
     /// `payload` posts both as JSON strings, matching story-cast `serializeCastConfig` and theme-look `serializeLook`.
     public static let topicCarryOver = ProjectEditStoryContract.topicFields + ProjectTeamConfiguration.fields + ProjectTopicBudgetCarryOver.fields + ["completeRuleJson", "publishMode", "audioUrl", "audioDuration", "selfPlay", "selfPlayPrice", "selfPlayQuota", "finishMedalName", "finishMedalImg", "completeRewardCouponId", "castConfig", "look"]
@@ -107,8 +109,12 @@ public enum ProjectEditContract {
         }
         var p: [String: ProjectEditJSON] = ["name": .string(chapter.name), "description": .string(chapter.description)]
         for key in chapterCarryOver { if let value = chapter.preserved[key] { p[key] = value } }
-        // MP D-82 章节奖励 (`CHAPTER_SHEET_FIELDS` rewardText): rides with the chapter, empty string clears it.
-        if let reward = chapter.preserved["rewardText"], reward.text != nil { p["rewardText"] = reward }
+        if ProjectEditChapterAuthoring.isBookend(chapter) {
+            p.removeValue(forKey: "rewardText")
+        } else {
+            if p["videoUrl"] != nil { p["videoUrl"] = .string("") }
+            if p["videoPosterUrl"] != nil { p["videoPosterUrl"] = .string("") }
+        }
         if editing, let id = chapter.preserved["id"] { p["id"] = id }
         if storyFlow { for key in ["opening", "ending"] { if let value = chapter.preserved[key] { p[key] = value } } }
         p["nodes"] = .array(ordered.enumerated().map { index, node in
@@ -117,8 +123,10 @@ public enum ProjectEditContract {
             if let id = node.templateID, id > 0 { row["templateId"] = .number(Decimal(id)) }
             for key in ProjectEditStoryContract.nodeFields where key != "id" || editing { if let value = node.localMetadata[key] { row[key] = value } }
             if row["clientNodeKey"] == nil { row["clientNodeKey"] = .string(node.id) }
+            ProjectEditUnknownFields.applyNode(&row, from: node, editing: editing)
             return .object(row)
         })
+        ProjectEditUnknownFields.applyChapter(&p, from: chapter)
         if storyFlow {
             let rows = try ProjectEditStoryContract.materializedBlocks(chapter, ordered: ordered)
             p["description"] = .string(ProjectEditStoryContract.projectedDescription(rows))
@@ -162,7 +170,7 @@ public enum ProjectEditContract {
             for key in ["id", "opening", "ending"] { if let value = source[key] { c.preserved[key] = value } }
             c.schemaVersion = source["schemaVersion"]?.integer ?? 1; c.required = source["required"]?.integer ?? 1
             for key in chapterCarryOver { if let value = source[key] { c.preserved[key] = value } }
-            if let reward = source["rewardText"], reward.text != nil { c.preserved["rewardText"] = reward }
+            ProjectEditUnknownFields.captureChapter(source, into: &c)
             ProjectChapterRecruitmentCarryOver.restoreRawFields(source, in: &c)
             // Source aliases, rather than cosmetic UI colors, define the stored preset.
             // Preserve unknown values/types so a normal edit cannot silently turn

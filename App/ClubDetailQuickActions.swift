@@ -9,6 +9,9 @@ import SwiftUI
     let canGovern: Bool
     let canManageActivities: Bool
     var autoStartScan = false
+    /// The manage grid owns the visible actions. Sheets and `scan=1` stay on this view.
+    var showsRows = true
+    var scanRequest: Binding<Bool> = .constant(false)
     let submitScan: ((_ raw: String, _ canGovern: Bool, _ canManageActivities: Bool) async throws -> Bool)?
     var onConsumeAutoStart: () -> Void = {}
     /// CLB-G06: 设置 opens the 俱乐部设置 sheet. Nil hides it.
@@ -33,45 +36,53 @@ import SwiftUI
     }
 
     var body: some View {
-        if scanOffered || onSettings != nil || onGroupCode != nil || hasHubActions {
-            Section {
-                if hasHubActions {
-                    ClubDetailQuickHubRow(
-                        onEventCalendar: onEventCalendar,
-                        onPublicActivities: onPublicActivities,
-                        onStatsOverview: onStatsOverview
-                    )
-                }
-                if scanOffered {
-                    Button {
-                        scanning = true
-                    } label: {
-                        Label("club.quick.scan", systemImage: "qrcode.viewfinder")
+        Group {
+            if showsRows, scanOffered || onSettings != nil || onGroupCode != nil || hasHubActions {
+                Section {
+                    if hasHubActions {
+                        ClubDetailQuickHubRow(
+                            onEventCalendar: onEventCalendar,
+                            onPublicActivities: onPublicActivities,
+                            onStatsOverview: onStatsOverview
+                        )
                     }
-                    .disabled(busy)
-                    .accessibilityLabel(Text("club.quick.scan.a11y"))
-                    .accessibilityIdentifier("club.quick.scan")
-                }
-                if let onGroupCode {
-                    Button(action: onGroupCode) {
-                        Label("club.quick.groupCode", systemImage: "qrcode")
+                    if scanOffered {
+                        Button {
+                            scanning = true
+                        } label: {
+                            Label("club.quick.scan", systemImage: "qrcode.viewfinder")
+                        }
+                        .disabled(busy)
+                        .accessibilityLabel(Text("club.quick.scan.a11y"))
+                        .accessibilityIdentifier("club.quick.scan")
                     }
-                    .accessibilityIdentifier("club.quick.groupCode")
-                }
-                if let onSettings {
-                    Button(action: onSettings) {
-                        Label("club.quick.settings", systemImage: "gearshape")
+                    if let onGroupCode {
+                        Button(action: onGroupCode) {
+                            Label("club.quick.groupCode", systemImage: "qrcode")
+                        }
+                        .accessibilityIdentifier("club.quick.groupCode")
                     }
-                    .accessibilityLabel(Text("clubR8.settings.open"))
-                    .accessibilityIdentifier("club.quick.settings")
+                    if let onSettings {
+                        Button(action: onSettings) {
+                            Label("club.quick.settings", systemImage: "gearshape")
+                        }
+                        .accessibilityLabel(Text("clubR8.settings.open"))
+                        .accessibilityIdentifier("club.quick.settings")
+                    }
                 }
             }
-            .task {
-                guard autoStartScan, scanOffered else { return }
-                scanning = true
-                onConsumeAutoStart()
-            }
-            .cySheet(isPresented: $scanning) {
+        }
+        .task {
+            guard autoStartScan, scanOffered else { return }
+            scanning = true
+            onConsumeAutoStart()
+        }
+        .onChange(of: scanRequest.wrappedValue) { _, requested in
+            guard requested, scanOffered else { return }
+            scanning = true
+            scanRequest.wrappedValue = false
+        }
+        .cySheet(isPresented: $scanning) {
                 NativeQRScanner { raw in
                     scanning = false
                     Task { await handle(raw) }
@@ -82,11 +93,10 @@ import SwiftUI
             } message: {
                 if let wrongEntry { Text(wrongEntry) }
             }
-            .cyDialogSheet(resultTitle.map { Text($0) } ?? Text(verbatim: ""), isPresented: $showsResult) {
-                Button("club.scan.ok", role: .cancel) {}
-            } message: {
-                if let resultMessage { Text(verbatim: resultMessage) }
-            }
+        .cyDialogSheet(resultTitle.map { Text($0) } ?? Text(verbatim: ""), isPresented: $showsResult) {
+            Button("club.scan.ok", role: .cancel) {}
+        } message: {
+            if let resultMessage { Text(verbatim: resultMessage) }
         }
     }
 

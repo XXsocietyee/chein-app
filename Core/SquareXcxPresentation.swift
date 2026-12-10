@@ -49,6 +49,36 @@ public enum SquareRelativeAge: Equatable {
     }
 }
 
+/// `components/cy/post-card` `postTimeLabel`. Chinese only: a space before 分钟/小时/天,
+/// then `M月D日` in the same China year and `YYYY年M月D日` after that. Month and day are the digits in the source string.
+public enum SquareListTime {
+    public static func chinese(_ createTime: String, now: Date) -> String? {
+        switch SquareRelativeAge.of(createTime, now: now) {
+        case .justNow?: return "刚刚"
+        case .days(let days)?:
+            if days < 7 { return "\(days) 天前" }
+            return absolute(createTime, now: now)
+        case .hoursMinutes(let hours, let minutes)?:
+            if hours > 0 { return "\(hours) 小时前" }
+            return "\(minutes) 分钟前"
+        case nil: return nil
+        }
+    }
+    public static func absolute(_ raw: String, now: Date) -> String? {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let head = value.split(whereSeparator: { $0 == " " || $0 == "T" }).first.map(String.init) ?? ""
+        let bits = head.split(separator: "-")
+        guard bits.count == 3, let year = Int(bits[0]), let month = Int(bits[1]), let day = Int(bits[2]),
+              (1...12).contains(month), (1...31).contains(day) else { return nil }
+        return year == chinaYear(of: now) ? "\(month)月\(day)日" : "\(year)年\(month)月\(day)日"
+    }
+    private static func chinaYear(of date: Date) -> Int {
+        var china = Calendar(identifier: .gregorian)
+        china.timeZone = TimeZone(secondsFromGMT: 8 * 3600) ?? .gmt
+        return china.component(.year, from: date)
+    }
+}
+
 /// Source list banner: official events with `bannerEnabled`, status 1 or 2, starting within the next 24 hours.
 public struct SquareUpcomingBannerItem: Equatable, Identifiable {
     public enum Countdown: Equatable { case days(Int), hours(Int), minutes(Int), soon }
@@ -93,6 +123,7 @@ public struct SquarePostCardFacts: Equatable {
     public let leadingRoutePreview: String?
     public let showsCountPill: Bool
     public let isRemixable: Bool
+    public let selfOnlyRejection: Bool
     public init(_ post: SquarePost) {
         let cover = SquarePostCardFacts.nonempty(post.routeImage) ?? SquarePostCardFacts.nonempty(post.referenceCover)
         let title = SquarePostCardFacts.nonempty(post.referenceTitle)
@@ -110,6 +141,7 @@ public struct SquarePostCardFacts: Equatable {
         strip = isCompletionShare ? [] : post.images
         showsCountPill = post.images.count >= 2
         isRemixable = post.isTopicTemplate && (post.topicID ?? 0) > 0
+        selfOnlyRejection = post.showsSelfOnlyRejection
     }
     private static func nonempty(_ value: String?) -> String? {
         guard let value = value?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }

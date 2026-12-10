@@ -9,8 +9,7 @@ import QuestifyCore
 @available(macOS 14.0, *)
 @MainActor struct ProjectEditChapterRulesSection: View {
     @Binding var chapter: ProjectEditChapter
-    /// cloud-1209: the standalone chapter page passes its model so the chapter runtime rows
-    /// (章节奖励 / 章末配给 / 章末消耗 / 互斥选项 / 背包 / 途中彩蛋) can edit the topic's runtime config.
+    /// cloud-1209: the standalone chapter page passes its model (kept for the chapter runtime editors).
     var model: ProjectEditModel? = nil
     @Environment(\.locale) private var locale
 
@@ -32,9 +31,9 @@ import QuestifyCore
         } footer: {
             Text(verbatim: W8Text.t("用句子描述条件与效果，保存在本章草稿中。", "Describe conditions and effects as sentences; they are kept in this chapter's draft."))
         }
-        if let model {
-            ProjectEditChapterRuntimeSection(model: model, chapter: $chapter)
-        }
+        // lane-rebase: the base's chapter card (`ProjectEditChapterView.chapterCompletionRequirementCard`, Cursor #92)
+        // now paints 章节奖励 / 章末配给 / 章末消耗 / 互斥选项 / 背包 / 途中彩蛋 on this same page, so
+        // `ProjectEditChapterRuntimeSection` is not mounted here to avoid duplicate rows and identifiers.
     }
 }
 

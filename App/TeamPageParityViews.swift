@@ -150,15 +150,25 @@ struct TeamClosedInvitationButton: View {
     }
 }
 
-/// Source join page `cy-inline-error` 暂时无法加入; the retry button below opens a new review.
+/// Source join page `cy-inline-error` title is the join error alone (server sentence, else 暂时无法加入该队伍).
 struct TeamJoinRetryNotice: View {
     /// U06-01: the `/join` errorCode copy (INVITE_EXPIRED, TEAM_FULL, TICKET_REQUIRED…) when the server sent one.
     var reasonKey: String? = nil
+    @Environment(\.locale) private var locale
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Label("team.page.joinFailed", systemImage: "exclamationmark.circle").font(.subheadline.weight(.semibold)).foregroundStyle(CYColor.dangerText)
-            Text(LocalizedStringKey(reasonKey ?? "team.page.joinFailed.detail")).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }.frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine).accessibilityIdentifier("teamPage.joinFailed")
+        Text(verbatim: sentence)
+            .font(.subheadline)
+            .foregroundStyle(CYColor.dangerText)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("teamPage.joinFailed")
+    }
+
+    /// MP join/index.js:63 `outcome.message || '暂时无法加入该队伍'`. A known code uses its catalog sentence.
+    private var sentence: String {
+        if let reasonKey {
+            return appLocalized(String.LocalizationValue(stringLiteral: reasonKey), locale: locale)
+        }
+        return locale.pick("暂时无法加入该队伍", "You can't join this team right now")
     }
 }
