@@ -85,7 +85,7 @@ struct CYEmptyState: View {
     }
 }
 
-private extension View {
+extension View {
     @ViewBuilder func cyIdentifier(_ identifier: String?) -> some View {
         if let identifier { accessibilityIdentifier(identifier) }
         else { self }
