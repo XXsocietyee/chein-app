@@ -376,7 +376,7 @@ import SwiftUI
                 OrderLifecycleField(label: "orderLifecycle.refund.deadline", value: civil(detail.refundDeadline) ?? present(detail.refundDeadline))
                 if let amount = detail.refundApplication?.amount {
                     LabeledContent("orderLifecycle.refund.amount") {
-                        Text(verbatim: OrderProgressMoney.yuan(amount)).monospacedDigit()
+                        Text(verbatim: OrderProgressMoney.yuan(amount, locale: locale)).monospacedDigit()
                     }
                 }
                 Text("orderLifecycle.refund.caution").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
@@ -533,7 +533,7 @@ import SwiftUI
     }
 
     private func amountFigure(_ amount: Decimal?) -> some View {
-        let figure = OrderProgressMoney.yuan(amount)
+        let figure = OrderProgressMoney.yuan(amount, locale: locale)
         return VStack(alignment: .leading, spacing: 2) {
             Text("orderLifecycle.amount").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
             Text(verbatim: figure)
@@ -627,17 +627,22 @@ private struct OrderProgressStep: Identifiable {
 }
 
 /// `utils/wxs/money.wxs` `amount`: empty is ¥0; whole yuan has no fraction; one decimal otherwise;
-/// two decimals only when the hundredths are non-zero.
+/// two decimals only when the hundredths are non-zero. Chinese paints that string; other languages keep
+/// `LocaleDisplay.money` (two decimals), as `AmountLabel` did.
 private enum OrderProgressMoney {
-    static func yuan(_ value: Decimal?) -> String {
-        guard let value, !value.isNaN else { return "¥0" }
+    static func yuan(_ value: Decimal?, locale: Locale) -> String {
+        let yuan = LocaleDisplay.currencySymbol(locale: locale)
+        guard let value, !value.isNaN else {
+            return LocaleDisplay.isChinese(locale) ? yuan + "0" : LocaleDisplay.money(0, locale: locale)
+        }
+        if !LocaleDisplay.isChinese(locale) { return LocaleDisplay.money(value, locale: locale) }
         let negative = value < 0
         let magnitude = negative ? -value : value
         var cents = Decimal()
         var scaled = magnitude * 100
         NSDecimalRound(&cents, &scaled, 0, .plain)
         let n = NSDecimalNumber(decimal: cents).int64Value
-        if n == 0 { return "¥0" }
+        if n == 0 { return yuan + "0" }
         let body: String
         if n % 100 == 0 {
             body = String(n / 100)
@@ -646,7 +651,7 @@ private enum OrderProgressMoney {
         } else {
             body = String(format: "%lld.%02lld", n / 100, n % 100)
         }
-        return negative ? "¥-" + body : "¥" + body
+        return yuan + (negative ? "-" : "") + body
     }
 }
 
@@ -665,6 +670,7 @@ struct OrderLifecycleField: View {
 }
 
 @MainActor private struct OrderLifecycleReviewView: View {
+    @Environment(\.locale) private var locale
     let review: OrderLifecycleReview
     let canSimulate: Bool
     let canDispatch: Bool
@@ -692,12 +698,12 @@ struct OrderLifecycleField: View {
                     CYGroupedSectionCard {
                         OrderLifecycleField(label: "orderLifecycle.number", value: review.detail.registrationNumber)
                         LabeledContent("orderLifecycle.amount") {
-                            Text(verbatim: OrderProgressMoney.yuan(review.detail.payableAmount)).monospacedDigit()
+                            Text(verbatim: OrderProgressMoney.yuan(review.detail.payableAmount, locale: locale)).monospacedDigit()
                         }
                         if review.action != .payment, let refund = review.detail.cancelRefundAmount {
                             // MP order-refund-amount.js `cancelConfirmDeadline`: the server's amount for this cancellation.
                             LabeledContent("orderLifecycle.refund.returnAmount") {
-                                Text(verbatim: OrderProgressMoney.yuan(refund)).monospacedDigit()
+                                Text(verbatim: OrderProgressMoney.yuan(refund, locale: locale)).monospacedDigit()
                             }
                             .accessibilityIdentifier("orderLifecycle.refund.returnAmount")
                         }
