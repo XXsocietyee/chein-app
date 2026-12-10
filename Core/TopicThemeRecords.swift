@@ -34,10 +34,17 @@ public struct TopicThemeCard: Decodable, Equatable {
     public let items: [Quantity]
     public let medals: [Quantity]
     public let epilogues: [(name: String, line: String?)]
+    /// MP theme-records result card: exhibit lines, then 已发现的结局 when `unlocks` is present.
+    public let exhibits: [String]
+    public let knownEndings: [String]
+    /// True when `card.unlocks` is present the way the mini-program's `wx:if` treats it, even with no known titles yet.
+    public let showsDiscoveredEndings: Bool
     public let nextScene: String?
     public static func == (a: Self, b: Self) -> Bool {
         a.title == b.title && a.summary == b.summary && a.scene == b.scene && a.items == b.items && a.medals == b.medals &&
-        a.nextScene == b.nextScene && a.values.map { "\($0.label ?? "")|\($0.kind)|\($0.value)" } == b.values.map { "\($0.label ?? "")|\($0.kind)|\($0.value)" } &&
+        a.nextScene == b.nextScene && a.exhibits == b.exhibits && a.knownEndings == b.knownEndings &&
+        a.showsDiscoveredEndings == b.showsDiscoveredEndings &&
+        a.values.map { "\($0.label ?? "")|\($0.kind)|\($0.value)" } == b.values.map { "\($0.label ?? "")|\($0.kind)|\($0.value)" } &&
         a.epilogues.map { $0.name + "|" + ($0.line ?? "") } == b.epilogues.map { $0.name + "|" + ($0.line ?? "") }
     }
     public init(from decoder: Decoder) throws {
@@ -55,7 +62,23 @@ public struct TopicThemeCard: Decodable, Equatable {
         }
         items = quantities("items"); medals = quantities("medals")
         epilogues = (v["epilogues"].array ?? []).compactMap { row in row["name"].nonempty.map { (name: $0, line: row["line"].nonempty) } }
+        exhibits = (v["exhibits"].array ?? []).compactMap(\.nonempty)
+        let unlocks = v["unlocks"]
+        showsDiscoveredEndings = Self.present(unlocks)
+        knownEndings = (unlocks["known"].array ?? []).compactMap { $0["title"].nonempty }
         nextScene = v["nextScene"]["name"].nonempty
+    }
+
+    /// WXML truthiness: an object or array is present (including empty); null, false, 0, and "" are not.
+    private static func present(_ value: SquareValue) -> Bool {
+        switch value {
+        case .null: return false
+        case .bool(let flag): return flag
+        case .integer(let number): return number != 0
+        case .double(let number): return number.isFinite && number != 0
+        case .string(let text): return !text.isEmpty
+        case .array, .object: return true
+        }
     }
 }
 

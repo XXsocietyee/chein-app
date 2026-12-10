@@ -859,24 +859,18 @@ struct DiscoveryTopicTemplatePreview: View {
     @ViewBuilder private func topicPrimaryActionRow(_ item: PublicTopicTemplateDetail) -> some View {
         let topicShare = topicShareOffer(item.id)
         let hasShare = topicShare.url != nil || topicShare.copyText != nil
-        if TopicTemplateUseFactory.isLive || hasShare {
-            HStack(alignment: .top, spacing: CYDS.Space.x3) {
-                if TopicTemplateUseFactory.isLive {
-                    TopicTemplateUseSection(
-                        templateID: item.id,
-                        scope: scope,
-                        readOnly: readonly,
-                        plan: TopicTemplateAdoptionPlan(delivery: item.contentDelivery),
-                        compact: true
-                    ) { topicID in
-                        if let copiedDestination { copiedDestination(topicID) } else { copiedDraft = CopiedTopicDraft(id: topicID) }
-                    }
-                } else {
-                    Spacer(minLength: 0)
-                }
-                if hasShare {
-                    TemplateXbShareButton(url: topicShare.url, copyText: topicShare.copyText, label: "u10.template.shareTopic")
-                }
+        HStack(alignment: .top, spacing: CYDS.Space.x3) {
+            TopicTemplateUseSection(
+                templateID: item.id,
+                scope: scope,
+                readOnly: readonly,
+                plan: TopicTemplateAdoptionPlan(delivery: item.contentDelivery),
+                compact: true
+            ) { topicID in
+                if let copiedDestination { copiedDestination(topicID) } else { copiedDraft = CopiedTopicDraft(id: topicID) }
+            }
+            if hasShare {
+                TemplateXbShareButton(url: topicShare.url, copyText: topicShare.copyText, label: "u10.template.shareTopic")
             }
         }
     }
@@ -1408,8 +1402,8 @@ struct DiscoveryClampedText: View {
 }
 
 /// Flow gap PC-A-7-2 (MP `pages/templatedetail/topic-preview/index`): the card deck over the same public read.
-/// 查看详情 pushes the topic-template detail (MP `topic-detail/index`). 用这个模板 appears only while the adoption write is
-/// live, and also lands on the detail, which owns the adoption flow. `readonly=1` hides it, as in the MP.
+/// 查看详情 pushes the topic-template detail. 用这个模板 stays visible: readonly answers 当前身份不能编辑模板,
+/// and a gated writer answers 暂未开放. It does not turn the write on.
 @MainActor
 struct DiscoveryTopicTemplateDeckHost: View {
     @State private var detail: PublicTopicTemplateCoordinator
@@ -1421,6 +1415,7 @@ struct DiscoveryTopicTemplateDeckHost: View {
     @Environment(\.topicTemplateCopiedDestination) private var copiedDestination
     @Environment(\.topicEditorDestination) private var editorDestination
     @Environment(\.offlineWriteSession) private var offlineWriteSession
+    @Environment(\.rootSignIn) private var rootSignIn
     @QuestifyReduceMotion private var reduceMotion
     let readonly: Bool
     let scope: String?
@@ -1434,14 +1429,17 @@ struct DiscoveryTopicTemplateDeckHost: View {
         self.makeDetail = makeDetail
     }
     private func adopt(_ item: PublicTopicTemplateDetail) {
-        Task {
-            await SessionOfflineSyncModel.shared.performWriteOptIn(
-                environmentSession: offlineWriteSession.session,
-                routes: ["/api/template/topic-template/use"]
-            ) {
-                await useModel.use(id: item.id, scope: scope, plan: TopicTemplateAdoptionPlan(delivery: item.contentDelivery))
+        let copy = {
+            Task {
+                await SessionOfflineSyncModel.shared.performWriteOptIn(
+                    environmentSession: offlineWriteSession.session,
+                    routes: ["/api/template/topic-template/use"]
+                ) {
+                    await useModel.use(id: item.id, scope: scope, plan: TopicTemplateAdoptionPlan(delivery: item.contentDelivery))
+                }
             }
         }
+        if rootSignIn.isAvailable { rootSignIn(then: copy) } else { copy() }
     }
     /// Toast-equivalent line for a refused / unconfirmed copy (MP toasts 使用模板失败 / 网络错误，请重试).
     private var useFailureMessage: String? {
@@ -1470,9 +1468,9 @@ struct DiscoveryTopicTemplateDeckHost: View {
             return .object(c)
         })
         return TopicTemplatePreviewData.fromWire(.object(object), templateID: item.id,
-                                                 // MP topic-use-flow.js:81: readonly keeps 用这个模板 visible and answers
-                                                 // 当前身份不能编辑模板 (the use model's readOnly state); only the write gate hides it.
-                                                 isReadonly: !TopicTemplateUseFactory.isLive)
+                                                 // MP topic-use-flow.js:81: readonly keeps 用这个模板 and answers 当前身份不能编辑模板.
+                                                 // The write gate is a separate answer (暂未开放) and must not hide the button.
+                                                 isReadonly: readonly)
     }
     /// MP topic-preview/intro.js `buildIntro`: only chapters with a name, in order, each with its guide.
     static func introChapters(_ item: PublicTopicTemplateDetail) -> [TopicTemplateIntroChapter] {

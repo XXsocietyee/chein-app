@@ -251,9 +251,13 @@ public struct TopicFreeExploreMerchantCard: Identifiable, Equatable, Sendable {
     /// R7-PC-B1-6: owner member id (opens the public merchant home) and `mmsMerchant.id` (catalog overlay key). 0 when unknown.
     public let memberID: Int
     public let merchantID: Int
+    /// MP `buildMerchantCards`: `derivativeBenefits` is the 到店礼 line, slogan/description is the blurb.
+    /// `perkTitle` is only the catalog overlay (`explorePerkLine`).
+    public let gift: String?
+    public let blurb: String?
 
     public init(id: Int, merchantName: String, address: String?, perkTitle: String?, coverURL: String?,
-                memberID: Int = 0, merchantID: Int = 0) {
+                memberID: Int = 0, merchantID: Int = 0, gift: String? = nil, blurb: String? = nil) {
         self.id = id
         self.merchantName = merchantName
         self.address = address
@@ -261,6 +265,8 @@ public struct TopicFreeExploreMerchantCard: Identifiable, Equatable, Sendable {
         self.coverURL = coverURL
         self.memberID = memberID
         self.merchantID = merchantID
+        self.gift = gift
+        self.blurb = blurb
     }
 }
 
@@ -388,9 +394,9 @@ public enum MerchantHostWorkbenchAction: String, CaseIterable, Identifiable, Sen
 }
 
 extension TopicFreeExploreMerchantCard {
-    /// R7-PC-B1-6: MP `buildMerchantCards` (pages/topic/utils/topic-motion.js:178-200). One card per shop id (else name) from
-    /// `chapters[].nodes[].registrationMerchantList`; the node name is the place line. Image: cover, else the first photo.
-    /// Needs no sign-in: it reads the topic detail only.
+    /// R7-PC-B1-6: MP `buildMerchantCards` (pages/topic/utils/topic-motion.js:205-230). One card per shop id (else name).
+    /// Image: cover, else the signup photo, else the logo. Gift is `derivativeBenefits`. Blurb is slogan, else description.
+    /// The perk line stays empty until `mergeExploreCatalog` overlays it. Needs no sign-in.
     public static func cards(fromChapters chapters: [TopicChapter]) -> [TopicFreeExploreMerchantCard] {
         var seen = Set<String>()
         var cards: [TopicFreeExploreMerchantCard] = []
@@ -404,8 +410,10 @@ extension TopicFreeExploreMerchantCard {
                     let place = node.name.trimmingCharacters(in: .whitespacesAndNewlines)
                     cards.append(TopicFreeExploreMerchantCard(
                         id: cards.count + 1, merchantName: name, address: place.isEmpty ? nil : place,
-                        perkTitle: merchant.derivativeBenefits ?? merchant.slogan, coverURL: merchant.coverImage ?? merchant.imageURL,
-                        memberID: merchant.memberID, merchantID: merchant.merchantID))
+                        perkTitle: nil,
+                        coverURL: merchant.coverImage ?? merchant.imageURL ?? merchant.logo,
+                        memberID: merchant.memberID, merchantID: merchant.merchantID,
+                        gift: merchant.derivativeBenefits, blurb: merchant.slogan ?? merchant.shopDescription))
                 }
             }
         }
@@ -432,7 +440,8 @@ extension TopicFreeExploreMerchantCard {
         return cards.map { card in
             guard let line = (card.merchantID > 0 ? byID[card.merchantID] : nil) ?? byName[card.merchantName] else { return card }
             return TopicFreeExploreMerchantCard(id: card.id, merchantName: card.merchantName, address: card.address, perkTitle: line,
-                                                coverURL: card.coverURL, memberID: card.memberID, merchantID: card.merchantID)
+                                                coverURL: card.coverURL, memberID: card.memberID, merchantID: card.merchantID,
+                                                gift: card.gift, blurb: card.blurb)
         }
     }
 
