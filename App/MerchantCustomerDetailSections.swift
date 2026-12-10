@@ -2,15 +2,18 @@ import SwiftUI
 
 /// No fetches or caches: this view exists only inside the current CRM snapshot.
 /// Existing guarded tag/note actions are supplied by the owning page.
-@MainActor struct MerchantCustomerDetailSections<Actions: View>: View {
+@MainActor struct MerchantCustomerDetailSections<Actions: View, EditActions: View>: View {
     let detail: MerchantCustomerDetailPresentation
     let access: MerchantBusinessAccess
     let actions: (MerchantBusinessRecord) -> Actions
+    /// pp4 12-10 (customer/detail/index.wxml:79-95): the tag / note entry points sit in the 标签与备注 card footer.
+    let editActions: EditActions
     @State private var phoneTimeZone = TimeZone.current
 
     init(detail: MerchantCustomerDetailPresentation, access: MerchantBusinessAccess,
-         @ViewBuilder actions: @escaping (MerchantBusinessRecord) -> Actions) {
-        self.detail = detail; self.access = access; self.actions = actions
+         @ViewBuilder actions: @escaping (MerchantBusinessRecord) -> Actions,
+         @ViewBuilder editActions: () -> EditActions) {
+        self.detail = detail; self.access = access; self.actions = actions; self.editActions = editActions()
     }
     var canRead: Bool { access.allows("merchant:crm:read") }
     var paidAmount: String? {
@@ -34,14 +37,18 @@ import SwiftUI
             if canRead {
                 // Source customer/detail order: name and 累计实付 first, then 客户概览, 参与记录, 标签与备注, 跟进与触达.
                 Section {
-                    // MC7-15-4 (customer/detail/index.wxml:29): the customer avatar (MP d_profile fallback) beside the name.
-                    HStack(spacing: CYSpacing.sm) {
+                    // MC7-15-4 (customer/detail/index.wxml:23-29): name over the identity line, the avatar (MP d_profile
+                    // fallback) trailing.
+                    HStack(alignment: .center, spacing: CYSpacing.sm) {
+                        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                            Text(verbatim: detail.customer.title).cyText(.sheetTitle).foregroundStyle(CYColor.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityAddTraits(.isHeader)
+                            MerchantCustomerIdentityLine(lastInteraction: detail.lastInteractionAt)
+                        }
+                        Spacer(minLength: CYSpacing.sm)
                         MerchantMPAvatar(url: detail.customer.fields.mbText("avatar").flatMap(URL.init(string:)), size: 60)
-                        Text(verbatim: detail.customer.title).cyText(.sheetTitle).foregroundStyle(CYColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityAddTraits(.isHeader)
                     }
-                    MerchantCustomerIdentityLine(lastInteraction: detail.lastInteractionAt)
                     LabeledContent("merchant.business.field.paidAmount") {
                         switch paidCardState {
                         case .amount(let text):
@@ -60,10 +67,23 @@ import SwiftUI
                         .cyText(.meta).foregroundStyle(CYColor.textSecondary)
                 }.accessibilityIdentifier("merchant.customerDetail.paidCard")
                 Section("merchant.customerDetail.identity") {
-                    ForEach(["arrivedCount", "pendingCount", "refundedCount"], id: \.self) { key in
-                        if let value = detail.customer.fields[key] { MerchantBusinessField(key: key, value: value) }
+                    // Source 客户概览 (customer/detail/index.wxml:39-55): three metric tiles 到店次数 · 待核销 · 已退款.
+                    HStack(alignment: .top, spacing: CYSpacing.sm) {
+                        ForEach(["arrivedCount", "pendingCount", "refundedCount"], id: \.self) { key in
+                            VStack(spacing: CYSpacing.xs) {
+                                Text(verbatim: detail.customer.fields[key]?.numberText ?? "—")
+                                    .cyText(.dataXL).monospacedDigit().foregroundStyle(CYColor.textPrimary)
+                                Text(LocalizedStringKey("merchant.business.field." + key))
+                                    .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("merchant.business.field." + key)
+                        }
                     }
-                    LabeledContent("merchant.customerDetail.lastInteraction") { timestamp(detail.lastInteractionAt) }
+                    .padding(.vertical, CYSpacing.xs)
                 }
                 Section("merchant.customerDetail.participation") {
                     if detail.participation.isEmpty {
@@ -102,7 +122,8 @@ import SwiftUI
                 }
                 Section("merchant.customerDetail.tagsAndNotes") {
                     ForEach(detail.systemTags) { tag in
-                        Text(verbatim: tag.label).accessibilityIdentifier("merchant.customerDetail.systemTag." + tag.id)
+                        // Source cd-chip: system tags read as chips in the 标签与备注 card.
+                        CYStatusChip(verbatim: tag.label, tone: .neutral).accessibilityIdentifier("merchant.customerDetail.systemTag." + tag.id)
                     }
                     ForEach(detail.merchantTags) { tag in
                         VStack(alignment: .leading, spacing: 8) {
@@ -120,6 +141,7 @@ import SwiftUI
                     } else if detail.systemTags.isEmpty && detail.merchantTags.isEmpty {
                         Text("merchant.customerDetail.tagsAndNotesEmpty").foregroundStyle(CYColor.textTertiary)
                     }
+                    editActions
                 }
                 Section("merchant.customerDetail.history") {
                     if detail.history.isEmpty {
@@ -159,5 +181,12 @@ import SwiftUI
                 LabeledContent("merchant.business.field.correctsNoteId", value: "#\(corrects)")
             }
         }.accessibilityElement(children: .combine)
+    }
+}
+
+extension MerchantCustomerDetailSections where EditActions == EmptyView {
+    init(detail: MerchantCustomerDetailPresentation, access: MerchantBusinessAccess,
+         @ViewBuilder actions: @escaping (MerchantBusinessRecord) -> Actions) {
+        self.init(detail: detail, access: access, actions: actions) { EmptyView() }
     }
 }
