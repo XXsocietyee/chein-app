@@ -333715,6 +333715,23 @@
         }
       }
     },
+    "social.profile.roleBadge.official" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Official"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "官方"
+          }
+        }
+      }
+    },
     "social.profile.share" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -434,7 +434,7 @@ import SwiftUI
     private func publicRoleBadge(_ role: String?) -> String? {
         switch role {
         case "club": return "CLUB"
-        case "official": return "官方"
+        case "official": return appLocalized("social.profile.roleBadge.official", locale: locale)
         default: return nil
         }
     }
