@@ -166,7 +166,9 @@ extension PlayKitScreen {
                 .id(childReset)
                 .accessibilityIdentifier("playkit.hidden.scene")
             } else {
-                ContentUnavailableView("playkit.hidden.scenePending", systemImage: "photo")
+                // MP `hd__ph`: a wordless frame (sun and hill) when the merchant has not uploaded a scene.
+                HiddenObjectEmptyScene()
+                    .accessibilityIdentifier("playkit.hidden.scene")
             }
         }
         if !targets.isEmpty || total > 0 {
@@ -197,6 +199,35 @@ extension PlayKitScreen {
     }
 
     struct HiddenFoundDot: Identifiable { let id: String; let x: Double; let y: Double }
+
+    /// MP `hd__ph`: sun and hill, no sentence.
+    @MainActor private struct HiddenObjectEmptyScene: View {
+        var body: some View {
+            ZStack {
+                RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous)
+                    .fill(Color.primary.opacity(0.04))
+                Circle()
+                    .fill(Color.primary.opacity(0.28))
+                    .frame(width: 15, height: 15)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(.leading, 14)
+                    .padding(.top, 12)
+                Capsule()
+                    .fill(Color.primary.opacity(0.28))
+                    .frame(width: 100, height: 56)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .offset(y: 22)
+            }
+            .frame(width: 80, height: 64)
+            .clipShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.28), lineWidth: 2)
+            }
+            .frame(maxWidth: .infinity, minHeight: 160)
+            .accessibilityHidden(true)
+        }
+    }
 
     var hiddenFoundDots: [HiddenFoundDot] {
         let found = Set((raw["foundIds"].array ?? []).compactMap(\.text))
@@ -388,6 +419,7 @@ extension PlayKitScreen {
     let onOpen: (Bool) -> Void
     @State private var closedAt = Date()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
     private static let tasteSeconds = 3
 
     var body: some View {
@@ -407,9 +439,16 @@ extension PlayKitScreen {
                 }
                 .foregroundStyle(.white)
                 .frame(width: 120, height: 120)
-                Text(left > 0 ? LocalizedStringKey("playkit.blind.dontPeek") : LocalizedStringKey("playkit.blind.openEyes"))
-                    .font(.headline).foregroundStyle(.white.opacity(0.8))
-                    .multilineTextAlignment(.center)
+                Group {
+                    if left > 0 {
+                        Text("playkit.blind.dontPeek")
+                    } else {
+                        // MP `bt__dark`: 尝好了，松手睁眼 once the count ends.
+                        Text(verbatim: locale.pick("尝好了，松手睁眼", "Done tasting. Let go to open your eyes"))
+                    }
+                }
+                .font(.headline).foregroundStyle(.white.opacity(0.8))
+                .multilineTextAlignment(.center)
             }
             .padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
