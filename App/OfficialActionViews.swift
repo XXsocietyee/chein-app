@@ -113,7 +113,7 @@ import SwiftUI
     }
     @ViewBuilder private var confirmLabel: some View {
         if inboxConfirmation {
-            Text(verbatim: locale.pick(inboxAccepts ? "确认接受" : "确认", inboxAccepts ? "Confirm acceptance" : "Confirm"))
+            Text(verbatim: inboxAccepts ? locale.pick("确认接受", "Confirm acceptance") : locale.pick("确认", "Confirm"))
         } else {
             Text("officialAction.confirm")
         }
@@ -310,7 +310,7 @@ private struct OfficialActionPageTitle: ViewModifier {
                                     onBusyChange: { busy in writing = busy },
                                     onAcknowledged: {
                                         let accepted = reviewedAction == .accept
-                                        toastMessage = locale.pick(accepted ? "已接受" : "已更新", accepted ? "Accepted" : "Updated")
+                                        toastMessage = accepted ? locale.pick("已接受", "Accepted") : locale.pick("已更新", "Updated")
                                     })
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)

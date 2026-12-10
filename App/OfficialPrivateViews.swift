@@ -101,7 +101,7 @@ import SwiftUI
     /// `{role}：{note}` when invite-card.js has a note for this role.
     @ViewBuilder private func inviteRoleNote(_ row: OfficialPartyInvite) -> some View {
         if let note = row.roleNoteTuple, let key = row.roleKey {
-            (Text(LocalizedStringKey(key)) + Text(verbatim: locale.pick("：", ": ")) + Text(verbatim: locale.pick(note.zh, note.en)))
+            Text(verbatim: appLocalized("g6a11y.labelValue \(appLocalized(String.LocalizationValue(stringLiteral: key), locale: locale)) \(locale.pick(note.zh, note.en))", locale: locale))
                 .cyText(.caption)
                 .foregroundStyle(CYDS.Tone.text2)
                 .fixedSize(horizontal: false, vertical: true)
