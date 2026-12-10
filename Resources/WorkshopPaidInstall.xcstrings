@@ -38,13 +38,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "安装服务尚未配置。当前不会提交安装请求。"
+            "value": "暂时无法安装，没有提交安装请求。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The installation service is not configured. No install request is submitted."
+            "value": "Installing isn't available yet. Nothing was submitted."
           }
         }
       }

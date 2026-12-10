@@ -194,13 +194,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The activity and theme layer is not configured for this session."
+            "value": "Activities and topics can't show on the map right now."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前会话未配置活动与主题图层读取。"
+            "value": "地图上暂时无法显示活动和主题。"
           }
         }
       }
@@ -211,13 +211,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The place and merchant layer is not configured for this session."
+            "value": "Places and shops can't show on the map right now."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前会话未配置地点与商家图层读取。"
+            "value": "地图上暂时无法显示地点和商家。"
           }
         }
       }

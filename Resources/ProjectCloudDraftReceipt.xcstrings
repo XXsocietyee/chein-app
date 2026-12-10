@@ -732,7 +732,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "送检服务尚未配置"
+            "value": "送审暂未开放"
           }
         }
       }

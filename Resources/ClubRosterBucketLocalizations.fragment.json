@@ -71,13 +71,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Correction window returned by the server"
+            "value": "Correction window"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器返回的更正时段"
+            "value": "可更正时段"
           }
         }
       }

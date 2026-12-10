@@ -606,7 +606,7 @@
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "0 或未配置表示不限。有限次数为 1–10，也可用于自适应次数放宽。"
+          "value": "0 或留空表示不限。设置次数时请填 1–10，也会启用自适应放宽次数。"
         }
       }
     }
@@ -617,7 +617,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "This uses sample state only. It never changes health, grants a role, starts a real session or creates player evidence."
+          "value": "This uses sample data only. It doesn't change health, give a role, start a real game or create player records."
         }
       },
       "zh-Hans": {

@@ -246,13 +246,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Location permission is not granted. Allow \"While Using\" in Settings to check manually."
+            "value": "Location access is off. Allow \"While Using\" in Settings to check in by hand."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未授予定位权限。请在设置中允许“使用期间”后手动核验。"
+            "value": "定位权限未开启。请在设置中选择“使用期间”，再手动打卡。"
           }
         }
       }

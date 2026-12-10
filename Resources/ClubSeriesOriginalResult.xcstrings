@@ -119,7 +119,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原创建结果核对尚未配置，或当前权限不可用。"
+            "value": "暂时无法核对创建结果，或你没有查看权限。"
           }
         },
         "en": {

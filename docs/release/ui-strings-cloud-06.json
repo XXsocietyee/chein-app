@@ -11,7 +11,7 @@
   },
   {
     "key": "cloud06.actionBudget.boundary",
-    "en": "Records the roll only. It does not move you or grant a reward.",
+    "en": "Just records the roll. It doesn't move you or give a reward.",
     "zh-Hans": "仅记录掷骰结果，不移动、不发奖。"
   },
   {
@@ -142,7 +142,7 @@
   {
     "key": "cloud06.actionBudget.unconfigured",
     "en": "These rules have no action budget",
-    "zh-Hans": "当前规则未配置行动额度"
+    "zh-Hans": "这套规则没有行动额度"
   },
   {
     "key": "cloud06.actionBudget.exhausted",

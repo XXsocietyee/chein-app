@@ -12,8 +12,8 @@
     "zh-Hans": "使用相机进行空间放置？"
   },
   "playkitSpatial.purposeDetail": {
-    "en": "Recognize a real surface or the configured image, then anchor the returned artwork in the camera view. No camera frames are saved or uploaded, and recognition does not prove arrival or award a result.",
-    "zh-Hans": "识别真实平面或配置的图像，将返回的图片固定在相机空间中。不会保存或上传相机画面，识别也不作为到店凭证或奖励判定。"
+    "en": "Point at a real surface or the target picture to place the artwork in your camera view. Nothing from the camera is saved or uploaded, and this doesn't count as arriving or as a result.",
+    "zh-Hans": "对准真实平面或目标图片，作品就会出现在相机画面中。相机画面不会保存或上传，识别也不算作到达或结果判定。"
   },
   "playkitSpatial.findMarker": {
     "en": "Point at this picture",
@@ -64,8 +64,8 @@
     "zh-Hans": "原生图像追踪开始前，需要提供并验收识别图的实际宽度"
   },
   "playkitSpatial.error.permissionDenied": {
-    "en": "Camera permission was not granted; use the image fallback",
-    "zh-Hans": "相机权限未获准，请使用图片回落"
+    "en": "Camera access is off. Use a picture instead.",
+    "zh-Hans": "相机权限未开启，请改用图片"
   },
   "playkitSpatial.error.deviceUnavailable": {
     "en": "AR could not start or track reliably on this device. Use the image fallback.",

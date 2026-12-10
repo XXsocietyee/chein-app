@@ -3479,7 +3479,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Full refund submitted; arrival depends on payment provider notification"
+            "value" : "Full refund sent. WeChat will let you know when it arrives."
           }
         },
         "zh-Hans" : {
@@ -5745,13 +5745,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No collective reward is configured"
+            "value" : "No team reward for this event"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未配置集体奖励"
+            "value" : "本活动没有集体奖励"
           }
         }
       }
@@ -8114,7 +8114,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "展示服务器返回的本节点已完成场次排名，与旅程总榜分开。"
+            "value" : "本站已完成场次的排名，与旅程总榜分开计算。"
           }
         }
       }
@@ -16936,13 +16936,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Channel redemption stays unavailable while the provider is off."
+            "value" : "Channel redemption isn't open yet. Check back soon."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "渠道未配置时，兑换不可用。"
+            "value" : "渠道兑换暂未开放，稍后再来看看。"
           }
         }
       }
@@ -20416,7 +20416,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Records the roll only. It does not move you or grant a reward."
+            "value" : "Just records the roll. It doesn't move you or give a reward."
           }
         },
         "zh-Hans" : {
@@ -20898,7 +20898,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "当前规则未配置行动额度"
+            "value" : "这套规则没有行动额度"
           }
         }
       }
@@ -33284,13 +33284,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Configured games"
+            "value" : "Games set up"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已配置玩法数"
+            "value" : "已设置玩法数"
           }
         }
       }
@@ -35644,13 +35644,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Live group-code issuance, refresh, redemption and saving require separate provider acceptance"
+            "value" : "Group codes can't be issued, refreshed or redeemed here yet."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "真实团码签发、刷新、核销与保存需要单独完成服务验收"
+            "value" : "团码的发放、刷新和核销暂未开放。"
           }
         }
       }
@@ -37947,13 +37947,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Time returned by server"
+            "value" : "Recorded at"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "服务器返回时间"
+            "value" : "记录时间"
           }
         }
       }
@@ -40417,7 +40417,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "服务器返回的原始日期，时区尚未确认。"
+            "value" : "原始日期，时区尚未确认。"
           }
         }
       }
@@ -45787,13 +45787,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fresh server evidence does not permit an owner refund."
+            "value" : "This order can't be refunded by the host right now."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最新服务端证据不允许主理人退款。"
+            "value" : "这笔订单目前不能由主理人退款。"
           }
         }
       }
@@ -46951,13 +46951,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Correction window returned by the server"
+            "value" : "Correction window"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "服务器返回的更正时段"
+            "value" : "可更正时段"
           }
         }
       }
@@ -49154,13 +49154,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This question has no answer configured"
+            "value" : "This question doesn't have an answer yet"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这道题没有配答案"
+            "value" : "这道题还没有设置答案"
           }
         }
       }
@@ -68278,13 +68278,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Benefit provider, validity and redemption rules"
+            "value" : "Who offers it, how long it lasts, how to redeem"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "权益提供方、有效期与核销规则"
+            "value" : "权益来源、有效期与核销规则"
           }
         }
       }
@@ -74936,13 +74936,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No limit: the maxAttempts field is omitted. A configured limit must be 1–10."
+            "value" : "No limit. If you set one, use 1–10 tries."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不设上限时省略 maxAttempts，设置上限时须为 1–10 次。"
+            "value" : "不设上限；如需设置，请填 1–10 次。"
           }
         }
       }
@@ -80886,13 +80886,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This service is not configured"
+            "value" : "This isn't available yet"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此服务尚未配置"
+            "value" : "暂未开放"
           }
         }
       }
@@ -81912,7 +81912,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This uses sample state only. It never changes health, grants a role, starts a real session or creates player evidence."
+            "value" : "This uses sample data only. It doesn't change health, give a role, start a real game or create player records."
           }
         },
         "zh-Hans" : {
@@ -82513,7 +82513,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "0 或未配置表示不限。有限次数为 1–10，也可用于自适应次数放宽。"
+            "value" : "0 或留空表示不限。设置次数时请填 1–10，也会启用自适应放宽次数。"
           }
         }
       }
@@ -102686,13 +102686,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Configured completion coupon"
+            "value" : "Completion coupon"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已配置的完成奖励券"
+            "value" : "完成奖励券"
           }
         }
       }
@@ -103012,7 +103012,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此处仅展示服务器返回的记录。读取不会领取奖励、核销权益、关注用户或加入俱乐部。"
+            "value" : "这里只展示你的记录。查看不会领取奖励、核销权益、关注他人或加入俱乐部。"
           }
         }
       }
@@ -115662,7 +115662,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将此图片上传到已配置服务？发送前还需单独确认。"
+            "value" : "要上传这张图片吗？发送前还会再确认一次。"
           }
         }
       }
@@ -123462,7 +123462,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此据点未配置可用的海报扫描核验方式"
+            "value" : "这个地点暂不支持扫描海报核验"
           }
         }
       }
@@ -188424,7 +188424,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plays and accruals"
+            "value" : "Earnings"
           }
         },
         "zh-Hans" : {
@@ -188441,7 +188441,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "My submissions"
+            "value" : "Submitted"
           }
         },
         "zh-Hans" : {
@@ -190756,7 +190756,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已配置 %lld/9 格"
+            "value" : "已设置 %lld/9 格"
           }
         }
       }
@@ -197490,7 +197490,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Publish a single-session activity"
+            "value" : "Publish an event"
           }
         },
         "zh-Hans" : {
@@ -200482,7 +200482,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Paste the /badge path and its query fields. This shows display details and does not grant a badge."
+            "value" : "Paste the /badge link and its details. This only shows the badge; it doesn't give it to you."
           }
         },
         "zh-Hans" : {
@@ -201585,13 +201585,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Read cumulative steps measured by this iPhone from the start of the service day. You can review the number before sending it. The first accepted sample establishes a baseline; no reward is granted."
+            "value" : "Reads the steps this iPhone has counted since the start of the day. You can check the number before sending it. Your first reading sets the starting point and doesn't earn a reward."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "读取此 iPhone 从服务日期开始累计的步数。发送前可查看数据。首个接受的样本用于建立基准，不发放奖励。"
+            "value" : "读取这台 iPhone 当天累计的步数，发送前可以先查看。第一次读取用作起点，不发放奖励。"
           }
         }
       }
@@ -208127,13 +208127,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This reviewed action can be submitted using an explicitly scoped operation grant."
+            "value" : "Checked and ready to submit."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "本次已核对操作可使用明确限定范围的授权提交。"
+            "value" : "已核对，可以提交。"
           }
         }
       }
@@ -209934,13 +209934,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No attempt limit or challenge deadline is configured. Failures retain the original unlimited retries."
+            "value" : "No attempt limit or deadline. You can retry as many times as you like."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未设置尝试次数上限或挑战截止时间。失败后沿用原有的无限次重试。"
+            "value" : "没有尝试次数上限或截止时间，失败后可以无限次重试。"
           }
         }
       }
@@ -210330,7 +210330,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "服务器返回的保留政策"
+            "value" : "聊天保留多久"
           }
         }
       }
@@ -212380,13 +212380,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No valid collective coupon is configured."
+            "value" : "No team coupon for this event."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未配置有效集体券。"
+            "value" : "本活动没有集体券。"
           }
         }
       }
@@ -212397,13 +212397,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A collective coupon is configured; server rules determine fulfillment."
+            "value" : "This event has a team coupon. It goes out once the city goal is met."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已配置集体券，实际发放以服务端规则为准。"
+            "value" : "本活动设有集体券，全城目标达成后发放。"
           }
         }
       }
@@ -212839,13 +212839,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No collective reward is configured; city progress is for reference only"
+            "value" : "No team reward for this event; city progress is just for fun"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "当前未配置集体奖励，全城进度仅供了解"
+            "value" : "本活动没有集体奖励，全城进度仅供参考"
           }
         }
       }
@@ -212890,7 +212890,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Explore · Complete tasks"
+            "value" : "Explore · Do tasks"
           }
         },
         "zh-Hans" : {
@@ -212941,7 +212941,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Go roaming · Verify arrival"
+            "value" : "Roam · Check in"
           }
         },
         "zh-Hans" : {
@@ -212958,13 +212958,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Light up · Light up the city"
+            "value" : "Light up the city"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "去点亮 · 点亮城市"
+            "value" : "去点亮城市"
           }
         }
       }
@@ -212992,7 +212992,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Registered · Not started yet"
+            "value" : "Signed up · Soon"
           }
         },
         "zh-Hans" : {
@@ -213026,7 +213026,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Syncs automatically after you finish the bound theme"
+            "value" : "Syncs after topic"
           }
         },
         "zh-Hans" : {
@@ -213060,7 +213060,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tasks can't be verified yet"
+            "value" : "Can't verify yet"
           }
         },
         "zh-Hans" : {
@@ -213077,7 +213077,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Waiting for verifiable tasks"
+            "value" : "Tasks coming soon"
           }
         },
         "zh-Hans" : {
@@ -213662,13 +213662,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Issued as configured above after you complete the event tasks"
+            "value" : "Yours once you finish the event tasks"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "完成活动任务后按上方配置发放"
+            "value" : "完成活动任务后发放"
           }
         }
       }
@@ -215105,13 +215105,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No rewards configured"
+            "value" : "No rewards for this event"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未配置奖励"
+            "value" : "本活动暂无奖励"
           }
         }
       }
@@ -215450,7 +215450,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "After passing publish checks, the event becomes visible to players and progresses on the configured schedule."
+            "value" : "Once it passes the publish check, players can see it and it runs on the schedule you set."
           }
         },
         "zh-Hans" : {
@@ -216686,13 +216686,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Limited badge configured"
+            "value" : "Limited badge"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已配置限定徽章"
+            "value" : "限定徽章"
           }
         }
       }
@@ -216703,13 +216703,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Collective reward configured"
+            "value" : "Team reward"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已配置集体奖励"
+            "value" : "集体奖励"
           }
         }
       }
@@ -216720,13 +216720,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Coupon configured"
+            "value" : "Exclusive coupon"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已配置专属券"
+            "value" : "专属券"
           }
         }
       }
@@ -216737,13 +216737,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Experience points configured"
+            "value" : "Experience points"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已配置成长值"
+            "value" : "成长值"
           }
         }
       }
@@ -216771,13 +216771,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Configured rewards"
+            "value" : "Rewards"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已配置奖励"
+            "value" : "活动奖励"
           }
         }
       }
@@ -221492,13 +221492,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Refund accepted; use the payment-provider notice to confirm receipt."
+            "value" : "Refund accepted. You'll get a payment notice when it arrives."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "退款已受理，到账以支付服务通知为准。"
+            "value" : "退款已受理，到账后会收到支付通知。"
           }
         }
       }
@@ -221832,13 +221832,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Order access is not configured."
+            "value" : "Orders aren't available right now."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "订单服务尚未配置。"
+            "value" : "订单暂时无法查看。"
           }
         }
       }
@@ -225524,13 +225524,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Corrections after settlement only change the displayed score; they don't grant or claw back this round's rewards."
+            "value" : "Score fixes after the round only change the shown score; rewards stay as they were."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "结算后冲正只影响展示分，不追发或追扣本局奖励。"
+            "value" : "结算后的分数更正只改变显示分数，本局奖励不会追加或扣回。"
           }
         }
       }
@@ -227113,13 +227113,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign in to view your own saved activity and topic drafts. Availability depends on the configured service."
+            "value" : "Sign in to view the activity and topic drafts you saved."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登录后可查看自己保存的活动和主题草稿，是否可用取决于服务配置。"
+            "value" : "登录后即可查看你保存的活动和主题草稿。"
           }
         }
       }
@@ -227637,7 +227637,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "扫码尚未配置有效码，请先完成扫码配置"
+            "value" : "还没有可用的扫码码，请先设置扫码"
           }
         }
       }
@@ -241712,7 +241712,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Review this photo before uploading. Uploading alone does not complete a task or grant rewards."
+            "value" : "Check this photo before uploading. Uploading alone doesn't finish the task or earn rewards."
           }
         },
         "zh-Hans" : {
@@ -242775,7 +242775,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose another photo"
+            "value" : "Pick another"
           }
         },
         "zh-Hans" : {
@@ -242792,7 +242792,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Submit the photo again"
+            "value" : "Submit again"
           }
         },
         "zh-Hans" : {
@@ -242809,7 +242809,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Upload this photo again"
+            "value" : "Upload again"
           }
         },
         "zh-Hans" : {
@@ -242826,13 +242826,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View / retry review"
+            "value" : "View review"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "查看/重试审核"
+            "value" : "查看审核"
           }
         }
       }
@@ -259281,13 +259281,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The server decides whether this time window is open. These are the configured clock labels, not a device-time unlock."
+            "value" : "Whether this window is open is decided online, not by your phone's clock. These are the set times."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "是否开放由服务端决定。这里展示配置的时刻，不使用设备时间自动解锁。"
+            "value" : "是否开放以线上时间为准，不看手机时间。这里显示的是设定的时间。"
           }
         }
       }
@@ -259485,13 +259485,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Camera permission was not granted; use the image fallback"
+            "value" : "Camera access is off. Use a picture instead."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "相机权限未获准，请使用图片回落"
+            "value" : "相机权限未开启，请改用图片"
           }
         }
       }
@@ -259706,13 +259706,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recognize a real surface or the configured image, then anchor the returned artwork in the camera view. No camera frames are saved or uploaded, and recognition does not prove arrival or award a result."
+            "value" : "Point at a real surface or the target picture to place the artwork in your camera view. Nothing from the camera is saved or uploaded, and this doesn't count as arriving or as a result."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "识别真实平面或配置的图像，将返回的图片固定在相机空间中。不会保存或上传相机画面，识别也不作为到店凭证或奖励判定。"
+            "value" : "对准真实平面或目标图片，作品就会出现在相机画面中。相机画面不会保存或上传，识别也不算作到达或结果判定。"
           }
         }
       }
@@ -278767,13 +278767,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Map selection is unavailable: this provider’s coordinate datum and regional rendering have not been verified for private home. Use manual WGS84 entry instead."
+            "value" : "Picking on the map isn't available for your home spot yet. Enter the coordinates (WGS84) by hand instead."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "地图选点不可用：尚未验证此提供方用于私人家园的坐标基准及地区地图显示。请改用手动输入 WGS84 坐标。"
+            "value" : "家园位置暂不支持在地图上选点，请手动输入坐标（WGS84）。"
           }
         }
       }
@@ -290645,13 +290645,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Required completion count exceeds the configured station count."
+            "value" : "The number of stops needed to finish can't be more than the stops on the route."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "所需通关数量不能超过已配置站点总数。"
+            "value" : "需要完成的站数不能超过路线上的站点总数。"
           }
         }
       }
@@ -305263,13 +305263,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This build has no approved service configuration. Home content is unavailable."
+            "value" : "Home can't load on this version of the app yet."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此版本尚未配置已批准的服务，暂时无法读取首页内容。"
+            "value" : "当前版本暂时无法加载首页内容。"
           }
         }
       }
@@ -309228,7 +309228,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "本活动未配置候补。"
+            "value" : "本活动没有候补。"
           }
         }
       }
@@ -310869,13 +310869,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Validity and conditions are fixed when the reward is granted. Expiry doesn't extend the offer or return stock."
+            "value" : "Validity and conditions are set when you get the reward. Expired rewards aren't extended or restocked."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "有效期与条件以发放时为准。过期不会自动延期或回补库存。"
+            "value" : "有效期与条件以领取时为准，过期后不会延期或补发。"
           }
         }
       }
@@ -311192,13 +311192,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stop new grants"
+            "value" : "Stop giving out"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "停止新授予"
+            "value" : "暂停发放"
           }
         }
       }
@@ -312819,13 +312819,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "After you select an area, map searches send this chosen center to the configured service."
+            "value" : "Once you pick an area, map searches send its center point to our map service."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "选择区域后，地图搜索会将所选中心坐标发送至已配置的服务。"
+            "value" : "选择区域后，地图搜索会把区域中心点发送给地图服务。"
           }
         }
       }
@@ -320455,13 +320455,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not granted"
+            "value" : "Not allowed"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未授予"
+            "value" : "未允许"
           }
         }
       }
@@ -324265,7 +324265,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Swap for another traveler's stamp"
+            "value" : "Swap a stamp"
           }
         },
         "zh-Hans" : {
@@ -333258,13 +333258,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose a manual search center, then search. Only that center is sent to the configured service for this request. No device location is captured or saved."
+            "value" : "Pick a search center, then search. Only that point is sent to our map service for this search. Your device location isn't read or saved."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "选择手动搜索中心后再搜索。仅本次请求将所选中心发送至已配置的服务，不获取或保存设备位置"
+            "value" : "先选择搜索中心再搜索。本次只会把该中心点发送给地图服务，不会读取或保存你的设备位置。"
           }
         }
       }
@@ -340290,7 +340290,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "服务器返回的语音识别文本"
+            "value" : "由你的语音转写"
           }
         }
       }
@@ -344942,13 +344942,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Post authors can approve pending comments. Only comment authors can delete their own comments. Moderator status alone does not grant these actions."
+            "value" : "Post authors can approve pending comments. Only the person who wrote a comment can delete it. Being a moderator doesn't add these actions."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "帖文作者可批准待审评论；只有评论作者可删除自己的评论。管理员身份本身不授予这些操作权限。"
+            "value" : "帖文作者可以通过待审评论；评论只能由作者本人删除。管理员身份不会额外获得这些操作。"
           }
         }
       }
@@ -345246,13 +345246,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This operation is disabled. A separately reviewed transport grant is required."
+            "value" : "This action isn't available yet."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此操作已关闭，需另行核准对应传输权限。"
+            "value" : "此操作暂未开放。"
           }
         }
       }
@@ -363515,13 +363515,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Completion feedback is configured."
+            "value" : "Completion feedback is set."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已配置完成反馈。"
+            "value" : "已设置完成反馈。"
           }
         }
       }
@@ -368841,13 +368841,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show configured hint"
+            "value" : "Show hint"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "查看已配置提示"
+            "value" : "查看提示"
           }
         }
       }
@@ -373197,13 +373197,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Configured rounds"
+            "value" : "Rounds"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "配置轮数"
+            "value" : "轮数"
           }
         }
       }
@@ -376226,7 +376226,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This seat was already scanned. Do not grant its benefits again."
+            "value" : "This seat was already scanned. Don't give its perks again."
           }
         },
         "zh-Hans" : {
@@ -376435,13 +376435,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Team information only. This does not join a team, grant admission or change your ticket."
+            "value" : "Team info only. Viewing it doesn't join a team, let you in or change your ticket."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "仅查看队伍信息，不会加入队伍、授予入场资格或改变票据。"
+            "value" : "仅查看队伍信息，不会加入队伍、改变入场资格或票据。"
           }
         }
       }
@@ -383606,7 +383606,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Awaiting approval · not on sale"
+            "value" : "In review · Soon"
           }
         },
         "zh-Hans" : {
@@ -383703,7 +383703,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purchased · see your ticket in the ticket wallet"
+            "value" : "Open ticket wallet"
           }
         },
         "zh-Hans" : {
@@ -386387,13 +386387,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capabilities"
+            "value" : "Features"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "能力"
+            "value" : "功能"
           }
         }
       }
@@ -388633,13 +388633,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This coordinate and map-provider combination has not been verified."
+            "value" : "This location format doesn't work with the map yet."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此坐标基准与地图供应商组合尚未验证"
+            "value" : "这种坐标格式暂时无法在地图上使用。"
           }
         }
       }
@@ -388701,13 +388701,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Location permission hasn't been granted. Enable it through the separate location-permission flow."
+            "value" : "Location access is off. Turn it on to continue."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "尚未授权定位，请通过独立定位授权流程开启"
+            "value" : "定位权限未开启，开启后即可继续。"
           }
         }
       }
@@ -400115,7 +400115,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "当前草稿尚未配置套组，可从新增套组开始。"
+            "value" : "当前草稿还没有套组，从新增套组开始吧。"
           }
         }
       }
@@ -401792,13 +401792,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Up to 64 sets can be configured."
+            "value" : "Up to 64 sets."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最多可配置64组。"
+            "value" : "最多可设置 64 组。"
           }
         }
       }
@@ -401968,7 +401968,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未配置"
+            "value" : "未设置"
           }
         }
       }
@@ -423787,7 +423787,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "地点已配置 · 待归章"
+            "value" : "地点已设置 · 待归入章节"
           }
         }
       }

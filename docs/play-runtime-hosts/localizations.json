@@ -4,7 +4,7 @@
     "zh-Hans": "已选照片凭证"
   },
   "playhost.photo.notice": {
-    "en": "Review this photo before uploading. Uploading alone does not complete a task or grant rewards.",
+    "en": "Check this photo before uploading. Uploading alone doesn't finish the task or earn rewards.",
     "zh-Hans": "上传前请检查照片。仅上传不会完成任务或获得奖励。"
   },
   "playhost.photo.upload": {

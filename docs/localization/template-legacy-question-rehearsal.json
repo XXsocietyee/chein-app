@@ -230,13 +230,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show configured hint"
+            "value": "Show hint"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看已配置提示"
+            "value": "查看提示"
           }
         }
       }

@@ -566,13 +566,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter the original code only. A code never grants membership or channel access."
+            "value": "Just enter the invite code. A code alone doesn't make you a member or open the channel."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅输入原邀请码。邀请码不授予成员资格或频道访问权限。"
+            "value": "只需输入邀请码。邀请码本身不会让你成为成员或打开频道。"
           }
         }
       }
@@ -598,13 +598,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original invitation admission is not configured. No request was sent."
+            "value": "Invite codes aren't open yet. Nothing was sent."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原邀请码准入尚未配置，未发送请求。"
+            "value": "邀请码加入暂未开放，未发送请求。"
           }
         }
       }

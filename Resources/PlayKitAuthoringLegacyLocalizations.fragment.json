@@ -1232,13 +1232,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server decides whether this time window is open. These are the configured clock labels, not a device-time unlock."
+            "value": "Whether this window is open is decided online, not by your phone's clock. These are the set times."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "是否开放由服务端决定。这里展示配置的时刻，不使用设备时间自动解锁。"
+            "value": "是否开放以线上时间为准，不看手机时间。这里显示的是设定的时间。"
           }
         }
       }

@@ -184,8 +184,8 @@
     "zh-Hans": "已关联媒体引用"
   },
   "templateAuthor.rewardPreview": {
-    "en": "Completion feedback is configured.",
-    "zh-Hans": "已配置完成反馈。"
+    "en": "Completion feedback is set.",
+    "zh-Hans": "已设置完成反馈。"
   },
   "templateAuthor.choose": {
     "en": "Choose",

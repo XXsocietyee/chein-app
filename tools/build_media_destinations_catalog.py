@@ -21,7 +21,7 @@ entries = {
 'media.poster.scan': ('Open scanner', '打开扫描相机'),
 'media.poster.confirm': ('Confirm place verification', '确认提交据点核验'),
 'media.poster.ready': ('Ready to scan', '准备扫描'),
-'media.poster.unsupported': ('This place has no available poster-scan method', '此据点未配置可用的海报扫描核验方式'),
+'media.poster.unsupported': ('This place has no available poster-scan method', '这个地点暂不支持扫描海报核验'),
 'media.poster.phase.ready': ('Ready to scan', '准备扫描'),
 'media.poster.phase.locating': ('Checking your current location…', '正在获取本次位置…'),
 'media.poster.phase.review': ('QR captured. Confirm to submit the code and this location.', '已识别二维码。确认后将二维码与本次位置提交核验。'),

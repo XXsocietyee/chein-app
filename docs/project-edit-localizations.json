@@ -640,8 +640,8 @@
     "zh-Hans": "中午前完成一次"
   },
   "projectEdit.completion.tooManyNodes": {
-    "en": "Required completion count exceeds the configured station count.",
-    "zh-Hans": "所需通关数量不能超过已配置站点总数。"
+    "en": "The number of stops needed to finish can't be more than the stops on the route.",
+    "zh-Hans": "需要完成的站数不能超过路线上的站点总数。"
   },
   "projectEdit.completion.tooLarge": {
     "en": "Completion rule configuration must not exceed 16 KiB.",
