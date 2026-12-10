@@ -718,6 +718,10 @@ struct PassLibraryCardView: View {
                 }
                 .cyText(.label)
                 .foregroundStyle(onPhoto ? AnyShapeStyle(CYDS.Tone.onMedia) : AnyShapeStyle(.secondary))
+                // light-mode 12-10: the city sits on the raw photo top with nothing under it; a dark pill keeps AA.
+                .padding(.horizontal, onPhoto ? CYDS.Space.x2 : 0)
+                .padding(.vertical, onPhoto ? CYDS.Space.x1 : 0)
+                .background(onPhoto ? CYDS.Tone.mediaScrim : Color.clear, in: Capsule())
             }
         }
     }
