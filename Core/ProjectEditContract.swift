@@ -107,6 +107,8 @@ public enum ProjectEditContract {
         }
         var p: [String: ProjectEditJSON] = ["name": .string(chapter.name), "description": .string(chapter.description)]
         for key in chapterCarryOver { if let value = chapter.preserved[key] { p[key] = value } }
+        // MP D-82 章节奖励 (`CHAPTER_SHEET_FIELDS` rewardText): rides with the chapter, empty string clears it.
+        if let reward = chapter.preserved["rewardText"], reward.text != nil { p["rewardText"] = reward }
         if editing, let id = chapter.preserved["id"] { p["id"] = id }
         if storyFlow { for key in ["opening", "ending"] { if let value = chapter.preserved[key] { p[key] = value } } }
         p["nodes"] = .array(ordered.enumerated().map { index, node in
@@ -160,6 +162,7 @@ public enum ProjectEditContract {
             for key in ["id", "opening", "ending"] { if let value = source[key] { c.preserved[key] = value } }
             c.schemaVersion = source["schemaVersion"]?.integer ?? 1; c.required = source["required"]?.integer ?? 1
             for key in chapterCarryOver { if let value = source[key] { c.preserved[key] = value } }
+            if let reward = source["rewardText"], reward.text != nil { c.preserved["rewardText"] = reward }
             ProjectChapterRecruitmentCarryOver.restoreRawFields(source, in: &c)
             // Source aliases, rather than cosmetic UI colors, define the stored preset.
             // Preserve unknown values/types so a normal edit cannot silently turn

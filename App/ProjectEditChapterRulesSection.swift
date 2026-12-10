@@ -9,6 +9,10 @@ import QuestifyCore
 @available(macOS 14.0, *)
 @MainActor struct ProjectEditChapterRulesSection: View {
     @Binding var chapter: ProjectEditChapter
+    /// cloud-1209: the standalone chapter page passes its model so the chapter runtime rows
+    /// (章节奖励 / 章末配给 / 章末消耗 / 互斥选项 / 背包 / 途中彩蛋) can edit the topic's runtime config.
+    var model: ProjectEditModel? = nil
+    @Environment(\.locale) private var locale
 
     private var ruleCount: Int {
         let rules = chapter.preserved["routeRules"]?.object
@@ -21,12 +25,15 @@ import QuestifyCore
                 ProjectEditChapterRulesEditor(chapter: $chapter)
             } label: {
                 LabeledContent(W8Text.t("剧情规则", "Story rules"),
-                               value: ruleCount == 0 ? W8Text.t("未设置", "Not set") : W8Text.t("\(ruleCount) 条", ruleCount == 1 ? "1 rule" : "\(ruleCount) rules"))
+                               value: ruleCount == 0 ? W8Text.t("未设置", "Not set") : appLocalized("contentGaps.storyRules.count \(ruleCount)", locale: locale))
                     .frame(minHeight: 44)
             }
             .accessibilityLabel(W8Text.t("编辑本章剧情规则", "Edit this chapter's story rules"))
         } footer: {
             Text(verbatim: W8Text.t("用句子描述条件与效果，保存在本章草稿中。", "Describe conditions and effects as sentences; they are kept in this chapter's draft."))
+        }
+        if let model {
+            ProjectEditChapterRuntimeSection(model: model, chapter: $chapter)
         }
     }
 }

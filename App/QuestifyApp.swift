@@ -786,6 +786,11 @@ struct SessionRootView: View {
             .init(coordinator: session.templateAuthoringEditor(), sessionRevision: session.sessionRevision, metadataReader: session,
                   imageSelectionApproved: { session.retainedImagePickerHost.nativeSelectionEnabled })
         })
+        // cloud-1209: 仅为本站另存副本 (MP onCopyBoundTemplate: author-myinfo → /api/template/draft).
+        .environment(\.projectEditTemplateCopy, { sourceID, scope in
+            guard let client = session.playerCapabilityClient() else { throw ProjectEditSharedTemplate.CopyFailure.sourceUnavailable }
+            return try await TemplateAdoptionService(client: client).copyForNode(sourceID: sourceID, scope: scope)
+        })
         .environment(\.clubBadgeHostFactory, { session.clubBadgeHost(clubID: $0) })
         .environment(\.clubOperationsFactory, {
             let management = session.clubManagementContext

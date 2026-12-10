@@ -13,6 +13,7 @@ import QuestifyCore
     let replace: ((String) -> Void)?
     @StateObject private var model: TopicLocationTodosModel
     @State private var open = false
+    @Environment(\.locale) private var locale
 
     init(topicID: Int, scope: String?, nodes: [TopicLocationEditorNode], replace: ((String) -> Void)? = nil) {
         self.nodes = nodes
@@ -33,7 +34,7 @@ import QuestifyCore
     }
 
     private func countText(_ todos: TopicLocationTodos) -> String {
-        todos.summaryText ?? W8Text.t("\(todos.rows.count) 个地点", todos.rows.count == 1 ? "1 place" : "\(todos.rows.count) places")
+        todos.summaryText ?? appLocalized("contentGaps.places.count \(todos.rows.count)", locale: locale)
     }
 
     var body: some View {

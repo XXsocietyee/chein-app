@@ -977,6 +977,12 @@ struct TopicXcxRouteSection: View {
     /// progress) (pages/topic/index/index.js:765-780).
     @Environment(\.topicRouteGapService) private var makeGapService
     @State private var routeProgress: (done: Int, total: Int) = (0, 0)
+    /// MP `motion.progressFallback` (pages/topic/utils/topic-motion.js:137): before the buyer's own read lands (or when not
+    /// bought / the read fails) the total is the whole route's stop count (incl. preview chapters) and done is 0.
+    static func fallbackProgress(_ topic: TopicDetail) -> (done: Int, total: Int) {
+        let nodes = topic.chapters.reduce(0) { $0 + $1.nodes.count }
+        return (0, max(nodes, topic.locationCount ?? 0))
+    }
     /// R7-PC-B1-6: MP index.js:665-669 free-explore merchant cards from `/api/free-explore/bundle/catalog` (productType 2 only).
     @State private var merchantCards: [TopicFreeExploreMerchantCard] = []
     let topic: TopicDetail
@@ -1000,10 +1006,18 @@ struct TopicXcxRouteSection: View {
         return { card in if card.memberID > 0 { openedMerchantMemberID = card.memberID } }
     }
     private func loadRouteProgress() async {
-        guard topic.isSignUp, let service = makeGapService?() else { routeProgress = (0, 0); return }
+        let progress = await Self.loadProgress(topic, service: makeGapService?())
+        guard !Task.isCancelled else { return }
+        routeProgress = progress
+    }
+    /// MP `_loadProgress` (pages/topic/index/index.js:822-838): bought → the buyer's own `/api/play/nodes` total/doneCount;
+    /// not bought, no service, or an empty / failed read → `fallbackProgress` (whole route, 0 done). Shared with the topic detail.
+    static func loadProgress(_ topic: TopicDetail, service: PlayerContentGapService?) async -> (done: Int, total: Int) {
+        let fallback = fallbackProgress(topic)
+        guard topic.isSignUp, let service else { return fallback }
         guard let data = await service.fetchTopicRouteNodes(topicID: topic.id).data,
-              let total = data["total"].tolerantInteger, total > 0, !Task.isCancelled else { routeProgress = (0, 0); return }
-        routeProgress = (min(total, max(0, data["doneCount"].tolerantInteger ?? 0)), total)
+              let total = data["total"].tolerantInteger, total > 0 else { return fallback }
+        return (min(total, max(0, data["doneCount"].tolerantInteger ?? 0)), total)
     }
     private var routeNoteText: String {
         let separator = appLocalized("i18nR3.clauseSeparator", locale: locale)
@@ -1163,7 +1177,7 @@ struct TopicXcxRouteSection: View {
                     .clipped()
                     .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                 if imageCount > 1 {
-                    Text(verbatim: "\(imageCount)图")
+                    Text("contentGaps.stop.photos \(imageCount)")
                         .cyText(.micro, weight: .semibold)
                         .monospacedDigit()
                         .foregroundStyle(CYDS.Tone.text)
@@ -1476,7 +1490,7 @@ extension EnvironmentValues {
     }
 }
 
-private struct TopicRouteProgressKey: Hashable { let topicID: Int; let bought: Bool }
+struct TopicRouteProgressKey: Hashable { let topicID: Int; let bought: Bool }
 
 private struct TopicRouteGapServiceKey: EnvironmentKey {
     static let defaultValue: (@MainActor () -> PlayerContentGapService?)? = nil

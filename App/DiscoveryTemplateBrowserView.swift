@@ -340,29 +340,23 @@ struct DiscoveryTemplateBrowserView: View {
                     } }
                     .padding(.horizontal, CYDS.Space.pageX)
                 } else if let selection = tags.selection {
-                    // MP pages/template/index.js:439-481: pin matching templates to the top (匹配模板) and keep non-matching visible below (其他模板).
+                    // cloud-1209 (MP shelf/index.js:327-337 `applyTopicCat`, index.wxml:80-92): a tag opens its category
+                    // page in place of the shelves: the tag's name, then every matching topic as a full-width row.
                     let matched = SearchDiscoveryFilterParity.topics(searchedCatalog, matching: selection)
-                    let matchedIDs = Set(matched.map(\.id))
-                    let others = searchedCatalog.filter { !matchedIDs.contains($0.id) }
                     let tag = tags.row.first(where: { $0.key == selection }) ?? tags.groups.flatMap(\.tags).first(where: { $0.key == selection })
-                    let matchedTitle = tag.map { "\(locale.pick($0.zh, $0.en)) · \(locale.pick("匹配模板", "Matching"))" } ?? locale.pick("匹配模板", "Matching templates")
-                    if !matched.isEmpty {
-                        topicSection("discovery.topics", rows: matched, hero: keyword.isEmpty, verbatimTitle: matchedTitle)
-                    }
-                    if !others.isEmpty {
-                        topicSection("discovery.shelf.allTopics", rows: others, verbatimTitle: locale.pick("其他模板", "Other templates"), shelfKey: "other")
-                    }
+                    topicCategoryPage(title: tag.map { locale.pick($0.zh, $0.en) }, rows: matched)
                 } else {
                     // R7-PC-A2-3 topic half (MP shelf/index.js:309 `buildTopics`): 精选 rail in FEATURED_TOPICS order.
                     if keyword.isEmpty {
                         let featured = TemplateShelfArt.featuredTopics(catalog)
                         if !featured.isEmpty { featuredTopicRail(featured) }
-                        // Then 全部主题, then the TOPIC_SHELVES rows that have content.
-                        topicSection("discovery.shelf.allTopics", rows: searchedCatalog)
-                        topicSection("discovery.shelf.withinTwoHours", rows: searchedCatalog.filter { ($0.totalTime ?? 0) > 0 && ($0.totalTime ?? 0) <= 7200 }, shelfKey: "shelf2h")
-                        topicSection("discovery.shelf.scifi", rows: SearchDiscoveryFilterParity.topics(searchedCatalog, matching: "scifi"), shelfKey: "shelfScifi")
-                        topicSection("discovery.shelf.cityMemory", rows: SearchDiscoveryFilterParity.topics(searchedCatalog, matching: "nostalgia"), shelfKey: "shelfMemory")
-                        topicSection("discovery.shelf.solo", rows: SearchDiscoveryFilterParity.topics(searchedCatalog, matching: "solo"), shelfKey: "shelfSolo")
+                        // cloud-1209 (MP shelf/index.wxml:50-76): 全部主题 is a sideways rail of 3-row columns; the
+                        // TOPIC_SHELVES rows that have content are sideways rails of single cards.
+                        topicRail("discovery.shelf.allTopics", rows: searchedCatalog, threeRow: true)
+                        topicRail("discovery.shelf.withinTwoHours", rows: searchedCatalog.filter { ($0.totalTime ?? 0) > 0 && ($0.totalTime ?? 0) <= 7200 }, threeRow: false, shelfKey: "shelf2h")
+                        topicRail("discovery.shelf.scifi", rows: SearchDiscoveryFilterParity.topics(searchedCatalog, matching: "scifi"), threeRow: false, shelfKey: "shelfScifi")
+                        topicRail("discovery.shelf.cityMemory", rows: SearchDiscoveryFilterParity.topics(searchedCatalog, matching: "nostalgia"), threeRow: false, shelfKey: "shelfMemory")
+                        topicRail("discovery.shelf.solo", rows: SearchDiscoveryFilterParity.topics(searchedCatalog, matching: "solo"), threeRow: false, shelfKey: "shelfSolo")
                     } else {
                         topicSection("discovery.searchResults", rows: searchedCatalog, verbatimTitle: locale.pick("搜索「\(keyword)」· \(searchedCatalog.count) 个", "Search \"\(keyword)\" · \(searchedCatalog.count)"))
                     }
@@ -717,6 +711,98 @@ struct DiscoveryTemplateBrowserView: View {
                 }
             }
         }
+    }
+
+    /// MP `sh-rail`: one shelf scrolled sideways. `threeRow` stacks three row cards per column (MP `col3` / `r5`),
+    /// otherwise one square card per stop (MP `mc`). Columns are sized from the screen width, not a fixed width.
+    @ViewBuilder private func topicRail(_ title: LocalizedStringKey, rows: [DiscoveryTopicTemplate], threeRow: Bool, shelfKey: String? = nil) -> some View {
+        if !rows.isEmpty {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                sectionHeading(title)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: CYDS.Space.x3) {
+                        if threeRow {
+                            let columns = stride(from: 0, to: rows.count, by: 3).map { Array(rows[$0..<min($0 + 3, rows.count)]) }
+                            ForEach(Array(columns.enumerated()), id: \.offset) { column, items in
+                                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                                    ForEach(Array(items.enumerated()), id: \.offset) { offset, item in
+                                        topicRowButton(item, index: column * 3 + offset, shelfKey: shelfKey)
+                                    }
+                                }
+                                .containerRelativeFrame(.horizontal) { width, _ in width * (dynamicTypeSize.isAccessibilitySize ? 0.9 : 0.82) }
+                            }
+                        } else {
+                            ForEach(Array(rows.enumerated()), id: \.offset) { offset, item in
+                                Button { openTopic(item) } label: {
+                                    DiscoveryShelfSquareCard(
+                                        art: TemplateShelfArt.topicCover(item.name),
+                                        fallbackArt: Self.fallbackCoverArt(index: offset),
+                                        imageSource: item.imgUrl,
+                                        badge: topicSquareBadge(item),
+                                        title: item.name.isEmpty ? Text("discovery.untitledTopic") : Text(verbatim: item.name),
+                                        meta: topicSquareMeta(item)
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                                .allowsHitTesting(topics.canOpen(reader: reader))
+                                .pageTemplateGroupedCard(label: topicCardLabel(item), traits: .isButton)
+                                .accessibilityIdentifier(shelfKey.map { "discovery.topic.\($0).\(item.id)" } ?? "discovery.topic.\(item.id)")
+                                .containerRelativeFrame(.horizontal) { width, _ in width * (dynamicTypeSize.isAccessibilitySize ? 0.8 : 0.44) }
+                            }
+                        }
+                    }
+                    .scrollTargetLayout()
+                    .padding(.horizontal, CYDS.Space.pageX)
+                }
+                .scrollTargetBehavior(.viewAligned)
+                .accessibilityIdentifier("discovery.shelf.rail.\(shelfKey ?? "all")")
+            }
+        }
+    }
+
+    /// MP `r5` / `tci` row: cover on the left, name, type and meta beside it.
+    private func topicRowButton(_ item: DiscoveryTopicTemplate, index: Int, shelfKey: String?) -> some View {
+        Button { openTopic(item) } label: {
+            DiscoveryShelfRowCard(
+                art: TemplateShelfArt.topicCover(item.name),
+                fallbackArt: Self.fallbackCoverArt(index: index),
+                imageSource: item.imgUrl,
+                title: item.name.isEmpty ? Text("discovery.untitledTopic") : Text(verbatim: item.name),
+                type: topicType(item),
+                meta: topicMeta(item)
+            )
+        }
+        .buttonStyle(.plain)
+        .allowsHitTesting(topics.canOpen(reader: reader))
+        .pageTemplateGroupedCard(label: topicCardLabel(item), traits: .isButton)
+        .accessibilityIdentifier(shelfKey.map { "discovery.topic.\($0).\(item.id)" } ?? "discovery.topic.\(item.id)")
+    }
+
+    /// MP category page (`topicCat`): the tag's name as the heading, every matching topic as a row.
+    @ViewBuilder private func topicCategoryPage(title: String?, rows: [DiscoveryTopicTemplate]) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            Group {
+                if let title { Text(verbatim: title) } else { Text("discovery.topics") }
+            }
+            .cyText(.sectionTitle)
+            .foregroundStyle(CYDS.Tone.text)
+            .padding(.horizontal, CYDS.Space.pageX)
+            .accessibilityAddTraits(.isHeader)
+            if rows.isEmpty {
+                Text("contentGaps.shelf.categoryEmpty")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .padding(.horizontal, CYDS.Space.pageX)
+            } else {
+                LazyVStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    ForEach(Array(rows.enumerated()), id: \.offset) { offset, item in
+                        topicRowButton(item, index: offset, shelfKey: "category")
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+            }
+        }
+        .accessibilityIdentifier("discovery.shelf.category")
     }
 
     private func topicSquareBadge(_ item: DiscoveryTopicTemplate) -> String {
@@ -1172,6 +1258,41 @@ private struct DiscoveryShelfSquareCard: View {
             .clipShape(shape)
             .overlay(shape.strokeBorder(Color.white.opacity(0.10), lineWidth: CYDS.Size.hairline))
             .contentShape(shape)
+    }
+}
+
+/// MP shelf `r5` row card: a square cover, then the name, the type and one meta line. Text wraps; nothing is fixed width.
+private struct DiscoveryShelfRowCard: View {
+    let art: Image?
+    let fallbackArt: Image
+    let imageSource: String?
+    let title: Text
+    let type: String
+    let meta: String
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 64
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+        HStack(alignment: .center, spacing: CYDS.Space.x3) {
+            DiscoveryShelfHeaderImage(art: art, fallbackArt: fallbackArt, imageSource: imageSource)
+                .frame(width: side, height: side)
+                .clipShape(shape)
+            VStack(alignment: .leading, spacing: 2) {
+                title
+                    .cyText(.bodyCompact, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(2)
+                let line = [type, meta].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                if !line.isEmpty {
+                    Text(verbatim: line.joined(separator: " · "))
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .lineLimit(2)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .contentShape(Rectangle())
     }
 }
 

@@ -859,24 +859,19 @@ struct DiscoveryTopicTemplatePreview: View {
     @ViewBuilder private func topicPrimaryActionRow(_ item: PublicTopicTemplateDetail) -> some View {
         let topicShare = topicShareOffer(item.id)
         let hasShare = topicShare.url != nil || topicShare.copyText != nil
-        if TopicTemplateUseFactory.isLive || hasShare {
-            HStack(alignment: .top, spacing: CYDS.Space.x3) {
-                if TopicTemplateUseFactory.isLive {
-                    TopicTemplateUseSection(
-                        templateID: item.id,
-                        scope: scope,
-                        readOnly: readonly,
-                        plan: TopicTemplateAdoptionPlan(delivery: item.contentDelivery),
-                        compact: true
-                    ) { topicID in
-                        if let copiedDestination { copiedDestination(topicID) } else { copiedDraft = CopiedTopicDraft(id: topicID) }
-                    }
-                } else {
-                    Spacer(minLength: 0)
-                }
-                if hasShare {
-                    TemplateXbShareButton(url: topicShare.url, copyText: topicShare.copyText, label: "u10.template.shareTopic")
-                }
+        // MP topic-detail wxml:42-47: 用这个模板 is always on the head row; the write gate answers on tap.
+        HStack(alignment: .top, spacing: CYDS.Space.x3) {
+            TopicTemplateUseSection(
+                templateID: item.id,
+                scope: scope,
+                readOnly: readonly,
+                plan: TopicTemplateAdoptionPlan(delivery: item.contentDelivery),
+                compact: true
+            ) { topicID in
+                if let copiedDestination { copiedDestination(topicID) } else { copiedDraft = CopiedTopicDraft(id: topicID) }
+            }
+            if hasShare {
+                TemplateXbShareButton(url: topicShare.url, copyText: topicShare.copyText, label: "u10.template.shareTopic")
             }
         }
     }
@@ -1470,9 +1465,10 @@ struct DiscoveryTopicTemplateDeckHost: View {
             return .object(c)
         })
         return TopicTemplatePreviewData.fromWire(.object(object), templateID: item.id,
-                                                 // MP topic-use-flow.js:81: readonly keeps 用这个模板 visible and answers
-                                                 // 当前身份不能编辑模板 (the use model's readOnly state); only the write gate hides it.
-                                                 isReadonly: !TopicTemplateUseFactory.isLive)
+                                                 // MP topic-use-flow.js:81 / topic-preview wxml:56: 用这个模板 is always shown. readonly
+                                                 // answers 当前身份不能编辑模板 and the player-write gate answers on tap (the use model's
+                                                 // readOnly / unavailable states), never by hiding the button.
+                                                 isReadonly: false)
     }
     /// MP topic-preview/intro.js `buildIntro`: only chapters with a name, in order, each with its guide.
     static func introChapters(_ item: PublicTopicTemplateDetail) -> [TopicTemplateIntroChapter] {
