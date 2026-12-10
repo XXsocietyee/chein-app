@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Native r2 stamp album (集邮册), in MP `scene-roam-stamp-album` order: the 收到的 entry (MP 我的 / 收到的 tabs),
-/// 共 N 枚, a `LazyVGrid` of circular stamp images with captions ending in the dashed 还没收到 cell, the
-/// 每投一张换来的那张 line, then paging states. Reads, paging, scopes and capture rules are `RoamStampAlbumView`'s: the same
-/// `RoamAlbumReadPresentation` pager (50 per page), the same read-only scope and remote-image policy.
+/// Native stamp album (集邮册), in the live `subpackageP3/pages/stamp-album` order: a large count
+/// only after a non-zero total, then a four-column collage. There is no 收到的 tab. The hosted
+/// `roam.receivedMetadata.open` probe still opens the received list for the original entry.
+/// Reads, paging, scopes and capture rules stay `RoamStampAlbumView`'s.
 @MainActor struct NativeStampAlbumView: View {
     let album: RoamStampAlbumView
     @Environment(\.scenePhase) private var scenePhase
@@ -12,11 +12,8 @@ import SwiftUI
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @StateObject private var presentation: RoamAlbumReadPresentation
     @Namespace private var hero
-    /// MP `cy-tabs` 我的 / 收到的 (scene-roam-stamp-album): an inline segmented tab, not a push.
+    /// Hidden received-list state. The visible 收到的 tab is gone; the hosted probe still sets this.
     @State private var tab: AlbumTab = .mine
-    /// P49: the column minimum scales with the tile (88 pt + gutter), so at accessibility sizes the grid drops
-    /// to 2 then 1 column instead of overlapping tiles in fixed 96 pt columns.
-    @ScaledMetric(relativeTo: .body) private var cellMinimum: CGFloat = 96
 
     private enum AlbumTab: Hashable { case mine, received }
 
@@ -32,27 +29,17 @@ import SwiftUI
     /// The signed-out 去登录: the sign-in sheet over the album (nil = no dead button).
     private var signInAction: (() -> Void)? { rootSignIn.signedOutAction(fallback: rootTabSwitch) }
 
-    /// The 收到的 tab exists only on the player's own album with a received reader in the environment.
-    private var showsTabs: Bool {
+    /// The received list can open only on the player's own album with a received reader in the environment.
+    private var canOpenReceived: Bool {
         album.canShowAlbum && !(reader is RoamReceivedStampReader) && receivedReader != nil
     }
 
     var body: some View {
         let read = presentation.readAction(), refresh = presentation.refreshAction()
         VStack(spacing: 0) {
-            if showsTabs {
-                Picker("roam.album.tabs", selection: $tab) {
-                    Text("roam.album.tab.mine").tag(AlbumTab.mine)
-                    Text("roam.album.tab.received").tag(AlbumTab.received)
-                }
-                .cyAdaptiveSegmented()
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-                .accessibilityIdentifier("roam.experience.album.tabs")
-            }
-            if tab == .received, showsTabs, let receivedReader {
+            if tab == .received, canOpenReceived, let receivedReader {
                 // Same received reader, scope lifetime and privacy rules as the old pushed page; it only mounts
-                // (and reads) once 收到的 is chosen.
+                // (and reads) once the hosted probe opens it. It is not a visible tab.
                 RoamReceivedStampMetadataDestination(reader: receivedReader,
                                                      owner: RoamAlbumReadOwner(reader: receivedReader, scope: nil),
                                                      inline: true)
@@ -62,12 +49,11 @@ import SwiftUI
                 mineScroll(read: read, refresh: refresh)
             }
         }
-        // ADA 11-28 e2-stamp-album: grouped grey ground like the other pushed collection pages, not plain white.
         .cyGroupedBackground()
         .cyPlainPlayer()
         .cyAlbumChildTitle("roam.experience.album")
         .toolbar {
-            if album.allowsCapture, album.canShowAlbum {
+            if album.allowsCapture, album.canShowAlbum, pager.loaded, let total = pager.total, total > 0 {
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink { album.captureDestination } label: { Label("media.stamp.title", systemImage: "camera") }
                         .accessibilityIdentifier("roam.experience.album.fab")
@@ -77,16 +63,12 @@ import SwiftUI
         .onAppear { presentation.appear(foreground: scenePhase == .active) }
         .onChange(of: scenePhase) { _, phase in presentation.setForeground(phase == .active) }
         .onChange(of: receivedReader.map { RoamAlbumReadOwner(reader: $0, scope: nil) }) { _, _ in tab = .mine }
-        .cyAnimation(CYMotion.smooth, value: tab)
-        .cyHaptic(.selection, trigger: tab)
         .onDisappear { presentation.disappear() }
         .background { receivedEntryProbe }
         .accessibilityIdentifier("roam.experience.album")
     }
 
-    /// Hosted album entry for 收到的. The segmented tab is the visible control; this probe is the
-    /// `roam.receivedMetadata.open` anchor the original pushed entry used. Disabled until the reader
-    /// can read, so a nil host stays visible and sends nothing.
+    /// Hosted album entry for 收到的. Disabled until the reader can read, so a nil host stays visible and sends nothing.
     @ViewBuilder private var receivedEntryProbe: some View {
         if let receivedReader, !(reader is RoamReceivedStampReader) {
             let canOpen = receivedReader.identity != nil && receivedReader.isConfigured
@@ -116,12 +98,12 @@ import SwiftUI
                         }
                 }
             }
-            .padding()
+            // stamp-album `onLoad`: usable width is the window minus 24.
+            .padding(.horizontal, 12)
+            .padding(.vertical, CYSpacing.md)
         }
         .cyRefreshable { await refresh() }
     }
-
-    // MARK: Header (MP scene-roam-stamp-album order: 我的 / 收到的 head, then 共 N 枚)
 
     /// Design fixtures (`e2-stamp-album`) render the real page: the 示例内容 note is hidden there (same rule as Search /
     /// Square), while `offline` still keeps the album local and shows the bundled stamp art.
@@ -136,24 +118,15 @@ import SwiftUI
     @ViewBuilder private var header: some View {
         if showsOfflineNote {
             Label("roam.experience.offline", systemImage: "testtube.2")
-                .font(.footnote)
+                .cyText(.meta)
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("roam.experience.notice")
         }
-        // MP `cy-tabs` 我的 / 收到的 is the segmented tab above; this is the 我的 pane.
-        // mp-roam r3: the native-only 全部 / 邮票 / 照片 kind filter is removed (the MP has no such filter).
-        // MP `album-sub` 共 N 枚 sits alone under the tabs; the nav title already says 集邮册 (no repeated label).
-        if pager.loaded, let total = pager.total, total > 0 { // fix/1130-ui-b B12: no 共 0 枚
-            Text("roam.album.sub \(total)")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-                .contentTransition(.numericText())
-                .accessibilityIdentifier("roam.experience.album.total")
+        // Live `al-hd`: the large count and 枚 appear only once a non-zero total is known. Zero stays hidden.
+        if pager.loaded, let total = pager.total, total > 0 {
+            StampAlbumTotalHeader(total: total)
         }
     }
-
-    // MARK: Grid and states
 
     @ViewBuilder private func content(read: @escaping () -> Void) -> some View {
         let page = StampAlbumIndexPageModel.project(pager)
@@ -163,7 +136,6 @@ import SwiftUI
                 ContentUnavailableView("stampAlbum.denied", systemImage: "lock")
                     .accessibilityIdentifier("roam.experience.album.denied")
             case .signIn:
-                // mp-states r3: MP scene-roam-stamp-album wxml:28 cy-empty 登录后查看自己的册子 · cta 去登录 (loginToRead).
                 ContentUnavailableView {
                     Label("objectCards.signIn", systemImage: "person.crop.circle")
                 } actions: { CYStateActions {
@@ -176,15 +148,14 @@ import SwiftUI
                 .accessibilityIdentifier("roam.experience.error")
             case .retryWholePage:
                 ContentUnavailableView {
-                    // MP scene-roam-stamp-album cy-error title 集邮册无法打开 (retry 重试).
                     Label("stampAlbum.openFailed", systemImage: "exclamationmark.circle")
                 } actions: { CYStateActions {
-                    Button("action.retry", action: read).buttonStyle(.cy(.secondary, fullWidth: false))
+                    Button("stampAlbum.reload", action: read).buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("roam.experience.retry")
                 } }
                 .accessibilityIdentifier("roam.experience.error")
             case .retryContinuation:
-                EmptyView() // below the stamps
+                EmptyView()
             }
         }
         if page.phase == .unknown && pager.stamps.isEmpty && pager.error == nil {
@@ -203,12 +174,11 @@ import SwiftUI
             } }
             .accessibilityIdentifier("roam.experience.album.empty")
         }
-        grid
-        if !stamps.isEmpty, !reader.isOfflineExample, !(reader is RoamReceivedStampReader) {
-            // MP `album-mini` under the 我的 grid.
-            Text("roam.album.mini").font(.footnote).foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
-                .accessibilityIdentifier("roam.experience.album.mini")
+        if !stamps.isEmpty {
+            StampAlbumCollage(stamps: stamps, offline: offline, allowsRemoteImages: album.allowsRemoteImages,
+                              hero: hero, readOnlyScope: album.readOnlyScope) { stamp, index in
+                requestNextPageIfLast(stamp, index: index)
+            }
         }
         if let error = pager.error, StampAlbumErrorPresentation.resolve(error: error, hasStamps: !pager.stamps.isEmpty) == .retryContinuation {
             StampAlbumContinuationRetry(retry: read).frame(maxWidth: .infinity)
@@ -221,31 +191,8 @@ import SwiftUI
             }
         }
         if pager.hasMore && !presentation.loading && pager.loaded && pager.error == nil {
-            // MP onReachBottom: the next page loads when the row scrolls in; the button stays for VoiceOver.
             CYLoadMoreRow("roam.experience.loadMore", action: read)
                 .accessibilityIdentifier("roam.experience.album.more")
-        }
-    }
-
-    private var grid: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: cellMinimum), spacing: 16, alignment: .top)], alignment: .center, spacing: 20) {
-            ForEach(Array(stamps.enumerated()), id: \.element.id) { index, stamp in
-                NavigationLink {
-                    RoamStampDetailView(stamp: stamp, offline: offline, readOnlyScope: album.readOnlyScope,
-                                        allowsRemoteImages: album.allowsRemoteImages)
-                        .cyHeroDestination(stamp.id, in: hero)
-                } label: {
-                    NativeStampAlbumTile(stamp: stamp, offline: offline, allowsRemoteImages: album.allowsRemoteImages)
-                        .cyHeroSource(stamp.id, in: hero)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("roam.experience.album.stamp")
-                .onAppear { requestNextPageIfLast(stamp, index: index) }
-            }
-            if pager.loaded, !pager.hasMore, !stamps.isEmpty, !(reader is RoamReceivedStampReader) {
-                // MP `stkcell--lock`: the dashed last cell 还没收到 once 我的 is read to the end (not a loading state).
-                NativeStampAlbumLockTile()
-            }
         }
     }
 
@@ -257,92 +204,184 @@ import SwiftUI
     }
 }
 
-/// One circular stamp image with its caption (or date) under it, like a Fitness award.
+/// Four-column collage from stamp-album `layout.js`: cell is 1.25× wide, the photo is 0.86 of the cell,
+/// and each stamp's offset and tilt come from `sin(index * 12.9898 + salt * 78.233)`.
+private struct StampAlbumCollage: View {
+    let stamps: [RoamAlbumStamp]
+    let offline: Bool
+    let allowsRemoteImages: Bool
+    let hero: Namespace.ID
+    let readOnlyScope: RoamStampAlbumReadOnlyScope?
+    let onAppearStamp: (RoamAlbumStamp, Int) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var width: CGFloat = 0
+
+    var body: some View {
+        let metrics = StampAlbumCollageMetrics(width: width, count: stamps.count, columns: 4)
+        ZStack(alignment: .topLeading) {
+            ForEach(Array(stamps.enumerated()), id: \.element.id) { index, stamp in
+                NavigationLink {
+                    RoamStampDetailView(stamp: stamp, offline: offline, readOnlyScope: readOnlyScope,
+                                        allowsRemoteImages: allowsRemoteImages)
+                        .cyHeroDestination(stamp.id, in: hero)
+                } label: {
+                    NativeStampAlbumTile(stamp: stamp, offline: offline, allowsRemoteImages: allowsRemoteImages)
+                        .cyHeroSource(stamp.id, in: hero)
+                }
+                .buttonStyle(.plain)
+                .frame(width: metrics.imageWidth, height: metrics.imageHeight)
+                .rotationEffect(.degrees(metrics.rotation(index: index, reduced: reduceMotion)))
+                .offset(x: metrics.origin(index: index).x, y: metrics.origin(index: index).y)
+                .zIndex(Double(index))
+                .accessibilityLabel(Text("stampAlbum.openStamp \(index + 1)"))
+                .accessibilityIdentifier("roam.experience.album.stamp")
+                .onAppear { onAppearStamp(stamp, index) }
+            }
+        }
+        .frame(width: max(width, 0), height: metrics.stageHeight, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: metrics.stageHeight, alignment: .topLeading)
+        .background {
+            GeometryReader { geo in
+                Color.clear.preference(key: StampAlbumStageWidthKey.self, value: geo.size.width)
+            }
+        }
+        .onPreferenceChange(StampAlbumStageWidthKey.self) { width = $0 }
+    }
+}
+
+private struct StampAlbumStageWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+private struct StampAlbumCollageMetrics {
+    var width: CGFloat
+    var count: Int
+    var columns: Int
+    static let jitter: CGFloat = 16
+    static let maxRotation: Double = 12
+
+    var cellWidth: CGFloat { columns > 0 && width > 0 ? width / CGFloat(columns) : 0 }
+    var cellHeight: CGFloat { cellWidth * 1.25 }
+    var imageWidth: CGFloat { (cellWidth * 0.86).rounded() }
+    var imageHeight: CGFloat { (cellHeight * 0.86).rounded() }
+    var stageHeight: CGFloat {
+        guard columns > 0, count > 0, width > 0 else { return 0 }
+        let rows = (count + columns - 1) / columns
+        return CGFloat(rows) * cellHeight + 60
+    }
+
+    func origin(index: Int) -> CGPoint {
+        guard columns > 0 else { return .zero }
+        let column = index % columns
+        let row = index / columns
+        let jx = (Self.unit(index, salt: 1) - 0.5) * Self.jitter
+        let jy = (Self.unit(index, salt: 2) - 0.5) * Self.jitter
+        return CGPoint(x: CGFloat(column) * cellWidth + jx, y: CGFloat(row) * cellHeight + jy)
+    }
+
+    func rotation(index: Int, reduced: Bool) -> Double {
+        guard !reduced else { return 0 }
+        return (Double(Self.unit(index, salt: 3)) - 0.5) * 2 * Self.maxRotation
+    }
+
+    /// `layout.js` `rnd`: fractional part of `sin(i * 12.9898 + salt * 78.233) * 43758.5453`.
+    static func unit(_ index: Int, salt: Double) -> CGFloat {
+        let x = sin(Double(index) * 12.9898 + salt * 78.233) * 43758.5453
+        return CGFloat(x - floor(x))
+    }
+}
+
+/// One collage stamp: the photo only, with a perforated edge. A missing or failed `picUrl` shows the image placeholder.
 struct NativeStampAlbumTile: View {
-    @Environment(\.locale) private var locale
     let stamp: RoamAlbumStamp
     let offline: Bool
     let allowsRemoteImages: Bool
-    @ScaledMetric(relativeTo: .body) private var diameter: CGFloat = 88
 
     var body: some View {
-        VStack(spacing: 8) {
-            image
-                .frame(width: diameter, height: diameter)
-                .clipShape(Circle())
-                .accessibilityHidden(true)
-            Group {
-                if let caption = stamp.caption, !caption.isEmpty {
-                    Text(verbatim: caption)
-                } else if let date = stamp.createTime {
-                    Text(verbatim: LocaleDisplay.civil(String(date.prefix(10)), locale: locale))
-                } else {
-                    Text("roam.experience.cityStamp")
-                }
+        image
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
+            .padding(CYSpacing.xs)
+            .background {
+                RoamStampPerforation().fill(CYDrawCardArt.paper, style: FillStyle(eoFill: true))
             }
-            .font(.caption)
-            .foregroundStyle(.primary)
-            .multilineTextAlignment(.center)
-            .lineLimit(2)
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
+            .accessibilityHidden(true)
     }
 
     @ViewBuilder private var image: some View {
-        if !offline, allowsRemoteImages, let url = Self.safeURL(stamp.picUrl) {
+        if !offline, allowsRemoteImages, let url = StampAlbumPicURL.resolve(stamp.picUrl) {
             CYAsyncImage(url: url) { phase in
                 if let loaded = phase.image {
                     loaded.resizable().scaledToFill()
                 } else if phase.error != nil {
-                    placeholder(systemImage: "photo.badge.exclamationmark")
+                    missingImage
                 } else {
-                    placeholder(systemImage: "photo").redacted(reason: .placeholder)
+                    missingImage.redacted(reason: .placeholder)
                 }
             }
         } else if offline {
-            // mp-roam r3 (sweep 22:20, P24): the labelled offline example shows bundled MP city photos, not grey discs.
             Self.offlineArt(for: stamp.id, fill: true)
         } else {
-            placeholder(systemImage: "photo")
+            missingImage
+        }
+    }
+
+    /// Live `cy-icon name="image"` when `picUrl` is empty or the image fails.
+    private var missingImage: some View {
+        CYDS.Tone.raised.overlay {
+            Image(systemName: "photo")
+                .font(.title2)
+                .foregroundStyle(CYDS.Tone.text3)
+                .accessibilityHidden(true)
         }
     }
 
     /// Bundled MP photos for the offline example, chosen by stamp id so neighbouring tiles differ.
-    /// Callers label it: the tile hides it (caption speaks), the detail says 示例插图.
+    /// Callers label it: the tile hides it (the collage cell speaks), the detail says 示例插图.
     @ViewBuilder static func offlineArt(for id: Int, fill: Bool) -> some View {
         let art = id.isMultiple(of: 2) ? MPAsset.BannerCover.cityCamera : MPAsset.BannerCover.event
         art.resizable().aspectRatio(contentMode: fill ? .fill : .fit)
     }
 
-    private func placeholder(systemImage: String) -> some View {
-        Circle()
-            .fill(.quaternary)
-            .overlay { Image(systemName: systemImage).font(.title2).foregroundStyle(.secondary).accessibilityHidden(true) }
-    }
-
-    /// Same rule as the old tile: https with a host and no credentials.
+    /// Same rule as the old tile: https with a host and no credentials. Capture still calls this.
     static func safeURL(_ source: String) -> URL? {
         guard let url = URL(string: source), url.scheme == "https", url.host != nil, url.user == nil, url.password == nil else { return nil }
         return url
     }
 }
 
-/// MP `stkcell stkcell--lock`: a dashed circle the size of a stamp tile with 还没收到 under it.
-struct NativeStampAlbumLockTile: View {
-    @ScaledMetric(relativeTo: .body) private var diameter: CGFloat = 88
-    var body: some View {
-        VStack(spacing: 8) {
-            Circle()
-                .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-                .foregroundStyle(.tertiary)
-                .frame(width: diameter, height: diameter)
-                .accessibilityHidden(true)
-            Text("roam.album.lockCell").font(.caption).foregroundStyle(.secondary)
+/// Live `app.getImgUrl` for a stamp `picUrl`. A storage key is prefixed; a raw https URL is not required.
+enum StampAlbumPicURL {
+    private static let trustedHosts: Set<String> = [
+        "www.chengyinhub.com",
+        "chengyin-oss.oss-cn-shanghai.aliyuncs.com",
+        "xianghuioss.oss-cn-shanghai.aliyuncs.com",
+    ]
+
+    static func resolve(_ raw: String) -> URL? {
+        let src = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !src.isEmpty, !src.hasPrefix("/") else { return nil }
+        if src.range(of: #"^https?://"#, options: [.regularExpression, .caseInsensitive]) != nil {
+            let secure = src.replacingOccurrences(
+                of: #"^http://"#,
+                with: "https://",
+                options: [.regularExpression, .caseInsensitive]
+            )
+            return trusted(secure)
         }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("roam.experience.album.lock")
+        return trusted(ReviewedMarketLaunch.chinaProductionBaseURL + "profile/" + src)
+    }
+
+    private static func trusted(_ source: String) -> URL? {
+        guard let parts = URLComponents(string: source),
+              parts.scheme?.lowercased() == "https",
+              let host = parts.host?.lowercased(),
+              parts.port == nil,
+              parts.user == nil,
+              parts.password == nil,
+              trustedHosts.contains(host),
+              let url = parts.url else { return nil }
+        return url
     }
 }
