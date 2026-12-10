@@ -139,7 +139,12 @@ struct MerchantContentBoundary: View {
         .listStyle(.insetGrouped)
         .appNavigationTitle(key: "merchant.content." + query.key).navigationBarTitleDisplayMode(.inline)
         .task(id: service.scope) { await model.load() }
-        .refreshable { await model.load() }
+        .refreshable {
+            await model.load()
+            if let id = projectValue?["join"]["registration"]["id"].integer, id > 0, projectValue?["host"].object == nil {
+                await workspace.reloadJoinDetail(service: service, registrationID: id)
+            }
+        }
         // Clearing the source rows here would remove the pushed NavigationLink's owner.
         // Scope changes still invalidate via load(), and isCurrent rejects stale display data.
         .onDisappear { model.suspend() }
@@ -533,7 +538,6 @@ enum MerchantContentEnumCopy {
             Section { MerchantInfoHero(imageURL: facts.coverURL, statusKey: hostStatusKey, tone: hostStatusTone) }
             // pp7: MP project-host order — head (name · 开放时间 · 主办 · 已售), relation entries, 售卖, 核销, 30天供给复核.
             Section { hostHead }
-                .accessibilityIdentifier("merchant.project.host.head")
             if readOnly {
                 if let participantsDestination {
                     Section {
@@ -544,7 +548,6 @@ enum MerchantContentEnumCopy {
             } else {
                 // MP `.qa`: 俱乐部 / 商家 / 客户 / 二维码 / 更多 open the drawers; the old relation links live in 招商 / 客户.
                 Section { MerchantInfoQuickActionGrid(items: facts.hostQuickActions) { workspace.tap($0) } }
-                    .accessibilityIdentifier("pqm.merchantinfo.qa")
             }
             Section {
             hostSalesRows
@@ -662,6 +665,7 @@ enum MerchantContentEnumCopy {
                 CYStatusChip("myProject.role.host", tone: .info)
             }
             .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("merchant.project.host.head")
             if hostPaidCount > 0 {
                 Text("pp7.merchantInfo.soldCount \(hostPaidCount)")
                     .cyText(.meta)

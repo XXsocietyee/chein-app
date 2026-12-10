@@ -73,6 +73,12 @@ struct MerchantInfoNotice: Equatable {
         open(action)
     }
 
+    /// Pull to refresh: read the registration detail again even when it already loaded.
+    func reloadJoinDetail(service: any MerchantContentServing, registrationID: Int) async {
+        joinDetailKey = nil
+        await loadJoinDetail(service: service, registrationID: registrationID)
+    }
+
     func loadJoinDetail(service: any MerchantContentServing, registrationID: Int) async {
         let key = service.scope.uuidString + ":" + String(registrationID)
         guard joinDetailKey != key || joinDetailFailed else { return }
@@ -609,7 +615,6 @@ struct MerchantInfoTimeline: View {
             }
         }
         .padding(.vertical, CYDS.Space.x2)
-        .accessibilityIdentifier("pqm.merchantinfo.progress")
     }
 
     private func symbol(_ mark: MerchantInfoTimelineItem.Mark) -> String {
@@ -726,7 +731,6 @@ struct MerchantInfoMetricRow: View {
             if let id = facts.registrationID { await workspace.loadJoinDetail(service: service, registrationID: id) }
         }
         Section { head(facts) }
-            .accessibilityIdentifier("pqm.merchantinfo.join.head")
         if workspace.joinDetailFailed, let id = facts.registrationID {
             Section {
                 Text("pqm.merchantinfo.join.detailFailed").cyText(.meta)
@@ -1199,7 +1203,6 @@ struct MerchantInfoClubDrawer: View {
                 .padding(.top, CYDS.Space.x4)
                 .accessibilityAddTraits(.isHeader)
         }
-        .accessibilityIdentifier("pqm.merchantinfo.drawer.club")
     }
 
     private func statusKey(_ club: MerchantContentValue) -> LocalizedStringKey? {
@@ -1265,7 +1268,6 @@ struct MerchantInfoClubDrawer: View {
                                      onDone: { Task { await model.load() } })
             }
         }
-        .accessibilityIdentifier("pqm.merchantinfo.drawer.merchant")
     }
 
     private var summary: some View {
@@ -1435,7 +1437,6 @@ struct MerchantInfoClubDrawer: View {
         .cyLayeredSheet(isPresented: $broadcast) {
             MerchantInfoBroadcastSheet(summary: snapshot?.value["summary"] ?? .null)
         }
-        .accessibilityIdentifier("pqm.merchantinfo.drawer.customers")
     }
 
     private func load() async {
@@ -1616,7 +1617,6 @@ struct MerchantInfoBroadcastSheet: View {
             }
             .padding(CYDS.Space.pageX)
         }
-        .accessibilityIdentifier("pqm.merchantinfo.drawer.broadcast")
     }
 
     private func chip(_ id: String, _ title: LocalizedStringKey) -> some View {
@@ -1654,7 +1654,6 @@ struct MerchantInfoBroadcastSheet: View {
             .appNavigationTitle("pqm.merchantinfo.qa.more")
             .navigationBarTitleDisplayMode(.inline)
         }
-        .accessibilityIdentifier("pqm.merchantinfo.drawer.more")
     }
 
     @ViewBuilder private var hostGroups: some View {
@@ -1774,7 +1773,6 @@ struct MerchantInfoMoreRow: View {
             .appNavigationTitle(isHost ? "pqm.merchantinfo.qr.hostTitle" : "pqm.merchantinfo.qr.stationTitle")
             .navigationBarTitleDisplayMode(.inline)
         }
-        .accessibilityIdentifier("pqm.merchantinfo.drawer.qr")
     }
 }
 
@@ -1790,7 +1788,6 @@ struct MerchantInfoProfitDrawer: View {
             .appNavigationTitle("pqm.merchantinfo.profit.title")
             .navigationBarTitleDisplayMode(.inline)
         }
-        .accessibilityIdentifier("pqm.merchantinfo.drawer.profit")
     }
 }
 
@@ -1842,7 +1839,6 @@ struct MerchantInfoCircleRolesDrawer: View {
             .appNavigationTitle("parityB.circle.pick")
             .navigationBarTitleDisplayMode(.inline)
         }
-        .accessibilityIdentifier("pqm.merchantinfo.drawer.circle")
     }
 
     private func toggle(_ code: String) {
