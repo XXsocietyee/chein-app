@@ -69,9 +69,6 @@
       "bare form": "socialLiquidCanvas() hides the Form background and lays the Liquid canvas (the checker does not follow the helper)",
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): one per report stage (loadFailed / ok / failed / unknown)"
     },
-    "App/CouponCodeView.swift": {
-      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): not-mine back vs expired-login sign-in"
-    },
     "App/CouponManagementView.swift": {
       "extra primary": "burn6: state if/else chain — signed-out 登录 vs no-permission 返回 / 查看我的优惠券; one primary per state"
     },
