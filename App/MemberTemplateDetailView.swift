@@ -504,7 +504,7 @@ import SwiftUI
         if error as? APIError == .notConfigured { return .unavailable }
         if let failure = error as? PlayerJourneyFailure {
             let message = failure.message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let busy = "系统繁忙，请稍后重试"
+            let busy = ClubCustomerDetailRefusal.generic // MP refusalOf busy line
             if let code = failure.code, code != 200, code != 401, code != 2, !message.isEmpty, message != busy {
                 return .refused(message)
             }
