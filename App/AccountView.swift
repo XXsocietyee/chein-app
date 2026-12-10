@@ -562,8 +562,6 @@ import SwiftUI
         }
         .buttonStyle(.plain)
 
-        Divider().overlay(CYDS.Tone.hairline)
-
         NavigationLink {
             if session.participantReader.isConfigured, session.participantReader.identity != nil {
                 ProfileParticipantsView(
@@ -582,8 +580,6 @@ import SwiftUI
         .buttonStyle(.plain)
         .accessibilityIdentifier("account.participantAddresses")
 
-        Divider().overlay(CYDS.Tone.hairline)
-
         NavigationLink {
             AccountCollectionCouponsView(reader: session.accountCollectionReader)
                 .id(session.accountCollectionReader.scope)
@@ -594,8 +590,6 @@ import SwiftUI
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("account.memberCoupons")
-
-        Divider().overlay(CYDS.Tone.hairline)
 
         NavigationLink {
             AccountCollectionFavoritesView(
@@ -936,8 +930,6 @@ import SwiftUI
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("account.wallet")
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-
-                        Divider().overlay(CYDS.Tone.hairline)
                     }
                     memberQuickAccessLinks
                 }
@@ -1046,7 +1038,7 @@ import SwiftUI
                         .listRowBackground(CYDS.Tone.card)
                     }
                     .scrollContentBackground(.hidden)
-                    .background(CYDS.Tone.bg)
+                    .cyLiquidCanvas()
                     .navigationTitle(Text("playerGap.playerCode.title"))
                     .navigationBarTitleDisplayMode(.inline)
                     .cyTransparentEdgeNav()
@@ -1414,7 +1406,7 @@ private enum CYParticipantAddressStore {
             .padding(.bottom, CYDS.Space.x8)
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: records)
         }
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .cyLargePageTitle("participants.title")
         .cyTransparentEdgeNav()
         .cyFloatingPrimary {
@@ -1521,8 +1513,6 @@ private enum CYParticipantAddressStore {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-
-            Divider().overlay(CYDS.Tone.hairline)
 
             HStack(spacing: CYDS.Space.x4) {
                 if !record.isDefault {
@@ -1718,7 +1708,7 @@ private enum CYParticipantEditTarget: Identifiable {
                 .padding(.bottom, CYDS.Space.x8)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(CYDS.Tone.bg)
+            .cyLiquidCanvas()
             .navigationTitle(Text(LocalizedStringKey(initial == nil ? "participants.edit.titleNew" : "participants.edit.titleEdit")))
             .navigationBarTitleDisplayMode(.inline)
             .cyTransparentEdgeNav()

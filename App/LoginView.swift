@@ -65,52 +65,26 @@ struct LoginView: View {
         return session.authChannels
     }
 
-    /// Split out of `stack(_:)` so the login form type-checks in time.
-    /// Live login is the `require-login` dialog: title 登录后继续, then the default reason. The confirm word stays 登录.
-    private var loginHeaderSection: some View {
-        Section {
-            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                Text(verbatim: locale.pick("登录后继续", "Sign in to continue"))
-                    .cyText(.pageTitle)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("auth.login.headline")
-                Text(verbatim: locale.pick(
-                    "登录后即可报名、加入俱乐部和发帖",
-                    "Sign in to register, join a club, and post."
-                ))
-                .cyText(.body)
-                .foregroundStyle(CYDS.Tone.text2)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("auth.login.reason")
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, CYDS.Space.x2)
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-        }
-    }
+    // Live login is the `require-login` dialog: title 登录后继续, then the default reason. The confirm word stays 登录.
+    // Liquid Dark: that title is the page's large left title (`LoginLargeHeader` in `loginForm`), not a list row.
 
     @ViewBuilder private func appleSignInSection(_ model: AuthChannelModel) -> some View {
         // P27: no disabled Apple button when no sign-in service is behind it (sweep ffeef67c7 login-player).
         // Sweep 3348aa51f: always the enabled system button; without the agreement a tap asks for it first.
-        if model.coordinator.appleConfigurationVerified && model.coordinator.isConfigured {
-            Section {
-                appleButton(model)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-            } footer: {
-                if let key = model.state.issue?.localizationKey, !showsOtherSignIn {
-                    Label { Text(LocalizedStringKey(key)) } icon: {
-                        Image(systemName: model.state.issue == .appleIncomplete ? "info.circle" : "exclamationmark.circle.fill")
-                    }
-                    .foregroundStyle(model.state.issue == .appleIncomplete ? Color.secondary : CYColor.dangerText)
-                    .accessibilityIdentifier("auth.channels.error")
-                }
+        if appleShown(model) {
+            appleButton(model)
+        }
+    }
+
+    /// The Apple issue line (was the Apple section footer); it sits in the page above the pinned buttons.
+    @ViewBuilder private func appleIssue(_ model: AuthChannelModel) -> some View {
+        if appleShown(model), let key = model.state.issue?.localizationKey, !showsOtherSignIn {
+            Label { Text(LocalizedStringKey(key)) } icon: {
+                Image(systemName: model.state.issue == .appleIncomplete ? "info.circle" : "exclamationmark.circle.fill")
             }
+            .cyText(.bodyCompact)
+            .foregroundStyle(model.state.issue == .appleIncomplete ? CYDS.Tone.text2 : CYColor.dangerText)
+            .accessibilityIdentifier("auth.channels.error")
         }
     }
 
@@ -120,26 +94,22 @@ struct LoginView: View {
         // Phone in both markets (+86 / +1, default from the market). The US page appears once the deployment
         // verified `.internationalPhone`, otherwise nothing renders.
         if session.supportsPhoneSignIn {
-            Section {
-                Button {
-                    // Same as Apple: the button stays enabled and asks for the agreement first (P33).
-                    if !consentGranted {
-                        resumePhoneAfterConsent = true
-                        asksConsent = true
-                        return
-                    }
-                    openPhone()
-                } label: {
-                    Text("auth.signIn")
-                        .frame(maxWidth: .infinity)
+            Button {
+                // Same as Apple: the button stays enabled and asks for the agreement first (P33).
+                if !consentGranted {
+                    resumePhoneAfterConsent = true
+                    asksConsent = true
+                    return
                 }
-                .modifier(LoginOtherChannelsStyle(prominent: prominent && !showsPasswordForm))
-                .disabled(working)
-                .accessibilityIdentifier("auth.otherChannels")
-                .accessibilityHint(Text("auth.channels.phoneTitle"))
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
+                openPhone()
+            } label: {
+                Text("auth.signIn")
+                    .frame(maxWidth: .infinity)
             }
+            .modifier(LoginOtherChannelsStyle(prominent: prominent && !showsPasswordForm))
+            .disabled(working)
+            .accessibilityIdentifier("auth.otherChannels")
+            .accessibilityHint(Text("auth.channels.phoneTitle"))
         }
     }
 
@@ -166,71 +136,83 @@ struct LoginView: View {
     }
 
     /// The sign-in form, split out of `stack(_:)` so each part type-checks in time.
+    /// Liquid Dark (std-refs 1688/1694): black canvas with one ambient glow, large left title, capsule fields in the
+    /// page, and the sign-in buttons pinned 16 pt above the safe area / keyboard (`cyBottomCTA`).
     private func loginForm(_ model: AuthChannelModel) -> some View {
-        Form {
-            loginHeaderSection
-            signInChannelSections(model)
-            if showsPasswordForm {
-                Section {
-                    VStack(spacing: CYDS.Space.x3) {
-                        CYRevolutField(
-                            label: appLocalized("auth.username", locale: locale),
-                            text: $username
-                        )
-                        .textContentType(.username)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .submitLabel(.next)
-                        .onSubmit { focusedField = .password }
-
-                        LoginRevolutSecureField(
-                            label: appLocalized("auth.password", locale: locale),
-                            text: $password,
-                            hasError: shownErrorKey != nil,
-                            onSubmit: submit
-                        )
-                        .focused($focusedField, equals: .password)
-                    }
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                } footer: {
-                    // Validation sits in the section footer (native r2 inputs rule).
-                    if let key = shownErrorKey {
-                        Label { Text(LocalizedStringKey(key)) } icon: { Image(systemName: "info.circle") }
-                            .cyText(.caption)
-                            .foregroundStyle(CYDS.Tone.danger)
-                            .accessibilityIdentifier("auth.error")
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                LoginLargeHeader(title: "auth.login.continueTitle", subtitle: "auth.login.reason")
+                if showsPasswordForm {
+                    passwordFields
                 }
-                Section {
-                    Button { submit() } label: {
-                        Text(working ? "auth.phone.verifying" : "auth.signIn")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.cy(.primary, busy: working))
-                    .disabled(!showsPasswordForm || working || username.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || password.isEmpty)
-                    .accessibilityIdentifier("auth.signIn")
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                }
-            }
-            if !showsPasswordForm, let key = shownErrorKey {
-                Section {
+                appleIssue(model)
+                if !showsPasswordForm, let key = shownErrorKey {
                     Label { Text(LocalizedStringKey(key)) } icon: { Image(systemName: "exclamationmark.circle.fill") }
+                        .cyText(.bodyCompact)
                         .foregroundStyle(CYColor.dangerText).accessibilityIdentifier("auth.error")
                 }
+                SessionRestorationRetrySection(session: session)
             }
-            SessionRestorationRetrySection(session: session)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x3)
         }
-        .scrollContentBackground(.hidden)
-        .background(CYDS.Tone.bg)
         .scrollDismissesKeyboard(.interactively)
+        .cyBottomCTA {
+            VStack(spacing: CYDS.Space.x3) {
+                if showsPasswordForm {
+                    passwordSignInButton
+                }
+                signInChannelSections(model)
+            }
+        }
+        .cyLiquidCanvas()
         .modifier(LoginConsentPrompt(
             isPresented: $asksConsent,
             granted: $consentGranted,
             market: session.operationalMarket,
             onAgreed: resumePendingPhone
         ))
+    }
+
+    /// DEBUG password fields (release returns false from `showsPasswordForm`): two capsule fields, error helper under them.
+    private var passwordFields: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            CYRevolutField(
+                label: appLocalized("auth.username", locale: locale),
+                text: $username
+            )
+            .textContentType(.username)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .submitLabel(.next)
+            .onSubmit { focusedField = .password }
+
+            LoginRevolutSecureField(
+                label: appLocalized("auth.password", locale: locale),
+                text: $password,
+                hasError: shownErrorKey != nil,
+                onSubmit: submit
+            )
+            .focused($focusedField, equals: .password)
+            // Validation sits under the fields (std-refs §3 helper row).
+            if let key = shownErrorKey {
+                Label { Text(LocalizedStringKey(key)) } icon: { Image(systemName: "exclamationmark.circle") }
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.danger)
+                    .accessibilityIdentifier("auth.error")
+            }
+        }
+    }
+
+    private var passwordSignInButton: some View {
+        Button { submit() } label: {
+            Text(working ? "auth.phone.verifying" : "auth.signIn")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.cy(.primary, busy: working))
+        .disabled(!showsPasswordForm || working || username.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || password.isEmpty)
+        .accessibilityIdentifier("auth.signIn")
     }
 
     @ViewBuilder private func loginDestination(_ route: LoginRoute, model: AuthChannelModel) -> some View {
@@ -266,7 +248,7 @@ struct LoginView: View {
                     Button {
                         session.cancelPendingLogin(); model.clear(); password=""; dismiss()
                     } label: {
-                        Text(verbatim: locale.pick("暂不登录", "Not now"))
+                        Text("auth.login.notNow")
                     }
                     .accessibilityIdentifier("auth.close")
                 }
@@ -464,5 +446,26 @@ private struct LoginRevolutSecureField: View {
         .animation(reduceMotion ? nil : CYMotion.snappy, value: isFocused)
         .animation(reduceMotion ? nil : CYMotion.snappy, value: hasError)
         .sensoryFeedback(.selection, trigger: clearTick)
+    }
+}
+
+/// std-refs §2 large left title: 34 pt bold (existing `cyLargeTitle()`), 15 pt text2 subtitle 4 pt under it.
+/// Private until the shared collapsing large-title API (std-api `cyLargeTitle(_:subtitle:)`) lands in App/DesignSystem.
+private struct LoginLargeHeader: View {
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            Text(title)
+                .foregroundStyle(CYDS.Tone.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .cyLargeTitle()
+            Text(subtitle)
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }

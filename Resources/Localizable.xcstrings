@@ -12760,6 +12760,23 @@
         }
       }
     },
+    "auth.login.continueTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to continue"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后继续"
+          }
+        }
+      }
+    },
     "auth.login.headline": {
       "extractionState": "manual",
       "localizations": {
@@ -12773,6 +12790,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "欢迎回来"
+          }
+        }
+      }
+    },
+    "auth.login.notNow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂不登录"
+          }
+        }
+      }
+    },
+    "auth.login.reason" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to register, join a club, and post."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后即可报名、加入俱乐部和发帖"
           }
         }
       }
@@ -337919,6 +337970,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "选择我们可以使用的内容，随时可以更改。"
+          }
+        }
+      }
+    },
+    "settings.search.noResults %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No results for “%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有找到「%@」相关设置"
+          }
+        }
+      }
+    },
+    "settings.search.noResults.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try another word, like “privacy” or “language”."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "换个关键词试试，比如「隐私」或「语言」。"
           }
         }
       }

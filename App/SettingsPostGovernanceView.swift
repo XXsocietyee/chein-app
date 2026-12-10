@@ -140,7 +140,7 @@ struct PostGovernanceRow: Identifiable, Equatable {
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
-            .background(CYDS.Tone.bg)
+            .cyLiquidCanvas()
             .navigationTitle(Text("mpd.postGov.title"))
             .navigationBarTitleDisplayMode(.inline)
             .cyTransparentEdgeNav()
@@ -264,8 +264,13 @@ struct PostGovernanceRow: Identifiable, Equatable {
                 .accessibilityIdentifier("settings.postGov.appeal.\(row.id)")
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                TextField("mpd.postGov.reasonPlaceholder", text: $reason, axis: .vertical)
-                    .lineLimit(3...6).disabled(submitting)
+                // Liquid Dark: multiline capsule-card field (std-api CYField); the MP count line stays below it.
+                CYField(
+                    label: appLocalized("mpd.postGov.reasonPlaceholder", locale: locale),
+                    text: $reason,
+                    multiline: true,
+                    isDisabled: submitting
+                )
                     .onChange(of: reason) { _, value in if value.count > Self.reasonMax { reason = String(value.prefix(Self.reasonMax)) } }
                     .submitLabel(.done)
                     .accessibilityIdentifier("settings.postGov.reason")

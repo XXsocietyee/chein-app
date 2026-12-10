@@ -342,7 +342,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
             .listRowBackground(CYDS.Tone.card)
         }
         .scrollContentBackground(.hidden)
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .cyTransparentEdgeNav()
         .themeDomain(.player)
         // B-MK-03 / B-DR-05 (T&C §2): one inline system title, pushed or in its sheet's navigation stack;
@@ -414,7 +414,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                     Section { cancellationNoticeDocument }
                 }
                 .scrollContentBackground(.hidden)
-                .background(CYDS.Tone.bg)
+                .cyLiquidCanvas()
                 .cyPageTitle(verbatim: document?.title ?? "")
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -659,7 +659,12 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                     Text(verbatim: notice).font(.subheadline).foregroundStyle(CYColor.successText)
                         .accessibilityIdentifier("compliance.smsSent")
                 } else if model.state.smsSent { Text("compliance.smsSent").font(.subheadline).foregroundStyle(CYColor.successText) }
-                TextField("fixr3.deregister.code", text: $code).textContentType(.oneTimeCode).keyboardType(.numberPad).accessibilityIdentifier("compliance.code")
+                // Liquid Dark: the 3-dash-3 code cells (std-api CYCodeField) instead of a bare TextField.
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    Text("fixr3.deregister.code").cyText(.label).foregroundStyle(CYDS.Tone.text2)
+                    CYCodeField(code: $code, length: 6)
+                        .accessibilityIdentifier("compliance.code")
+                }
                 Button("compliance.review") {
                     guard model.cancellationIntent() != nil else { return }
                     model.rememberContractCode(code)
@@ -960,7 +965,6 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                     }
                     .padding(.bottom, 8)
                     ForEach(ComplianceMarketingChannel.allCases, id: \.rawValue) { channel in
-                        Divider().padding(.vertical, 4)
                         Toggle(isOn: Binding(get: { row.value(channel) }, set: { value in
                             guard scenePhase == .active, model.marketingRead() != nil else { return }
                             if let change = model.coordinator.reviewMarketing(row, channel: channel, optedIn: value) { sendMarketing(change) }
@@ -1073,7 +1077,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
             .listRowBackground(CYDS.Tone.card)
         }
         .scrollContentBackground(.hidden)
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .cyTransparentEdgeNav()
         .interactiveDismissDisabled(busy)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("compliance.close") { dismiss() }.disabled(busy) } }

@@ -77,9 +77,12 @@ struct AccountDeregistrationImpactConfirmation: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("compliance.typeToConfirm").font(.subheadline).foregroundStyle(.secondary)
-            TextField(text: $confirmation) { Text("c08.display.35", tableName: "AccountDeregistrationPresentation") }
-                .textFieldStyle(.roundedBorder)
+            // Liquid Dark: the capsule field with a floating label (std-api CYField), not a rounded-border TextField.
+            CYField(
+                label: appLocalized("compliance.typeToConfirm", locale: locale),
+                placeholder: String(localized: LocalizedStringResource("c08.display.35", table: "AccountDeregistrationPresentation", locale: locale)),
+                text: $confirmation
+            )
                 .focused($focused)
                 .autocorrectionDisabled().textInputAutocapitalization(.never)
                 .submitLabel(.done)

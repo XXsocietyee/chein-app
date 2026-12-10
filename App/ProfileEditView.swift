@@ -712,11 +712,12 @@ struct ProfileEditView: View {
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: hasSnapshot)
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.busy)
         }
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
     }
 
+    /// std-refs §6: rows inside the card are separated by spacing, not hairlines.
     private var rowDivider: some View {
-        Divider().overlay(CYDS.Tone.hairline)
+        Color.clear.frame(height: CYDS.Space.x1).accessibilityHidden(true)
     }
 
     private var trailingPencilBadge: some View {

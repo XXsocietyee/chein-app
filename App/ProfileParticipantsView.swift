@@ -51,7 +51,7 @@ struct ProfileParticipantsView: View {
                 .listRowBackground(CYDS.Tone.card)
             }
             .scrollContentBackground(.hidden)
-            .background(CYDS.Tone.bg)
+            .cyLiquidCanvas()
             .cyTransparentEdgeNav()
         } else {
         ProfileParticipantListBody(reader: reader, refreshID: refreshID, onSnapshot: { snapshotIdentity = $0 }) { page in
@@ -369,14 +369,14 @@ struct ParticipantListDeleteView: View {
                         .listRowBackground(CYDS.Tone.card)
                 }
                 .scrollContentBackground(.hidden)
-                .background(CYDS.Tone.bg)
+                .cyLiquidCanvas()
             } else if model.loading || (model.loaded && !model.hasCurrentProjection) {
                 Form {
                     CYSkeleton(variant: .formSection, label: "cy.state.loading") // k60 #95 detail, P42
                         .listRowBackground(Color.clear)
                 }
                 .scrollContentBackground(.hidden)
-                .background(CYDS.Tone.bg)
+                .cyLiquidCanvas()
             } else if !model.loaded {
                 ParticipantLoadFailureView(issue: model.issue) { Task { await model.load() } }
             } else {
@@ -400,7 +400,7 @@ struct ParticipantListDeleteView: View {
                         .listRowBackground(CYDS.Tone.card)
                 }
                 .scrollContentBackground(.hidden)
-                .background(CYDS.Tone.bg)
+                .cyLiquidCanvas()
             }
         }
         .appNavigationTitle(key: "participant.form.delete")
