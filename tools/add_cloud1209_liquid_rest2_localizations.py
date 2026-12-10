@@ -14,6 +14,12 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 # key -> (en, zh-Hans)
 LOCALIZABLE = {
+    "nativeComponentAuthor.choice.unsetKeepsOriginal": ("Not set (keeps original meaning)", "未配置（保留原语义）"),
+    "nativeComponentAuthor.operation.add": ("ADD · Add to the original attribute", "ADD · 加减原属性"),
+    "nativeComponentAuthor.operation.clamp": ("CLAMP · Original defined range", "CLAMP · 原定义范围"),
+    "nativeComponentAuthor.operation.max": ("MAX · Original attribute upper bound", "MAX · 原属性上限操作"),
+    "nativeComponentAuthor.operation.min": ("MIN · Original attribute lower bound", "MIN · 原属性下限操作"),
+    "nativeComponentAuthor.operation.reset": ("RESET · Original initial value", "RESET · 原定义初始值"),
 }
 
 

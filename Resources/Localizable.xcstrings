@@ -425193,6 +425193,108 @@
         }
       }
     },
+    "nativeComponentAuthor.choice.unsetKeepsOriginal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not set (keeps original meaning)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未配置（保留原语义）"
+          }
+        }
+      }
+    },
+    "nativeComponentAuthor.operation.add" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ADD · Add to the original attribute"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ADD · 加减原属性"
+          }
+        }
+      }
+    },
+    "nativeComponentAuthor.operation.clamp" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLAMP · Original defined range"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLAMP · 原定义范围"
+          }
+        }
+      }
+    },
+    "nativeComponentAuthor.operation.max" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MAX · Original attribute upper bound"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MAX · 原属性上限操作"
+          }
+        }
+      }
+    },
+    "nativeComponentAuthor.operation.min" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MIN · Original attribute lower bound"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MIN · 原属性下限操作"
+          }
+        }
+      }
+    },
+    "nativeComponentAuthor.operation.reset" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RESET · Original initial value"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RESET · 原定义初始值"
+          }
+        }
+      }
+    },
     "nativeAuthor.draft.confirmSave": {
       "extractionState": "manual",
       "localizations": {
