@@ -11,7 +11,10 @@ struct PrivacyProtectionView: View {
         privacyPolicyApproved: RegionalLaunchConfiguration.composition.reviewed?.legalCatalogApproved == true
     )
     @Environment(\.locale) private var locale
+    @Environment(\.dismiss) private var dismiss
     @State private var granted: Bool
+    /// index.wxml:8 checkbox 我已阅读并同意; unticked on every visit.
+    @State private var serviceAgreed = false
     private let signedIn: Bool
     @State private var document: AuthEntryLegalSheet?
     /// mp-settings r3: MP pages/privacy settled state lists 首页城市自动定位 · 附近的人位置分享 · 漫游定位 · 我的待审媒体
@@ -36,6 +39,82 @@ struct PrivacyProtectionView: View {
         (legalReader as? SettingsBundledLegalReader)?.privacyPolicyApproved == true
     }
 
+    /// index.wxml:7-9 + 17-25: the forced decision. 同意并继续 stays disabled until the box is ticked.
+    @ViewBuilder private var pendingSections: some View {
+        Section { Text("authEntry.gate.lead", tableName: "AuthEntry").font(.body).foregroundStyle(.secondary) }
+        Section {
+            Toggle(isOn: $serviceAgreed) { Text("pp6.privacy.agreeLead") }
+            Button { document = AuthEntryLegalSheet(type: .userAgreement) } label: { Text("pp6.privacy.serviceDoc") }
+                .buttonStyle(.cy(.link, fullWidth: false))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel(Text("pp6.privacy.serviceDoc.a11y"))
+                .accessibilityIdentifier("authEntry.privacy.agreement")
+            Button { document = AuthEntryLegalSheet(type: .privacyPolicy) } label: { Text("pp6.privacy.guideDoc") }
+                .buttonStyle(.cy(.link, fullWidth: false))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel(Text("pp6.privacy.viewGuide.a11y"))
+                .accessibilityIdentifier("authEntry.privacy.guide")
+            if !isPrivacyPolicyBundled { guideUnavailable }
+        }
+        Section {
+            // 2026-08-06 owner: 不同意 on the left, 同意 on the right.
+            HStack(spacing: CYDS.Space.x3) {
+                Button(action: declineAndLeave) { Text("authEntry.gate.decline", tableName: "AuthEntry") }
+                    .buttonStyle(CYDSButtonStyle(kind: .secondary))
+                Button(action: agreeAndLeave) { Text("authEntry.gate.agree", tableName: "AuthEntry") }
+                    .buttonStyle(CYDSButtonStyle(kind: .primary))
+                    .disabled(!serviceAgreed)
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+        }
+    }
+
+    /// index.wxml:11-13 + 27-60: the guide link, then 首页城市自动定位 · 附近的人位置分享 · 漫游定位 · 我的待审媒体.
+    /// Their controls live on Settings › 隐私与定位 (the same page `moreSettings` opens); signed-out hosts hide the list.
+    @ViewBuilder private var settledSections: some View {
+        Section {
+            Button { document = AuthEntryLegalSheet(type: .privacyPolicy) } label: { Text("pp6.privacy.viewGuide") }
+                .buttonStyle(.cy(.link, fullWidth: false))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("authEntry.privacy.guide")
+                .accessibilityLabel(Text("pp6.privacy.viewGuide.a11y"))
+            if !isPrivacyPolicyBundled { guideUnavailable }
+        }
+        if signedIn, let moreSettings {
+            Section {
+                ForEach(PP6PrivacySettledRow.allCases, id: \.self) { row in
+                    NavigationLink { moreSettings() } label: {
+                        Text(LocalizedStringKey(row.titleKey), tableName: "MemberProfile")
+                    }
+                }
+            }
+            .accessibilityIdentifier("privacy.page.moreSettings")
+        }
+    }
+
+    private var guideUnavailable: some View {
+        ContentUnavailableView {
+            Label { Text("authEntry.privacy.guideUnavailable", tableName: "AuthEntry") } icon: { Image(systemName: "doc.questionmark") }
+        }
+        .accessibilityIdentifier("privacy.page.guideUnavailable")
+    }
+
+    /// MP agreePrivacy: the choice is kept on this device (recorded once signed in and online), then the page closes.
+    private func agreeAndLeave() {
+        guard serviceAgreed else { return }
+        try? policy.agree(agreementChecked: serviceAgreed)
+        granted = policy.granted
+        if granted { dismiss() }
+    }
+
+    /// MP disagreePrivacy: clears the stored choice, then leaves. Browsing stays available.
+    private func declineAndLeave() {
+        policy.decline()
+        granted = policy.granted
+        dismiss()
+    }
+
     @discardableResult
     mutating func withdrawConsent() -> Bool {
         policy.decline()
@@ -44,8 +123,9 @@ struct PrivacyProtectionView: View {
 
     var body: some View {
         Form {
-            // B-PV-03: the page title is the inline system title; the lead stays as the first line.
-            Section { Text("authEntry.gate.lead", tableName: "AuthEntry").font(.body).foregroundStyle(.secondary) }
+            // pp6 (pages/privacy/index.wxml): pending = lead, 我已阅读并同意《用户服务协议》《隐私保护指引》, then
+            // 暂不同意 · 同意并继续 side by side; settled = 查看《隐私保护指引》, then one grouped list in the source order.
+            if granted { settledSections } else { pendingSections }
             Section {
                 ForEach(PrivacyGuideSummaryPresentation.defaultItems) { item in
                     VStack(alignment: .leading, spacing: 4) {
@@ -57,41 +137,6 @@ struct PrivacyProtectionView: View {
                 }
             }
             .accessibilityIdentifier("privacy.guide.summaryItems")
-            Section {
-                // pages/privacy/index.wxml:13 settled link. The settings sheet's
-                // 查看《用户隐私保护指引》 is a different row and stays off this page.
-                // Pending still opens the agreement; the settled page does not list it.
-                Button { document = AuthEntryLegalSheet(type: .privacyPolicy) } label: {
-                    Text(verbatim: locale.pick("查看《隐私保护指引》", "View the Privacy Policy"))
-                }
-                .buttonStyle(.cy(.link, fullWidth: false))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier("authEntry.privacy.guide")
-                .accessibilityLabel(Text(verbatim: locale.pick("查看《隐私保护指引》", "View the Privacy Policy")))
-                if !isPrivacyPolicyBundled {
-                    ContentUnavailableView {
-                        Label { Text("authEntry.privacy.guideUnavailable", tableName: "AuthEntry") } icon: { Image(systemName: "doc.questionmark") }
-                    }
-                    .accessibilityIdentifier("privacy.page.guideUnavailable")
-                }
-                if !granted {
-                    Button { document = AuthEntryLegalSheet(type: .userAgreement) } label: { Text("authEntry.gate.openAgreement", tableName: "AuthEntry") }
-                        .accessibilityIdentifier("authEntry.privacy.agreement")
-                        .accessibilityLabel(Text("authEntry.gate.openAgreement", tableName: "AuthEntry"))
-                }
-            }
-            if granted, signedIn, let moreSettings {
-                Section {
-                    NavigationLink { moreSettings() } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("privacy.page.moreSettings")
-                            Text("privacy.page.moreSettingsDetail").font(.subheadline).foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    .accessibilityIdentifier("privacy.page.moreSettings")
-                }
-            }
             Section {
                 LabeledContent {
                     if granted { Label { Text("authEntry.privacy.consentGranted", tableName: "AuthEntry") } icon: { Image(systemName: "checkmark.seal") }.foregroundStyle(CYColor.successText) }
@@ -121,7 +166,6 @@ struct PrivacyProtectionView: View {
                 }
             }
             SessionLocationHoldsSection()
-            if !granted { UsageConsentSignInRequirement(market: market, policy: policy, granted: $granted) }
         }
         .scrollContentBackground(.hidden)
         .cyLiquidCanvas()
@@ -136,4 +180,10 @@ struct PrivacyProtectionView: View {
             .presentationDragIndicator(.visible)
         }
     }
+}
+
+/// pages/privacy/index.wxml:29-57 settled rows, in source order.
+fileprivate enum PP6PrivacySettledRow: String, CaseIterable {
+    case homeCity, presence, roam, media
+    var titleKey: String { "member.privacy." + rawValue + ".title" }
 }

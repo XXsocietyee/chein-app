@@ -182,9 +182,6 @@ import SwiftUI
                     if model.consent == .agree { consentSection }
                     if !node.perkOnly, let perk = node.perk, let name = perk.name { perkSection(name: name, rule: perk.redeemRule) }
                     if let address = node.address { infoSection(node, address: address) }
-                    // BL-89: 评价安全感受 only after 已核销, and only when the row carries a merchant id.
-                    // The address-button row is unchanged (lane-layout).
-                    if node.done { PlayStoreDaySafetyRatingEntry(ownerMemberID: node.merchantID) }
                 }
                 .padding(.horizontal, CYSpacing.pageHorizontal).padding(.top, CYSpacing.lg).padding(.bottom, CYSpacing.xxl)
             }
@@ -462,6 +459,9 @@ import SwiftUI
                     .accessibilityLabel(G1TJ.text("g1tj.merchant.moreWays"))  // MP aria-label 更多到店方式
                     .accessibilityIdentifier("storeDayPage.cta.more")
                 }
+                // BL-89 / pp6 (MP .mp-cta 已核销 branch): 评价 sits in the bottom bar right before 已核销, only after
+                // redemption and only when the row carries a merchant id (the entry draws nothing otherwise).
+                if node.done { PlayStoreDaySafetyRatingEntry(ownerMemberID: node.merchantID).fixedSize() }
                 primaryButton(node).frame(maxWidth: .infinity)
             }
             .confirmationDialog(Text("playStoreDay.cta.more", tableName: "PlayStoreDay"), isPresented: $showingMore, titleVisibility: .hidden) {

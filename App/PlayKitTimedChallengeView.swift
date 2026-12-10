@@ -33,6 +33,9 @@ import SwiftUI
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.lg) {
             CYHeroHeader(LocalizedStringKey("playkit.kind." + kind.rawValue))
+            // pp6 (MP playkit-stopwatch / countdown / reaction `.sw__t` / `.oc__t` / `.rk__t`): the kit's title line under
+            // the eyebrow is the server's `kicker`; the stopwatch falls back to 心里默数，在第 N 秒停下.
+            kickerLine
             if kind == .reaction { reactionStage }
             else { timedStage }
             if kind == .stopwatch || kind == .reaction {
@@ -83,6 +86,18 @@ import SwiftUI
         .onChange(of: active) { _, value in if !value { interrupt() } }
         .onChange(of: scenePhase) { _, value in if value != .active { interrupt() } }
         .onDisappear { mounted = false; interrupt() }
+    }
+    @ViewBuilder private var kickerLine: some View {
+        if let kicker = segment["kicker"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !kicker.isEmpty {
+            Text(verbatim: kicker).cyText(.body).foregroundStyle(CYColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("playkit.challenge.kicker")
+        } else if kind == .stopwatch, let known = sourceSeconds, known > 0 {
+            Text("pp6.poiChallenge.stopwatchKicker \(PlayTimedDisplayLocalization.plainSeconds(known, locale: locale))")
+                .cyText(.body).foregroundStyle(CYColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("playkit.challenge.kicker")
+        }
     }
     @ViewBuilder private var timedStage: some View {
         if let known = sourceSeconds, known >= 0 {

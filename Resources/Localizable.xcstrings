@@ -304128,6 +304128,216 @@
         }
       }
     },
+    "pp6.fabu.castCount %lld": {
+      "comment": "topic editor (MP fabu) 角色 entry card under 模式/票务 — how many cast members the topic has; en needs plural variation (one: %lld character / other: %lld characters)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld character"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld characters"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 位"
+          }
+        }
+      }
+    },
+    "pp6.favorites.node.share": {
+      "comment": "VoiceOver label of the share button on a saved place card (mylike 据点 tab)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share place"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享据点"
+          }
+        }
+      }
+    },
+    "pp6.poiChallenge.stopwatchKicker %@": {
+      "comment": "PlayKitTimedChallengeView stopwatch title line under the eyebrow when the server sends no kicker; %@ is the target like 10 秒 / 10 sec (MP playkit-stopwatch .sw__t)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Count in your head and stop at %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "心里默数，在第 %@停下"
+          }
+        }
+      }
+    },
+    "pp6.privacy.agreeLead": {
+      "comment": "Privacy page, pending state: checkbox label before the two document links",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I've read and agree to"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我已阅读并同意"
+          }
+        }
+      }
+    },
+    "pp6.privacy.guideDoc": {
+      "comment": "Privacy page, pending state: link that opens the privacy guide",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy Guide"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "《隐私保护指引》"
+          }
+        }
+      }
+    },
+    "pp6.privacy.serviceDoc": {
+      "comment": "Privacy page, pending state: link that opens the user service agreement",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "User Service Agreement"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "《用户服务协议》"
+          }
+        }
+      }
+    },
+    "pp6.privacy.serviceDoc.a11y": {
+      "comment": "Privacy page: VoiceOver label of the service agreement link",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read the User Service Agreement"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "阅读用户服务协议"
+          }
+        }
+      }
+    },
+    "pp6.privacy.viewGuide": {
+      "comment": "Privacy page, settled state: link that opens the privacy guide",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View the Privacy Guide"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看《隐私保护指引》"
+          }
+        }
+      }
+    },
+    "pp6.privacy.viewGuide.a11y": {
+      "comment": "Privacy page: VoiceOver label of the privacy guide link",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View the user privacy guide"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看用户隐私保护指引"
+          }
+        }
+      }
+    },
+    "pp6.templateIntro.navFailedDetail": {
+      "comment": "Create-a-play intro: inline error line under the title, above Retry",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The create page didn't open. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建页面没有打开，请重试"
+          }
+        }
+      }
+    },
+    "pp6.templateIntro.navFailedTitle": {
+      "comment": "Create-a-play intro: inline error title when the editor failed to open",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't open the create page"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建页面没有打开"
+          }
+        }
+      }
+    },
     "publishModes.abandon.confirm": {
       "localizations": {
         "en": {

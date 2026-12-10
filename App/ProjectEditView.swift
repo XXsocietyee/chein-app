@@ -462,6 +462,11 @@ import UIKit
                                     topicDetailRequest = ProjectEditTopicDetailRequest(anchor: nil)
                                 }
                                 quickModulesGrid
+                                // pp6 (MP fabu/index.wxml 角色 pd-entry-card, cast-contract-1119): under the 模式 / 票务
+                                // cards, city mode and not a whitelist edit — switch + count; the card opens 角色.
+                                if model.draft.product == .city, model.coordinator.snapshot?.scope != .whitelist {
+                                    pp6CastEntryCard
+                                }
                                 if let pendingMaterials = model.draft.pendingMaterials, !pendingMaterials.isEmpty {
                                     creatorCard {
                                         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
@@ -861,15 +866,24 @@ import UIKit
                                 .cyText(.cardTitle, weight: .bold)
                                 .foregroundStyle(CYDS.Tone.text)
                                 .lineLimit(1)
-                            HStack(spacing: CYDS.Space.x1) {
-                                Text(verbatim: isChinese ? "编辑" : "Edit")
+                            // pp6 (MP fabu/index.wxml pd-modecard 票务, P-4 / V3-45): with required ticket fields still
+                            // empty the action reads 「* 还有 N 项未填」 in the missing style with no chevron.
+                            if ticketGapTotal > 0 {
+                                Text("mpPublish.topicDetail.missing \(ticketGapTotal)")
                                     .cyText(.meta)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                                    .lineLimit(1)
-                                Image(systemName: "chevron.right")
-                                    .cyText(.caption, weight: .semibold)
-                                    .foregroundStyle(CYDS.Tone.text3)
-                                    .accessibilityHidden(true)
+                                    .foregroundStyle(CYDS.Tone.danger)
+                                    .accessibilityIdentifier("projectEdit.settings.tickets.missing")
+                            } else {
+                                HStack(spacing: CYDS.Space.x1) {
+                                    Text(verbatim: isChinese ? "编辑" : "Edit")
+                                        .cyText(.meta)
+                                        .foregroundStyle(CYDS.Tone.text2)
+                                        .lineLimit(1)
+                                    Image(systemName: "chevron.right")
+                                        .cyText(.caption, weight: .semibold)
+                                        .foregroundStyle(CYDS.Tone.text3)
+                                        .accessibilityHidden(true)
+                                }
                             }
                         }
                     }
@@ -887,6 +901,47 @@ import UIKit
                     .foregroundStyle(CYDS.Tone.danger)
             }
         }
+    }
+
+    /// pp6: MP fabu 角色 entry card — 角色 + 「N 位」 opens the cast block of 主题详情; the switch only shows or hides the
+    /// cast (members stay), the same `castConfig.enabled` the 主题详情 cast row edits.
+    private var pp6CastEntryCard: some View {
+        let castCount = ProjectEditCastConfig.members(model.draft.preserved).count
+        let castOn = Binding<Bool>(
+            get: { ProjectEditCastConfig.isEnabled(model.draft.preserved) },
+            set: { on in
+                guard model.fullEdit, !model.coordinator.isReadOnly else { return }
+                ProjectEditCastConfig.setEnabled(on, in: &model.draft.preserved)
+            })
+        return HStack(spacing: CYDS.Space.x3) {
+            Button {
+                focusedField = nil
+                topicDetailRequest = ProjectEditTopicDetailRequest(anchor: "project-issue-anchor-cast")
+            } label: {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text("fixr8.cast.title")
+                        .cyText(.cardTitle, weight: .bold)
+                        .foregroundStyle(CYDS.Tone.text)
+                    if castCount > 0 {
+                        Text("pp6.fabu.castCount \(castCount)")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("fixr8.cast.open"))
+            .accessibilityIdentifier("projectEdit.castCard.open")
+            Toggle(isOn: castOn) { Text("fixr8.cast.title") }
+                .labelsHidden()
+                .disabled(!model.fullEdit || model.coordinator.isReadOnly)
+                .accessibilityIdentifier("projectEdit.castCard.switch")
+        }
+        .padding(CYDS.Space.x4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
     }
 
     private var hasCoverImage: Bool {
@@ -1923,6 +1978,7 @@ import UIKit
                     voiceUpload: ProjectEditCastVoiceUpload.make(model)
                 )
                 .accessibilityIdentifier("projectEdit.module.cast")
+                .id("project-issue-anchor-cast")
             }
         }
 
