@@ -1202,6 +1202,13 @@ import SwiftUI
         return draft
     }
 
+    /// Same flag read as `SessionRootView.roamFeatureFlags`. The `return` stays out of the view builder.
+    private func roamFeatureFlags() async -> LaunchFeatureFlags {
+        guard let reader = session.g6FeatureFlagsReader() else { return .allOff }
+        if case .loaded(let flags) = await reader.load(token: session.g6Token()) { return flags }
+        return .allOff
+    }
+
     private var roam: some View {
         RoamBrowserView(reader: session.roamReader, nearbyEventsReader: session.roamNearbyEventsReader, nearbyPlayersReader: session.roamNearbyPlayersReader,
                         onChooseArea: {}, onOpenAccount: { openSignIn?() }, experienceReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader,
@@ -1211,7 +1218,7 @@ import SwiftUI
                         // r7 residual P2: the reviewed roam host hands 登录 to its team pages too (RNEAR-5).
                         nearbyTeamsDestination: { AnyView(SessionRoamNearbyTeamsView(onSignIn: openSignIn).environmentObject(session)) },
                         stampDestination: { AnyView(SessionRoamStampCameraView().environmentObject(session)) },
-                        liveDestination: { AnyView(RoamLiveSessionView(controller: session.makeRoamLiveSessionController(), localHistoryReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader).environment(\.inGameChannelHost, session.inGameChannelHost).environment(\.roamOfficialArrival, RoamOfficialArrivalDeps(reader: session.officialEventReader, actions: session.officialActionCoordinator)).environment(\.roamRunnerActions, session.roamRunnerActions).environment(\.roamPresenceVisibility, { [weak presenceOwner = session] in await presenceOwner?.setRoamPresenceVisibility(sessionID: $0, visible: $1) }).environment(\.roamClearLocal, { [weak clearOwner = session] in clearOwner?.clearRoamLocalHistory() ?? false }).environment(\.roamDiscoverDestinations, session.roamDiscoverDestinations).environment(\.roamFinishedRecordsArchive, RoamFinishedRecordsUpload.install(on: session))) },
+                        liveDestination: { AnyView(RoamLiveSessionView(controller: session.makeRoamLiveSessionController(), localHistoryReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader, tileMemoryReader: session.roamTileMemoryReader, featureFlags: { await roamFeatureFlags() }).environment(\.inGameChannelHost, session.inGameChannelHost).environment(\.roamOfficialArrival, RoamOfficialArrivalDeps(reader: session.officialEventReader, actions: session.officialActionCoordinator)).environment(\.roamRunnerActions, session.roamRunnerActions).environment(\.roamPresenceVisibility, { [weak presenceOwner = session] in await presenceOwner?.setRoamPresenceVisibility(sessionID: $0, visible: $1) }).environment(\.roamClearLocal, { [weak clearOwner = session] in clearOwner?.clearRoamLocalHistory() ?? false }).environment(\.roamDiscoverDestinations, session.roamDiscoverDestinations).environment(\.roamFinishedRecordsArchive, RoamFinishedRecordsUpload.install(on: session))) },
                         posterDestination: { AnyView(SessionRoamPosterView(node: $0).environmentObject(session)) },
                         eventDestination: { target in
                             switch target {
@@ -1237,6 +1244,7 @@ import SwiftUI
                             guard let id = Int(topicID), id > 0, String(id) == topicID else { return AnyView(TopicIssueView(issue: .unavailable)) }
                             return AnyView(SessionTopicDetailView(id: id, session: session))
                         },
+                        featureFlags: { await roamFeatureFlags() },
                         locationSettings: RoamSystemLocationSettingsProvider())
             .environment(\.roamPOIActions, session.makeRoamPOIActions())
             .environment(\.roamReceivedStampReader, session.roamReceivedStampReader)
