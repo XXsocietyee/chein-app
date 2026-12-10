@@ -54,7 +54,7 @@ extension EnvironmentValues {
         Picker("cooprelation.kind", selection: Binding(get: { section }, set: { selectedSection = $0 })) {
             ForEach(CoopRelationSection.available(feedAvailable: postFeed != nil), id: \.self) { item in
                 switch item {
-                case .posts: Text(verbatim: ChannelCopy.text("帖文", "Posts", locale: locale)).tag(item) // MP relation/index.js:110
+                case .posts: Text("cooprelation.posts").tag(item) // MP relation/index.js:110 tabs 帖文
                 case .merchants: Text("cooprelation.merchants").tag(item)
                 case .clubs: Text("cooprelation.clubs").tag(item)
                 }
@@ -88,7 +88,14 @@ extension EnvironmentValues {
                 sectionPicker
                     .padding(.horizontal, CYSpacing.pageHorizontal)
                     .padding(.vertical, CYSpacing.sm)
-                postFeed().accessibilityIdentifier("cooprelation.postFeed")
+                if reader.session == nil {
+                    // pp5: MP guestLogin covers both tabs — 登录后查看发现 · 登录 replaces the feed too.
+                    MerchantCoopSignInState(title: "cooprelation.login", identifier: "cooprelation.signIn")
+                        .padding(.horizontal, CYSpacing.pageHorizontal)
+                    Spacer(minLength: 0)
+                } else {
+                    postFeed().accessibilityIdentifier("cooprelation.postFeed")
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .cyDomainPageBackground()

@@ -7,6 +7,7 @@ import SwiftUI
     /// False when the host has no write executor: add and delete are hidden, the list stays readable.
     var writesEnabled = true
     @Environment(\.locale) private var locale
+    @Environment(\.dismiss) private var dismiss
     @State private var draft = MerchantPerkTemplateDraft()
     @State private var showingForm = false
     @State private var confirmingDiscard = false
@@ -19,17 +20,10 @@ import SwiftUI
     var body: some View {
         content
             .cyPageTitle("merchant.perks.title")
-            .toolbar {
-                if writesEnabled && model.phase == .ready && !model.rows.isEmpty {
-                    // MC7-21-6: delete is reachable without swipe (edit mode).
-                    ToolbarItem(placement: .topBarLeading) { EditButton().disabled(model.isBusy) }
-                }
-                if writesEnabled {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("merchant.perks.add") { openForm() }
-                            .disabled(model.phase != .ready || model.isBusy)
-                            .accessibilityIdentifier("merchant.perks.add")
-                    }
+            // pp5: MP `dp-cta` — the receipt line above one bottom 添加权益 primary (was a toolbar button).
+            .safeAreaInset(edge: .bottom) {
+                if writesEnabled && model.phase == .ready {
+                    PP5PerkBottomBar(receipt: receiptKey, disabled: model.isBusy) { openForm() }
                 }
             }
             .task { if model.phase == .idle { await model.load() } }
@@ -87,9 +81,10 @@ import SwiftUI
                 .cyDomainPageBackground()
                 .themeDomain(.merchant)
         case .permissionDenied:
-            CYErrorState(kind: .permission, message: "merchant.perks.permission.detail") {
-                Task { await model.load() }
-            }
+            // pp5: MP cy-empty kind="no-permission" 当前身份不能编辑权益 + 返回.
+            CYStateLayout(kind: .generic, title: Text("merchant.perks.permission.mpTitle"),
+                          detail: Text("merchant.perks.permission.detail"),
+                          primary: (title: "action.back", action: { dismiss() }))
             .cyDomainPageBackground()
             .themeDomain(.merchant)
             .accessibilityIdentifier("merchant.perks.permission")
@@ -103,7 +98,7 @@ import SwiftUI
             .accessibilityIdentifier("merchant.perks.failed")
         case .ready:
             List {
-                if model.action != .idle { Section { actionBanner } }
+                if model.action != .idle && receiptKey == nil { Section { actionBanner } }
                 if model.refreshing { Section { ProgressView("merchant.perks.refreshing").cyText(.meta) } }
                 if model.rows.isEmpty {
                     Section {
@@ -113,7 +108,16 @@ import SwiftUI
                     }
                     .listRowBackground(Color.clear)
                 }
-                ForEach(model.rows) { row in rowView(row) }
+                // pp5: MP `dp-card` — facts wrap whole, 删除 is a visible link on each card.
+                ForEach(model.rows) { row in
+                    PP5PerkCard(row: row, typeKey: typeKey(row.typeIndex), writesEnabled: writesEnabled,
+                                deleteDisabled: model.isBusy) { pendingDelete = row }
+                        .accessibilityActions {
+                            if writesEnabled {
+                                Button("merchant.perks.delete") { pendingDelete = row }
+                            }
+                        }
+                }
                     .onDelete(perform: rowDeleteAction)
                     .deleteDisabled(model.isBusy)
             }
@@ -128,20 +132,31 @@ import SwiftUI
         case .idle: EmptyView()
         case .saving: ProgressView("merchant.perks.saving")
         case .deleting: ProgressView("merchant.perks.deleting")
-        case .saved: bannerText("merchant.perks.saved", tint: CYColor.successText)
-        case .deleted: bannerText("merchant.perks.deleted", tint: CYColor.successText)
+        case .saved, .deleted: EmptyView()   // pp5: shown as the MP receipt above the bottom CTA
         case .unconfirmed: bannerText("merchant.perks.unconfirmed", tint: CYColor.warningText)
         case .invalid: bannerText("merchant.perks.invalid", tint: CYColor.dangerText)
         case .notAvailableYet: bannerText("merchant.perks.notAvailable", tint: CYColor.textSecondary)
         case .permissionDenied: bannerText("merchant.perks.permission.detail", tint: CYColor.dangerText)
         case .failed:
-            bannerText("merchant.perks.actionFailed", tint: CYColor.dangerText)
             if let id = lastDeleteID, writesEnabled, model.rows.contains(where: { $0.id == id }) {
+                // pp5: MP cy-inline-error 常备权益暂未删除 + 重试删除.
+                Text("merchant.perks.deleteFailed.title").cyText(.bodyMedium).foregroundStyle(CYColor.dangerText)
+                bannerText("merchant.perks.actionFailed", tint: CYColor.dangerText)
                 // MC7-21-3: 重试删除 re-runs the same row's delete.
                 Button("merchantCoop.perks.retryDelete") { Task { await model.delete(id: id) } }
                     .frame(minHeight: CYSpacing.minTouchTarget)
                     .accessibilityIdentifier("merchant.perks.retryDelete")
+            } else {
+                bannerText("merchant.perks.actionFailed", tint: CYColor.dangerText)
             }
+        }
+    }
+
+    private var receiptKey: LocalizedStringKey? {
+        switch model.action {
+        case .saved: return "merchant.perks.saved"
+        case .deleted: return "merchant.perks.deleted"
+        default: return nil
         }
     }
 
@@ -163,49 +178,6 @@ import SwiftUI
         }
     }
 
-    private func fact(_ key: LocalizedStringKey, _ value: String) -> some View {
-        HStack(spacing: 4) { Text(key); Text(verbatim: value) }
-    }
-
-    private func rowView(_ row: MerchantPerkTemplateRow) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(verbatim: row.name).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
-                Spacer()
-                if row.usable {
-                    Text(typeKey(row.typeIndex)).cyText(.meta)
-                        .foregroundStyle(CYColor.brand)
-                        .padding(.horizontal, CYSpacing.sm).padding(.vertical, CYSpacing.xxs)
-                        .background(CYColor.brandSoft, in: Capsule())
-                } else {
-                    Text("merchant.perks.expired").cyText(.meta)
-                        .foregroundStyle(CYColor.warningText)
-                        .padding(.horizontal, CYSpacing.sm).padding(.vertical, CYSpacing.xxs)
-                        .background(CYColor.warningSoft, in: Capsule())
-                }
-            }
-            HStack(spacing: 12) {
-                // MC7-21-1: ¥ with two decimals, monospaced digits (MP perks/index.wxml:75-80).
-                if let retail = row.retailValue { fact("merchant.perks.retail", Self.yuan(retail)) }
-                if let cost = row.unitCost { fact("merchant.perks.cost", Self.yuan(cost)) }
-                if let quota = row.quota { fact("merchant.perks.quota", String(quota)) }
-                if let end = row.validEnd { fact("merchant.perks.validUntil", end) }
-            }.cyText(.meta).monospacedDigit().foregroundStyle(CYColor.textSecondary)
-        }
-        .accessibilityElement(children: .combine)
-        .swipeActions {
-            if writesEnabled {
-                Button("merchant.perks.delete", role: .destructive) { pendingDelete = row }
-                    .disabled(model.isBusy)
-            }
-        }
-        .accessibilityActions {
-            if writesEnabled {
-                Button("merchant.perks.delete") { pendingDelete = row }
-            }
-        }
-    }
-
     static func yuan(_ value: Decimal) -> String {
         "¥" + MoneyDisplay.plain(value)  // owner decision #9: the one shared money formatter
     }
@@ -220,26 +192,50 @@ import SwiftUI
     private var formSheet: some View {
         NavigationStack {
             Form {
-                Picker("merchant.perks.form.type", selection: $draft.typeIndex) {
-                    Text("merchant.perks.type.gift").tag(0)
-                    Text("merchant.perks.type.coupon").tag(1)
-                    Text("merchant.perks.type.discount").tag(2)
-                }
-                // MC7-21-5: each invalid field shows its own hint right under it.
+                // pp5: MP form order — 权益类型 · 权益名称 · 零售价/成本价 · 可接待份数/有效期 · status · 保存权益.
                 let invalid = invalidFields
-                TextField("merchant.perks.form.name", text: $draft.name)
-                fieldHint(.name, invalid)
-                TextField("merchant.perks.form.retail", text: $draft.retailValue).keyboardType(.decimalPad)
-                fieldHint(.retailValue, invalid)
-                TextField("merchant.perks.form.cost", text: $draft.unitCost).keyboardType(.decimalPad)
-                fieldHint(.unitCost, invalid)
-                TextField("merchant.perks.form.quota", text: $draft.quota).keyboardType(.numberPad)
-                fieldHint(.quota, invalid)
-                Toggle("merchant.perks.form.hasValidity", isOn: $validEndEnabled)
-                if validEndEnabled {
-                    DatePicker("merchant.perks.form.validEnd", selection: $validEndDate, in: MerchantPerkValidityDraft.minimum(now: Date())..., displayedComponents: .date)
-                        .environment(\.timeZone, MerchantPerkValidityDraft.timeZone).environment(\.calendar, MerchantPerkValidityDraft.calendar)
-                    fieldHint(.validEnd, invalid)
+                Section {
+                    PP5PerkFormField(label: "merchant.perks.form.type", required: true) {
+                        Picker("merchant.perks.form.type", selection: $draft.typeIndex) {
+                            Text("merchant.perks.type.gift").tag(0)
+                            Text("merchant.perks.type.coupon").tag(1)
+                            Text("merchant.perks.type.discount").tag(2)
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                    }
+                    // MC7-21-5: each invalid field shows its own hint right under it.
+                    PP5PerkFormField(label: "merchant.perks.form.label.name", required: true) {
+                        TextField("merchant.perks.form.label.name", text: $draft.name, prompt: Text("merchant.perks.form.placeholder.name"))
+                        fieldHint(.name, invalid)
+                    }
+                }
+                Section {
+                    PP5PerkFormField(label: "merchant.perks.form.retail", required: true) {
+                        TextField("merchant.perks.form.retail", text: $draft.retailValue, prompt: Text("merchant.perks.form.placeholder.amount"))
+                            .keyboardType(.decimalPad)
+                        fieldHint(.retailValue, invalid)
+                    }
+                    PP5PerkFormField(label: "merchant.perks.form.label.cost") {
+                        TextField("merchant.perks.form.label.cost", text: $draft.unitCost, prompt: Text("merchant.perks.form.placeholder.amount"))
+                            .keyboardType(.decimalPad)
+                        fieldHint(.unitCost, invalid)
+                    }
+                }
+                Section {
+                    PP5PerkFormField(label: "merchant.perks.form.quota", required: true) {
+                        TextField("merchant.perks.form.quota", text: $draft.quota, prompt: Text("merchant.perks.form.placeholder.quota"))
+                            .keyboardType(.numberPad)
+                        fieldHint(.quota, invalid)
+                    }
+                    PP5PerkFormField(label: "merchant.perks.form.label.validity") {
+                        Toggle("merchant.perks.form.hasValidity", isOn: $validEndEnabled)
+                        if validEndEnabled {
+                            DatePicker("merchant.perks.form.validEnd", selection: $validEndDate, in: MerchantPerkValidityDraft.minimum(now: Date())..., displayedComponents: .date)
+                                .environment(\.timeZone, MerchantPerkValidityDraft.timeZone).environment(\.calendar, MerchantPerkValidityDraft.calendar)
+                            fieldHint(.validEnd, invalid)
+                        }
+                    }
                 }
                 // MC7-21-2: save progress and failures stay inside the open form.
                 formStatus
@@ -254,11 +250,15 @@ import SwiftUI
                         if MerchantPerkTemplateFormPort.isDirty(draft, validEndEnabled: validEndEnabled) { confirmingDiscard = true } else { showingForm = false }
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("merchant.perks.form.save") { submit() }
-                        .disabled(!formReady || model.isBusy)
-                        .accessibilityIdentifier("merchant.perks.form.save")
-                }
+            }
+            // pp5: MP bottom primary 保存权益 (was a toolbar confirmation button).
+            .safeAreaInset(edge: .bottom) {
+                CYPillButton("merchant.perks.form.save", style: .primary) { submit() }
+                    .disabled(!formReady || model.isBusy)
+                    .accessibilityIdentifier("merchant.perks.form.save")
+                    .padding(.horizontal, CYSpacing.pageHorizontal)
+                    .padding(.vertical, CYSpacing.sm)
+                    .background(.bar)
             }
         }
         .interactiveDismissDisabled(model.isBusy || MerchantPerkTemplateFormPort.isDirty(draft, validEndEnabled: validEndEnabled))
@@ -311,17 +311,33 @@ import SwiftUI
             ProgressView("merchant.perks.saving").accessibilityIdentifier("merchant.perks.form.saving")
         case .unconfirmed, .failed, .invalid, .permissionDenied:
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                // pp5: MP inline-error title 常备权益保存状态待确认 / 常备权益没有保存 above the reason.
+                Text(formErrorTitleKey)
+                    .cyText(.bodyMedium)
+                    .foregroundStyle(model.action == .unconfirmed ? CYColor.warningText : CYColor.dangerText)
                 Text(formStatusKey)
                     .cyText(.bodyCompact)
                     .foregroundStyle(model.action == .unconfirmed ? CYColor.warningText : CYColor.dangerText)
-                Button("merchantCoop.perks.requery") { Task { await model.load() } }
-                    .frame(minHeight: CYSpacing.minTouchTarget)
-                    .accessibilityIdentifier("merchant.perks.form.requery")
+                if model.action == .unconfirmed {
+                    Button("merchantCoop.perks.requery") { Task { await model.load() } }
+                        .frame(minHeight: CYSpacing.minTouchTarget)
+                        .accessibilityIdentifier("merchant.perks.form.requery")
+                } else if model.action != .permissionDenied {
+                    Button("merchant.perks.retry") { submit() }
+                        .disabled(!formReady || model.isBusy)
+                        .frame(minHeight: CYSpacing.minTouchTarget)
+                        .accessibilityIdentifier("merchant.perks.form.retry")
+                }
             }
             .accessibilityIdentifier("merchant.perks.form.status")
         default:
             EmptyView()
         }
+    }
+
+    private var formErrorTitleKey: LocalizedStringKey {
+        if model.action == .unconfirmed { return "merchant.perks.form.error.pending" }
+        return "merchant.perks.form.error.notSaved"
     }
 
     private var formStatusKey: LocalizedStringKey {
