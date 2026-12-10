@@ -1,0 +1,9 @@
+# Lane gameplay-pieces (cloud-1209)
+The owner's spec for the gameplay page is the app prototype 城印 App: repo XXsocietyee/chengyin, branch `design/prototype-web`, file `prototype/web/app.html` built from `prototype/web/src/world/*.js|css` (read `prototype/README.md` and `prototype/CLOUD-BRIEF.md`). The app already has the four looks, backpack, companion, radar, MapKit and ActivityKit code — find them first (`git grep -nE 'STARDUST|SURVIVAL|CYBER|Backpack|Companion|Radar' App Core`). Your job is the missing pieces and making the looks match the prototype.
+
+1. Look palettes: the prototype has 4 looks × 5 palettes (default/blue/red/white/yellow) with fonts, radii and cut corners (see `.play[data-look=…]` tokens in the prototype CSS, and pages/play/look-tokens.wxss in chengyinhub-xcx master). Make `CYThemeLook` carry all 20 palettes + font choice, read from `look_json` for ANY topic, values copied exactly. Keep existing callers compiling.
+2. Opening: the boot line (white line opens to warm glow), then the cloud-descent map intro (camera descends through clouds onto the route map), then the chapter cube (3D cube spin to chapter number, per-look face style). New SwiftUI views; transform/opacity only; Reduce Motion → simple cross-fade.
+3. Reading view: per-look line entrance (stardust blur-in, paper ink wipe, survival fog, cyber step), hero image blended into text with radial mask.
+4. 圣诞 look: only for 圣诞寻树 topics (a look value the server sends for those topics; never selectable by creators). Palette, knit/snow background, Christmas finale card. Data lives in the prototype's `src/data/xmas/*`.
+5. Put everything behind the existing native R2 flag pattern so Release behaviour is unchanged until the lead enables it; add design fixtures (see App/DesignFixtures) for each new state so the lead can screenshot it.
+All strings zh-Hans + en. Own only new files + the look/theme files you need (list them). No sound, no particles, no glow.
