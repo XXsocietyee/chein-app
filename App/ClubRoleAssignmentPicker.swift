@@ -84,8 +84,8 @@ import SwiftUI
     }
 }
 
-/// Member / role selectors push inside the command sheet's NavigationStack (no nested sheet).
-/// Choice is local; existing prepare/confirm owns every write gate.
+/// Member / role selectors: one row each that opens a layered picker sheet over the command sheet
+/// (pp2, MP roles wxml:84-117 `cy-sheet` 选择成员 / 选择角色). Choice is local; existing prepare/confirm owns every write gate.
 @MainActor struct ClubRoleAssignmentPicker: View {
     let scope: ClubGovernanceScope
     let identity: ClubReadIdentity?
@@ -97,6 +97,9 @@ import SwiftUI
     var applySelection: (String, String) -> Void = { _, _ in }
     @Environment(\.clubRoleActivityLabel) private var activityLabel
     @Environment(\.clubFocusMemberID) private var focusMemberID
+    @Environment(\.locale) private var locale
+    @State private var memberSheet = false
+    @State private var roleSheet = false
     private var context: ClubGovernanceReadContext { ClubRoleAssignmentReadModel.context(scope: scope, identity: identity, access: access) }
     var body: some View {
         let expected = context
@@ -156,52 +159,64 @@ import SwiftUI
         }
     }
     private func memberPicker(_ options: ClubRoleAssignmentOptions, permit: ClubRoleAssignmentReadModel.Permit, readID: UUID) -> some View {
-        Picker(selection: Binding(get: { memberID }, set: { picked in
-            guard !picked.isEmpty, canEdit(), model.canSelect(options, snapshotID: readID, permit: permit, access: access) else { return }
-            memberID = picked
-            applySelection(picked, roleCode)
-        })) {
-            if !options.members.contains(where: { String($0.id) == memberID }) {
-                Text("club.rolePicker.unselected").tag(memberID)
+        let current = options.members.first { String($0.id) == memberID }
+        return pickRow(Text("club.rolePicker.member"), value: current.map { memberTitle($0) }) { memberSheet = true }
+            .accessibilityIdentifier("club.rolePicker.openMembers")
+            .cyLayeredSheet(isPresented: $memberSheet) {
+                CYPickerSheet(title: "club.rolePicker.member",
+                              options: options.members.map { (member: ClubRoleAssignableMember) -> (id: String, title: String, detail: String?) in
+                                  (id: String(member.id), title: memberTitle(member), detail: nil)
+                              },
+                              selection: Binding<String?>(get: { memberID.isEmpty ? nil : memberID }, set: { picked in
+                                  guard let picked, !picked.isEmpty, canEdit(), model.canSelect(options, snapshotID: readID, permit: permit, access: access) else { return }
+                                  memberID = picked
+                                  applySelection(picked, roleCode)
+                              }),
+                              onClose: { memberSheet = false })
             }
-            ForEach(options.members) { member in
-                memberName(member).tag(String(member.id))
-                    .accessibilityIdentifier("club.rolePicker.member.\(member.id)")
-            }
-        } label: { Text("club.rolePicker.member") }
-        .pickerStyle(.navigationLink)
-        .accessibilityIdentifier("club.rolePicker.openMembers")
     }
     private func rolePicker(_ options: ClubRoleAssignmentOptions, permit: ClubRoleAssignmentReadModel.Permit, readID: UUID) -> some View {
-        Picker(selection: Binding(get: { roleCode }, set: { picked in
-            guard !picked.isEmpty, canEdit(), model.canSelect(options, snapshotID: readID, permit: permit, access: access) else { return }
-            roleCode = picked
-            applySelection(memberID, picked)
-        })) {
-            if !options.roles.contains(where: { $0.code == roleCode }) {
-                Text("club.rolePicker.unselected").tag(roleCode)
+        let current = options.roles.first { $0.code == roleCode }
+        return pickRow(Text("club.gov.field.roleName"), value: current?.name) { roleSheet = true }
+            // The row reads 角色; VoiceOver keeps the sheet name 选择角色 (MP aria-label).
+            .accessibilityLabel(Text("club.rolePicker.role"))
+            .accessibilityIdentifier("club.rolePicker.openRoles")
+            .cyLayeredSheet(isPresented: $roleSheet) {
+                CYPickerSheet(title: "club.rolePicker.role",
+                              options: options.roles.map { (role: ClubRoleAssignableOption) -> (id: String, title: String, detail: String?) in
+                                  (id: role.code, title: role.name, detail: appLocalized(String.LocalizationValue(role.summaryKey), locale: locale))
+                              },
+                              selection: Binding<String?>(get: { roleCode.isEmpty ? nil : roleCode }, set: { picked in
+                                  guard let picked, !picked.isEmpty, canEdit(), model.canSelect(options, snapshotID: readID, permit: permit, access: access) else { return }
+                                  roleCode = picked
+                                  applySelection(memberID, picked)
+                              }),
+                              onClose: { roleSheet = false })
             }
-            ForEach(options.roles) { role in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: role.name)
-                    Text(LocalizedStringKey(role.summaryKey)).font(.footnote).foregroundStyle(.secondary)
-                }
-                .tag(role.code)
-                .accessibilityIdentifier("club.rolePicker.role.\(role.code)")
-            }
-        } label: { Text("club.gov.field.roleName") }
-        .pickerStyle(.navigationLink)
-        // The row reads 角色; VoiceOver keeps the sheet name 选择角色 (MP aria-label).
-        .accessibilityLabel(Text("club.rolePicker.role"))
-        .accessibilityIdentifier("club.rolePicker.openRoles")
     }
-    private func memberName(_ member: ClubRoleAssignableMember) -> some View {
-        // MP roles js shapeMembers: a blank nickname is 城瘾玩家, never an id. 未命名 is only the session subtitle.
-        // MP roles wxml member sheet: a monogram avatar leads each member row.
-        HStack(spacing: CYSpacing.sm) {
-            ClubMPAvatar(url: QuestifyCardArtwork.safeURL(member.avatarURL), name: member.nickname ?? "", size: .sm)
-                .accessibilityHidden(true)
-            if let name = member.nickname { Text(verbatim: name) } else { Text("clubOpsJN.join.playerFallback", tableName: "ClubOpsJoinNotify") }
+    /// MP roles `row` + `row-pick` + slide-arrow: title left, the pick (or 未选择) right.
+    private func pickRow(_ title: Text, value: String?, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: CYSpacing.sm) {
+                title.foregroundStyle(CYDS.Tone.text)
+                Spacer(minLength: CYSpacing.sm)
+                Group {
+                    if let value { Text(verbatim: value) } else { Text("club.rolePicker.unselected") }
+                }
+                .foregroundStyle(CYDS.Tone.text2)
+                .multilineTextAlignment(.trailing)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: CYSpacing.minTouchTarget)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+    }
+    /// MP roles js shapeMembers: a blank nickname is 城瘾玩家, never an id. 未命名 is only the session subtitle.
+    private func memberTitle(_ member: ClubRoleAssignableMember) -> String {
+        member.nickname ?? String(localized: LocalizedStringResource("clubOpsJN.join.playerFallback", table: "ClubOpsJoinNotify", locale: locale))
     }
 }

@@ -196,12 +196,12 @@ struct ClubNotificationAudienceOption: Identifiable, Equatable {
     /// Network fail() uses 网络没有连上. A status error uses the server sentence, or 通知权限暂时不可用.
     private func errorSubtitle(_ failure: ClubGovernanceFailure) -> String {
         if ClubOpsNetworkFailureClassifier.kind(failure) == .network {
-            return locale.pick("网络没有连上", "No network connection")
+            return String(localized: LocalizedStringResource("club.activityReport.networkDetail", locale: locale))
         }
         if let message = failure.message?.trimmingCharacters(in: .whitespacesAndNewlines), !message.isEmpty {
             return message
         }
-        return locale.pick("通知权限暂时不可用", "Notification permission is temporarily unavailable")
+        return String(localized: LocalizedStringResource("club.pp2.notify.permissionUnavailable", locale: locale))
     }
     private func audienceRow(_ option: ClubNotificationAudienceOption) -> some View {
         let selected = selection == option.id
@@ -209,7 +209,7 @@ struct ClubNotificationAudienceOption: Identifiable, Equatable {
             VStack(alignment: .leading, spacing: 2) {
                 Text(LocalizedStringKey("club.gov.choice." + option.id))
                     .foregroundStyle(CYDS.Tone.text)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
                 // Hint only when this session exists and the role cannot notify it (index.js hint).
                 if !option.enabled, !option.needsActivity, ClubNotificationAudienceReadModel.eventAudienceIDs.contains(option.id) {
                     ClubOpsJoinNotifyCopy.text("clubOpsJN.notify.eventDenied")
@@ -224,7 +224,8 @@ struct ClubNotificationAudienceOption: Identifiable, Equatable {
                     .cyText(.caption, monospacedDigit: true)
                     .foregroundStyle(CYColor.textTertiary)
             }
-            Text(verbatim: selected ? locale.pick("已选", "Selected") : locale.pick("选择", "Choose"))
+            // MP wxml row-value: 已选 / 选择.
+            Text(selected ? LocalizedStringKey("club.rolePicker.selected") : LocalizedStringKey("poll.choose"))
                 .cyText(.label, weight: selected ? .bold : .regular)
                 .foregroundStyle(selected ? CYColor.brand : CYColor.textTertiary)
         }

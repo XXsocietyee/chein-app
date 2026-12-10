@@ -389,17 +389,9 @@ struct ClubManagementView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-                // CLB-join-requests-03 (parity r2): the applicant's join message on the row (MP wxml:43).
-                if let message = request.joinMessage?.trimmingCharacters(in: .whitespacesAndNewlines), !message.isEmpty {
-                    Text(verbatim: message)
-                        .cyText(.meta)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .lineLimit(3)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, CYDS.Space.x2)
-                        .padding(.vertical, CYDS.Space.x1)
-                        .background(CYDS.Tone.raised.opacity(0.6), in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-                }
+                // CLB-join-requests-03 (parity r2): the applicant's join message on the row (MP wxml:43), shown once
+                // (pp2: it was drawn twice, quoted under the name and raw here), after 申请于.
+                ClubOpsJoinRequestMessage(request: request)
             }
             Spacer(minLength: CYSpacing.sm)
             Image(systemName: "chevron.right")

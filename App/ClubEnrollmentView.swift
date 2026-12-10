@@ -74,6 +74,7 @@ extension EnvironmentValues {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
+    @Environment(\.dismiss) private var dismiss
     @QuestifyReduceMotion private var reduceMotion
     @ScaledMetric(relativeTo: .headline) private var coverSide: CGFloat = 72  // CLB-enroll-06: MP cover 144 rpx
     @StateObject private var navigation = ClubEnrollmentNavigation()
@@ -98,7 +99,7 @@ extension EnvironmentValues {
                 }
                 if reader.confirmingRosterPermission {
                     // MP enroll wxml: permissionState === 'loading', before the roster read starts.
-                    CYSkeleton(variant: .row, labelText: Text(verbatim: locale.pick("正在确认报名名册查看权限", "Checking roster viewing permission")))
+                    CYSkeleton(variant: .row, label: "club.pp2.enroll.checkingPermission")
                         .accessibilityIdentifier("club.enroll.permission")
                         .padding(.horizontal, CYDS.Space.pageX)
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
@@ -126,10 +127,19 @@ extension EnvironmentValues {
                 if let issue = reader.failure { failureSection(issue) }
                 if host == liveHost, scenePhase == .active, reader.isCurrentAccess, identity == reader.identity, identity == access.identity, reader.hasLoaded {
                     if reader.teams.isEmpty {
+                        // MP enroll wxml:30 cy-empty fill: 还没有城市定向团, the club name as its sub line, and 返回.
                         CYGroupedSectionCard {
                             ContentUnavailableView {
                                 Label { Text("club.enroll.emptyTeams").accessibilityIdentifier("club.enroll.emptyTeams") } icon: { Image(systemName: "person.3") }
-                            }
+                            } description: {
+                                if let name = reader.clubName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+                                    Text(verbatim: name)
+                                }
+                            } actions: { CYStateActions {
+                                Button { dismiss() } label: { Text("action.back") }
+                                    .buttonStyle(.cy(.secondary))
+                                    .accessibilityIdentifier("club.enroll.emptyBack")
+                            } }
                         }
                     }
                     ForEach(reader.teams) { team in
@@ -316,7 +326,12 @@ extension EnvironmentValues {
         } else if !reader.hasLoaded, Self.isLoadFailure(issue) {
             CYGroupedSectionCard {
                 ContentUnavailableView {
-                    Label("club.enroll.loadFailed", systemImage: "exclamationmark.triangle")
+                    // MP enroll wxml:26-27: a network failure reads 网络连接失败; a business failure 报名名册加载失败.
+                    if ClubOpsNetworkFailureClassifier.kind(issue) == .network {
+                        Label("clubR8b.notify.networkFailed", systemImage: "wifi.exclamationmark")
+                    } else {
+                        Label("club.enroll.loadFailed", systemImage: "exclamationmark.triangle")
+                    }
                 } description: {
                     if let message = issue.message { Text(verbatim: message) } else { Text(LocalizedStringKey(issue.localizationKey)) }
                 } actions: { CYStateActions {

@@ -23,14 +23,29 @@ struct ClubOpsJoinRequestsIntro: View {
     }
 }
 
-/// Applicant name with the mini-program "城瘾玩家" fallback, and the quoted, decoded join message.
+/// Applicant name with the mini-program "城瘾玩家" fallback. The quoted, decoded join message is
+/// `ClubOpsJoinRequestMessage`, under 申请于 (MP join-requests wxml:30-43: name, time, then the message).
 struct ClubOpsJoinRequestRowText: View {
     let request: ClubManagementRequest
     var body: some View {
         if let name = ClubOpsJoinRequestPresentation.displayName(request.nickname) { Text(verbatim: name) }
         else { Text("clubOpsJN.join.playerFallback", tableName: "ClubOpsJoinNotify") }
+    }
+}
+
+/// MP join-requests wxml:43 `request-message`: the quoted, decoded join message, once per card.
+struct ClubOpsJoinRequestMessage: View {
+    let request: ClubManagementRequest
+    var body: some View {
         if let quote = ClubOpsJoinRequestPresentation.quotedMessage(request.joinMessage) {
-            Text(verbatim: quote).cyText(.caption).foregroundStyle(.tertiary).lineLimit(3)
+            Text(verbatim: quote)
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CYDS.Space.x2)
+                .padding(.vertical, CYDS.Space.x1)
+                .background(CYDS.Tone.raised.opacity(0.6), in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                 .accessibilityIdentifier("clubOpsJN.join.message.\(request.id)")
         }
     }

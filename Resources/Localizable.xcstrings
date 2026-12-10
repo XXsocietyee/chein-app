@@ -45933,6 +45933,132 @@
         }
       }
     },
+    "club.pp2.detail.joinRejectedReason %@": {
+      "comment": "Club detail header: declined join request with the host's reason (MP wxml:82 「申请未通过：{{reason}}」); %@ is the server reason, verbatim. Replaces a locale.pick literal.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Application not approved: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "申请未通过：%@"
+          }
+        }
+      }
+    },
+    "club.pp2.enroll.checkingPermission": {
+      "comment": "club sign-up roster, skeleton label while the viewing permission is checked (MP enroll wxml:10 loading-label)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking who can view the roster"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在确认报名名册查看权限"
+          }
+        }
+      }
+    },
+    "club.pp2.eventOps.hostTip": {
+      "comment": "Event ops (活动运营) 本场管理 card: row title, above 取消本场 (MP event-ops wxml:40). Same words as clubOpsEvent.hostTip.title, re-keyed because ClubOpsEventView keys named clubOpsEvent.* must live in the ClubOpsEvent table.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host tips"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主持小费"
+          }
+        }
+      }
+    },
+    "club.pp2.eventOps.hostTipUnavailable": {
+      "comment": "Event ops 本场管理 card: trailing value of the 主持小费 row (MP event-ops wxml:41).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not available yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不可开通"
+          }
+        }
+      }
+    },
+    "club.pp2.eventOps.topicsFailed": {
+      "comment": "Event ops 重复方式 section: inline error when the schedulable-topics read fails, next to a Retry button (MP event-ops wxml:181).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load the topics you can schedule"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可开场主题加载失败"
+          }
+        }
+      }
+    },
+    "club.pp2.governance.duration": {
+      "comment": "Club governance 对成员执行 card: title (and search placeholder) of the ban-term picker sheet, 7/30/90 days (MP governance wxml:150 cy-sheet title).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a ban term"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择期限"
+          }
+        }
+      }
+    },
+    "club.pp2.notify.permissionUnavailable": {
+      "comment": "club notify audience card, error sub line when the permission read fails without a server sentence (MP notify/index.js successStatusAbnormal fallback)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notification permissions aren’t available right now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知权限暂时不可用"
+          }
+        }
+      }
+    },
     "club.preferences": {
       "extractionState": "manual",
       "localizations": {

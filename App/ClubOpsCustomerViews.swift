@@ -591,6 +591,7 @@ struct ClubOpsCustomerTagRemarkEditor: View {
                     .autocorrectionDisabled()
                     .onSubmit(add)
                     .submitLabel(.done)
+                    .modifier(ClubPP2FieldChrome())
                     .accessibilityIdentifier("club.gov.input.tags")
                 Button(action: add) {
                     Text("clubOps.customer.addTag", tableName: "ClubOpsCustomer")
@@ -601,6 +602,8 @@ struct ClubOpsCustomerTagRemarkEditor: View {
                 .accessibilityIdentifier("clubOps.customer.addTag")
             }
             TextField(text: $remark, axis: .vertical) { Text("clubOps.customer.remarkPlaceholder", tableName: "ClubOpsCustomer") }
+                .lineLimit(3...6)
+                .modifier(ClubPP2FieldChrome(multiline: true))
                 .accessibilityIdentifier("club.gov.input.remark")
             if let current = issue ?? ClubOpsCustomerTagRemarkDraft.issue(tagsText: tagsText, remark: remark) {
                 Text(LocalizedStringKey(current.localizationKey), tableName: "ClubOpsCustomer")
