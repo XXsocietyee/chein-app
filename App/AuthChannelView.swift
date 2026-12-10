@@ -139,6 +139,7 @@ struct PhoneSignInForm<AppleContent: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                PhoneLargeHeader(title: "auth.channels.phoneTitle", subtitle: "auth.phone.subtitle")
                 if phoneEnabled {
                     VStack(alignment: .leading, spacing: CYDS.Space.x4) {
                         HStack(alignment: .top, spacing: CYDS.Space.x2) {
@@ -182,7 +183,6 @@ struct PhoneSignInForm<AppleContent: View>: View {
             .padding(.vertical, CYDS.Space.x3)
         }
         .scrollDismissesKeyboard(.interactively)
-        .cyLargeTitle("auth.channels.phoneTitle", subtitle: "auth.phone.subtitle")
         .cyBottomCTA {
             VStack(spacing: CYDS.Space.x3) {
                 if showsLegalFootnote { legalFootnote }
@@ -342,5 +342,26 @@ struct PhoneSignInForm<AppleContent: View>: View {
 extension PhoneSignInForm where AppleContent == EmptyView {
     init(phone: Binding<String>, code: Binding<String>) {
         self.init(phone: phone, code: code, apple: { EmptyView() })
+    }
+}
+
+/// std-refs §2 large left title: 34 pt bold (existing `cyLargeTitle()`), 15 pt text2 subtitle 4 pt under it.
+/// Private until the shared collapsing large-title API (std-api `cyLargeTitle(_:subtitle:)`) lands in App/DesignSystem.
+private struct PhoneLargeHeader: View {
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            Text(title)
+                .foregroundStyle(CYDS.Tone.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .cyLargeTitle()
+            Text(subtitle)
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }

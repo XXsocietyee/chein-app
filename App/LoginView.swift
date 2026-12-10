@@ -66,7 +66,7 @@ struct LoginView: View {
     }
 
     // Live login is the `require-login` dialog: title 登录后继续, then the default reason. The confirm word stays 登录.
-    // Liquid Dark: that title is the page's large left title (`cyLargeTitle` in `loginForm`), not a list row.
+    // Liquid Dark: that title is the page's large left title (`LoginLargeHeader` in `loginForm`), not a list row.
 
     @ViewBuilder private func appleSignInSection(_ model: AuthChannelModel) -> some View {
         // P27: no disabled Apple button when no sign-in service is behind it (sweep ffeef67c7 login-player).
@@ -141,6 +141,7 @@ struct LoginView: View {
     private func loginForm(_ model: AuthChannelModel) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                LoginLargeHeader(title: "auth.login.continueTitle", subtitle: "auth.login.reason")
                 if showsPasswordForm {
                     passwordFields
                 }
@@ -157,7 +158,6 @@ struct LoginView: View {
             .padding(.vertical, CYDS.Space.x3)
         }
         .scrollDismissesKeyboard(.interactively)
-        .cyLargeTitle("auth.login.continueTitle", subtitle: "auth.login.reason")
         .cyBottomCTA {
             VStack(spacing: CYDS.Space.x3) {
                 if showsPasswordForm {
@@ -446,5 +446,26 @@ private struct LoginRevolutSecureField: View {
         .animation(reduceMotion ? nil : CYMotion.snappy, value: isFocused)
         .animation(reduceMotion ? nil : CYMotion.snappy, value: hasError)
         .sensoryFeedback(.selection, trigger: clearTick)
+    }
+}
+
+/// std-refs §2 large left title: 34 pt bold (existing `cyLargeTitle()`), 15 pt text2 subtitle 4 pt under it.
+/// Private until the shared collapsing large-title API (std-api `cyLargeTitle(_:subtitle:)`) lands in App/DesignSystem.
+private struct LoginLargeHeader: View {
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            Text(title)
+                .foregroundStyle(CYDS.Tone.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .cyLargeTitle()
+            Text(subtitle)
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }
