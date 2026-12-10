@@ -34,7 +34,7 @@ import SwiftUI
                             .multilineTextAlignment(.leading)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(verbatim: locale.pick(welcomeNoteIsSet ? "修改" : "去写", welcomeNoteIsSet ? "Edit" : "Write"))
+                    Text(verbatim: welcomeNoteIsSet ? locale.pick("修改", "Edit") : locale.pick("去写", "Write"))
                         .foregroundStyle(.secondary)
                 }
             }
