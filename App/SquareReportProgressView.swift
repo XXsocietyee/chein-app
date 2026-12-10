@@ -42,28 +42,36 @@ struct MemberReportProgressTimeView: View {
                         guard let (original, intent) = rendered, let selected = original.select(record, intent: intent) else { return }
                         selection = selected
                     } label: {
-                        // Source report-mine row: 「对象 · 原因」 over 「编号 N · 时间」 and the stage, as a system list row.
+                        // report-mine row: one line 「对象 · 原因」 (nowrap, tail ellipsis) with the stage at the end.
                         HStack {
                         VStack(alignment: .leading, spacing: 4) {
-                            // mp-mine r3: MP `rp-row__head` — 「对象 · 原因」 with the stage tag at the end of the same line.
+                            // mp-mine r3: MP `rp-row__head`. Accessibility sizes move the stage under the title.
                             headLayout {
                                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                                     memberReportProgressText("report.target.\(record.targetKey)")
+                                        .layoutPriority(1)
                                     Text(verbatim: "·").accessibilityHidden(true)
-                                    if let label = flow.reasonLabel(for: record) { Text(verbatim: label) }
-                                    else { memberReportProgressText("report.reason.fallback") }
+                                    Group {
+                                        if let label = flow.reasonLabel(for: record) { Text(verbatim: label) }
+                                        else { memberReportProgressText("report.reason.fallback") }
+                                    }
+                                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
                                 }
                                 .font(.body)
                                 .foregroundStyle(.primary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                Spacer(minLength: 0)
+                                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                                 memberReportProgressText("report.stage.\(record.stageKey)")
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .layoutPriority(1)
                             }
-                            MemberReportProgressTimeView(value: record.createTime)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                            // index.wxml shows createText only when timeText returned a string. A missing time is omitted.
+                            if let created = record.createTime?.display(), !created.isEmpty {
+                                Text(verbatim: created)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
                             // PLY-28-3: mini-program ETA line 「预计 … 前给出结论」 while the report is still open.
                             if !["RESOLVED", "CLOSED"].contains(record.stageKey), let eta = record.estimatedResolveAt?.display() {
                                 Text("report.eta \(eta)", tableName: "MemberReportProgress")
@@ -103,23 +111,20 @@ struct MemberReportProgressTimeView: View {
                 }
                 // R7-MEM-28-1: the skeleton is for the first load only; a refresh over kept rows stays quiet.
                 if flow.busy && flow.records.isEmpty { CYSkeleton(variant: .row, label: "cy.state.loading").accessibilityIdentifier("report.progress.loading").listRowBackground(Color.clear) }
-                if let failure = flow.failure, flow.records.isEmpty {
-                    let message = LocalizedStringKey("report.error." + String(describing: failure))
-                    // mp-states r3: MP report-mine cy-state-shell kind data 举报记录加载失败 · 重试; the reason is the description.
+                if flow.failure != nil, flow.records.isEmpty {
+                    // cy-state-shell kind=data: title 举报记录加载失败, no subtitle, retry painted with action-primary-bg.
                     ContentUnavailableView {
                         Label { memberReportProgressText("report.error.title") } icon: { Image(systemName: "exclamationmark.triangle") }
-                    } description: {
-                        Text(message, tableName: "MemberReportProgress")
                     } actions: { CYStateActions {
                         Button { load(rendered) } label: { memberReportProgressText("report.retry") }
-                            .buttonStyle(.cy(.secondary, fullWidth: false))
+                            .buttonStyle(.cy(.primary, fullWidth: false))
                     } }
                     .accessibilityIdentifier("report.progress.error").listRowBackground(Color.clear)
                 }
             } else if session.account == nil {
-                // PLY-28-4: signed out → mini-program login gate with a way to sign in.
+                // cy-access-gate kind=login: cy-empty no-permission, title 登录后查看, cta 登录.
                 ContentUnavailableView {
-                    Label { memberReportProgressText("report.signIn.title").accessibilityIdentifier("report.progress.signIn") } icon: { Image(systemName: "person.crop.circle") }
+                    Label { memberReportProgressText("report.signIn.title").accessibilityIdentifier("report.progress.signIn") } icon: { Image(systemName: "lock") }
                 } actions: { CYStateActions {
                     Button { showsSignIn = true } label: { memberReportProgressText("report.signIn.action") }
                         .buttonStyle(.cy(.primary, fullWidth: false))
