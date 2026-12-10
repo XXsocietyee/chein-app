@@ -480,6 +480,7 @@ extension AppSession {
 struct SessionOfflineBannerModifier: ViewModifier {
     let reachability: NetworkReachability
     @ObservedObject var session: AppSession
+    @Environment(\.locale) private var locale
     @State private var syncModel = SessionOfflineSyncModel.shared
     @State private var showsFlashlightRecovery = false
 
@@ -555,10 +556,10 @@ struct SessionOfflineBannerModifier: ViewModifier {
                 if wasOffline && !nowOffline {
                     showsFlashlightRecovery = false
                     CYGlobalToast.post(
-                        title: "网络已重新连接",
+                        title: appLocalized("offline.reconnected.title", locale: locale),
                         subtitle: syncModel.queuedCount > 0
-                            ? "正在同步 \(syncModel.queuedCount) 条离线记录"
-                            : "已恢复实时数据连接",
+                            ? appLocalized("offline.reconnected.syncing \(syncModel.queuedCount)", locale: locale)
+                            : appLocalized("offline.reconnected.live", locale: locale),
                         icon: "wifi",
                         tone: .success
                     )
@@ -616,15 +617,16 @@ private struct SessionFlashlightOfflineRecoverySheet: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.locale) private var locale
     @State private var beamLocation: CGPoint?
     @State private var cachedTicket: TicketWalletTicket?
 
     var body: some View {
         ZStack {
             CYFlashlightOfflineView(
-                headline: "暂无网络连接",
+                headline: appLocalized("offline.recovery.headline", locale: locale),
                 message: recoveryMessage,
-                retryTitle: "重试",
+                retryTitle: appLocalized("action.retry", locale: locale),
                 onRetry: retryConnection
             ) {
                 if let cachedTicket {
@@ -656,9 +658,9 @@ private struct SessionFlashlightOfflineRecoverySheet: View {
 
     private var recoveryMessage: String {
         if reachability.stillOfflineAfterRecheck {
-            return "仍处于离线状态，请检查网络设置后重试"
+            return appLocalized("offline.recovery.stillOffline", locale: locale)
         }
-        return "手指拖动可移动手电筒光束，请检查网络后重试"
+        return appLocalized("offline.recovery.flashlight", locale: locale)
     }
 
     private func fingerFlashlightBeam(at point: CGPoint) -> some View {
@@ -683,7 +685,7 @@ private struct SessionFlashlightOfflineRecoverySheet: View {
                 Image(systemName: "ticket.fill")
                     .cyText(.caption, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.accent)
-                Text(verbatim: "离线票夹缓存")
+                Text("offline.recovery.cachedTicket")
                     .cyText(.caption, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text2)
                 Spacer(minLength: CYDS.Space.x2)

@@ -525,7 +525,7 @@ import SwiftUI
             HStack(spacing: CYDS.Space.x1) {
                 Image(systemName: "map.fill")
                     .cyText(.caption, weight: .semibold)
-                Text(verbatim: "地图")
+                Text("globalSearch.map.compact")
                     .cyText(.caption, weight: .semibold)
             }
             .foregroundStyle(CYDS.Tone.text)
@@ -535,7 +535,7 @@ import SwiftUI
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("globalSearch.mapExplorerEntry")
-        .accessibilityLabel(Text(verbatim: "地图找局"))
+        .accessibilityLabel(Text("globalSearch.map.explore"))
     }
 
     private var mapExplorerSheet: some View {
@@ -573,7 +573,7 @@ import SwiftUI
         return rows.enumerated().map { index, row in
             let ring = Double((index % 5) - 2) * 0.008
             let step = Double((index / 5) - 1) * 0.007
-            let kindText = Self.mapKindLabel(for: row.kind)
+            let kindText = appLocalized(Self.mapKindLabelKey(for: row.kind), locale: locale)
             let subtitle = row.detail ?? row.tags.first ?? ""
             return SearchMapPlaceItem(
                 id: row.id,
@@ -587,12 +587,12 @@ import SwiftUI
         }
     }
 
-    private static func mapKindLabel(for kind: GlobalSearchKind) -> String {
+    private static func mapKindLabelKey(for kind: GlobalSearchKind) -> String.LocalizationValue {
         switch kind {
-        case .topic: return "主题"
-        case .activity: return "活动"
-        case .club: return "俱乐部"
-        case .merchant: return "商家"
+        case .topic: return "globalSearch.mapKind.topic"
+        case .activity: return "globalSearch.mapKind.activity"
+        case .club: return "globalSearch.mapKind.club"
+        case .merchant: return "globalSearch.mapKind.merchant"
         }
     }
 
@@ -659,7 +659,7 @@ import SwiftUI
     private func moreWaysMenu(includesNearby: Bool) -> some View {
         Menu {
             if hostsField {
-                Button { openMapExplorer() } label: { Label { Text(verbatim: "地图找局") } icon: { Image(systemName: "map.fill") } }
+                Button { openMapExplorer() } label: { Label { Text("globalSearch.map.explore") } icon: { Image(systemName: "map.fill") } }
                     .accessibilityIdentifier("globalSearch.mapExplorerEntry")
             }
             if includesNearby {

@@ -512,7 +512,7 @@ struct SettingsView: View {
                 Picker("settings.language", selection: language) {
                     Text("language.system").tag(AppLanguage.system)
                     Text(verbatim: "English").tag(AppLanguage.english)
-                    Text(verbatim: "简体中文").tag(AppLanguage.simplifiedChinese)
+                    Text(verbatim: AppLanguage.simplifiedChinese.endonym).tag(AppLanguage.simplifiedChinese)
                 }
                 .pickerStyle(.menu)
                 .tint(CYDS.Tone.text2)
@@ -697,21 +697,26 @@ private struct SettingsSearchResults: View {
     @State private var sheetDestination: ComplianceDestination?
     private struct Entry: Identifiable {
         let id: String; let key: String; let symbol: String; let tint: Color; let words: String
+        /// Extra search words in the app's language (`settings.search.words.<id>`), e.g. 声音 for sound.
+        var wordsKey: String { "settings.search.words." + id }
     }
     private let entries = [
-        Entry(id: "sound", key: "settingsNative.sound.title", symbol: "speaker.wave.2.fill", tint: SettingsTint.pink, words: "sound haptics vibration audio 声音 触感 震动"),
-        Entry(id: "agreement", key: "settingsNative.legal.user_agreement", symbol: "doc.text.fill", tint: SettingsTint.gray, words: "terms user agreement legal 协议 条款"),
-        Entry(id: "privacy", key: "settingsNative.legal.privacy_policy", symbol: "hand.raised.fill", tint: SettingsTint.blue, words: "privacy policy data 隐私 政策"),
-        Entry(id: "about", key: "settingsNative.about.title", symbol: "info.circle.fill", tint: SettingsTint.gray, words: "about version build 关于 版本"),
-        Entry(id: "marketing", key: "compliance.marketing", symbol: "megaphone.fill", tint: SettingsTint.orange, words: "marketing consent promotions coupons 营销 偏好 授权"),
-        Entry(id: "roam", key: "compliance.roam", symbol: "location.fill", tint: SettingsTint.green, words: "roam location consent tracking 漫游 定位 授权"),
-        Entry(id: "close", key: "compliance.cancellation", symbol: "person.crop.circle.badge.minus", tint: SettingsTint.red, words: "close delete deregister account 注销 删除 账号"),
-        Entry(id: "language", key: "settings.language", symbol: "globe", tint: SettingsTint.blue, words: "language english chinese 语言 中文"),
+        Entry(id: "sound", key: "settingsNative.sound.title", symbol: "speaker.wave.2.fill", tint: SettingsTint.pink, words: "sound haptics vibration audio"),
+        Entry(id: "agreement", key: "settingsNative.legal.user_agreement", symbol: "doc.text.fill", tint: SettingsTint.gray, words: "terms user agreement legal"),
+        Entry(id: "privacy", key: "settingsNative.legal.privacy_policy", symbol: "hand.raised.fill", tint: SettingsTint.blue, words: "privacy policy data"),
+        Entry(id: "about", key: "settingsNative.about.title", symbol: "info.circle.fill", tint: SettingsTint.gray, words: "about version build"),
+        Entry(id: "marketing", key: "compliance.marketing", symbol: "megaphone.fill", tint: SettingsTint.orange, words: "marketing consent promotions coupons"),
+        Entry(id: "roam", key: "compliance.roam", symbol: "location.fill", tint: SettingsTint.green, words: "roam location consent tracking"),
+        Entry(id: "close", key: "compliance.cancellation", symbol: "person.crop.circle.badge.minus", tint: SettingsTint.red, words: "close delete deregister account"),
+        Entry(id: "language", key: "settings.language", symbol: "globe", tint: SettingsTint.blue, words: "language english chinese"),
     ]
     private func title(_ e: Entry) -> String { appLocalized(String.LocalizationValue(stringLiteral: e.key), locale: locale) }
     private var matches: [Entry] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
-        return entries.filter { title($0).lowercased().contains(q) || $0.words.lowercased().contains(q) }
+        return entries.filter {
+            title($0).lowercased().contains(q) || $0.words.lowercased().contains(q)
+                || appLocalized(String.LocalizationValue(stringLiteral: $0.wordsKey), locale: locale).lowercased().contains(q)
+        }
     }
     var body: some View {
         ScrollView {
@@ -781,7 +786,7 @@ private struct SettingsSearchResults: View {
                 Picker(selection: language) {
                     Text("language.system").tag(AppLanguage.system)
                     Text(verbatim: "English").tag(AppLanguage.english)
-                    Text(verbatim: "简体中文").tag(AppLanguage.simplifiedChinese)
+                    Text(verbatim: AppLanguage.simplifiedChinese.endonym).tag(AppLanguage.simplifiedChinese)
                 } label: { EmptyView() }
                 .pickerStyle(.menu)
                 .tint(CYDS.Tone.text2)

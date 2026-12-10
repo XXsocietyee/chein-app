@@ -1040,7 +1040,7 @@ private struct ProfileOrderRefundPolicyText: View {
         let label = topic ? c.t("主理人", "Host") : c.t("主办方", "Organizer")
         let named = order.organizerName?.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = named?.isEmpty == false ? named! : (topic ? c.t("主题主理人", "Theme host") : c.t("活动主办方", "Event organizer"))
-        return label + c.t("：", ": ") + name
+        return appLocalized("g6a11y.labelValue \(label) \(name)", locale: locale)
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {

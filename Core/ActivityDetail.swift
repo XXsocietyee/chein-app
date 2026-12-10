@@ -81,6 +81,12 @@ public struct ActivityTicket: Decodable, Equatable, Identifiable {
 public struct ActivityAssociatedPlay: Decodable, Equatable {
     public let title: String?
     public let players: String?
+    /// `players` without the MP's trailing 人 (`4-6人` -> `4-6`), so the view words the count per language.
+    public var playersValue: String? {
+        guard let players else { return nil }
+        let trimmed = players.hasSuffix("人") ? String(players.dropLast()) : players
+        return trimmed.trimmingCharacters(in: .whitespaces)
+    }
     public let durationMinutes: Double?
     /// Public `api/template/info` id. Nil when the row has no positive id (the row stays a label).
     public let publicTemplateID: Int?

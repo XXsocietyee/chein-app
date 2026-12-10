@@ -249,7 +249,7 @@ enum HomeCityCentre {
         "济南": (36.6512, 117.1201), "合肥": (31.8206, 117.2272),
     ]
     static func coordinate(for city: String) -> RoamCoordinate? {
-        let key = city.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "市", with: "")
+        let key = city.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: HomeIndexParityPresentation.citySuffix, with: "")
         guard let pair = table[key] else { return nil }
         return RoamCoordinate(latitude: pair.0, longitude: pair.1)
     }

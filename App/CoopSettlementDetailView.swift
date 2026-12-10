@@ -331,39 +331,42 @@ import SwiftUI
     }
 
     /// `CoopClubSettlementDetail` keeps the MP's Chinese status / label words; these map them to catalog keys so en reads English.
+    private static let statusKeys: [String: String] = [
+        "已作废": "club.settlementDetail.status.void",
+        "待入账": "club.settlementDetail.status.pending",
+        "待核验": "club.settlementDetail.status.unverified",
+        "已入账": "club.settlementDetail.status.credited",
+    ]
+
+    private static let amountLabelKeys: [String: String] = [
+        "待入账金额": "club.settlementDetail.amount.pending",
+        "作废前核算净额": "club.settlementDetail.amount.void",
+    ]
+
+    private static let lineTypeKeys: [String: String] = [
+        "主办保底": "merchantCoop.settlement.lineType.guarantee",
+        "主办分成": "merchantCoop.settlement.lineType.margin",
+    ]
+
     static func statusKey(_ text: String) -> String {
-        switch text {
-        case "已作废": return "club.settlementDetail.status.void"
-        case "待入账": return "club.settlementDetail.status.pending"
-        case "待核验": return "club.settlementDetail.status.unverified"
-        case "已入账": return "club.settlementDetail.status.credited"
-        default: return "cooperation.settlement.status.unknown"
-        }
+        statusKeys[text] ?? "cooperation.settlement.status.unknown"
     }
 
     static func statusTone(_ text: String) -> CYMiniBadgeTone {
-        switch text {
-        case "已作废": return .rejected
-        case "待入账": return .pending
-        case "已入账": return .accepted
+        switch statusKeys[text] ?? "" {
+        case "club.settlementDetail.status.void": return .rejected
+        case "club.settlementDetail.status.pending": return .pending
+        case "club.settlementDetail.status.credited": return .accepted
         default: return .muted
         }
     }
 
     static func amountLabelKey(_ text: String) -> String {
-        switch text {
-        case "待入账金额": return "club.settlementDetail.amount.pending"
-        case "作废前核算净额": return "club.settlementDetail.amount.void"
-        default: return "club.settlementDetail.amount.credited"
-        }
+        amountLabelKeys[text] ?? "club.settlementDetail.amount.credited"
     }
 
     static func lineTypeKey(_ text: String) -> String? {
-        switch text {
-        case "主办保底": return "merchantCoop.settlement.lineType.guarantee"
-        case "主办分成": return "merchantCoop.settlement.lineType.margin"
-        default: return nil
-        }
+        lineTypeKeys[text]
     }
 
     @ViewBuilder private func line(_ label: LocalizedStringKey, _ value: String) -> some View {

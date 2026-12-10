@@ -1385,6 +1385,7 @@ private enum CYParticipantAddressStore {
 }
 
 @MainActor struct CYParticipantAddressListView: View {
+    @Environment(\.locale) private var locale
     @AppStorage(CYParticipantAddressStore.storageKey) private var storedJSON = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var editingTarget: CYParticipantEditTarget?
@@ -1416,14 +1417,14 @@ private enum CYParticipantAddressStore {
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: records)
         }
         .background(CYDS.Tone.bg)
-        .cyLargePageTitle(verbatim: "常用参与人")
+        .cyLargePageTitle("participants.title")
         .cyTransparentEdgeNav()
         .cyFloatingPrimary {
             Button {
                 CYHaptics.selection.play()
                 editingTarget = .create
             } label: {
-                Text(verbatim: "新增参与人信息")
+                Text("participants.add")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.cy(.primary))
@@ -1448,10 +1449,10 @@ private enum CYParticipantAddressStore {
                 get: { pendingDelete != nil },
                 set: { if !$0 { pendingDelete = nil } }
             ),
-            title: "删除参与人信息？",
-            message: "删除后将无法恢复，请确认是否继续。",
-            primaryTitle: "确认删除",
-            secondaryTitle: "取消",
+            title: appLocalized("participants.delete.title", locale: locale),
+            message: appLocalized("participants.delete.message", locale: locale),
+            primaryTitle: appLocalized("participants.delete.confirm", locale: locale),
+            secondaryTitle: appLocalized("action.cancel", locale: locale),
             onPrimary: {
                 if let target = pendingDelete {
                     let updated = CYParticipantAddressStore.remove(id: target.id, from: records)
@@ -1466,8 +1467,8 @@ private enum CYParticipantAddressStore {
         )
         .cyRevolutFloatingConfirmCard(
             isPresented: $showsSavedCard,
-            headline: "参与人信息已保存",
-            subtitle: "报名活动时可直接选用"
+            headline: appLocalized("participants.saved.headline", locale: locale),
+            subtitle: appLocalized("participants.saved.subtitle", locale: locale)
         )
     }
 
@@ -1478,10 +1479,10 @@ private enum CYParticipantAddressStore {
                     .cyText(.sectionTitle)
                     .foregroundStyle(CYDS.Tone.text3)
                     .accessibilityHidden(true)
-                Text(verbatim: "还没有参与人信息")
+                Text("participants.empty.title")
                     .cyText(.cardTitle, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text)
-                Text(verbatim: "报名活动需要填写联系人；新增后可在报名时直接选用")
+                Text("participants.empty.message")
                     .cyText(.meta)
                     .foregroundStyle(CYDS.Tone.text2)
                     .multilineTextAlignment(.center)
@@ -1510,7 +1511,7 @@ private enum CYParticipantAddressStore {
                             .foregroundStyle(CYDS.Tone.text2)
                         Spacer(minLength: 0)
                         if record.isDefault {
-                            CYSemanticStatusBadge(.approved, title: "默认")
+                            CYSemanticStatusBadge(.approved, title: appLocalized("participants.default.badge", locale: locale))
                         }
                     }
 
@@ -1533,7 +1534,7 @@ private enum CYParticipantAddressStore {
                         storedJSON = CYParticipantAddressStore.encode(updated)
                         CYHaptics.selection.play()
                     } label: {
-                        Text(verbatim: "设为默认")
+                        Text("participants.default.set")
                             .cyText(.label, weight: .medium)
                             .foregroundStyle(CYDS.Tone.link)
                     }
@@ -1544,7 +1545,7 @@ private enum CYParticipantAddressStore {
                     CYHaptics.selection.play()
                     editingTarget = .edit(record)
                 } label: {
-                    Text(verbatim: "编辑")
+                    Text("participants.action.edit")
                         .cyText(.label, weight: .medium)
                         .foregroundStyle(CYDS.Tone.text2)
                 }
@@ -1553,7 +1554,7 @@ private enum CYParticipantAddressStore {
                     CYHaptics.warning.play()
                     pendingDelete = record
                 } label: {
-                    Text(verbatim: "删除")
+                    Text("participants.action.delete")
                         .cyText(.label, weight: .medium)
                         .foregroundStyle(CYDS.Tone.danger)
                 }
@@ -1569,13 +1570,13 @@ private enum CYParticipantAddressStore {
         var parts: [String] = []
         let idLast4 = record.idLast4.trimmingCharacters(in: .whitespacesAndNewlines)
         if !idLast4.isEmpty {
-            parts.append("证件后四位 ****\(idLast4)")
+            parts.append(appLocalized("participants.idLast4 \(idLast4)", locale: locale))
         }
         let emergency = record.emergencyContact.trimmingCharacters(in: .whitespacesAndNewlines)
         if !emergency.isEmpty {
-            parts.append("紧急联系人：\(emergency)")
+            parts.append(appLocalized("participants.emergency \(emergency)", locale: locale))
         }
-        return parts.isEmpty ? "用于报名联系和到场核验" : parts.joined(separator: " · ")
+        return parts.isEmpty ? appLocalized("participants.purpose", locale: locale) : parts.joined(separator: " · ")
     }
 }
 
@@ -1601,6 +1602,7 @@ private enum CYParticipantEditTarget: Identifiable {
 @MainActor struct CYParticipantAddressEditSheet: View {
     let initial: CYParticipantRecord?
     let onSave: (CYParticipantRecord) -> Void
+    @Environment(\.locale) private var locale
 
     @State private var fullName: String
     @State private var mobilePhone: String
@@ -1655,26 +1657,26 @@ private enum CYParticipantEditTarget: Identifiable {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                    Text(verbatim: "用于报名联系和到场核验，不会公开展示，也不用于配送。")
+                    Text("participants.edit.notice")
                         .cyText(.meta)
                         .foregroundStyle(CYDS.Tone.text2)
                         .padding(.horizontal, CYDS.Space.pageX)
 
                     VStack(spacing: CYDS.Space.x3) {
                         CYRevolutField(
-                            label: "姓名 *",
+                            label: appLocalized("participants.edit.name.label", locale: locale),
                             text: $fullName,
-                            placeholder: "输入参与人姓名",
+                            placeholder: appLocalized("participants.edit.name.placeholder", locale: locale),
                             errorMessage: nameError,
                             maxLength: 30
                         )
                         .accessibilityIdentifier("participant.edit.name")
 
                         CYRevolutField(
-                            label: "手机号 *",
+                            label: appLocalized("participants.edit.phone.label", locale: locale),
                             text: $mobilePhone,
-                            placeholder: "输入联系手机号",
-                            helper: "仅用于报名通知与到场核验",
+                            placeholder: appLocalized("participants.edit.phone.placeholder", locale: locale),
+                            helper: appLocalized("participants.edit.phone.helper", locale: locale),
                             errorMessage: phoneError,
                             maxLength: 20,
                             keyboard: .phonePad
@@ -1682,17 +1684,17 @@ private enum CYParticipantEditTarget: Identifiable {
                         .accessibilityIdentifier("participant.edit.phone")
 
                         CYRevolutField(
-                            label: "证件后四位（选填）",
+                            label: appLocalized("participants.edit.idLast4.label", locale: locale),
                             text: $idLast4,
-                            placeholder: "用于实名活动核验，如 1234",
+                            placeholder: appLocalized("participants.edit.idLast4.placeholder", locale: locale),
                             maxLength: 4
                         )
                         .accessibilityIdentifier("participant.edit.idLast4")
 
                         CYRevolutField(
-                            label: "紧急联系人（选填）",
+                            label: appLocalized("participants.edit.emergency.label", locale: locale),
                             text: $emergencyContact,
-                            placeholder: "姓名及电话，便于突发联系",
+                            placeholder: appLocalized("participants.edit.emergency.placeholder", locale: locale),
                             maxLength: 40
                         )
                         .accessibilityIdentifier("participant.edit.emergency")
@@ -1701,7 +1703,7 @@ private enum CYParticipantEditTarget: Identifiable {
 
                     CYGroupedSectionCard {
                         CYNativeToggleRow(
-                            title: "设为默认参与人",
+                            title: appLocalized("participants.edit.default", locale: locale),
                             isOn: $isDefault
                         )
                         .accessibilityIdentifier("participant.edit.default")
@@ -1720,14 +1722,14 @@ private enum CYParticipantEditTarget: Identifiable {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(CYDS.Tone.bg)
-            .navigationTitle(Text(verbatim: initial == nil ? "新增参与人" : "编辑参与人"))
+            .navigationTitle(Text(LocalizedStringKey(initial == nil ? "participants.edit.titleNew" : "participants.edit.titleEdit")))
             .navigationBarTitleDisplayMode(.inline)
             .cyTransparentEdgeNav()
             .cyFloatingPrimary {
                 Button {
                     handleSave()
                 } label: {
-                    Text(verbatim: "保存参与人信息")
+                    Text("participants.edit.save")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.cy(.primary))
@@ -1747,14 +1749,16 @@ private enum CYParticipantEditTarget: Identifiable {
 
     private func handleSave() {
         if trimmedName.isEmpty {
-            nameError = "请填写参与人姓名"
-            validationError = "请填写参与人姓名"
+            let message = appLocalized("participants.edit.nameRequired", locale: locale)
+            nameError = message
+            validationError = message
             CYHaptics.warning.play()
             return
         }
         if !isValidPhone {
-            phoneError = "请填写正确的手机号"
-            validationError = "请填写正确的手机号"
+            let message = appLocalized("participants.edit.phoneInvalid", locale: locale)
+            phoneError = message
+            validationError = message
             CYHaptics.warning.play()
             return
         }
