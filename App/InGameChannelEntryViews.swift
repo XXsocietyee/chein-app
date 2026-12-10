@@ -244,7 +244,7 @@ import SwiftUI
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cyPressable)
             .accessibilityLabel(Text(titleKey))
             .accessibilityIdentifier(accessibilityID)
             .modifier(InGameChannelPresentationModifier(model: model, scope: scope, host: host, reloadTrigger: reloadTrigger))

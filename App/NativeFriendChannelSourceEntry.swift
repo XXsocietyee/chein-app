@@ -58,6 +58,7 @@ import SwiftUI
     @State private var selected: NativeFriendChannelMember?
     @State private var message = ""
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     init(source: NativeFriendChannelSourceFlow) { self.source = source; _navigation = StateObject(wrappedValue: NativeFriendHomeNavigation(source.friend)) }
     private var friend: NativeFriendFlow { navigation.flow }
     var body: some View {
@@ -109,7 +110,8 @@ import SwiftUI
                                 Button {
                                     selected = row
                                     // Sent as the request text, so it keeps the original wording; the player can edit it before review.
-                                    message = "我们在《" + String(String.UnicodeScalarView(source.channelName.unicodeScalars.prefix(36))) + "》频道认识"
+                                    let channelName = String(String.UnicodeScalarView(source.channelName.unicodeScalars.prefix(36)))
+                                    message = appLocalized("d7.channelMembers.metIn \(channelName)", locale: locale)
                                 } label: { Text("d7.channelMembers.add") }
                                     .buttonStyle(.cy(.text, fullWidth: false)).disabled(!friend.canWrite)
                             }

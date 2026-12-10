@@ -45,8 +45,6 @@ public struct ClubChannelMessagingView: View {
     @Environment(\.dynamicTypeSize) private var composerTypeSize
     @Environment(\.ugcSafetyContext) private var ugcSafety
 
-    private func copy(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
-
     private enum ChannelToolbarTool: String, Identifiable {
         case search
         case pins
@@ -220,8 +218,8 @@ public struct ClubChannelMessagingView: View {
                 moderationBannerView(banner)
             }
             if directoryProjection.groups.isEmpty {
-                let emptyTitle = copy("暂无频道", "No channels yet")
-                let emptyDesc = copy("主理人创建频道后，这里会显示频道列表。", "Channels will appear here once the club owner creates them.")
+                let emptyTitle = appLocalized("club.channel.empty.title", locale: locale)
+                let emptyDesc = appLocalized("club.channel.empty.message", locale: locale)
                 CYEmptyState(systemImage: "number", verbatimTitle: emptyTitle, verbatimSubtitle: emptyDesc)
                     .frame(maxHeight: .infinity)
             } else if isCompact && showChannelList {
@@ -326,7 +324,7 @@ public struct ClubChannelMessagingView: View {
                 .font(.footnote)
             Spacer()
             if banner.canRetry {
-                Button(copy("重试", "Retry")) {
+                Button(appLocalized("action.retry", locale: locale)) {
                     Task {
                         _ = await moderationCoordinator.retryLastFailedAction(locale: locale)
                         refreshDirectoryProjection()
@@ -338,7 +336,7 @@ public struct ClubChannelMessagingView: View {
             Button {
                 moderationCoordinator.clearBanner()
             } label: {
-                Text(copy("关闭", "Dismiss"))
+                Text(appLocalized("action.close", locale: locale))
                     .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                     .contentShape(Rectangle())
             }
@@ -360,9 +358,9 @@ public struct ClubChannelMessagingView: View {
 
     private func replyLine(_ target: MessagingMessage) -> String {
         let id = target.senderID ?? 0
-        let name = target.senderName ?? copy("成员 #\(id)", "Member #\(id)")
+        let name = target.senderName ?? appLocalized("club.channel.member.fallback \(String(id))", locale: locale)
         let body = target.content ?? ""
-        return copy("回复 \(name)：\(body)", "Replying to \(name): \(body)")
+        return appLocalized("club.channel.reply.line \(name) \(body)", locale: locale)
     }
 
     /// ADA 1128 d4-channel-chat: one header only. The channel name, list button and 更多 live in the navigation bar
@@ -424,8 +422,8 @@ public struct ClubChannelMessagingView: View {
                     .frame(width: 60, height: 46)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(verbatim: copy("返回消息列表", "Back to messages")))
+                .buttonStyle(.cyPressable)
+                .accessibilityLabel(Text(verbatim: appLocalized("club.channel.backToMessages", locale: locale)))
 
                 Divider()
                     .frame(width: 28)
@@ -470,8 +468,8 @@ public struct ClubChannelMessagingView: View {
                         .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(copy("频道列表", "Channel list"))
+                .buttonStyle(.cyPressable)
+                .accessibilityLabel(appLocalized("club.channel.list", locale: locale))
                 .accessibilityIdentifier("club.channel.backToList")
             }
         }
@@ -502,7 +500,7 @@ public struct ClubChannelMessagingView: View {
                     .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cyPressable)
             .accessibilityIdentifier("im.chat.more")
             .cyOptionDialog(
                 appLocalized("im.chat.more", locale: locale),
@@ -643,7 +641,7 @@ public struct ClubChannelMessagingView: View {
             )
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cyPressable)
         .sensoryFeedback(.selection, trigger: isSelected)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityValue(Text(verbatim: channelSpokenValue(channel)))
@@ -651,7 +649,7 @@ public struct ClubChannelMessagingView: View {
 
     /// a11y-dt r3 run 41: VoiceOver read the badge as a bare "2" / "@2" ("at 2"); speak what the count means.
     private func mentionSpoken(_ count: Int) -> String {
-        copy("\(count) 条@提及", count == 1 ? "1 mention" : "\(count) mentions")
+        appLocalized("club.channel.mentions \(count)", locale: locale)
     }
 
     private func channelSpokenValue(_ channel: ChannelDiscordItemProjection) -> String {
@@ -660,10 +658,10 @@ public struct ClubChannelMessagingView: View {
         }
         if channel.unreadBadgeText != nil {
             let unread = channel.unreadCount ?? 0
-            return copy("\(unread) 条未读", "\(unread) unread")
+            return appLocalized("club.channel.unread \(unread)", locale: locale)
         }
         if channel.isMuted {
-            return copy("免打扰", "Muted")
+            return appLocalized("club.channel.muted", locale: locale)
         }
         return ""
     }
@@ -735,7 +733,7 @@ public struct ClubChannelMessagingView: View {
                         _ = viewportState.jumpToBottomClearingNewMessages()
                     } label: {
                         Label(
-                            copy("\(viewportState.pendingNewMessageCount) 条新消息 · 点击跳转到底部", "\(viewportState.pendingNewMessageCount) new messages · Jump to present"),
+                            appLocalized("club.channel.newMessages.jump \(viewportState.pendingNewMessageCount)", locale: locale),
                             systemImage: "arrow.down.circle.fill"
                         )
                         .font(.subheadline.weight(.semibold))
@@ -807,10 +805,10 @@ public struct ClubChannelMessagingView: View {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cyPressable)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
-                    .accessibilityLabel(copy("取消回复", "Cancel reply"))
+                    .accessibilityLabel(appLocalized("club.channel.reply.cancel", locale: locale))
                 }
                 .accessibilityElement(children: .contain)
                 .padding(.horizontal, 12)
@@ -821,7 +819,7 @@ public struct ClubChannelMessagingView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "megaphone")
                         .accessibilityHidden(true).foregroundStyle(.secondary)
-                    Text(copy("当前为公告频道，仅主理人与管理员可发布通知", "This is an announcement channel. Only club owners and admins can post notices."))
+                    Text(appLocalized("club.channel.announcement.notice", locale: locale))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -842,8 +840,8 @@ public struct ClubChannelMessagingView: View {
                             .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text(verbatim: copy("添加图片、位置或路线", "Add a photo, location, or route")))
+                    .buttonStyle(.cyPressable)
+                    .accessibilityLabel(Text(verbatim: appLocalized("club.channel.composer.attach", locale: locale)))
                     .accessibilityIdentifier("im.composer.plus")
                     .cyOptionDialog(
                         appLocalized("message.send.button", locale: locale),
@@ -881,7 +879,7 @@ public struct ClubChannelMessagingView: View {
                     }
                     .buttonStyle(.plain)
                     .sensoryFeedback(.impact(weight: .light), trigger: sendStateMachine.recordsByClientID.count)
-                    .accessibilityLabel(copy("发送", "Send"))
+                    .accessibilityLabel(appLocalized("club.channel.send", locale: locale))
                     .disabled(isEmptyDraft)
                 }
                 .padding(.horizontal, CYDS.Space.x3)
@@ -983,7 +981,7 @@ public struct ClubChannelMessagingView: View {
     }
 
     private func sendRouteShareChannelMessage(_ topic: TopicSummary) {
-        let body = copy("【路线分享】\(topic.name) (#\(topic.id))", "[Route] \(topic.name) (#\(topic.id))")
+        let body = appLocalized("club.channel.routeShare.body \(topic.name) \(String(topic.id))", locale: locale)
         let channelID = Int(selectedChannelID)
         let clientID = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
         _ = sendStateMachine.enqueueOptimistic(
@@ -1030,7 +1028,7 @@ public struct ClubChannelMessagingView: View {
         guard let safetyService else {
             _ = sendStateMachine.markFailed(
                 clientMessageID: clientMessageID,
-                reason: copy("发信服务不可用", "Send service unavailable")
+                reason: appLocalized("club.channel.send.unavailable", locale: locale)
             )
             return
         }
@@ -1054,7 +1052,7 @@ public struct ClubChannelMessagingView: View {
         } catch {
             _ = sendStateMachine.markFailed(
                 clientMessageID: clientMessageID,
-                reason: copy("发送失败，请重试", "Send failed, please retry")
+                reason: appLocalized("club.channel.send.failedRetry", locale: locale)
             )
         }
     }
@@ -1080,18 +1078,23 @@ private struct ChannelBurstGroupCard: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private func copy(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
-
     /// a11y-dt r3: header / reply / attachment / send-state lines stack at AX sizes instead of squeezing side by side.
     private var lineLayout: AnyLayout {
         typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))
+    }
+
+    /// Official / owner badges get the info tint. Badges can be built in either UI language, so both catalog values match.
+    private static func isOfficialBadge(_ badge: String, locale: Locale) -> Bool {
+        let keys: [String.LocalizationValue] = ["club.channel.badge.official", "club.channel.badge.owner"]
+        let locales = [locale, Locale(identifier: "zh-Hans"), Locale(identifier: "en")]
+        return keys.contains { key in locales.contains { badge.contains(appLocalized(key, locale: $0)) } }
     }
 
     private var effectiveRoleBadge: String? {
         if let badge = group.senderRoleBadge, !badge.isEmpty {
             return badge
         }
-        return group.isSystemGroup ? copy("官方", "Official") : nil
+        return group.isSystemGroup ? appLocalized("club.channel.badge.official", locale: locale) : nil
     }
 
     var body: some View {
@@ -1157,7 +1160,7 @@ private struct ChannelBurstGroupCard: View {
                     .foregroundStyle(CYDS.Tone.text)
                     .fixedSize(horizontal: false, vertical: true)
                 if let badge = effectiveRoleBadge {
-                    let isOfficial = group.isSystemGroup || badge.contains("官方") || badge.contains("主理人")
+                    let isOfficial = group.isSystemGroup || Self.isOfficialBadge(badge, locale: locale)
                     Text(verbatim: badge)
                         .cyText(.caption)
                         .foregroundStyle(isOfficial ? CYDS.Tone.info : CYDS.Tone.text2)
@@ -1197,7 +1200,7 @@ private struct ChannelBurstGroupCard: View {
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                     if reply.threadReplyCount > 1 {
-                        Text(copy("\(reply.threadReplyCount) 条串内回复", "\(reply.threadReplyCount) thread replies"))
+                        Text(appLocalized("club.channel.thread.replies \(reply.threadReplyCount)", locale: locale))
                             .cyText(.caption)
                             .foregroundStyle(CYDS.Tone.info)
                     }
@@ -1242,7 +1245,7 @@ private struct ChannelBurstGroupCard: View {
             onToggleReactionPicker(item.id)
         }
         // a11y-dt r3: Reply is reachable from the VoiceOver actions rotor, not only the long-press menu.
-        .accessibilityAction(named: Text(verbatim: copy("回复", "Reply"))) {
+        .accessibilityAction(named: Text(verbatim: appLocalized("club.channel.reply", locale: locale))) {
             onReply(item.message)
         }
         .contextMenu {
@@ -1250,7 +1253,7 @@ private struct ChannelBurstGroupCard: View {
                 Button {
                     onToggleReaction(emoji, item.id)
                 } label: {
-                    Text(verbatim: "\(emoji) \(copy("回应", "React"))")
+                    Text(verbatim: "\(emoji) \(appLocalized("club.channel.react", locale: locale))")
                 }
             }
 
@@ -1259,7 +1262,7 @@ private struct ChannelBurstGroupCard: View {
             Button {
                 onReply(item.message)
             } label: {
-                Label(copy("回复 / 串联讨论", "Reply / Start thread"), systemImage: "arrowshape.turn.up.left")
+                Label(appLocalized("club.channel.reply.thread", locale: locale), systemImage: "arrowshape.turn.up.left")
             }
 
             let senderID = item.message.senderID ?? 0
@@ -1276,7 +1279,7 @@ private struct ChannelBurstGroupCard: View {
                 Button(role: .destructive) {
                     onDeleteMessage(item.message)
                 } label: {
-                    Label(senderID == viewerMemberID ? copy("撤回消息", "Recall message") : copy("管理员删除消息", "Delete message (admin)"), systemImage: "trash")
+                    Label(senderID == viewerMemberID ? appLocalized("club.channel.message.recall", locale: locale) : appLocalized("club.channel.message.adminDelete", locale: locale), systemImage: "trash")
                 }
             }
         }
@@ -1291,7 +1294,7 @@ private struct ChannelBurstGroupCard: View {
                  ChannelOutboundSendPhase.verifyingReceipt.rawValue:
                 ProgressView()
                     .controlSize(.mini)
-                Text(sendState == ChannelOutboundSendPhase.verifyingReceipt.rawValue ? copy("正在校验发送回执…", "Verifying send receipt…") : copy("发送中…", "Sending…"))
+                Text(sendState == ChannelOutboundSendPhase.verifyingReceipt.rawValue ? appLocalized("club.channel.send.verifying", locale: locale) : appLocalized("club.channel.send.sending", locale: locale))
                     .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.text2)
             case ChannelOutboundSendPhase.failed.rawValue:
@@ -1299,15 +1302,15 @@ private struct ChannelBurstGroupCard: View {
                     .accessibilityHidden(true)
                     .foregroundStyle(CYDS.Tone.danger)
                     .cyText(.caption)
-                Text(copy("发送失败", "Failed to send"))
+                Text(appLocalized("club.channel.send.failed", locale: locale))
                     .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.danger)
                 if let cid = clientMessageID {
-                    Button(copy("重试（先核对回执）", "Retry (check receipt first)")) {
+                    Button(appLocalized("club.channel.send.retryChecked", locale: locale)) {
                         onRetrySend(cid)
                     }
                     .cyText(.caption)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cyPressable)
                     .frame(minHeight: CYSpacing.minTouchTarget)
                     .contentShape(Rectangle())
                 }
@@ -1352,7 +1355,7 @@ private struct ChannelBurstGroupCard: View {
                                         .stroke(reacted ? CYDS.Tone.accent.opacity(0.45) : CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
                                 )
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.cyPressable)
                             .sensoryFeedback(.selection, trigger: reacted)
                         }
                     }
@@ -1375,7 +1378,7 @@ private struct ChannelBurstGroupCard: View {
                                         in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous)
                                     )
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.cyPressable)
                             .sensoryFeedback(.selection, trigger: reacted)
                         }
                     }
@@ -1401,8 +1404,6 @@ public struct ClubChannelMemberRosterSheet: View {
     @State private var banReason = ""
     @State private var pendingUnban: ChannelModerationBanRecord?
     @State private var unbanNote = ""
-
-    private func copy(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
 
     /// a11y-dt r3: name + role tag (and the ban row's Unban button) stack at AX sizes.
     private var tagLayout: AnyLayout {
@@ -1438,14 +1439,14 @@ public struct ClubChannelMemberRosterSheet: View {
                                     .foregroundStyle(banner.isError ? CYColor.dangerText : CYColor.successText)
                             }
                             if banner.canRetry {
-                                Button(copy("重试", "Retry")) {
+                                Button(appLocalized("action.retry", locale: locale)) {
                                     Task {
                                         _ = await coordinator.retryLastFailedAction(locale: locale)
                                     }
                                 }
                                 .accessibilityIdentifier("club.channel.roster.retryButton")
                             }
-                            Button(copy("关闭", "Dismiss")) {
+                            Button(appLocalized("action.close", locale: locale)) {
                                 coordinator.clearBanner()
                             }
                         }
@@ -1464,13 +1465,13 @@ public struct ClubChannelMemberRosterSheet: View {
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
                                             if coordinator.blockedSenderIDs.contains(member.memberID) {
-                                                Text(copy("已拉黑", "Blocked"))
+                                                Text(appLocalized("club.channel.blocked", locale: locale))
                                                     .font(.caption)
                                                     .foregroundStyle(CYColor.dangerText)
                                             }
                                         }
                                         if let expires = member.expiresText, !expires.isEmpty {
-                                            Text(copy("角色有效期至 \(expires)", "Role valid until \(expires)"))
+                                            Text(appLocalized("club.channel.role.validUntil \(expires)", locale: locale))
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
                                         }
@@ -1481,7 +1482,7 @@ public struct ClubChannelMemberRosterSheet: View {
                                 .accessibilityElement(children: .combine)
                                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                     if member.memberID != policy.viewerMemberID {
-                                        Button(copy("举报", "Report")) {
+                                        Button(appLocalized("club.channel.report", locale: locale)) {
                                             Task {
                                                 _ = await coordinator.reportUser(
                                                     targetMemberID: member.memberID,
@@ -1495,16 +1496,16 @@ public struct ClubChannelMemberRosterSheet: View {
                                         }
                                         // a11y-dt r3: white swipe label on yellow was ~1.5:1; indigo is ~6:1 (light) / ~5:1 (dark).
                                         .tint(.indigo)
-                                        .accessibilityLabel(Text(verbatim: copy("举报", "Report")))
+                                        .accessibilityLabel(Text(verbatim: appLocalized("club.channel.report", locale: locale)))
                                         .accessibilityIdentifier("club.channel.roster.report")
 
                                         if policy.canRemoveOrBanMembers {
                                             // mp-club r3 pass 117 (MP governance banMember modal / club detail remove): confirm first.
-                                            Button(copy("移除", "Remove"), role: .destructive) {
+                                            Button(appLocalized("club.channel.remove", locale: locale), role: .destructive) {
                                                 pendingRemoval = member
                                             }
 
-                                            Button(copy("封禁", "Ban"), role: .destructive) {
+                                            Button(appLocalized("club.channel.ban", locale: locale), role: .destructive) {
                                                 banReason = ""
                                                 pendingBan = member
                                             }
@@ -1516,13 +1517,13 @@ public struct ClubChannelMemberRosterSheet: View {
                     }
 
                     if policy.canRemoveOrBanMembers && !coordinator.activeBans.isEmpty {
-                        Section(copy("封禁名单（管理员）", "Active Bans (Admin)")) {
+                        Section(appLocalized("club.channel.bans.section", locale: locale)) {
                             ForEach(coordinator.activeBans) { ban in
                                 banRowLayout {
                                     VStack(alignment: .leading, spacing: 2) {
                                         tagLayout {
                                             Text(ban.nickname)
-                                            Text(ban.platformOnly ? copy("平台封禁", "Platform Ban") : copy("俱乐部封禁", "Club Ban"))
+                                            Text(ban.platformOnly ? appLocalized("club.channel.ban.platform", locale: locale) : appLocalized("club.channel.ban.club", locale: locale))
                                                 .font(.caption)
                                                 .foregroundStyle(CYColor.dangerText)
                                         }
@@ -1532,7 +1533,7 @@ public struct ClubChannelMemberRosterSheet: View {
                                     }
                                     .accessibilityElement(children: .combine)
                                     Spacer(minLength: 0)
-                                    Button(copy("解除封禁", "Unban")) {
+                                    Button(appLocalized("club.channel.unban", locale: locale)) {
                                         unbanNote = ""
                                         pendingUnban = ban
                                     }
@@ -1545,11 +1546,11 @@ public struct ClubChannelMemberRosterSheet: View {
                 }
                 .scrollContentBackground(.hidden)
                 .background(CYDS.Tone.bg)
-            .navigationTitle(copy("\(clubName) · 成员与身份组", "\(clubName) · Members & Roles"))
+            .navigationTitle(appLocalized("club.channel.roster.title \(clubName)", locale: locale))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(copy("完成", "Done")) { dismiss() }
+                    Button(appLocalized("action.done", locale: locale)) { dismiss() }
                 }
             }
             .modifier(
@@ -1581,8 +1582,6 @@ private struct ChannelRosterModerationPrompts: ViewModifier {
     @ObservedObject var coordinator: ClubChannelModerationCoordinator
     @Environment(\.locale) private var locale
 
-    private func copy(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
-
     private var removalName: String { pendingRemoval?.nickname ?? "" }
     private var banName: String { pendingBan?.nickname ?? "" }
     private var unbanName: String { pendingUnban?.nickname ?? "" }
@@ -1600,32 +1599,32 @@ private struct ChannelRosterModerationPrompts: ViewModifier {
     func body(content: Content) -> some View {
         content
             .cyDialogSheet(
-                Text(verbatim: copy("移出 \(removalName)？", "Remove \(removalName)?")),
+                Text(verbatim: appLocalized("club.channel.remove.confirm \(removalName)", locale: locale)),
                 isPresented: flag($pendingRemoval)
             ) {
-                Button(copy("取消", "Cancel"), role: .cancel) { pendingRemoval = nil }
-                Button(copy("移出", "Remove"), role: .destructive) { confirmRemoval() }
+                Button(appLocalized("action.cancel", locale: locale), role: .cancel) { pendingRemoval = nil }
+                Button(appLocalized("club.channel.remove.action", locale: locale), role: .destructive) { confirmRemoval() }
             } message: {
-                Text(verbatim: copy("对方会离开俱乐部和群聊，之后可以重新申请加入。", "They leave the club and its chats. They can apply to join again later."))
+                Text(verbatim: appLocalized("club.channel.remove.message", locale: locale))
             }
             .cyDialogSheet(
-                Text(verbatim: copy("确认封禁 \(banName)", "Ban \(banName)?")),
+                Text(verbatim: appLocalized("club.channel.ban.confirm \(banName)", locale: locale)),
                 isPresented: flag($pendingBan)
             ) {
-                TextField(copy("填写封禁原因（必填）", "Reason for the ban (required)"), text: $banReason)
-                Button(copy("取消", "Cancel"), role: .cancel) { pendingBan = nil }
-                Button(copy("确认封禁", "Ban"), role: .destructive) { confirmBan() }
+                TextField(appLocalized("club.channel.ban.reason", locale: locale), text: $banReason)
+                Button(appLocalized("action.cancel", locale: locale), role: .cancel) { pendingBan = nil }
+                Button(appLocalized("club.channel.ban.action", locale: locale), role: .destructive) { confirmBan() }
                     .disabled(trimmedBanReason.isEmpty)
             } message: {
-                Text(verbatim: copy("封禁后对方立即失去成员身份与群聊入口；解封只恢复申请资格，成员身份不会自动恢复。", "They lose membership and chat access at once. Lifting the ban only lets them apply again; membership is not restored."))
+                Text(verbatim: appLocalized("club.channel.ban.message", locale: locale))
             }
             .cyDialogSheet(
-                Text(verbatim: copy("解除 \(unbanName) 的封禁", "Lift the ban on \(unbanName)?")),
+                Text(verbatim: appLocalized("club.channel.unban.confirm \(unbanName)", locale: locale)),
                 isPresented: unbanShown
             ) {
-                TextField(copy("填写复核说明（可选）", "Review note (optional)"), text: $unbanNote)
-                Button(copy("取消", "Cancel"), role: .cancel) { pendingUnban = nil }
-                Button(copy("解除封禁", "Unban")) { confirmUnban() }
+                TextField(appLocalized("club.channel.unban.note", locale: locale), text: $unbanNote)
+                Button(appLocalized("action.cancel", locale: locale), role: .cancel) { pendingUnban = nil }
+                Button(appLocalized("club.channel.unban", locale: locale)) { confirmUnban() }
             }
     }
 
@@ -1698,8 +1697,6 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
     @State private var reloadRevision: UInt64 = 0
     @Environment(\.locale) private var locale
 
-    private func copy(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
-
     public init(
         club: ClubRecord,
         reader: Reader,
@@ -1733,8 +1730,8 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
                 .accessibilityIdentifier("club.channels.loading")
 
             case let .failed(message, _):
-                let titleText = copy("频道加载失败", "Couldn't load channels")
-                let retryText = copy("重试", "Retry")
+                let titleText = appLocalized("club.channel.load.failed", locale: locale)
+                let retryText = appLocalized("action.retry", locale: locale)
                 CYEmptyState(
                     systemImage: "exclamationmark.triangle",
                     LocalizedStringKey(stringLiteral: titleText),
@@ -1771,7 +1768,7 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
             }
         }
         .background(CYDS.Tone.bg)
-        .navigationTitle(copy("\(club.name) · 频道", "\(club.name) · Channels"))
+        .navigationTitle(appLocalized("club.channel.title \(club.name)", locale: locale))
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
         .cyPushedChrome()
@@ -1785,7 +1782,7 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
         phase = .loading
         let identity = reader.clubIdentity
         guard identity.isSignedIn, (club.isOwner || club.isJoined) else {
-            phase = .failed(copy("加入俱乐部后即可访问频道消息。", "Join the club to access channel messages."), retry: nil)
+            phase = .failed(appLocalized("club.channel.joinRequired", locale: locale), retry: nil)
             return
         }
         let viewerID = max(1, identity.accountID ?? 1)
@@ -1825,19 +1822,19 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
                 if member.isOwner {
                     tier = .owner
                     code = "CLUB_OWNER"
-                    badge = copy("主理人", "Owner")
+                    badge = appLocalized("club.channel.badge.owner", locale: locale)
                 } else if member.isAdmin {
                     tier = .operatorAdmin
                     code = "CLUB_OPERATOR"
-                    badge = copy("管理员", "Admin")
+                    badge = appLocalized("club.channel.badge.admin", locale: locale)
                 } else {
                     tier = .member
                     code = "MEMBER"
-                    badge = copy("成员", "Member")
+                    badge = appLocalized("club.channel.badge.member", locale: locale)
                 }
                 return ChannelMemberRoleItem(
                     memberID: member.memberId,
-                    nickname: member.trimmedNickname ?? copy("成员 #\(member.memberId)", "Member #\(member.memberId)"),
+                    nickname: member.trimmedNickname ?? appLocalized("club.channel.member.fallback \(String(member.memberId))", locale: locale),
                     avatar: member.avatar ?? "",
                     tier: tier,
                     roleCode: code,
@@ -1848,13 +1845,13 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
             return
         } catch let failure as ClubReadFailure where failure.isUnauthorized {
             onSignIn?()
-            phase = .failed(copy("登录状态已失效，请重新登录后重试。", "Your session expired. Please sign in again."), retry: nil)
+            phase = .failed(appLocalized("club.channel.sessionExpired", locale: locale), retry: nil)
             return
         } catch {
             mappedRoster = [
                 ChannelMemberRoleItem(
                     memberID: viewerID,
-                    nickname: club.isOwner ? (club.leaderName ?? copy("主理人", "Owner")) : copy("成员 #\(viewerID)", "Member #\(viewerID)"),
+                    nickname: club.isOwner ? (club.leaderName ?? appLocalized("club.channel.badge.owner", locale: locale)) : appLocalized("club.channel.member.fallback \(String(viewerID))", locale: locale),
                     tier: viewerTier,
                     roleCode: viewerTier == .owner ? "CLUB_OWNER" : (viewerTier == .operatorAdmin ? "CLUB_OPERATOR" : "MEMBER"),
                     badgeLabel: viewerTier.sectionTitle(locale: locale)
@@ -1884,7 +1881,7 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
         } catch let serviceError as ChannelSafetyServiceError {
             phase = .failed(serviceError.localizedDescription(locale: locale), retry: nil)
         } catch {
-            phase = .failed(copy("无法加载俱乐部频道列表，请点击重试。", "Failed to load club channels. Tap Retry to try again."), retry: nil)
+            phase = .failed(appLocalized("club.channel.load.failedRetry", locale: locale), retry: nil)
         }
     }
 }
@@ -1899,8 +1896,6 @@ struct ChannelMessageModerationPrompts: ViewModifier {
     let onDelete: (MessagingMessage) -> Void
 
     @Environment(\.locale) private var locale
-
-    private func copy(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
 
     private var reportShown: Binding<Bool> {
         Binding(get: { pendingReport != nil }, set: { if !$0 { pendingReport = nil } })
@@ -1922,32 +1917,32 @@ struct ChannelMessageModerationPrompts: ViewModifier {
                 titleVisibility: .visible,
                 presenting: pendingReport
             ) { msg in
-                Button(copy("垃圾广告或诈骗", "Spam or scam"), role: .destructive) {
-                    onReport(msg, "垃圾广告或诈骗")
+                Button(appLocalized("club.channel.message.report.spam", locale: locale), role: .destructive) {
+                    onReport(msg, appLocalized("club.channel.message.report.spam", locale: locale))
                 }
-                Button(copy("骚扰或辱骂", "Harassment or abuse"), role: .destructive) {
-                    onReport(msg, "骚扰或辱骂")
+                Button(appLocalized("club.channel.message.report.harassment", locale: locale), role: .destructive) {
+                    onReport(msg, appLocalized("club.channel.message.report.harassment", locale: locale))
                 }
-                Button(copy("违法或令人反感的内容", "Illegal or objectionable content"), role: .destructive) {
-                    onReport(msg, "违法或令人反感的内容")
+                Button(appLocalized("club.channel.message.report.illegal", locale: locale), role: .destructive) {
+                    onReport(msg, appLocalized("club.channel.message.report.illegal", locale: locale))
                 }
                 Button("action.cancel", role: .cancel) {}
             } message: { _ in
-                Text(verbatim: copy("确认举报？平台将尽快处理。", "Report this message? We'll review it as soon as possible."))
+                Text(verbatim: appLocalized("club.channel.message.report.confirm", locale: locale))
             }
             .cyDialogSheet(
-                deleteIsOwn ? copy("撤回这条消息？", "Recall this message?") : copy("删除这条消息？", "Delete this message?"),
+                deleteIsOwn ? appLocalized("club.channel.message.recall.confirm", locale: locale) : appLocalized("club.channel.message.delete.confirm", locale: locale),
                 isPresented: deleteShown,
                 titleVisibility: .visible,
                 presenting: pendingDelete
             ) { msg in
-                Button(deleteIsOwn ? copy("撤回", "Recall") : copy("删除", "Delete"), role: .destructive) {
+                Button(deleteIsOwn ? appLocalized("club.channel.recall", locale: locale) : appLocalized("club.channel.delete", locale: locale), role: .destructive) {
                     onDelete(msg)
                 }
                 .accessibilityIdentifier("club.channel.message.deleteConfirm")
                 Button("action.cancel", role: .cancel) {}
             } message: { _ in
-                Text(verbatim: copy("频道里的所有人都将看不到这条消息，此操作无法撤销。", "Everyone in the channel will stop seeing it. This can't be undone."))
+                Text(verbatim: appLocalized("club.channel.message.delete.message", locale: locale))
             }
     }
 }

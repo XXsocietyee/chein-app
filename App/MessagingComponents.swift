@@ -538,8 +538,8 @@ struct MessagingSenderName: View {
                         .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(verbatim: "清空"))
+                .buttonStyle(.cyPressable)
+                .accessibilityLabel(Text("messaging.search.clear"))
             }
         }
         .padding(.leading, CYDS.Space.x3)
@@ -649,7 +649,7 @@ struct MessagingSenderName: View {
                     .stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cyPressable)
         .accessibilityIdentifier("im.routePicker.select.\(row.id)")
     }
 
@@ -690,7 +690,7 @@ struct MessagingSenderName: View {
             HStack(spacing: CYDS.Space.x2) {
                 if let count = row.locationCount, count > 0 {
                     Label {
-                        Text(verbatim: "\(count) 站")
+                        Text("im.routePicker.stops \(count)")
                     } icon: {
                         Image(systemName: "mappin.and.ellipse")
                     }
@@ -750,7 +750,7 @@ struct CYTelegramChatWallpaper: View {
         ZStack {
             CYDS.Tone.bg
             Canvas { context, size in
-                let ink = Color.white.opacity(0.035)
+                let ink = CYDS.Tone.text.opacity(0.035)
                 let step: CGFloat = 28
                 let cols = Int(ceil(size.width / step)) + 1
                 let rows = Int(ceil(size.height / step)) + 1
@@ -847,7 +847,7 @@ struct CYTelegramMessageBubble<Sender: View, Content: View>: View {
                 .background(isOwn ? CYDS.Tone.accent : CYDS.Tone.card, in: bubbleShape)
                 .overlay {
                     if !isOwn {
-                        bubbleShape.stroke(Color.white.opacity(0.06), lineWidth: CYDS.Size.hairline)
+                        bubbleShape.stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
                     }
                 }
         }
@@ -1004,7 +1004,7 @@ struct CYTelegramReactionBar: View {
                             .stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
                     )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cyPressable)
             }
         }
         .frame(maxWidth: .infinity, alignment: isOwn ? .trailing : .leading)
@@ -1046,8 +1046,8 @@ struct CYTelegramReplyBanner: View {
                     .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(verbatim: "取消回复"))
+            .buttonStyle(.cyPressable)
+            .accessibilityLabel(Text("club.channel.reply.cancel"))
             .accessibilityIdentifier("im.chat.replyBanner.dismiss")
         }
         .padding(.leading, CYDS.Space.x3)
@@ -1272,7 +1272,7 @@ struct CYTelegramReplyBanner: View {
             .foregroundStyle(active ? CYDS.Tone.text : CYDS.Tone.text3)
             .frame(width: 36, height: 36)
             .cyGlass(in: Circle())
-            .overlay(Circle().stroke(Color.white.opacity(0.08), lineWidth: CYDS.Size.hairline))
+            .overlay(Circle().stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
             .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
             .contentShape(Rectangle())
     }
@@ -1344,7 +1344,7 @@ struct CYTelegramReplyBanner: View {
                     Circle()
                         .fill(Color.clear)
                         .cyGlass(in: Circle())
-                        .overlay(Circle().stroke(Color.white.opacity(0.08), lineWidth: CYDS.Size.hairline))
+                        .overlay(Circle().stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
                 }
             }
             .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
