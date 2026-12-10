@@ -194245,19 +194245,36 @@
         }
       }
     },
+    "myProject.loadFailedDetail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projects didn't load. Try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "项目加载失败，请重试"
+          }
+        }
+      }
+    },
     "myProject.loading" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loading projects…"
+            "value" : "Loading projects"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "项目加载中…"
+            "value" : "项目加载中"
           }
         }
       }
@@ -361040,13 +361057,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No node plays yet"
+            "value" : "No templates yet"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "还没有节点玩法"
+            "value" : "还没有模板"
           }
         }
       }
@@ -361074,13 +361091,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Play drafts didn't load"
+            "value" : "Couldn't load node plays"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "玩法草稿没加载出来"
+            "value" : "节点玩法加载失败"
           }
         }
       }
@@ -361115,6 +361132,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在加载你的节点玩法"
+          }
+        }
+      }
+    },
+    "templateOwnShelf.read.syncing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Syncing the latest node plays…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在同步最新节点玩法…"
           }
         }
       }
@@ -378656,6 +378690,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "我的资产"
+          }
+        }
+      }
+    },
+    "wallet.assets.amountUnconfirmed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount not confirmed yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金额待确认"
           }
         }
       }

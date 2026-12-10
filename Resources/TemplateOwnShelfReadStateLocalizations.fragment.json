@@ -65,22 +65,6 @@
         }
       }
     },
-    "templateOwnShelf.read.deniedHint": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check this account's permissions."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请确认当前账号的查看权限"
-          }
-        }
-      }
-    },
     "templateOwnShelf.read.loading": {
       "localizations": {
         "en": {
@@ -103,13 +87,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Play drafts didn't load"
+            "value": "Couldn't load node plays"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "玩法草稿没加载出来"
+            "value": "节点玩法加载失败"
           }
         }
       }
@@ -130,18 +114,19 @@
         }
       }
     },
-    "templateOwnShelf.read.failedKept": {
+    "templateOwnShelf.read.syncing": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refresh failed. Try again."
+            "value": "Syncing the latest node plays…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "刷新失败，请重试"
+            "value": "正在同步最新节点玩法…"
           }
         }
       }
@@ -151,29 +136,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No node plays yet"
+            "value": "No templates yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还没有节点玩法"
-          }
-        }
-      }
-    },
-    "templateOwnShelf.read.emptyHint": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plays you create while publishing routes appear here to reuse."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "发布路线时可以沉淀自己的节点互动，之后在这里复用和管理。"
+            "value": "还没有模板"
           }
         }
       }

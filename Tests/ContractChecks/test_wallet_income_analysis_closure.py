@@ -67,7 +67,7 @@ class WalletIncomeAnalysisClosureContracts(unittest.TestCase):
   # native-r2 me-account batch 2 (63c28ff09): system LabeledContent rows replace the local detail style.
   self.assertNotIn('WalletIncomeAnalysisDetailStyle',s);self.assertIn('LabeledContent { Text(verbatim: String(summary.unknownCount)) } label: { text("unknown") }',s)
   self.assertIn('if !dynamicTypeSize.isAccessibilitySize',s)
-  self.assertIn('else { monthRows(summary, currency: currency) }',s)
+  self.assertIn('else { monthRows(summary, currency: drawnCurrency) }',s)
  def testNativeRegressionScenariosAreAuthored(self):
   s=self.src('Tests/AppUnitTests/WalletIncomeAnalysisClosureTests.swift')
   self.assertEqual(len(re.findall(r'func test',s)),12)
