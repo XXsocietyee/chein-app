@@ -67,6 +67,8 @@ import QuestifyCore
     @Environment(\.socialRoamCapabilities) private var socialCapabilities
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
+    /// The appearance around the screen: the finish report shown in place of the live map follows it.
+    @Environment(\.colorScheme) private var surroundingScheme
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     /// ROAM-9b: the system setting, or the MP in-roam 减少动态效果 (`PlayReducedMotionPreference`, pages/roam/index.js:880).
     private var reduceMotion: Bool { _ = playReducedMotion; return systemReduceMotion || PlayReducedMotionPreference.isEnabled(in: .standard) }
@@ -1045,7 +1047,7 @@ import QuestifyCore
                     ) { phase in
                         Image(systemName: "flag.checkered")
                             .cyText(.bodyMedium)
-                            .foregroundStyle(phase == .completed ? Color.white : CYDS.Tone.danger)
+                            .foregroundStyle(phase == .completed ? CYDS.Tone.onMedia : CYDS.Tone.danger)
                             .frame(width: CYDS.Size.button, height: CYDS.Size.button)
                             .background(phase == .completed ? CYDS.Tone.danger : CYDS.Tone.card.opacity(0.88), in: Circle())
                             .cyGlass(in: Circle())
@@ -1420,6 +1422,9 @@ import QuestifyCore
         .background {
             RoamPausedBrowseLifetimeAnchor(presentation: browse).frame(width: 0, height: 0)
         }
+        // Dark-only screen (light-mode 12-10): the live roam map; the finish report that replaces it is an ordinary page.
+        .environment(\.colorScheme, finishReport == nil ? .dark : surroundingScheme)
+        .preferredColorScheme(finishReport == nil ? .dark : nil)
     }
     /// Mist v2: a closed loop pulls the camera back to show the whole loop, then it follows the walker again.
     private func mistPullBack(_ focus: MistCameraFocus?) {
@@ -2678,13 +2683,13 @@ struct RoamCheckinTarget: Identifiable {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
-                Image(systemName: "storefront.fill").foregroundStyle(.white).padding(CYDS.Space.x2)
+                Image(systemName: "storefront.fill").foregroundStyle(CYDS.Tone.onMedia).padding(CYDS.Space.x2)
             }
         }
         .frame(width: 40, height: 40)
         .background(tint)
         .clipShape(Circle())
-        .overlay(Circle().stroke(.white, lineWidth: 2))
+        .overlay(Circle().stroke(CYDS.Tone.onMedia, lineWidth: 2))
         .accessibilityHidden(true)
         .task(id: url) { image = await PlayerFeedImages.image(for: url, maxPixel: 120) }
     }

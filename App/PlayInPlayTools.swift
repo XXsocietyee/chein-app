@@ -783,12 +783,12 @@ struct PlayFaceDownRitualTarget: Identifiable {
                     if let title = ritual.title { Text(verbatim: title) } else { Text("play.ritual.title") }
                 }
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(CYDS.Tone.onMedia)
                 ZStack {
-                    Circle().stroke(Color.white.opacity(0.18), lineWidth: 6)
+                    Circle().stroke(CYDS.Tone.onMedia.opacity(0.18), lineWidth: 6)
                     Circle()
                         .trim(from: 0, to: CGFloat(ritual.seconds - left) / CGFloat(max(ritual.seconds, 1)))
-                        .stroke(Color.white, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                        .stroke(CYDS.Tone.onMedia, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .cyMotion(.smooth, value: left)
                     Group {
@@ -796,7 +796,7 @@ struct PlayFaceDownRitualTarget: Identifiable {
                         else { Text(verbatim: "\(left)s").cyNumericRoll(Double(left)) }
                     }
                     .font(.largeTitle.weight(.semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(CYDS.Tone.onMedia)
                 }
                 .frame(width: 168, height: 168)
                 .scaleEffect(active && !reduceMotion ? 1.04 : 1)
@@ -806,7 +806,7 @@ struct PlayFaceDownRitualTarget: Identifiable {
                 hint
                     .font(.body)
                     .multilineTextAlignment(.center)
-                    .foregroundStyle(.white.opacity(0.82))
+                    .foregroundStyle(CYDS.Tone.onMedia2)
                     .cyTextSwap(value: done ? 3 : fallback ? 2 : faceDown ? 1 : 0)
                     .padding(.horizontal, CYSpacing.lg)
                 VStack(spacing: CYSpacing.sm) {

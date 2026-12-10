@@ -72,13 +72,13 @@ struct MotionR2MoodHero: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(LocalizedStringKey(captionKey))
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(CYDS.Tone.onMedia)
             Text(verbatim: value)
                 .cyText(.dataXL)
                 .monospacedDigit()
                 .minimumScaleFactor(0.5)
                 .lineLimit(1)
-                .foregroundStyle(.white)
+                .foregroundStyle(CYDS.Tone.onMedia)
                 .contentTransition(.numericText(value: numericValue))
                 .animation(MotionR2.live(reduceMotion: reduceMotion) ? CYMotion.reveal : nil, value: numericValue)
         }

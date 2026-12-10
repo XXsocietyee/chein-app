@@ -154,7 +154,7 @@ struct MotionR2RewardReveal: View {
                     .fill(AngularGradient(colors: [tint, .pink, .cyan, tint], center: .center, angle: .degrees(spin)))
                     .frame(width: 140, height: 140)
                     .blur(radius: 6)
-                    .overlay { Image(systemName: "sparkles").font(.largeTitle).foregroundStyle(.white) }
+                    .overlay { Image(systemName: "sparkles").font(.largeTitle).foregroundStyle(CYDS.Tone.onMedia) }
                     .rotation3DEffect(.degrees(spin), axis: (x: 0, y: 1, z: 0))
                 Label("motion2.reward.spin", systemImage: "arrow.triangle.2.circlepath")
                     .font(.subheadline)

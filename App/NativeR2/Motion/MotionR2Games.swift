@@ -82,7 +82,7 @@ struct MotionR2ScratchTiles: View {
             }
             .compositingGroup()
             .overlay {
-                Image(systemName: "hand.draw").font(.title3).foregroundStyle(.white).allowsHitTesting(false).accessibilityHidden(true)
+                Image(systemName: "hand.draw").font(.title3).foregroundStyle(CYDS.Tone.onMedia).allowsHitTesting(false).accessibilityHidden(true)
             }
             .contentShape(Rectangle())
             .gesture(scratchGesture(index: index, size: proxy.size))
