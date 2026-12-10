@@ -336331,6 +336331,40 @@
         }
       }
     },
+    "square.detail.remixFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't remix this template"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模板改编失败"
+          }
+        }
+      }
+    },
+    "square.detail.remixNetwork" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Network error. Please try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网络错误，请重试"
+          }
+        }
+      }
+    },
     "square.detail.unavailable" : {
       "extractionState" : "manual",
       "localizations" : {
