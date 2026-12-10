@@ -1,5 +1,0 @@
-{
-  "pp11.nearby.leader.heading %@": ["My team · %@", "我的队伍 · %@", "Nearby teams map: leader approval section heading; %@ is the session or team name (MP subpackageRoam/nearby leader sheet ph1)"],
-  "pp11.nearby.leader.applicants %lld": ["Join requests (%lld)", "申请加入(%lld)", "Nearby teams map: leader approval label with the number of join requests (MP subpackageRoam/nearby leader sheet mt-label)"],
-  "pp11.nearby.poi.swipeUp": ["Swipe up to expand", "上滑展开", "Nearby teams map: collapsed place card footer action that expands the card (MP subpackageRoam/nearby pb__hint)"]
-}
