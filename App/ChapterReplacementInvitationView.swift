@@ -171,7 +171,8 @@ struct ChapterReplacementInvitationView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollDismissesKeyboard(.interactively)
-        .cyDomainPageBackground()
+        // std-refs 12-10 Liquid Dark: black canvas + one ambient glow (player domain).
+        .cyLiquidCanvas()
         .themeDomain(.player)
         .cyHeroScreen()
         .cyAnimation(value: model.phase)

@@ -61,7 +61,7 @@ import SwiftUI
                 RouteUnavailableState(identifier: "d7.channelMention.unavailable", title: Text("d7.channelMention.unavailable"))
                     .listRowBackground(Color.clear)
             }
-        }
+        }.cyGroupedSurface()
         .nativeChannelScreen()
         .navigationTitle(Text("d7.channelMention.title")).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("d7.channelMention.cancel") { dismiss() } } }

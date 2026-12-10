@@ -53906,6 +53906,23 @@
         }
       }
     },
+    "club.topic.planFallback.reasonPrompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Say why this session can't keep following the plan"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "说明本场无法继续执行方案的原因"
+          }
+        }
+      }
+    },
     "club.topic.planFallback.reasonRequired": {
       "extractionState": "manual",
       "localizations": {
@@ -53936,6 +53953,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "默认结局收尾"
+          }
+        }
+      }
+    },
+    "club.topic.planFallback.wrapUpCaption": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm the wrap-up to continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认收尾后继续"
           }
         }
       }

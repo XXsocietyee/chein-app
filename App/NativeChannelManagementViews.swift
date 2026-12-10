@@ -445,7 +445,7 @@ private func ncmLoading() -> some View {
                             } }
                         }
                     }
-                }
+                }.cyGroupedSurface()
                 .formStyle(.grouped)
                 .cyText(.body)
                 .refreshable { await model.loadDetail(channelID) }
@@ -575,7 +575,7 @@ private func ncmLoading() -> some View {
                             Section { action("delete", operation: .delete, channel: channel, destructive: true) }
                         }
                     }
-                }
+                }.cyGroupedSurface()
                 .formStyle(.grouped)
                 .cyText(.body)
                 .disabled(model.busy)
@@ -678,7 +678,7 @@ private func ncmLoading() -> some View {
                     ContentUnavailableView { Label { ncmText("refreshRequired") } icon: { Image(systemName: "arrow.clockwise") } }
                 }
             }
-        }
+        }.cyGroupedSurface()
         .formStyle(.grouped)
         .nativeChannelFlowPage()
         .navigationTitle(ncmText("review"))

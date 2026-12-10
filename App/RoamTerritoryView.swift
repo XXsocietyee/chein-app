@@ -196,7 +196,8 @@ import SwiftUI
             .padding(.horizontal, CYSpacing.pageHorizontal)
             .padding(.vertical, CYSpacing.lg)
         }
-        .cyDomainPageBackground()
+        // std-refs 12-10 Liquid Dark: black canvas + ambient glow; the claim confirm is the screen's one white primary.
+        .cyLiquidCanvas()
         .cyHeroScreen()
         .task { await reloadAll() }
     }
@@ -276,7 +277,7 @@ import SwiftUI
                     CYFactRow(label: Text(verbatim: copy("访客过路积分", "Visitor toll (pts)")), value: copy("\(item.checkinTollPoints) 积分", "\(item.checkinTollPoints) pts"))
                     // a11y-dt r3: the actions stack (same order) at accessibility sizes so no label is cut.
                     actionStack {
-                        CYPillButton(verbatim: copy("照片占领", "Claim (Photo)"), style: .primary, fullWidth: false) {
+                        CYPillButton(verbatim: copy("照片占领", "Claim (Photo)"), style: .secondary, fullWidth: false) {
                             claimingItem = item
                             uploadedPhotoURL = nil
                             errorMessage = nil
@@ -365,7 +366,7 @@ import SwiftUI
             VStack(alignment: .leading, spacing: CYSpacing.sm) {
                 CYSectionHeader(LocalizedStringKey(copy("统一骰子与审计", "Unified Dice & Audit")))
                 HStack(spacing: CYSpacing.sm) {
-                    CYPillButton(verbatim: copy("统一掷骰", "Unified Roll"), style: .primary, systemImage: "dice", fullWidth: false) {
+                    CYPillButton(verbatim: copy("统一掷骰", "Unified Roll"), style: .secondary, systemImage: "dice", fullWidth: false) {
                         Task { await rollUnifiedDice(service: cityGameService, boardId: resolvedBoardId) }
                     }
                     .disabled(busyAction)

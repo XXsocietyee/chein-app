@@ -98,8 +98,7 @@ private struct MotionR2PermissionSteps: View {
             } label: {
                 Text("motion2.permission.why").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cy(.primary))
             .accessibilityIdentifier("motion2.permission.next")
             // 5.1.1(iv): no "Not now" before the system prompt; the person declines in the system alert.
         }
@@ -343,8 +342,7 @@ struct MotionR2CaptureMenu: View {
                 .contentTransition(.symbolEffect(.replace))
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
+        .buttonStyle(.cy(.secondary))
         .accessibilityValue(expanded ? Text("motion2.capture.expanded") : Text("motion2.capture.collapsed"))
         .accessibilityIdentifier("motion2.capture.toggle")
     }
@@ -356,13 +354,18 @@ struct MotionR2CaptureMenu: View {
                     expanded = false
                     action.perform()
                 } label: {
+                    // Liquid Dark tile: dark card fill, big radius, press 0.97 + light haptic (cyPressable).
                     VStack(spacing: 6) {
                         Image(systemName: action.systemImage).font(.title2)
                         Text(action.titleKey).font(.caption)
                     }
+                    .foregroundStyle(CYDS.Tone.text)
                     .frame(maxWidth: .infinity, minHeight: 64)
+                    .padding(.vertical, CYDS.Space.x2)
+                    .background(CYDS.Liquid.card, in: RoundedRectangle(cornerRadius: CYDS.Liquid.cardRadius, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: CYDS.Liquid.cardRadius, style: .continuous))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cyPressable)
                 .accessibilityIdentifier("motion2.capture." + action.id)
             }
         }

@@ -57,6 +57,9 @@ import SwiftUI
                 }
             }
             .listStyle(.insetGrouped)
+            // std-refs 12-10 Liquid Dark: black canvas with the ambient glow behind the grouped rows.
+            .scrollContentBackground(.hidden)
+            .cyLiquidCanvas()
             .navigationTitle(Text("nativeR2.freeExplore.arrival.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -64,13 +67,14 @@ import SwiftUI
                     Button("nativeR2.freeExplore.close") { dismiss() }
                 }
             }
-            .safeAreaInset(edge: .bottom) {
+            .cyBottomCTA {
                 if node != nil {
-                    actions.padding()
+                    actions
                 }
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
         .presentationBackground(CYDS.Tone.bg)
         .sensoryFeedback(.success, trigger: arrival.phase == .succeeded, condition: CYHapticTransition.isOn)
         .accessibilityIdentifier("nativeR2.freeExplore.arrival")
@@ -123,29 +127,26 @@ import SwiftUI
         }
     }
 
+    /// The one white primary (std-refs §5): 我已到达 while an arrival is offered, otherwise open the store page
+    /// (after success, and for scan / online unlocks and stores that need no arrival). Spinner while the write runs.
     @ViewBuilder private var actions: some View {
-        if arrival.phase == .succeeded {
-            Button { dismiss(); onOpenStore() } label: {
-                Text("nativeR2.freeExplore.map.open")
-            }
-            .buttonStyle(.cy(.primary, fullWidth: true))
-            .accessibilityIdentifier("nativeR2.freeExplore.arrival.open")
-        } else if arrival.offer(for: nodeID) != nil {
-            Button {
+        let arriving = arrival.phase != .succeeded && arrival.offer(for: nodeID) != nil
+        Button {
+            if arriving {
                 let context = model.interactionContext
                 Task { await arrival.arrive(nodeID: nodeID, context: context) }
-            } label: {
-                Label("playArrival.action", systemImage: "location.fill")
+            } else {
+                dismiss(); onOpenStore()
             }
-            .buttonStyle(.cy(.primary, fullWidth: true))
-            .disabled(arrival.isBusy || arrival.phase == .unknown)
-            .accessibilityIdentifier("playArrival.action")
-        } else {
-            // Scan / online unlocks and stores that need no arrival continue on the store page.
-            Button { dismiss(); onOpenStore() } label: {
+        } label: {
+            if arriving {
+                Label("playArrival.action", systemImage: "location.fill")
+            } else {
                 Text("nativeR2.freeExplore.map.open")
             }
-            .buttonStyle(.cy(.primary, fullWidth: true))
         }
+        .buttonStyle(.cy(.primary, fullWidth: true, isLoading: arriving && arrival.isBusy))
+        .disabled(arriving && (arrival.isBusy || arrival.phase == .unknown))
+        .accessibilityIdentifier(arriving ? "playArrival.action" : "nativeR2.freeExplore.arrival.open")
     }
 }

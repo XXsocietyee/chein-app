@@ -154,7 +154,7 @@ import SwiftUI
                 .accessibilityLabel(Text("d7.channelProgress.save", tableName: "NativeChannelProgress"))
             }
             NativeChannelProgressIssueView(model: model, part: "privacy")
-        }
+        }.cyGroupedSurface()
         .nativeChannelScreen()
         .navigationTitle(Text("privacy", tableName: "NativeChannelProgress"))
         .navigationBarTitleDisplayMode(.inline)

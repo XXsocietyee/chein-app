@@ -87,28 +87,22 @@ import SwiftUI
         .interactiveDismissDisabled(state == .submitting)
     }
 
-    /// Settings-style single choice: one row per reason, checkmark on the chosen one.
+    /// Single choice (std-refs 12-10 Liquid Dark): one grouped card, one row per reason, no dividers; the chosen row
+    /// keeps the lighter inset highlight and a checkmark.
     private var picker: some View {
-        List {
-            Section {
+        ScrollView {
+            CYGroupedCard {
                 ForEach(Self.reasonKeys.indices, id: \.self) { index in
                     Button { selected = index } label: {
-                        HStack {
-                            Text(LocalizedStringKey(Self.reasonKeys[index]), tableName: "MpFresh")
-                                .foregroundStyle(.primary)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Spacer()
-                            if selected == index {
-                                Image(systemName: "checkmark")
-                                    .fontWeight(.semibold)
-                                    .foregroundStyle(.tint)
-                            }
-                        }
+                        TeamReportReasonRow(key: Self.reasonKeys[index], isSelected: selected == index)
                     }
+                    .buttonStyle(CYGroupedRowPressStyle(isSelected: selected == index))
                     .accessibilityAddTraits(selected == index ? [.isSelected] : [])
                     .accessibilityIdentifier("teamReport.reason.\(index)")
                 }
             }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
         }
     }
 
@@ -195,5 +189,32 @@ import SwiftUI
         }
         state = .submitting
         state = await TeamReportSubmission.run(access: access, teamID: teamID, reason: Self.sourceReasons[selected])
+    }
+}
+
+/// One reason row on the grouped card: 17 pt title, checkmark when chosen, at least 64 pt tall.
+private struct TeamReportReasonRow: View {
+    let key: String
+    let isSelected: Bool
+
+    var body: some View {
+        HStack(spacing: CYDS.Space.x4) {
+            Text(LocalizedStringKey(key), tableName: "MpFresh")
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: CYDS.Space.x2)
+            if isSelected {
+                Image(systemName: "checkmark")
+                    .cyText(.body, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, CYDS.Space.x4)
+        .padding(.vertical, CYDS.Space.x2)
+        .frame(maxWidth: .infinity, minHeight: CYLiquid.rowHeight, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }

@@ -99,7 +99,8 @@ import UIKit
             if valid, case .photo(let bytes, _) = device?.output, let image = UIImage(data: bytes) {
                 Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 240)
                     .accessibilityLabel("playerEvidence.photo.preview")
-                CYPillButton("playerEvidence.photo.upload") { reviewOwner.prepareUpload(outputID: outputID, offered: opening) }.disabled(!valid || device?.canUpload != true)
+                // One white primary at a time: once the photo is uploaded, 查看 (review) below takes over.
+                CYPillButton("playerEvidence.photo.upload", style: device?.reviewedPhoto(expectedOutputID: outputID) != nil ? .secondary : .primary) { reviewOwner.prepareUpload(outputID: outputID, offered: opening) }.disabled(!valid || device?.canUpload != true)
             }
             if device?.busy == true { CYSkeleton(label: "playerEvidence.working") }
             if valid, device?.reviewedPhoto(expectedOutputID: outputID) != nil {

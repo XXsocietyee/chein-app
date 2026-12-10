@@ -215,18 +215,33 @@ import SwiftUI
         .task(id: "\(activityID):\(revision)") { await reload() }
         .cySheet(isPresented: $editing) {
             NavigationStack {
-                Form {
-                    Section {
+                // std-refs 12-10: the reason is a multi-line field inside one 28-radius card on the Liquid canvas.
+                ScrollView {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                         Text("club.topic.planFallback.placeholder")
-                        TextField("", text: $draft, prompt: Text(verbatim: locale.pick("说明本场无法继续执行方案的原因", "Say why this session cannot keep following the plan")), axis: .vertical)
-                            .lineLimit(3...8)
-                            .accessibilityIdentifier("club.topic.planFallback.reasonField")
-                    } footer: {
-                        if let draftError { Text(draftError).foregroundStyle(CYColor.dangerText) }
-                        // MP chapter sheet caption: 确认收尾后继续 (the error replaces it).
-                        else { Text(verbatim: locale.pick("确认收尾后继续", "Confirm the wrap-up to continue")) }
+                            .cyText(.label, weight: .regular)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .fixedSize(horizontal: false, vertical: true)
+                        CYGroupedCard {
+                            TextField("", text: $draft, prompt: Text("club.topic.planFallback.reasonPrompt"), axis: .vertical)
+                                .lineLimit(3...8)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .padding(.horizontal, CYDS.Space.x4)
+                                .padding(.vertical, CYDS.Space.x2)
+                                .accessibilityIdentifier("club.topic.planFallback.reasonField")
+                        }
+                        Group {
+                            if let draftError { Text(draftError).foregroundStyle(CYColor.dangerText) }
+                            // MP chapter sheet caption: 确认收尾后继续 (the error replaces it).
+                            else { Text("club.topic.planFallback.wrapUpCaption").foregroundStyle(CYDS.Tone.text2) }
+                        }
+                        .cyText(.label, weight: .regular)
+                        .fixedSize(horizontal: false, vertical: true)
                     }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.top, CYDS.Space.x2)
                 }
+                .scrollDismissesKeyboard(.interactively)
                 .socialLiquidCanvas()
                 .navigationTitle(Text("club.topic.planFallback.title"))
                 .navigationBarTitleDisplayMode(.inline)
@@ -244,7 +259,7 @@ import SwiftUI
                     }
                 }
             }
-            .presentationDetents([.medium, .large])
+            .cySheet(detents: [.medium, .large])
         }
         .cyDialogSheet(Text("club.topic.planFallback.confirmTitle"), isPresented: $confirming) {
             Button("common.cancel", role: .cancel) {}
