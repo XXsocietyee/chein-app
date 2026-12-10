@@ -179,14 +179,8 @@ struct PlayChapterPickRow: Identifiable, Equatable {
     var body: some View {
         NavigationStack {
             List {
+                // MP `.chpick` (play-stage-pops.js `_chapterPickActs`): one row per chapter, no 全部 row.
                 Section {
-                    Button {
-                        CYHaptic.select()
-                        onPick(nil); dismiss()
-                    } label: {
-                        row(title: Text("mpd.chapters.all"), subtitle: Text("mpd.chapters.allSub \(rows.reduce(0) { $0 + $1.nodeCount })"), selected: current == nil)
-                    }
-                    .accessibilityIdentifier("play.chapterPick.all")
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
                         Button {
                             CYHaptic.select()
