@@ -385,6 +385,22 @@
         }
       }
     },
+    "ugc.safety.sheet.reportMember": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report this user"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "举报这位用户"
+          }
+        }
+      }
+    },
     "ugc.safety.sheet.subtitle": {
       "localizations": {
         "en": {
