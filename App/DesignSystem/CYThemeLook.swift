@@ -24,6 +24,10 @@ struct CYThemeLook: Equatable, Hashable {
     /// MP theme-look.js `resolveTransition` (chapter transition) and `storyFont` (story paragraphs).
     var transition: String = "IRIS"
     var storyFont: String = "HAND"
+    /// cloud-1209: the 圣诞 look (`look_json.palette == "XMAS"`), sent by the server only for the 圣诞寻树 topics and
+    /// never offered by the editor. It runs as stardust with its own palette (prototype `xmas.js`). Only set while
+    /// `NativeR2Flags.gameplayPieces` is on; with the flag off an XMAS palette stays unknown, exactly as before.
+    var isXmas = false
 
     /// Mirrors `theme-look.normalizeLook`: no style → nil (legacy); a present but unknown style → STARDUST
     /// (theme-look.js:101); unknown palette/neon → default.
@@ -39,6 +43,15 @@ struct CYThemeLook: Equatable, Hashable {
         self.paletteSet = given != nil
         self.neon = neon.flatMap { Neon(rawValue: $0.uppercased()) } ?? .yellowCyan
         if style == .survival { self.climate = climate; self.volatility = volatility }
+        if NativeR2Flags.gameplayPieces,
+           palette?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() == Self.xmasPaletteRaw {
+            self.style = .stardust
+            self.palette = .black
+            self.paletteSet = true
+            self.isXmas = true
+            self.climate = nil
+            self.volatility = nil
+        }
     }
 
     /// The look a chapter paints with: the theme palette when the look sets one, else the chapter's atmosphere.
@@ -64,6 +77,8 @@ struct CYThemeLook: Equatable, Hashable {
     var paletteTitleKey: LocalizedStringKey { LocalizedStringKey("mpd.look.palette." + palette.rawValue.lowercased()) }
 
     var colors: CYThemeLookColors {
+        // cloud-1209: the prototype palettes (CYThemeLookPrototype.swift) once the lead turns the flag on.
+        if NativeR2Flags.gameplayPieces { return prototypeColors }
         var base = Self.table(style, palette)
         if style == .cyber, palette == .black {
             switch neon {
@@ -105,7 +120,11 @@ struct CYThemeLook: Equatable, Hashable {
         switch style { case .paper: return .serif; case .survival, .cyber: return .monospaced; case .stardust: return .default }
     }
     /// Light palettes (white everywhere, paper yellow) flip system controls to light.
-    var colorScheme: ColorScheme { colors.bg.relativeLuminance > 0.5 ? .light : .dark }
+    var colorScheme: ColorScheme {
+        // cloud-1209: the prototype names light pages itself (`--light`; 牛皮纸 is light although its ground is mid-tone).
+        if NativeR2Flags.gameplayPieces { return prototype.colorScheme }
+        return colors.bg.relativeLuminance > 0.5 ? .light : .dark
+    }
     /// MP `utils/map-style.js:33-42` `kindForLook` (base map per look): PAPER → paper, CYBER → 2077, everything else
     /// (and a topic without a look) → black. The author's own `look.map` / `params.paper == CARD` are not in the native
     /// look facts, so PAPER always maps to paper.

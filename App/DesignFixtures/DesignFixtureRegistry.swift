@@ -21,6 +21,8 @@ enum DesignFixtureRegistry {
         case "kit": return AnyView(KitGalleryFixture(domain: .player))
         // City Monopoly kit and flows (App/DesignFixtures/CityKitFixtures.swift).
         case let city where city.hasPrefix("city-"): return CityKitFixtures.make(city)
+        // cloud-1209 gameplay pieces (App/DesignFixtures/GameplayPiecesFixtures.swift).
+        case let gameplay where gameplay.hasPrefix("gameplay-"): return GameplayPiecesFixtures.make(gameplay)
         case "kit-2": return AnyView(KitGalleryFixture(domain: .player, lower: true))
         case "kit-merchant-2": return AnyView(KitGalleryFixture(domain: .merchant, lower: true))
         case "kit-merchant": return AnyView(KitGalleryFixture(domain: .merchant))

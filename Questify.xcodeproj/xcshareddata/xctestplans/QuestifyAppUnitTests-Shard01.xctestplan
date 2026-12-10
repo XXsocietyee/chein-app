@@ -73,6 +73,7 @@
         "CloseW5dPageStateTests",
         "CloseW5dRoamAnniversaryErrorTests",
         "CloseW5dStampAlbumErrorTests",
+        "Cloud1209GameplayPiecesTests",
         "ClubAIDesignCandidateRetentionAppTests",
         "ClubAccessAndSettlementSectionViewTests",
         "ClubActivityOverviewReadTests",

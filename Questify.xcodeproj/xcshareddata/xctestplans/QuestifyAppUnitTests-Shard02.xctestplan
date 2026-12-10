@@ -89,6 +89,7 @@
         "CloseW5dPageStateTests",
         "CloseW5dRoamAnniversaryErrorTests",
         "CloseW5dRoamHistoryErrorTests",
+        "Cloud1209GameplayPiecesTests",
         "CloudCIShardStatusSectionViewTests",
         "ClubAIDesignCandidateRetentionAppTests",
         "ClubAIDesignFeedbackViewTests",

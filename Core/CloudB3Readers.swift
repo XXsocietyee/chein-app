@@ -99,7 +99,9 @@ public struct PlayThemeLookTokens: Equatable, Sendable {
     }
 
     private static let styles: Set<String> = ["STARDUST", "PAPER", "SURVIVAL", "CYBER"]
-    private static let palettes: Set<String> = ["DEFAULT", "BLUE", "RED", "YELLOW", "WHITE"]
+    /// XMAS: the 圣诞 palette, sent only for the 圣诞寻树 topics (cloud-1209); the app paints it only behind
+    /// `NativeR2Flags.gameplayPieces` and otherwise treats it like an unknown palette, as before.
+    private static let palettes: Set<String> = ["DEFAULT", "BLUE", "RED", "YELLOW", "WHITE", "XMAS"]
     private static let neons: Set<String> = ["YELLOW_CYAN", "CYAN_PINK", "RED_CYAN"]
     private static let climates: Set<String> = ["CLEAR", "RAIN", "STORM", "SAND"]
     private static let volatilities: Set<String> = ["CALM", "SHIFTING", "VIOLENT"]

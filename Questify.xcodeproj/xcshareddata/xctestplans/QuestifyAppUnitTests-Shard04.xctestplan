@@ -86,6 +86,7 @@
         "CloseW5dRoamAnniversaryErrorTests",
         "CloseW5dRoamHistoryErrorTests",
         "CloseW5dStampAlbumErrorTests",
+        "Cloud1209GameplayPiecesTests",
         "CloudCIShardStatusSectionViewTests",
         "ClubAIDesignCandidateRetentionAppTests",
         "ClubAIDesignFeedbackViewTests",
