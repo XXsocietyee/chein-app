@@ -1,0 +1,27 @@
+Chein (城瘾) is a real-world city walking game. Players pick a story topic and walk its route through real places, chapter by chapter, with a short game at each stop. Two city modes are in this version: City Fog (roam and lift the fog as you walk) and city orienteering (race a route stop by stop).
+
+SIGN IN
+Look around without an account: on the welcome screen tap "Browse as a guest". To play, sign in with the phone number in the Sign-in fields; the code is also there (no SMS is sent to that number). Sign in with Apple is also offered. Password sign-in is not in this build.
+
+TESTING WITHOUT WALKING A CITY
+The app uses standard Core Location, so the Xcode Simulator works: Features > Location > Custom Location, City Run or Freeway Drive. Outside China, coordinates are used as-is; a fix must be accurate to 100 m and at most 30 s old.
+
+1. City Fog: Roam tab > "Start roaming" > "Start roaming" > "Agree and turn on" > allow location > tap "Go". With Location set to City Run, the fog lifts along the path. Hold "End roam" for 3 s to finish. Without location the screen says location isn't allowed and roam does not start.
+
+2. City orienteering: Roam tab > "Start roaming" > "Official routes" > open the route the demo account already owns > play. Only the run start is checked against location (300 m). If you are not near the start, tap "Start another way" > "Finish from home" to start with no location. After the start, stops need no location: tap a stop, then "I've arrived", or "Scan to arrive", or answer its photo/quiz task.
+
+BACKGROUND MODES
+Location: only while a roam or orienteering run the player started is active, with the blue location indicator; it stops on pause, finish or sign-out. Authorization is When In Use only; the app never asks for Always.
+[OWNER: before submitting, either wire story narration so audio keeps playing when locked and describe the path here, or remove "audio" from UIBackgroundModes. See docs/release/app-review-notes.md.]
+
+NO PURCHASES
+This version sells nothing and takes no payment of any kind (no In-App Purchase, WeChat Pay, Alipay or Apple Pay). Tickets, passes and routes are used only by accounts that already own them. Free events can be joined in the app; a paid-only event shows details with no sign-up button. There are no withdrawals, payouts or tips.
+
+USER CONTENT
+Square posts, comments, profiles, club posts and chats have Report and Block. Reports are reviewed by our team; blocked users disappear from feeds and chats. Contact: Me > Settings > About.
+
+ACCOUNT DELETION
+Me > Settings > Delete account (账号注销). Phone accounts confirm with an SMS code; Sign in with Apple accounts re-authenticate with Apple.
+
+LANGUAGE
+Simplified Chinese and English; the app follows the phone language and can be switched in Settings.
