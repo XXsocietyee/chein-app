@@ -367,14 +367,17 @@ public struct CYModal: View {
     public var panelCard: some View {
         let modalTokens = CYSheetModalTokens.modal(isDestructive: isDestructive, in: palette)
         return VStack(alignment: .center, spacing: CYSpacing.lg) {
-            Text(verbatim: title)
-                .cyText(.sectionTitle)
-                .foregroundStyle(palette.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-                .cyOptionalAccessibilityIdentifier(titleIdentifier)
-                .pageTemplateReadingOrder(1)
+            // A caller that passes an empty title (MP `modal.show({ title: '' })`) paints no heading.
+            if !title.isEmpty {
+                Text(verbatim: title)
+                    .cyText(.sectionTitle)
+                    .foregroundStyle(palette.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .cyOptionalAccessibilityIdentifier(titleIdentifier)
+                    .pageTemplateReadingOrder(1)
+            }
 
             if !message.isEmpty {
                 Text(verbatim: message)

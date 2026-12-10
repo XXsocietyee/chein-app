@@ -47,6 +47,8 @@ public struct OfficialAttendanceSnapshot: Equatable {
     public var dutyEndMs: Double? = nil
     public var receiving: Bool? = nil
     public var receivingReason: String = ""
+    /// MP `config.publicConfirmed`: the organizer has confirmed the duty phones may be shown.
+    public var publicConfirmed: Bool = false
 
     public init(dutyState: String = "", configVersion: Int? = nil, meetingName: String = "",
                 meetingAddress: String = "", latitude: Double? = nil, longitude: Double? = nil,
@@ -90,6 +92,11 @@ public struct OfficialAttendanceSnapshot: Equatable {
         dutyEndMs = dbl(cfg, "dutyEnd")
         receiving = raw["receiving"] as? Bool
         receivingReason = str(raw, "receivingReason")
+        if let flag = cfg["publicConfirmed"] as? Bool {
+            publicConfirmed = flag
+        } else if let number = cfg["publicConfirmed"] as? NSNumber {
+            publicConfirmed = number.boolValue
+        }
     }
 }
 
@@ -161,6 +168,26 @@ public struct OfficialAttendancePlayerView: Equatable {
             if let date = local.date(from: text) { return beijingParts(date.timeIntervalSince1970 * 1000)?.time ?? "" }
         }
         return ""
+    }
+
+    /// Organizer form wire text (MP `datetime-local`): epoch ms as Beijing `yyyy-MM-ddTHH:mm`.
+    public static func beijingStamp(_ ms: Double) -> String {
+        beijingStampFormatter().string(from: Date(timeIntervalSince1970: ms / 1000))
+    }
+
+    /// Reads organizer form text back; nil unless it is exactly a Beijing `yyyy-MM-ddTHH:mm` stamp.
+    public static func beijingStampDate(_ text: String) -> Date? {
+        guard let date = beijingStampFormatter().date(from: text),
+              beijingStamp(date.timeIntervalSince1970 * 1000) == text else { return nil }
+        return date
+    }
+
+    private static func beijingStampFormatter() -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 8 * 3600)
+        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        return formatter
     }
 
     static func beijingParts(_ ms: Double) -> (month: Int, day: Int, time: String)? {
