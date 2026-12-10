@@ -26,23 +26,14 @@ struct ObjectBadgeWallParityHeader: View {
                 // the ring goes above the summary (same order, one place for the identifier).
                 // G8-C: MP badge-wall wxml:15-22 — the ring alone (N · 共 M); "R11 F-12" removed the side sentence,
                 // so the 已收集 / 未解锁 tiles beside it are gone too.
+                // pp10 (12-10): MP bw-sum is the ring alone — no 3D showcase button beside it (the MP opens badge-3d
+                // only from a badge's own detail, which the native detail sheet keeps).
                 summaryLayout {
                     ring(summary)
                         .accessibilityIdentifier("objects.badge.summary")
                     if !typeSize.isAccessibilitySize {
                         Spacer(minLength: 0)
                     }
-                    NavigationLink {
-                        CYBadge3DShowroomView(items: showroomItems)
-                    } label: {
-                        Label {
-                            Text("objects.badge.showroom.open")
-                        } icon: {
-                            Image(systemName: "cube.transparent")
-                        }
-                    }
-                    .buttonStyle(.cy(.secondary, fullWidth: false))
-                    .accessibilityIdentifier("objects.badge.showroom3d")
                 }
                 .listRowBackground(Color.clear)
             }
@@ -52,66 +43,6 @@ struct ObjectBadgeWallParityHeader: View {
             // The empty wall's one 去探索 is the CYEmptyState action under this header (the MP has a single CTA).
         }
     }
-    private var showroomItems: [CYBadge3DShowroomItem] {
-        var result: [CYBadge3DShowroomItem] = []
-        for identity in ObjectBadgeWallOrdering.litFirst(wall.identities) {
-            let track = ObjectBadgePresentation.track(category: identity.category)
-            let desc = identity.statement.trimmingCharacters(in: .whitespacesAndNewlines)
-            let hint = identity.unlockHint.trimmingCharacters(in: .whitespacesAndNewlines)
-            let story = identity.unlocked ? (desc.isEmpty ? hint : desc) : (hint.isEmpty ? desc : hint)
-            result.append(
-                CYBadge3DShowroomItem(
-                    id: "id-\(identity.badgeCode)-\(result.count)",
-                    title: identity.badgeName.isEmpty ? appLocalized("objects.badge.identity.fallbackName", locale: locale) : identity.badgeName,
-                    subtitle: appLocalized(identity.unlocked ? "objects.badge.identity.lit" : "objects.badge.identity.unlit", locale: locale),
-                    rarityLevel: min(max(track, 0), 4),
-                    unlockStory: story.isEmpty ? appLocalized("objects.badge.identity.story", locale: locale) : story,
-                    unlockedDate: identity.unlocked ? ObjectBadgePresentation.date(identity.unlockTime) : nil,
-                    symbolName: "rosette",
-                    isUnlocked: identity.unlocked
-                )
-            )
-        }
-        if let medals = wall.medals {
-            for medal in medals {
-                let cond = medal.displayCondition.trimmingCharacters(in: .whitespacesAndNewlines)
-                result.append(
-                    CYBadge3DShowroomItem(
-                        id: "medal-\(medal.medalName)-\(result.count)",
-                        title: medal.medalName.isEmpty ? appLocalized("objects.badge.medal.city", locale: locale) : medal.medalName,
-                        subtitle: appLocalized(medal.isAchievement ? "objects.badge.medal.achievement" : "objects.badge.medal.city", locale: locale),
-                        rarityLevel: medal.isAchievement ? 4 : 2,
-                        unlockStory: cond.isEmpty ? appLocalized("objects.badge.medal.story", locale: locale) : cond,
-                        unlockedDate: ObjectBadgePresentation.date(medal.getTime),
-                        symbolName: medal.isAchievement ? "crown.fill" : "medal.fill",
-                        isUnlocked: true
-                    )
-                )
-            }
-        }
-        if let focusBadgeCode,
-           let idx = wall.identities.firstIndex(where: { $0.badgeCode == focusBadgeCode }),
-           idx < result.count {
-            let focused = result.remove(at: idx)
-            result.insert(focused, at: 0)
-        }
-        if result.isEmpty {
-            return [
-                CYBadge3DShowroomItem(
-                    id: "default-showroom",
-                    title: appLocalized("objects.badge.default.title", locale: locale),
-                    subtitle: appLocalized("objects.badge.medal.city", locale: locale),
-                    rarityLevel: 4,
-                    unlockStory: appLocalized("objects.badge.default.story.first", locale: locale),
-                    unlockedDate: nil,
-                    symbolName: "rosette",
-                    isUnlocked: true
-                )
-            ]
-        }
-        return result
-    }
-
     private func ring(_ summary: ObjectBadgeWallSummary) -> some View {
         ZStack {
             CYAmbientGlow(color: CYCollectiblePalette.gold, radius: 76, opacity: 0.28)
