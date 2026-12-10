@@ -74,7 +74,7 @@ import SwiftUI
                     if let bio = snapshot?.introduction.trimmingCharacters(in: .whitespacesAndNewlines), !bio.isEmpty {
                         Text(verbatim: bio)
                             .cyText(.meta)
-                            .foregroundStyle(Color.white.opacity(0.78))
+                            .foregroundStyle(CYDS.Tone.text.opacity(0.78))
                             .lineLimit(2)
                             .accessibilityIdentifier("member.card.bio")
                     }

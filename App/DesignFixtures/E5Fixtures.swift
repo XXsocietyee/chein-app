@@ -61,7 +61,7 @@ enum E5Fixtures {
     }
 
     @MainActor private static func wrap<V: View>(_ view: V) -> AnyView {
-        AnyView(view.themeDomain(.player).cyDomainPageBackground().themeDomain(.player).environment(\.colorScheme, .dark))
+        AnyView(view.themeDomain(.player).cyDomainPageBackground().themeDomain(.player).cyFixtureAppearance(.dark))
     }
 }
 

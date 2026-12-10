@@ -38,7 +38,7 @@ enum OrdersWalletFixtures {
     }
 
     @MainActor private static func wrap<V: View>(_ view: V) -> AnyView {
-        AnyView(view.themeDomain(.player).cyDomainPageBackground().themeDomain(.player))
+        AnyView(view.themeDomain(.player).cyDomainPageBackground().themeDomain(.player).cyFixtureAppearance(.dark))
     }
 }
 #endif

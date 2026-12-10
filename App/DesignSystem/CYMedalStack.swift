@@ -233,7 +233,7 @@ private struct CYMedalDots: View {
     var body: some View {
         HStack(spacing: CYSpacing.xs) {
             ForEach(0..<count, id: \.self) { index in
-                Capsule().fill(index == current ? CYNight.lantern : (onDark ? Color.white.opacity(0.25) : CYColor.textTertiary.opacity(0.4)))
+                Capsule().fill(index == current ? CYNight.lantern : (onDark ? CYDS.Tone.onMedia.opacity(0.25) : CYColor.textTertiary.opacity(0.4)))
                     .frame(width: index == current ? 14 : 6, height: 6)
             }
         }.accessibilityHidden(true)
@@ -272,20 +272,20 @@ struct CYMedalScreen: View {
                     medalStack.padding(.top, 72)
                     if let front = order.front, items.indices.contains(front) {
                         VStack(spacing: CYSpacing.xs) {
-                            Text(verbatim: items[front].name).cyText(.sectionTitle).foregroundStyle(.white)
+                            Text(verbatim: items[front].name).cyText(.sectionTitle).foregroundStyle(CYDS.Tone.onMedia)
                                 .multilineTextAlignment(.center)
                             HStack(spacing: CYSpacing.xs) {
                                 if let sub = items[front].subtitle, !sub.isEmpty { Text(verbatim: sub) }
                                 if items.count > 1 { Text(verbatim: "\(front + 1)/\(items.count)").monospacedDigit() }
-                            }.cyText(.meta).foregroundStyle(.white.opacity(0.6))
+                            }.cyText(.meta).foregroundStyle(CYDS.Tone.onMedia.opacity(0.6))
                             if items.count > 1 { CYMedalDots(count: items.count, current: front, onDark: true).padding(.top, CYSpacing.xs) }
                         }.accessibilityElement(children: .combine)
                     }
                     VStack(spacing: CYSpacing.xs) {
-                        Text(verbatim: title).cyText(.pageTitle).foregroundStyle(.white).multilineTextAlignment(.center)
+                        Text(verbatim: title).cyText(.pageTitle).foregroundStyle(CYDS.Tone.onMedia).multilineTextAlignment(.center)
                             .accessibilityAddTraits(.isHeader)
                         if let subtitle, !subtitle.isEmpty {
-                            Text(verbatim: subtitle).cyText(.body).foregroundStyle(.white.opacity(0.72)).multilineTextAlignment(.center)
+                            Text(verbatim: subtitle).cyText(.body).foregroundStyle(CYDS.Tone.onMedia.opacity(0.72)).multilineTextAlignment(.center)
                         }
                     }.opacity(on ? 1 : 0)
                     if !stats.isEmpty {
@@ -300,7 +300,7 @@ struct CYMedalScreen: View {
                 .frame(maxWidth: 560).frame(maxWidth: .infinity)
             }
             Button(action: onClose) {
-                Image(systemName: "chevron.left").font(.headline).foregroundStyle(.white)
+                Image(systemName: "chevron.left").font(.headline).foregroundStyle(CYDS.Tone.onMedia)
                     .frame(width: CYSpacing.minTouchTarget, height: CYSpacing.minTouchTarget)
                     .background(CYNight.glassFill, in: Circle())
             }
@@ -308,7 +308,7 @@ struct CYMedalScreen: View {
             .accessibilityIdentifier("medalScreen.back")
             .padding(.leading, CYSpacing.lg).padding(.top, CYSpacing.sm)
         }
-        .preferredColorScheme(.dark)
+        .cyDarkOnlyScreen()
         .accessibilityIdentifier("medalScreen")
         .onAppear {
             order = CYMedalOrder(count: items.count)
@@ -391,9 +391,9 @@ struct CYMedalScreen: View {
                 .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-                Text(LocalizedStringKey(stat.key)).cyText(.micro).foregroundStyle(.white.opacity(0.6))
+                Text(LocalizedStringKey(stat.key)).cyText(.micro).foregroundStyle(CYDS.Tone.onMedia.opacity(0.6))
                 Text(verbatim: CYMedalCountUp.frame(stat.value, progress: counted)).cyText(.dataXL).monospacedDigit()
-                    .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.6)
+                    .foregroundStyle(CYDS.Tone.onMedia).lineLimit(1).minimumScaleFactor(0.6)
                     .contentTransition(.numericText())
             }
             Spacer(minLength: 0)
@@ -411,8 +411,8 @@ struct CYMedalScreen: View {
                 MPAsset.BadgeMedal.glTrophy.resizable().scaledToFit().frame(width: 18, height: 18).accessibilityHidden(true)
                 Text("medalScreen.newRecord").cyText(.label).foregroundStyle(CYNight.lantern)
             }
-            Text(verbatim: record.label).cyText(.meta).foregroundStyle(.white.opacity(0.66))
-            Text(verbatim: record.text).cyText(.sectionTitle).foregroundStyle(.white)
+            Text(verbatim: record.label).cyText(.meta).foregroundStyle(CYDS.Tone.onMedia.opacity(0.66))
+            Text(verbatim: record.text).cyText(.sectionTitle).foregroundStyle(CYDS.Tone.onMedia)
             if !record.tag.isEmpty { CYStatusChip(verbatim: record.tag) }
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(CYSpacing.lg)

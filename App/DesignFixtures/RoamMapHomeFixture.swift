@@ -19,6 +19,7 @@ import QuestifyCore
     var body: some View {
         RoamMapHomeView(dependencies: dependencies)
             .themeDomain(.player)
+            .cyFixtureAppearance(.dark)
     }
 
     /// The three MP 开始漫游 tickets (走起 / 打开地图 / 我的队伍) as players see them; the destinations are inert

@@ -326,7 +326,7 @@ import SwiftUI
                         Text(sub).font(.body).multilineTextAlignment(.center).opacity(0.82)
                     }
                 }
-                .foregroundStyle(Color.white)
+                .foregroundStyle(CYDS.Tone.onMedia)
                 .frame(maxWidth: .infinity, minHeight: 280)
                 .padding(.vertical, 28).padding(.horizontal, 20)
                 // MP: the colour is the rule — red while waiting / idle, green to tap, dark after a false start, navy when done.

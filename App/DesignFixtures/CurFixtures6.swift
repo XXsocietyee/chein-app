@@ -51,7 +51,7 @@ enum CurFixtures6 {
     }
 
     @MainActor private static func wrap<V: View>(_ view: V, _ locale: Locale) -> AnyView {
-        AnyView(view.environment(\.locale, locale).themeDomain(.player).cyDomainPageBackground().themeDomain(.player).preferredColorScheme(.dark))
+        AnyView(view.environment(\.locale, locale).themeDomain(.player).cyDomainPageBackground().themeDomain(.player).cyFixtureAppearance(.dark))
     }
 }
 

@@ -223,7 +223,7 @@ struct CYCarouselCard: View {
                 Path { p in
                     p.move(to: CGPoint(x: 22, y: notchY)); p.addLine(to: CGPoint(x: size.width - 22, y: notchY))
                 }
-                .stroke(.white.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [5, 5]))
+                .stroke(CYDS.Tone.onMedia.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [5, 5]))
                 .accessibilityHidden(true)
             }
         }
@@ -231,7 +231,7 @@ struct CYCarouselCard: View {
             if let badge = slide.badge, !badge.isEmpty {
                 Text(verbatim: badge)
                     .cyText(.meta, weight: .semibold)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(CYDS.Tone.onMedia)
                     .padding(.horizontal, CYSpacing.sm + 2).padding(.vertical, CYSpacing.xs)
                     .background(.black.opacity(0.45), in: Capsule())
                     .padding(CYSpacing.md)
@@ -305,7 +305,7 @@ struct CYCarouselCaption: View {
                     .fixedSize(horizontal: false, vertical: ax)
             }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(CYDS.Tone.onMedia)
         .padding(CYSpacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
         .scrollTransition(.interactive, axis: .horizontal) { view, phase in
@@ -403,8 +403,8 @@ struct CYScrubHandle: View {
             let track = geo.size.width * 0.6
             let progress = ids.count > 1 ? CGFloat(index) / CGFloat(ids.count - 1) : 0
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(contrast == .increased ? 0.5 : 0.25)).frame(width: track, height: 2)
-                Circle().fill(.white.opacity(0.9)).frame(width: 24, height: 24)
+                Capsule().fill(CYDS.Tone.text.opacity(contrast == .increased ? 0.5 : 0.25)).frame(width: track, height: 2)
+                Circle().fill(CYDS.Tone.text.opacity(0.9)).frame(width: 24, height: 24)
                     .offset(x: progress * track - 12)
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .center)

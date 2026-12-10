@@ -407,7 +407,7 @@ struct ProjectEditCastMemberEditor: View {
                                 if member.colorHex == hex {
                                     Image(systemName: "checkmark")
                                         .font(.footnote.weight(.bold))
-                                        .foregroundStyle(.white)
+                                        .foregroundStyle(CYDS.Tone.onMedia)
                                 }
                             }
                             .frame(width: CYSpacing.minTouchTarget, height: CYSpacing.minTouchTarget)
@@ -574,7 +574,7 @@ struct ProjectEditCastFace: View {
             .overlay {
                 Text(verbatim: initial)
                     .font(size == .large ? .title.weight(.semibold) : .headline)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(CYDS.Tone.onMedia)
             }
             .overlay { photo }
             .clipShape(Circle())

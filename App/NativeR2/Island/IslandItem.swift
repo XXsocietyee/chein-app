@@ -15,7 +15,7 @@ enum IslandTone: Equatable, Sendable {
 
     var tint: Color {
         switch self {
-        case .info: return .white
+        case .info: return CYDS.Tone.onMedia
         case .success: return .green
         case .warning: return .orange
         case .error: return .red

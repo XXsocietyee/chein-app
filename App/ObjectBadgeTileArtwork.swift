@@ -77,18 +77,18 @@ import UIKit
         return ZStack {
             Circle().fill(
                 locked
-                    ? AnyShapeStyle(Color.white.opacity(0.05))
+                    ? AnyShapeStyle(CYDS.Tone.text.opacity(0.05))
                     : AnyShapeStyle(RadialGradient(colors: [glaze.0, glaze.1], center: UnitPoint(x: 0.32, y: 0.28), startRadius: 1, endRadius: 48))
             )
             Text(verbatim: monogram.text)
                 .font(.title.bold())
-                .foregroundStyle(locked ? Color.white.opacity(0.36) : CYCollectiblePalette.enamelIvory)
+                .foregroundStyle(locked ? CYDS.Tone.text.opacity(0.36) : CYCollectiblePalette.enamelIvory)
                 .minimumScaleFactor(0.5)
         }
         .padding(6)
         .overlay {
             Circle()
-                .strokeBorder(locked ? Color.white.opacity(0.22) : CYCollectiblePalette.enamelGold, lineWidth: locked ? 1 : 3)
+                .strokeBorder(locked ? CYDS.Tone.text.opacity(0.22) : CYCollectiblePalette.enamelGold, lineWidth: locked ? 1 : 3)
                 .padding(6)
         }
     }

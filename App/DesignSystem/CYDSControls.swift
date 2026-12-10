@@ -1497,7 +1497,7 @@ struct CYGlassAuthoringBackdrop: View {
 
 /// Trip Way Liquid Glass rounded 24pt module card with subtle tinted fill and crisp 1pt luminous rim.
 struct CYGlassModuleCard<Content: View>: View {
-    var tint: Color = Color.white.opacity(0.08)
+    var tint: Color = CYDS.Tone.text.opacity(0.08)
     var padding: CGFloat = CYDS.Space.x4
     var minHeight: CGFloat? = nil
     var borderColor: Color? = nil
@@ -1519,7 +1519,7 @@ struct CYGlassModuleCard<Content: View>: View {
             }
         }
         .overlay(
-            shape.strokeBorder(borderColor ?? Color.white.opacity(0.18), lineWidth: borderColor == nil ? 1 : 1.5)
+            shape.strokeBorder(borderColor ?? CYDS.Tone.text.opacity(0.18), lineWidth: borderColor == nil ? 1 : 1.5)
         )
     }
 }
@@ -1529,10 +1529,10 @@ struct CYGlassActionPill: View {
     let title: LocalizedStringKey?
     let verbatim: String?
     var systemImage: String? = nil
-    var tint: Color = Color.white.opacity(0.16)
+    var tint: Color = CYDS.Tone.text.opacity(0.16)
     var foreground: Color = CYDS.Tone.text
 
-    init(_ title: LocalizedStringKey, systemImage: String? = nil, tint: Color = Color.white.opacity(0.16), foreground: Color = CYDS.Tone.text) {
+    init(_ title: LocalizedStringKey, systemImage: String? = nil, tint: Color = CYDS.Tone.text.opacity(0.16), foreground: Color = CYDS.Tone.text) {
         self.title = title
         self.verbatim = nil
         self.systemImage = systemImage
@@ -1540,7 +1540,7 @@ struct CYGlassActionPill: View {
         self.foreground = foreground
     }
 
-    init(verbatim: String, systemImage: String? = nil, tint: Color = Color.white.opacity(0.16), foreground: Color = CYDS.Tone.text) {
+    init(verbatim: String, systemImage: String? = nil, tint: Color = CYDS.Tone.text.opacity(0.16), foreground: Color = CYDS.Tone.text) {
         self.title = nil
         self.verbatim = verbatim
         self.systemImage = systemImage
@@ -1571,7 +1571,7 @@ struct CYGlassActionPill: View {
         .background(tint, in: Capsule())
         .cyGlass(in: Capsule())
         .overlay(
-            Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+            Capsule().strokeBorder(CYDS.Tone.text.opacity(0.22), lineWidth: 1)
         )
     }
 }
@@ -1582,14 +1582,14 @@ struct CYGlassConfigRow<Trailing: View>: View {
     let title: LocalizedStringKey?
     let verbatimTitle: String?
     var subtitle: String? = nil
-    var tint: Color = Color.white.opacity(0.08)
+    var tint: Color = CYDS.Tone.text.opacity(0.08)
     @ViewBuilder let trailing: () -> Trailing
 
     init(
         systemImage: String,
         title: LocalizedStringKey,
         subtitle: String? = nil,
-        tint: Color = Color.white.opacity(0.08),
+        tint: Color = CYDS.Tone.text.opacity(0.08),
         @ViewBuilder trailing: @escaping () -> Trailing
     ) {
         self.systemImage = systemImage
@@ -1604,7 +1604,7 @@ struct CYGlassConfigRow<Trailing: View>: View {
         systemImage: String,
         verbatimTitle: String,
         subtitle: String? = nil,
-        tint: Color = Color.white.opacity(0.08),
+        tint: Color = CYDS.Tone.text.opacity(0.08),
         @ViewBuilder trailing: @escaping () -> Trailing
     ) {
         self.systemImage = systemImage
@@ -1652,7 +1652,7 @@ struct CYGlassConfigRow<Trailing: View>: View {
         .background(tint, in: Capsule())
         .cyGlass(in: Capsule())
         .overlay(
-            Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
+            Capsule().strokeBorder(CYDS.Tone.text.opacity(0.18), lineWidth: 1)
         )
     }
 }
@@ -1664,7 +1664,7 @@ struct CYGlassTimelineNode<Content: View>: View {
     let title: String
     var subtitle: String? = nil
     var isLast: Bool = false
-    var tint: Color = Color.white.opacity(0.10)
+    var tint: Color = CYDS.Tone.text.opacity(0.10)
     var actionTitle: String? = nil
     var actionID: String? = nil
     var onAction: (() -> Void)? = nil
@@ -1675,7 +1675,7 @@ struct CYGlassTimelineNode<Content: View>: View {
         title: String,
         subtitle: String? = nil,
         isLast: Bool = false,
-        tint: Color = Color.white.opacity(0.10),
+        tint: Color = CYDS.Tone.text.opacity(0.10),
         actionTitle: String? = nil,
         actionID: String? = nil,
         onAction: (() -> Void)? = nil,
@@ -1698,7 +1698,7 @@ struct CYGlassTimelineNode<Content: View>: View {
         title: String,
         subtitle: String? = nil,
         isLast: Bool = false,
-        tint: Color = Color.white.opacity(0.10),
+        tint: Color = CYDS.Tone.text.opacity(0.10),
         actionTitle: String? = nil,
         actionID: String? = nil,
         onAction: (() -> Void)? = nil,
@@ -1722,7 +1722,7 @@ struct CYGlassTimelineNode<Content: View>: View {
                 badgeView
                 if !isLast {
                     Capsule()
-                        .fill(Color.white.opacity(0.18))
+                        .fill(CYDS.Tone.text.opacity(0.18))
                         .frame(width: 1.5)
                         .frame(maxHeight: .infinity)
                         .padding(.vertical, CYDS.Space.x1)
@@ -1778,7 +1778,7 @@ struct CYGlassTimelineNode<Content: View>: View {
         .background(tint, in: Circle())
         .cyGlass(in: Circle())
         .overlay(
-            Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+            Circle().strokeBorder(CYDS.Tone.text.opacity(0.22), lineWidth: 1)
         )
         .accessibilityHidden(true)
     }
@@ -1834,7 +1834,7 @@ struct CYGlassAuthoringDock<ID: Hashable>: View {
                         .background {
                             if isSelected {
                                 Capsule()
-                                    .fill(Color.white.opacity(0.20))
+                                    .fill(CYDS.Tone.text.opacity(0.20))
                                     .matchedGeometryEffect(id: "dockSegmentThumb", in: dockThumb)
                             }
                         }
@@ -1848,7 +1848,7 @@ struct CYGlassAuthoringDock<ID: Hashable>: View {
         .background(palette.glassTint, in: Capsule())
         .cyGlass(in: Capsule())
         .overlay(
-            Capsule().strokeBorder(Color.white.opacity(0.20), lineWidth: 1)
+            Capsule().strokeBorder(CYDS.Tone.text.opacity(0.20), lineWidth: 1)
         )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(canvasAccessibilityID)
@@ -1866,7 +1866,7 @@ struct CYGlassAuthoringDock<ID: Hashable>: View {
                 .background(palette.glassTint, in: Circle())
                 .cyGlass(in: Circle())
                 .overlay(
-                    Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                    Circle().strokeBorder(CYDS.Tone.text.opacity(0.22), lineWidth: 1)
                 )
         }
         .buttonStyle(.plain)

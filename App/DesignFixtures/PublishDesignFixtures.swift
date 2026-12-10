@@ -116,7 +116,7 @@ enum PublishDesignFixtures {
     }
 
     @MainActor private static func wrapMerchant<V: View>(_ view: V) -> AnyView {
-        AnyView(view.cyDomainScreen(.merchant).preferredColorScheme(.light))
+        AnyView(view.cyDomainScreen(.merchant).cyFixtureAppearance(.light))
     }
 
     @MainActor private static func wrapCreator<V: View>(_ view: V) -> AnyView {

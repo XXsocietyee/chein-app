@@ -250,7 +250,8 @@ struct CYFullBleedHero<Photo: View, TopOverlay: View, Caption: View>: View {
             VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                 caption
             }
-            .foregroundStyle(Color.white)
+            // The caption sits on `bottomMelt`, which fades into the page canvas: page text, not white (light-mode 12-10).
+            .foregroundStyle(CYDS.Tone.text)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, CYDS.Space.pageX)
             .padding(.bottom, CYDS.Space.x5)
@@ -264,7 +265,8 @@ struct CYFullBleedHero<Photo: View, TopOverlay: View, Caption: View>: View {
     private var topScrim: some View {
         LinearGradient(
             stops: [
-                .init(color: Color.black.opacity(reduceTransparency ? 0.55 : 0.38), location: 0),
+                // Page-coloured, so the status bar (black in light, white in dark) and the header on it stay legible.
+                .init(color: CYDS.Tone.bg.opacity(reduceTransparency ? 0.55 : 0.38), location: 0),
                 .init(color: .clear, location: 1)
             ],
             startPoint: .top,

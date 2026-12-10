@@ -428,7 +428,7 @@ struct JourneyLandingView: View {
             VStack(spacing: CYDS.Space.x3) {
                 content.headline.text
                     .cyText(.pageTitle)
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(CYDS.Tone.text)
                     .multilineTextAlignment(.center)
                     .contentTransition(.opacity)
                     .accessibilityAddTraits(.isHeader)
@@ -437,14 +437,14 @@ struct JourneyLandingView: View {
                 if let name = content.inviter?.name {
                     Text(verbatim: name)
                         .cyText(.label)
-                        .foregroundStyle(Color.white.opacity(0.85))
+                        .foregroundStyle(CYDS.Tone.text.opacity(0.85))
                 }
                 if let title = content.title {
                     // JLAND-9: a long route name wraps to two centred lines instead of overflowing the pill.
                     // mp-journey r3: MP `jn-pill jl-pill` — the route name sits in a capsule under the inviter.
                     Text(verbatim: title)
                         .cyText(.cardTitle)
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(CYDS.Tone.text)
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)

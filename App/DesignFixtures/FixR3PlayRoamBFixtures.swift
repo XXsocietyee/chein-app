@@ -95,7 +95,7 @@ enum FixR3PlayRoamBFixtures {
     }
 
     @MainActor private static func player<V: View>(_ view: V) -> AnyView {
-        AnyView(view.themeDomain(.player).cyDomainPageBackground().preferredColorScheme(.dark))
+        AnyView(view.themeDomain(.player).cyDomainPageBackground().cyFixtureAppearance(.dark))
     }
 }
 #endif

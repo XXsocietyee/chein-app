@@ -21,7 +21,7 @@ enum E4PurchaseFixtures {
     }
 
     @MainActor private static func wrap<V: View>(_ view: V) -> AnyView {
-        AnyView(view.themeDomain(.player).cyDomainPageBackground().themeDomain(.player).preferredColorScheme(.dark))
+        AnyView(view.themeDomain(.player).cyDomainPageBackground().themeDomain(.player).cyFixtureAppearance(.dark))
     }
 
     static let exampleAmount = "¥199.00"

@@ -167,6 +167,7 @@ struct OfficialDetailDesignFixture: View {
         }
         .environment(\.popupCloseActions, actions)
         .themeDomain(.player)
+        .cyFixtureAppearance(.dark)
         .cyDomainPageBackground()
     }
 }

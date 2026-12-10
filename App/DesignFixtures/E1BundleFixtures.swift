@@ -45,7 +45,7 @@ struct E1BundleFixture: View {
                 BundleShelfView(model: model, onSelect: { _ in })
             }
         }
-        .themeDomain(.player).cyDomainPageBackground().themeDomain(.player)
+        .themeDomain(.player).cyDomainPageBackground().themeDomain(.player).cyFixtureAppearance(.dark)
     }
 }
 #endif

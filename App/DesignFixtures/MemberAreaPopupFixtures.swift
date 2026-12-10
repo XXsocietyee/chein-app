@@ -122,11 +122,11 @@ enum MemberAreaPopupFixtures {
     }
 
     @MainActor private static func player<V: View>(_ view: V) -> AnyView {
-        AnyView(view.themeDomain(.player))
+        AnyView(view.themeDomain(.player).cyFixtureAppearance(.dark))
     }
 
     @MainActor private static func merchant<V: View>(_ view: V) -> AnyView {
-        AnyView(view.themeDomain(.merchant))
+        AnyView(view.themeDomain(.merchant).cyFixtureAppearance(.light))
     }
 }
 

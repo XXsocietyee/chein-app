@@ -840,7 +840,7 @@ enum T5PageFixtures {
     }
 
     @MainActor private static func wrapMerchant<V: View>(_ view: V) -> AnyView {
-        AnyView(view.themeDomain(.merchant).cyDomainPageBackground().preferredColorScheme(.light))
+        AnyView(view.themeDomain(.merchant).cyDomainPageBackground().cyFixtureAppearance(.light))
     }
 }
 
@@ -1089,7 +1089,7 @@ enum T12T13DesignFixtures {
     }
 
     @MainActor private static func merchant<V: View>(_ view: V) -> AnyView {
-        AnyView(view.themeDomain(.merchant).cyDomainPageBackground().themeDomain(.merchant).preferredColorScheme(.light))
+        AnyView(view.themeDomain(.merchant).cyDomainPageBackground().themeDomain(.merchant).cyFixtureAppearance(.light))
     }
 
     @MainActor private static func player<V: View>(_ view: V) -> AnyView {

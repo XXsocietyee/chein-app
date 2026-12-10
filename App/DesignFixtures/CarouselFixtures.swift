@@ -66,7 +66,7 @@ enum CarouselFixtures {
                 view
             }
             .themeDomain(.player)
-            .preferredColorScheme(.dark)
+            .cyFixtureAppearance(.dark)
             .background(CYColor.bgPage.ignoresSafeArea())
         )
     }

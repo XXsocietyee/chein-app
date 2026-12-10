@@ -31,6 +31,7 @@ enum PopupsSocialFixtures {
         case "popups-social-ax5":
             return AnyView(PopupsTeamConfirmFixture(isDisband: true)
                 .themeDomain(.player)
+                .cyFixtureAppearance(.dark)
                 .environment(\.dynamicTypeSize, .accessibility5))
         default:
             return nil
@@ -38,7 +39,7 @@ enum PopupsSocialFixtures {
     }
 
     @MainActor private static func wrap<V: View>(_ view: V) -> AnyView {
-        AnyView(view.themeDomain(.player))
+        AnyView(view.themeDomain(.player).cyFixtureAppearance(.dark))
     }
 }
 

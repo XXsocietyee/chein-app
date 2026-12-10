@@ -59,10 +59,10 @@ enum GParityFixtures {
         case "g-play-prep-failed": return host("Pre-game prep · read failed", nil, GParityPrepHost(failed: true))
         case "g-play-gameplay": return host("Theme gameplay reward preview", nil, GParityGameplayHost(overflow: false))
         case "g-play-gameplay-overflow": return host("Theme gameplay · backpack full", nil, GParityGameplayHost(overflow: true))
-        case "g-coop-help": return AnyView(GParityCoopHelpHost(stale: false).themeDomain(.player))
-        case "g-coop-help-stale": return AnyView(GParityCoopHelpHost(stale: true).themeDomain(.player))
-        case "g-trade-preview": return AnyView(GParityTradeHost(stale: false).themeDomain(.player))
-        case "g-trade-preview-stale": return AnyView(GParityTradeHost(stale: true).themeDomain(.player))
+        case "g-coop-help": return AnyView(GParityCoopHelpHost(stale: false).themeDomain(.player).cyFixtureAppearance(.dark))
+        case "g-coop-help-stale": return AnyView(GParityCoopHelpHost(stale: true).themeDomain(.player).cyFixtureAppearance(.dark))
+        case "g-trade-preview": return AnyView(GParityTradeHost(stale: false).themeDomain(.player).cyFixtureAppearance(.dark))
+        case "g-trade-preview-stale": return AnyView(GParityTradeHost(stale: true).themeDomain(.player).cyFixtureAppearance(.dark))
         default: return nil
         }
     }
@@ -88,12 +88,12 @@ enum GParityFixtures {
     }
 
     @MainActor private static func host<V: View>(_ title: String, _ service: PlayerGapService?, _ view: V) -> AnyView {
-        AnyView(GParityHost(title: title, service: service) { view }.themeDomain(.player))
+        AnyView(GParityHost(title: title, service: service) { view }.themeDomain(.player).cyFixtureAppearance(.dark))
     }
 
     /// Views that own their `NavigationStack` (sheets) only need the service.
     @MainActor private static func sheet<V: View>(_ replies: [String: GParityTransport.Reply], _ view: V) -> AnyView {
-        AnyView(view.environment(\.playerGapService, service(GParityTransport(replies))).themeDomain(.player))
+        AnyView(view.environment(\.playerGapService, service(GParityTransport(replies))).themeDomain(.player).cyFixtureAppearance(.dark))
     }
 }
 

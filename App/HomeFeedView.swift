@@ -775,7 +775,7 @@ private struct HomeFullBleedHeroHeader: View {
         VStack(alignment: .leading, spacing: CYDS.Space.x1) {
             Text(verbatim: HomeIndexParityPresentation.greetingText(nickname: nickname, locale: locale))
                 .cyText(.cardTitle)
-                .foregroundStyle(Color.white)
+                .foregroundStyle(CYDS.Tone.text)
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("homeIndex.hero.greeting")
@@ -783,11 +783,11 @@ private struct HomeFullBleedHeroHeader: View {
                 if hasNickname {
                     if isMerchantViewer {
                         Label("account.role.merchant", systemImage: "storefront.fill")
-                            .foregroundStyle(Color.white.opacity(0.8))
+                            .foregroundStyle(CYDS.Tone.text2)
                             .accessibilityIdentifier("homeIndex.hero.role")
                     } else {
                         Label("homeFeed.player", systemImage: "person.fill")
-                            .foregroundStyle(Color.white.opacity(0.8))
+                            .foregroundStyle(CYDS.Tone.text2)
                             .accessibilityIdentifier("homeIndex.hero.role")
                     }
                 }
@@ -841,7 +841,7 @@ private struct HomeFullBleedHeroHeader: View {
                         .cyText(.caption)
                         .accessibilityHidden(true)
                 }
-                .foregroundStyle(Color.white.opacity(0.8))
+                .foregroundStyle(CYDS.Tone.text2)
                 .frame(minHeight: CYDS.Size.touch)
             }
             .accessibilityLabel(Text("official.city"))
@@ -853,7 +853,7 @@ private struct HomeFullBleedHeroHeader: View {
             } icon: {
                 Image(systemName: "location.fill")
             }
-            .foregroundStyle(Color.white.opacity(0.8))
+            .foregroundStyle(CYDS.Tone.text2)
             .accessibilityIdentifier("homeIndex.hero.city")
         }
     }
@@ -862,7 +862,7 @@ private struct HomeFullBleedHeroHeader: View {
         HStack(spacing: 6) {
             ForEach(actionBanners) { banner in
                 Capsule()
-                    .fill(isCurrentBanner(banner.id) ? Color.white : Color.white.opacity(0.35))
+                    .fill(isCurrentBanner(banner.id) ? CYDS.Tone.text : CYDS.Tone.text3)
                     .frame(width: isCurrentBanner(banner.id) ? 16 : 6, height: 6)
             }
         }
@@ -916,7 +916,7 @@ private struct HomeFullBleedBannerSlide: View {
         } caption: {
             Text(verbatim: title)
                 .cyText(.pageTitle)
-                .foregroundStyle(Color.white)
+                .foregroundStyle(CYDS.Tone.text)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -930,7 +930,7 @@ private struct HomeFullBleedBannerSlide: View {
         case "activity_list": MPAsset.BannerCover.homeBannerFriends.resizable().scaledToFit()
         case "club_apply": MPAsset.BannerCover.homeBannerClub.resizable().scaledToFit()
         case "merchant_apply": MPAsset.BannerCover.homeBannerMerchant.resizable().scaledToFit()
-        default: Image(systemName: "arrow.up.right").cyText(.display).foregroundStyle(Color.white).accessibilityHidden(true)
+        default: Image(systemName: "arrow.up.right").cyText(.display).foregroundStyle(CYDS.Tone.text).accessibilityHidden(true)
         }
     }
 }
@@ -949,7 +949,7 @@ private struct HomeFullBleedHeroAvatar: View {
         }
         .frame(width: CYDS.Size.glassIcon, height: CYDS.Size.glassIcon)
         .clipShape(Circle())
-        .overlay { Circle().strokeBorder(Color.white.opacity(0.24), lineWidth: 1) }
+        .overlay { Circle().strokeBorder(CYDS.Tone.hairline, lineWidth: 1) }
         .accessibilityHidden(true)
     }
 
@@ -1070,7 +1070,7 @@ private struct HomeFeedEditorialPortraitCard: View {
         }
         .clipShape(shape)
         .overlay {
-            shape.strokeBorder(Color.white.opacity(0.10), lineWidth: CYDS.Size.hairline)
+            shape.strokeBorder(CYDS.Tone.text.opacity(0.10), lineWidth: CYDS.Size.hairline)
         }
         .contentShape(shape)
         .accessibilityElement(children: .combine)
@@ -1095,13 +1095,13 @@ private struct HomeFeedEditorialPortraitCard: View {
             .frame(width: 22, height: 22)
             .clipShape(Circle())
             .overlay {
-                Circle().strokeBorder(Color.white.opacity(0.24), lineWidth: CYDS.Size.hairline)
+                Circle().strokeBorder(CYDS.Tone.onMedia.opacity(0.24), lineWidth: CYDS.Size.hairline)
             }
             .accessibilityHidden(true)
 
             Text(verbatim: clubLabel)
                 .cyText(.caption, weight: .semibold)
-                .foregroundStyle(Color.white)
+                .foregroundStyle(CYDS.Tone.onMedia)
                 .lineLimit(1)
         }
         .padding(.leading, CYDS.Space.x1)
@@ -1110,7 +1110,7 @@ private struct HomeFeedEditorialPortraitCard: View {
         .background(Capsule().fill(Color.black.opacity(0.55)))
         .cyGlass(in: Capsule())
         .overlay {
-            Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: CYDS.Size.hairline)
+            Capsule().strokeBorder(CYDS.Tone.onMedia.opacity(0.12), lineWidth: CYDS.Size.hairline)
         }
         .accessibilityIdentifier("homeFeed.featured.club")
     }
@@ -1122,14 +1122,14 @@ private struct HomeFeedEditorialPortraitCard: View {
             }
             Text(verbatim: item.name)
                 .cyText(.pageTitle)
-                .foregroundStyle(Color.white)
+                .foregroundStyle(CYDS.Tone.text)
                 .lineLimit(style == .shelf ? 2 : nil)
                 .fixedSize(horizontal: false, vertical: true)
             if !meta.isEmpty {
                 Text(verbatim: meta)
                     .cyText(.meta)
                     .monospacedDigit()
-                    .foregroundStyle(Color.white.opacity(0.85))
+                    .foregroundStyle(CYDS.Tone.text.opacity(0.85))
                     .lineLimit(style == .shelf ? 1 : nil)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(PageTemplateVoiceOver.spoken(meta, locale: locale))
@@ -1144,25 +1144,25 @@ private struct HomeFeedEditorialPortraitCard: View {
             if item.isBeta {
                 Text("topic.source.betaBadge")
                     .cyText(.caption, weight: .semibold)
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(CYDS.Tone.text)
                     .lineLimit(1)
                     .padding(.horizontal, CYDS.Space.x2 + 2)
                     .padding(.vertical, CYDS.Space.x1)
-                    .background(Capsule().fill(Color.black.opacity(0.45)))
+                    .background(Capsule().fill(CYDS.Tone.bg.opacity(0.45)))
                     .overlay {
-                        Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75)
+                        Capsule().strokeBorder(CYDS.Tone.text.opacity(0.28), lineWidth: 0.75)
                     }
             }
             ForEach(categoryPills, id: \.self) { category in
                 Text(verbatim: category)
                     .cyText(.caption, weight: .medium)
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(CYDS.Tone.text)
                     .lineLimit(1)
                     .padding(.horizontal, CYDS.Space.x2 + 2)
                     .padding(.vertical, CYDS.Space.x1)
-                    .background(Capsule().fill(Color.black.opacity(0.45)))
+                    .background(Capsule().fill(CYDS.Tone.bg.opacity(0.45)))
                     .overlay {
-                        Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75)
+                        Capsule().strokeBorder(CYDS.Tone.text.opacity(0.28), lineWidth: 0.75)
                     }
             }
             if let status = item.featuredStatusText {
@@ -1173,14 +1173,14 @@ private struct HomeFeedEditorialPortraitCard: View {
                         .accessibilityHidden(true)
                     Text(verbatim: status)
                         .cyText(.caption, weight: .semibold)
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(CYDS.Tone.text)
                         .lineLimit(1)
                 }
                 .padding(.horizontal, CYDS.Space.x2 + 2)
                 .padding(.vertical, CYDS.Space.x1)
-                .background(Capsule().fill(Color.black.opacity(0.55)))
+                .background(Capsule().fill(CYDS.Tone.bg.opacity(0.55)))
                 .overlay {
-                    Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: CYDS.Size.hairline)
+                    Capsule().strokeBorder(CYDS.Tone.text.opacity(0.14), lineWidth: CYDS.Size.hairline)
                 }
             }
         }
@@ -1247,21 +1247,21 @@ struct HomeFeedShelfLockup: View {
             if let facts { facts }
             Text(verbatim: title)
                 .cyText(.cardTitle)
-                .foregroundStyle(.white)
+                .foregroundStyle(CYDS.Tone.text)
                 .lineLimit(style == .shelf ? 2 : nil)
                 .fixedSize(horizontal: false, vertical: true)
             if !meta.isEmpty {
                 Text(verbatim: meta)
                     .cyText(.meta)
                     .monospacedDigit()
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(CYDS.Tone.text.opacity(0.85))
                     .lineLimit(style == .shelf ? 2 : nil)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(PageTemplateVoiceOver.spoken(meta, locale: locale))
             }
         }
         .overlay {
-            shape.strokeBorder(Color.white.opacity(0.10), lineWidth: CYDS.Size.hairline)
+            shape.strokeBorder(CYDS.Tone.text.opacity(0.10), lineWidth: CYDS.Size.hairline)
         }
     }
 
@@ -1273,7 +1273,7 @@ struct HomeFeedShelfLockup: View {
                 .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.10), lineWidth: CYDS.Size.hairline)
+                        .strokeBorder(CYDS.Tone.text.opacity(0.10), lineWidth: CYDS.Size.hairline)
                 }
                 .accessibilityHidden(true)
             if let facts { facts }
@@ -1322,7 +1322,7 @@ struct HomeFeedFeaturedFacts: View {
     private var tagLine: Text? {
         var parts: [Text] = []
         if item.isBeta {
-            parts.append(Text("topic.source.betaBadge").fontWeight(.semibold).foregroundColor(onArtwork ? .white : CYColor.brand))
+            parts.append(Text("topic.source.betaBadge").fontWeight(.semibold).foregroundColor(onArtwork ? CYDS.Tone.text : CYColor.brand))
         }
         for name in item.featuredCategoryTags { parts.append(Text(verbatim: name)) }
         if let status = item.featuredStatusText { parts.append(Text(verbatim: status)) }
@@ -1336,14 +1336,14 @@ struct HomeFeedFeaturedFacts: View {
             if let club = item.featuredClubText {
                 Text(verbatim: club)
                     .font(.footnote)
-                    .foregroundStyle(onArtwork ? AnyShapeStyle(Color.white.opacity(0.85)) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(onArtwork ? AnyShapeStyle(CYDS.Tone.text.opacity(0.85)) : AnyShapeStyle(.secondary))
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                     .accessibilityIdentifier("homeFeed.featured.club")
             }
             if let tagLine {
                 tagLine
                     .font(.footnote)
-                    .foregroundStyle(onArtwork ? AnyShapeStyle(Color.white.opacity(0.85)) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(onArtwork ? AnyShapeStyle(CYDS.Tone.text.opacity(0.85)) : AnyShapeStyle(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("homeFeed.featured.tags")
             }
@@ -1419,14 +1419,14 @@ struct HomeFeedCard: View {
             if let eyebrow {
                 Text(eyebrow)
                     .cyText(.caption, weight: .semibold)
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(CYDS.Tone.onMedia)
                     .lineLimit(1)
                     .padding(.horizontal, CYDS.Space.x3)
                     .padding(.vertical, CYDS.Space.x1)
                     .background(Capsule().fill(Color.black.opacity(0.50)))
                     .cyGlass(in: Capsule())
                     .overlay {
-                        Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: CYDS.Size.hairline)
+                        Capsule().strokeBorder(CYDS.Tone.onMedia.opacity(0.14), lineWidth: CYDS.Size.hairline)
                     }
                     .padding(CYDS.Space.x4)
             }
@@ -1438,13 +1438,13 @@ struct HomeFeedCard: View {
                         ForEach(item.feedTags, id: \.self) { tag in
                             Text(verbatim: tag)
                                 .cyText(.caption, weight: .medium)
-                                .foregroundStyle(Color.white.opacity(0.92))
+                                .foregroundStyle(CYDS.Tone.text.opacity(0.92))
                                 .lineLimit(1)
                                 .padding(.horizontal, CYDS.Space.x2 + 2)
                                 .padding(.vertical, CYDS.Space.x1)
-                                .background(Capsule().fill(Color.black.opacity(0.48)))
+                                .background(Capsule().fill(CYDS.Tone.bg.opacity(0.48)))
                                 .overlay {
-                                    Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: CYDS.Size.hairline)
+                                    Capsule().strokeBorder(CYDS.Tone.text.opacity(0.18), lineWidth: CYDS.Size.hairline)
                                 }
                         }
                     }
@@ -1454,12 +1454,12 @@ struct HomeFeedCard: View {
                 if item.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Text("homeFeed.untitled")
                         .cyText(.pageTitle)
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(CYDS.Tone.text)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     Text(verbatim: item.name)
                         .cyText(.pageTitle)
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(CYDS.Tone.text)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -1469,7 +1469,7 @@ struct HomeFeedCard: View {
         }
         .clipShape(shape)
         .overlay {
-            shape.strokeBorder(Color.white.opacity(0.10), lineWidth: CYDS.Size.hairline)
+            shape.strokeBorder(CYDS.Tone.text.opacity(0.10), lineWidth: CYDS.Size.hairline)
         }
         .contentShape(shape)
     }
@@ -2011,7 +2011,7 @@ private struct HomeResumeContinuationBanner: View {
         .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
         .cyGlass(in: cardShape)
         .overlay {
-            cardShape.strokeBorder(Color.white.opacity(0.10), lineWidth: CYDS.Size.hairline)
+            cardShape.strokeBorder(CYDS.Tone.text.opacity(0.10), lineWidth: CYDS.Size.hairline)
         }
         .contentShape(cardShape)
     }

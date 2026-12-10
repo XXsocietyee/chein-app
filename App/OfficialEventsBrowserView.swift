@@ -378,7 +378,7 @@ private struct OfficialEventPhotoCard: View {
             let clamped = min(100, max(0, percent))
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                 ProgressView(value: Double(clamped), total: 100)
-                    .tint(Color.white)
+                    .tint(CYDS.Tone.text)
                     .accessibilityHidden(true)
                 Text("official.card.collective \(clamped)")
                     .cyText(.caption)

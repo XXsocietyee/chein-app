@@ -420,9 +420,9 @@ private struct RoamFinishReportHaptic: ViewModifier {
     /// One stat on the route card: large value, quiet label, white on the night ground.
     private func cardStat(_ value: String?, _ label: LocalizedStringKey, id: String, spoken: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            Text(verbatim: value ?? "—").cyText(.dataXL).italic().monospacedDigit().foregroundStyle(.white)
+            Text(verbatim: value ?? "—").cyText(.dataXL).italic().monospacedDigit().foregroundStyle(CYDS.Tone.onMedia)
                 .lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).cyText(.bodyCompact).foregroundStyle(.white.opacity(0.72))
+            Text(label).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.onMedia.opacity(0.72))
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

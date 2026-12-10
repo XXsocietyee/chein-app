@@ -54,7 +54,7 @@ struct CYKitKindBadge: View {
         let accent = look.map { $0.colors.a.swiftUIColor } ?? surface.accent
         Label { Text(badge.titleKey) } icon: { Image(systemName: badge.symbol) }
             .cyText(.caption, weight: .semibold)
-            .foregroundStyle(done ? (look.map { $0.colors.bg.swiftUIColor } ?? Color.black) : accent)
+            .foregroundStyle(done ? (look.map { $0.colors.bg.swiftUIColor } ?? surface.onAccent) : accent)
             .padding(.horizontal, CYSpacing.sm)
             .padding(.vertical, CYSpacing.xxs)
             .background(done ? AnyShapeStyle(accent) : AnyShapeStyle(accent.opacity(0.14)), in: Capsule())
@@ -107,16 +107,16 @@ struct CYStopRecapList: View {
     let rows: [CYStopRecap]
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            Text("finish.recap.title").cyText(.sectionTitle).foregroundStyle(.white).accessibilityAddTraits(.isHeader)
+            Text("finish.recap.title").cyText(.sectionTitle).foregroundStyle(CYDS.Tone.text).accessibilityAddTraits(.isHeader)
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                 HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
                     Text(verbatim: String(index + 1)).cyText(.caption, weight: .bold, monospacedDigit: true)
-                        .foregroundStyle(.white.opacity(0.6)).frame(minWidth: 20, alignment: .trailing)
-                    Text(verbatim: row.name).cyText(.body).foregroundStyle(.white).lineLimit(2)
+                        .foregroundStyle(CYDS.Tone.text.opacity(0.6)).frame(minWidth: 20, alignment: .trailing)
+                    Text(verbatim: row.name).cyText(.body).foregroundStyle(CYDS.Tone.text).lineLimit(2)
                     Spacer(minLength: CYSpacing.sm)
-                    Text(row.outcomeKey).cyText(.meta).foregroundStyle(.white.opacity(row.outcome == .open ? 0.45 : 0.75))
+                    Text(row.outcomeKey).cyText(.meta).foregroundStyle(CYDS.Tone.text.opacity(row.outcome == .open ? 0.45 : 0.75))
                     if let score = row.score {
-                        Text(verbatim: "\(score)").cyText(.meta, weight: .semibold, monospacedDigit: true).foregroundStyle(.white)
+                        Text(verbatim: "\(score)").cyText(.meta, weight: .semibold, monospacedDigit: true).foregroundStyle(CYDS.Tone.text)
                     }
                 }
                 .accessibilityElement(children: .combine)

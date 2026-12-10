@@ -233,7 +233,7 @@ private struct ActivityStreamCard: View {
         .frame(height: height)
         .overlay(alignment: .bottomLeading) { caption }
         .clipShape(shape)
-        .overlay { shape.strokeBorder(Color.white.opacity(0.10), lineWidth: CYDS.Size.hairline) }
+        .overlay { shape.strokeBorder(CYDS.Tone.text.opacity(0.10), lineWidth: CYDS.Size.hairline) }
         .contentShape(shape)
     }
 
@@ -242,25 +242,25 @@ private struct ActivityStreamCard: View {
             if let eyebrow {
                 Text(eyebrow)
                     .cyText(.caption)
-                    .foregroundStyle(Color.white.opacity(0.78))
+                    .foregroundStyle(CYDS.Tone.text.opacity(0.78))
                     .lineLimit(1)
             }
             Text(verbatim: item.name)
                 .cyText(.pageTitle)
-                .foregroundStyle(Color.white)
+                .foregroundStyle(CYDS.Tone.text)
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             if !tags.isEmpty {
                 HStack(spacing: CYDS.Space.x2) {
                     ForEach(tags, id: \.self) { tag in
                         Text(verbatim: tag)
                             .cyText(.caption, weight: .medium)
-                            .foregroundStyle(Color.white.opacity(0.92))
+                            .foregroundStyle(CYDS.Tone.text.opacity(0.92))
                             .lineLimit(1)
                             .padding(.horizontal, CYDS.Space.x2 + 2)
                             .padding(.vertical, CYDS.Space.x1)
-                            .background(Capsule().fill(Color.black.opacity(0.48)))
+                            .background(Capsule().fill(CYDS.Tone.bg.opacity(0.48)))
                             .overlay {
-                                Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: CYDS.Size.hairline)
+                                Capsule().strokeBorder(CYDS.Tone.text.opacity(0.18), lineWidth: CYDS.Size.hairline)
                             }
                     }
                 }
