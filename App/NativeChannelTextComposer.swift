@@ -42,7 +42,7 @@ import SwiftUI
                                 Label { Text("channelText.cancelReply", tableName: "NativeChannelText") } icon: { Image(systemName: "xmark.circle.fill") }
                                     .labelStyle(.iconOnly).foregroundStyle(.secondary)
                                     .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                            }.buttonStyle(.plain)
+                            }.buttonStyle(.cyPressable)
                         }
                         if coordinator.quotedMessageID != nil && !coordinator.quoteDraftIsCurrent {
                             Text("channelText.replyUnavailable", tableName: "NativeChannelText").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.danger).fixedSize(horizontal: false, vertical: true)

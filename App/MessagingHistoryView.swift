@@ -54,6 +54,7 @@ struct MessagingHistoryView: View {
     let admission: ChannelAdmissionRoute?
     let directory: ChannelDirectoryAdmissionRequest?
     let onConversationMutationAccepted: (IMScope) -> Void
+    @Environment(\.locale) private var locale
     @StateObject private var replyAuthority = IMConversationReplyAuthority()
     @State private var history: MessagingHistory
     @State private var loadedIdentity: MessagingReadIdentity?
@@ -425,7 +426,7 @@ struct MessagingHistoryView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.cyPressable)
                             .accessibilityIdentifier("messaging.history.earlier")
                         }
                     }
@@ -472,7 +473,7 @@ struct MessagingHistoryView: View {
                                             Button {
                                                 beginReply(to: message, accountID: accountID)
                                             } label: {
-                                                Label { Text(verbatim: "回复") } icon: { Image(systemName: "arrowshape.turn.up.left") }
+                                                Label { Text("club.channel.reply") } icon: { Image(systemName: "arrowshape.turn.up.left") }
                                             }
                                         }
                                     }
@@ -701,11 +702,11 @@ struct MessagingHistoryView: View {
             .imSendFlight(message.id, in: sendFlight.namespace)
         if let topicID = topicTap {
             Button { openCardTopic(topicID, signup: MessagingCardTap.isSignup(message)) } label: { bubble }
-                .buttonStyle(.plain)
+                .buttonStyle(.cyPressable)
                 .accessibilityIdentifier("messaging.message.\(message.id)")
         } else if !answersInline, let place = MessagingCardTap.mapItem(message) {
             Button { place.openInMaps(launchOptions: nil) } label: { bubble }
-                .buttonStyle(.plain)
+                .buttonStyle(.cyPressable)
                 .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
                 .accessibilityIdentifier("messaging.message.\(message.id)")
         } else {
@@ -714,7 +715,7 @@ struct MessagingHistoryView: View {
                     reader: reader, identity: loadedIdentity, mediaReader: mediaReader, expanded: expanded,
                     currentMessage: { history.messages.first { $0.id == message.id } })
             } label: { bubble }
-            .buttonStyle(.plain)
+            .buttonStyle(.cyPressable)
             .accessibilityIdentifier("messaging.message.\(message.id)")
         }
     }
@@ -772,29 +773,29 @@ struct MessagingHistoryView: View {
     private func beginReply(to message: MessagingMessage, accountID: Int) {
         let senderLabel: String
         if message.senderID == accountID && accountID > 0 {
-            senderLabel = "我"
+            senderLabel = appLocalized("messaging.reply.me", locale: locale)
         } else if let name = message.senderName, !name.isEmpty {
             senderLabel = name
         } else if let name = conversation?.counterparty?.nickname, !name.isEmpty {
             senderLabel = name
         } else {
-            senderLabel = "对方"
+            senderLabel = appLocalized("messaging.reply.them", locale: locale)
         }
         let preview: String
         if !message.isPayloadVisible {
-            preview = message.status == .recalled ? "已撤回的消息" : "消息不可见"
+            preview = message.status == .recalled ? appLocalized("messaging.message.recalled", locale: locale) : appLocalized("messaging.message.withheld", locale: locale)
         } else if message.type == 1, let text = message.content?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
             preview = text
         } else if message.type == 2 {
-            preview = "[图片]"
+            preview = appLocalized("messaging.image", locale: locale)
         } else if let title = message.card?.title, !title.isEmpty {
             preview = title
         } else if message.type == 4 {
-            preview = "[投票]"
+            preview = appLocalized("messaging.reply.poll", locale: locale)
         } else if message.type == 13 {
-            preview = "[位置]"
+            preview = appLocalized("messaging.reply.location", locale: locale)
         } else {
-            preview = "[消息]"
+            preview = appLocalized("messaging.reply.message", locale: locale)
         }
         withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) {
             replyingTo = CYIMReplyQuote(messageID: message.id, senderLabel: senderLabel, preview: preview)

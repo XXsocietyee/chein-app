@@ -157,6 +157,8 @@ enum DesignFixtureRegistry {
         case "d4-owner-detail": return AnyView(D4ClubFixture(.detail(owner: true)))
         case "d4-channels": return AnyView(D4ClubFixture(.channels(list: true)))
         case "d4-channel-chat": return AnyView(D4ClubFixture(.channels(list: false)))
+        // cloud-1209 channels: notification settings and channel management (App/DesignFixtures/ChannelCloud1209Fixtures.swift).
+        case "channel-notifications", "channel-notifications-channel", "channel-management": return ChannelCloud1209Fixtures.make(name)
         case "d4-tab-posts": return AnyView(D4ClubFixture(.tab(.posts)))
         case "d4-tab-events": return AnyView(D4ClubFixture(.tab(.events)))
         case "d4-tab-overview": return AnyView(D4ClubFixture(.tab(.overview)))

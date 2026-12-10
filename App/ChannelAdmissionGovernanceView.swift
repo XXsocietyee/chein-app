@@ -105,12 +105,7 @@ import SwiftUI
 
     /// Menu title. Catalog key `ui.cloud05.admission.more` (docs/release/ui-strings-cloud-05.json).
     private var moreTitle: String {
-        let key = "ui.cloud05.admission.more"
-        let resolved = String(localized: String.LocalizationValue(stringLiteral: key))
-        if resolved == key || resolved.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return CYKitCopy(locale: locale)("More actions", "更多操作")
-        }
-        return resolved
+        appLocalized("ui.cloud05.admission.more", locale: locale)
     }
 
     private func field(_ key: LocalizedStringKey, text: Binding<String>) -> some View {

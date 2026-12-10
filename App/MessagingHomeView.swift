@@ -197,7 +197,7 @@ private struct MessagingConversationListView: View {
                 .padding(.vertical, CYDS.Space.x3)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cyPressable)
         .accessibilityLabel(Text(verbatim: IMInboxRow.openConversationLabel(conversation, locale: locale)))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("messaging.conversation.\(conversation.id)")

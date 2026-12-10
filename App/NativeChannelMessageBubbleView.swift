@@ -65,7 +65,7 @@ import SwiftUI
                     // its own explicit load and authorization checks.
                     if let videoOwner, let ref = IMVideoReference.read(snapshot.message) {
                         Button { presentsVideo = true } label: { IMVideoCardLabel(reference: ref) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.cyPressable)
                             .accessibilityIdentifier("channel.video.open")
                             .cySheet(isPresented: $presentsVideo) {
                                 NavigationStack {
@@ -202,7 +202,7 @@ import SwiftUI
     /// Rich cards keep their own layout. The destination stays lazy. Press feedback respects Reduce Motion.
     private func openCard<Label: View, Destination: View>(@ViewBuilder label: () -> Label, @ViewBuilder destination: () -> Destination) -> some View {
         NavigationLink(destination: destination, label: label)
-            .buttonStyle(.plain)
+            .buttonStyle(.cyPressable)
     }
 
     private var icon: String {
