@@ -346,6 +346,7 @@ struct ReportAppealSection: View {
 
     var body: some View {
         let value = draft.wrappedValue
+        // MP report-detail: 提交申诉 is the secondary button. There is no 申诉 section title around it.
         Section {
             if let result = value.result, !result.isEmpty {
                 Label { Text(verbatim: result) } icon: { Image(systemName: "checkmark.circle") }
@@ -360,7 +361,7 @@ struct ReportAppealSection: View {
                 .frame(minHeight: CYSpacing.minTouchTarget)
                 .accessibilityIdentifier("report.appeal.open")
             }
-        } header: { Text(verbatim: PlayerCapabilityCopy.text("申诉", "Appeal", locale)) }
+        }
         .cySheet(isPresented: showsSheet) {
             ReportAppealSheetView(phase: draft.wrappedValue.phase, reason: reasonText,
                 onToConfirm: {
