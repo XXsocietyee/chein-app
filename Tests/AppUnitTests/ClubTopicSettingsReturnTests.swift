@@ -26,7 +26,8 @@ import XCTest
         func snapshot(_ scope: ClubGovernanceScope) throws -> ClubGovernanceSnapshot {
             let permissions = try ClubGovernancePermissions(value: .object(["active": .bool(true),
                 "club": .object(["id": .integer(scope.clubID ?? 81)]), "roleCodes": .array([.string("CLUB_OWNER")]),
-                "permissions": .array([.string("club:activity:read")]), "canManageRoles": .bool(false)]), scope: scope)
+                // B: save requires club:activity:manage since 5b3c7923e (topic-setting/save is ACTIVITY_MANAGE on the server).
+                "permissions": .array([.string("club:activity:read"), .string("club:activity:manage")]), "canManageRoles": .bool(false)]), scope: scope)
             return .init(operation: .topicSettings, scope: scope, permissions: permissions, value: settings)
         }
         func read(_ operation: ClubGovernanceRead, scope: ClubGovernanceScope,

@@ -342,7 +342,8 @@ enum MPFirstClubWriteRoute {
         // (a session id or JSON null), so it is checked by `admitsNullableActivity` below.
         "api/club/crm/topic-manage-stats": .init(ids: ["clubId", "topicId"], required: ["activityId"]),
         "api/club/recruit/overview": .init(ids: ["clubId", "topicId"]),
-        "api/club/crm/topic-customers": .init(ids: ["clubId", "topicId"], optional: ["filter"]),
+        // The app always sends `filter` (ClubGovernanceRead.topicCustomers.fields); a filterless body is not a reviewed shape (c39eec637).
+        "api/club/crm/topic-customers": .init(ids: ["clubId", "topicId"], required: ["filter"]),
         "api/club/topic-node-answer": .init(ids: ["clubId", "topicId", "nodeId"]),
         "api/club/event-ops/series/occurrences": .init(ids: ["clubId", "seriesId"])
     ]
