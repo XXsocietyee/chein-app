@@ -27,6 +27,10 @@ public struct PlayToolsAndLeadSheetView: View {
     public var showsContentRows: Bool = true
     /// PLAY-r11-2: 证据卡 (station name + passText of finished stations); empty hides the row.
     public var evidenceCards: [PlayEvidenceCard] = []
+    /// MP 游玩工具 我的游玩记录 (`openPSheet` record), subtitle 用时、站数和答题, right after 联系主办. Nil hides it.
+    public var recordsDestination: (() -> AnyView)? = nil
+    /// MP 游玩工具 本局线索 (`gameModule.enabled`, `openGameModuleFromTools`), subtitle 你已经知道的答案和选择. Nil hides it.
+    public var gameModuleDestination: (() -> AnyView)? = nil
     /// MP 游玩工具 人物表 (`cast.on`, `openCastBill`), subtitle 这条线上的人. Nil hides the row. Set through `configured`.
     public var openCastBill: (() -> Void)? = nil
     /// MP 游玩工具 各站奖励 (`topicId`, `openJourneyRewards` → GET /api/play/journey/backpack), subtitle 已完成 N 站.
@@ -195,6 +199,17 @@ public struct PlayToolsAndLeadSheetView: View {
             Form {
                 leadSection
                 contactSection
+                if let recordsDestination {
+                    Section {
+                        NavigationLink { recordsDestination() } label: {
+                            Label {
+                                Text("playx.themeRecords.title")
+                                Text("playTools.records.subtitle")
+                            } icon: { Image(systemName: "clock") }
+                        }
+                        .accessibilityIdentifier("playTools.records")
+                    }
+                }
                 contentSection
                 if let openCastBill {
                     Section {
@@ -205,6 +220,17 @@ public struct PlayToolsAndLeadSheetView: View {
                             } icon: { Image(systemName: "person.2") }
                         }
                         .accessibilityIdentifier("playTools.castBill")
+                    }
+                }
+                if let gameModuleDestination {
+                    Section {
+                        NavigationLink { gameModuleDestination() } label: {
+                            Label {
+                                Text("playTools.gameModule")
+                                Text("playTools.gameModule.subtitle")
+                            } icon: { Image(systemName: "magnifyingglass") }
+                        }
+                        .accessibilityIdentifier("playTools.gameModule")
                     }
                 }
                 evidenceSection

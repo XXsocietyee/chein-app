@@ -73,6 +73,10 @@ S = {
     'playx.player.role.fallback': ("This is your role tonight. Watch for your role's clues and move the round forward with your team.",
                                    '这是你今晚的身份。留意角色线索，和队友一起推进本局。'),
     'playx.reward.couponWithMedal': ('A coupon came with it · show it in store', '同时到账一张券 · 到店出示核销'),
+    # 游玩工具 我的游玩记录 / 本局线索 (MP pages/play/index.wxml:404, :411)
+    'playTools.records.subtitle': ('Time, stops and answers', '用时、站数和答题'),
+    'playTools.gameModule': ('Clues this round', '本局线索'),
+    'playTools.gameModule.subtitle': ('The answers and choices you already know', '你已经知道的答案和选择'),
 }
 
 IND = '  '

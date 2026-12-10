@@ -963,6 +963,16 @@ struct PlayThemeMusicKey: Equatable {
                     Task { try? await Task.sleep(for: .milliseconds(350)); showingCastRoster = true }
                 }
             }
+            if let themeRecordsModel, themeRecordsModel.isAvailable {
+                // MP 游玩工具 我的游玩记录.
+                let title = model.snapshot?.result.topicName
+                sheet.recordsDestination = { AnyView(PlayThemeRecordsView(model: themeRecordsModel, title: title)) }
+            }
+            if let playerModel {
+                // MP 游玩工具 本局线索 (`gameModule.enabled`): the player's game-module page.
+                let device = deviceModel
+                sheet.gameModuleDestination = { AnyView(PlayPlayerSessionView(model: playerModel, deviceModel: device)) }
+            }
             if model.snapshot?.result.topicID != nil, let narrative = narrativeModel?(.backpack) {
                 // MP 游玩工具 各站奖励: GET /api/play/journey/backpack, rows named after the stations.
                 let names = journeyNodeNames
