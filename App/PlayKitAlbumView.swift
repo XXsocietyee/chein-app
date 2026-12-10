@@ -125,17 +125,17 @@ import SwiftUI
     ]
 
     init(
-        title: String = String(localized: "playkit.v11.bingo.title", defaultValue: "City Bingo", comment: "Bingo mini-game default title"),
+        title: String = PlayKitFallbackCopy.text("playkit.v11.bingo.title"),
         cells: [String] = [
-            String(localized: "playkit.v11.bingo.cell.cafe", defaultValue: "Corner café aroma", comment: "Bingo default cell"), String(localized: "playkit.v11.bingo.cell.doorplate", defaultValue: "Old building plaque", comment: "Bingo default cell"), String(localized: "playkit.v11.bingo.cell.neon", defaultValue: "Street neon sign", comment: "Bingo default cell"),
-            String(localized: "playkit.v11.bingo.cell.chalkboard", defaultValue: "Handwritten chalkboard", comment: "Bingo default cell"), String(localized: "playkit.v11.bingo.cell.light", defaultValue: "Window light", comment: "Bingo default cell"), String(localized: "playkit.v11.bingo.cell.cat", defaultValue: "A street cat", comment: "Bingo default cell"),
-            String(localized: "playkit.v11.bingo.cell.sign", defaultValue: "Quirky shop sign", comment: "Bingo default cell"), String(localized: "playkit.v11.bingo.cell.bookshop", defaultValue: "Indie bookshop", comment: "Bingo default cell"), String(localized: "playkit.v11.bingo.cell.photo", defaultValue: "A photo together", comment: "Bingo default cell")
+            PlayKitFallbackCopy.text("playkit.v11.bingo.cell.cafe"), PlayKitFallbackCopy.text("playkit.v11.bingo.cell.doorplate"), PlayKitFallbackCopy.text("playkit.v11.bingo.cell.neon"),
+            PlayKitFallbackCopy.text("playkit.v11.bingo.cell.chalkboard"), PlayKitFallbackCopy.text("playkit.v11.bingo.cell.light"), PlayKitFallbackCopy.text("playkit.v11.bingo.cell.cat"),
+            PlayKitFallbackCopy.text("playkit.v11.bingo.cell.sign"), PlayKitFallbackCopy.text("playkit.v11.bingo.cell.bookshop"), PlayKitFallbackCopy.text("playkit.v11.bingo.cell.photo")
         ],
-        lineReward: String = String(localized: "playkit.v11.bingo.lineReward", defaultValue: "Complete a line to check in and unlock", comment: "Bingo default line reward"),
+        lineReward: String = PlayKitFallbackCopy.text("playkit.v11.bingo.lineReward"),
         onComplete: ((String) -> Void)? = nil
     ) {
         self.title = title
-        let padded = Array(cells.prefix(9)) + (cells.count < 9 ? (cells.count..<9).map { String(localized: "playkit.v11.bingo.cell \($0 + 1)") } : [])
+        let padded = Array(cells.prefix(9)) + (cells.count < 9 ? (cells.count..<9).map { PlayKitFallbackCopy.text("playkit.v11.bingo.cell \($0 + 1)") } : [])
         self.cells = padded
         self.lineReward = lineReward
         self.onComplete = onComplete
@@ -267,18 +267,18 @@ import SwiftUI
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let defaultStickers: [StickerItem] = [
-        .init(id: "cafe", title: String(localized: "playkit.v11.sticker.cafe.title", defaultValue: "Afternoon latte", comment: "Sticker book default sticker"), symbol: "cup.and.saucer.fill", subtitle: String(localized: "playkit.v11.sticker.cafe.subtitle", defaultValue: "Corner coffee stand", comment: "Sticker book default sticker subtitle")),
-        .init(id: "vinyl", title: String(localized: "playkit.v11.sticker.vinyl.title", defaultValue: "Vinyl record", comment: "Sticker book default sticker"), symbol: "opticaldisc.fill", subtitle: String(localized: "playkit.v11.sticker.vinyl.subtitle", defaultValue: "Indie record shop", comment: "Sticker book default sticker subtitle")),
-        .init(id: "neon", title: String(localized: "playkit.v11.sticker.neon.title", defaultValue: "Night neon", comment: "Sticker book default sticker"), symbol: "moon.stars.fill", subtitle: String(localized: "playkit.v11.sticker.neon.subtitle", defaultValue: "Old-street signs", comment: "Sticker book default sticker subtitle")),
-        .init(id: "camera", title: String(localized: "playkit.v11.sticker.camera.title", defaultValue: "Film shutter", comment: "Sticker book default sticker"), symbol: "camera.aperture", subtitle: String(localized: "playkit.v11.sticker.camera.subtitle", defaultValue: "Light and shadow keepsake", comment: "Sticker book default sticker subtitle")),
-        .init(id: "book", title: String(localized: "playkit.v11.sticker.book.title", defaultValue: "Pocket bookmark", comment: "Sticker book default sticker"), symbol: "book.closed.fill", subtitle: String(localized: "playkit.v11.sticker.book.subtitle", defaultValue: "Quiet bookshop", comment: "Sticker book default sticker subtitle")),
-        .init(id: "tram", title: String(localized: "playkit.v11.sticker.tram.title", defaultValue: "City roam", comment: "Sticker book default sticker"), symbol: "tram.fill", subtitle: String(localized: "playkit.v11.sticker.tram.subtitle", defaultValue: "Memories along the line", comment: "Sticker book default sticker subtitle"))
+        .init(id: "cafe", title: PlayKitFallbackCopy.text("playkit.v11.sticker.cafe.title"), symbol: "cup.and.saucer.fill", subtitle: PlayKitFallbackCopy.text("playkit.v11.sticker.cafe.subtitle")),
+        .init(id: "vinyl", title: PlayKitFallbackCopy.text("playkit.v11.sticker.vinyl.title"), symbol: "opticaldisc.fill", subtitle: PlayKitFallbackCopy.text("playkit.v11.sticker.vinyl.subtitle")),
+        .init(id: "neon", title: PlayKitFallbackCopy.text("playkit.v11.sticker.neon.title"), symbol: "moon.stars.fill", subtitle: PlayKitFallbackCopy.text("playkit.v11.sticker.neon.subtitle")),
+        .init(id: "camera", title: PlayKitFallbackCopy.text("playkit.v11.sticker.camera.title"), symbol: "camera.aperture", subtitle: PlayKitFallbackCopy.text("playkit.v11.sticker.camera.subtitle")),
+        .init(id: "book", title: PlayKitFallbackCopy.text("playkit.v11.sticker.book.title"), symbol: "book.closed.fill", subtitle: PlayKitFallbackCopy.text("playkit.v11.sticker.book.subtitle")),
+        .init(id: "tram", title: PlayKitFallbackCopy.text("playkit.v11.sticker.tram.title"), symbol: "tram.fill", subtitle: PlayKitFallbackCopy.text("playkit.v11.sticker.tram.subtitle"))
     ]
 
     private static let tilts: [Double] = [-3, 2, -2, 2.5, -1.5, 3]
 
     init(
-        title: String = String(localized: "playkit.v11.stickerBook.title", defaultValue: "My City Stickers", comment: "Sticker book default title"),
+        title: String = PlayKitFallbackCopy.text("playkit.v11.stickerBook.title"),
         stickers: [StickerItem] = Self.defaultStickers,
         onComplete: ((String) -> Void)? = nil
     ) {
@@ -406,14 +406,14 @@ import SwiftUI
     @State private var timerTask: Task<Void, Never>?
 
     init(
-        eyebrow: String = String(localized: "playkit.v11.silentOrder.eyebrow", defaultValue: "Silent order · Staff witness", comment: "Silent order default eyebrow"),
-        orderTitle: String = String(localized: "playkit.v11.silentOrder.orderTitle", defaultValue: "An iced Americano, please · Light ice", comment: "Silent order default order card"),
-        orderDetail: String = String(localized: "playkit.v11.silentOrder.orderDetail", defaultValue: "No talking! Hold this high-contrast card up to the staff and order with gestures.", comment: "Silent order default rule"),
+        eyebrow: String = PlayKitFallbackCopy.text("playkit.v11.silentOrder.eyebrow"),
+        orderTitle: String = PlayKitFallbackCopy.text("playkit.v11.silentOrder.orderTitle"),
+        orderDetail: String = PlayKitFallbackCopy.text("playkit.v11.silentOrder.orderDetail"),
         presetOrders: [String] = [
-            String(localized: "playkit.v11.silentOrder.preset.icedAmericano", defaultValue: "Iced Americano · Light ice", comment: "Silent order preset"),
-            String(localized: "playkit.v11.silentOrder.preset.oatLatte", defaultValue: "Hot latte · Oat milk", comment: "Silent order preset"),
-            String(localized: "playkit.v11.silentOrder.preset.sparkling", defaultValue: "Sparkling Americano · Add lemon", comment: "Silent order preset"),
-            String(localized: "playkit.v11.silentOrder.preset.pourOver", defaultValue: "Pour-over · Staff pick", comment: "Silent order preset")
+            PlayKitFallbackCopy.text("playkit.v11.silentOrder.preset.icedAmericano"),
+            PlayKitFallbackCopy.text("playkit.v11.silentOrder.preset.oatLatte"),
+            PlayKitFallbackCopy.text("playkit.v11.silentOrder.preset.sparkling"),
+            PlayKitFallbackCopy.text("playkit.v11.silentOrder.preset.pourOver")
         ],
         onComplete: ((String) -> Void)? = nil
     ) {
@@ -554,10 +554,10 @@ import SwiftUI
     ]
 
     init(
-        eyebrow: String = String(localized: "playkit.v11.blindTaste.eyebrow", defaultValue: "Eyes-closed taster · Blind tasting challenge", comment: "Blind taste default eyebrow"),
-        title: String = String(localized: "playkit.v11.blindTaste.title", defaultValue: "Trust your first sip: pick the flavors you taste", comment: "Blind taste default title"),
+        eyebrow: String = PlayKitFallbackCopy.text("playkit.v11.blindTaste.eyebrow"),
+        title: String = PlayKitFallbackCopy.text("playkit.v11.blindTaste.title"),
         notes: [String] = ["柑橘果酸", "焦糖坚果", "白花清香", "黑巧尾韵", "烟熏木质", "清甜茶感"],
-        mysteryAnswer: String = String(localized: "playkit.v11.blindTaste.mysteryAnswer", defaultValue: "Ethiopia · Washed, white florals and citrus", comment: "Blind taste default answer"),
+        mysteryAnswer: String = PlayKitFallbackCopy.text("playkit.v11.blindTaste.mysteryAnswer"),
         onComplete: ((String) -> Void)? = nil
     ) {
         self.eyebrow = eyebrow
@@ -702,10 +702,10 @@ import SwiftUI
     private static let baseHeights: [CGFloat] = [12, 22, 30, 18, 36, 26, 40, 24, 34, 20, 28, 16, 12]
 
     init(
-        eyebrow: String = String(localized: "playkit.v11.musicCorner.eyebrow", defaultValue: "Feel-good music corner", comment: "Music corner default eyebrow"),
-        trackTitle: String = String(localized: "playkit.v11.musicCorner.trackTitle", defaultValue: "Rainy Night Corner Radio", comment: "Music corner default track"),
-        artistLine: String = String(localized: "playkit.v11.musicCorner.artistLine", defaultValue: "The owner's secret playlist", comment: "Music corner default artist line"),
-        lyricPrompt: String = String(localized: "playkit.v11.musicCorner.lyricPrompt", defaultValue: "Put on your headphones and listen to this melody by the window", comment: "Music corner default prompt"),
+        eyebrow: String = PlayKitFallbackCopy.text("playkit.v11.musicCorner.eyebrow"),
+        trackTitle: String = PlayKitFallbackCopy.text("playkit.v11.musicCorner.trackTitle"),
+        artistLine: String = PlayKitFallbackCopy.text("playkit.v11.musicCorner.artistLine"),
+        lyricPrompt: String = PlayKitFallbackCopy.text("playkit.v11.musicCorner.lyricPrompt"),
         durationSeconds: Int = 168,
         onComplete: ((String) -> Void)? = nil
     ) {
