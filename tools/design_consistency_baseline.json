@@ -368,9 +368,6 @@
       "custom search": "漫游 browser map mode: Maps-style search field pinned inside the persistent results sheet over the live map; list mode uses system .searchable (RoamBrowserView searchable modifier)",
       "list style": "map mode only: results list in the panel over the full-screen map (map chrome); list mode stays the standard list"
     },
-    "App/RoamExplorationExportView.swift": {
-      "page spinner": "P10 status, not a page loader: export preparing after the Prepare tap, form stays (reviewed run 100)"
-    },
     "App/RoamPOIActions.swift": {
       "section failure": "place-sheet command result: a refused check-in / location error with the server title and message, then 重试 the command"
     },

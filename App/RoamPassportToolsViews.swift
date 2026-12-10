@@ -280,6 +280,8 @@ struct RoamAnniversaryReadIntent {
                                 guard isVisible, scenePhase != .background, unavailableError == nil else { return }
                                 _ = navigation.open(target, memory: item, currentRows: state.rows, owner: reader?.identity)
                             } label: { Text("roam.tools.anniversary.openRoute") }
+                                // pp12: MP `tu-sbtn an-go` (wxml:20) — a small capsule under the completed time.
+                                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                                 .disabled(state.isLoading)
                                 // MP aria-label 查看当前路线 {title}; a blank title stays off the label.
                                 .accessibilityLabel(anniversaryRouteLabel(item.title))

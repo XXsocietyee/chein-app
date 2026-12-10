@@ -784,11 +784,9 @@ extension RoamGoalState {
                     }.buttonStyle(.plain).accessibilityIdentifier("roam.goals.row")
                 }
                 if !model.isBusy && model.rows.isEmpty && model.phase == .ready {
-                    // TGOALS-1: the standard empty state (owner V3-28), with 新目标 when writes are open.
-                    let canCreate = page.acceptsInput && !creating && tools.allowsWrites
-                    CYEmptyState(systemImage: "tray", "roam.goals.empty", messageIdentifier: "roam.goals.empty",
-                                 actionTitle: canCreate ? "roam.goals.new" : nil, actionIdentifier: "roam.goals.emptyNew",
-                                 action: canCreate ? { startCreating() } : nil)
+                    // TGOALS-1: the standard empty state (owner V3-28). pp12: MP `cy-empty` carries no button; the
+                    // floating 定一个新目标 button is the one entry, so the empty card stays copy-only.
+                    CYEmptyState(systemImage: "tray", "roam.goals.empty", messageIdentifier: "roam.goals.empty")
                 }
                 if model.hasMore && !model.isBusy && model.phase == .ready {
                     CYLoadMoreRow("roam.tools.loadMore") { page.read { await model.load(more: true) } }
@@ -810,12 +808,15 @@ extension RoamGoalState {
         }.cyGroupedSurface()
         .disabled(!page.acceptsInput || page.settlementInFlight)
         .privacySensitive()
-        .toolbar {
+        // pp12: MP exploration-goals `tu-fab` (wxml:69) — the round 定一个新目标 button floats bottom-right and hides
+        // while the form is open; it replaces the toolbar "+" so the entry sits where the mini-program puts it.
+        .contentMargins(.bottom, CYDS.Liquid.buttonHeight + CYDS.Liquid.margin * 2, for: .scrollContent)
+        .overlay(alignment: .bottomTrailing) {
             if page.acceptsInput && !creating && tools.allowsWrites {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { startCreating() } label: { Image(systemName: "plus") }
-                        .accessibilityLabel(Text("roam.goals.new")).accessibilityIdentifier("roam.goals.new")
-                }
+                RoamGoalsNewButton { startCreating() }
+                    .padding(.trailing, CYDS.Liquid.margin)
+                    .padding(.bottom, CYDS.Liquid.margin)
+                    .transition(.scale(scale: 0.92).combined(with: .opacity))
             }
         }
         .onAppear { activate(appearing: true) }
@@ -940,9 +941,18 @@ extension RoamGoalState {
                 .accessibilityIdentifier("roam.goals.detail.progress")
             ProgressView(value: Double(detail.percent), total: 100).accessibilityLabel(Text(detail.metric.titleKey))
             Text("roam.goals.range \(detail.startDate) \(detail.endDateExclusive)").cyText(.meta).foregroundStyle(.secondary)
-            Button("roam.goals.collapse") { model.closeDetail() }.accessibilityIdentifier("roam.goals.collapse")
-            if detail.state.isCancellable && model.canWrite {
-                Button("roam.goals.cancelThis", role: .destructive) { guard page.acceptsInput, !page.settlementInFlight else { return }; model.prepareCancel() }.accessibilityIdentifier("roam.goals.cancelThis")
+            // pp12: MP `gl-acts` (wxml:23) — 收起 and 取消此目标 sit side by side as two small capsules in the card.
+            (typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+                : AnyLayout(HStackLayout(spacing: CYSpacing.sm))) {
+                Button("roam.goals.collapse") { model.closeDetail() }
+                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                    .accessibilityIdentifier("roam.goals.collapse")
+                if detail.state.isCancellable && model.canWrite {
+                    Button("roam.goals.cancelThis", role: .destructive) { guard page.acceptsInput, !page.settlementInFlight else { return }; model.prepareCancel() }
+                        .buttonStyle(.cy(.destructive, .l, fullWidth: false))
+                        .accessibilityIdentifier("roam.goals.cancelThis")
+                }
             }
         }.accessibilityIdentifier("roam.goals.detail")
     }
@@ -988,8 +998,33 @@ extension RoamGoalState {
                     if saved { creating = false; HapticsService.shared.play(.success) }
                 }
             }
+                // pp12: MP `tu-btn--w` 创建目标 is the form's one white primary; 先不定 is the dark secondary under it.
+                .buttonStyle(.cy(.primary, .l))
+                .listRowBackground(Color.clear)
                 .disabled(model.isBusy || model.pending != nil || !model.canWrite).accessibilityIdentifier("roam.goals.create")
-            Button("roam.goals.later") { creating = false; model.dismissIssue() }.disabled(model.isBusy).accessibilityIdentifier("roam.goals.later")
+            Button("roam.goals.later") { creating = false; model.dismissIssue() }
+                .buttonStyle(.cy(.secondary, .l))
+                .listRowBackground(Color.clear)
+                .disabled(model.isBusy).accessibilityIdentifier("roam.goals.later")
         }
+    }
+}
+
+/// pp12: the mini-program's floating 定一个新目标 button (`tu-fab`): a round white "+" with the Liquid press.
+private struct RoamGoalsNewButton: View {
+    let action: () -> Void
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = CYDS.Liquid.buttonHeight
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "plus")
+                .cyText(.body, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.onAccent)
+                .frame(width: side, height: side)
+                .background(CYDS.Tone.accent, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(CYLiquidPressStyle())
+        .accessibilityLabel(Text("roam.goals.new"))
+        .accessibilityIdentifier("roam.goals.new")
     }
 }
