@@ -92,7 +92,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已审链接暂不可用或复制失败。请查询状态，或再次点击复制重试。"
+            "value": "已审链接暂不可用，请查询状态或重试"
           }
         }
       }
