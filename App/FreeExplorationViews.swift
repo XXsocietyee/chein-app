@@ -201,7 +201,8 @@ import UIKit
     private static func isStoreOpen(_ status: String?) -> Bool {
         guard let status else { return false }
         let lower = status.lowercased()
-        return status.contains("营业中") || lower.contains("open")
+        // Server status token 营业中 ("open"), spelled as escapes: it is matched, never shown.
+        return status.contains("\u{8425}\u{4E1A}\u{4E2D}") || lower.contains("open")
     }
 
     private static func crowdBadgeText(for node: PlayNode) -> String {
@@ -1168,7 +1169,8 @@ extension FreeExplorationCardBrowser {
               let index = snapshot.result.chapters.firstIndex(where: { $0.id == chapterID }) else { return nil }
         let title = (snapshot.result.chapters[index].name ?? "").trimmingCharacters(in: .whitespaces)
         if title.isEmpty { return Text("playFree.tile.chapterNo \(index + 1)") }
-        if title.range(of: "^第\\s*[0-9一二三四五六七八九十百]+\\s*章", options: .regularExpression) != nil {
+        // 第…章 prefix in the server title (Chinese numerals spelled as escapes: matched, never shown).
+        if title.range(of: "^\u{7B2C}\\s*[0-9\u{4E00}\u{4E8C}\u{4E09}\u{56DB}\u{4E94}\u{516D}\u{4E03}\u{516B}\u{4E5D}\u{5341}\u{767E}]+\\s*\u{7AE0}", options: .regularExpression) != nil {
             return Text(verbatim: title)
         }
         return Text("playFree.tile.chapter \(index + 1) \(title)")

@@ -189,7 +189,7 @@ import QuestifyCore
             if let runner = trackedRunner {
                 CYLiveTrackingStatusPill(
                     runner: runner,
-                    distanceText: CYLiveTeammateMapRail.distanceText(for: runner, from: playerCoordinate),
+                    distanceText: CYLiveTeammateMapRail.distanceText(for: runner, from: playerCoordinate, locale: locale),
                     onReturn: returnToSelfTracking
                 )
                 .padding(.top, CYDS.Space.x2)
@@ -648,7 +648,7 @@ import QuestifyCore
             HStack(spacing: CYDS.Space.x6) {
                 CYLiveGlassDockButton(
                     systemImage: isGhostActive ? "eye.slash.fill" : "eye.fill",
-                    title: isGhostActive ? "已隐身" : "隐身",
+                    title: isGhostActive ? "roam.live.dock.ghost.on" : "roam.live.dock.ghost",
                     isActive: isGhostActive,
                     activeTone: CYDS.Tone.accent,
                     action: toggleGhostMode
@@ -657,7 +657,7 @@ import QuestifyCore
 
                 CYLiveGlassDockButton(
                     systemImage: headingFollowEnabled ? "location.north.line.fill" : "location.fill",
-                    title: trackedRunnerID != nil ? "追踪中" : (headingFollowEnabled ? "领航中" : "追踪"),
+                    title: trackedRunnerID != nil ? "roam.live.dock.tracking" : (headingFollowEnabled ? "roam.live.dock.leading" : "roam.live.dock.track"),
                     isActive: trackingActive,
                     activeTone: CYDS.Tone.link,
                     action: toggleTrackingMode
@@ -666,7 +666,7 @@ import QuestifyCore
 
                 CYLiveGlassDockButton(
                     systemImage: "person.2.wave.2.fill",
-                    title: runners.isEmpty ? "队伍" : "队伍 · \(runners.count)",
+                    title: runners.isEmpty ? "roam.live.dock.team" : "roam.live.dock.team.count \(runners.count)",
                     isActive: squadActive,
                     activeTone: CYDS.Tone.success,
                     action: {
@@ -975,7 +975,7 @@ import QuestifyCore
 
             Spacer(minLength: 0)
 
-            dockCircleButton(systemImage: "camera.fill", title: "拍照") {
+            dockCircleButton(systemImage: "camera.fill", title: "roam.live.dock.camera") {
                 let nearestName = owner.places.first?.name
                 checkin = RoamCheckinTarget(place: (nearestName?.isEmpty == false) ? nearestName : nil, at: Date())
             }
@@ -984,7 +984,7 @@ import QuestifyCore
         .padding(.horizontal, CYDS.Space.x2)
     }
 
-    private func dockCircleButton(systemImage: String, title: String, action: @escaping () -> Void) -> some View {
+    private func dockCircleButton(systemImage: String, title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         CYLiveGlassDockButton(
             systemImage: systemImage,
             title: title,
@@ -2471,6 +2471,7 @@ enum RoamVisitFailureCopy {
     let onSelectRunner: (RoamNearbyRunner) -> Void
     let onOpenTeamList: () -> Void
     let onRecenter: () -> Void
+    @Environment(\.locale) private var locale
 
     private static let maxVisibleRunners = 4
 
@@ -2491,7 +2492,7 @@ enum RoamVisitFailureCopy {
                     systemImage: "person.2.fill",
                     badgeCount: runners.count,
                     isActive: false,
-                    accessibilityLabel: "附近队友列表",
+                    accessibilityLabel: "roam.live.rail.teamList.a11y",
                     action: onOpenTeamList
                 )
                 .accessibilityIdentifier("roam.live.rail.teamList")
@@ -2500,7 +2501,7 @@ enum RoamVisitFailureCopy {
                     systemImage: trackedRunnerID == nil ? "location.fill" : "location.viewfinder",
                     badgeCount: 0,
                     isActive: trackedRunnerID != nil,
-                    accessibilityLabel: "回到当前位置",
+                    accessibilityLabel: "roam.live.rail.recenter.a11y",
                     action: onRecenter
                 )
                 .accessibilityIdentifier("roam.live.rail.recenter")
@@ -2513,7 +2514,7 @@ enum RoamVisitFailureCopy {
     private func runnerAvatarItem(_ runner: RoamNearbyRunner) -> some View {
         let isTracked = trackedRunnerID == runner.id
         let ringColor = isTracked ? CYDS.Tone.accent : Self.ringTone(for: runner.id)
-        let badge = Self.badgeText(for: runner, from: playerCoordinate)
+        let badge = Self.badgeText(for: runner, from: playerCoordinate, locale: locale)
         return Button {
             onSelectRunner(runner)
         } label: {
@@ -2522,7 +2523,7 @@ enum RoamVisitFailureCopy {
                     ZStack {
                         Circle()
                             .fill(CYDS.Tone.card)
-                        Text(verbatim: runner.initial.isEmpty ? "友" : runner.initial)
+                        Text(verbatim: runner.initial.isEmpty ? appLocalized("roam.live.runner.initialFallback", locale: locale) : runner.initial)
                             .cyText(.label, weight: .semibold)
                             .foregroundStyle(CYDS.Tone.text)
                         if let avatar = runner.avatarURL {
@@ -2570,7 +2571,7 @@ enum RoamVisitFailureCopy {
         systemImage: String,
         badgeCount: Int,
         isActive: Bool,
-        accessibilityLabel: String,
+        accessibilityLabel: LocalizedStringKey,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
@@ -2600,7 +2601,7 @@ enum RoamVisitFailureCopy {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: accessibilityLabel))
+        .accessibilityLabel(Text(accessibilityLabel))
     }
 
     private static func ringTone(for runnerID: Int) -> Color {
@@ -2612,7 +2613,7 @@ enum RoamVisitFailureCopy {
         }
     }
 
-    static func distanceText(for runner: RoamNearbyRunner, from playerCoordinate: CLLocationCoordinate2D?) -> String? {
+    static func distanceText(for runner: RoamNearbyRunner, from playerCoordinate: CLLocationCoordinate2D?, locale: Locale) -> String? {
         let meters: Int?
         if let direct = runner.distanceMeters, direct >= 0 {
             meters = direct
@@ -2625,14 +2626,12 @@ enum RoamVisitFailureCopy {
             meters = nil
         }
         guard let meters else { return nil }
-        if meters < 1000 {
-            return "\(meters)m"
-        }
-        return String(format: "%.1fkm", Double(meters) / 1000.0)
+        let zhText = meters < 1000 ? "\(meters)m" : String(format: "%.1fkm", Double(meters) / 1000.0)
+        return LocaleDisplay.distanceArgument(meters: Double(meters), zhText: zhText, locale: locale)
     }
 
-    private static func badgeText(for runner: RoamNearbyRunner, from playerCoordinate: CLLocationCoordinate2D?) -> String {
-        if let distance = distanceText(for: runner, from: playerCoordinate) {
+    private static func badgeText(for runner: RoamNearbyRunner, from playerCoordinate: CLLocationCoordinate2D?, locale: Locale) -> String {
+        if let distance = distanceText(for: runner, from: playerCoordinate, locale: locale) {
             return distance
         }
         if let explore = runner.explorePercent {
@@ -2641,7 +2640,7 @@ enum RoamVisitFailureCopy {
         if !runner.elapsedLabel.isEmpty {
             return runner.elapsedLabel
         }
-        return "在线"
+        return appLocalized("roam.live.runner.online", locale: locale)
     }
 }
 
@@ -2650,12 +2649,13 @@ enum RoamVisitFailureCopy {
     let runner: RoamNearbyRunner
     let distanceText: String?
     let onReturn: () -> Void
+    @Environment(\.locale) private var locale
 
     private var statusLine: String {
         if let distanceText, !distanceText.isEmpty {
-            return "正在追踪 · \(runner.nickname) · \(distanceText)"
+            return appLocalized("roam.live.tracking.distance \(runner.nickname) \(distanceText)", locale: locale)
         }
-        return "正在追踪 · \(runner.nickname)"
+        return appLocalized("roam.live.tracking \(runner.nickname)", locale: locale)
     }
 
     var body: some View {
@@ -2667,7 +2667,6 @@ enum RoamVisitFailureCopy {
                 Text(verbatim: statusLine)
                     .cyText(.label, monospacedDigit: true)
                     .foregroundStyle(CYDS.Tone.text)
-                    .lineLimit(1)
                 Image(systemName: "arrow.uturn.backward.circle.fill")
                     .cyText(.label)
                     .foregroundStyle(CYDS.Tone.text2)
@@ -2685,7 +2684,7 @@ enum RoamVisitFailureCopy {
             )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: "\(statusLine)，轻点回到自己"))
+        .accessibilityLabel(Text("roam.live.tracking.a11y \(statusLine)"))
         .accessibilityIdentifier("roam.live.trackingPill")
     }
 }
@@ -2693,7 +2692,7 @@ enum RoamVisitFailureCopy {
 /// Circular OLED dark liquid glass dock button with crisp active ring glow.
 @MainActor private struct CYLiveGlassDockButton: View {
     let systemImage: String
-    let title: String
+    let title: LocalizedStringKey
     let isActive: Bool
     let activeTone: Color
     let action: () -> Void
@@ -2713,10 +2712,11 @@ enum RoamVisitFailureCopy {
                     )
                     .shadow(color: isActive ? activeTone.opacity(0.4) : .clear, radius: 8, y: 0)
                     .cyMotion(.snappy, value: isActive)
-                Text(verbatim: title)
+                Text(title)
                     .cyText(.caption)
                     .foregroundStyle(isActive ? CYDS.Tone.text : CYDS.Tone.text2)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
             }
         }
         .buttonStyle(.plain)

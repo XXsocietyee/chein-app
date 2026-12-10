@@ -38,7 +38,7 @@ import SwiftUI
         } label: {
             HStack(spacing: CYDS.Space.x1) {
                 Image(systemName: "sparkles")
-                Text(verbatim: "开场动画")
+                Text("roam.passport.replayIntro")
             }
         }
         .buttonStyle(.cy(.text, fullWidth: false))
@@ -99,7 +99,7 @@ import SwiftUI
                     Text("roam.passport.title")
                         .cyText(.cardTitle)
                         .foregroundStyle(CYDS.Tone.text)
-                    Text(verbatim: "城瘾漫游护照")
+                    Text("roam.passport.subtitle")
                         .cyText(.caption)
                         .foregroundStyle(CYDS.Tone.text2)
                 }
@@ -145,7 +145,7 @@ import SwiftUI
         )
         return VStack(alignment: .leading, spacing: CYDS.Space.x2) {
             HStack {
-                Text(verbatim: "区域印章进度")
+                Text("roam.passport.zoneProgress")
                     .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.text2)
                 Spacer()

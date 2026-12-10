@@ -250,7 +250,7 @@ struct RoamItemDetailView: View {
                     )
                 } label: {
                     Label {
-                        Text(verbatim: "出示据点核销码")
+                        Text("roam.citynodeCode.open")
                     } icon: {
                         Image(systemName: "qrcode")
                     }
@@ -640,10 +640,11 @@ private struct RoamItemDetailStack<Content: View>: View {
     @State private var countdown = 60
     @State private var copied = false
     @State private var qrMemo = CYQRCodeMemo()
+    @Environment(\.locale) private var codeLocale
 
     private var cleanStoreName: String {
         let trimmed = storeName.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? "漫游据点" : trimmed
+        return trimmed.isEmpty ? appLocalized("roam.citynodeCode.fallbackStore", locale: codeLocale) : trimmed
     }
 
     private var rawVerificationCode: String {
@@ -697,7 +698,7 @@ private struct RoamItemDetailStack<Content: View>: View {
         }
         .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyPlainPlayer()
-        .cyPageTitle(verbatim: "据点核销码")
+        .cyPageTitle("roam.citynodeCode.title")
         .cyTransparentEdgeNav()
         .cyHideTabBar()
         .accessibilityIdentifier("roam.citynodeCode.screen")
@@ -712,17 +713,17 @@ private struct RoamItemDetailStack<Content: View>: View {
                         .cyText(.display)
                         .foregroundStyle(CYDS.Tone.text2)
                         .accessibilityHidden(true)
-                    Text(verbatim: "这个核销码打不开")
+                    Text("roam.citynodeCode.missing.title")
                         .cyText(.pageTitle)
                         .foregroundStyle(CYDS.Tone.text)
-                    Text(verbatim: "链接缺少据点参数，请回据点页重新进入")
+                    Text("roam.citynodeCode.missing.body")
                         .cyText(.bodyCompact)
                         .foregroundStyle(CYDS.Tone.text2)
                         .multilineTextAlignment(.center)
                     Button {
                         dismiss()
                     } label: {
-                        Text(verbatim: "返回")
+                        Text("action.back")
                     }
                     .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("roam.citynodeCode.missingBack")
@@ -795,13 +796,13 @@ private struct RoamItemDetailStack<Content: View>: View {
                     .fill(CYDS.Tone.success)
                     .frame(width: 8, height: 8)
                     .accessibilityHidden(true)
-                Text(verbatim: "有效 · \(countdown)s 后自动刷新")
+                Text("roam.citynodeCode.validity \(countdown)")
                     .cyText(.meta, monospacedDigit: true)
                     .foregroundStyle(CYDS.Tone.success)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("roam.citynodeCode.validity")
-            Text(verbatim: "出示给商家扫码，即可领取优惠券")
+            Text("roam.citynodeCode.hint")
                 .cyText(.bodyCompact)
                 .foregroundStyle(CYDS.Tone.text2)
                 .multilineTextAlignment(.center)
@@ -817,14 +818,14 @@ private struct RoamItemDetailStack<Content: View>: View {
                 .frame(width: 216, height: 216)
                 .padding(CYDS.Space.x4)
                 .cyQRQuietZone(cornerRadius: CYDS.Radius.inner)
-                .accessibilityLabel(Text(verbatim: "据点核销二维码"))
+                .accessibilityLabel(Text("roam.citynodeCode.qr.a11y"))
                 .accessibilityIdentifier("roam.citynodeCode.qr")
         } else {
             VStack(spacing: CYDS.Space.x2) {
                 Image(systemName: "exclamationmark.triangle")
                     .cyText(.pageTitle)
                     .foregroundStyle(CYDS.Tone.danger)
-                Text(verbatim: "核销码二维码没能生成，请重试")
+                Text("roam.citynodeCode.qrFailed")
                     .cyText(.bodyCompact)
                     .foregroundStyle(CYDS.Tone.text2)
             }
@@ -835,7 +836,7 @@ private struct RoamItemDetailStack<Content: View>: View {
 
     private var codeDigitsSection: some View {
         VStack(spacing: CYDS.Space.x2) {
-            Text(verbatim: "核销凭证码")
+            Text("roam.citynodeCode.digits.label")
                 .cyText(.caption)
                 .foregroundStyle(CYDS.Tone.text2)
             Text(verbatim: formattedVerificationCode)
@@ -858,7 +859,7 @@ private struct RoamItemDetailStack<Content: View>: View {
                 #endif
                 CYHaptics.success.play()
                 CYGlobalToast.post(
-                    title: "已复制核销码",
+                    title: appLocalized("roam.citynodeCode.copied", locale: codeLocale),
                     subtitle: formattedVerificationCode,
                     icon: "doc.on.doc.fill",
                     tone: .success
@@ -868,7 +869,7 @@ private struct RoamItemDetailStack<Content: View>: View {
                 }
             } label: {
                 Label {
-                    Text(verbatim: copied ? "已复制核销码" : "复制核销码")
+                    Text(copied ? "roam.citynodeCode.copied" : "roam.citynodeCode.copy")
                 } icon: {
                     Image(systemName: copied ? "checkmark" : "doc.on.doc")
                 }
@@ -883,7 +884,7 @@ private struct RoamItemDetailStack<Content: View>: View {
                     refreshCycle += 1
                 }
             } label: {
-                Text(verbatim: "立即刷新核销码")
+                Text("roam.citynodeCode.refresh")
             }
             .buttonStyle(.cy(.text))
             .accessibilityIdentifier("roam.citynodeCode.refresh")

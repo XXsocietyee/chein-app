@@ -36,7 +36,7 @@ struct ObjectBadgeWallParityHeader: View {
                         CYBadge3DShowroomView(items: showroomItems)
                     } label: {
                         Label {
-                            Text(verbatim: "3D 展台")
+                            Text("objects.badge.showroom.open")
                         } icon: {
                             Image(systemName: "cube.transparent")
                         }
@@ -62,10 +62,10 @@ struct ObjectBadgeWallParityHeader: View {
             result.append(
                 CYBadge3DShowroomItem(
                     id: "id-\(identity.badgeCode)-\(result.count)",
-                    title: identity.badgeName.isEmpty ? "身份徽章" : identity.badgeName,
-                    subtitle: identity.unlocked ? "已点亮身份章" : "待点亮身份章",
+                    title: identity.badgeName.isEmpty ? appLocalized("objects.badge.identity.fallbackName", locale: locale) : identity.badgeName,
+                    subtitle: appLocalized(identity.unlocked ? "objects.badge.identity.lit" : "objects.badge.identity.unlit", locale: locale),
                     rarityLevel: min(max(track, 0), 4),
-                    unlockStory: story.isEmpty ? "在城市探索与连接中点亮这枚身份徽章。" : story,
+                    unlockStory: story.isEmpty ? appLocalized("objects.badge.identity.story", locale: locale) : story,
                     unlockedDate: identity.unlocked ? ObjectBadgePresentation.date(identity.unlockTime) : nil,
                     symbolName: "rosette",
                     isUnlocked: identity.unlocked
@@ -78,10 +78,10 @@ struct ObjectBadgeWallParityHeader: View {
                 result.append(
                     CYBadge3DShowroomItem(
                         id: "medal-\(medal.medalName)-\(result.count)",
-                        title: medal.medalName.isEmpty ? "城市纪念章" : medal.medalName,
-                        subtitle: medal.isAchievement ? "成就徽章" : "城市纪念章",
+                        title: medal.medalName.isEmpty ? appLocalized("objects.badge.medal.city", locale: locale) : medal.medalName,
+                        subtitle: appLocalized(medal.isAchievement ? "objects.badge.medal.achievement" : "objects.badge.medal.city", locale: locale),
                         rarityLevel: medal.isAchievement ? 4 : 2,
-                        unlockStory: cond.isEmpty ? "完成城市据点探索后获得的专属纪念章。" : cond,
+                        unlockStory: cond.isEmpty ? appLocalized("objects.badge.medal.story", locale: locale) : cond,
                         unlockedDate: ObjectBadgePresentation.date(medal.getTime),
                         symbolName: medal.isAchievement ? "crown.fill" : "medal.fill",
                         isUnlocked: true
@@ -99,10 +99,10 @@ struct ObjectBadgeWallParityHeader: View {
             return [
                 CYBadge3DShowroomItem(
                     id: "default-showroom",
-                    title: "城瘾探索者",
-                    subtitle: "城市纪念章",
+                    title: appLocalized("objects.badge.default.title", locale: locale),
+                    subtitle: appLocalized("objects.badge.medal.city", locale: locale),
                     rarityLevel: 4,
-                    unlockStory: "出发探索城市据点与主题路线，点亮你的第一枚立体金属勋章。",
+                    unlockStory: appLocalized("objects.badge.default.story.first", locale: locale),
                     unlockedDate: nil,
                     symbolName: "rosette",
                     isUnlocked: true
@@ -117,8 +117,8 @@ struct ObjectBadgeWallParityHeader: View {
             CYAmbientGlow(color: CYCollectiblePalette.gold, radius: 76, opacity: 0.28)
                 .frame(width: 140, height: 140)
             CYAlbumProgressRing(value: summary.unlocked, total: summary.total, size: 84,
-                                accessibilityLabel: Text(verbatim: ChannelCopy.text("已点亮 \(summary.unlocked) 枚，共 \(summary.total) 枚",  // MP badge-wall wxml:16 aria-label
-                                                                                    "\(summary.unlocked) of \(summary.total) badges unlocked", locale: locale)))
+                                // MP badge-wall wxml:16 aria-label
+                                accessibilityLabel: Text("objects.badge.ring.a11y \(summary.unlocked) \(summary.total)"))
         }
     }
 }
@@ -480,7 +480,8 @@ enum ObjectBadgeShowroomMode: Equatable {
     /// MP badge-3d wxml:29 `name !== '徽章'`: nil for the placeholder name (or a blank one).
     nonisolated static func shownName(_ name: String) -> String? {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty || trimmed == "徽章" ? nil : trimmed
+        // 徽章 (the MP placeholder name), spelled as escapes: it is matched, never shown.
+        return trimmed.isEmpty || trimmed == "\u{5FBD}\u{7AE0}" ? nil : trimmed
     }
 
     private func loadShowroom() async {
@@ -562,6 +563,7 @@ struct CYBadge3DShowroomItem: Identifiable, Equatable, Sendable {
     let items: [CYBadge3DShowroomItem]
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
     @State private var selectedIndex = 0
     @State private var yaw: Double = 0
     @State private var pitch: Double = 0
@@ -574,39 +576,16 @@ struct CYBadge3DShowroomItem: Identifiable, Equatable, Sendable {
         self.items = items
     }
 
-    init(
-        title: String,
-        subtitle: String = "城市纪念章",
-        rarityLevel: Int = 4,
-        unlockStory: String = "完成城市探索后解锁的专属 3D 金属纪念章。",
-        unlockedDate: String? = nil,
-        symbolName: String = "rosette",
-        isUnlocked: Bool = true
-    ) {
-        self.items = [
-            CYBadge3DShowroomItem(
-                id: "single-\(title)",
-                title: title,
-                subtitle: subtitle,
-                rarityLevel: rarityLevel,
-                unlockStory: unlockStory,
-                unlockedDate: unlockedDate,
-                symbolName: symbolName,
-                isUnlocked: isUnlocked
-            )
-        ]
-    }
-
     private var activeItem: CYBadge3DShowroomItem {
         if items.indices.contains(selectedIndex) {
             return items[selectedIndex]
         }
         return CYBadge3DShowroomItem(
             id: "fallback",
-            title: "城瘾探索者",
-            subtitle: "城市纪念章",
+            title: appLocalized("objects.badge.default.title", locale: locale),
+            subtitle: appLocalized("objects.badge.medal.city", locale: locale),
             rarityLevel: 4,
-            unlockStory: "探索城市据点与主题路线，点亮属于你的金属勋章。",
+            unlockStory: appLocalized("objects.badge.default.story", locale: locale),
             unlockedDate: nil,
             symbolName: "rosette",
             isUnlocked: true
@@ -624,13 +603,13 @@ struct CYBadge3DShowroomItem: Identifiable, Equatable, Sendable {
         }
     }
 
-    private var rarityTitle: String {
+    private var rarityTitle: LocalizedStringKey {
         switch activeItem.rarityLevel {
-        case 0: return "COMMON · 普通"
-        case 1: return "RARE · 稀有"
-        case 2: return "EPIC · 史诗"
-        case 3: return "LEGENDARY · 传说"
-        default: return "MYTHIC · 神话"
+        case 0: return "objects.badge.rarity.common"
+        case 1: return "objects.badge.rarity.rare"
+        case 2: return "objects.badge.rarity.epic"
+        case 3: return "objects.badge.rarity.legendary"
+        default: return "objects.badge.rarity.mythic"
         }
     }
 
@@ -650,7 +629,7 @@ struct CYBadge3DShowroomItem: Identifiable, Equatable, Sendable {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyPlainPlayer()
-        .cyPageTitle(verbatim: "3D 勋章展台")
+        .cyPageTitle("objects.badge.showroom.title")
         .cyTransparentEdgeNav()
         .cyHideTabBar()
         .task(id: reduceMotion) {
@@ -720,7 +699,7 @@ struct CYBadge3DShowroomItem: Identifiable, Equatable, Sendable {
                     resetOrbit()
                 }
                 .accessibilityLabel(Text(verbatim: activeItem.title))
-                .accessibilityHint(Text(verbatim: "拖动旋转 3D 勋章，双击重置视角"))
+                .accessibilityHint(Text("objects.badge.showroom.hint.a11y"))
                 .accessibilityIdentifier("objects.badge.showroom3d.medallion")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -804,7 +783,7 @@ struct CYBadge3DShowroomItem: Identifiable, Equatable, Sendable {
             Image(systemName: "seal.fill")
                 .cyText(.pageTitle)
                 .foregroundStyle(rarityAccent)
-            Text(verbatim: "城瘾 · 典藏印记")
+            Text("objects.badge.back.mark")
                 .cyText(.caption, weight: .semibold)
                 .foregroundStyle(CYDS.Tone.text2)
             if let unlockedDate = activeItem.unlockedDate, !unlockedDate.isEmpty {
@@ -812,7 +791,7 @@ struct CYBadge3DShowroomItem: Identifiable, Equatable, Sendable {
                     .cyText(.meta, monospacedDigit: true)
                     .foregroundStyle(CYDS.Tone.text3)
             } else {
-                Text(verbatim: activeItem.isUnlocked ? "已收录" : "尚未解锁")
+                Text(activeItem.isUnlocked ? "objects.badge.back.collected" : "objects.badge.back.locked")
                     .cyText(.meta)
                     .foregroundStyle(CYDS.Tone.text3)
             }
@@ -828,7 +807,7 @@ struct CYBadge3DShowroomItem: Identifiable, Equatable, Sendable {
                     .fill(rarityAccent)
                     .frame(width: 8, height: 8)
                     .accessibilityHidden(true)
-                Text(verbatim: rarityTitle)
+                Text(rarityTitle)
                     .cyText(.caption, weight: .semibold)
                     .foregroundStyle(rarityAccent)
                 Spacer(minLength: 0)
@@ -836,7 +815,7 @@ struct CYBadge3DShowroomItem: Identifiable, Equatable, Sendable {
                     Button {
                         resetOrbit()
                     } label: {
-                        Text(verbatim: "重置视角")
+                        Text("objects.badge.showroom.reset")
                     }
                     .buttonStyle(.cy(.text, fullWidth: false))
                     .accessibilityIdentifier("objects.badge.showroom3d.reset")
@@ -863,7 +842,7 @@ struct CYBadge3DShowroomItem: Identifiable, Equatable, Sendable {
                 .foregroundStyle(CYDS.Tone.text2)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Text(verbatim: reduceMotion ? "已减少动态效果 · 拖动可手动旋转视角" : "拖动任意角度旋转 3D 勋章 · 双击重置视角")
+            Text(reduceMotion ? "objects.badge.showroom.hint.reduced" : "objects.badge.showroom.hint")
                 .cyText(.meta)
                 .foregroundStyle(CYDS.Tone.text3)
         }

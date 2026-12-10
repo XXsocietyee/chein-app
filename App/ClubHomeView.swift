@@ -116,11 +116,11 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                                     Image(systemName: "sparkles")
                                         .cyText(.meta)
                                         .foregroundStyle(CYDS.Tone.text)
-                                    Text(verbatim: "已采用 AI 策划方案（已复制到剪贴板）")
+                                    Text("club.ai.adopted.banner")
                                         .cyText(.caption, weight: .semibold)
                                         .foregroundStyle(CYDS.Tone.text2)
                                     Spacer(minLength: CYDS.Space.x1)
-                                    Button("清除") {
+                                    Button("club.ai.adopted.clear") {
                                         CYHaptics.selection.play()
                                         adoptedAIPlanTitle = nil
                                     }
@@ -131,7 +131,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                                     .cyText(.cardTitle)
                                     .foregroundStyle(CYDS.Tone.text)
                                 if management?.operations != nil {
-                                    Button("前往创建俱乐部") {
+                                    Button("club.ai.adopted.createClub") {
                                         CYHaptics.selection.play()
                                         openAICreateClubSheet()
                                     }
@@ -778,41 +778,46 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
     @State private var variationIndex = 0
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
 
-    private static let presets: [VibePreset] = [
-        .init(
-            id: "jingan-night",
-            label: "静安夜游",
-            icon: "moon.stars.fill",
-            prompt: "静安 情侣 夜间 Citywalk 90分钟",
-            style: "胶片松弛感",
-            durationMin: 90
-        ),
-        .init(
-            id: "bund-family",
-            label: "外滩亲子",
-            icon: "figure.2.and.child.holdinghands",
-            prompt: "外滩 亲子 半天 城市打卡",
-            style: "轻探索科普",
-            durationMin: 150
-        ),
-        .init(
-            id: "suzhou-photo",
-            label: "苏州河摄影",
-            icon: "camera.aperture",
-            prompt: "苏州河 摄影 徒步 2小时",
-            style: "建筑光影",
-            durationMin: 120
-        ),
-        .init(
-            id: "retro-cafe",
-            label: "复古咖啡局",
-            icon: "cup.and.saucer.fill",
-            prompt: "法租界 独立咖啡馆 轻社交",
-            style: "慢节奏对话",
-            durationMin: 90
-        )
-    ]
+    /// The four vibe presets, in the reader's language.
+    private static func presets(locale: Locale) -> [VibePreset] {
+        func text(_ key: String) -> String { appLocalized(String.LocalizationValue(stringLiteral: key), locale: locale) }
+        return [
+            .init(
+                id: "jingan-night",
+                label: text("club.ai.preset.jinganNight.label"),
+                icon: "moon.stars.fill",
+                prompt: text("club.ai.preset.jinganNight.prompt"),
+                style: text("club.ai.preset.jinganNight.style"),
+                durationMin: 90
+            ),
+            .init(
+                id: "bund-family",
+                label: text("club.ai.preset.bundFamily.label"),
+                icon: "figure.2.and.child.holdinghands",
+                prompt: text("club.ai.preset.bundFamily.prompt"),
+                style: text("club.ai.preset.bundFamily.style"),
+                durationMin: 150
+            ),
+            .init(
+                id: "suzhou-photo",
+                label: text("club.ai.preset.suzhouPhoto.label"),
+                icon: "camera.aperture",
+                prompt: text("club.ai.preset.suzhouPhoto.prompt"),
+                style: text("club.ai.preset.suzhouPhoto.style"),
+                durationMin: 120
+            ),
+            .init(
+                id: "retro-cafe",
+                label: text("club.ai.preset.retroCafe.label"),
+                icon: "cup.and.saucer.fill",
+                prompt: text("club.ai.preset.retroCafe.prompt"),
+                style: text("club.ai.preset.retroCafe.style"),
+                durationMin: 90
+            )
+        ]
+    }
 
     init(onAdopt: ((String) -> Void)? = nil) {
         self.onAdopt = onAdopt
@@ -830,7 +835,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 inputSection
                 generateActionRow
 
-                Text(verbatim: "内容由 AI 辅助生成，仅供参考，不会自动创建频道或活动。")
+                Text("club.ai.disclaimer")
                     .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.text3)
 
@@ -841,7 +846,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                     Button("采用这个频道方案") {
                         CYHaptics.success.play()
                         CYGlobalToast.post(
-                            title: "已采用 AI 频道方案",
+                            title: appLocalized("club.ai.adopted.toast", locale: locale),
                             subtitle: preview.title,
                             icon: "sparkles",
                             tone: .success
@@ -870,11 +875,11 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 Image(systemName: "sparkles")
                     .cyText(.cardTitle)
                     .foregroundStyle(CYDS.Tone.text)
-                Text(verbatim: "AI 策划频道与活动")
+                Text("club.ai.header.title")
                     .cyText(.sheetTitle)
                     .foregroundStyle(CYDS.Tone.text)
             }
-            Text(verbatim: "选一个氛围或写下你的想法，实时生成频道身份、徽章文案与开场欢迎语。")
+            Text("club.ai.header.body")
                 .cyText(.bodyCompact)
                 .foregroundStyle(CYDS.Tone.text2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -884,7 +889,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
     private var vibeChipsSection: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: CYDS.Space.x2) {
-                ForEach(Self.presets) { preset in
+                ForEach(Self.presets(locale: locale)) { preset in
                     let isSelected = selectedVibeID == preset.id
                     Button { applyPreset(preset) } label: {
                         HStack(spacing: CYDS.Space.x1) {
@@ -909,7 +914,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
     private var inputSection: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                Text(verbatim: "频道 / 活动想法")
+                Text("club.ai.input.label")
                     .cyText(.caption, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text2)
                 TextField("例如：静安 情侣 夜间 Citywalk 90分钟", text: $promptText, axis: .vertical)
@@ -956,7 +961,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
 
     private var generateActionRow: some View {
         HStack(spacing: CYDS.Space.x3) {
-            Button(preview == nil ? "生成方案" : "换一版") {
+            Button(preview == nil ? "club.ai.generate" : "club.ai.regenerate") {
                 generatePlan()
             }
             .buttonStyle(.cy(.primary, isLoading: isGenerating))
@@ -1009,11 +1014,11 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 }
             }
 
-            previewSection(label: "频道欢迎语", body: item.welcomeCopy)
-            previewSection(label: "活动故事线", body: item.storyline)
+            previewSection(label: "club.ai.preview.welcome", body: item.welcomeCopy)
+            previewSection(label: "club.ai.preview.storyline", body: item.storyline)
 
             VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                Text(verbatim: "推荐路线节点 · \(item.nodes.count)")
+                Text("club.ai.preview.nodes \(item.nodes.count)")
                     .cyText(.caption, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text3)
                 ForEach(Array(item.nodes.enumerated()), id: \.offset) { idx, node in
@@ -1031,11 +1036,11 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
 
             VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                 HStack {
-                    Text(verbatim: "宣传文案")
+                    Text("club.ai.preview.promo")
                         .cyText(.caption, weight: .semibold)
                         .foregroundStyle(CYDS.Tone.text3)
                     Spacer()
-                    Button(copiedPromo ? "已复制" : "复制") {
+                    Button(copiedPromo ? "club.ai.preview.copied" : "club.ai.preview.copy") {
                         copyPromo(item.promoCopy)
                     }
                     .buttonStyle(.cy(.text, fullWidth: false))
@@ -1056,9 +1061,9 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         .accessibilityIdentifier("club.ai.previewCard")
     }
 
-    private func previewSection(label: String, body: String) -> some View {
+    private func previewSection(label: LocalizedStringKey, body: String) -> some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-            Text(verbatim: label)
+            Text(label)
                 .cyText(.caption, weight: .semibold)
                 .foregroundStyle(CYDS.Tone.text3)
             Text(verbatim: body)
@@ -1091,21 +1096,25 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         generationTask = Task {
             try? await Task.sleep(for: .milliseconds(360))
             guard !Task.isCancelled else { return }
-            let styleLabel = style.isEmpty ? "城市轻探索" : style
-            let suffix = seed.isMultiple(of: 2) ? "· 漫游版" : "· 灵感局"
+            let styleLabel = style.isEmpty ? appLocalized("club.ai.plan.styleFallback", locale: locale) : style
+            let suffix = seed.isMultiple(of: 2) ? appLocalized("club.ai.plan.suffix.roam", locale: locale)
+                : appLocalized("club.ai.plan.suffix.spark", locale: locale)
+            let minutes = max(30, mins)
+            let quotedIdea = appQuoted(idea, locale: locale)
             let built = GeneratedIdentity(
                 title: "\(idea.prefix(14)) \(suffix)",
-                subtitle: "\(styleLabel) · 约 \(max(30, mins)) 分钟 · 小队可成行",
+                subtitle: appLocalized("club.ai.plan.subtitle \(styleLabel) \(minutes)", locale: locale),
                 badge: styleLabel,
-                tags: [styleLabel, "约 \(max(30, mins)) 分钟", "互动打卡"],
-                welcomeCopy: "欢迎加入频道！带上轻便装备，今晚一起把「\(idea)」走成一条只属于我们的城市故事线。",
-                storyline: "从集合破冰出发，沿途穿插 3 个街角观察与轻量互动点位，在轻松节奏里完成整场城市探索。",
+                tags: [styleLabel, appLocalized("club.ai.plan.duration \(minutes)", locale: locale),
+                       appLocalized("club.ai.plan.tag.checkin", locale: locale)],
+                welcomeCopy: appLocalized("club.ai.plan.welcome \(quotedIdea)", locale: locale),
+                storyline: appLocalized("club.ai.plan.storyline", locale: locale),
                 nodes: [
-                    "集合点 · 街角咖啡馆破冰领线索",
-                    "中段点位 · 隐藏招牌与光影合拍",
-                    "终点站 · 复盘分享与徽章盖章"
+                    appLocalized("club.ai.plan.node.start", locale: locale),
+                    appLocalized("club.ai.plan.node.middle", locale: locale),
+                    appLocalized("club.ai.plan.node.finish", locale: locale)
                 ],
-                promoCopy: "【\(idea)】招募同伴！约 \(max(30, mins)) 分钟\(styleLabel)体验，小队边走边玩，点进频道占座。"
+                promoCopy: appLocalized("club.ai.plan.promo \(idea) \(minutes) \(styleLabel)", locale: locale)
             )
             CYMotion.animate(.smooth, reduceMotion: reduceMotion) {
                 preview = built
@@ -1123,8 +1132,8 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         #endif
         CYHaptics.selection.play()
         CYGlobalToast.post(
-            title: "已复制宣传文案",
-            subtitle: "可直接粘贴到频道或社交平台",
+            title: appLocalized("club.ai.promo.copied.title", locale: locale),
+            subtitle: appLocalized("club.ai.promo.copied.subtitle", locale: locale),
             icon: "doc.on.doc.fill",
             tone: .success
         )

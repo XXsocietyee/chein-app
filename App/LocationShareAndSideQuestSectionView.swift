@@ -68,9 +68,9 @@ import SwiftUI
             }
 
             LabeledContent {
-                Text(verbatim: "\(coordinator.missingDisclosures.count) 项待确认")
+                Text("mapCore.locationShare.missing.count \(coordinator.missingDisclosures.count)")
             } label: {
-                Text(verbatim: "待确认告知项")
+                Text("mapCore.locationShare.missing.label")
             }
             .accessibilityIdentifier("mapCore.locationShare.missingDisclosures")
 
@@ -79,7 +79,7 @@ import SwiftUI
                     onStartPreciseSharing?(request)
                 }
             } label: {
-                Text(verbatim: "开始精准共享")
+                Text("mapCore.locationShare.start")
             }
             .disabled(!coordinator.canStartPreciseSharing)
             .accessibilityIdentifier("mapCore.locationShare.startButton")
@@ -89,7 +89,7 @@ import SwiftUI
                     coordinator.stopOwnerSharing()
                     onStopOwnerSharing?()
                 } label: {
-                    Text(verbatim: "立即停止共享")
+                    Text("mapCore.locationShare.stop")
                 }
                 .accessibilityIdentifier("mapCore.locationShare.stopButton")
             }
