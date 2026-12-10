@@ -15,6 +15,10 @@ import SwiftUI
     @State private var unitID: FreeExploreLaunchID?
     @State private var offerID: FreeExploreLaunchID?
     @State private var date = Date()
+    /// pp9 (12-10): MP 查看可退金额 → quote card. Read-only GET through the host; nothing here sends a refund.
+    @State private var refundQuote: FreeExploreLaunchRefundQuote?
+    @State private var quoteBusy = false
+    @State private var quoteFailed = false
     @Environment(\.locale) private var locale
     @QuestifyReduceMotion private var reduceMotion
     private let table = "FreeExploreBundleLaunch"
@@ -114,6 +118,8 @@ import SwiftUI
             }
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.state)
         .cyPushedChrome(domain: .player)
         .navigationTitle(text("title")).navigationBarTitleDisplayMode(.inline)
@@ -181,6 +187,13 @@ import SwiftUI
                 .presentationDragIndicator(.visible)
             }
         }
+        // pp9 (12-10): MP quote card (可退金额 · reason · notice) as a tier-2 layered sheet over the bundle page.
+        .cyLayeredSheet(isPresented: Binding(get: { refundQuote != nil }, set: { if !$0 { refundQuote = nil } }),
+                        detents: [.medium, .large]) {
+            if let refundQuote {
+                NavigationStack { BundleRefundQuoteView(quote: refundQuote) }
+            }
+        }
         .onChange(of: bundleAction) { old, new in
             // The bundle may have changed (cancel, swap or review); read it again once the sheet closes.
             if old != nil, new == nil { Task { await model.load() } }
@@ -213,8 +226,29 @@ import SwiftUI
     private func closeFormIfLanded() {
         if model.state == .confirmed { unitID = nil }
     }
+    /// MP `loadQuote` (free-explore/index.js): GET refund-quote, then the quote card; a failure is one inline line.
+    private func loadRefundQuote() async {
+        guard let host, !quoteBusy else { return }
+        quoteBusy = true
+        quoteFailed = false
+        defer { quoteBusy = false }
+        do {
+            refundQuote = try await host.readRefundQuote()
+        } catch is CancellationError {
+            return
+        } catch {
+            quoteFailed = true
+        }
+    }
     @ViewBuilder private func readyContent(_ facts: FreeExploreBundlePageReady.Facts) -> some View {
         Section {
+            // pp9 (12-10): MP `cy-btn secondary 刷新` heads the page (hidden when the bundle ledger is off).
+            if !ledgerOff {
+                Button { Task { await model.load() } } label: { Text("pp9.freeExplore.refresh") }
+                    .buttonStyle(.cy(.secondary))
+                    .disabled(model.busy)
+                    .accessibilityIdentifier("freeBundle.refresh")
+            }
             if facts.refreshing { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity) }
             if facts.refreshFailed {
                 // A failed refresh keeps the last record on screen instead of zeroing it.
@@ -344,6 +378,18 @@ import SwiftUI
                     Text("freeBundle.units.title")
                 }
             }
+            // pp9 (12-10): MP 已使用的商家 (free-explore/index.wxml:47-50), one 商家评价 per fulfilled merchant, before 预约记录.
+            if !bundle.fulfilledMerchants.isEmpty, offers(.review) {
+                Section {
+                    ForEach(Array(bundle.fulfilledMerchants.enumerated()), id: \.offset) { _, merchant in
+                        Button("freeBundle.action.review") { bundleAction = .review }
+                            .disabled(model.busy)
+                            .accessibilityIdentifier("freeBundle.fulfilled.review.\(merchant.merchantId.text)")
+                    }
+                } header: {
+                    Text("pp9.freeExplore.usedMerchants")
+                }
+            }
             // MP 预约记录: title, 暂无预约记录 when empty, one card per reservation.
             Section {
                 if bundle.reservations.isEmpty {
@@ -429,6 +475,20 @@ import SwiftUI
                     }
                 } header: {
                     Text("exitCases.title", tableName: table)
+                }
+            }
+            // pp9 (12-10): MP 查看可退金额 closes the order block (after 售后记录). Same route gate as the 套餐 hub.
+            if offers(.refundQuote) {
+                Section {
+                    Button { Task { await loadRefundQuote() } } label: { Text("pp9.freeExplore.viewRefundQuote") }
+                        .buttonStyle(.cy(.secondary))
+                        .disabled(quoteBusy || model.busy)
+                        .accessibilityIdentifier("freeBundle.refundQuote")
+                    if quoteFailed {
+                        Label { Text("pp9.freeExplore.quoteFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
+                            .foregroundStyle(CYColor.dangerText)
+                            .accessibilityIdentifier("freeBundle.refundQuote.error")
+                    }
                 }
             }
         } else if model.order != nil {

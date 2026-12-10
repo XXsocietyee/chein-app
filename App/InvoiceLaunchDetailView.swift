@@ -22,8 +22,13 @@ import SwiftUI
                 // MP invoice-detail `cy-skeleton type="form-section" count="2"` while the detail loads
                 // (the shared state section already shows its spinner when the overview is missing too).
                 if model.detail?.id != applicationID, model.issue == nil, !(model.busy && model.overview == nil) {
-                    CYSkeleton(variant: .formSection)
-                        .accessibilityIdentifier("invoice.detail.skeleton")
+                    VStack(spacing: CYDS.Space.x3) {
+                        CYSkeleton(variant: .formSection, labelText: invoiceText("loading"))
+                        CYSkeleton(variant: .formSection, labelText: invoiceText("loading"))
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(invoiceText("loading"))
+                    .accessibilityIdentifier("invoice.detail.skeleton")
                 }
                 if let row = model.detail, row.id == applicationID {
                     CYGroupedCard {
@@ -34,9 +39,7 @@ import SwiftUI
                                     .font(.body.weight(.semibold))
                                     .foregroundStyle(.primary)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                Text(verbatim: noticeTag(row))
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(noticeTagColor(row))
+                                CYStatusChip(verbatim: noticeTag(row), tone: noticeTagTone(row))
                             }
                             if row.status == .rejected, !cancelPending, let reason = row.rejectReason, !reason.isEmpty {
                                 Text(verbatim: appLocalized("g6a11y.labelValue \(invoiceString("rejectReason")) \(reason)", locale: locale))
@@ -172,14 +175,15 @@ import SwiftUI
         if cancelPending { return invoiceString("pendingTag") }
         return invoiceString(row.status.playerState == .issuing ? "detailTag.issuing" : row.status.labelKey)
     }
-    /// Detail tag colours from invoice-detail/index.wxss (issued is success; rejected and cancelled stay tertiary).
-    private func noticeTagColor(_ row: InvoiceLaunchApplication) -> Color {
-        if cancelPending { return CYColor.warningText }
+    /// Detail tag tone (invoice-detail/index.wxss: 待确认 / 退款核对中 warning, 开具中 info, 已开具 success,
+    /// 已驳回 / 已撤回 untinted) through the v3 status chip.
+    private func noticeTagTone(_ row: InvoiceLaunchApplication) -> CYStatusTone {
+        if cancelPending { return .warning }
         switch row.status.playerState {
-        case .issuing: return CYColor.infoText
-        case .paused: return CYColor.warningText
-        case .issued: return CYColor.successText
-        case .rejected, .cancelled: return CYDS.Tone.text3
+        case .issuing: return .info
+        case .paused: return .warning
+        case .issued: return .success
+        case .rejected, .cancelled: return .neutral
         }
     }
 }

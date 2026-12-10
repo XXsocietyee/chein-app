@@ -232602,6 +232602,402 @@
         }
       }
     },
+    "pp9.couponQr.signInPending": {
+      "comment": "Coupon code sheet (AccountCollectionCouponDetailView): signed-out state title, from scene-qr-coupon requireOwner",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let's confirm it's you. Sign in and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录状态待确认，请登录后重试"
+          }
+        }
+      }
+    },
+    "pp9.couponQr.codeUnopenable": {
+      "comment": "Coupon code sheet (AccountCollectionCouponDetailView): missing coupon id state title, followed by Back",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This code can't be opened"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个核销码无法打开"
+          }
+        }
+      }
+    },
+    "pp9.couponQr.pollNotSynced": {
+      "comment": "Coupon code sheet (AccountCollectionCouponDetailView): inline note under a live code when status polling slips",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redemption status hasn't synced yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核销状态暂未同步"
+          }
+        }
+      }
+    },
+    "pp9.couponQr.checkingStatus": {
+      "comment": "Coupon code sheet (AccountCollectionCouponDetailView): title when the coupon status is unknown, with Retry",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking this coupon…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在确认券状态"
+          }
+        }
+      }
+    },
+    "pp9.couponQr.issueTimedOut": {
+      "comment": "Coupon code sheet (AccountCollectionCouponDetailView): error when the QR code issue timed out",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The code took too long. Get a new one."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "二维码生成超时，请重新获取"
+          }
+        }
+      }
+    },
+    "pp9.couponQr.statusUnconfirmed": {
+      "comment": "Coupon code sheet (AccountCollectionCouponDetailView): error when the coupon status can't be parsed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't confirm this coupon right now. Try again soon."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "券状态暂时无法确认，请稍后重试"
+          }
+        }
+      }
+    },
+    "pp9.coupon.loadFailed": {
+      "comment": "Published coupons (coupon/coupon): load-failure state title; also CouponListFailureCopy.title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load coupons"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "优惠券加载失败"
+          }
+        }
+      }
+    },
+    "pp9.coupon.serviceError": {
+      "comment": "Published coupons: load-failure detail when the service reply is malformed/server error (CouponListFailureCopy.detail)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something went wrong on our side. Try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务返回异常，请稍后再试"
+          }
+        }
+      }
+    },
+    "pp9.coupon.validityChina": {
+      "comment": "Coupon detail sheet: header of the validity card (start/end rows)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valid dates (China time)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有效期（北京时间）"
+          }
+        }
+      }
+    },
+    "pp9.coupon.remain": {
+      "comment": "Coupon detail sheet: remaining stock row label (value is a number or an em dash)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剩余"
+          }
+        }
+      }
+    },
+    "pp9.couponInfo.quantity": {
+      "comment": "Create coupon form: label above the quantity field",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quantity"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "投放数"
+          }
+        }
+      }
+    },
+    "pp9.couponInfo.quantityPlaceholder": {
+      "comment": "Create coupon form: quantity field placeholder",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How many to issue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入投放数量"
+          }
+        }
+      }
+    },
+    "pp9.couponInfo.descriptionPlaceholder": {
+      "comment": "Create coupon form: description field placeholder",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Describe your coupon"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入优惠券说明"
+          }
+        }
+      }
+    },
+    "pp9.couponInfo.startPlaceholder": {
+      "comment": "Create coupon form: validity field, shown until a start time is picked",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start date"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始日期"
+          }
+        }
+      }
+    },
+    "pp9.couponInfo.endPlaceholder": {
+      "comment": "Create coupon form: validity field, shown until an end time is picked",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End date"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结束日期"
+          }
+        }
+      }
+    },
+    "pp9.couponRange.title": {
+      "comment": "Coupon validity range sheet: navigation title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick coupon dates"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择优惠券有效期"
+          }
+        }
+      }
+    },
+    "pp9.participation.untitled": {
+      "comment": "My participation list/detail: record whose topic/activity has no name (mycanyu.js sourceName fallback)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activity details pending"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动信息待补充"
+          }
+        }
+      }
+    },
+    "pp9.participation.cancel": {
+      "comment": "Participation detail bottom CTA: opens the order screen to cancel (participation-detail wxml)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel participation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消参与"
+          }
+        }
+      }
+    },
+    "pp9.freeExplore.refresh": {
+      "comment": "Free exploration bundle page: secondary button at the top that reloads the bundle (free-explore/index.wxml)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新"
+          }
+        }
+      }
+    },
+    "pp9.freeExplore.usedMerchants": {
+      "comment": "Free exploration bundle page: section header over the merchant review buttons for fulfilled merchants",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merchants you've visited"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已使用的商家"
+          }
+        }
+      }
+    },
+    "pp9.freeExplore.viewRefundQuote": {
+      "comment": "Free exploration bundle page: secondary button that reads the refund quote (read only)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See refundable amount"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看可退金额"
+          }
+        }
+      }
+    },
+    "pp9.freeExplore.quoteFailed": {
+      "comment": "Free exploration bundle page: inline error under the refundable-amount button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load the refundable amount"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可退金额加载失败"
+          }
+        }
+      }
+    },
     "pages.crop.back": {
       "localizations": {
         "en": {

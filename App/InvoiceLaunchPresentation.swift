@@ -302,6 +302,10 @@ func invoiceTitleLine(_ title: InvoiceLaunchTitle) -> String {
     var onSignIn: (() -> Void)? = nil
     /// Page-level load-failure title (source 发票记录加载失败 / 发票申请加载失败 / 开票信息加载失败 / 发票抬头加载失败).
     var loadFailedKey: String = "loadFailed"
+    /// pp9: the page's own first-load skeleton (MP cy-skeleton: list ×3 on 我的发票 / 发票抬头, card ×2 on 申请开票,
+    /// form-section ×2 on the title editor).
+    var skeletonVariant: CYSkeletonVariant = .row
+    var skeletonCount: Int = 1
     var body: some View {
         if model.unresolved {
             Section {
@@ -362,11 +366,14 @@ func invoiceTitleLine(_ title: InvoiceLaunchTitle) -> String {
             } }
         } else if model.busy && model.overview == nil {
             // k60-states r3 (P42): first read is the rows' skeleton, not a spinner; same words for VoiceOver.
-            Section {
-                CYSkeleton(variant: .row, labelText: invoiceText("loading"))
-                    .accessibilityIdentifier("invoice.loading")
-                    .listRowBackground(Color.clear)
+            VStack(spacing: CYDS.Space.x3) {
+                ForEach(0..<max(1, skeletonCount), id: \.self) { _ in
+                    CYSkeleton(variant: skeletonVariant, labelText: invoiceText("loading"))
+                }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(invoiceText("loading"))
+            .accessibilityIdentifier("invoice.loading")
         }
     }
 }

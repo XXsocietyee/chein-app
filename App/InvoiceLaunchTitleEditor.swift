@@ -27,9 +27,20 @@ import SwiftUI
         if case .unknown = screen { return true }
         return false
     }
+    /// MP `formReady`: the form (and its 保存 bar) shows only once the saved titles were read for this account;
+    /// before that the page is the skeleton, the load failure or the signed-out / unavailable state (R11 F-7).
+    private var formReady: Bool {
+        guard model.overview != nil else { return false }
+        switch screen {
+        case .ready, .unknown: return true
+        case .loading, .empty, .error: return false
+        }
+    }
     private var taxError: String? {
-        guard tax.contains("*"), !InvoiceLaunchTitleRules.isValidTax(tax) else { return nil }
-        return invoiceString("taxInvalid")
+        if tax.contains("*"), !InvoiceLaunchTitleRules.isValidTax(tax) {
+            return invoiceString("taxInvalid")
+        }
+        return nil
     }
 
     init(model: InvoiceLaunchPresentation, title: InvoiceLaunchTitle?, onSignIn: (() -> Void)? = nil) {
@@ -43,75 +54,85 @@ import SwiftUI
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                InvoiceLaunchStateSection(model: model, sessionTitle: "u9cde.invoice.login.titles", onSignIn: onSignIn, loadFailedKey: "titlesLoadFailed")
+                InvoiceLaunchStateSection(model: model, sessionTitle: "u9cde.invoice.login.titles", onSignIn: onSignIn, loadFailedKey: "titlesLoadFailed",
+                                          skeletonVariant: .formSection, skeletonCount: 2)
+                // MP `cy-error load-failure` 发票抬头加载失败 · 重试: the edited title is not among the saved titles.
+                // The form stays hidden so a save can never turn into a new title.
+                if case .error = screen, model.issue == nil, !model.busy {
+                    CYEmptyState(systemImage: "exclamationmark.circle", "titlesLoadFailed", tableName: "InvoiceLaunchUI",
+                                 actionTitle: "retry", actionIdentifier: "invoice.title.reload",
+                                 action: { Task { await model.refresh() } })
+                }
 
-                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                        HStack(spacing: 4) {
-                            Text(verbatim: invoiceString("titleType"))
-                                .cyText(.body)
-                                .foregroundStyle(CYDS.Tone.text)
-                            Text(verbatim: "*")
-                                .cyText(.body)
-                                .foregroundStyle(CYDS.Tone.danger)
-                                .accessibilityHidden(true)
+                if formReady {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                            HStack(spacing: 4) {
+                                Text(verbatim: invoiceString("titleType"))
+                                    .cyText(.body)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                Text(verbatim: "*")
+                                    .cyText(.body)
+                                    .foregroundStyle(CYDS.Tone.danger)
+                                    .accessibilityHidden(true)
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityLabel(Text(verbatim: invoiceString("titleType")))
+                            CYSegmented(
+                                [
+                                    CYSegment("COMPANY", verbatim: invoiceString("COMPANY")),
+                                    CYSegment("PERSONAL", verbatim: invoiceString("PERSONAL"))
+                                ],
+                                selection: $type
+                            )
                         }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityLabel(Text(verbatim: invoiceString("titleType")))
-                        CYSegmented(
-                            [
-                                CYSegment("COMPANY", verbatim: invoiceString("COMPANY")),
-                                CYSegment("PERSONAL", verbatim: invoiceString("PERSONAL"))
-                            ],
-                            selection: $type
-                        )
-                    }
 
-                    CYField(
-                        label: invoiceString("titleName"),
-                        placeholder: appLocalized("invoice.title.namePlaceholder", locale: locale),
-                        text: $name,
-                        isRequired: true,
-                        maxLength: 100
-                    )
-                    .accessibilityHint(Text("participant.form.required"))
-                    .accessibilityIdentifier("invoice.title.name")
-
-                    if type == "COMPANY" {
-                        // The label stays 税号. Editing asks again in the placeholder (重新填写完整税号).
                         CYField(
-                            label: invoiceString("taxNo"),
-                            placeholder: title == nil ? appLocalized("invoice.title.taxPlaceholder", locale: locale) : invoiceString("taxNo.reenter"),
-                            text: $tax,
+                            label: invoiceString("titleName"),
+                            placeholder: appLocalized("invoice.title.namePlaceholder", locale: locale),
+                            text: $name,
                             isRequired: true,
-                            maxLength: 20,
-                            errorText: taxError
+                            maxLength: 100
                         )
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .privacySensitive()
-                        .accessibilityIdentifier("invoice.title.tax")
-                        .overlay {
-                            if taxError != nil {
-                                Color.clear
-                                    .allowsHitTesting(false)
-                                    .accessibilityIdentifier("invoice.title.taxHint")
+                        .accessibilityHint(Text("participant.form.required"))
+                        .accessibilityIdentifier("invoice.title.name")
+
+                        if type == "COMPANY" {
+                            // The label stays 税号. Editing asks again in the placeholder (重新填写完整税号).
+                            CYField(
+                                label: invoiceString("taxNo"),
+                                placeholder: title == nil ? appLocalized("invoice.title.taxPlaceholder", locale: locale) : invoiceString("taxNo.reenter"),
+                                text: $tax,
+                                isRequired: true,
+                                maxLength: 20,
+                                errorText: taxError
+                            )
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .privacySensitive()
+                            .accessibilityIdentifier("invoice.title.tax")
+                            .overlay {
+                                if taxError != nil {
+                                    Color.clear
+                                        .allowsHitTesting(false)
+                                        .accessibilityIdentifier("invoice.title.taxHint")
+                                }
                             }
                         }
-                    }
 
-                    // MP invoice-title-edit ends the form at 设为默认: no masked-tax line and no 必填 footer.
-                    Toggle(isOn: $isDefault) {
-                        invoiceText("setDefault")
-                            .cyText(.body)
-                            .foregroundStyle(CYDS.Tone.text)
+                        // MP invoice-title-edit ends the form at 设为默认: no masked-tax line and no 必填 footer.
+                        Toggle(isOn: $isDefault) {
+                            invoiceText("setDefault")
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text)
+                        }
+                        .padding(.horizontal, CYDS.Space.x4)
+                        .padding(.vertical, CYDS.Space.x3)
+                        .frame(minHeight: 58)
+                        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                     }
-                    .padding(.horizontal, CYDS.Space.x4)
-                    .padding(.vertical, CYDS.Space.x3)
-                    .frame(minHeight: 58)
-                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                    .disabled(!model.allows(.saveTitle) || saveLocked)
                 }
-                .disabled(!model.allows(.saveTitle) || saveLocked)
 
                 if saveLocked, !model.unresolved {
                     // MP address-save-state sits after the form (K50 invoice-title-edit). R7-MEM-14-1: shown only when the shared state section is not already stating it.
@@ -166,7 +187,7 @@ import SwiftUI
         .cyBottomCTA {
             // MP keeps 保存 on screen while a save is unconfirmed and only disables it (`disabled="{{!canSubmit || titlePending}}"`).
             // Liquid Dark: the one white primary rides the keyboard; a write in flight spins in place.
-            if model.allows(.saveTitle) || saveLocked {
+            if formReady, model.allows(.saveTitle) || saveLocked {
                 Button(action: saveTitle) {
                     Text("save", tableName: "InvoiceLaunchUI")
                         .frame(maxWidth: .infinity)
@@ -179,6 +200,8 @@ import SwiftUI
         .cyPushedChrome(domain: .player)
         // MP invoice-title-edit: `cy-page-title title="发票抬头"` for both new and edit.
         .cyPageTitle(verbatim: invoiceString("titles"))
+        // A deep link lands here first: read the titles so the form, permits and a pending save are known.
+        .task { if model.overview == nil { await model.refresh() } }
         .onChange(of: type) { _, _ in tax = "" }
         // Source limits: 抬头名称 100, 税号 20 (FIN-15-4).
         .onChange(of: name) { _, value in if value.count > 100 { name = String(value.prefix(100)) } }

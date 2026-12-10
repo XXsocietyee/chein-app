@@ -302,45 +302,55 @@ extension AppSession {
     @Environment(\.participationCharacterProbe) private var characterProbe
     @Environment(\.participationModifyEditor) private var modifyEditor
     var body: some View {
-        List {
-            // mp-mine r3: MP mycanyu sits behind its login gate; signed out, only the sign-in state shows (no tabs).
-            if reader.isAuthenticated {
-            Section {
-                // Source mycanyu uses fill tabs over one client-side read.
-                Picker("playerJourney.filter", selection: $filter) {
-                    ForEach(ParticipationFilter.allCases) { value in Text(LocalizedStringKey("playerJourney.filter." + value.rawValue)).tag(value) }
-                }.cyAdaptiveSegmented().accessibilityIdentifier("playerJourney.filter")
-            }
-            }
-            if !reader.isAuthenticated { PlayerJourneyLogin(key: "playerJourney.parity.login", signIn: signIn) }
-            else if loading && (rows == nil || rowsScope != reader.scope) {
-                // PLY-22-4: first load shows skeleton rows (MP cy-skeleton), not a spinner.
-                CYSkeleton().listRowBackground(Color.clear)
-                    .accessibilityLabel(Text("playerJourney.parity.loading"))
-                    .accessibilityIdentifier("playerJourney.loading")
-            }
-            else if let rows, rowsScope == reader.scope {
-                let visible = rows.filter { filter.matches($0) }
-                if loading {
-                    // Source mycanyu `refreshing`: the float 「正在更新参与记录…」stays up while a snapshot reloads.
-                    Text("playerJourney.parity.refreshing").cyText(.bodyCompact).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("playerJourney.refreshing")
+        // pp9 (12-10): MP mycanyu structure on the Liquid Dark canvas: large title 我的参与, fill tabs, then one card per
+        // record (cover · status · name · date · type · place · 核销 · 查看报名凭证), no list chrome or dividers.
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                // mp-mine r3: MP mycanyu sits behind its login gate; signed out, only the sign-in state shows (no tabs).
+                if reader.isAuthenticated {
+                    // Source mycanyu uses fill tabs over one client-side read.
+                    Picker("playerJourney.filter", selection: $filter) {
+                        ForEach(ParticipationFilter.allCases) { value in Text(LocalizedStringKey("playerJourney.filter." + value.rawValue)).tag(value) }
+                    }.cyAdaptiveSegmented().accessibilityIdentifier("playerJourney.filter")
                 }
-                if visible.isEmpty {
-                    // mp-states r3: MP mycanyu.wxml cy-empty is title only (暂无参与记录 / 当前筛选暂无参与记录), no invented sub line.
-                    CYEmptyState(systemImage: "tray", LocalizedStringKey(filter.emptyTitleKey), messageIdentifier: "playerJourney.empty", kind: .orders)
-                        .listRowBackground(Color.clear)
+                if !reader.isAuthenticated { CYGroupedCard { PlayerJourneyLogin(key: "playerJourney.parity.login", signIn: signIn) } }
+                else if loading && (rows == nil || rowsScope != reader.scope) {
+                    // PLY-22-4: first load shows skeleton rows (MP cy-skeleton), not a spinner.
+                    CYSkeleton()
+                        .accessibilityLabel(Text("playerJourney.parity.loading"))
+                        .accessibilityIdentifier("playerJourney.loading")
                 }
-                ForEach(visible) { row in
-                    ParticipationRow(record: row, focusedParticipationID: $focusedParticipationID, onOpen: {
-                        returnFocusID = row.id
-                        selected = Selection(record: row, scope: reader.scope)
-                    }, onVoucher: row.id > 0 ? { open(.ticket(registrationID: row.id)) } : nil)
-                }
-            } else if let issue { ParticipationIssueView(issue: issue, retry: { Task { await load() } }, signIn: signIn) }
-        }.cyGroupedSurface().scrollContentBackground(.hidden).cyLiquidCanvas()
+                else if let rows, rowsScope == reader.scope {
+                    let visible = rows.filter { filter.matches($0) }
+                    if loading {
+                        // Source mycanyu `refreshing`: the float 「正在更新参与记录…」stays up while a snapshot reloads.
+                        Text("playerJourney.parity.refreshing").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("playerJourney.refreshing")
+                    }
+                    if visible.isEmpty {
+                        // mp-states r3: MP mycanyu.wxml cy-empty is title only (暂无参与记录 / 当前筛选暂无参与记录), no invented sub line.
+                        CYGroupedCard {
+                            CYEmptyState(systemImage: "tray", LocalizedStringKey(filter.emptyTitleKey), messageIdentifier: "playerJourney.empty", kind: .orders)
+                        }
+                    }
+                    ForEach(visible) { row in
+                        CYGroupedCard {
+                            ParticipationRow(record: row, focusedParticipationID: $focusedParticipationID, onOpen: {
+                                returnFocusID = row.id
+                                selected = Selection(record: row, scope: reader.scope)
+                            }, onVoucher: row.id > 0 ? { open(.ticket(registrationID: row.id)) } : nil)
+                            .padding(.horizontal, CYDS.Space.x4)
+                        }
+                    }
+                } else if let issue { CYGroupedCard { ParticipationIssueView(issue: issue, retry: { Task { await load() } }, signIn: signIn) } }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x3)
+        }
+        .cyLiquidCanvas()
         .cyDomainScreen(.player)
-        .cyPageTitle("playerJourney.participations")
+        .cyLargeTitle("playerJourney.participations")
         // Returning to the page reloads in place. The refreshing line stays visible, and the rows stay until the read finishes.
         .task(id: reader.scope) {
             guard rows == nil || rowsScope != reader.scope else { return }
@@ -472,7 +482,7 @@ private struct ParticipationRow: View {
     }
     /// mycanyu.js `source.name || '活动信息待补充'`.
     static func untitledName(locale: Locale) -> String {
-        PlayAreaPopupCopy.text("活动信息待补充", "Activity details pending", locale: locale)
+        appLocalized("pp9.participation.untitled", locale: locale)
     }
     private var voucherLabel: String {
         let name = record.name ?? Self.untitledName(locale: locale)
@@ -560,11 +570,11 @@ private struct ParticipationDetailInfoCard: View {
                         if let image = phase.image {
                             image.resizable().scaledToFill()
                         } else {
-                            Color(uiColor: .tertiarySystemFill)
+                            CYDS.Tone.raised
                         }
                     }
                     .frame(width: 91, height: 85)
-                    .clipped()
+                    .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                     .accessibilityHidden(true)
                     .accessibilityIdentifier("playerJourney.detail.cover")
                 }
@@ -725,7 +735,8 @@ private struct ParticipationOrderStats: View {
                 }
             }
         }.cyGroupedSurface().scrollContentBackground(.hidden).cyLiquidCanvas().cyPageTitle("playerJourney.detail")
-        .safeAreaInset(edge: .bottom) {
+        // pp9 (12-10): the MP fixed footer (核验扫码 · 开始游戏 · 取消参与 / 去修改 / 联系客服) as the Liquid bottom CTA.
+        .cyBottomCTA {
             if let detail {
                 VStack(spacing: CYSpacing.sm) {
                     if detail.showOrderStats {
@@ -750,7 +761,6 @@ private struct ParticipationOrderStats: View {
                         footerSecondaryActions(detail)
                     }
                 }
-                .padding(.horizontal, CYSpacing.pageHorizontal).padding(.vertical, CYSpacing.sm)
             }
         }
         .navigationDestination(item: $merchantApplyID) { registrationID in
@@ -778,7 +788,7 @@ private struct ParticipationOrderStats: View {
     @ViewBuilder private func footerSecondaryActions(_ detail: ParticipationDetail) -> some View {
         if detail.sourceCanCancel() {
             NavigationLink { OrderLifecycleView(id: id, coordinator: lifecycle).id(lifecycle.scope) } label: {
-                Text(verbatim: PlayAreaPopupCopy.text("取消参与", "Cancel participation", locale: locale))
+                Text("pp9.participation.cancel")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.cy(.destructive))

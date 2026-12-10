@@ -33,6 +33,9 @@ import SwiftUI
         let offeredRequest = request
         return ScrollView {
             VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                // pp9: MP scene-game-coupon-wallet draws the 全部 / 待使用 / 已使用 / 已过期 tabs above every state
+                // (sign-in, permission, loading, error, empty, list).
+                filterPillsRow
                 if !reader.isAuthenticated {
                     AccountCollectionIssueView(issue: .login, couponWallet: true)
                         .frame(maxWidth: .infinity)
@@ -42,7 +45,6 @@ import SwiftUI
                         .frame(maxWidth: .infinity)
                         .padding(.top, CYDS.Space.x8)
                 } else {
-                    filterPillsRow
                     if model.isLoading || model.loadedRequest != offeredRequest {
                         // scene-game-coupon-wallet: cy-skeleton type="card" count="3".
                         VStack(spacing: CYDS.Space.x3) {
@@ -66,7 +68,8 @@ import SwiftUI
                             let selections = model.selections(for: offeredRequest, filter: filter)
                             LazyVStack(spacing: CYDS.Space.x3) {
                                 ForEach(Array(rows.enumerated()), id: \.offset) { index, coupon in
-                                    couponCardLink(coupon: coupon, selection: selections[index])
+                                    let selection = selections[index]
+                                    couponCardLink(coupon: coupon, selection: selection)
                                 }
                             }
                         }
@@ -123,31 +126,11 @@ import SwiftUI
         }
     }
 
+    /// MP `wallet-tabs`: four equal tabs, the selected one filled. Liquid Dark segmented capsule track.
     private var filterPillsRow: some View {
-        HStack(spacing: CYDS.Space.x1) {
-            ForEach(AccountCollectionCouponFilter.allCases) { option in
-                let isSelected = filter == option
-                Button {
-                    filter = option
-                } label: {
-                    Text(LocalizedStringKey("accountCollection.coupons.filter." + option.rawValue))
-                        .cyText(.label)
-                        .foregroundStyle(isSelected ? CYDS.Tone.onAccent : CYDS.Tone.text2)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: CYDS.Size.chip + CYDS.Space.x1)
-                        .padding(.horizontal, CYDS.Space.x2)
-                        .background {
-                            if isSelected {
-                                Capsule().fill(CYDS.Tone.accent)
-                            }
-                        }
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("accountCollection.coupons.filter." + option.rawValue)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-            }
-        }
+        CYSegmented(AccountCollectionCouponFilter.allCases.map {
+            CYSegment($0, LocalizedStringKey("accountCollection.coupons.filter." + $0.rawValue))
+        }, selection: $filter)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("accountCollection.coupons.filter")
     }
@@ -167,7 +150,11 @@ import SwiftUI
     private func couponCardLink(coupon: AccountCollectionCoupon, selection: OwnedCouponDetailSelection) -> some View {
         Group {
             // MKT-8-1: as in the MP (coupon-wallet/index.js:165-170) an unused coupon opens its code in one tap.
-            if coupon.status == .unused, let makeCode {
+            // pp9: MP `_canView` is unused only — used / expired / invalid / unknown cards are not tappable.
+            if coupon.status != .unused {
+                AccountCollectionCouponRow(coupon: coupon, walletList: true)
+                    .accessibilityElement(children: .contain)
+            } else if let makeCode {
                 let destination = OwnedCouponCodeDestination(selection: selection)
                 NavigationLink {
                     OwnedCouponCodeDestinationView(destination: destination, reader: reader, factory: makeCode).id(destination.id)
@@ -185,11 +172,11 @@ import SwiftUI
         .buttonStyle(.plain)
         .padding(CYDS.Space.x4)
         .background(
-            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+            RoundedRectangle(cornerRadius: CYLiquid.cardRadius, style: .continuous)
                 .fill(CYDS.Tone.card)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+            RoundedRectangle(cornerRadius: CYLiquid.cardRadius, style: .continuous)
                 // `_isUsable` is unused and already started. A future coupon keeps the plain card border.
                 .strokeBorder(coupon.status == .unused && coupon.futureStartDay(relativeTo: Date()) == nil ? CYDS.Tone.hairline : Color.clear, lineWidth: CYDS.Size.hairline * 2)
         )

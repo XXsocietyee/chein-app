@@ -86,7 +86,8 @@ struct InvoiceLaunchApplyGroup: Identifiable {
         // Liquid Dark: grouped cards on the canvas instead of an inset-grouped list; 提交申请 rides the bottom CTA.
         ScrollView {
             VStack(alignment: .leading, spacing: CYDS.Space.x6) {
-                InvoiceLaunchStateSection(model: model, sessionTitle: "u9cde.invoice.login.apply", onSignIn: onSignIn, loadFailedKey: "applyLoadFailed")
+                InvoiceLaunchStateSection(model: model, sessionTitle: "u9cde.invoice.login.apply", onSignIn: onSignIn, loadFailedKey: "applyLoadFailed",
+                                          skeletonVariant: .card, skeletonCount: 2)
                 if let overview = model.overview, !applyPage.hidden {
                     CYGroupedCard {
                         // Source .set row: 发票抬头 and arrow-right open the title sheet.
@@ -201,7 +202,7 @@ struct InvoiceLaunchApplyGroup: Identifiable {
                 .cySheet(detents: [.medium, .large])
         }
         .navigationDestination(isPresented: $managingTitles) { InvoiceLaunchTitlesView(model: model, onSignIn: onSignIn) }
-        .navigationDestination(isPresented: $addingTitle) { InvoiceLaunchTitleEditor(model: model, title: nil) }
+        .navigationDestination(isPresented: $addingTitle) { InvoiceLaunchTitleEditor(model: model, title: nil, onSignIn: onSignIn) }
         .onChange(of: scenePhase) { _, phase in
             // Source keeps the chosen orders across hide/show for the same account. Only the sheet closes.
             if phase != .active { choosingTitle = false; submitPhase = .idle }
