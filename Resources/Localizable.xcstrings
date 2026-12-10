@@ -293322,7 +293322,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "开售后条款冻结，按实际票款参与分成结算。"
+            "value" : "开售后条款锁定，按实际票款分成结算"
           }
         }
       }
@@ -293339,7 +293339,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "开售后条款冻结，按实际核销人头结算。"
+            "value" : "开售后条款锁定，按实际核销人数结算"
           }
         }
       }
@@ -293373,7 +293373,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "开售后阵容冻结；引流型合作不产生现金分成。"
+            "value" : "开售后阵容锁定，引流型合作不产生现金分成"
           }
         }
       }
@@ -401458,6 +401458,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "开票金额："
+          }
+        }
+      }
+    },
+    "publisherPricing.feeWithRate %@ %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (%2$@%%)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@（%2$@%%）"
           }
         }
       }
