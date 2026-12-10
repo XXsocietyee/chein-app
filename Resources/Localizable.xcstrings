@@ -350926,6 +350926,23 @@
         }
       }
     },
+    "stampAlbum.openStamp %lld %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open stamp %1$lld, %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放大第 %1$lld 枚邮票，%2$@"
+          }
+        }
+      }
+    },
     "stampAlbum.reload" : {
       "extractionState" : "manual",
       "localizations" : {

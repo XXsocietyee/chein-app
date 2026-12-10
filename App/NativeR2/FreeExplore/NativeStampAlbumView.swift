@@ -65,6 +65,9 @@ import SwiftUI
         .onChange(of: receivedReader.map { RoamAlbumReadOwner(reader: $0, scope: nil) }) { _, _ in tab = .mine }
         .onDisappear { presentation.disappear() }
         .background { receivedEntryProbe }
+        // The container identifier below is not surfaced on iOS 27.2, so hosted lookups could not tell whether the album
+        // was still mounted. This probe lives exactly as long as the album page.
+        .background { RoamHostedAccessibilityGroup(items: [RoamHostedAccessibilityItem(identifier: "roam.experience.album")]) }
         .accessibilityIdentifier("roam.experience.album")
     }
 
@@ -233,7 +236,7 @@ private struct StampAlbumCollage: View {
                 .rotationEffect(.degrees(metrics.rotation(index: index, reduced: reduceMotion)))
                 .offset(x: metrics.origin(index: index).x, y: metrics.origin(index: index).y)
                 .zIndex(Double(index))
-                .accessibilityLabel(Text("stampAlbum.openStamp \(index + 1)"))
+                .accessibilityLabel(Self.spokenLabel(stamp, index: index))
                 .accessibilityIdentifier("roam.experience.album.stamp")
                 .onAppear { onAppearStamp(stamp, index) }
             }
@@ -246,6 +249,15 @@ private struct StampAlbumCollage: View {
             }
         }
         .onPreferenceChange(StampAlbumStageWidthKey.self) { width = $0 }
+    }
+}
+
+extension StampAlbumCollage {
+    /// The tile is image-only (32aa2f59f), so the cell speaks the stamp's number and, when it has one, its caption.
+    /// Without the caption VoiceOver could not tell one stamp from another.
+    static func spokenLabel(_ stamp: RoamAlbumStamp, index: Int) -> Text {
+        let caption = stamp.caption?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return caption.isEmpty ? Text("stampAlbum.openStamp \(index + 1)") : Text("stampAlbum.openStamp \(index + 1) \(caption)")
     }
 }
 
