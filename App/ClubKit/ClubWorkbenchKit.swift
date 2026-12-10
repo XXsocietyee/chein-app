@@ -205,56 +205,72 @@ struct ClubHeaderInviteButton: View {
     }
 }
 
-/// CLB-detail-30: one share for every club invite: the club link plus the MP invitation, or the invitation alone.
+/// CLB-detail-30: one share for every club invite. MP `pages/club/detail/index.js` `onShareAppMessage`
+/// uses `club.cover` or `club.logo` as the card image and `/pages/club/detail/index?id=` as the path.
+/// The image here is that card plus a camera-scannable QR of the same https (or `chein`) link.
 struct ClubInviteShareLink<LabelContent: View>: View {
     let clubID: Int?
     let clubName: String
+    var cover: String? = nil
     @ViewBuilder let label: () -> LabelContent
     @Environment(\.locale) private var locale
-
-    private var message: String { String(format: OpsR3Text.string("r3club.invite.message", locale: locale), clubName) }
+    @State private var showCard = false
 
     var body: some View {
-        if let url = ClubShareURL.club(clubID) {
-            ShareLink(item: url, message: Text(verbatim: message), label: label)
-        } else {
-            ShareLink(item: message, label: label)
-        }
+        Button { showCard = true } label: { label() }
+            .cySheet(isPresented: $showCard) {
+                PlayerShareCardSheet(
+                    content: ClubCoverShareCard.content(clubID: clubID, clubName: clubName, locale: locale),
+                    coverHTTPS: ClubCoverShareCard.httpsCover(cover),
+                    titleKey: "r4club.header.share",
+                    saveKey: "playerShare.session.save",
+                    backKey: "action.done"
+                )
+            }
     }
 }
 
-/// Share in the navigation bar (a glass circle on iOS 26+ bars): the club detail path from `ClubShareLink`.
-/// CLB-detail-30 (fix-r3-club-a round 3, re-applied on the wired path): the path travels as an
-/// https universal link (`ClubShareURL`, `chein://mp/…` fallback) with the MP invitation as its message, so the receiver can open it.
+/// Share in the navigation bar. `cover` defaults to nil so existing call sites keep compiling;
+/// `ClubDetailView` passes `club.cover` (one argument).
 struct ClubHeaderShareButton: View {
     let clubID: Int
     var clubName: String? = nil
-    @Environment(\.locale) private var locale
-
-    private var message: String? {
-        guard let clubName, !clubName.isEmpty else { return nil }
-        return String(format: OpsR3Text.string("r3club.invite.message", locale: locale), clubName)
-    }
+    var cover: String? = nil
 
     var body: some View {
-        if let link = ClubShareLink.club(id: clubID) {
-            Group {
-                if let url = ClubShareURL.url(link) {
-                    if let message { ShareLink(item: url, message: Text(verbatim: message)) { glyph } }
-                    else { ShareLink(item: url) { glyph } }
-                } else {
-                    ShareLink(item: link.path) { glyph }
-                }
-            }
+        ClubInviteShareLink(clubID: clubID, clubName: clubName ?? "", cover: cover ?? nil) { glyph }
             .accessibilityLabel(ClubR4Text.text("r4club.header.share"))
             .accessibilityIdentifier("club.detail.share")
-        }
     }
 
     private var glyph: some View {
         Image(systemName: "square.and.arrow.up")
             .accessibilityHidden(true)
-            .accessibilityHidden(true) // the share control carries the label
+    }
+}
+
+/// Club cover card. An https cover is drawn on the bitmap; anything else uses the route illustration.
+enum ClubCoverShareCard {
+    static func httpsCover(_ raw: String?) -> String? {
+        let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard let url = URL(string: trimmed), url.scheme?.lowercased() == "https" else { return nil }
+        return url.absoluteString
+    }
+
+    static func content(clubID: Int?, clubName: String, locale: Locale) -> CYShareCardContent {
+        let scan = clubID.flatMap { ClubShareURL.club($0) }.flatMap { PlayerShareScanLink.accepts($0) ? $0 : nil }
+        let title = clubName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return CYShareCardContent(
+            kind: .activity,
+            eyebrow: appLocalized("playerShare.clubEyebrow", locale: locale),
+            title: title.isEmpty ? appLocalized("playerShare.clubEyebrow", locale: locale) : title,
+            artSeed: "club-\(clubID ?? 0)",
+            artSymbol: "person.3",
+            caption: String(format: OpsR3Text.string("r3club.invite.message", locale: locale), clubName),
+            brand: appLocalized("share.card.brand", locale: locale),
+            mpRouteArt: true,
+            scanURL: scan
+        )
     }
 }
 

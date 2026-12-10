@@ -41,6 +41,7 @@ import MapKit
     @State private var burst = false
     /// design-r2-play P16: when the finish screen opened, for the record's "date · place" line.
     @State private var finishedAt = Date()
+    @State private var recapShareText: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
 
@@ -266,6 +267,16 @@ import MapKit
         .cyHaptic(.success, trigger: revealed, where: CYHapticTransition.turnedOn)
         .task { await reveal() }
         .task { await loadBoardOnce() }
+        .cySheet(isPresented: Binding(get: { recapShareText != nil }, set: { if !$0 { recapShareText = nil } })) {
+            if let recapShareText {
+                PlayerShareCardSheet(
+                    content: recapCard(recapShareText),
+                    titleKey: "playerShare.recapEyebrow",
+                    saveKey: "playerShare.session.save",
+                    backKey: "nativeR2.city.done"
+                )
+            }
+        }
     }
 
     /// MP index.wxml:1552-1566 你走过的路: the branch decisions of this run (from → to, time); no record, no block.
@@ -327,13 +338,26 @@ import MapKit
         loadingBoard = false
     }
 
-    /// The topic link with the text as the message when it exists, else the text alone.
+    /// Recap image card. MP `subpackageJourney/utils/share-card.js` and the play medal-screen 分享战报.
+    /// The topic URL is the QR when it is camera-scannable. This screen does not issue a referral token.
     @ViewBuilder private func shareButton<Content: View>(text: String, @ViewBuilder label: () -> Content) -> some View {
-        if let shareURL {
-            ShareLink(item: shareURL, message: Text(verbatim: text), label: label)
-        } else {
-            ShareLink(item: text, label: label)
-        }
+        Button { recapShareText = text } label: { label() }
+    }
+
+    private func recapCard(_ text: String) -> CYShareCardContent {
+        let scan = shareURL.flatMap { PlayerShareScanLink.accepts($0) ? $0 : nil }
+        return CYShareCardContent(
+            kind: .medal,
+            eyebrow: appLocalized("playerShare.recapEyebrow", locale: locale),
+            title: text,
+            showsPlace: false,
+            stats: metrics.map { CYShareStat(appLocalized(String.LocalizationValue($0.id), locale: locale), $0.value) },
+            artSeed: text,
+            artSymbol: "flag.checkered",
+            brand: appLocalized("share.card.brand", locale: locale),
+            mpRouteArt: true,
+            scanURL: scan
+        )
     }
 
     private func medalRow(_ medal: CYMedalItem) -> some View {

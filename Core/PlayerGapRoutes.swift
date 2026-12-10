@@ -275,13 +275,22 @@ public enum PlayerGapReply: Equatable, Sendable {
         return MediaAssetCredit.text(data)
     }
 
-    /// Object cards `onRenameSubmit`: the server validates the title; a saved title comes back in `data.title`.
+    /// Object cards `onRenameSubmit` (chengyin `de13d8e3` `index.js`).
+    /// A saved title comes back in `data.title`. HTTP other than 200 is `successStatusAbnormal`
+    /// (the body is ignored). A transport failure is `fail` (`.dropped`). An HTTP 200 that did not
+    /// save keeps the server sentence, or nil when there is none (`renameErrorText`).
     public func renameObjectCard(id: Int, title: String) async -> ObjectCardRenameResult {
         guard id > 0 else { return .failed(message: nil) }
-        let reply = await postForm("api/object-card/rename", form: ["id": String(id), "title": title])
-        if case .ok(let data, _) = reply, let saved = data["title"].text { return .renamed(saved) }
-        if case .unknown = reply { return .failed(message: nil) }
-        return .failed(message: reply.message)
+        guard let request = try? makeRequest("api/object-card/rename", method: "POST", form: ["id": String(id), "title": title]) else {
+            return .failed(message: nil)
+        }
+        let data: Data
+        let status: Int
+        do { (data, status) = try await transport.send(request) } catch { return .dropped }
+        if status != 200 { return .failed(message: nil) }
+        let reply = PlayerGapReply.classify(data: data, status: status)
+        if case .ok(let body, _) = reply, let saved = body["title"].text { return .renamed(saved) }
+        return .failed(message: PlayerGapReply.sentence(reply.message))
     }
 
     /// `player-code.js` readPlayerCode: only an http(s) `data.qr`.
@@ -635,7 +644,14 @@ public enum MediaAssetCredit {
     }
 }
 
-public enum ObjectCardRenameResult: Equatable { case renamed(String), failed(message: String?) }
+public enum ObjectCardRenameResult: Equatable {
+    case renamed(String)
+    /// The server answered and did not save. `message` is the server sentence, or nil when there is none
+    /// and on HTTP status other than 200 (`successStatusAbnormal`).
+    case failed(message: String?)
+    /// The request never completed (`fail`).
+    case dropped
+}
 
 public enum PlayerCode {
     static func read(_ raw: PlayWireValue) -> URL? {

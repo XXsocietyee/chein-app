@@ -888,36 +888,17 @@ struct TopicXcxToolbarActions: View {
     /// R7-PC-B1-22 (MP index.wxml:545 `cy-share-card`): the share card beside the system share; nil hides it.
     var posterCover: String? = nil
     var posterSubtitle: String? = nil
+    @Environment(\.locale) private var locale
     @State private var showsPoster = false
     var body: some View {
         HStack(spacing: 0) {
-            if let shareURL, let shareTitle {
+            if shareURL != nil, shareTitle != nil {
                 Button { showsPoster = true } label: {
                     Image(systemName: "photo.on.rectangle")
                         .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                 }
                 .accessibilityLabel(Text("topicShare.poster"))
                 .accessibilityIdentifier("topic.cta.poster")
-                .cySheet(isPresented: $showsPoster) {
-                    NavigationStack {
-                        ScrollView {
-                            VStack(spacing: CYSpacing.lg) {
-                                TopicSharePosterCardView(coverURL: posterCover, topicName: shareTitle, subtitle: posterSubtitle,
-                                                         shareURLString: shareURL.absoluteString)
-                                ShareLink(item: shareURL, subject: Text(verbatim: shareTitle)) {
-                                    Label("mp.common.share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
-                                }
-                                .buttonStyle(.cy(.primary))
-                                .accessibilityIdentifier("topic.poster.share")
-                            }
-                            .padding(CYSpacing.pageHorizontal)
-                        }
-                        .navigationTitle(Text("topicShare.poster"))
-                        .navigationBarTitleDisplayMode(.inline)
-                    }
-                    .cyPlayerSheetGlass()
-                    .cyDomainSheet(detents: [.half, .full])
-                }
             }
             if let onToggleFavorite {
                 Button(action: onToggleFavorite) {
@@ -931,13 +912,27 @@ struct TopicXcxToolbarActions: View {
                 .accessibilityLabel(Text(LocalizedStringKey(isFavorited == true ? "topic.favorite.remove" : "topic.favorite.add"))) // MP aria 取消收藏 / 收藏主题
                 .accessibilityIdentifier("topic.cta.favorite")
             }
-            if let shareURL {
-                ShareLink(item: shareURL, subject: shareTitle.map { Text(verbatim: $0) }) {
+            if shareURL != nil, shareTitle != nil {
+                Button { showsPoster = true } label: {
                     Image(systemName: "square.and.arrow.up")
                         .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                 }
                 .accessibilityLabel(Text("topic.share.mp")) // MP topic/index.wxml:113 aria 分享主题
                 .accessibilityIdentifier("topic.cta.share")
+            }
+        }
+        .cySheet(isPresented: $showsPoster) {
+            if let shareURL, let shareTitle {
+                PlayerShareCardSheet(
+                    content: TopicShareImageCard.content(title: shareTitle, subtitle: posterSubtitle, url: shareURL, locale: locale),
+                    coverHTTPS: posterCover,
+                    titleKey: "topicShare.poster",
+                    saveKey: "playerShare.session.save",
+                    backKey: "action.done",
+                    showsCopy: true
+                )
+                .cyPlayerSheetGlass()
+                .cyDomainSheet(detents: [.half, .full])
             }
         }
     }
@@ -1700,8 +1695,8 @@ struct TopicXcxMoreMenu: View {
                 }
                 .accessibilityIdentifier("topic.cta.favorite")
             }
-            if let shareURL {
-                ShareLink(item: shareURL, subject: Text(verbatim: topic.name)) {
+            if shareURL != nil {
+                Button { showsPoster = true } label: {
                     Label("topic.share.mp", systemImage: "square.and.arrow.up")
                 }
                 .accessibilityIdentifier("topic.cta.share")
@@ -1769,27 +1764,14 @@ struct TopicXcxMoreMenu: View {
         .accessibilityIdentifier("topic.safety.menu")
         .cySheet(isPresented: $showsPoster) {
             if let shareURL {
-                NavigationStack {
-                    ScrollView {
-                        VStack(spacing: CYSpacing.lg) {
-                            TopicSharePosterCardView(
-                                coverURL: topic.imageURL,
-                                topicName: topic.name,
-                                subtitle: topic.subtitle,
-                                shareURLString: shareURL.absoluteString
-                            )
-                            ShareLink(item: shareURL, subject: Text(verbatim: topic.name)) {
-                                Label("mp.common.share", systemImage: "square.and.arrow.up")
-                                    .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
-                            }
-                            .buttonStyle(.cy(.primary))
-                            .accessibilityIdentifier("topic.poster.share")
-                        }
-                        .padding(CYSpacing.pageHorizontal)
-                    }
-                    .navigationTitle(Text("topicShare.poster"))
-                    .navigationBarTitleDisplayMode(.inline)
-                }
+                PlayerShareCardSheet(
+                    content: TopicShareImageCard.content(title: topic.name, subtitle: topic.subtitle, url: shareURL, locale: locale),
+                    coverHTTPS: topic.imageURL,
+                    titleKey: "topicShare.poster",
+                    saveKey: "playerShare.session.save",
+                    backKey: "action.done",
+                    showsCopy: true
+                )
                 .cyPlayerSheetGlass()
                 .cyDomainSheet(detents: [.half, .full])
             }

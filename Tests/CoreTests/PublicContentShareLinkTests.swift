@@ -228,4 +228,46 @@ final class PublicContentShareLinkTests: XCTestCase {
         XCTAssertNil(PublicContentShareLink.roamSession(shareToken: "tok"))
         XCTAssertNil(PublicContentShareLink.roamSession(shareToken: token.uppercased()))
     }
+
+    func testPlayerShareScanLinkAcceptsCameraSchemesAndRejectsWeChatCodes() throws {
+        let https = try XCTUnwrap(PlayerShareScanLink.https("/pages/index/index?inviter=12"))
+        XCTAssertEqual(https.absoluteString, "https://www.chengyinhub.com/pages/index/index?inviter=12")
+        XCTAssertTrue(PlayerShareScanLink.accepts(https))
+        XCTAssertTrue(PlayerShareScanLink.accepts(try XCTUnwrap(URL(string: "chein://mp/pages/club/detail/index?id=3"))))
+        XCTAssertNil(PlayerShareScanLink.https("pages/index/index"))
+        XCTAssertNil(PlayerShareScanLink.https("/pages/index/index id"))
+        XCTAssertFalse(PlayerShareScanLink.accepts(try XCTUnwrap(URL(string: "https://mp.weixin.qq.com/a"))))
+        XCTAssertFalse(PlayerShareScanLink.accepts(try XCTUnwrap(URL(string: "wxacode://unlimited"))))
+        XCTAssertTrue(UniversalLinkConfiguration.associatedDomainEntitlements.isEmpty)
+    }
+
+    func testIncomingShareCaptureStoresRefAndHomeInviterWithoutWipingOrClaiming() throws {
+        let suite = "incoming-share-capture-tests"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let home = try XCTUnwrap(URL(string: "https://www.chengyinhub.com/pages/index/index?id=42&ref=signed.token"))
+        let found = IncomingShareCaptureStore.record(home, defaults: defaults)
+        XCTAssertEqual(found.inviterID, "42")
+        XCTAssertEqual(found.referralToken, "signed.token")
+        XCTAssertFalse(found.description.contains("signed.token"))
+
+        let later = try XCTUnwrap(URL(string: "chein://mp/pages/topic/index/index?id=9"))
+        let topic = IncomingShareCaptureStore.record(later, defaults: defaults)
+        XCTAssertNil(topic.inviterID, "id on a non-home page is not an inviter")
+        XCTAssertNil(topic.referralToken)
+        XCTAssertEqual(IncomingShareCaptureStore.current(defaults: defaults).inviterID, "42")
+        XCTAssertEqual(IncomingShareCaptureStore.current(defaults: defaults).referralToken, "signed.token")
+
+        let replaced = IncomingShareCaptureStore.record(try XCTUnwrap(URL(string: "chein://door?inviter=7")), defaults: defaults)
+        XCTAssertEqual(replaced.inviterID, "7")
+        XCTAssertEqual(IncomingShareCaptureStore.current(defaults: defaults).referralToken, "signed.token")
+
+        let tooLong = String(repeating: "a", count: 513)
+        let dropped = IncomingShareCaptureStore.record(try XCTUnwrap(URL(string: "https://www.chengyinhub.com/pages/roam/index?ref=\(tooLong)")), defaults: defaults)
+        XCTAssertNil(dropped.referralToken)
+        XCTAssertEqual(IncomingShareCaptureStore.current(defaults: defaults).referralToken, "signed.token")
+        XCTAssertTrue(G6CapabilitySource.hiddenPaths.contains("/api/marketing/attribution/claim"))
+    }
 }
