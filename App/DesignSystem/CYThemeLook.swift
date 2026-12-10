@@ -365,3 +365,83 @@ struct CYLookShape: InsettableShape {
         return next
     }
 }
+
+// MARK: - Bundled CJK faces (cloud-1209 cjk-serif)
+
+/// The Chinese faces the app bundles (`Resources/Fonts`, SIL OFL 1.1, subset by `tools/build_cjk_font_subsets.py`,
+/// registered in `UIAppFonts`). iOS ships no Chinese serif and no Chinese hand, so without them 纸本 / 星尘 Chinese
+/// fell back to PingFang while their Latin was serif. Prototype `src/world/*.css`: "Noto Serif SC" for 纸本 / 星尘
+/// display and body text (`--fd` / `--fb`), "CY WenKai" (an LXGW WenKai subset) for the 纸本 reading lines, chapter
+/// heading and gate (`games.css:812-813`).
+enum CYCJKFace {
+    static let serifRegular = "NotoSerifSC-Regular"
+    static let serifBold = "NotoSerifSC-Bold"
+    /// LXGW WenKai subset, renamed "CY WenKai" (OFL reserved font name), the prototype's own name for its subset.
+    static let wenKai = "CYWenKai-Regular"
+}
+
+extension CYThemeLook {
+    /// Where Chinese text sits: a title (`--lk-fd`, `.sh h2`) or the story reading flow (`.rd .ln`, `.chh__t`, `.gate__t`).
+    enum CJKRole { case title, reading }
+
+    /// The bundled Chinese face for this look, or nil to keep the system face (末世 / 城市 stay on PingFang, the
+    /// prototype's `--ui`). 星尘: Noto Serif SC throughout; 纸本: Noto Serif SC titles, CY WenKai reading.
+    func cjkFace(_ role: CJKRole, bold: Bool) -> String? {
+        switch style {
+        case .stardust: return bold ? CYCJKFace.serifBold : CYCJKFace.serifRegular
+        case .paper: return role == .reading ? CYCJKFace.wenKai : (bold ? CYCJKFace.serifBold : CYCJKFace.serifRegular)
+        case .survival, .cyber: return nil
+        }
+    }
+}
+
+/// A font cascade for one string: Chinese runs take the look's bundled CJK face; everything else (Latin, digits, emoji)
+/// keeps the font the view already sets (`.cyText` + `.fontDesign(look.titleDesign)`), so 「第 2 章 Paris」 mixes
+/// Noto Serif SC with the look's Latin serif. Both halves scale with Dynamic Type: the CJK runs use
+/// `Font.custom(_:size:relativeTo:)` on the same text style as `cyText`. A glyph outside the subset falls back to the
+/// system face (CoreText cascade), as the prototype's font-family list does.
+enum CYCJKText {
+    static func isCJK(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.value {
+        case 0x2E80...0x2FDF, 0x3000...0x303F, 0x3400...0x4DBF, 0x4E00...0x9FFF, 0xF900...0xFAFF, 0xFE30...0xFE4F,
+             0xFF00...0xFFEF, 0x20000...0x3FFFF:
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// The string cut into alternating CJK / other runs, in order.
+    static func runs(_ string: String) -> [(text: String, cjk: Bool)] {
+        var out: [(text: String, cjk: Bool)] = []
+        for character in string {
+            let cjk = character.unicodeScalars.first.map(isCJK) ?? false
+            if let last = out.last, last.cjk == cjk {
+                out[out.count - 1].text.append(character)
+            } else {
+                out.append((text: String(character), cjk: cjk))
+            }
+        }
+        return out
+    }
+
+    /// `string` as a `Text` whose Chinese runs use the look's CJK face at `style`'s size; plain `Text(verbatim:)` when
+    /// the look has no CJK face or the string has no Chinese. `bold` defaults to the style's own weight.
+    static func text(_ string: String, look: CYThemeLook?, role: CYThemeLook.CJKRole, style: CYTextStyle,
+                     bold: Bool? = nil) -> Text {
+        let spec = style.spec
+        let heavy = bold ?? !(spec.weight == .regular || spec.weight == .medium || spec.weight == .light)
+        let parts = runs(string)
+        guard let face = look?.cjkFace(role, bold: heavy), parts.contains(where: { $0.cjk }) else {
+            return Text(verbatim: string)
+        }
+        let cjkFont: Font = .custom(face, size: spec.size, relativeTo: spec.textStyle)
+        var attributed = AttributedString()
+        for part in parts {
+            var piece = AttributedString(part.text)
+            if part.cjk { piece.font = cjkFont }
+            attributed.append(piece)
+        }
+        return Text(attributed)
+    }
+}

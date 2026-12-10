@@ -233,7 +233,7 @@ struct CYGateBrush: View {
                 ForEach(Array(characters.enumerated()), id: \.offset) { index, character in
                     Text(verbatim: character)
                         // English words are wider than the brush characters: a smaller size keeps "Chapter 12" on one line.
-                        .font(CYGateBrushFont.kai(LocaleDisplay.isChinese(locale) ? 64 : 44))
+                        .font(CYGateBrushFont.kai(LocaleDisplay.isChinese(locale) ? 64 : 44, cjk: LocaleDisplay.isChinese(locale)))
                         .foregroundStyle(ink)
                         .mask(alignment: .leading) {
                             Rectangle().scaleEffect(x: index < written || reduceMotion ? 1 : 0, anchor: .leading)
@@ -258,13 +258,13 @@ struct CYGateBrush: View {
     }
 }
 
-/// Kaiti at a fixed display size (the gate's art, not body text); the system serif when Kaiti is missing.
+/// Kaiti at a fixed display size (the gate's art, not body text): Kaiti SC where present, else the bundled CY WenKai
+/// (`CYStoryFont.candidates(.kai)`). Latin ("Chapter 3") stays on Georgia, always on iOS, so it keeps the serif.
 enum CYGateBrushFont {
-    static func kai(_ size: CGFloat) -> Font {
-        if let name = CYStoryFont.installedName(.kai) ?? CYStoryFont.installedName(.song) {
+    static func kai(_ size: CGFloat, cjk: Bool = true) -> Font {
+        if cjk, let name = CYStoryFont.installedName(.kai) ?? CYStoryFont.installedName(.song) {
             return .custom(name, fixedSize: size).weight(.black)
         }
-        // Neither Chinese face: Georgia (always on iOS) keeps the serif for "Chapter 3"; CJK falls back to the system face.
         return .custom("Georgia", fixedSize: size).weight(.black)
     }
 }

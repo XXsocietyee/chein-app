@@ -147,7 +147,8 @@ private struct GameplayReadingFixture: View {
                         Text("gameplay.cube.kicker \(1)")
                             .cyText(.caption)
                             .foregroundStyle(colors.mute.swiftUIColor)
-                        Text("gameplay.fixture.chapterTitle")
+                        CYCJKText.text(String(localized: "gameplay.fixture.chapterTitle"), look: look, role: .reading,
+                                       style: .pageTitle)
                             .fontDesign(look.titleDesign)
                             .cyText(.pageTitle)
                             .foregroundStyle(colors.ink.swiftUIColor)
@@ -155,7 +156,7 @@ private struct GameplayReadingFixture: View {
                     .padding(.horizontal, CYSpacing.pageHorizontal)
                     ForEach(Array(paragraphs.enumerated()), id: \.offset) { index, key in
                         let text = String(localized: key)
-                        CYGameplayParagraph(look: look, text: Text(verbatim: text), characters: text.count, revealed: revealed,
+                        CYGameplayParagraph(look: look, string: text, revealed: revealed,
                                             speed: index == 0 ? 1 : CYGameplayLineEntrance.laterSpeed(look.style))
                             .padding(.horizontal, CYSpacing.pageHorizontal)
                     }

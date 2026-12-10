@@ -45557,6 +45557,56 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "8450890E680AD3D7E0C16BB4";
 		};
+		"168D0A87DF9E61155D74CF12" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "file";
+			"path" = "Resources/Fonts/NotoSerifSC-Regular.otf";
+			"sourceTree" = "<group>";
+		};
+		"F8DAA0B7AA84947BDCB83937" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "168D0A87DF9E61155D74CF12";
+		};
+		"3CD40547E8E46E2D49E2BC38" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "file";
+			"path" = "Resources/Fonts/NotoSerifSC-Bold.otf";
+			"sourceTree" = "<group>";
+		};
+		"5640C76CDA687DF6F78754BD" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "3CD40547E8E46E2D49E2BC38";
+		};
+		"BD607DC919D9F0F16334A28C" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "file";
+			"path" = "Resources/Fonts/CYWenKai-Regular.ttf";
+			"sourceTree" = "<group>";
+		};
+		"EA84CDA91DC24AB1D11FDF1B" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "BD607DC919D9F0F16334A28C";
+		};
+		"E1A4C9FE131523D7649D446C" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text";
+			"path" = "Resources/Fonts/LICENSES/NotoSerifSC-OFL.txt";
+			"sourceTree" = "<group>";
+		};
+		"62F350A640579CDE41A56BD9" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "E1A4C9FE131523D7649D446C";
+		};
+		"83F11BEBE57CA2A230E30CC5" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text";
+			"path" = "Resources/Fonts/LICENSES/CYWenKai-OFL.txt";
+			"sourceTree" = "<group>";
+		};
+		"5813929D532B4680A54BC39A" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "83F11BEBE57CA2A230E30CC5";
+		};
 		"5581B392151F0F4DE847D642" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "text.json.xcstrings";
@@ -50467,6 +50517,11 @@
 				"3BE7406F500E4A72864FF566",
 				"B06A8BA71BB9B8A1B872569D",
 				"8450890E680AD3D7E0C16BB4",
+				"168D0A87DF9E61155D74CF12",
+				"3CD40547E8E46E2D49E2BC38",
+				"BD607DC919D9F0F16334A28C",
+				"E1A4C9FE131523D7649D446C",
+				"83F11BEBE57CA2A230E30CC5",
 				"5581B392151F0F4DE847D642",
 				"712FE3A704BE8ABAA82AF059",
 				"5BA8D32D42BBF3DE372FBC2E",
@@ -56401,6 +56456,11 @@
 				"69467AB2DB020E073EC91E36",
 				"A734DC6B2B1186C855905C9B",
 				"83B3923A7CE4FB6917FD1DE5",
+				"F8DAA0B7AA84947BDCB83937",
+				"5640C76CDA687DF6F78754BD",
+				"EA84CDA91DC24AB1D11FDF1B",
+				"62F350A640579CDE41A56BD9",
+				"5813929D532B4680A54BC39A",
 				"8E1867E1DF8C762563358EF8",
 				"28D2749B9E8EDCD472F56752",
 				"67C079C1C44FB33AEFC277B8",
