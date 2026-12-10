@@ -717,7 +717,7 @@ private struct ParticipantSaveStatus: View {
         .padding(CYDS.Space.x4)
         .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(succeeded ? "participant.form.saved" : "participant.form.savingStatus")
+        .accessibilityIdentifier("participant.form." + (succeeded ? "saved" : "savingStatus"))
     }
 }
 
