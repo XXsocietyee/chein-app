@@ -30,49 +30,30 @@ extension EnvironmentValues {
         let presentation = appearance.permit
         return ScrollView {
             VStack(spacing: 24) {
-                if model.ownerIsCurrent {
-                    // coupon-qr result card: name (or 优惠券) and description, on used / expired / revoked only.
-                    // A live code and a revoked (410) error do not repeat the description.
-                    if model.phase == .used || model.phase == .expired || model.phase == .invalid {
-                        CYGroupedCard {
-                            VStack(alignment: .leading, spacing: 4) {
-                                AccountCollectionTitle(value: model.couponName, fallback: "accountCollection.coupon.untitled")
-                                    .font(.headline)
-                                if let description = model.couponDescription, !description.isEmpty {
-                                    Text(verbatim: description).font(.subheadline).foregroundStyle(.secondary)
-                                }
-                            }
+                if model.historyID <= 0 {
+                    // MP coupon-qr missing-param (index.wxml:31-39): 链接已失效 · 返回, full page.
+                    MemberMissingLinkState(identifier: "couponCode.missing")
+                } else if fillsPage {
+                    // pp9: MP coupon-qr order — the not-mine / not-started / sign-in shells fill the page; a result is
+                    // the cy-card (name, description, 有效期至 on expired only) with the result words under it.
+                    if model.ownerIsCurrent, isResult { resultCard }
+                    content(presentation: presentation, appearance: appearance)
+                } else {
+                    // The voucher (cy-qr-voucher): loading, live code, or its error with 重试.
+                    CYGroupedCard {
+                        VStack(spacing: 16) {
+                            content(presentation: presentation, appearance: appearance)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    // coupon-qr cy-inline-error under the voucher: 核销状态暂未更新 while a ready code is on screen.
+                    // No action; polling keeps running. The coordinator only exposes that the poll slipped, not the server sub.
+                    if model.phase == .ready, model.canDisplay, model.pollDelayed {
+                        Label("couponCode.pollDelayed", systemImage: "wifi.exclamationmark")
+                            .font(.footnote).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityElement(children: .combine)
-                        }
+                            .accessibilityIdentifier("couponCode.pollDelayed")
                     }
-                    // Source parity: validity is shown on the expired result only.
-                    if model.phase == .expired, let end = AccountCollectionCoupon.calendarDay(model.endTime) {
-                        CYGroupedCard {
-                            // coupon-qr: 有效期至 {day} on the expired result only.
-                            Text("couponWallet.validUntil \(end)")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
-                }
-                CYGroupedCard {
-                    VStack(spacing: 16) {
-                        if model.historyID <= 0 {
-                            // MP coupon-qr missing-param (index.wxml:31-39): 链接已失效 · 返回.
-                            MemberMissingLinkState(identifier: "couponCode.missing")
-                        } else { content(presentation: presentation, appearance: appearance) }
-                        // coupon-qr cy-inline-error: 核销状态暂未更新 while a ready code is on screen. No action;
-                        // polling keeps running. The coordinator only exposes that the poll slipped, not the server sub.
-                        if model.phase == .ready, model.canDisplay, model.pollDelayed {
-                            Label("couponCode.pollDelayed", systemImage: "wifi.exclamationmark")
-                                .font(.footnote).foregroundStyle(.secondary)
-                                .accessibilityIdentifier("couponCode.pollDelayed")
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
                 }
             }
             .padding(.horizontal, CYDS.Space.pageX)
@@ -118,6 +99,34 @@ extension EnvironmentValues {
                 _ = appearance.end(model: model)
                 if viewPresentation === appearance { viewPresentation = CouponCodeViewPresentation() }
             }
+    }
+    /// MP coupon-qr states that are whole-page shells or results rather than the voucher card.
+    private var fillsPage: Bool {
+        switch model.phase {
+        case .notMine, .waiting, .login, .used, .expired, .invalid: return true
+        default: return false
+        }
+    }
+    private var isResult: Bool { model.phase == .used || model.phase == .expired || model.phase == .invalid }
+    /// coupon-qr result `cy-card`: name (or 优惠券), description, and 有效期至 {day} on the expired result only.
+    private var resultCard: some View {
+        CYGroupedCard {
+            VStack(alignment: .leading, spacing: 4) {
+                AccountCollectionTitle(value: model.couponName, fallback: "accountCollection.coupon.untitled")
+                    .font(.headline)
+                if let description = model.couponDescription, !description.isEmpty {
+                    Text(verbatim: description).font(.subheadline).foregroundStyle(.secondary)
+                }
+                if model.phase == .expired, let end = AccountCollectionCoupon.calendarDay(model.endTime) {
+                    Text("couponWallet.validUntil \(end)")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+        }
     }
     /// MKT-9-2: issue the code as soon as the page is shown, including from the focused link (MP has no confirm).
     private func issue(presentation: CouponCodePresentationPermit?, appearance: CouponCodeViewPresentation) {
@@ -174,25 +183,26 @@ extension EnvironmentValues {
             CYSkeleton(variant: .ticket, label: "couponCode.loading") // k60 #84, P42
                 .accessibilityIdentifier("couponCode.loading").listRowBackground(Color.clear)
         case .waiting:
-            // cy-state-shell not-started: 还没到可用时间, then `{start} 起可用`, then 重新获取.
-            Text("couponCode.waiting").font(.headline).multilineTextAlignment(.center).frame(maxWidth: .infinity)
-            if let start = AccountCollectionCoupon.calendarDay(model.receipt?.startTime) {
-                Text("couponWallet.validFrom \(start)").font(.footnote).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("couponCode.waiting.start")
+            // cy-state-shell not-started (full page): 还没到可用时间, then `{start} 起可用`, then the 重新获取 primary.
+            CYEmptyState(systemImage: "clock", "couponCode.waiting",
+                         detailVerbatim: AccountCollectionCoupon.calendarDay(model.receipt?.startTime)
+                            .map { appLocalized("couponWallet.validFrom \($0)", locale: locale) },
+                         messageIdentifier: "couponCode.waiting",
+                         actionTitle: "couponCode.fetchAgain",
+                         actionIdentifier: "couponCode.fetchAgain",
+                         actionStyle: .primary) {
+                retry(presentation: presentation, appearance: appearance)
             }
-            retryButton("couponCode.fetchAgain", identifier: "couponCode.fetchAgain", presentation: presentation, appearance: appearance)
         case .paused: Label("couponCode.paused", systemImage: "pause.circle")
         case .notMine:
             // MP: 无权查看该券 — the coupon is not in this account's wallet; no retry.
             // coupon-qr/index.wxml:28 `cy-empty … cta="返回" bind:cta="onClose"`.
-            ContentUnavailableView {
-                Label("couponCode.notMine", systemImage: "tray")
-            } actions: { CYStateActions {
-                Button("couponCode.notMine.back") { dismiss() }
-                    .buttonStyle(.cy(.primary))
-                    .accessibilityIdentifier("couponCode.notMine.back")
-            } }
-                .accessibilityIdentifier("couponCode.notMine")
+            CYEmptyState(systemImage: "tray", "couponCode.notMine",
+                         messageIdentifier: "couponCode.notMine",
+                         actionTitle: "couponCode.notMine.back",
+                         actionIdentifier: "couponCode.notMine.back",
+                         actionStyle: .primary,
+                         action: { dismiss() })
         case .failed:
             // cy-qr-voucher error: no_data, 二维码暂时没能生成，请稍后重试, and 重试.
             CouponQRErrorCard(message: "u9cde.coupon.failed")
@@ -226,16 +236,12 @@ extension EnvironmentValues {
             retryButton("action.retry", identifier: "couponCode.serviceDisabled.retry", presentation: presentation, appearance: appearance)
         case .login:
             // mp-states r3: MP scene-qr-coupon/index.js:108 登录已过期，请重新进入, plus the app's 登录 (no dead end).
-            ContentUnavailableView {
-                Label("couponCode.login", systemImage: "person.crop.circle")
-            } actions: { CYStateActions {
-                if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
-                    Button("mp.common.signIn", action: signIn)
-                        .buttonStyle(.cy(.primary))
-                        .accessibilityIdentifier("couponCode.signIn")
-                }
-            } }
-            .accessibilityIdentifier("couponCode.login")
+            CYEmptyState(systemImage: "person.crop.circle", "couponCode.login",
+                         messageIdentifier: "couponCode.login",
+                         actionTitle: rootSignIn.signedOutAction(fallback: rootTabSwitch) == nil ? nil : "mp.common.signIn",
+                         actionIdentifier: "couponCode.signIn",
+                         actionStyle: .primary,
+                         action: rootSignIn.signedOutAction(fallback: rootTabSwitch))
         case .stale: Text("couponCode.stale")
         }
     }
@@ -244,13 +250,14 @@ extension CouponCodeView {
     /// Manual re-issue (source retryNow). Captures the offer before creating its task.
     @ViewBuilder func retryButton(_ title: LocalizedStringKey, identifier: String, presentation: CouponCodePresentationPermit?,
                                   appearance: CouponCodeViewPresentation) -> some View {
-        Button(title) {
-            guard let offer = model.offerRetry(presentation: presentation) else { return }
-            appearance.actionTask?.cancel()
-            appearance.actionTask = Task { await model.retry(permit: offer) }
-        }
-        .buttonStyle(.cy(.secondary))
-        .accessibilityIdentifier(identifier)
+        Button(title) { retry(presentation: presentation, appearance: appearance) }
+            .buttonStyle(.cy(.secondary))
+            .accessibilityIdentifier(identifier)
+    }
+    func retry(presentation: CouponCodePresentationPermit?, appearance: CouponCodeViewPresentation) {
+        guard let offer = model.offerRetry(presentation: presentation) else { return }
+        appearance.actionTask?.cancel()
+        appearance.actionTask = Task { await model.retry(permit: offer) }
     }
 }
 

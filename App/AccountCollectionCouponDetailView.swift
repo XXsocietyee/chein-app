@@ -53,8 +53,7 @@ import UIKit
 
     /// `requireOwner`: 登录状态待确认，请登录后重试. The button stays 登录.
     private var signedOut: some View {
-        let title = ChannelCopy.text("登录状态待确认，请登录后重试", "Sign-in needs confirming. Sign in and try again.", locale: locale)
-        return CYEmptyState(systemImage: "person.crop.circle", LocalizedStringKey(title),
+        CYEmptyState(systemImage: "person.crop.circle", "pp9.couponQr.signInPending",
                      messageIdentifier: "couponCode.login",
                      actionTitle: signInAction == nil ? nil : "auth.signIn",
                      actionIdentifier: "couponCode.signIn",
@@ -64,8 +63,7 @@ import UIKit
 
     /// Scene `state === 'missing'`: 这个核销码无法打开 · 返回.
     private var missingCode: some View {
-        let title = ChannelCopy.text("这个核销码无法打开", "This redemption code can't be opened", locale: locale)
-        return CYEmptyState(systemImage: "qrcode", LocalizedStringKey(title),
+        CYEmptyState(systemImage: "qrcode", "pp9.couponQr.codeUnopenable",
                      messageIdentifier: "couponCode.missing",
                      actionTitle: "couponCode.notMine.back",
                      actionIdentifier: "couponCode.notMine.back",
@@ -386,7 +384,7 @@ import UIKit
             .buttonStyle(.cy(.secondary))
             .accessibilityIdentifier("couponCode.refresh")
         if model.pollDelayed {
-            Text(verbatim: ChannelCopy.text("核销状态暂未同步", "Redemption status hasn't synced yet", locale: locale))
+            Text("pp9.couponQr.pollNotSynced")
                 .cyText(.meta)
                 .foregroundStyle(CYDS.Tone.text2)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -418,7 +416,7 @@ import UIKit
                 .accessibilityLabel(Text("topic.countUnknown"))
                 .accessibilityIdentifier("couponCode.remaining")
         } else {
-            Text(verbatim: ChannelCopy.text("二维码 \(model.remainingText)s 后自动刷新", "Code refreshes in \(model.remainingText)s", locale: locale))
+            Text("u9cde.coupon.autoRefresh \(model.remainingText)")
                 .cyText(.meta, monospacedDigit: true)
                 .foregroundStyle(CYDS.Tone.text2)
                 .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
@@ -483,7 +481,7 @@ import UIKit
     /// Else branch (`useStatus` outside 0/1/2/3): desc 正在确认券状态, error 券状态暂时无法确认，请稍后重试, then 重试.
     private func unknownStatus(presentation: CouponCodePresentationPermit?, appearance: CouponCodeViewPresentation) -> some View {
         CYEmptyState(systemImage: "exclamationmark.triangle",
-                     LocalizedStringKey(ChannelCopy.text("正在确认券状态", "Checking this coupon's status", locale: locale)),
+                     "pp9.couponQr.checkingStatus",
                      detail: failureMessage,
                      messageIdentifier: "couponCode.failed",
                      actionTitle: "action.retry",
@@ -497,9 +495,9 @@ import UIKit
     private var failureMessage: LocalizedStringKey {
         switch model.issue {
         case .expired:
-            return LocalizedStringKey(ChannelCopy.text("二维码生成超时，请重新获取", "The QR code timed out. Get a new one.", locale: locale))
+            return "pp9.couponQr.issueTimedOut"
         case .invalid:
-            return LocalizedStringKey(ChannelCopy.text("券状态暂时无法确认，请稍后重试", "This coupon's status can't be confirmed right now. Try again later.", locale: locale))
+            return "pp9.couponQr.statusUnconfirmed"
         case .mediaUnavailable:
             return "couponCode.renderFailed"
         default:

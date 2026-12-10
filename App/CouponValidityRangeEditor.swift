@@ -71,39 +71,51 @@ struct CouponValidityRangeContext: Equatable {
                 set: { if start { model.setStart($0) } else { model.setEnd($0) } })
     }
     var body: some View {
-        Form {
-            Section {
-                Text("couponManagement.chinaTime").cyText(.meta)
-                Text("couponManagement.range.localHint").cyText(.meta).foregroundStyle(.secondary)
-            }
-            Section("couponManagement.dates") {
-                Toggle("couponManagement.setStart", isOn: Binding(get: { model.selection.startTime != nil },
-                    set: { model.setStart($0 ? Date() : nil) })).accessibilityIdentifier("couponManagement.range.setStart")
-                if model.selection.startTime != nil {
-                    DatePicker("couponManagement.start", selection: date(true), displayedComponents: [.date, .hourAndMinute])
-                        .accessibilityIdentifier("couponManagement.range.start")
+        // MP cy-datetime-range (pages/publishkit/components/cy/datetime-range): span badge on top, the 开始 / 结束 pair,
+        // then the inline hint (结束时间要晚于开始时间); 取消 / 完成 in the bar. Grouped cards, no default Form.
+        ScrollView {
+            VStack(spacing: CYDS.Space.x4) {
+                if let span = CouponValiditySpan.make(start: model.selection.startTime, end: model.selection.endTime) {
+                    CYGroupedSectionCard { CouponValiditySpanBadge(span: span) }
                 }
-                Toggle("couponManagement.setEnd", isOn: Binding(get: { model.selection.endTime != nil },
-                    set: { model.setEnd($0 ? Date() : nil) })).accessibilityIdentifier("couponManagement.range.setEnd")
-                if model.selection.endTime != nil {
-                    DatePicker("couponManagement.end", selection: date(false), displayedComponents: [.date, .hourAndMinute])
-                        .accessibilityIdentifier("couponManagement.range.end")
+                CYGroupedSectionCard("couponManagement.dates") {
+                    Toggle("couponManagement.setStart", isOn: Binding(get: { model.selection.startTime != nil },
+                        set: { model.setStart($0 ? Date() : nil) })).accessibilityIdentifier("couponManagement.range.setStart")
+                    if model.selection.startTime != nil {
+                        DatePicker("couponManagement.start", selection: date(true), displayedComponents: [.date, .hourAndMinute])
+                            .accessibilityIdentifier("couponManagement.range.start")
+                    }
+                    Toggle("couponManagement.setEnd", isOn: Binding(get: { model.selection.endTime != nil },
+                        set: { model.setEnd($0 ? Date() : nil) })).accessibilityIdentifier("couponManagement.range.setEnd")
+                    if model.selection.endTime != nil {
+                        DatePicker("couponManagement.end", selection: date(false), displayedComponents: [.date, .hourAndMinute])
+                            .accessibilityIdentifier("couponManagement.range.end")
+                    }
+                }.disabled(!model.active)
+                if let issue = model.issue ?? model.selection.blocker {
+                    MerchantM02Notice(message: Text(LocalizedStringKey(issue)), symbol: "exclamationmark.circle", isError: true)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .accessibilityIdentifier("couponManagement.range.issue")
                 }
-            }.disabled(!model.active)
-            if let span = CouponValiditySpan.make(start: model.selection.startTime, end: model.selection.endTime) {
-                Section { CouponValiditySpanBadge(span: span) }
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text("couponManagement.chinaTime")
+                    Text("couponManagement.range.localHint")
+                }
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CYDS.Space.pageX)
             }
-            if let issue = model.issue ?? model.selection.blocker {
-                MerchantM02Notice(message: Text(LocalizedStringKey(issue)), symbol: "exclamationmark.circle", isError: true)
-                    .accessibilityIdentifier("couponManagement.range.issue")
-            }
+            .padding(.top, CYDS.Space.x3)
+            .padding(.bottom, CYDS.Space.x8)
         }
+        .background(CYDS.Tone.bg)
         .merchantM02Page()
         // Merchant domain: keeps its light grouped palette (std-common: merchant screens are not restyled dark).
         .cyGroupedSurface()
         .environment(\.timeZone, CouponValidityTime.timeZone)
         .environment(\.calendar, CouponValidityTime.calendar)
-        .cyPageTitle("couponManagement.range.title")
+        .cyPageTitle("pp9.couponRange.title")
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("couponManagement.cancel") { model.cancel(); dismiss() }.accessibilityIdentifier("couponManagement.range.cancel")

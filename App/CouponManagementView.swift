@@ -46,7 +46,7 @@ import SwiftUI
     }
     var body: some View {
         Group {
-            if !isSourceVisible { ContentUnavailableView("couponManagement.unavailable", systemImage: "ticket") }
+            if !isSourceVisible { CYEmptyState(systemImage: "ticket", "couponManagement.unavailable") }
             // mp-states r3: MP coupon.wxml:3 cy-access-gate kind="login" = the global 登录, not a dead end.
             else if sessionKey == nil {
                 ContentUnavailableView {
@@ -75,27 +75,11 @@ import SwiftUI
             // coupon.js:188 服务返回异常，请稍后再试; coupon.js:193 网络异常，请重试.
             else if let issue = model.core.issue, model.core.rows.isEmpty, !model.core.loading, !model.working,
                     CouponListFailureCopy.isReadFailure(issue) {
-                ContentUnavailableView {
-                    Label {
-                        Text(verbatim: CouponListFailureCopy.title(locale))
-                    } icon: {
-                        Image(systemName: "exclamationmark.circle")
-                    }
-                } description: {
-                    Text(verbatim: CouponListFailureCopy.detail(issue, locale: locale))
-                } actions: { CYStateActions {
-                    Button {
-                        Task {
-                            model.core.publishListScope = scope
-                            await model.core.load()
-                            model.revision += 1
-                            await refreshSummary()
-                        }
-                    } label: { Text("wallet.retry") }
-                    .buttonStyle(.cy(.secondary))
-                    .accessibilityIdentifier("couponManagement.retry")
-                } }
-                .accessibilityIdentifier("couponManagement.loadFailed")
+                CYEmptyState(systemImage: "exclamationmark.circle", "pp9.coupon.loadFailed",
+                             detailVerbatim: CouponListFailureCopy.detail(issue, locale: locale),
+                             messageIdentifier: "couponManagement.loadFailed",
+                             actionTitle: "wallet.retry", actionIdentifier: "couponManagement.retry", kind: .failure,
+                             action: retryLoad)
             }
             else {
                 ScrollView {
@@ -108,12 +92,8 @@ import SwiftUI
                                     .disabled(model.working).accessibilityIdentifier("couponManagement.recover")
                             }
                         }
-                        Text("couponManagement.chinaTime")
-                            .cyText(.caption)
-                            .foregroundStyle(CYDS.Tone.text2)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, CYDS.Space.pageX)
-                        // MKT-10-1 (BL-77): 累计领取 / 累计核销, merchant scope only; hidden with no coupons or a failed read.
+                        // coupon.wxml order: 累计领取 / 累计核销 stat card first, then the coupon rows, then the empty state.
+                        // MKT-10-1 (BL-77): merchant scope only; hidden with no coupons or a failed read.
                         if let summary {
                             MerchantCouponSummaryTilesView(summary: summary)
                                 .padding(.horizontal, CYDS.Space.pageX)
@@ -131,13 +111,19 @@ import SwiftUI
                                 .frame(maxWidth: .infinity)
                                 .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                         }
-                        // A failed read is an error notice above, not an empty list.
+                        // A failed read is an error notice above, not an empty list. coupon.wxml: cy-empty 还没有优惠券.
                         else if model.core.rows.isEmpty, model.core.issue == nil {
-                            ContentUnavailableView("couponManagement.empty", systemImage: "tray")
+                            CYEmptyState(systemImage: "ticket", "couponManagement.empty")
                                 .padding(.top, CYDS.Space.x6)
                                 .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                         }
                         if !model.core.rows.isEmpty {
+                            // The row times are China time (coupon.js dayText); one caption above the list says so.
+                            Text("couponManagement.chinaTime")
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, CYDS.Space.pageX)
                             LazyVStack(spacing: CYDS.Space.x3) {
                                 ForEach(model.core.rows) { row in
                                     // MKT-10-3: MP coupon/coupon.wxml:46 opens 优惠券详情 in a `cy-sheet`, not a page.
@@ -145,51 +131,7 @@ import SwiftUI
                                         Button {
                                             detailItem = CouponManagementDetailItem(id: row.id)
                                         } label: {
-                                            VStack(alignment: .leading, spacing: 4) {
-                                                Text(row.name ?? appLocalized("couponManagement.coupon", locale: locale))
-                                                    .cyText(.cardTitle)
-                                                    .foregroundStyle(CYDS.Tone.text)
-                                                Text(LocalizedStringKey(row.typeKey))
-                                                    .cyText(.meta)
-                                                    .foregroundStyle(CYDS.Tone.text2)
-                                                // Mini-program coupon list row: description (fallback copy) and remaining stock.
-                                                if let text = row.description, !text.isEmpty {
-                                                    Text(verbatim: text).cyText(.meta).foregroundStyle(CYDS.Tone.text)
-                                                } else {
-                                                    Text("couponManagement.noDescription").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-                                                }
-                                                // Unknown remaining stock is an em dash; a literal 0 stays 0.
-                                                LabeledContent("couponManagement.remaining", value: CouponInfoCount.display(row.remaining))
-                                                    .cyText(.meta).monospacedDigit()
-                                                if row.state != .active {
-                                                    Label {
-                                                        Text(LocalizedStringKey(row.state.key))
-                                                    } icon: {
-                                                        Image(systemName: row.state == .invalidated || row.state == .stopped ? "xmark.circle.fill" : "minus.circle.fill")
-                                                            .foregroundStyle(row.state == .invalidated || row.state == .stopped ? Color.red : Color.secondary)
-                                                    }
-                                                    .cyText(.caption)
-                                                    .foregroundStyle(CYDS.Tone.text2)
-                                                }
-                                                if let start = CouponValidityTime.display(row.startTime), let end = CouponValidityTime.display(row.endTime) {
-                                                    Text("\(start) – \(end)")
-                                                        .cyText(.caption)
-                                                        .monospacedDigit()
-                                                        .foregroundStyle(CYDS.Tone.text2)
-                                                } else if let start = CouponValidityTime.display(row.startTime) {
-                                                    Text("\(start) –")
-                                                        .cyText(.caption)
-                                                        .monospacedDigit()
-                                                        .foregroundStyle(CYDS.Tone.text2)
-                                                } else if let end = CouponValidityTime.display(row.endTime) {
-                                                    Text("– \(end)")
-                                                        .cyText(.caption)
-                                                        .monospacedDigit()
-                                                        .foregroundStyle(CYDS.Tone.text2)
-                                                }
-                                            }
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                            .contentShape(Rectangle())
+                                            CouponManagementListRow(row: row)
                                         }
                                         .buttonStyle(.plain)
                                         .accessibilityIdentifier("couponManagement.definition.\(row.id.value)")
@@ -267,6 +209,15 @@ extension CouponManagementView {
         if isMerchantMember { return (title: LocalizedStringKey("couponManagement.back"), action: { dismiss() }) }
         return (title: LocalizedStringKey("couponManagement.forbidden.myCoupons"), action: { openingWallet = true })
     }
+    /// MP `retryLoad`: reload the list and the summary together.
+    fileprivate func retryLoad() {
+        Task {
+            model.core.publishListScope = scope
+            await model.core.load()
+            model.revision += 1
+            await refreshSummary()
+        }
+    }
     /// MP `loadSummary`: silent, merchant scope only, never blocks the list. A stale reply is dropped.
     fileprivate func refreshSummary() async {
         guard let loadSummary else { summary = nil; return }
@@ -285,14 +236,14 @@ enum CouponListFailureCopy {
         }
     }
     static func title(_ locale: Locale) -> String {
-        ChannelCopy.text("优惠券加载失败", "Couldn't load coupons", locale: locale)
+        appLocalized("pp9.coupon.loadFailed", locale: locale)
     }
     static func detail(_ issue: CouponManagementError, locale: Locale) -> String {
         switch issue {
         case .malformed, .server:
-            return ChannelCopy.text("服务返回异常，请稍后再试", "The service returned something unexpected. Try again later.", locale: locale)
+            return appLocalized("pp9.coupon.serviceError", locale: locale)
         default:
-            return ChannelCopy.text("网络异常，请重试", "Network error. Try again.", locale: locale)
+            return appLocalized("couponManagement.network", locale: locale)
         }
     }
 }
@@ -327,6 +278,51 @@ private enum CouponManagementNoticeSurface: String { case list, detail, editor }
 private struct CouponManagementDetailItem: Identifiable {
     let id: CouponDefinitionID
 }
+/// coupon.js: 已失效 / 已停发 are the danger tone; every other status word stays neutral.
+private extension CouponDefinitionStatus {
+    var chipTone: CYStatusTone { self == .invalidated || self == .stopped ? .danger : .neutral }
+    var chipSymbol: String { self == .invalidated || self == .stopped ? "xmark.circle.fill" : "minus.circle.fill" }
+}
+/// coupon.wxml row: top = name, validity (start – end), status word (hidden while 进行中);
+/// bottom = description (fallback 未填写说明) on the left, coupon type and remaining stock on the right.
+@MainActor private struct CouponManagementListRow: View {
+    @Environment(\.locale) private var locale
+    let row: CouponDefinition
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text(row.name ?? appLocalized("couponManagement.coupon", locale: locale))
+                .cyText(.cardTitle)
+                .foregroundStyle(CYDS.Tone.text)
+            Text(verbatim: (CouponValidityTime.display(row.startTime) ?? CouponInfoAmount.unknownDisplay) + " – "
+                 + (CouponValidityTime.display(row.endTime) ?? CouponInfoAmount.unknownDisplay))
+                .cyText(.caption)
+                .monospacedDigit()
+                .foregroundStyle(CYDS.Tone.text2)
+            if row.state != .active {
+                CYStatusChip(LocalizedStringKey(row.state.key), tone: row.state.chipTone, systemImage: row.state.chipSymbol)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x3) {
+                if let text = row.description, !text.isEmpty {
+                    Text(verbatim: text).cyText(.meta).foregroundStyle(CYDS.Tone.text)
+                } else {
+                    Text("couponManagement.noDescription").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                }
+                Spacer(minLength: CYDS.Space.x2)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(LocalizedStringKey(row.typeKey))
+                        .cyText(.meta, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                    // Unknown remaining stock is an em dash; a literal 0 stays 0.
+                    LabeledContent("couponManagement.remaining", value: CouponInfoCount.display(row.remaining))
+                        .cyText(.caption).monospacedDigit()
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+}
 
 @MainActor private struct CouponManagementDetailView: View {
     @Environment(\.locale) private var locale
@@ -338,20 +334,51 @@ private struct CouponManagementDetailItem: Identifiable {
         ScrollView {
             VStack(spacing: CYDS.Space.x4) {
                 CouponManagementNotice(model: model, surface: .detail)
-                if let row = model.core.rows.first(where: { $0.id == id }) {
+                if let row {
+                    // coupon.wxml cy-sheet 优惠券详情: heading (coupon icon + name), 类型 · 状态, description,
+                    // 有效期（北京时间）, 已领取 x / y + 剩余, then the 发布批次券码 block.
                     CYGroupedSectionCard {
-                        Text(row.name ?? appLocalized("couponManagement.coupon", locale: locale))
-                            .cyText(.sectionTitle, weight: .semibold)
-                            .foregroundStyle(CYDS.Tone.text)
+                        HStack(spacing: CYDS.Space.x3) {
+                            Image(systemName: "ticket")
+                                .font(.title3.weight(.medium))
+                                .foregroundStyle(CYDS.Tone.text)
+                                .frame(width: 44, height: 44)
+                                .background(CYDS.Tone.raised, in: Circle())
+                                .accessibilityHidden(true)
+                            Text(row.name ?? appLocalized("couponManagement.coupon", locale: locale))
+                                .cyText(.sectionTitle, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text)
+                        }
+                        HStack(spacing: CYDS.Space.x2) {
+                            Text(LocalizedStringKey(row.typeKey))
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                            Text(verbatim: "·").cyText(.meta).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                            CYStatusChip(LocalizedStringKey(row.state.key), tone: row.state.chipTone)
+                        }
                         Text(row.description.flatMap({ $0.isEmpty ? nil : $0 }) ?? appLocalized("couponManagement.noDescription", locale: locale))
                             .cyText(.body)
                             .foregroundStyle(CYDS.Tone.text2)
-                        Divider().overlay(CYDS.Tone.hairline)
-                        LabeledContent("couponManagement.status") { Text(LocalizedStringKey(row.state.key)) }
-                        LabeledContent("couponManagement.type") { Text(LocalizedStringKey(row.typeKey)) }
+                    }
+                    CYGroupedSectionCard("pp9.coupon.validityChina") {
                         LabeledContent("couponManagement.start", value: CouponValidityTime.display(row.startTime) ?? "—")
+                            .monospacedDigit()
                         LabeledContent("couponManagement.end", value: CouponValidityTime.display(row.endTime) ?? "—")
-                        Text("couponManagement.chinaTime").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                            .monospacedDigit()
+                    }
+                    CYGroupedSectionCard("couponManagement.counts") {
+                        LabeledContent("couponManagement.received",
+                                       value: CouponInfoCount.display(row.receiveCount) + " / " + CouponInfoCount.display(row.publishCount))
+                            .monospacedDigit()
+                        count("pp9.coupon.remain", row.remaining)
+                        // Native extras the MP sheet does not draw: shown only when the server sent them.
+                        if row.useCount != nil { count("couponManagement.used", row.useCount) }
+                        if row.perLimit != nil { count("couponManagement.perLimit", row.perLimit) }
+                        // Owner decision 9: two decimals through `MoneyDisplay`; unknown stays the em dash.
+                        if let amount = CouponInfoAmount.from(row.amount).literal {
+                            LabeledContent("couponManagement.amount", value: MoneyDisplay.plain(amount))
+                        }
+                        if let currency = row.currency { LabeledContent("couponManagement.currency", value: currency) }
                     }
                     if let code = row.publishedBatchCode {
                         CYGroupedSectionCard("couponManagement.batchCode.title") {
@@ -360,24 +387,6 @@ private struct CouponManagementDetailItem: Identifiable {
                                 .foregroundStyle(CYDS.Tone.text)
                                 .accessibilityIdentifier("couponManagement.batchCode.value")
                         }.accessibilityIdentifier("couponManagement.batchCode.section")
-                    }
-                    CYGroupedSectionCard("couponManagement.counts") {
-                        count("couponManagement.published", row.publishCount)
-                        count("couponManagement.received", row.receiveCount)
-                        count("couponManagement.used", row.useCount)
-                        count("couponManagement.remaining", row.remaining)
-                        count("couponManagement.perLimit", row.perLimit)
-                        // Owner decision 9: two decimals through `MoneyDisplay`; unknown stays the em dash.
-                        LabeledContent("couponManagement.amount", value: CouponInfoAmount.from(row.amount).literal.map { MoneyDisplay.plain($0) } ?? CouponInfoAmount.unknownDisplay)
-                        LabeledContent("couponManagement.currency", value: row.currency ?? "—")
-                    }
-                    CYGroupedSectionCard {
-                        Text("couponManagement.stopPolicy").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-                        if row.state.canStop {
-                            Button("couponManagement.reviewStop", role: .destructive) { model.run { await model.core.prepareStop(id) } }
-                                .buttonStyle(.cy(.destructive))
-                                .disabled(model.working || !model.core.canReviewStop).accessibilityIdentifier("couponManagement.stop.review")
-                        }
                     }
                     if let review = model.core.review { CouponManagementReviewSection(model: model, review: review) }
                 } else if model.working {
@@ -395,6 +404,22 @@ private struct CouponManagementDetailItem: Identifiable {
             .padding(.bottom, CYDS.Space.x8)
         }
         .background(CYDS.Tone.bg)
+        // coupon.wxml sheet footer (only when the coupon can still be stopped): 停发该券 + 停发后不可领取，已领券仍可用.
+        // The stop still goes through the reviewed confirm below, so the footer steps aside while a review is open.
+        .cyBottomCTA {
+            if let row, row.state.canStop, model.core.review == nil {
+                Button(role: .destructive) { model.run { await model.core.prepareStop(id) } } label: {
+                    Text("couponManagement.reviewStop").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.cy(.destructive))
+                .disabled(model.working || !model.core.canReviewStop).accessibilityIdentifier("couponManagement.stop.review")
+                Text("couponManagement.stopPolicy")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
+        }
         .cyMotion(.smooth, value: model.working)
         .merchantM02Page()
         .cyPageTitle("couponManagement.detail")
@@ -408,7 +433,10 @@ private struct CouponManagementDetailItem: Identifiable {
         .onDisappear { model.cancelReview() }
         .themeDomain(.merchant)
     }
-    private func count(_ key: LocalizedStringKey, _ value: Int?) -> some View { LabeledContent(key, value: CouponInfoCount.display(value)) }
+    private var row: CouponDefinition? { model.core.rows.first(where: { $0.id == id }) }
+    private func count(_ key: LocalizedStringKey, _ value: Int?) -> some View {
+        LabeledContent(key, value: CouponInfoCount.display(value)).monospacedDigit()
+    }
 }
 @MainActor private struct CouponManagementEditor: View {
     @ObservedObject var model: CouponManagementScreenModel
@@ -417,7 +445,6 @@ private struct CouponManagementDetailItem: Identifiable {
     /// verify-r2 N-01: this page applies the topicEditor domain to itself, so its own palette is that domain's.
     /// Reading `cyPalette` here gave the pushing NavigationStack's palette (the dark player shell).
     private var palette: CYDomainPalette { CYDomainPalette(.topicEditor) }
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var discard = false
     @State private var rangeEditor: CouponValidityRangeEditorModel?
     @State private var rangeBaseline: [Date?]?
@@ -436,6 +463,11 @@ private struct CouponManagementDetailItem: Identifiable {
         Binding(get: { model.core.draft[keyPath: keyPath] }, set: { value in var draft = model.core.draft; draft[keyPath: keyPath] = value; model.update(draft) })
     }
     private func closeRangeEditor() { rangeEditor?.cancel(); rangeEditor = nil }
+    /// One end of the MP `create-date` field: the picked China time, or the 开始日期 / 结束日期 placeholder.
+    @ViewBuilder private func rangeEnd(_ value: String?, placeholder: LocalizedStringKey) -> some View {
+        if let value { Text(verbatim: value).foregroundStyle(CYDS.Tone.text) }
+        else { Text(placeholder).foregroundStyle(CYDS.Tone.text3) }
+    }
     private var rangeDates: [Date?] { [model.core.draft.startTime, model.core.draft.endTime] }
     var body: some View {
         let page = self.page
@@ -487,33 +519,16 @@ private struct CouponManagementDetailItem: Identifiable {
                     .disabled(model.working)
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if page.phase == .ready, model.core.review == nil {
-                // System bottom bar (toolbar material) with the one prominent action.
-                VStack(spacing: 0) {
-                    let isAX = dynamicTypeSize.isAccessibilitySize
-                    let layout = isAX ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
-                    layout {
-                        Button {
-                            if model.core.draft.dirty { discard = true } else { dismiss() }
-                        } label: {
-                            Text("couponManagement.cancel").frame(maxWidth: isAX ? .infinity : nil)
-                        }
-                        .buttonStyle(.cy(.secondary))
-                        .disabled(model.working)
-
-                        if page.publishGranted, page.editingID == nil {
-                            Button { model.run { await model.core.preparePublish() } } label: {
-                                Text("couponManagement.reviewPublish").frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.cy(.primary))
-                            .disabled(model.working || !page.showsPublishAction)
-                            .accessibilityIdentifier("couponManagement.publish.review")
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
+        // MP create sheet footer: one primary 发布优惠券 (here the reviewed step before publishing). Closing stays in
+        // the toolbar (取消), guarded by the dirty-draft confirm, like the MP ✕ with `dirty`.
+        .cyBottomCTA {
+            if page.phase == .ready, model.core.review == nil, page.publishGranted, page.editingID == nil {
+                Button { model.run { await model.core.preparePublish() } } label: {
+                    Text("couponManagement.reviewPublish").frame(maxWidth: .infinity)
                 }
+                .buttonStyle(.cy(.primary))
+                .disabled(model.working || !page.showsPublishAction)
+                .accessibilityIdentifier("couponManagement.publish.review")
             }
         }
         .cySheet(isPresented: $discard) {
@@ -541,28 +556,42 @@ private struct CouponManagementDetailItem: Identifiable {
         .onDisappear { closeRangeEditor(); model.cancelReview() }
     }
     @ViewBuilder private func fields(_ page: CouponInfoSettingsPage) -> some View {
-        // Mini-program couponInfo order: Name -> Date range -> Quantity + Type -> Description.
-        CYGroupedSectionCard("couponManagement.details") {
-            TextField("couponManagement.name", text: binding(\.name))
+        // MP create form (pages/publishkit/shared/utils/coupon-form.js + reward-selector create sheet; the old
+        // couponInfo page): 优惠券名称* → 有效期* + 投放数* → 类型* → 说明.
+        CYGroupedSectionCard {
+            CouponFormLabel(key: "couponManagement.name", required: true)
+            TextField("couponManagement.name", text: binding(\.name), prompt: Text("couponManagement.nameRequired"))
+                .textFieldStyle(.roundedBorder)
                 .submitLabel(.next)
                 .accessibilityIdentifier("couponManagement.name")
         }.disabled(model.working)
-        CYGroupedSectionCard("couponManagement.dates") {
-            Text("couponManagement.chinaTime")
-                .cyText(.caption)
-                .foregroundStyle(CYDS.Tone.text2)
-            if let start = model.core.draft.startTime {
-                LabeledContent("couponManagement.start") {
-                    Text(verbatim: CouponValidityTime.display(start))
-                        .monospacedDigit()
+        CYGroupedSectionCard {
+            CouponFormLabel(key: "couponManagement.dates", required: true)
+            // MP `create-date`: one tappable field showing 开始日期 - 结束日期 with a calendar icon; it opens the range sheet.
+            Button {
+                closeRangeEditor(); rangeCompleted = false; rangeBaseline = rangeDates
+                rangeEditor = CouponValidityRangeEditorModel.make(screen: model)
+            } label: {
+                HStack(spacing: CYDS.Space.x2) {
+                    rangeEnd(model.core.draft.startTime.map { CouponValidityTime.display($0) }, placeholder: "pp9.couponInfo.startPlaceholder")
+                    Text(verbatim: "–").foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                    rangeEnd(model.core.draft.endTime.map { CouponValidityTime.display($0) }, placeholder: "pp9.couponInfo.endPlaceholder")
+                    Spacer(minLength: CYDS.Space.x2)
+                    Image(systemName: "calendar")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityHidden(true)
                 }
+                .cyText(.meta)
+                .monospacedDigit()
+                .padding(.horizontal, CYDS.Space.x3)
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                .contentShape(Rectangle())
             }
-            if let end = model.core.draft.endTime {
-                LabeledContent("couponManagement.end") {
-                    Text(verbatim: CouponValidityTime.display(end))
-                        .monospacedDigit()
-                }
-            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text("couponManagement.range.edit"))
+            .disabled(model.core.session == nil).accessibilityIdentifier("couponManagement.range.open")
             // PORT-5: mini-program shows the validity span next to the picked range, not only inside the sheet.
             if let span = CouponValiditySpan.make(start: model.core.draft.startTime, end: model.core.draft.endTime) {
                 CouponValiditySpanBadge(span: span)
@@ -575,28 +604,34 @@ private struct CouponManagementDetailItem: Identifiable {
                 }
                 .cyText(.caption)
                 .foregroundStyle(CYDS.Tone.text2)
-                    .accessibilityIdentifier("couponManagement.range.completed")
+                .accessibilityIdentifier("couponManagement.range.completed")
             }
-            Button("couponManagement.range.edit") {
-                closeRangeEditor(); rangeCompleted = false; rangeBaseline = rangeDates
-                rangeEditor = CouponValidityRangeEditorModel.make(screen: model)
-            }
-            .buttonStyle(.cy(.link))
-            .disabled(model.core.session == nil).accessibilityIdentifier("couponManagement.range.open")
-        }.disabled(model.working)
-        CYGroupedSectionCard {
-            TextField("couponManagement.quantity", text: binding(\.quantity))
+            Text("couponManagement.chinaTime")
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+            CouponFormLabel(key: "pp9.couponInfo.quantity", required: true)
+            TextField("couponManagement.quantity", text: binding(\.quantity), prompt: Text("pp9.couponInfo.quantityPlaceholder"))
+                .textFieldStyle(.roundedBorder)
                 .keyboardType(.numberPad)
                 .monospacedDigit()
                 .accessibilityIdentifier("couponManagement.quantity")
-            Divider().overlay(CYDS.Tone.hairline)
-            Picker("couponManagement.type", selection: binding(\.couponType)) {
-                Text("couponManagement.chooseType").tag(Int?.none)
-                ForEach(0..<4) { type in Text(LocalizedStringKey(CouponManagementDraft.typeKey(type))).tag(Optional(type)) }
-            }.accessibilityIdentifier("couponManagement.type")
-            Divider().overlay(CYDS.Tone.hairline)
-            TextField("couponManagement.description", text: binding(\.description), axis: .vertical)
-                .lineLimit(2...6)
+        }.disabled(model.working)
+        CYGroupedSectionCard {
+            HStack {
+                CouponFormLabel(key: "couponManagement.type", required: true)
+                Spacer(minLength: CYDS.Space.x2)
+                Picker("couponManagement.type", selection: binding(\.couponType)) {
+                    Text("couponManagement.chooseType").tag(Int?.none)
+                    ForEach(0..<4) { type in Text(LocalizedStringKey(CouponManagementDraft.typeKey(type))).tag(Optional(type)) }
+                }
+                .labelsHidden()
+                .accessibilityIdentifier("couponManagement.type")
+            }
+            CouponFormLabel(key: "couponManagement.description")
+            TextField("couponManagement.description", text: binding(\.description),
+                      prompt: Text("pp9.couponInfo.descriptionPlaceholder"), axis: .vertical)
+                .textFieldStyle(.roundedBorder)
+                .lineLimit(3...6)
         }.disabled(model.working)
         if let blocker = model.core.draft.blocker {
             CYGroupedSectionCard {
@@ -606,6 +641,18 @@ private struct CouponManagementDetailItem: Identifiable {
             }
         }
         if let review = model.core.review { CouponManagementReviewSection(model: model, review: review) }
+    }
+}
+/// MP `create-field__label`: a top label in text2 with the red required star (`create-field__req`).
+private struct CouponFormLabel: View {
+    let key: LocalizedStringKey
+    var required = false
+    var body: some View {
+        HStack(spacing: 2) {
+            Text(key).foregroundStyle(CYDS.Tone.text2)
+            if required { Text(verbatim: "*").foregroundStyle(CYColor.dangerText).accessibilityHidden(true) }
+        }
+        .cyText(.label, weight: .medium)
     }
 }
 /// Loading / empty / error / unknown copy straight from `CouponInfoSettingsPage.stateKey`.
