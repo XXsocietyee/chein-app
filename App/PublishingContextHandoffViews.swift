@@ -117,7 +117,7 @@ struct PublishingFormSurface: ViewModifier {
     }
     var body: some View {
         NavigationStack {
-            Form {
+            DiscoverLiquidForm {
                 Section {
                     Picker("contextPublish.mode.choose", selection: $selection) {
                         Text("projectEdit.city").tag(ProjectEditProduct.city)

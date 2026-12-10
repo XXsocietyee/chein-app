@@ -64,6 +64,7 @@ import QuestifyCore
                             }
                     }
                     .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
                     .themeDomain(.topicEditor)
                     .interactiveDismissDisabled(model.busySlot != nil)
                 }
@@ -128,6 +129,7 @@ import QuestifyCore
                 }
             }
             .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
         }
         .accessibilityIdentifier("locationTodos.sheet")
     }

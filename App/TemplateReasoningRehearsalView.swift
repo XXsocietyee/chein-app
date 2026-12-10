@@ -74,7 +74,7 @@ import Combine
         self.model = model; _controller = StateObject(wrappedValue: .init(model: model, game: game))
     }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             Section {
                 Text("templateReasoning.localOnly", tableName: "TemplateReasoningRehearsal")
             }

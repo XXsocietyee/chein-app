@@ -313199,6 +313199,23 @@
         }
       }
     },
+    "roam.capsule.lockedTipDetail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It opens on the date you picked. Come back then and read it!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "胶囊会在你设定的开启日解锁，到时再来打开它吧。"
+          }
+        }
+      }
+    },
     "roam.capsule.mine" : {
       "extractionState" : "manual",
       "localizations" : {

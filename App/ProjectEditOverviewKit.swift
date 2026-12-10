@@ -153,6 +153,7 @@ struct ProjectEditTopicDetailHost<Sheet: View>: ViewModifier {
             }
             .cySheet(item: $request) { value in
                 sheet(value.anchor)
+                    .presentationDetents([.large]).presentationDragIndicator(.visible)
             }
     }
 }
@@ -275,6 +276,7 @@ struct ProjectEditNodeMap<Destination: View>: View {
                 nodeSheet(pin)
                     .cyCreatorAuthoringRoot()
                     .presentationDetents([.height(nodePeek), .medium, .large])
+                    .presentationDragIndicator(.visible)
                     .presentationBackgroundInteraction(.enabled(upThrough: .height(nodePeek)))
             }
         }

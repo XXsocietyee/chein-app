@@ -119,7 +119,7 @@ struct ProjectStoryImagePreparedReferences: View {
     var body: some View {
         let flow = original.flow, review = flow.review
         NavigationStack {
-            Form {
+            DiscoverLiquidForm {
                 Section {
                     if flow.target.isAlbumAppend {
                         Text("projectAlbumImage.uploadScope", tableName: "ProjectAlbumImageAuthor")
@@ -137,7 +137,7 @@ struct ProjectStoryImagePreparedReferences: View {
                             .accessibilityIdentifier("projectStoryImage.changed")
                     }
                     Button { Task { await model.choose() } } label: { Text(verbatim: text("projectStoryImage.choose", "Choose an image")) }
-                        .buttonStyle(.bordered).controlSize(.large)
+                        .buttonStyle(.cy(.secondary))
                         .disabled(!model.canChoose).accessibilityIdentifier("projectStoryImage.choose")
                     if let draft = model.crop.draft {
                         CreatorCropExportView(draft: draft, confirm: { model.confirmCrop($0, $1) }, cancel: { model.cancelCrop($0) })
@@ -150,7 +150,7 @@ struct ProjectStoryImagePreparedReferences: View {
                         Text(text("projectStoryImage.notUploaded", "Not uploaded yet."))
                             .accessibilityIdentifier("projectStoryImage.notUploaded")
                         Button { model.upload(review) } label: { Text(verbatim: text("projectStoryImage.upload", "Upload")) }
-                            .buttonStyle(.borderedProminent).controlSize(.large)
+                            .buttonStyle(.cy(.secondary))
                             .disabled(!flow.canUpload(review) || model.crop.draft != nil).accessibilityIdentifier("projectStoryImage.upload")
                         Button { model.cancel(review) } label: { Text(verbatim: text("projectStoryImage.cancelLocal", "Cancel")) }
                             .buttonStyle(.borderless).controlSize(.large)
@@ -161,7 +161,7 @@ struct ProjectStoryImagePreparedReferences: View {
                     Section {
                         Text(text("projectStoryImage.unstored", "Your image was uploaded but isn't added yet. Finish adding it before leaving."))
                         Button { model.persistReceipt() } label: { Text(verbatim: text("projectStoryImage.saveReceipt", "Finish adding image")) }
-                            .buttonStyle(.bordered).controlSize(.large)
+                            .buttonStyle(.cy(.secondary))
                             .disabled(!flow.canPersistReceipt).accessibilityIdentifier("projectStoryImage.saveReceipt")
                     }
                 }
@@ -173,7 +173,7 @@ struct ProjectStoryImagePreparedReferences: View {
                         Button { model.apply() } label: {
                             if flow.target.isAlbumAppend { Text("projectAlbumImage.append", tableName: "ProjectAlbumImageAuthor") }
                             else { Text(text("projectStoryImage.apply", "Add to chapter")) }
-                        }.buttonStyle(.borderedProminent).controlSize(.large).disabled(!flow.canApply).accessibilityIdentifier("projectStoryImage.apply")
+                        }.buttonStyle(.cy(.primary)).disabled(!flow.canApply).accessibilityIdentifier("projectStoryImage.apply")
                     }
                 }
                 if flow.unresolvedUploadCount > 0 && !flow.hasUnstoredReceipt {

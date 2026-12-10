@@ -169,7 +169,7 @@ extension EnvironmentValues {
                             Text("projectCategoryPicker.failed", tableName: "ProjectCategoryPicker")
                         } actions: { CYStateActions {
                             Button("action.retry") { Task { await controller.load(original) } }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.cy(.secondary, fullWidth: false))
                         } }.listRowBackground(Color.clear)
                     case .unavailable: Text("projectCategoryPicker.unavailable", tableName: "ProjectCategoryPicker")
                     case .loaded: EmptyView()

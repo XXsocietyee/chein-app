@@ -121,16 +121,20 @@ import SwiftUI
         .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyToast(verbatimMessage: $successToast, tone: .success)
         .cyToast(verbatimMessage: $noticeToast, tone: .warning)
-        .alert(Text("publisherPricing.confirmedTitle"), isPresented: Binding(
-            get: { paymentQualificationNote != nil },
-            set: { shown in
-                // Only a real dismissal of this alert. A false write while the note is already nil must not pop the page.
-                guard !shown, paymentQualificationNote != nil else { return }
-                paymentQualificationNote = nil
-                dismiss()
-            })) {
-            Button("publisherPricing.gotIt") {}
-        } message: { Text(verbatim: paymentQualificationNote ?? "") }
+        // Liquid Dark (std-refs 12-10): the price-confirmed note is the compact inset explainer ("Got it"), not a bare alert.
+        .cyRevolutBottomInfoCard(
+            isPresented: Binding(
+                get: { paymentQualificationNote != nil },
+                set: { shown in
+                    // Only a real dismissal of this card. A false write while the note is already nil must not pop the page.
+                    guard !shown, paymentQualificationNote != nil else { return }
+                    paymentQualificationNote = nil
+                    dismiss()
+                }),
+            title: text("publisherPricing.confirmedTitle"),
+            message: paymentQualificationNote ?? "",
+            confirmTitle: text("publisherPricing.gotIt")
+        )
         // PC-B-4-7: the page title is drawn once, inline by the bar (no in-content hero header).
         .cyPageTitle(verbatim: text("publisherPricing.confirmFinalPrice"))
         .cyPushedChrome(domain: .merchant)

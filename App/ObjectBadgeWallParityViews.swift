@@ -661,7 +661,7 @@ struct CYBadge3DShowroomItem: Identifiable, Equatable, Sendable {
             storyFooter
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .cyLiquidCanvas()
         .cyPlainPlayer()
         .cyPageTitle("objects.badge.showroom.title")
         .cyTransparentEdgeNav()

@@ -66,7 +66,7 @@ import UIKit
     var body:some View{
         let flow=model.flow
         NavigationStack{
-            Form{
+            DiscoverLiquidForm {
                 Section{
                     Text(verbatim:original.opening.nodeName).accessibilityIdentifier("projectNodeImage.node")
                     Button{Task{await model.choose()}}label:{Label{Text("projectNodeImage.choose",tableName:"ProjectNodeImageAuthor")}icon:{Image(systemName:"photo")}}

@@ -17,7 +17,7 @@ import SwiftUI
     private func text(_ key: String) -> String { fields[key]?.string ?? "" }
     private func rows(_ key: String) -> [[String: TemplateAuthoringJSON]] { (fields[key]?.array ?? []).compactMap(\.object) }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             Section {
                 Text(LocalizedStringKey(family.labelKey)).font(.headline).accessibilityAddTraits(.isHeader)
                 Text(LocalizedStringKey(family.providerKey)).font(.footnote).foregroundStyle(.secondary)

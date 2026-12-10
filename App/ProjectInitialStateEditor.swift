@@ -92,7 +92,7 @@ import SwiftUI
     private func resource(_ kind: ProjectInitialState.Kind) -> Binding<ProjectInitialState.Resource> { kind == .hp ? $buffer.hp : $buffer.luck }
     var body: some View {
         NavigationStack {
-            Form {
+            DiscoverLiquidForm {
                 if !controller.isCurrent(original) { Text("projectStarter.stale") }
                 else if buffer.readOnly { Text("projectInitialState.unsupported", tableName: "ProjectInitialState") }
                 else {

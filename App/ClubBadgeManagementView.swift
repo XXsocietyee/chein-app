@@ -47,7 +47,7 @@ import SwiftUI
         .onChange(of: model.flow?.isCurrent) { _, current in
             if current == false { creating = false; pendingReview = nil; draft = .init(); model.retire() }
         }
-        .cySheet(isPresented: $creating) { createForm }
+        .cySheet(isPresented: $creating) { createForm.presentationDetents([.large]).presentationDragIndicator(.visible) }
         // CLB-badges-04 (fix-r3-club-b): the member picker is the MP 颁给谁？ sheet; the grant confirm is presented from it.
         .cySheet(isPresented: Binding(
             get: { model.flow?.pickerOpen == true },
@@ -56,7 +56,7 @@ import SwiftUI
                 flow.closePicker(); pendingReview = nil; model.changed()
             }
         )) {
-            if let flow = model.flow { memberPickerSheet(flow) }
+            if let flow = model.flow { memberPickerSheet(flow).presentationDetents([.large]).presentationDragIndicator(.visible) }
         }
     }
 
@@ -367,7 +367,7 @@ import SwiftUI
 
     private var createForm: some View {
         NavigationStack {
-            Form {
+            DiscoverLiquidForm(ground: .canvas) {
                 // CLB-badges-02 (fix-r3-club-b): MP cy-field placeholders, 说明（选填）, inline errors.
                 labeledField(
                     label: Text("name", tableName: "ClubBadge"),

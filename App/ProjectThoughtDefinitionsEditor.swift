@@ -128,7 +128,7 @@ import SwiftUI
     var body: some View {
         let removal = controller.removal
         NavigationStack {
-            Form {
+            DiscoverLiquidForm {
                 if !controller.isCurrent(original) { Text("projectStarter.stale") }
                 else if let buffer = controller.buffer {
                     if buffer.readOnly { Text("projectThoughts.unsupported", tableName: "ProjectThoughtDefinitions") }

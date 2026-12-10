@@ -395,7 +395,14 @@ struct RoamPrivatePageScope: Hashable {
         }
         .onDisappear { retire(leaving: true) }
         // G11: the capsule notices and confirms are design-system sheets with the buttons pinned at the bottom.
-        .cySheet(isPresented: $lockedTip) { lockedTipSheet }
+        // Liquid Dark (std-refs 12-10): the locked tip is the compact inset explainer; the seal and delete confirms
+        // stay design-system sheets (UI tests drive their identified buttons).
+        .cyRevolutBottomInfoCard(
+            isPresented: $lockedTip,
+            title: appLocalized("roam.capsule.lockedTip", locale: locale),
+            message: appLocalized("roam.capsule.lockedTipDetail", locale: locale),
+            confirmTitle: appLocalized("roam.private.ok", locale: locale)
+        )
         .cySheet(isPresented: sealReviewShown) { sealConfirmSheet }
         .cySheet(isPresented: deleteReviewShown) { deleteConfirmSheet }
         .background { RoamHostedAccessibilityGroup(items: capsuleAccessibilityItems) }
@@ -406,14 +413,6 @@ struct RoamPrivatePageScope: Hashable {
     }
     private var deleteReviewShown: Binding<Bool> {
         Binding(get: { model.deleteReview != nil }, set: { shown in if !shown { model.cancelDelete() } })
-    }
-    private var lockedTipSheet: some View {
-        CYSheet("roam.capsule.lockedTip", onClose: { lockedTip = false }) {
-            EmptyView()
-        } footer: {
-            Button("roam.private.ok") { lockedTip = false }
-                .buttonStyle(.cy(.primary, .l))
-        }
     }
     private func sealCapsule() {
         page.settle(write: true, {

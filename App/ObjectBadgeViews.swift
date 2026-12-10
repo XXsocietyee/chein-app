@@ -109,7 +109,7 @@ private enum ObjectBadgeWallColumns {
                 .padding(.top, CYDS.Space.x3)
                 .padding(.bottom, CYDS.Space.x8)
             }
-            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .cyLiquidCanvas()
             .cyMotion(.smooth, value: wall.isPartial)
             .navigationDestination(item: $openSlot) { id in
                 if let slot = (groups.lit + groups.locked).first(where: { $0.identifier == id }) {
@@ -391,7 +391,7 @@ struct ObjectBadgeWallBadgeLabel: View {
             .padding(.top, CYDS.Space.x4)
             .padding(.bottom, CYDS.Space.x8)
         }
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .cyLiquidCanvas()
         .cyPlainPlayer()
         // MP bw-sh-name: the sheet is titled with the badge's own name.
         .cyPageTitle(verbatim: displayName).privacySensitive().cyHideTabBar()
@@ -780,7 +780,7 @@ struct ObjectBadgeWallBadgeLabel: View {
             .padding(.top, CYDS.Space.x4)
             .padding(.bottom, CYDS.Space.x8)
         }
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .cyLiquidCanvas()
         .themeDomain(.player)
         .cyPlainPlayer()
         .cyLargePageTitle("badge3d.title")

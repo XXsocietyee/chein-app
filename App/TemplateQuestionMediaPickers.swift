@@ -196,7 +196,7 @@ private extension TemplateAuthoringModel {
             }
             HStack(spacing: CYSpacing.sm) {
                 Button(action: owner.closeAction()) { ConfigR4Text.text("config.qimage.cancel") }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .disabled(owner.busy)
                     .accessibilityIdentifier("config.qimage.cancel")
                 Spacer(minLength: 0)
@@ -204,16 +204,16 @@ private extension TemplateAuthoringModel {
                     Button(action: owner.uploadAction(review)) {
                         ConfigR4Text.text(owner.status == "rejected" ? "config.qimage.retry" : "config.qimage.upload")
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .disabled(owner.busy)
                     .accessibilityIdentifier("config.qimage.upload")
                 } else if let receipt = owner.receipt, owner.current {
                     Button(action: owner.applyAction(receipt)) { ConfigR4Text.text("config.qimage.apply") }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("config.qimage.apply")
                 } else if owner.canChoose {
                     Button(action: owner.chooseAction()) { ConfigR4Text.text("config.qimage.choose") }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("config.qimage.chooseAgain")
                 }
             }

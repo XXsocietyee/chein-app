@@ -119,7 +119,7 @@ import Combine
     @Environment(\.scenePhase) private var scenePhase
     init(model: TemplateAuthoringModel) { self.model = model; _editor = StateObject(wrappedValue: .init(model: model)) }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             Section {
                 Button(action: editor.loadSceneAction()) { Label("templateHotspots.loadScene", systemImage: "photo") }
                     .disabled(!editor.canLoadScene).accessibilityIdentifier("creator.hotspots.load")

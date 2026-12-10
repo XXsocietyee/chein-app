@@ -10,7 +10,7 @@ import SwiftUI
     private var title: Text { nodeSelection ? Text("projectNodeTemplate.title", tableName: "ProjectNodeTemplateSelection") : Text("projectStoryTemplate.title") }
     var body: some View {
         NavigationStack {
-            Form {
+            DiscoverLiquidForm {
                 Section {
                     if nodeSelection { Text("projectNodeTemplate.scope", tableName: "ProjectNodeTemplateSelection").font(.footnote).foregroundStyle(.secondary) }
                     else { Text("projectStoryTemplate.scope").font(.footnote).foregroundStyle(.secondary) }
@@ -28,7 +28,7 @@ import SwiftUI
                             Text(LocalizedStringKey(nodeSelection ? "projectNodeTemplate.apply" : "projectStoryTemplate.apply"), tableName: nodeSelection ? "ProjectNodeTemplateSelection" : nil)
                                 .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary))
                         .controlSize(.large)
                         .disabled(controller.busy || !controller.isCurrent(original))
                         .accessibilityIdentifier("projectStoryTemplate.apply")

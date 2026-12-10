@@ -631,6 +631,8 @@ import SwiftUI
                 NavigationLink { SearchRoutePreviewView(origin: area.coordinate, destination: coordinate, name: node.addressName, scope: reader.scope, navigationReference: try? WalkingTargetReference(kind: .nearbyNode, id: node.id), offline: reader.isOfflineExample) } label: { Text("searchMap.routePreview") }.accessibilityIdentifier("searchMap.openRoute")
             }
         }.listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .cyLiquidCanvas()
             .navigationTitle(Text(verbatim: node.addressName))
             .navigationBarTitleDisplayMode(.inline)
     }

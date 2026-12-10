@@ -77,7 +77,7 @@ import SwiftUI
     }
     private func sheet(_ original: ProjectNodeDurationController.Opening) -> some View {
         NavigationStack {
-            Form {
+            DiscoverLiquidForm {
                 TextField(text: Binding(get: { controller.text }, set: { controller.edit($0, in: original) })) {
                     Text("projectNodeDuration.minutes", tableName: "ProjectNodeDuration")
                 }.keyboardType(.numberPad).accessibilityIdentifier("projectNodeDuration.minutes")

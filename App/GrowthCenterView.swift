@@ -116,7 +116,7 @@ extension RootTabSwitch {
             }
             .padding(.bottom, CYDS.Space.x8)
         }
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .cyLiquidCanvas()
         .cyMotion(.smooth, value: model.isLoading)
         .cyPlainPlayer()
         // MP onPullDownRefresh: pull to read again, like the toolbar refresh.

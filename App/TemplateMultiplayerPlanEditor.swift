@@ -81,7 +81,7 @@ import Combine
     @StateObject private var editor: TemplateMultiplayerPlanController
     init(model: TemplateAuthoringModel) { self.model = model; _editor = StateObject(wrappedValue: .init(model: model)) }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             Section {
                 if editor.needsReload {
                     Text("templateTeam.changed").cyText(.meta)

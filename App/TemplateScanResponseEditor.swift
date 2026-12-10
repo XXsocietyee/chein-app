@@ -117,7 +117,7 @@ import Combine
     @Environment(\.scenePhase) private var scenePhase
     init(model: TemplateAuthoringModel) { self.model = model; _editor = StateObject(wrappedValue: .init(model: model)) }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             Section {
                 if editor.needsReload {
                     Text("templateScan.changed").cyText(.meta)

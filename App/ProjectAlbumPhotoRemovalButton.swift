@@ -74,7 +74,7 @@ struct ProjectAlbumPhotoRemovalIdentity: Hashable {
     private func confirmation(_ original: ProjectAlbumPhotoRemovalController.Opening) -> some View {
         let snapshot = original.capture.snapshot
         return NavigationStack {
-            Form {
+            DiscoverLiquidForm {
                 LabeledContent { Text(verbatim: "\(snapshot.index + 1) / \(snapshot.count)").accessibilityLabel(Text("carousel.position \(Int(snapshot.index + 1)) \(Int(snapshot.count))")) } label: {
                     Text("projectAlbumRemoval.position", tableName: "ProjectAlbumPhotoRemoval")
                 }

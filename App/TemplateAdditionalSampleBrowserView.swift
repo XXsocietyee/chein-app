@@ -104,7 +104,7 @@ import Combine
         self.model = model; _controller = StateObject(wrappedValue: .init(model: model))
     }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             Section {
                 NavigationLink { TemplateReactionRehearsalView(model: model, mode: .sourceExample) } label: { Label("templateReaction.sample", systemImage: "bolt.fill") }
                     .disabled(!controller.canBrowse).accessibilityIdentifier("templateReaction.openSample")
@@ -183,7 +183,7 @@ import Combine
     @State private var sample: TemplateD6Rehearsal.Sample?
     private var configuration: TemplateD6Rehearsal? { try? TemplateD6Rehearsal(draft: draft) }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             if let configuration {
                 Section {
                     Text(verbatim: configuration.kicker)

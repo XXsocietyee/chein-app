@@ -66,9 +66,7 @@ struct TopicBrowserView: View {
                     }
                     if showEmpty {
                         // `cy-empty` title only: 暂时没有主题. No action.
-                        Text("homeFeed.topicsEmpty")
-                            .frame(maxWidth: .infinity, alignment: .center)
-                            .accessibilityIdentifier("topic.empty")
+                        CYEmptyState(systemImage: "map", "homeFeed.topicsEmpty", messageIdentifier: "topic.empty")
                             .listRowBackground(Color.clear)
                     }
                     ForEach(pagination.rows) { item in
@@ -89,6 +87,9 @@ struct TopicBrowserView: View {
                     }
                 }
             }
+            // Liquid Dark (std-refs 12-10): topic rows float on the black canvas.
+            .scrollContentBackground(.hidden)
+            .cyLiquidCanvas()
             .appNavigationTitle("homeFeed.topics")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { if let onClose { ToolbarItem(placement:.cancellationAction) { Button("action.close",action:onClose) } } }

@@ -39,7 +39,7 @@ struct ProfileBadgesView: View {
             .modifier(BadgeWallMedia(media: media))
             .modifier(BadgeWallTitle(hosted: collectionAlbumHosted))
             .themeDomain(.player)
-            .cyDomainPageBackground()
+            .cyLiquidCanvas()
             .task(id: reader.identity) { await reload() }
     }
 

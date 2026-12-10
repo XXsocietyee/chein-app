@@ -55,7 +55,7 @@ import SwiftUI
         if controller.presentation?.id == original.id {
             if let copy = controller.copy {
                 NavigationStack {
-                    Form {
+                    DiscoverLiquidForm {
                         Text("contextPublish.mode.confirmBody")
                         Text(LocalizedStringKey(copy.product == .city ? "projectEdit.city" : "projectEdit.freeExplore"))
                         Text(verbatim: copy.draft.name)

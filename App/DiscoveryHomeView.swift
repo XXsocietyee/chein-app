@@ -21,11 +21,7 @@ struct DiscoveryHomeView: View {
         NavigationStack {
             Group {
                 if !reader.isConfigured {
-                    ContentUnavailableView {
-                        Label("discovery.unavailable", systemImage: "network.slash")
-                    } description: {
-                        Text("auth.notConfigured")
-                    }
+                    CYEmptyState(systemImage: "network.slash", "discovery.unavailable", detail: "auth.notConfigured")
                 } else {
                     List {
                         entrySection
@@ -44,11 +40,9 @@ struct DiscoveryHomeView: View {
                         if let value = home.value {
                             if value.isEmpty && !home.isLoading && home.error == nil {
                                 Section {
-                                    ContentUnavailableView {
-                                        Label("discovery.emptyGames", systemImage: "sparkles.rectangle.stack")
-                                    } actions: {
-                                        CYStateActionButton(style: .secondary, action: { Task { await loadHome() } }) { Text("action.retry") }
-                                    }
+                                    CYEmptyState(systemImage: "sparkles.rectangle.stack", "discovery.emptyGames",
+                                                 actionTitle: "action.retry", action: retryHome)
+                                        .listRowBackground(Color.clear)
                                 }
                             }
                             // Preserve the server's five separate sections without merging/relabeling rows.
@@ -60,6 +54,9 @@ struct DiscoveryHomeView: View {
                         }
                     }
                     .listStyle(.insetGrouped)
+                    // Liquid Dark (std-refs 12-10): grouped cards float on the black canvas with one ambient glow.
+                    .scrollContentBackground(.hidden)
+                    .cyLiquidCanvas()
                     .refreshable { await reload() }
                 }
             }
@@ -158,6 +155,9 @@ struct DiscoveryHomeView: View {
 
     private func loadBanners() async { await banners.load { try await reader.discoveryBanners() } }
     private func loadHome() async { await home.load { try await reader.discoveryTemplateHome() } }
+    private func retryHome() {
+        Task { await loadHome() }
+    }
     private func reload() async {
         async let a: Void = loadBanners()
         async let b: Void = loadHome()

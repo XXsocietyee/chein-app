@@ -105,7 +105,7 @@ struct ProjectNodeBusinessHoursHostIdentity: Hashable {
     }
     private func sheet(_ original: ProjectNodeBusinessHoursController.Opening) -> some View {
         NavigationStack {
-            Form {
+            DiscoverLiquidForm {
                 if let value = controller.selection {
                     Section {
                         timeFields(original, start: true)

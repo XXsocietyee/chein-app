@@ -89,7 +89,7 @@ import Combine
         self.model = model; _controller = StateObject(wrappedValue: .init(model: model, mode: mode))
     }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             if controller.mode == .sourceExample {
                 Section { Text("templateCoin.exampleOnly").foregroundStyle(.secondary) }
             }
@@ -105,11 +105,11 @@ import Combine
                     }.cyAdaptiveSegmented().accessibilityIdentifier("templateCoin.selection")
                     if state.result == nil {
                         Button("templateCoin.show", systemImage: "circle.lefthalf.filled", action: controller.showAction())
-                            .buttonStyle(.borderedProminent).controlSize(.large)
+                            .buttonStyle(.cy(.primary))
                             .accessibilityIdentifier("templateCoin.show")
                     } else {
                         Button("templateCoin.again", systemImage: "arrow.clockwise", action: controller.showAction())
-                            .buttonStyle(.borderedProminent).controlSize(.large)
+                            .buttonStyle(.cy(.secondary))
                             .accessibilityIdentifier("templateCoin.again")
                     }
                 }
@@ -129,7 +129,7 @@ import Combine
                 Section {
                     Text("templateCoin.unavailable")
                     Button("templateCoin.reload", systemImage: "arrow.clockwise") { controller.reload() }
-                        .buttonStyle(.bordered).controlSize(.large)
+                        .buttonStyle(.cy(.secondary))
                         .disabled(!controller.canReload)
                         .accessibilityIdentifier("templateCoin.reload")
                 }

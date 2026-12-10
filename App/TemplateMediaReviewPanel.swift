@@ -85,7 +85,7 @@ import SwiftUI
     @ObservedObject var controller: TemplateMediaReviewController
     let original: TemplateMediaReviewController.Review
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             if let value = controller.presentation(for: original.id) {
                 Section {
                     Text(String(localized: LocalizedStringResource("templateMedia.notUploaded", defaultValue: "Local only · Not uploaded", locale: locale)))

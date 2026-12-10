@@ -277,7 +277,7 @@ struct TopicDetailView: View {
                         .padding(.bottom, CYDS.Space.x8)
                 }
                 .scrollDismissesKeyboard(.interactively)
-                .background(CYDS.Tone.bg.ignoresSafeArea())
+                .cyLiquidCanvas()
                 .navigationTitle(Text(verbatim: PlayCloseCopy.text("参与人信息", "Participant", locale)))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -595,7 +595,7 @@ struct TopicDetailView: View {
             }
             .padding(.bottom, CYDS.Size.button + CYDS.Space.x8)
         }
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .ignoresSafeArea(edges: .top)
         .cyTransparentEdgeNav()
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tab)
@@ -2419,7 +2419,7 @@ private struct TopicInAppMapNavigationSheet: View {
                     .padding(CYDS.Space.pageX)
                 }
             }
-            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .cyLiquidCanvas()
             .navigationTitle(Text(verbatim: isChinese ? "App 内步行导航" : "In-App Navigation"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
