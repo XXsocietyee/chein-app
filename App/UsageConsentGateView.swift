@@ -56,32 +56,30 @@ struct UsageConsentGateView: View {
     @State private var document: AuthEntryLegalSheet?
 
     var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                header
-                bullets
-                terms
-                agreeButton
-                declineButton
-            }
-            .padding(CYDS.Space.x4)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(CYDS.Tone.bg)
-            .themeDomain(.player)
-            .toolbar(.hidden, for: .navigationBar)
-            .cySheet(item: $document) { sheet in
-                NavigationStack {
-                    SettingsLegalDocumentView(type: sheet.type, market: UserMarketMemory.legalDocumentMarket(deployment: market), reader: legalReader)
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button("action.close") { document = nil }
-                                    .accessibilityIdentifier("usageConsent.legal.close")
-                            }
+        // The sheet carries its own in-page title, so it has no navigation stack and no bar to hide.
+        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            header
+            bullets
+            terms
+            agreeButton
+            declineButton
+        }
+        .padding(CYDS.Space.x4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(CYDS.Tone.bg)
+        .themeDomain(.player)
+        .cySheet(item: $document) { sheet in
+            NavigationStack {
+                SettingsLegalDocumentView(type: sheet.type, market: UserMarketMemory.legalDocumentMarket(deployment: market), reader: legalReader)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("action.close") { document = nil }
+                                .accessibilityIdentifier("usageConsent.legal.close")
                         }
-                }
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
+                    }
             }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
         }
         .interactiveDismissDisabled()
     }
