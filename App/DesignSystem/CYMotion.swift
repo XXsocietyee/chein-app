@@ -371,6 +371,137 @@ enum CYMotion {
     }
 }
 
+// MARK: - Spring strengths (app and mini-program, cloud-1205 wallet-springs)
+
+extension CYMotion {
+    /// The three spring strengths the app shares with the mini-program (mass 1; motion-components prototype
+    /// `SPRINGS`). They are the physics under the tokens' jobs, not a second token set: `soft` does `morph`'s job
+    /// (large surfaces), `standard` does `snappy`'s (controls), `bouncy` the small pops (< 48 pt). The seven tokens
+    /// keep their values; components in `App/DesignSystem` that need exact physics (velocity hand-off, two edges on
+    /// two springs, a pop to a set peak) read these. Entrances may overshoot, exits never: exits are plain fades.
+    enum Strength: String, CaseIterable, Sendable {
+        /// 260 / 26: about 2 % overshoot. Ticket wallet, dialogs, toasts, the trailing edge of an indicator.
+        case soft
+        /// 400 / 30: about 3 to 5 %. Button release, the leading edge of an indicator, menus.
+        case standard
+        /// 300 / 20: about 10 %. Tab icon, heart, count badge.
+        case bouncy
+
+        var stiffness: Double {
+            switch self {
+            case .soft: return 260
+            case .standard: return 400
+            case .bouncy: return 300
+            }
+        }
+
+        var damping: Double {
+            switch self {
+            case .soft: return 26
+            case .standard: return 30
+            case .bouncy: return 20
+            }
+        }
+
+        /// Undamped angular frequency √k (mass 1).
+        var omega: Double { stiffness.squareRoot() }
+        /// c / 2√k.
+        var dampingRatio: Double { damping / (2 * omega) }
+
+        /// The same spring as a SwiftUI animation: response 2π/√k, damping fraction c/2√k.
+        var animation: Animation {
+            Animation.spring(response: 2 * Double.pi / omega, dampingFraction: dampingRatio)
+        }
+
+        /// This spring starting from a release velocity. `relativeVelocity` is the velocity divided by the distance
+        /// still to travel (SwiftUI's unit for `initialVelocity`).
+        func released(relativeVelocity: Double) -> Animation {
+            let clamped = min(max(relativeVelocity, -20), 20)
+            return Animation.interpolatingSpring(mass: 1, stiffness: stiffness, damping: damping, initialVelocity: clamped)
+        }
+
+        /// The animation for this strength, or the token's short fade under Reduce Motion.
+        func resolved(reduceMotion: Bool) -> Animation { reduceMotion ? CYMotion.fade : animation }
+    }
+
+    /// The first 80 ms of a press (prototype `pressable`: cubic (0.2, 0, 0, 1)). The release is a `Strength` spring.
+    static let pressIn = Animation.timingCurve(0.2, 0, 0, 1, duration: Duration.pressIn)
+
+    /// cloud-1209 (springs items 5 to 9): how a pop-up leaves. A plain 150 ms ease-out, never a spring, so an exit
+    /// never overshoots (motion plan: "Entrances may overshoot. Exits never do.").
+    static let popupExit = Animation.easeOut(duration: Duration.popupExit)
+
+    /// A changed count or balance pops to this scale and settles on the bouncy spring (motion plan: count badges).
+    static let numberPopScale: CGFloat = 1.15
+}
+
+extension CYMotion.Duration {
+    /// Press-down of a squashing button or a dipping tab icon.
+    static let pressIn: Double = 0.08
+    /// A dialog, dropdown or toast fading out (motion plan: "Exit stays a plain 150 ms fade").
+    static let popupExit: Double = 0.15
+}
+
+/// One value moved by a `CYMotion.Strength` spring, solved in closed form so it can be drawn at any date
+/// (`TimelineView`), caught where it is by a new touch, and retargeted without losing its velocity.
+/// Units are the caller's (carousel steps, points). All three strengths are underdamped.
+struct CYSpringRun: Equatable {
+    var from: Double
+    var velocity: Double
+    var to: Double
+    var start: Date
+    var strength: CYMotion.Strength
+
+    /// A run that is already at rest at `value`.
+    static func rest(_ value: Double, strength: CYMotion.Strength = .soft) -> CYSpringRun {
+        CYSpringRun(from: value, velocity: 0, to: value, start: .distantPast, strength: strength)
+    }
+
+    private func coefficients() -> (a: Double, b: Double, decay: Double, wd: Double) {
+        let w0 = strength.omega
+        let zeta = min(strength.dampingRatio, 0.999)
+        let wd = w0 * (1 - zeta * zeta).squareRoot()
+        let decay = zeta * w0
+        let a = from - to
+        let b = (velocity + decay * a) / wd
+        return (a, b, decay, wd)
+    }
+
+    /// Position at `elapsed` seconds after `start`.
+    func value(elapsed: Double) -> Double {
+        let t = max(0, elapsed)
+        let c = coefficients()
+        return to + exp(-c.decay * t) * (c.a * cos(c.wd * t) + c.b * sin(c.wd * t))
+    }
+
+    /// Velocity (units per second) at `elapsed` seconds after `start`.
+    func velocity(elapsed: Double) -> Double {
+        let t = max(0, elapsed)
+        let c = coefficients()
+        let e = exp(-c.decay * t)
+        return e * ((c.b * c.wd - c.decay * c.a) * cos(c.wd * t) - (c.a * c.wd + c.decay * c.b) * sin(c.wd * t))
+    }
+
+    /// Seconds until the motion stays within `epsilon` of the target.
+    func settleTime(epsilon: Double) -> Double {
+        let c = coefficients()
+        let amplitude = (c.a * c.a + c.b * c.b).squareRoot()
+        guard amplitude > epsilon, epsilon > 0 else { return 0 }
+        return log(amplitude / epsilon) / c.decay
+    }
+
+    func value(at date: Date) -> Double { value(elapsed: date.timeIntervalSince(start)) }
+    func velocity(at date: Date) -> Double { velocity(elapsed: date.timeIntervalSince(start)) }
+    func isSettled(at date: Date, epsilon: Double) -> Bool {
+        date.timeIntervalSince(start) >= settleTime(epsilon: epsilon)
+    }
+
+    /// A new run towards `target` that starts where this one is at `date`, at its velocity.
+    func retargeted(to target: Double, strength: CYMotion.Strength, at date: Date) -> CYSpringRun {
+        CYSpringRun(from: value(at: date), velocity: velocity(at: date), to: target, start: date, strength: strength)
+    }
+}
+
 // MARK: - Token transitions
 
 extension AnyTransition {
@@ -389,7 +520,9 @@ extension AnyTransition {
         let fadeOut = AnyTransition.opacity.animation(CYMotion.Token.exit.resolved(reduceMotion: reduceMotion))
         if reduceMotion { return .asymmetric(insertion: fadeIn, removal: fadeOut) }
         let pop = AnyTransition.scale(scale: CYMotion.Scale.modal).combined(with: .opacity)
-        return .asymmetric(insertion: pop.animation(CYMotion.enter), removal: pop.animation(CYMotion.exit))
+        // cloud-1209: in on the soft spring (about 1 % past full size, once), out as a plain 150 ms fade and shrink.
+        return .asymmetric(insertion: pop.animation(CYMotion.Strength.soft.animation),
+                           removal: pop.animation(CYMotion.popupExit))
     }
 }
 
@@ -432,11 +565,23 @@ private struct CYMotionTokenModifier<V: Equatable>: ViewModifier {
 private struct CYNumericRoll: ViewModifier {
     let value: Double
     @QuestifyReduceMotion private var reduceMotion
+    /// cloud-1209 (springs item 9): a real change pops the number to `numberPopScale` in 80 ms, then the bouncy
+    /// spring settles it. Reduce Motion: no pop, the digits cross-fade.
+    @State private var pop: CGFloat = 1
     func body(content: Content) -> some View {
         content
             .monospacedDigit()
             .contentTransition(reduceMotion ? .opacity : .numericText(value: value))
             .animation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion), value: value)
+            .scaleEffect(pop)
+            .onChange(of: value) { old, new in
+                guard !reduceMotion, old != new else { return }
+                withAnimation(CYMotion.pressIn) {
+                    pop = CYMotion.numberPopScale
+                } completion: {
+                    withAnimation(CYMotion.Strength.bouncy.animation) { pop = 1 }
+                }
+            }
     }
 }
 

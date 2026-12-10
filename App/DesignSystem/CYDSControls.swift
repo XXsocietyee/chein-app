@@ -34,15 +34,91 @@ struct CYSegment<ID: Hashable>: Identifiable {
     }
 }
 
+// MARK: - Travelling selection indicator (cloud-1205 wallet-springs)
+
+/// The two edges of a selection indicator, in the caller's coordinate space.
+struct CYSpanEdges: Equatable {
+    var lower: CGFloat
+    var upper: CGFloat
+}
+
+/// Frames of the options a travelling indicator can sit under, by option index.
+struct CYSpanFramesKey: PreferenceKey {
+    static var defaultValue: [Int: CGRect] = [:]
+    static func reduce(value: inout [Int: CGRect], nextValue: () -> [Int: CGRect]) {
+        value.merge(nextValue()) { $1 }
+    }
+}
+
+/// A selection indicator that travels between options on two springs (motion-components prototype §4): the edge in
+/// front moves on the standard spring and the edge behind on the soft spring, so it stretches in transit and closes
+/// up on arrival. Interruptible: a new selection starts both edges from where they are, at their velocity.
+/// Reduce Motion: the indicator jumps and fades in. `content(lower, upper)` draws it between the two edges.
+struct CYTravellingSpan<Content: View>: View {
+    let edges: CYSpanEdges
+    @ViewBuilder let content: (CGFloat, CGFloat) -> Content
+
+    @State private var lowerRun: CYSpringRun?
+    @State private var upperRun: CYSpringRun?
+    @State private var runID = 0
+    @State private var fade: Double = 1
+    @QuestifyReduceMotion private var reduceMotion
+
+    private static var epsilon: Double { 0.05 }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: nil, paused: lowerRun == nil && upperRun == nil)) { context in
+            let lower = lowerRun.map { CGFloat($0.value(at: context.date)) } ?? edges.lower
+            let upper = upperRun.map { CGFloat($0.value(at: context.date)) } ?? edges.upper
+            content(lower, max(upper, lower))
+        }
+        .opacity(fade)
+        .onChange(of: edges) { old, new in move(from: old, to: new) }
+        .task(id: runID) { await finishWhenSettled() }
+    }
+
+    private func move(from old: CYSpanEdges, to new: CYSpanEdges) {
+        // First measurement, or Reduce Motion: no travel.
+        guard old.upper > old.lower, !reduceMotion else {
+            lowerRun = nil
+            upperRun = nil
+            if reduceMotion && old != new {
+                fade = 0
+                withAnimation(CYMotion.Token.exit.reduced) { fade = 1 }
+            }
+            return
+        }
+        let now = Date()
+        let lower = lowerRun ?? .rest(Double(old.lower))
+        let upper = upperRun ?? .rest(Double(old.upper))
+        // Moving towards the upper end: the upper edge leads.
+        let forward = Double(new.lower) > lower.value(at: now)
+        lowerRun = lower.retargeted(to: Double(new.lower), strength: forward ? .soft : .standard, at: now)
+        upperRun = upper.retargeted(to: Double(new.upper), strength: forward ? .standard : .soft, at: now)
+        runID += 1
+    }
+
+    private func finishWhenSettled() async {
+        guard let lower = lowerRun, let upper = upperRun else { return }
+        let id = runID
+        let remaining = max(lower.settleTime(epsilon: Self.epsilon), upper.settleTime(epsilon: Self.epsilon))
+            - Date().timeIntervalSince(lower.start)
+        if remaining > 0 { try? await Task.sleep(nanoseconds: UInt64(remaining * 1_000_000_000)) }
+        guard !Task.isCancelled, id == runID else { return }
+        lowerRun = nil
+        upperRun = nil
+    }
+}
+
 /// Segmented control: equal-width options in one raised track, the selected one on the accent fill.
-/// The track is 44 pt tall; inside theme play it takes the look's radius, cut and colours.
+/// The track is 44 pt tall; inside theme play it takes the look's radius, cut and colours. The fill travels between
+/// options on the two-spring indicator.
 struct CYSegmented<ID: Hashable>: View {
     private let segments: [CYSegment<ID>]
     @Binding private var selection: ID
 
     @Environment(\.cyThemeLook) private var look
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var thumb
 
     init(_ segments: [CYSegment<ID>], selection: Binding<ID>) {
         self.segments = segments
@@ -52,9 +128,20 @@ struct CYSegmented<ID: Hashable>: View {
     var body: some View {
         let surface = CYDSSurface(look: look)
         let shape = surface.controlShape
+        let selectedIndex = CGFloat(segments.firstIndex(where: { $0.id == selection }) ?? 0)
         return HStack(spacing: 0) {
             ForEach(segments) { segment in
                 cell(segment, surface: surface)
+            }
+        }
+        .background {
+            GeometryReader { proxy in
+                let cellWidth = proxy.size.width / CGFloat(max(segments.count, 1))
+                CYTravellingSpan(edges: CYSpanEdges(lower: selectedIndex * cellWidth, upper: (selectedIndex + 1) * cellWidth)) { lower, upper in
+                    shape.fill(surface.accent)
+                        .frame(width: upper - lower, height: proxy.size.height)
+                        .offset(x: lower)
+                }
             }
         }
         .padding(CYDS.Space.x1)
@@ -77,11 +164,6 @@ struct CYSegmented<ID: Hashable>: View {
                 .padding(.horizontal, CYDS.Space.x2)
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: CYDS.Size.control - CYDS.Space.x2)
-                .background {
-                    if isOn {
-                        shape.fill(surface.accent).matchedGeometryEffect(id: "thumb", in: thumb)
-                    }
-                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -310,7 +392,9 @@ struct CYTextTabBar<ID: Hashable>: View {
     private let items: [CYTabBarItem<ID>]
     @Binding private var selection: ID
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var underline
+    /// Where each label's underline sits; the one underline travels between them on the two-spring indicator.
+    @State private var underlineFrames: [Int: CGRect] = [:]
+    private static var space: String { "cy.textTabBar" }
 
     init(_ items: [CYTabBarItem<ID>], selection: Binding<ID>) {
         self.items = items
@@ -321,6 +405,7 @@ struct CYTextTabBar<ID: Hashable>: View {
         HStack(spacing: items.count >= 4 ? CYDS.Space.x4 : CYDS.Space.x5) {
             ForEach(items) { item in
                 let isSelected = item.id == selection
+                let index = items.firstIndex(where: { $0.id == item.id }) ?? 0
                 Button {
                     selection = item.id
                 } label: {
@@ -330,15 +415,12 @@ struct CYTextTabBar<ID: Hashable>: View {
                             .foregroundStyle(isSelected ? CYDS.Tone.text : CYDS.Tone.text3)
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
-                        ZStack {
-                            Color.clear.frame(height: 2)
-                            if isSelected {
-                                Capsule()
-                                    .fill(CYDS.Tone.text)
-                                    .frame(height: 2)
-                                    .matchedGeometryEffect(id: "textTabUnderline", in: underline)
-                            }
-                        }
+                        Color.clear
+                            .frame(height: 2)
+                            .background(GeometryReader { proxy in
+                                Color.clear.preference(key: CYSpanFramesKey.self,
+                                                       value: [index: proxy.frame(in: .named(Self.space))])
+                            })
                     }
                     .padding(.vertical, CYDS.Space.x2)
                     .contentShape(Rectangle())
@@ -348,6 +430,20 @@ struct CYTextTabBar<ID: Hashable>: View {
             }
             Spacer(minLength: 0)
         }
+        .background(alignment: .topLeading) {
+            if let frame = underlineFrames[items.firstIndex(where: { $0.id == selection }) ?? 0] {
+                CYTravellingSpan(edges: CYSpanEdges(lower: frame.minX, upper: frame.maxX)) { lower, upper in
+                    Capsule()
+                        .fill(CYDS.Tone.text)
+                        .frame(width: upper - lower, height: 2)
+                        .offset(x: lower, y: frame.minY)
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
+        .coordinateSpace(name: Self.space)
+        .onPreferenceChange(CYSpanFramesKey.self) { underlineFrames = $0 }
         .animation(reduceMotion ? nil : CYMotion.snappy, value: selection)
         .sensoryFeedback(.selection, trigger: selection)
     }

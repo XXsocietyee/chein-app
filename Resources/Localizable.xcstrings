@@ -15259,6 +15259,23 @@
         }
       }
     },
+    "carousel.nextTicket %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next ticket, %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一张票，%@"
+          }
+        }
+      }
+    },
     "carousel.position %lld %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15272,6 +15289,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %lld 个，共 %lld 个"
+          }
+        }
+      }
+    },
+    "carousel.previousTicket %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous ticket, %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一张票，%@"
           }
         }
       }
@@ -376456,6 +376490,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已添加到 Apple 钱包"
+          }
+        }
+      }
+    },
+    "ticketWallet.carousel.position %lld %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ticket %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld 张，共 %2$lld 张"
           }
         }
       }

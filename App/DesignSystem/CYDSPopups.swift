@@ -786,7 +786,7 @@ private struct CYModalPresenter<ModalContent: View>: ViewModifier {
     let modalContent: () -> ModalContent
 
     @Environment(\.cyThemeLook) private var look
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @QuestifyReduceMotion private var reduceMotion
 
     func body(content: Content) -> some View {
         content
@@ -821,12 +821,14 @@ private struct CYModalPresenter<ModalContent: View>: ViewModifier {
         look?.style == .stardust ? Color.black.opacity(0.18) : CYDS.Tone.scrim
     }
 
+    /// The scrim and the panel's fade. In: the `enter` token (the panel itself springs in, `cyThemePopEntry`).
+    /// Out: a plain 150 ms fade, no spring, so the exit never overshoots (cloud-1209 springs item 5).
     private var animation: Animation? {
         let timing = CYDS.Motion.modal
         if isPresented {
             return CYDS.Motion.enter(timing.enter, reduceMotion: reduceMotion)
         }
-        return CYDS.Motion.exit(timing.exit, reduceMotion: reduceMotion)
+        return reduceMotion ? nil : CYMotion.popupExit
     }
 }
 

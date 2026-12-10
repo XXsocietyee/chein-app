@@ -475,7 +475,9 @@ private struct CYToastModifier: ViewModifier {
                 }
             }
         }
-        .animation(CYMotion.token(message == nil ? .exit : .enter, reduceMotion: reduceMotion), value: message != nil)
+        // cloud-1209 springs item 7: in on the soft spring, out unchanged (the `exit` token, no rebound).
+        .animation(message == nil ? CYMotion.token(.exit, reduceMotion: reduceMotion)
+                                  : CYMotion.Strength.soft.resolved(reduceMotion: reduceMotion), value: message != nil)
     }
 
     private func messageKeyId(_ key: LocalizedStringKey) -> String {
@@ -525,7 +527,9 @@ private struct CYToastVerbatimModifier: ViewModifier {
                 }
             }
         }
-        .animation(CYMotion.token(message == nil ? .exit : .enter, reduceMotion: reduceMotion), value: message != nil)
+        // cloud-1209 springs item 7: in on the soft spring, out unchanged (the `exit` token, no rebound).
+        .animation(message == nil ? CYMotion.token(.exit, reduceMotion: reduceMotion)
+                                  : CYMotion.Strength.soft.resolved(reduceMotion: reduceMotion), value: message != nil)
     }
 }
 

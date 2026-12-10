@@ -41,9 +41,28 @@ private struct CYAnchoredMenuModifier: ViewModifier {
             .padding(.vertical, CYSpacing.xs)
             .fixedSize()
             .background(CYDomainPalette(.player).sheetGlass)
+            .modifier(CYDropdownGrow())
             .presentationCompactAdaptation(.popover)
             .cyPlayerSheetGlass()
         }
+    }
+}
+
+/// cloud-1209 springs item 6: the menu grows out of its trigger, 0.9 wide by 0.6 tall to full size from the top edge
+/// (the arrow side, where the trigger is), on the standard spring. Leaving is the popover's own fade.
+/// Reduce Motion: it shows at full size.
+private struct CYDropdownGrow: ViewModifier {
+    @QuestifyReduceMotion private var reduceMotion
+    @State private var grown = false
+
+    func body(content: Content) -> some View {
+        let full = grown || reduceMotion
+        content
+            .scaleEffect(x: full ? 1 : 0.9, y: full ? 1 : 0.6, anchor: .top)
+            .onAppear {
+                guard !grown, !reduceMotion else { return }
+                withAnimation(CYMotion.Strength.standard.animation) { grown = true }
+            }
     }
 }
 
