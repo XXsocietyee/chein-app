@@ -71,6 +71,8 @@ struct ProjectEditBingoPage: View {
                 Text("projectEdit.completion.serverConditions")
             }
         }
+        .scrollContentBackground(.hidden)
+        .cyGroupedBackground()
         .navigationTitle(Text("mpPublish.bingo.title"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $editing) { position in
@@ -161,6 +163,8 @@ struct ProjectEditBingoCellPage: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .cyGroupedBackground()
         .disabled(!editable)
         .navigationTitle(Text("mpPublish.bingo.editCell"))
         .navigationBarTitleDisplayMode(.inline)

@@ -99,6 +99,8 @@ struct CouponValidityRangeContext: Equatable {
             }
         }
         .merchantM02Page()
+        // Merchant domain: keeps its light grouped palette (std-common: merchant screens are not restyled dark).
+        .cyGroupedSurface()
         .environment(\.timeZone, CouponValidityTime.timeZone)
         .environment(\.calendar, CouponValidityTime.calendar)
         .cyPageTitle("couponManagement.range.title")

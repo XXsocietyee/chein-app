@@ -33,10 +33,12 @@ extension EnvironmentValues {
         if embeddedQRSide != nil { lifecycle(stack) } else if model.target.kind == .cityVoucher, autoIssue {
             // RCODE-3: the node name is the system inline title (MP 据点核销码 nav title), not a heading in the content.
             lifecycle(ScrollView { stack.padding().frame(maxWidth: .infinity) }
+                .cyLiquidCanvas()
                 .cyPageTitle(verbatim: title ?? appLocalized("roamSub.w208.voucher.defaultName", locale: locale)))
         } else {
             // N-RCODE (r10): the page title is the system inline title (MP subpackageRoam/citynode-code nav title).
             lifecycle(ScrollView { stack.padding().frame(maxWidth: .infinity) }
+                .cyLiquidCanvas()
                 .cyPageTitle(String.LocalizationValue(stringLiteral: model.target.kind == .ticket ? "verificationCode.ticket.title" : "verificationCode.city.title")))
         }
     }
@@ -100,9 +102,9 @@ extension EnvironmentValues {
                 .pickerStyle(.menu)
                 .sensoryFeedback(.selection, trigger: pickedSeat)
                 .accessibilityIdentifier("ticketSeat.picker")
-                Button("ticketSeat.confirm") { let seat = pickedSeat; run { await model.chooseSeat(seat) } }
-                    .buttonStyle(.cy(.primary))
-                    .accessibilityIdentifier("ticketSeat.confirm")
+                primaryAction("ticketSeat.confirm", identifier: "ticketSeat.confirm") {
+                    let seat = pickedSeat; run { await model.chooseSeat(seat) }
+                }
             }
             .onAppear { pickedSeat = min(max(1, pickedSeat), model.seatCount) }
         } else if model.phase == .ready, let code = model.displayCode {
@@ -142,7 +144,7 @@ extension EnvironmentValues {
             // City-voucher auto-issue uses the live qr-voucher placeholder. Ticket codes keep 正在获取实时码….
             ProgressView {
                 if model.target.kind == .cityVoucher, autoIssue {
-                    Text(verbatim: locale.pick("二维码加载中", "Loading the QR code"))
+                    Text("verificationCode.voucher.loadingQR")
                 } else {
                     Text(LocalizedStringKey(phaseKey))
                 }
@@ -182,16 +184,19 @@ extension EnvironmentValues {
             }
                 .multilineTextAlignment(.center).accessibilityIdentifier("verificationCode.phase")
             if [.review, .expired, .paused, .failed, .invalid].contains(model.phase) {
-                Button(LocalizedStringKey(model.phase == .review ? "verificationCode.show" : (model.target.kind == .cityVoucher && autoIssue ? "roamSub.w208.voucher.retry" : "verificationCode.retry"))) { run { await model.present() } }
-                    .buttonStyle(.cy(.primary))
-                    .accessibilityIdentifier("verificationCode.show")
+                primaryAction(LocalizedStringKey(model.phase == .review ? "verificationCode.show" : (model.target.kind == .cityVoucher && autoIssue ? "roamSub.w208.voucher.retry" : "verificationCode.retry")),
+                              identifier: "verificationCode.show") { run { await model.present() } }
             } else if model.phase == .login, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                 // RCODE-1: MP access gate — 登录 opens the root sign-in sheet over this code (mp-states r3), 我的 tab as fallback.
-                Button("verificationCode.signIn", action: signIn)
-                    .buttonStyle(.cy(.primary))
-                    .accessibilityIdentifier("verificationCode.signIn")
+                primaryAction("verificationCode.signIn", identifier: "verificationCode.signIn", action: signIn)
             }
         }
+    }
+    /// The code page's one white primary (v3 §5): 确认席位 / 出示 / 重试 / 登录 are exclusive phases of one slot.
+    private func primaryAction(_ title: LocalizedStringKey, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.cy(.primary))
+            .accessibilityIdentifier(identifier)
     }
     private var phaseKey: String {
         if model.target.kind == .cityVoucher, autoIssue, let key = RoamCityVoucherCopy.phaseKey(model.phase, network: model.failedOnNetwork) { return key }

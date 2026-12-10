@@ -83,7 +83,7 @@ import SwiftUI
                 }
                 Section {
                     Button { model.submit(review) } label: { confirmLabel.frame(maxWidth: .infinity) }
-                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .buttonStyle(.cy(.primary, isLoading: model.busy))
                         .disabled(!model.canConfirm)
                         .accessibilityIdentifier("officialAction.confirm").e1ActionRow()
                     if !coordinator.enabled { Text("officialAction.disabled").foregroundStyle(.secondary) }
@@ -101,7 +101,7 @@ import SwiftUI
                 Text(LocalizedStringKey(message)).accessibilityIdentifier("officialAction.message")
                 if model.canReview {
                     Button { model.readAgain() } label: { Text("officialAction.review").frame(maxWidth: .infinity) }
-                        .buttonStyle(.bordered).controlSize(.large)
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("officialAction.review").e1ActionRow()
                 }
             }
@@ -109,6 +109,9 @@ import SwiftUI
             if let receipt = model.receipt, !inboxConfirmation { receiptView(receipt) }
         }
         .formStyle(.grouped)
+        // Liquid Dark (std-refs): the review sheet sits on the black canvas with the warm ambient glow.
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .modifier(OfficialActionSheetHaptics(outcome: model.outcome))
     }
     @ViewBuilder private var confirmLabel: some View {
@@ -188,12 +191,12 @@ private struct OfficialActionPageTitle: ViewModifier {
                     var copy = draft; copy.start = includeDates ? start : nil; copy.end = includeDates ? end : nil
                     reviewed = .publish(copy)
                 } label: { Text("officialAction.review").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(.cy(.primary))
                 .disabled(draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityIdentifier("officialAction.reviewPublish").e1ActionRow()
                 Text("officialAction.editGap").foregroundStyle(.secondary)
             }
-        }.formStyle(.grouped).cyPageTitle("officialAction.publish")
+        }.formStyle(.grouped).scrollContentBackground(.hidden).cyGroupedBackground().cyPageTitle("officialAction.publish")
             .cySheet(isPresented: Binding(get: { reviewed != nil }, set: { if !$0 { reviewed = nil } })) { Group {
                 if let reviewed { OfficialActionSheet(coordinator: coordinator, command: reviewed) }
             }.cySheet() }
@@ -234,10 +237,10 @@ private struct OfficialActionPageTitle: ViewModifier {
                 }
             }
             Button { reviewed = .broadcast(draft) } label: { Text("officialAction.review").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(.cy(.primary))
                 .disabled((try? draft.payload()) == nil)
                 .accessibilityIdentifier("officialAction.reviewBroadcast").e1ActionRow()
-        }.formStyle(.grouped).cyPageTitle("officialAction.broadcast")
+        }.formStyle(.grouped).scrollContentBackground(.hidden).cyGroupedBackground().cyPageTitle("officialAction.broadcast")
             .cySheet(isPresented: Binding(get: { reviewed != nil }, set: { if !$0 { reviewed = nil } })) { Group {
                 if let reviewed { OfficialActionSheet(coordinator: coordinator, command: reviewed) }
             }.cySheet() }
@@ -380,8 +383,8 @@ private struct OfficialActionPageTitle: ViewModifier {
 private struct OfficialInboxActionButtonStyle: ViewModifier {
     let prominent: Bool
     @ViewBuilder func body(content: Content) -> some View {
-        if prominent { content.buttonStyle(.borderedProminent).controlSize(.large) }
-        else { content.buttonStyle(.bordered).controlSize(.large) }
+        if prominent { content.buttonStyle(.cy(.primary)) }
+        else { content.buttonStyle(.cy(.secondary)) }
     }
 }
 
@@ -460,7 +463,7 @@ struct OfficialParticipationPresentation {
                     // must not use a callback supplied by a newer account or page.
                     presentation.open(command: command, onReturn: onReturn)
                 } label: { Text(LocalizedStringKey(command.titleKey)).frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .buttonStyle(.cy(.primary))
                     .disabled(presentation.entry != nil || (needsSafetyConsent && !safetyConsented))
                     .accessibilityIdentifier("officialAction.participationReview").e1ActionRow()
             }
@@ -493,9 +496,9 @@ struct OfficialParticipationPresentation {
             }
             Text("officialAction.inviteWarning")
             Button { reviewed = .inviteMerchants(selected.sorted()) } label: { Text("officialAction.review").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(.cy(.primary))
                 .disabled(selected.isEmpty).e1ActionRow()
-        }.formStyle(.grouped).cyPageTitle("officialAction.invite")
+        }.formStyle(.grouped).scrollContentBackground(.hidden).cyGroupedBackground().cyPageTitle("officialAction.invite")
             .cySheet(isPresented: Binding(get: { reviewed != nil }, set: { if !$0 { reviewed = nil } })) { Group {
                 if let reviewed { OfficialActionSheet(coordinator: coordinator, command: reviewed) }
             }.cySheet() }

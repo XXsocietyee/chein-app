@@ -192,7 +192,7 @@ import SwiftUI
         VStack(alignment: .leading, spacing: 12) {
             Text("shopNPC.pauseNotice")
             Button("shopNPC.resume") { coordinator.resumeAfterInterruption(); localFailure = nil }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(.cy(.primary))
                 .disabled(scenePhase != .active).accessibilityIdentifier("shopNPC.resume")
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -297,7 +297,9 @@ import SwiftUI
                     } label: {
                         Text(coordinator.failure == nil ? LocalizedStringKey("shopNPC.confirmSend") : LocalizedStringKey("shopNPC.retry"))
                     }
-                    .buttonStyle(.borderedProminent).controlSize(.large).disabled(!coordinator.canConfirmPending || recording || !showsConversation)
+                    // v3 §5: while paused, 继续 above is the one white primary.
+                    .buttonStyle(.cy(coordinator.isSuspended ? CYButtonVariant.secondary : .primary))
+                    .disabled(!coordinator.canConfirmPending || recording || !showsConversation)
                     .accessibilityIdentifier("shopNPC.confirmSend")
                 }
             }

@@ -79,7 +79,7 @@ import UIKit
                             .accessibilityIdentifier("miniCrop.failed")
                     } actions: { CYStateActions {
                         Button("common.retry", action: retrySource)
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("miniCrop.retry")
                     } }
                 }
@@ -155,9 +155,9 @@ import UIKit
     @ViewBuilder private var controls: some View {
         if images.isEmpty {
             // Mini-program missing-source state: one full-width 返回上一页, no crop actions.
+            // Liquid Dark: the empty state's single way back is the stroked secondary capsule (std-refs 1685).
             Button(action: onCancel) { Text("pages.crop.back").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.secondary))
                 .accessibilityIdentifier("miniCrop.cancel")
         } else if typeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: CYSpacing.sm) { controlButtons }
@@ -175,18 +175,17 @@ import UIKit
         if page.phase == .ready {
             if !typeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
             Button { resetFrame() } label: { Label("fixr8.crop.reset", systemImage: "arrow.counterclockwise") }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .disabled(!page.canReset)
                 .accessibilityIdentifier("miniCrop.reset")
             Button(LocalizedStringKey(page.confirmKey)) { confirm() }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.cy(.primary, fullWidth: false))
                 .disabled(!page.canConfirm)
                 .accessibilityIdentifier("miniCrop.confirm")
         } else if page.canUseOriginal {
             if !typeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
             Button("publishParity.crop.useOriginal") { if session.useOriginal() { afterAdvance() } }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .accessibilityIdentifier("miniCrop.useOriginal")
         }
     }

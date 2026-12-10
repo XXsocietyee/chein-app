@@ -1389,13 +1389,16 @@ struct FreeExplorationStoreName: View {
             }
         }
         .cyTransparentEdgeNav()
-        .sheet(isPresented: $endingShown) {
-            if let ending = model.ending {
-                FreeExplorationEndingLetter(ending: ending)
-                    .overlay {
-                        CYStoryDustLayer(preset: .endingLetter)
-                    }
+        .cySheet(isPresented: $endingShown) {
+            Group {
+                if let ending = model.ending {
+                    FreeExplorationEndingLetter(ending: ending)
+                        .overlay {
+                            CYStoryDustLayer(preset: .endingLetter)
+                        }
+                }
             }
+            .cySheet(detents: [.large])
         }
         .onChange(of: model.ending) { _, ending in
             guard let ending, ending != endingAutoShown, FreeExplorationEndingLetter.hasVisibleContent(ending) else { return }
@@ -1422,9 +1425,9 @@ struct FreeExplorationStoreName: View {
                   let next = FreeExplorationFragment.make(nodeID: id, snapshot: snapshot) else { return }
             fragment = next
         }
-        .sheet(item: $fragment) { item in
+        .cySheet(item: $fragment) { item in
             FreeExplorationFragmentCard(fragment: item) { fragment = nil }
-                .presentationDetents([.medium])
+                .cySheet(detents: [.medium])
         }
         .sheet(isPresented: $showPlayTools) {
             // G8 tools_popups #1, #8, #17: the same data-guarded rows as city orientation (MP mode 2 shares them).
@@ -1630,19 +1633,20 @@ struct FreeExplorationStoreName: View {
         let introText = node.description ?? node.hookText ?? node.cardHookLong
         return CYFreeExplore3DCardBox(width: 240, height: 310, dimmed: node.done == true) {
             ZStack(alignment: .bottomLeading) {
-                MPAsset.BannerCover.feNight
-                    .resizable()
-                    .scaledToFill()
-                if let url = storePhotoURL {
-                    CYAsyncImage(url: url) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: { Color.clear }
+                // v3 §8: the store name sits on the photo, so the photo melts into the progressive card blur.
+                CYProgressiveCardBlur(start: 0.44, scrimOpacity: 0.64) {
+                    ZStack {
+                        MPAsset.BannerCover.feNight
+                            .resizable()
+                            .scaledToFill()
+                        if let url = storePhotoURL {
+                            CYAsyncImage(url: url) { image in
+                                image.resizable().scaledToFill()
+                            } placeholder: { Color.clear }
+                        }
+                    }
+                    .frame(width: 240, height: 310)
                 }
-                LinearGradient(
-                    colors: [Color.clear, Color.black.opacity(0.25), Color.black.opacity(0.86)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
                 VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                     FreeExplorationStoreName(name: node.name)
                         .cyText(.cardTitle)
@@ -2055,13 +2059,33 @@ struct FreeExplorationStoreName: View {
                 .disabled(arrival.isBusy || arrival.phase == .unknown || arrival.phase == .succeeded)
                 .accessibilityIdentifier("playFree.scanUnlock.\(node.id)")
             }
-            .sheet(isPresented: $scanning) {
+            .cySheet(isPresented: $scanning) {
                 NativeQRScanner { code in
                     scanning = false
                     let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !trimmed.isEmpty else { noCode = true; return }
                     Task { await arrival.scanVisit(nodeID: node.id, code: trimmed, context: context) }
                 }
+                .cySheet(detents: [.large])
+            }
+        }
+    }
+}
+
+/// 到店目的 confirm (tier 2 sheet): its own screen, so its 确认 is that screen's one white primary (v3 §5).
+private struct PlayArrivalPurposeSheet: View {
+    let onConfirm: () -> Void
+    let onCancel: () -> Void
+
+    var body: some View {
+        CYSheet("playFree.visit.purposeTitle") {
+            EmptyView()
+        } footer: {
+            VStack(spacing: CYDS.Space.x2) {
+                Button("playFree.visit.purposeConfirm", action: onConfirm)
+                    .buttonStyle(.cy(.primary, .l))
+                Button("action.cancel", action: onCancel)
+                    .buttonStyle(.cy(.secondary, .l))
             }
         }
     }
@@ -2149,34 +2173,28 @@ struct FreeExplorationStoreName: View {
                     .accessibilityIdentifier("playArrival.settings")
                 case .idle: EmptyView()
                 }
-                if arrival.phase == .locationUnavailable, let onScan {
-                    // MP index.wxml: with location off the main button becomes 扫码到达.
-                    CYPillButton("play.tools.scanArrive", systemImage: "qrcode.viewfinder", action: onScan)
-                        .accessibilityIdentifier("playArrival.scan")
-                } else {
-                CYPillButton("playArrival.action", systemImage: "location.fill") {
+                // MP index.wxml: with location off the main button becomes 扫码到达 — one pill, one white primary (v3 §5).
+                let scanInstead = arrival.phase == .locationUnavailable && onScan != nil
+                CYPillButton(
+                    LocalizedStringKey(scanInstead ? "play.tools.scanArrive" : "playArrival.action"),
+                    systemImage: scanInstead ? "qrcode.viewfinder" : "location.fill"
+                ) {
+                    if scanInstead { onScan?(); return }
                     if kind == .freeVisit, !purposeShown { askingPurpose = true; return }
                     Task { await arrival.arrive(nodeID: nodeID, context: context) }
                 }
                 .cySheet(isPresented: $askingPurpose) {
-                    CYSheet("playFree.visit.purposeTitle") {
-                        EmptyView()
-                    } footer: {
-                        VStack(spacing: CYDS.Space.x2) {
-                            Button("playFree.visit.purposeConfirm") {
-                                askingPurpose = false
-                                purposeShown = true
-                                Task { await arrival.arrive(nodeID: nodeID, context: context) }
-                            }
-                            .buttonStyle(.cy(.primary, .l))
-                            Button("action.cancel") { askingPurpose = false }
-                                .buttonStyle(.cy(.secondary, .l))
-                        }
-                    }
+                    PlayArrivalPurposeSheet(
+                        onConfirm: {
+                            askingPurpose = false
+                            purposeShown = true
+                            Task { await arrival.arrive(nodeID: nodeID, context: context) }
+                        },
+                        onCancel: { askingPurpose = false }
+                    )
                 }
-                .disabled(arrival.isBusy || arrival.phase == .unknown || arrival.phase == .succeeded)
-                .accessibilityIdentifier("playArrival.action")
-                }
+                .disabled(!scanInstead && (arrival.isBusy || arrival.phase == .unknown || arrival.phase == .succeeded))
+                .accessibilityIdentifier(scanInstead ? "playArrival.scan" : "playArrival.action")
             }
         }
     }

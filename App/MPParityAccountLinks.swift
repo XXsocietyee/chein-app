@@ -42,7 +42,7 @@ import SwiftUI
         } header: {
             if Self.showsHostTips { Text("hostTip.section") }
         }
-        .cySheet(isPresented: $showsRedeem) { ChannelRedeemSheet(session: session) }
+        .cyLayeredSheet(isPresented: $showsRedeem) { ChannelRedeemSheet(session: session) }
     }
 
     @ViewBuilder private var bountySection: some View {

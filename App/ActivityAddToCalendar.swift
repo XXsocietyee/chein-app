@@ -48,6 +48,8 @@ struct ActivityAddToCalendarButton: View {
         .sheet(isPresented: $showsEditor) {
             ActivityCalendarEditor(draft: draft) { showsEditor = false }
                 .ignoresSafeArea()
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
         }
     }
 }

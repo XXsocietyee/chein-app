@@ -204,8 +204,7 @@ extension View {
         return safeAreaInset(edge: .bottom, spacing: 0) {
             CYFooterBar {
                 content
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary))
                     .frame(maxWidth: .infinity)
             }
         }

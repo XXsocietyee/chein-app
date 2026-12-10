@@ -61,7 +61,7 @@ extension EnvironmentValues {
                         if configuration != nil, loadedScope == reader?.scope { Text("withdrawal.support.manualContact") }
                     }
                 }
-            }
+            }.scrollContentBackground(.hidden).cyLiquidCanvas()
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { clear(); dismiss() }.accessibilityIdentifier("withdrawal.support.close") } }
         }

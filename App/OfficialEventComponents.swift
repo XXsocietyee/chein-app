@@ -67,20 +67,20 @@ struct OfficialIssueView: View {
         } actions: { CYStateActions {
             if case .unauthorized = issue, let onLogin {
                 Button("official.signIn", action: onLogin)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("official.signIn")
             } else if case .failed = issue, let retry {
                 Button("official.retry", action: retry)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("official.retry")
             } else if retriesForbidden, case .forbidden = issue, let retry {
                 Button("official.retry", action: retry)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("official.retry")
             } else if case .unavailable = issue, let onBack, let copy, let backTitle = copy.backTitle {
                 // An unrecoverable read offers only the way back, never a retry.
                 Button(backTitle, action: onBack)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier(copy.backIdentifier)
             }
         } }
@@ -291,7 +291,7 @@ struct OfficialFlowNotice: View {
 
 struct OfficialFlowActions: ViewModifier {
     func body(content: Content) -> some View {
-        content.buttonStyle(.bordered).controlSize(.large)
+        content.buttonStyle(.cy(.secondary))
             .multilineTextAlignment(.leading)
     }
 }

@@ -174,12 +174,10 @@ extension NativeStepsHostView {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Button { Task { await stage.submitReviewed(); await refresh() } } label: {
-                    Label("nativePlatform.steps.send", systemImage: "paperplane.fill")
+                stepsPrimary("nativePlatform.steps.send", systemImage: "paperplane.fill",
+                             enabled: advanced.isCurrent, identifier: "nativePlatform.steps.send") {
+                    Task { await stage.submitReviewed(); await refresh() }
                 }
-                    .buttonStyle(.cy(.primary))
-                    .disabled(!advanced.isCurrent)
-                    .accessibilityIdentifier("nativePlatform.steps.send")
                 Button("nativePlatform.cancel", role: .cancel) { stage.interrupt() }
                     .buttonStyle(.cy(.text, fullWidth: false))
             } else if stage.phase == "unknown" {
@@ -187,24 +185,20 @@ extension NativeStepsHostView {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Button { Task { await stage.retryExact(); await refresh() } } label: {
-                    Label("nativePlatform.steps.retryExact", systemImage: "arrow.clockwise")
+                stepsPrimary("nativePlatform.steps.retryExact", systemImage: "arrow.clockwise",
+                             enabled: advanced.isCurrent, identifier: "nativePlatform.steps.retry") {
+                    Task { await stage.retryExact(); await refresh() }
                 }
-                    .buttonStyle(.cy(.primary))
-                    .disabled(!advanced.isCurrent)
-                    .accessibilityIdentifier("nativePlatform.steps.retry")
             } else if ["reading", "signing", "submitting"].contains(stage.phase) {
                 // MP CTA while syncing: 同步中…
                 ProgressView { Text("playkit.walk.syncing") }.accessibilityLabel(Text("playkit.walk.syncing"))
                 Button("nativePlatform.cancel", role: .cancel) { stage.interrupt() }
                     .buttonStyle(.cy(.text, fullWidth: false))
             } else {
-                Button { readTapped() } label: {
-                    Label("nativePlatform.steps.read", systemImage: "figure.walk")
+                stepsPrimary("nativePlatform.steps.read", systemImage: "figure.walk",
+                             enabled: advanced.canInteract, identifier: "nativePlatform.steps.read") {
+                    readTapped()
                 }
-                    .buttonStyle(.cy(.primary))
-                    .disabled(!advanced.canInteract)
-                    .accessibilityIdentifier("nativePlatform.steps.read")
                 if !stage.supported {
                     Text("nativePlatform.issue.unsupported")
                         .font(.footnote)
@@ -223,6 +217,7 @@ extension NativeStepsHostView {
                         if let privacyURL { Link("nativePlatform.privacy", destination: privacyURL) }
                     }
                 }
+                .scrollContentBackground(.hidden)
                 .navigationTitle("nativePlatform.steps.purposeTitle").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("nativePlatform.cancel") { purpose = false } }
@@ -238,6 +233,7 @@ extension NativeStepsHostView {
                 }
                 .roleThemedPresentation()
             }
+            .cySheet()
         }
         .modifier(NativeStepsFailureReport(issue: stage.issue, advanced: advanced))
         .onChange(of: advanced.state?.version) { _, version in if let version { stage.observeVersion(version) } }
@@ -246,6 +242,14 @@ extension NativeStepsHostView {
         .onChange(of: advanced.isCurrent) { _, current in if !current { purpose = false; stage.invalidate() } }
         .onChange(of: scenePhase) { _, next in if next == .background { purpose = false; stage.interrupt() } }
         .onDisappear { stage.interrupt() }
+    }
+    /// The card's one white primary (v3 §5): 读取 / 发送 / 重试 are exclusive states of the same action slot.
+    private func stepsPrimary(_ title: LocalizedStringKey, systemImage: String, enabled: Bool, identifier: String,
+                              action: @escaping () -> Void) -> some View {
+        Button(action: action) { Label(title, systemImage: systemImage) }
+            .buttonStyle(.cy(.primary))
+            .disabled(!enabled)
+            .accessibilityIdentifier(identifier)
     }
     private func issueText(_ key: String, identifier: String) -> some View {
         Text(LocalizedStringKey(key))
@@ -414,6 +418,7 @@ extension NativeStepsHostView {
                             if let url = runtime?.acceptance.privacyNoticeURL { Link("nativePlatform.privacy", destination: url) }
                         }
                     }
+                    .scrollContentBackground(.hidden)
                     .navigationTitle("nativePlatform.reminder.purposeTitle").navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) { Button("nativePlatform.cancel") { self.reviewed = nil } }
@@ -429,6 +434,7 @@ extension NativeStepsHostView {
                     }
                     .roleThemedPresentation()
                 }
+                .cySheet()
             }
         }
     }

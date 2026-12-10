@@ -86,17 +86,8 @@ struct CityPlayerValueSourceSelection: Identifiable { let id = UUID(); let visit
                             tone: .warning
                         )
                     }
-                    CYPillButton(
-                        "cityValue.recoverSource",
-                        style: .primary,
-                        systemImage: "arrow.clockwise",
-                        tableName: "CityValue"
-                    ) {
-                        begin(recover: true)
-                    }
-                    .disabled(loading)
-                    .accessibilityIdentifier("cityValue.recoverSource")
-                    .accessibilityLabel(Text("cityValue.recoverSource", tableName: "CityValue"))
+                    solidAction("cityValue.recoverSource", recover: true)
+                        .accessibilityIdentifier("cityValue.recoverSource")
                     Text("cityValue.sourceNoSuccessClaim", tableName: "CityValue")
                         .cyText(.meta)
                         .foregroundStyle(palette.textTertiary)
@@ -125,16 +116,7 @@ struct CityPlayerValueSourceSelection: Identifiable { let id = UUID(); let visit
                         tone: .warning
                     )
                 }
-                CYPillButton(
-                    "cityValue.refresh",
-                    style: .primary,
-                    systemImage: "arrow.clockwise",
-                    tableName: "CityValue"
-                ) {
-                    begin(recover: false)
-                }
-                .disabled(loading)
-                .accessibilityLabel(Text("cityValue.refresh", tableName: "CityValue"))
+                solidAction("cityValue.refresh", recover: false)
             }
             .padding(.horizontal, CYSpacing.pageHorizontal)
             .padding(.vertical, CYSpacing.lg)
@@ -142,6 +124,15 @@ struct CityPlayerValueSourceSelection: Identifiable { let id = UUID(); let visit
         }
         .cyAnimation(value: loading)
         .cyAnimation(value: failed)
+    }
+
+    /// The one solid action of either state (recover on the poster, refresh while pending): one white primary per screen.
+    private func solidAction(_ title: LocalizedStringKey, recover: Bool) -> some View {
+        CYPillButton(title, style: .primary, systemImage: "arrow.clockwise", tableName: "CityValue") {
+            begin(recover: recover)
+        }
+        .disabled(loading)
+        .accessibilityLabel(Text(title, tableName: "CityValue"))
     }
 
     private func begin(recover: Bool) {

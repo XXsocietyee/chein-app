@@ -280,7 +280,7 @@ private struct ModUpgradeUnavailable: View {
                         return (context.controller, context.originalReader)
                     }, initialOfferId: candidate.offerId)
                 } else {
-                    CYPillButton(verbatim: upgradeString("select", locale: locale), systemImage: "checkmark.circle") { confirming = candidate }
+                    CYPillButton(verbatim: upgradeString("select", locale: locale), style: hasForwardPrimary ? .primary : .secondary, systemImage: "checkmark.circle") { confirming = candidate }
                         .disabled(!controller.canConfirm)
                         .e1ActionRow()
                 }

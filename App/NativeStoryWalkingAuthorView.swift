@@ -97,6 +97,7 @@ private func storyWalkingAuthorText(_ key: String, locale: Locale) -> String {
             }
         }
         .nativeAuthorSurface()
+        .scrollContentBackground(.hidden)
         .navigationTitle(text("title")).navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
         .interactiveDismissDisabled(current && edited)

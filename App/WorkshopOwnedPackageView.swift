@@ -68,6 +68,8 @@ import SwiftUI
             }
         }
         }
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .modifier(PackageNavigationTitle())
         .privacySensitive()
         // Package item identity changes only on a real new navigation occurrence.

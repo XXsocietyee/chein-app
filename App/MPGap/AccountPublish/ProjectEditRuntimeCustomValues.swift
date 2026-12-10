@@ -190,7 +190,7 @@ struct ProjectEditRuntimeValueEditorItem: Identifiable, Hashable {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { toolbar }
         }
-        .presentationDetents([.medium, .large])
+        .cySheet()
     }
 
     private var form: some View {
@@ -220,6 +220,8 @@ struct ProjectEditRuntimeValueEditorItem: Identifiable, Hashable {
             }
             deleteSection
         }
+        .scrollContentBackground(.hidden)
+        .cyGroupedBackground()
     }
 
     private var rangeSection: some View {

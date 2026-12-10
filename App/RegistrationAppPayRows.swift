@@ -60,7 +60,7 @@ extension EnvironmentValues {
                 trackPaymentSuccess()
             }
         }
-        .cySheet(isPresented: $showsWallet) { walletSheet }
+        .cySheet(isPresented: $showsWallet) { walletSheet.cySheet(detents: [.large]) }
     }
 
     private static func becamePaid(_ old: RegistrationAppPayStage, _ new: RegistrationAppPayStage) -> Bool {
@@ -110,8 +110,7 @@ extension EnvironmentValues {
         Button(localized("registration.appPay.payAgain")) {
             Task { await launch() }
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
+        .buttonStyle(.cy(.primary, isLoading: working))
         .frame(maxWidth: .infinity)
         .disabled(working)
         .accessibilityIdentifier("registration.pay.again")
@@ -128,7 +127,7 @@ extension EnvironmentValues {
             Button(localized("registration.appPay.refresh")) {
                 Task { await refresh() }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cy(.secondary, fullWidth: false))
             .disabled(working)
             .accessibilityIdentifier("registration.pay.refresh")
         }
@@ -147,7 +146,7 @@ extension EnvironmentValues {
             Button(localized("registration.appPay.refresh")) {
                 Task { await refresh() }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cy(.secondary, fullWidth: false))
             .disabled(working)
             .accessibilityIdentifier("registration.pay.refresh")
         }
@@ -239,7 +238,7 @@ extension EnvironmentValues {
             Label(localized("registration.appPay.viewTicket"), systemImage: "ticket")
         }
         .accessibilityIdentifier("registration.result.openTicket")
-        .cySheet(isPresented: $showsWallet) { walletSheet }
+        .cySheet(isPresented: $showsWallet) { walletSheet.cySheet(detents: [.large]) }
     }
 
     private var walletSheet: some View {

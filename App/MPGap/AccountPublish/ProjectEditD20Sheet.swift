@@ -100,10 +100,11 @@ import SwiftUI
                         .accessibilityIdentifier("projectEdit.d20.done")
                 }
             }
-            .alert("mpPublish.d20.attr.namePrompt", isPresented: $addingCustom) {
-                TextField("mpPublish.d20.attr.namePrompt", text: $customName)
-                Button("action.cancel", role: .cancel) { customName = "" }
+            // v3 §7: the name prompt is a design-system dialog sheet, not a bare system alert.
+            .cyDialogSheet("mpPublish.d20.attr.namePrompt", isPresented: $addingCustom) {
+                CYField(label: String(localized: "mpPublish.d20.attr.namePrompt"), text: $customName)
                 Button("mpPublish.d20.attr.addAction") { addCustom() }
+                Button("action.cancel", role: .cancel) { customName = "" }
             }
             .onAppear {
                 guard !loaded else { return }
@@ -314,10 +315,11 @@ import SwiftUI
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
         .cyCreatorAuthoringRoot()
-        .alert("mpPublish.d20.clock.namePrompt", isPresented: $addingClock) {
-            TextField("mpPublish.d20.clock.namePrompt", text: $clockName)
-            Button("action.cancel", role: .cancel) { clockName = "" }
+        // v3 §7: the name prompt is a design-system dialog sheet, not a bare system alert.
+        .cyDialogSheet("mpPublish.d20.clock.namePrompt", isPresented: $addingClock) {
+            CYField(label: String(localized: "mpPublish.d20.clock.namePrompt"), text: $clockName)
             Button("mpPublish.d20.clock.addAction") { addClock() }
+            Button("action.cancel", role: .cancel) { clockName = "" }
         }
         .cyRevolutConfirmModal(
             isPresented: clockDialogShown,

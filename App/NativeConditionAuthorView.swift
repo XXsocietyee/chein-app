@@ -33,8 +33,7 @@ import SwiftUI
                     }
                     if reader != nil {
                         Button { if let reader { Task { await model.read(using: reader) } } } label: { Text("nativeCondition.readAuthoritative") }
-                            .buttonStyle(.bordered)
-                            .controlSize(.large)
+                            .buttonStyle(.cy(.secondary))
                             .disabled(document.hasChanges)
                     }
                     if model.session?.authoritative != nil {
@@ -66,8 +65,7 @@ import SwiftUI
                 }
                 Section {
                     Button(action: model.save) { Text("nativeCondition.saveDraft") }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.cy(.primary))
                         .disabled(!model.canEdit || model.issues.count > 0 || !document.hasChanges)
                         .accessibilityIdentifier("nativeCondition.saveOriginalDraft")
                     if model.session?.state == .localSaved {
@@ -175,7 +173,7 @@ import SwiftUI
                     Button("nativeCondition.addEffect") { model.setField("effects", at: path, to: .array([])) }.disabled(!model.canEdit)
                 } else { NativeConditionAuthorExpressionSection(model: model, path: path.field("effects"), effect: true) }
             } else { RouteUnavailableState(identifier: "nativeCondition.unavailable", title: Text("nativeCondition.unavailable")).listRowBackground(Color.clear) }
-        }
+        }.scrollContentBackground(.hidden).cyGroupedBackground()
         .navigationTitle(Text("nativeCondition.branch"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { EditButton().disabled(!model.canEdit) }
@@ -278,7 +276,7 @@ import SwiftUI
                     }
                 }
             } else { RouteUnavailableState(identifier: "nativeCondition.unavailable", title: Text("nativeCondition.unavailable")).listRowBackground(Color.clear) }
-        }
+        }.scrollContentBackground(.hidden).cyGroupedBackground()
         .navigationTitle(Text(LocalizedStringKey(effect ? "nativeCondition.effect" : "nativeCondition.condition")))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { EditButton().disabled(!model.canEdit) }
@@ -326,7 +324,7 @@ import SwiftUI
                 }, set: { model.setField("weight", at: path, to: Int64($0).map { .number(Decimal($0)) } ?? .string($0)) })).keyboardType(.numberPad)
             }.disabled(!model.canEdit)
             NativeConditionAuthorExpressionSection(model: model, path: path.field("effects"), effect: true)
-        }
+        }.scrollContentBackground(.hidden).cyGroupedBackground()
         .navigationTitle(Text("nativeCondition.choice"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { EditButton().disabled(!model.canEdit) }

@@ -149,6 +149,9 @@ public struct MerchantApplyPickerGapView: View {
                 }
             }
         }
+        // v3 §6: grouped rows on the host's own grouped ground (the apply form follows its presenting domain).
+        .scrollContentBackground(.hidden)
+        .cyGroupedBackground()
         .cySheet(isPresented: $showMapPicker) {
             MerchantLocationMapPickerSheet(selection: $location) {
                 showMapPicker = false
@@ -264,6 +267,8 @@ private struct MerchantLocationMapPickerSheet: View {
                     TextField("merchantApply.location.choose", text: $addressInput, axis: .vertical)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .cyGroupedBackground()
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("merchantApply.location.searchPrompt"))
             .onSubmit(of: .search) { Task { await runSearch() } }
             .navigationTitle(Text("merchantApply.location.choose"))
@@ -286,7 +291,7 @@ private struct MerchantLocationMapPickerSheet: View {
                 }
             }
         }
-        .presentationDetents([.large])
+        .cySheet(detents: [.large])
     }
 
     private func choose(_ item: MKMapItem) {
