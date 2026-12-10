@@ -25,7 +25,7 @@ final class PublisherLifecycleUITests: XCTestCase {
         XCTAssertTrue(app.textFields["publisher.finalPrice"].waitForExistence(timeout: 3))
         let review = app.buttons["publisher.reviewPrice"]
         XCTAssertTrue(revealFixtureElement(review, in: app)); review.tap()
-        let confirm = app.buttons["publisher.confirmPrice"]
+        let confirm = app.buttons["publisher.confirmPrice"].firstMatch
         XCTAssertTrue(revealFixtureElement(confirm, in: app)); confirm.tap()
         XCTAssertTrue(app.staticTexts["publisher.message"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["publisher.message"].label.contains("Not sent"))
