@@ -692,6 +692,7 @@ extension OfficialEventDetailView {
                 Image(systemName: "flag")
                     .cyText(.sectionTitle, weight: .medium)
                     .foregroundStyle(CYDS.Tone.text3)
+                    .accessibilityHidden(true)
             }
         }
     }
