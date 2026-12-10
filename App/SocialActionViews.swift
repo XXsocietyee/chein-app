@@ -95,6 +95,7 @@ public enum SocialEditorPurpose: String, Identifiable {
                     .accessibilityIdentifier("social.editor.review")
             }
         }
+        .scrollContentBackground(.hidden)
         .socialLiquidCanvas()
         .navigationTitle(Text(LocalizedStringKey(title)))
         .navigationBarTitleDisplayMode(.inline)

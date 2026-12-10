@@ -36,6 +36,9 @@ import SwiftUI
                     .id(session.teamViewIdentity)
             }
         }
+        // std-refs Liquid Dark: both lists float on the black canvas + ambient glow.
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .navigationTitle(Text("orientLobby.title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -84,11 +87,8 @@ import SwiftUI
             case .loaded(let teams):
                 let open = filtered(teams)
                 if open.isEmpty {
-                    ContentUnavailableView {
-                        Label("orientLobby.empty", systemImage: "person.3")
-                    } actions: { CYStateActions {
-                        Button("nativeR2.city.lobby.mine") { role = .mine }
-                    } }
+                    CYEmptyState(systemImage: "person.3", "orientLobby.empty",
+                                 actionTitle: "nativeR2.city.lobby.mine", action: { role = .mine })
                     .accessibilityIdentifier("orientLobby.empty").listRowBackground(Color.clear)
                 } else {
                     Section {
@@ -271,13 +271,9 @@ import SwiftUI
                         .listRowBackground(Color.clear)
                 }
             } else {
-                ContentUnavailableView {
-                    Label("nativeR2.city.lobby.noTeam", systemImage: "person.3")
-                } description: {
-                    Text("nativeR2.city.lobby.noTeamDetail")
-                } actions: { CYStateActions {
-                    Button("nativeR2.city.lobby.join", action: onBrowse)
-                } }
+                CYEmptyState(systemImage: "person.3", "nativeR2.city.lobby.noTeam",
+                             detail: "nativeR2.city.lobby.noTeamDetail",
+                             actionTitle: "nativeR2.city.lobby.join", action: onBrowse)
                 .accessibilityIdentifier("nativeR2.city.lobby.noTeam").listRowBackground(Color.clear)
             }
         }
@@ -291,7 +287,7 @@ import SwiftUI
                               preview: SharePreview(detail.team.title)) {
                         Label("nativeR2.city.lobby.invite", systemImage: "person.badge.plus")
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .controlSize(.large)
                     .accessibilityIdentifier("nativeR2.city.lobby.invite")
                 }
@@ -385,14 +381,10 @@ struct OrientLobbySignedOutState: View {
     let actionID: String
 
     var body: some View {
-        ContentUnavailableView {
-            Label("orientLobby.signIn", systemImage: "person.crop.circle")
-        } actions: { CYStateActions {
-            if let signIn {
-                Button("mp.common.signIn", action: signIn)
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier(actionID)
-            }
-        } }
+        // Liquid Dark empty state (std-refs 1685): outlined card + capsule action.
+        CYEmptyState(systemImage: "person.crop.circle", "orientLobby.signIn",
+                     actionTitle: signIn == nil ? nil : "mp.common.signIn",
+                     actionIdentifier: actionID,
+                     action: signIn)
     }
 }

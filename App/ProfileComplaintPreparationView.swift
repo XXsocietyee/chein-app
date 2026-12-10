@@ -163,7 +163,7 @@ private struct ProfileComplaintPresentationKey: Hashable {
                                         .accessibilityIdentifier("profile.complaint.issue")
                                 } else if issue == .signIn {
                                     // index.js:176 401 → _showReadLogin fallback 请重新登录 (wxml:19 sub).
-                                    Text(verbatim: locale.pick("请重新登录", "Please sign in again"))
+                                    Text(verbatim: appLocalized("profile.complaint.signInAgain", locale: locale))
                                         .accessibilityIdentifier("profile.complaint.issue")
                                 }
                             } actions: { CYStateActions {
@@ -172,8 +172,9 @@ private struct ProfileComplaintPresentationKey: Hashable {
                                         .buttonStyle(.cy(.secondary))
                                         .disabled(model.isLoading).accessibilityIdentifier("profile.complaint.retry")
                                 } else if issue == .signIn, let onSignIn {
+                                    // Error-state CTA = the capsule secondary (std-refs 1685); 关闭 owns the primary.
                                     Button("auth.signIn", action: onSignIn)
-                                        .buttonStyle(.cy(.primary))
+                                        .buttonStyle(.cy(.secondary))
                                         .accessibilityIdentifier("profile.complaint.signIn")
                                 }
                             } }
