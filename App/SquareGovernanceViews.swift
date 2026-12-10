@@ -63,12 +63,8 @@ import SwiftUI
                 } else {
                     ForEach(rows) { row in rowView(row) }
                     if loadingMore || (snapshot?.enforcements.count ?? 0) >= enforcementPages * 30 {
-                        Button { loadMore() } label: {
-                            Text(LocalizedStringKey(loadingMore ? "mpd.common.loading" : "mpd.postGov.more"))
-                                .frame(maxWidth: .infinity)
-                        }
-                        .disabled(loadingMore)
-                        .accessibilityIdentifier("square.gov.more")
+                        CYLoadMoreRow("mpd.postGov.more", isLoading: loadingMore) { loadMore() }
+                            .accessibilityIdentifier("square.gov.more")
                     }
                 }
                 if pageError {
