@@ -103,18 +103,12 @@ import Observation
         }
     }
 
-    @ViewBuilder private func confirmButton(_ confirm: @escaping () -> Void) -> some View {
-        if presentation.showsSettleCard {
-            CYButton("roam.live.recover", isLoading: presentation.loading, action: confirm)
-                .disabled(!presentation.canConfirm)
-                .listRowBackground(Color.clear)
-                .accessibilityIdentifier("roam.experience.recovery.check")
-        } else {
-            CYButton("roam.w208.recovery.check", isLoading: presentation.loading, action: confirm)
-                .disabled(!presentation.canConfirm)
-                .listRowBackground(Color.clear)
-                .accessibilityIdentifier("roam.experience.recovery.check")
-        }
+    private func confirmButton(_ confirm: @escaping () -> Void) -> some View {
+        // One confirm button; only its title differs between the settle card and the needs-check banner.
+        CYButton(presentation.showsSettleCard ? "roam.live.recover" : "roam.w208.recovery.check", isLoading: presentation.loading, action: confirm)
+            .disabled(!presentation.canConfirm)
+            .listRowBackground(Color.clear)
+            .accessibilityIdentifier("roam.experience.recovery.check")
     }
 
     private func continueButton(_ resume: @escaping () -> Void) -> some View {

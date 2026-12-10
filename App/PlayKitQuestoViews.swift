@@ -363,20 +363,23 @@ typealias PlayKitAccusationWrite = (String) -> Void
         .accessibilityIdentifier("playkit.hangman.cell.\(cell.slot.index)")
     }
 
-    @ViewBuilder private var cta: some View {
-        if cooldown.active {
-            // MP: `{N}s 后可重试`, aria `{N} 秒后可提交`.
-            CYPillButton("playkit.cooldown.retryShort \(cooldown.left)", action: {})
-                .disabled(true)
-                .accessibilityLabel(Text("playkit.cooldown.a11ySubmit \(cooldown.left)"))
-                .accessibilityIdentifier("playkit.submit.hangman")
-        } else {
-            // G8: MP 提交中… while the answer is out (`enabled` is off while the write is in flight and comes back
-            // on a failure, so the label never sticks). Submit exists only while unsolved (`wx:if="{{!solved}}"`).
-            CYPillButton(LocalizedStringKey(sent && !enabled ? "playkit.answer.submitting" : "playkit.hangman.submit"), action: send)
-                .disabled(!enabled || currentPayload == nil || overLimit)
-                .accessibilityIdentifier("playkit.submit.hangman")
+    /// MP: `{N}s 后可重试` while cooling down, else 提交 / 提交中…. One submit button in every state (§5 one primary).
+    private var ctaTitle: LocalizedStringKey {
+        if cooldown.active { return "playkit.cooldown.retryShort \(cooldown.left)" }
+        // G8: MP 提交中… while the answer is out (`enabled` is off while the write is in flight and comes back
+        // on a failure, so the label never sticks). Submit exists only while unsolved (`wx:if="{{!solved}}"`).
+        return LocalizedStringKey(sent && !enabled ? "playkit.answer.submitting" : "playkit.hangman.submit")
+    }
+
+    private var cta: some View {
+        CYPillButton(ctaTitle) {
+            guard !cooldown.active else { return }
+            send()
         }
+        .disabled(cooldown.active || !enabled || currentPayload == nil || overLimit)
+        // MP aria while cooling down: `{N} 秒后可提交`.
+        .accessibilityLabel(cooldown.active ? Text("playkit.cooldown.a11ySubmit \(cooldown.left)") : Text(ctaTitle))
+        .accessibilityIdentifier("playkit.submit.hangman")
     }
 
     @ViewBuilder private var poolSection: some View {
@@ -964,29 +967,11 @@ typealias PlayKitAccusationWrite = (String) -> Void
     }
 
     private func confirmPanel(_ suspect: PlayKitAccusationProjection.Suspect) -> some View {
-        PlayKitCenteredPanel(dismiss: { confirmOpen = false }) {
-            Text(verbatim: suspect.initial).cyText(.pageTitle).foregroundStyle(CYColor.textPrimary)
-                .frame(width: confirmInitial, height: confirmInitial).background(Circle().fill(CYColor.bgRaised)).accessibilityHidden(true)
-            let name = suspect.name.isEmpty ? appLocalized("playkit.accusation.someone", locale: locale) : suspect.name
-            Text(verbatim: appLocalized("playkit.accusation.confirmTitle \(name)", locale: locale))
-                .cyText(.cardTitle).foregroundStyle(CYColor.textPrimary).multilineTextAlignment(.center)
-            Text(verbatim: (suspect.identity.isEmpty ? "" : suspect.identity + " · ") + appLocalized("playkit.accusation.final", locale: locale))
-                .cyText(.meta).foregroundStyle(CYColor.textTertiary).multilineTextAlignment(.center)
-            if unavailable {
-                Text("playkit.questo.unavailable").cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                    .multilineTextAlignment(.center).accessibilityIdentifier("playkit.accusation.unavailable")
-            }
-        } footer: {
-            CYButton("playkit.accusation.confirm") {
-                guard let accuse else { unavailable = true; return }
-                confirmOpen = false
-                accuse(suspect.id)
-            }
-            .accessibilityIdentifier("playkit.accusation.confirm")
-            CYButton("playkit.accusation.thinkAgain", variant: .secondary) { confirmOpen = false }
-                .accessibilityIdentifier("playkit.accusation.cancel")
-        }
-        .accessibilityIdentifier("playkit.accusation.confirmPanel")
+        PlayKitAccusationConfirmPanel(suspect: suspect, unavailable: unavailable, initialSize: confirmInitial, onConfirm: {
+            guard let accuse else { unavailable = true; return }
+            confirmOpen = false
+            accuse(suspect.id)
+        }, onCancel: { confirmOpen = false })
     }
 
     private func cluePanel(_ clue: PlayKitAccusationProjection.Clue) -> some View {
@@ -1070,6 +1055,48 @@ typealias PlayKitAccusationWrite = (String) -> Void
             try? await Task.sleep(for: .seconds(half))
             current = (current + 1) % count
             withAnimation(CYMotion.settle(half)) { flipping = false }
+        }
+    }
+}
+
+/// The 指认 confirm sheet: its own surface, so its confirm is that sheet's one primary (§5).
+@MainActor private struct PlayKitAccusationConfirmPanel: View {
+    let suspect: PlayKitAccusationProjection.Suspect
+    let unavailable: Bool
+    let initialSize: CGFloat
+    let onConfirm: () -> Void
+    let onCancel: () -> Void
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        // Same chrome as `PlayKitCenteredPanel`: the design-system `CYSheet`, half / full detents, grab bar.
+        CYSheet(detents: [.half, .full]) {
+            VStack(spacing: CYSpacing.md) { panelContent }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, CYSpacing.lg)
+        } footer: {
+            VStack(spacing: CYDS.Space.x2) {
+                CYButton("playkit.accusation.confirm", action: onConfirm)
+                    .accessibilityIdentifier("playkit.accusation.confirm")
+                CYButton("playkit.accusation.thinkAgain", variant: .secondary, action: onCancel)
+                    .accessibilityIdentifier("playkit.accusation.cancel")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("playkit.accusation.confirmPanel")
+    }
+
+    @ViewBuilder private var panelContent: some View {
+        Text(verbatim: suspect.initial).cyText(.pageTitle).foregroundStyle(CYColor.textPrimary)
+            .frame(width: initialSize, height: initialSize).background(Circle().fill(CYColor.bgRaised)).accessibilityHidden(true)
+        let name = suspect.name.isEmpty ? appLocalized("playkit.accusation.someone", locale: locale) : suspect.name
+        Text(verbatim: appLocalized("playkit.accusation.confirmTitle \(name)", locale: locale))
+            .cyText(.cardTitle).foregroundStyle(CYColor.textPrimary).multilineTextAlignment(.center)
+        Text(verbatim: (suspect.identity.isEmpty ? "" : suspect.identity + " · ") + appLocalized("playkit.accusation.final", locale: locale))
+            .cyText(.meta).foregroundStyle(CYColor.textTertiary).multilineTextAlignment(.center)
+        if unavailable {
+            Text("playkit.questo.unavailable").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                .multilineTextAlignment(.center).accessibilityIdentifier("playkit.accusation.unavailable")
         }
     }
 }

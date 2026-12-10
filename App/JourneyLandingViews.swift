@@ -1036,7 +1036,7 @@ private struct JourneyInviteSheet: View {
                 sharing = nil
                 if completed { onShared() }
             }
-            .presentationDetents([.medium, .large])
+            .cySheet()
         }
         .task(id: content) { await renderInviteImage() }
         // JSEAT-10: large Dynamic Type can grow the card past half height.
@@ -1241,6 +1241,7 @@ struct JourneyPromoView: View {
                     backKey: "action.done",
                     showsCopy: true
                 )
+                .cySheet(detents: [.large])
             }
         }
         if !content.buckets.isEmpty || content.heldOrders != nil {

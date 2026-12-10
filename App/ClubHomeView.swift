@@ -298,9 +298,10 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
-        .cySheet(item: $aiCreateVisit) { opened in
-            Group {
-                if let operations = management?.operations {
+        // Create-club steps switch inside one floating card (§10.1), grown to a full page by dragging it up.
+        .cyCardSheet(isPresented: aiCreateShown, expandable: true) {
+            if let opened = aiCreateVisit, let operations = management?.operations {
+                CYFloatingCard {
                     NavigationStack {
                         ClubOperationsWorkspaceView(
                             target: .create,
@@ -311,10 +312,14 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                         )
                     }
                     .id(opened.id)
+                } footer: {
+                    EmptyView()
                 }
             }
-            .cySheet(detents: [.large])
         }
+    }
+    private var aiCreateShown: Binding<Bool> {
+        Binding(get: { aiCreateVisit != nil }, set: { shown in if !shown { aiCreateVisit = nil } })
     }
     private var playerEmpty: some View {
         let keys = ClubTabPresentation.emptyKeys(merchant: false)
@@ -944,7 +949,8 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             Button(preview == nil ? "club.ai.generate" : "club.ai.regenerate") {
                 generatePlan()
             }
-            .buttonStyle(.cy(.primary, isLoading: isGenerating))
+            // Once a plan is shown, 采用 is the sheet's one primary and 重新生成 steps down to secondary (§5).
+            .buttonStyle(.cy(preview == nil ? .primary : .secondary, isLoading: isGenerating))
             .disabled(trimmedPrompt.isEmpty || isGenerating)
             .accessibilityIdentifier("club.ai.generate")
 

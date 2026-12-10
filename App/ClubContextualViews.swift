@@ -67,55 +67,79 @@ struct ClubOperatingRulesView: View {
     private static func rejected(_ old: ClubOpsTimeState, _ new: ClubOpsTimeState) -> Bool { new == .rejected }
     private var canPreview: Bool { !busy && state != .unknown && ClubOpsTimeRequest.date(original) != nil }
     var body: some View {
-        Form {
-            Section {
-                Text("context.ops.policy")
-                DatePicker("context.ops.time", selection: $date, displayedComponents: [.date, .hourAndMinute])
-                    .environment(\.timeZone, TimeZone(identifier: "Asia/Shanghai")!)
-                    .disabled(busy || state == .unknown)
-                if let serverDate {
-                    LabeledContent("context.ops.serverTime") {
-                        Text(verbatim: serverDate).monospacedDigit()
+        // Liquid Dark (std-refs): grouped dark cards on the canvas instead of a default Form; actions ride the bottom.
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Liquid.groupGap) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    CYGroupedCard {
+                        VStack(alignment: .leading, spacing: CYDS.Liquid.fieldGap) {
+                            Text("context.ops.policy")
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .fixedSize(horizontal: false, vertical: true)
+                            DatePicker("context.ops.time", selection: $date, displayedComponents: [.date, .hourAndMinute])
+                                .environment(\.timeZone, TimeZone(identifier: "Asia/Shanghai")!)
+                                .disabled(busy || state == .unknown)
+                            if let serverDate {
+                                LabeledContent("context.ops.serverTime") {
+                                    Text(verbatim: serverDate).monospacedDigit()
+                                }
+                            }
+                        }
+                        .padding(.horizontal, CYDS.Liquid.cardPadding)
+                        .padding(.vertical, CYDS.Space.x2)
+                    }
+                    Text("context.ops.timezone")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, CYDS.Liquid.cardPadding)
+                }
+                if owner?.service.isConfigured != true || state == .unknown || state == .acknowledged || state == .rejected || readFailed {
+                    CYGroupedCard {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                            if owner?.service.isConfigured != true {
+                                Label("context.ops.disabled", systemImage: "nosign").foregroundStyle(CYDS.Tone.text2)
+                            }
+                            if state == .unknown {
+                                Label("context.ops.unknown", systemImage: "clock").foregroundStyle(CYColor.warningText)
+                            }
+                            if state == .acknowledged {
+                                Label("context.ops.acknowledged", systemImage: "checkmark.circle").foregroundStyle(CYColor.successText)
+                            }
+                            if state == .rejected {
+                                Label("context.ops.rejected", systemImage: "exclamationmark.circle").foregroundStyle(CYColor.dangerText)
+                            }
+                            if readFailed {
+                                Label("context.ops.readFailed", systemImage: "arrow.clockwise").foregroundStyle(CYColor.warningText)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CYDS.Liquid.cardPadding)
+                        .padding(.vertical, CYDS.Space.x3)
                     }
                 }
-            } footer: {
-                Text("context.ops.timezone")
             }
-            if owner?.service.isConfigured != true || state == .unknown || state == .acknowledged || state == .rejected || readFailed {
-                Section {
-                    if owner?.service.isConfigured != true {
-                        Label("context.ops.disabled", systemImage: "nosign").foregroundStyle(.secondary)
-                    }
-                    if state == .unknown {
-                        Label("context.ops.unknown", systemImage: "clock").foregroundStyle(CYColor.warningText)
-                    }
-                    if state == .acknowledged {
-                        Label("context.ops.acknowledged", systemImage: "checkmark.circle").foregroundStyle(CYColor.successText)
-                    }
-                    if state == .rejected {
-                        Label("context.ops.rejected", systemImage: "exclamationmark.circle").foregroundStyle(CYColor.dangerText)
-                    }
-                    if readFailed {
-                        Label("context.ops.readFailed", systemImage: "arrow.clockwise").foregroundStyle(CYColor.warningText)
-                    }
-                }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
+        }
+        .cyBottomCTA {
+            Button {
+                review = try? ClubOpsTimeRequest(activityID: activityID, startDate: ClubOpsTimeRequest.submissionTime(date))
+                captured = owner?.service.session
+            } label: {
+                Label("context.review.preview", systemImage: "eye")
             }
-            Section {
+            .buttonStyle(.cy(.primary, isLoading: busy))
+            .disabled(!canPreview)
+            if owner?.service.isConfigured == true {
                 Button {
-                    review = try? ClubOpsTimeRequest(activityID: activityID, startDate: ClubOpsTimeRequest.submissionTime(date))
-                    captured = owner?.service.session
+                    Task { await readback() }
                 } label: {
-                    CYBusyLabel(busy: busy) { Label("context.review.preview", systemImage: "eye") }
+                    Label("context.ops.readback", systemImage: "arrow.clockwise")
                 }
-                .disabled(!canPreview)
-                if owner?.service.isConfigured == true {
-                    Button {
-                        Task { await readback() }
-                    } label: {
-                        Label("context.ops.readback", systemImage: "arrow.clockwise")
-                    }
-                    .disabled(busy)
-                }
+                .buttonStyle(.cy(.secondary))
+                .disabled(busy)
             }
         }
         .socialLiquidCanvas()

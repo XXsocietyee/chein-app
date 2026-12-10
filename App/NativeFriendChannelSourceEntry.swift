@@ -142,18 +142,27 @@ import SwiftUI
         .cySheet(isPresented: Binding(get: { source.isCurrent && friend.actionReview != nil }, set: { if !$0 { friend.cancelReview() } })) {
             if let review = friend.actionReview {
                 NavigationStack {
-                    Form {
-                        Section {
-                            Text(verbatim: (selected?.displayName).flatMap { $0.isEmpty ? nil : $0 } ?? "—").cyText(.sectionTitle)
-                            if review.command.source != nil {
-                                if !source.channelName.isEmpty {
-                                    LabeledContent { Text(verbatim: source.channelName) } label: { Text("d7.channelMembers.via") }
+                    // Liquid Dark (std-refs): one grouped dark card on the canvas instead of a default Form.
+                    ScrollView {
+                        CYGroupedCard {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                                Text(verbatim: (selected?.displayName).flatMap { $0.isEmpty ? nil : $0 } ?? "—").cyText(.sectionTitle)
+                                if review.command.source != nil {
+                                    if !source.channelName.isEmpty {
+                                        LabeledContent { Text(verbatim: source.channelName) } label: { Text("d7.channelMembers.via") }
+                                    }
+                                    Text(verbatim: review.command.message)
+                                        .foregroundStyle(CYDS.Tone.text2)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
-                                Text(verbatim: review.command.message)
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, CYDS.Liquid.cardPadding)
+                            .padding(.vertical, CYDS.Space.x2)
                         }
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.vertical, CYDS.Space.x4)
                     }
-                    .formStyle(.grouped)
                     .nativeChannelScreen()
                     .navigationTitle(Text(LocalizedStringKey("friend.confirm." + review.command.action.rawValue), tableName: "NativeFriend"))
                     .navigationBarTitleDisplayMode(.inline)

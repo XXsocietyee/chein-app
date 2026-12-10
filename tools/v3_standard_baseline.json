@@ -19,6 +19,9 @@
     "App/CityKit/CityMonoSheets.swift": {
       "dimmed overlay": "`.isModal` is VoiceOver containment on the City Monopoly confirm card (game skin, summary rows); the presentation and its scrim live in CityMonoScreen.swift (other lane) — follow-up there: present it with .cyFloatingDialog"
     },
+    "App/CityKit/CityPropertySheet.swift": {
+      "dimmed overlay": "no scrim: owner continuity pass item 4 pin→deed drawer over the same live map (matched-geometry flight from the pin); .isModal is the VoiceOver trait of that drawer, a system sheet cannot carry the pin"
+    },
     "App/CityKit/CityRoamRootView.swift": {
       "raw cover": "full-screen game surfaces (City Monopoly board, claim / dice / lost moments) own their gestures and close; the glass cover's drag-to-dismiss would cut a roll or claim short, and it has no item: variant"
     },
@@ -32,6 +35,9 @@
       "extra primary": "one primary per mutually exclusive state (the signed-out 登录 state never renders with the topic's one club.topic.primary)",
       "raw cover": "切换到商家端 relaunches the merchant home as a new root (MP wx.reLaunch), not a pop-up; merchant light palette, no glass",
       "switch popup": "the sheets present full pages (governance workspace, recruit / customers lists, node answer) whose segmented control is a list filter, not pop-up paging; the merchant relaunch cover is a new root"
+    },
+    "App/ClubHomeView.swift": {
+      "extra primary": "one primary per mutually exclusive state: the inline 创建俱乐部 card shows only with a non-empty list, the empty-state 创建俱乐部 only with an empty list"
     },
     "App/ClubManagementView.swift": {
       "extra primary": "one primary per surface: the pushed request detail's 通过 opens the confirmation sheet, whose 确认 is that sheet's primary; list rows use secondary capsules"
@@ -108,6 +114,9 @@
     "App/NativeR2/Games/NativeGameShell.swift": {
       "extra primary": "the result sheet owns one primary (继续 or 完成, exclusive branches) over the game page's submit bar"
     },
+    "App/NativeR2/MapHome/RoamMapHomeSheet.swift": {
+      "extra primary": "one primary per mutually exclusive state: `if locationDenied { locationSection } else { areaSection }` (去设置 vs 开启定位)"
+    },
     "App/NativeR2/Motion/MotionR2Flows.swift": {
       "switch popup": "the permission primer must not be dismissible before the system prompt (App Review 5.1.1(iv)); .cyCardSheet always closes on drag / backdrop, so the two-step primer stays a detented system sheet with the grabber"
     },
@@ -140,6 +149,9 @@
     },
     "App/PlayKitPersonalForms.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 完成 (final step) vs 下一步"
+    },
+    "App/PlayKitQuestoViews.swift": {
+      "extra primary": "one primary per mutually exclusive state: the accusation bar (指认) and the ending (继续) are `if projection.showsEnding … else …` branches"
     },
     "App/PlayKitScreen.swift": {
       "extra primary": "burn6: submit is disabled (grey) whenever the review 确认 or result 继续 primary shows (enabled == false), so one white primary at a time"
@@ -214,6 +226,9 @@
     },
     "App/TopicSessionSelectionView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): the bottom inset shows the club gate bar or the checkout bar"
+    },
+    "App/TopicXcxSections.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): the bottom bar renders one case of `TopicXcxFacts.action` (去票夹 / 确认票价 / 去设置票价 / 自玩 / 报名)"
     }
   },
   "baseline": {

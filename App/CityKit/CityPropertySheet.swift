@@ -306,12 +306,56 @@ struct CityPropertySheet: View {
         }
     }
 
+    /// The deed's one solid primary for the current ownership state (§5: one white primary per screen).
+    private struct DeedPrimary {
+        let title: String
+        let identifier: String
+        let disabled: Bool
+        let action: () -> Void
+    }
+
+    private var primaryAction: DeedPrimary? {
+        switch display.ownership {
+        case .open:
+            return DeedPrimary(title: display.claimPrice.map { copy("拍照圈地 · \($0) 积分", "Photo claim · \($0) pts") } ?? copy("拍照圈地", "Photo claim"),
+                               identifier: "city.property.claim", disabled: false) { onRoute(.claim(place.id)) }
+        case .other:
+            if let until = display.protectedUntil, until > Date() {
+                return DeedPrimary(title: reminderSet ? copy("已设提醒", "Reminder set") : copy("保护结束时提醒我", "Remind me when protection ends"),
+                                   identifier: "city.property.remind", disabled: reminderSet) {
+                    Task { reminderSet = await CityNotifications.remindProtectionEnd(place: display, at: until, locale: locale) }
+                }
+            }
+            return DeedPrimary(title: copy("发起挑战 · \(display.challengeFeePreview ?? 0) 积分", "Challenge · \(display.challengeFeePreview ?? 0) pts"),
+                               identifier: "city.property.challenge", disabled: false) { onRoute(.challenge(place.id)) }
+        case .mine:
+            guard display.canUpgrade else { return nil }
+            let cost = CityMonopolyRules.upgradeCost(tier: display.tier ?? .t1, fromLevel: display.level) ?? 0
+            return DeedPrimary(title: copy("升级 · \(cost) 积分", "Upgrade · \(cost) pts"),
+                               identifier: "city.property.upgrade", disabled: false) { onRoute(.upgrade(place.id)) }
+        case .fogged:
+            return DeedPrimary(title: copy("带我过去", "Take me there"), identifier: "city.property.navigate", disabled: false) {
+                let item = MKMapItem(placemark: MKPlacemark(coordinate: place.clCoordinate))
+                item.name = copy("未点亮的地点", "Unlit place")
+                item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
+            }
+        }
+    }
+
+    private var isProtectedByOther: Bool {
+        guard let until = display.protectedUntil else { return false }
+        return until > Date()
+    }
+
     @ViewBuilder private var actions: some View {
         VStack(spacing: CYSpacing.sm) {
+            if let primary = primaryAction {
+                CYPillButton(verbatim: primary.title, action: primary.action)
+                    .disabled(primary.disabled)
+                    .accessibilityIdentifier(primary.identifier)
+            }
             switch display.ownership {
             case .open:
-                CYPillButton(verbatim: display.claimPrice.map { copy("拍照圈地 · \($0) 积分", "Photo claim · \($0) pts") } ?? copy("拍照圈地", "Photo claim")) { onRoute(.claim(place.id)) }
-                    .accessibilityIdentifier("city.property.claim")
                 if let holdings = store.holdings {
                     Text(verbatim: copy("持有 \(holdings.count) / \(holdings.limit)", "Holding \(holdings.count) / \(holdings.limit)"))
                         .cyText(.caption).foregroundStyle(palette.textSecondary).frame(maxWidth: .infinity)
@@ -319,35 +363,18 @@ struct CityPropertySheet: View {
                         .accessibilityLabel(Text(verbatim: copy("持有 \(holdings.count)，共 \(holdings.limit)", "Holding \(holdings.count) of \(holdings.limit)")))
                 }
             case .other:
-                if let until = display.protectedUntil, until > Date() {
-                    CYPillButton(verbatim: reminderSet ? copy("已设提醒", "Reminder set") : copy("保护结束时提醒我", "Remind me when protection ends")) {
-                        Task { reminderSet = await CityNotifications.remindProtectionEnd(place: display, at: until, locale: locale) }
+                if !isProtectedByOther && scoutedDC == nil && card?.dc == nil {
+                    CYPillButton(verbatim: copy("先侦察难度 · \(CityMonopolyRules.scoutCost) 积分", "Scout first · \(CityMonopolyRules.scoutCost) pts"), style: .secondary) {
+                        Task { scoutedDC = await store.scout(display) }
                     }
-                    .disabled(reminderSet)
-                } else {
-                    CYPillButton(verbatim: copy("发起挑战 · \(display.challengeFeePreview ?? 0) 积分", "Challenge · \(display.challengeFeePreview ?? 0) pts")) { onRoute(.challenge(place.id)) }
-                        .accessibilityIdentifier("city.property.challenge")
-                    if scoutedDC == nil && card?.dc == nil {
-                        CYPillButton(verbatim: copy("先侦察难度 · \(CityMonopolyRules.scoutCost) 积分", "Scout first · \(CityMonopolyRules.scoutCost) pts"), style: .secondary) {
-                            Task { scoutedDC = await store.scout(display) }
-                        }
-                        .disabled(store.busy)
-                    }
+                    .disabled(store.busy)
                 }
             case .mine:
-                if display.canUpgrade {
-                    let cost = CityMonopolyRules.upgradeCost(tier: display.tier ?? .t1, fromLevel: display.level) ?? 0
-                    CYPillButton(verbatim: copy("升级 · \(cost) 积分", "Upgrade · \(cost) pts")) { onRoute(.upgrade(place.id)) }
-                }
                 CYPillButton(verbatim: copy("开护盾 · \(CityMonopolyRules.shieldCost) 积分", "Shield · \(CityMonopolyRules.shieldCost) pts"), style: display.canUpgrade ? .secondary : .primary) {
                     onRoute(.shield(place.id))
                 }
             case .fogged:
-                CYPillButton(verbatim: copy("带我过去", "Take me there")) {
-                    let item = MKMapItem(placemark: MKPlacemark(coordinate: place.clCoordinate))
-                    item.name = copy("未点亮的地点", "Unlit place")
-                    item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
-                }
+                EmptyView()
             }
         }
     }

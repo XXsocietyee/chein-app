@@ -61,7 +61,7 @@ import SwiftUI
         }
         .cySheet(isPresented: $showingSearch,onDismiss:finishLocation) {
             NavigationStack { NativeChannelMessageSearchView(model: coordinator.search, locateOriginal: {pendingLocation=$0;showingSearch=false}) }
-                .presentationDragIndicator(.visible)
+                .presentationDetents([.large]).presentationDragIndicator(.visible)
         }
         .task { await coordinator.activate() }
         .task(id: scenePhase) {

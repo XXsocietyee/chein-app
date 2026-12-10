@@ -585,7 +585,7 @@ import SwiftUI
                     if !applicant.message.isEmpty { Text(verbatim: appQuoted(applicant.message, locale: locale)).fixedSize(horizontal: false, vertical: true) }
                     // Unit contract: 拒绝 (secondary) on the left, 同意 (primary) on the right, one row.
                     HStack(spacing: 8) {
-                        actionButton(.handle(team: teamID, applicant: applicant.id, approved: false), style: .secondary, fullWidth: false)
+                        actionButton(.handle(team: teamID, applicant: applicant.id, approved: false), fullWidth: false)
                             .accessibilityLabel(Text("fixr8.team.applicants.rejectA11y \(shownName)"))
                         actionButton(.handle(team: teamID, applicant: applicant.id, approved: true), fullWidth: false)
                             .accessibilityLabel(Text("fixr8.team.applicants.approveA11y \(shownName)"))
@@ -740,14 +740,19 @@ import SwiftUI
         }
     }
     /// Hidden when this build cannot send team actions, instead of a button that leads nowhere.
-    @ViewBuilder private func actionButton(_ action: NearbyTeamAction, style: CYPillStyle = .primary, fullWidth: Bool = true) -> some View {
+    /// Liquid Dark §5: row actions are dark secondary capsules; only 同意 (approve an applicant) stays the card's solid action.
+    private static func isApproval(_ action: NearbyTeamAction) -> Bool {
+        if case .handle(_, _, let approved) = action { return approved }
+        return false
+    }
+    @ViewBuilder private func actionButton(_ action: NearbyTeamAction, fullWidth: Bool = true) -> some View {
         if coordinator.canSubmit {
-            CYPillButton(LocalizedStringKey(action.key), style: style, fullWidth: fullWidth) { model.prepare(action) }
+            CYPillButton(LocalizedStringKey(action.key), style: Self.isApproval(action) ? .primary : .secondary, fullWidth: fullWidth) { model.prepare(action) }
                 .disabled(model.running || !coordinator.allowed(action)).accessibilityIdentifier("nearby.\(action.operation).\(action.teamID.rawValue)")
         }
     }
     private func routeButton(_ key: LocalizedStringKey, destination: NearbyTeamDestination) -> some View {
-        CYPillButton(key) { navigate(destination) }
+        CYPillButton(key, style: .secondary) { navigate(destination) }
     }
     @ViewBuilder private func expiry(_ value: NearbyServerTime?) -> some View {
         if let minutes = value?.remainingMinutes(now: Date()) {
