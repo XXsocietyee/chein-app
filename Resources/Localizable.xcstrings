@@ -120708,6 +120708,40 @@
         }
       }
     },
+    "media.stamp.saving" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存入中…"
+          }
+        }
+      }
+    },
+    "media.stamp.saving.accessibility" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving to the stamp album"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在存入集邮册"
+          }
+        }
+      }
+    },
     "media.stamp.retake" : {
       "extractionState" : "manual",
       "localizations" : {

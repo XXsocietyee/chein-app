@@ -145,8 +145,14 @@ import SwiftUI
             CYEmptyState(systemImage: "crop", "pages.crop.empty", messageIdentifier: "pages.crop.empty")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case "subpackageP3/pages/badge-3d/index":
-            // A cold link has no badge payload, and no 3D mesh route is marked live.
-            CYEmptyState(systemImage: "cube", "profile.badges.empty", messageIdentifier: "objects.badge3d.empty")
+            // MP badge-3d index.js:68-70 + wxml:13: enamel/glow with no valid image is cy-empty missing-param (链接已失效 · 返回).
+            CYEmptyState(systemImage: "info.circle", "mp.common.linkExpired",
+                         messageIdentifier: "objects.badge3d.empty",
+                         actionTitle: "action.back", actionIdentifier: "objects.badge3d.empty.back",
+                         action: {
+                             session.dismissNativeEntry()
+                             dismissPage()
+                         })
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case "pages/play/merchant/index":
             // N-4: a direct link has no play scope. 链接已失效 · 返回. The merchant center stays off.

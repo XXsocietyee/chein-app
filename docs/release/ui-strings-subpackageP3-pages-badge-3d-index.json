@@ -8,9 +8,9 @@
       "zh-Hans": "徽章详情"
     },
     {
-      "key": "profile.badges.empty",
-      "en": "No badges yet",
-      "zh-Hans": "还没有徽章"
+      "key": "mp.common.linkExpired",
+      "en": "This link has expired",
+      "zh-Hans": "链接已失效"
     },
     {
       "key": "badgeWall.threeD.open",
