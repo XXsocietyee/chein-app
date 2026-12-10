@@ -584,6 +584,9 @@ struct RoamPOIMissingView: View {
                 .cyAnimation(CYMotion.smooth, value: receipt != nil)
         }.navigationTitle(Text(LocalizedStringKey(RoamStampSlip.titleKey(kind: kind))))
             .navigationBarTitleDisplayMode(.inline)
+            // pp11 (MP citystamp wxml:58-62 `sgfoot`): 投进信箱 is the page footer, pinned above the home indicator.
+            .cyBottomCTA { if receipt == nil { sendButton } }
+            .cyLiquidCanvas()
             .navigationDestination(isPresented: $showsCamera) { cameraView }
             .onAppear(perform: openCameraFirst)
             // Next-round motion: success when the note lands in the mailbox, warning on a failed send,
@@ -613,11 +616,6 @@ struct RoamPOIMissingView: View {
                 .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("roamSub.w208.stamp.hint")
-            Button {
-                Task { await send() }
-            } label: { Text(LocalizedStringKey(working ? "roamSub.w208.stamp.sending" : "roamSub.w208.stamp.send")).frame(maxWidth: .infinity, minHeight: 44) }
-                .buttonStyle(.cy(.primary, .l, fullWidth: false)).disabled(!canSend && fixtureReceipt == nil)
-                .accessibilityIdentifier("roamSub.w208.stamp.send")
             if failed { Text("roamSub.w208.stamp.retry").cyText(.bodyCompact).foregroundStyle(CYColor.dangerText).accessibilityIdentifier("roamSub.w208.stamp.failed") }
             if exchange == nil && fixtureReceipt == nil && !RoamExperienceCapabilities.stampExchange {
                 Text("roamSub.w208.stamp.dormant").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
@@ -625,6 +623,14 @@ struct RoamPOIMissingView: View {
             }
         }
         .coordinateSpace(name: Self.writeSpace)
+    }
+    /// MP `sgbtn` 投进信箱 / 换 TA 那张… (sending), in the bottom CTA.
+    private var sendButton: some View {
+        Button {
+            Task { await send() }
+        } label: { Text(LocalizedStringKey(working ? "roamSub.w208.stamp.sending" : "roamSub.w208.stamp.send")) }
+            .buttonStyle(.cy(.primary)).disabled(!canSend && fixtureReceipt == nil)
+            .accessibilityIdentifier("roamSub.w208.stamp.send")
     }
     /// MP `sgnote`: header + text field on one paper that follows the finger (tilt ±6°, scale .88 while held).
     /// The 投进信箱 button below stays the accessible way to send.
@@ -648,9 +654,18 @@ struct RoamPOIMissingView: View {
                 .onChange(of: note) { _, value in if value.count > RoamStampSlip.captionLimit { note = String(value.prefix(RoamStampSlip.captionLimit)) } }
                 .accessibilityLabel(G8JS.text("g8js.stamp.noteLabel")) // MP citystamp wxml:45 aria-label
                 .accessibilityIdentifier("roamSub.w208.stamp.note")
+            // pp11 (MP citystamp wxml:47 `sgnote__meta`): the place on the left, the time the page opened on the right.
+            HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+                placeText
+                Spacer(minLength: CYDS.Space.x2)
+                Text(openedAt, format: .dateTime.hour().minute()).monospacedDigit()
+            }
+            .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("roamSub.w208.stamp.noteMeta")
         }
-        .padding(12)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+        .padding(CYDS.Space.x4)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYLiquid.cardRadius, style: .continuous))
         .scaleEffect(noteGrabbed ? 0.88 : 1)
         .rotationEffect(.degrees(noteTilt))
         .offset(noteDrag)
@@ -777,10 +792,15 @@ struct RoamPOIMissingView: View {
                     Text("roamSub.w208.stamp.takeHint").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
                 }
             }
+            // pp11 (MP citystamp wxml:122-126 `sgfoot`): 保存到相册 (only with a ticket) then 收下，出发.
+            if RoamStampSlipPhotoPort.shouldShowPhotoBlock(got: slip.got) {
+                RoamStampSlipSaveRow(torn: torn, pictureURL: slip.pictureURL)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
             Button {
                 dismiss()
-            } label: { Text("roamSub.w208.stamp.done").frame(maxWidth: .infinity, minHeight: 44) }
-                .buttonStyle(.cy(.primary, .l, fullWidth: false)).disabled(slip.got && !revealed)
+            } label: { Text("roamSub.w208.stamp.done") }
+                .buttonStyle(.cy(.primary)).disabled(slip.got && !revealed)
                 .accessibilityIdentifier("roamSub.w208.stamp.done")
             if slip.got && !revealed { Text("roamSub.w208.stamp.revealFirst").cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
         }
@@ -823,7 +843,6 @@ struct RoamPOIMissingView: View {
             Divider()
             if RoamStampSlipPhotoPort.shouldShowPhotoBlock(got: slip.got) {
                 RoamStampSlipPhotoView(pictureURL: slip.pictureURL, sampleArt: sampleArt)
-                RoamStampSlipSaveRow(torn: torn, pictureURL: slip.pictureURL)
                 Divider()
             }
             Text("roamSub.w208.stamp.forYou").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
@@ -844,7 +863,7 @@ struct RoamPOIMissingView: View {
                 }
             }
             // N-r11-4: the decorative barcode strip is gone (`RoamStampSlip.bars` stays for the slip model).
-        }.padding().background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: CYRadius.card))
+        }.padding(CYDS.Space.x4).background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYLiquid.cardRadius, style: .continuous))
             .accessibilityElement(children: .contain).accessibilityIdentifier("roamSub.w208.stamp.slip")
             .roamStampCollectedBurst(revealed)
     }
