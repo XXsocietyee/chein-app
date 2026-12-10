@@ -426,11 +426,20 @@ extension CYMotion {
 
     /// The first 80 ms of a press (prototype `pressable`: cubic (0.2, 0, 0, 1)). The release is a `Strength` spring.
     static let pressIn = Animation.timingCurve(0.2, 0, 0, 1, duration: Duration.pressIn)
+
+    /// cloud-1209 (springs items 5 to 9): how a pop-up leaves. A plain 150 ms ease-out, never a spring, so an exit
+    /// never overshoots (motion plan: "Entrances may overshoot. Exits never do.").
+    static let popupExit = Animation.easeOut(duration: Duration.popupExit)
+
+    /// A changed count or balance pops to this scale and settles on the bouncy spring (motion plan: count badges).
+    static let numberPopScale: CGFloat = 1.15
 }
 
 extension CYMotion.Duration {
     /// Press-down of a squashing button or a dipping tab icon.
     static let pressIn: Double = 0.08
+    /// A dialog, dropdown or toast fading out (motion plan: "Exit stays a plain 150 ms fade").
+    static let popupExit: Double = 0.15
 }
 
 /// One value moved by a `CYMotion.Strength` spring, solved in closed form so it can be drawn at any date
@@ -511,7 +520,9 @@ extension AnyTransition {
         let fadeOut = AnyTransition.opacity.animation(CYMotion.Token.exit.resolved(reduceMotion: reduceMotion))
         if reduceMotion { return .asymmetric(insertion: fadeIn, removal: fadeOut) }
         let pop = AnyTransition.scale(scale: CYMotion.Scale.modal).combined(with: .opacity)
-        return .asymmetric(insertion: pop.animation(CYMotion.enter), removal: pop.animation(CYMotion.exit))
+        // cloud-1209: in on the soft spring (about 1 % past full size, once), out as a plain 150 ms fade and shrink.
+        return .asymmetric(insertion: pop.animation(CYMotion.Strength.soft.animation),
+                           removal: pop.animation(CYMotion.popupExit))
     }
 }
 
@@ -554,11 +565,23 @@ private struct CYMotionTokenModifier<V: Equatable>: ViewModifier {
 private struct CYNumericRoll: ViewModifier {
     let value: Double
     @QuestifyReduceMotion private var reduceMotion
+    /// cloud-1209 (springs item 9): a real change pops the number to `numberPopScale` in 80 ms, then the bouncy
+    /// spring settles it. Reduce Motion: no pop, the digits cross-fade.
+    @State private var pop: CGFloat = 1
     func body(content: Content) -> some View {
         content
             .monospacedDigit()
             .contentTransition(reduceMotion ? .opacity : .numericText(value: value))
             .animation(CYMotion.resolve(CYMotion.smooth, reduceMotion: reduceMotion), value: value)
+            .scaleEffect(pop)
+            .onChange(of: value) { old, new in
+                guard !reduceMotion, old != new else { return }
+                withAnimation(CYMotion.pressIn) {
+                    pop = CYMotion.numberPopScale
+                } completion: {
+                    withAnimation(CYMotion.Strength.bouncy.animation) { pop = 1 }
+                }
+            }
     }
 }
 

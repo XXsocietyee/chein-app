@@ -249,9 +249,15 @@ import SwiftUI
                     selection: centre,
                     peekLabel: { ticket, side in
                         let title = ticket.walletSpokenTitle(locale: locale)
-                        return side == .next ? Text("carousel.nextTicket \(title)") : Text("carousel.previousTicket \(title)")
+                        // The app's chosen language, not the system's (cloud-1209).
+                        return Text(verbatim: side == .next
+                            ? appLocalized("carousel.nextTicket \(title)", locale: locale)
+                            : appLocalized("carousel.previousTicket \(title)", locale: locale))
                     },
                     identifier: { "ticketWallet.row.\($0.id)" },
+                    positionLabel: { position, count in
+                        Text(verbatim: appLocalized("ticketWallet.carousel.position \(position) \(count)", locale: locale))
+                    },
                     onOpen: { ticket in
                         openCarouselTicket(ticket, rows: rows,
                                            offeredPresentation: offeredPresentation,
@@ -503,16 +509,15 @@ extension TicketWalletTicket {
 /// Native r2: one inset-grouped section per ticket (cover band, perforation, tag, title, facts), no scrim or shadow.
 private struct TicketWalletRow: View {
     /// mp-mine r3: MP signup writes dates as「M月D日」, never the raw server `yyyy-MM-dd`; this reads the
-    /// Beijing calendar day in the user's locale (2030年4月20日 / Apr 20, 2030) and keeps any other text as sent.
-    static func participateDateText(_ raw: String) -> String {
+    /// Beijing calendar day in the app's language, as the MP writes it (4月20日 / Apr 20), and keeps any other text as sent.
+    /// cloud-1209: `locale` is the app's chosen language (`@Environment(\.locale)`), not the system region.
+    static func participateDateText(_ raw: String, locale: Locale) -> String {
         let parts = raw.prefix(10).split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return raw }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
         guard let day = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else { return raw }
-        var style = Date.FormatStyle(date: .abbreviated, time: .omitted)
-        style.timeZone = calendar.timeZone
-        return day.formatted(style)
+        return LocaleDisplay.monthDay(day, locale: locale, timeZone: calendar.timeZone)
     }
 
     let ticket: TicketWalletTicket
@@ -587,7 +592,7 @@ private struct TicketWalletRow: View {
                 .padding(.vertical, CYDS.Space.x1)
                 .cyGlass(in: Capsule())
                 // Without a session time the sub-line opens with the same type; VoiceOver read it twice (场次、场次).
-                .accessibilityHidden(ticket.walletSessionLine == nil)
+                .accessibilityHidden(!ticket.hasWalletSessionLine)
             }
             Spacer(minLength: 0)
             if ticket.isUpcoming || ticket.isRefunding || ticket.clearedFlag != nil {
@@ -617,9 +622,9 @@ private struct TicketWalletRow: View {
                 }
                 if ticket.clearedFlag == nil { completionCaption }
                 if let date = ticket.participateDate, !date.isEmpty {
-                    QuestifyMetadataLine(label: "ticketWallet.participateDate", value: Self.participateDateText(date), systemImage: "calendar")
+                    QuestifyMetadataLine(label: "ticketWallet.participateDate", value: Self.participateDateText(date, locale: locale), systemImage: "calendar")
                 }
-                if ticket.walletSessionLine == nil, let place = ticket.addressName, !place.isEmpty {
+                if !ticket.hasWalletSessionLine, let place = ticket.addressName, !place.isEmpty {
                     QuestifyMetadataLine(label: "ticketWallet.place", value: place, systemImage: "mappin.and.ellipse")
                 }
                 if ticket.needsScheduleSync {
@@ -760,6 +765,7 @@ extension TicketWalletCardTag {
 struct TicketWalletSubline: View {
     let ticket: TicketWalletTicket
     let typeKey: String?
+    @Environment(\.locale) private var locale
     var body: some View {
         line(spoken: false).font(.subheadline).foregroundStyle(.secondary)
             // G6-a11y: "已核销 2/5 家" was read "2 slash 5"; VoiceOver hears "2 of 5".
@@ -782,7 +788,7 @@ struct TicketWalletSubline: View {
     }
     private func head(_ typeKey: String) -> Text {
         // MP P-27 `sessionLine`: a session card reads「M月D日 HH:mm · 地点」; only without a start time 场次 · 剩 N 天.
-        if let session = ticket.walletSessionLine { return Text(verbatim: session) }
+        if let session = ticket.walletSessionLine(locale: locale) { return Text(verbatim: session) }
         guard let days = ticket.walletDaysLeft else { return Text(LocalizedStringKey(typeKey)) }
         if days == 0 {
             return Text(LocalizedStringKey(typeKey)) + Text(verbatim: " · ") + Text("ticketWallet.subline.today")
@@ -803,21 +809,26 @@ extension TicketWalletTicket {
         case nil: return nil
         }
     }
-    /// MP signup `sessionLine`: start (`yyyy-MM-dd HH:mm`, Beijing) in the user's locale, then the place.
+    /// MP signup `sessionLine`: start (`yyyy-MM-dd HH:mm`, Beijing) in the app's language, then the place:
+    /// 「12月5日 19:30 · 地点」/ "Dec 5, 7:30 PM · Place" (`LocaleDisplay.monthDayTime`, not the system region).
     /// Nil for route tickets, upcoming tickets and sessions without a start time.
-    var walletSessionLine: String? {
+    func walletSessionLine(locale: Locale) -> String? {
+        guard let start = walletSessionStart else { return nil }
+        let when = LocaleDisplay.monthDayTime(start, locale: locale, timeZone: TimeZone(identifier: "Asia/Shanghai") ?? .current)
+        guard let place = addressName?.trimmingCharacters(in: .whitespacesAndNewlines), !place.isEmpty else { return when }
+        return when + " · " + place
+    }
+    /// Whether the card has a session line (layout and VoiceOver only; the text needs a locale).
+    var hasWalletSessionLine: Bool { walletSessionStart != nil }
+    /// The session start (Beijing wall clock) the session line prints.
+    var walletSessionStart: Date? {
         guard lane == .activity, !isUpcoming, let raw = startDate else { return nil }
         let digits = raw.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
         guard digits.count >= 5 else { return nil }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
         let parts = DateComponents(year: digits[0], month: digits[1], day: digits[2], hour: digits[3], minute: digits[4])
-        guard let start = calendar.date(from: parts) else { return nil }
-        var style = Date.FormatStyle().month(.abbreviated).day().hour().minute()
-        style.timeZone = calendar.timeZone
-        let when = start.formatted(style)
-        guard let place = addressName?.trimmingCharacters(in: .whitespacesAndNewlines), !place.isEmpty else { return when }
-        return when + " · " + place
+        return calendar.date(from: parts)
     }
     /// Whole days from today to `usableUntil` (Beijing calendar). Nil when upcoming, a session ticket, or no date.
     var walletDaysLeft: Int? {

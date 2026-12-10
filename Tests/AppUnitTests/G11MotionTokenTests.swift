@@ -235,6 +235,19 @@ import SwiftUI
         XCTAssertEqual(CYCardSheetMetrics.relativeVelocity(velocity: 3, remaining: 0.5), 6)
     }
 
+    // MARK: cloud-1209 springs items 5 to 9
+
+    func testPopupsLeaveOnAPlainShortFadeAndNumbersPopOnce() {
+        // Exits never overshoot: a 150 ms ease-out, shorter than any entrance.
+        XCTAssertEqual(CYMotion.Duration.popupExit, 0.15)
+        XCTAssertLessThan(CYMotion.Duration.popupExit, CYMotion.Duration.enter)
+        // Count badges and balances pop to 1.15 and settle on the bouncy spring (one visible bounce, underdamped).
+        XCTAssertEqual(CYMotion.numberPopScale, 1.15)
+        XCTAssertLessThan(CYMotion.Strength.bouncy.dampingRatio, 1)
+        // Dialogs and toasts enter on the soft spring: the smallest overshoot of the three.
+        XCTAssertGreaterThan(CYMotion.Strength.soft.dampingRatio, CYMotion.Strength.standard.dampingRatio)
+    }
+
     // MARK: cloud-1205 wallet-springs
 
     func testSpringStrengthsMatchTheSharedPhysics() {

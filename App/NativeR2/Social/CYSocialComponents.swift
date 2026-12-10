@@ -75,7 +75,8 @@ struct CYSocialCountLabel: View {
     var body: some View {
         Label { title } icon: { icon }
             .animation(reduceMotion ? nil : .snappy, value: count)
-            .animation(reduceMotion ? nil : .snappy, value: active)
+            // cloud-1209 springs item 8: likes share the bouncy spring (300 / 20) with the other small pops.
+            .animation(reduceMotion ? nil : CYMotion.Strength.bouncy.animation, value: active)
     }
 
     @ViewBuilder private var title: some View {

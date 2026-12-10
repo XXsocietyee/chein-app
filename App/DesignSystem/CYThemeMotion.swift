@@ -333,7 +333,9 @@ private struct CYThemePopEntry: ViewModifier {
             withAnimation(CYMotion.fade) { shown = true }
             return
         }
-        withAnimation(CYThemeMotion.pop) { shown = true }
+        // cloud-1209 springs item 5: the plain pop-up grows on the soft spring (overshoots about 1 %, once); a look
+        // keeps its own signature curve.
+        withAnimation(look == nil ? CYMotion.Strength.soft.animation : CYThemeMotion.pop) { shown = true }
         // SURVIVAL: one rigid tap as the plate lands.
         if look?.style == .survival { landed += 1 }
     }

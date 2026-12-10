@@ -626,6 +626,8 @@ struct CYPeekCarousel<Item, Card: View>: View {
     /// Surface under each card (the card is drawn on it so cards of different heights share one height).
     var surface: Color = CYDS.Tone.card
     var cornerRadius: CGFloat = CYDS.Radius.card
+    /// What VoiceOver reads as the centre card's value: "2 of 5" by default; the wallet says "Ticket 2 of 5".
+    var positionLabel: (Int, Int) -> Text = { position, count in Text("carousel.position \(position) \(count)") }
     let onOpen: (Item) -> Void
     @ViewBuilder let card: (Item, CYPeekCardRole) -> Card
 
@@ -746,7 +748,7 @@ struct CYPeekCarousel<Item, Card: View>: View {
         .modifier(CYPeekCardAccessibility(
             isCentre: isCentre,
             peekLabel: isCentre ? nil : peekLabel(item, key < centreKey ? .previous : .next),
-            value: Text("carousel.position \(CYPeekCarouselMath.index(key: centreKey, count: count) + 1) \(count)"),
+            value: positionLabel(CYPeekCarouselMath.index(key: centreKey, count: count) + 1, count),
             adjustable: count > 1,
             identifier: isCentre ? identifier(item) : identifier(item) + ".peek",
             adjust: { forward in go(to: Int(position.rounded()) + (forward ? 1 : -1)) }
