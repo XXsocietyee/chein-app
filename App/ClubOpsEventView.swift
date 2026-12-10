@@ -35,6 +35,8 @@ import SwiftUI
     @State private var topicFacts: [ClubOpsEventTopicFact] = []
     /// MP `topicsLoaded`: the eventTopics read answered (an empty answer shows 暂无可开场的主题, a failed one keeps the row).
     @State private var topicsLoaded = false
+    /// pp2 (MP `topicsState === 'error'`): the eventTopics read failed; the in-flight read shows nothing extra.
+    @State private var topicsFailed = false
     /// mp-club r3 (MP event-ops wxml:121-170): the 日期清单 card lists each series inline (nil = not read yet).
     @State private var seriesRows: [ClubOpsEventSeriesRow]?
     @State private var seriesFailed = false
@@ -238,7 +240,7 @@ import SwiftUI
         }
     }
     @ViewBuilder private var recurrenceRows: some View {
-        if !topicsLoaded {
+        if topicsFailed {
             // pp2 (MP event-ops wxml:181 `topicsState === 'error'`): 可开场主题加载失败 + 重试 at the top of 重复方式.
             CYSectionFailure {
                 Text("club.pp2.eventOps.topicsFailed")
@@ -351,7 +353,7 @@ import SwiftUI
                 throw ClubGovernanceFailure.malformed
             }
             model = ClubOpsEventAccess(permissions: permissions, scope: eventScope); loadedKey = expected
-            occurrenceStatus = nil; rosterTotal = nil; rosterSnapshot = nil; publishEmpty = false; topicFacts = []; topicsLoaded = false
+            occurrenceStatus = nil; rosterTotal = nil; rosterSnapshot = nil; publishEmpty = false; topicFacts = []; topicsLoaded = false; topicsFailed = false
             seriesRows = nil; seriesFailed = false
             if let model, model.sections.contains(.series) || model.sections.contains(.recurrence) {
                 let clubScope = ClubGovernanceScope(clubID: scope.clubID)
@@ -359,6 +361,7 @@ import SwiftUI
                 guard revision == generation, expected == key else { return }
                 topicFacts = ClubOpsEventTopicNames.facts(topics, clubID: scope.clubID)
                 topicsLoaded = topics != nil
+                topicsFailed = topics == nil
                 if !topicFacts.contains(where: { $0.id == pickedTopicID }) {
                     pickedTopicID = topicFacts.first(where: { $0.id == scope.topicID })?.id ?? topicFacts.first?.id
                 }
