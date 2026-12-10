@@ -291,8 +291,10 @@ import QuestifyCore
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $addressSearchShown) {
-            RoamLiveAddressSearchSheet(places: owner.places, shops: owner.registeredShops, center: addressSearchCenter,
-                                       makeExternalMaps: discoverDestinations?.makeExternalMaps, onPick: pickAddress)
+            Group {
+                RoamLiveAddressSearchSheet(places: owner.places, shops: owner.registeredShops, center: addressSearchCenter,
+                                           makeExternalMaps: discoverDestinations?.makeExternalMaps, onPick: pickAddress)
+            }.cySheet(detents: [.large])
         }
         .sheet(isPresented: $showTools) {
             // Mist v2: nearby walkers without percentages, and the Mist rules.
@@ -322,7 +324,8 @@ import QuestifyCore
         .cySheet(isPresented: $confirmFinish) { finishConfirmSheet }
         .sheet(item: $checkin) { target in Group { RoamCheckinSheet(target: target) }.cySheet(detents: [.large]) }
         .sheet(item: $topicShop) { target in
-            RoamLiveTopicSheet(target: target, service: roamGap, topicDestination: discoverDestinations?.topic)
+            Group { RoamLiveTopicSheet(target: target, service: roamGap, topicDestination: discoverDestinations?.topic) }
+                .cySheet(detents: [.large])
         }
         .background {
             if let target = browse.target {

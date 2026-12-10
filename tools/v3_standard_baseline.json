@@ -1,6 +1,25 @@
 {
   "_doc": "Ratchet for tools/check_v3_standard.py (design system v3 owner standard). Counts only go down: run `python3 tools/check_v3_standard.py --update` after fixing hits.",
-  "allowed": {},
+  "allowed": {
+    "App/ChannelRedeemSheet.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
+    },
+    "App/JourneyNarrativeView.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
+    },
+    "App/NativeChannelReportSheet.swift": {
+      "extra primary": "single primary; the secondary next to it is .secondary (checker counts the unknown-state branch with the other states)"
+    },
+    "App/OrderCenterEntryView.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
+    },
+    "App/PlayAudioClipView.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
+    },
+    "App/TicketPassPresentView.swift": {
+      "hand close": "full-height cover: the 48 pt glass ✕ is the std-refs §1 chrome for covers"
+    }
+  },
   "baseline": {
     "App/AICreationHubView.swift": {
       "bare form": 1

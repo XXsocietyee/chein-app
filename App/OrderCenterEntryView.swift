@@ -96,7 +96,7 @@ import QuestifyCore
         ScrollView {
             VStack(spacing: 24) {
                 if !isDeepLink {
-                    CYField(label: String(localized: "orderCenter.number", table: "CreatorEditorUI"), text: $number)
+                    CYField(label: String(localized: LocalizedStringResource("orderCenter.number", table: "CreatorEditorUI", locale: locale)), text: $number)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .submitLabel(.search)
                         .onSubmit { lookUp() }

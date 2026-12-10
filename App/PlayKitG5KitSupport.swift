@@ -147,7 +147,7 @@ struct PlayKitConfirmSheet: ViewModifier {
 }
 
 /// Liquid Dark text field for play / roam inputs that cannot be `CYField` (multi-line `axis: .vertical`, kit
-/// bindings with limits): a #1C1C1E capsule (single line) or 24 pt card (multi-line) whose fill brightens on focus —
+/// bindings with limits): a card-tone capsule (single line) or 24 pt card (multi-line) whose fill brightens on focus —
 /// focus is shown by fill, never by a border (std-refs §3). Replaces the system rounded-border style.
 struct PlayLiquidField: ViewModifier {
     var multiline = false

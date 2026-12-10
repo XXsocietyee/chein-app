@@ -39,7 +39,7 @@ struct RoamAreaPicker: View {
                         CYGroupedCard {
                             VStack(alignment: .leading, spacing: CYDS.Space.x4) {
                                 VStack(alignment: .leading, spacing: 6) {
-                                    // UI tests type into `app.textFields["roam.area.latitude.input"]`, so this stays a bare TextField
+                                    // UI tests type into `the roam.area.latitude.input text field`, so this stays a bare TextField
                                     // (CYField wraps its input in an accessibility container) with the Liquid fill style.
                                     Text("roam.area.latitude").cyText(.label).foregroundStyle(CYDS.Tone.text2)
                                     TextField("roam.area.latitude", text: $latitude)
@@ -55,7 +55,7 @@ struct RoamAreaPicker: View {
                                     }
                                 }
                                 VStack(alignment: .leading, spacing: 6) {
-                                    // UI tests type into `app.textFields["roam.area.longitude.input"]`, so this stays a bare TextField
+                                    // UI tests type into `the roam.area.longitude.input text field`, so this stays a bare TextField
                                     // (CYField wraps its input in an accessibility container) with the Liquid fill style.
                                     Text("roam.area.longitude").cyText(.label).foregroundStyle(CYDS.Tone.text2)
                                     TextField("roam.area.longitude", text: $longitude)
@@ -70,7 +70,7 @@ struct RoamAreaPicker: View {
                                             .accessibilityIdentifier("roam.area.longitude.error")
                                     }
                                 }
-                                // UI tests type into `app.textFields["roam.area.name.input"]`: bare TextField, Liquid fill style.
+                                // UI tests type into `the roam.area.name.input text field`: bare TextField, Liquid fill style.
                                 Text("roam.area.name").cyText(.label).foregroundStyle(CYDS.Tone.text2)
                                 TextField("roam.area.name", text: $name)
                                     .playLiquidField()

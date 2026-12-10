@@ -143,6 +143,7 @@ import SwiftUI
                 if p.result != .null { Section("sharedPlan.section.result") { result(p.result, label: "sharedPlan.result.title") } }
             }
         }
+        .cyGroupedSurface()
         .modifier(SharedPlanFormAppearance())
         .privacySensitive()
         .task { await model.load() }
