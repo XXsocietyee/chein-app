@@ -54,7 +54,12 @@ class ProfileParticipantValidationTests(unittest.TestCase):
         # keyboard submit, toolbar 保存 and the MP 重试保存 (addressinfo.wxml:45) all focus the first error
         self.assertEqual(self.app.count('focusedField = model.reviewForSave()'), 3)
     def test_feedback_accessible_and_localized(self):
-        self.assertIn('Text(LocalizedStringKey(field.messageKey))', self.app)
+        # addressinfo.js validateForm paints 请输入姓名 / 请输入手机号 / 请输入正确的手机号 on this form only.
+        self.assertIn('Text(LocalizedStringKey(addressInfoFieldErrorKey(field)))', self.app)
+        self.assertIn('"participant.form.field.name"', self.app)
+        self.assertIn('"participant.form.field.phoneEmpty"', self.app)
+        self.assertIn('"participant.form.field.phoneInvalid"', self.app)
+        self.assertNotIn('field.messageKey', self.app)
         self.assertIn('"profile.participantValidation.issue." + field.rawValue', self.app)
     def test_existing_save_guard_is_retained(self):
         self.assertIn('canMutate && draft.validation == nil', self.app)
