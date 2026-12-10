@@ -58,18 +58,18 @@ struct QuestifyImageEntityCard<Details:View>:View {
                 if let eyebrow {
                     Text(eyebrow).font(.footnote.weight(.semibold)).lineLimit(nil)
                         .fixedSize(horizontal:false,vertical:true)
-                        .foregroundStyle(.white.opacity(0.85))
+                        .foregroundStyle(CYDS.Tone.onMedia.opacity(0.85))
                 }
                 if title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty { Text(fallbackTitle).cyText(.sheetTitle).lineLimit(nil).fixedSize(horizontal:false,vertical:true) }
                 else { Text(verbatim:title).cyText(.sheetTitle).lineLimit(nil).fixedSize(horizontal:false,vertical:true) }
                 if let subtitle,!subtitle.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
                     Text(verbatim:subtitle).font(.subheadline).lineLimit(nil)
                         .fixedSize(horizontal:false,vertical:true)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(CYDS.Tone.onMedia)
                 }
                 details().font(.subheadline).lineLimit(nil).fixedSize(horizontal:false,vertical:true)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(CYDS.Tone.onMedia)
             .padding(20)
             .frame(maxWidth:.infinity,alignment:.leading)
             // Opaque backing keeps text contrast independent of artwork and compositing.
@@ -120,7 +120,7 @@ struct QuestifyImageEntityCard<Details:View>:View {
     }
     private var glyphPlaceholder:some View {
         Image(systemName:fallbackSymbol).font(.largeTitle.weight(.light)).imageScale(.large)
-            .foregroundStyle(.white.opacity(0.2)).padding(28)
+            .foregroundStyle(CYDS.Tone.text.opacity(0.2)).padding(28)
             .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topTrailing)
             .accessibilityHidden(true)
     }
@@ -133,7 +133,7 @@ struct QuestifyImageEntityMetadata:View {
     let systemImage:String
     var body:some View {
         Label { Text(verbatim:value).fixedSize(horizontal:false,vertical:true) } icon: { Image(systemName:systemImage).accessibilityHidden(true) }
-            .foregroundStyle(.white)
+            .foregroundStyle(CYDS.Tone.onMedia)
             .accessibilityElement(children:.ignore)
             .accessibilityLabel(Text(label)+Text(verbatim:": "+value))
     }
@@ -180,7 +180,7 @@ struct QuestifyCardSummary: View {
     var body: some View {
         if let meta {
             Text(verbatim: meta).font(.subheadline)
-                .foregroundStyle(onArtwork ? AnyShapeStyle(Color.white.opacity(0.8)) : AnyShapeStyle(.secondary))
+                .foregroundStyle(onArtwork ? AnyShapeStyle(CYDS.Tone.onMedia.opacity(0.8)) : AnyShapeStyle(.secondary))
                 .fixedSize(horizontal: false, vertical: true)
         }
         if let price {

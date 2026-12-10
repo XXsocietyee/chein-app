@@ -936,16 +936,16 @@ private struct ProfileOrderHeroSection: View {
                 // D-119: hero amount is money.amount(actualPaidAmount). Missing and 0 paint ¥0.
                 // Whole yuan has no fraction. A missing time is not painted as money.
                 Text(verbatim: profileOrderHeroAmount(order.actualPaidAmount, locale: heroLocale))
-                    .cyText(.dataXL).foregroundStyle(Color.white)
+                    .cyText(.dataXL).foregroundStyle(CYDS.Tone.text)
                 if let title {
-                    Text(verbatim: title).cyText(.cardTitle, weight: .bold).foregroundStyle(Color.white)
+                    Text(verbatim: title).cyText(.cardTitle, weight: .bold).foregroundStyle(CYDS.Tone.text)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 2).fixedSize(horizontal: false, vertical: true)
                 }
                 // G8 wallet-orders: MP hero pill is `info.statusText = summary.text` (index.js:1019), the same
                 // utils/order-status word as the list card (待支付 / 未开始 / 正在退款 / 退款成功 …), not the raw registration state.
                 Text(LocalizedStringKey(order.historyTagKey()))
                     .cyText(.caption, weight: .semibold)
-                    .foregroundStyle(Color.white.opacity(0.86))
+                    .foregroundStyle(CYDS.Tone.text.opacity(0.86))
                     .padding(.horizontal, CYDS.Space.x2)
                     .padding(.vertical, CYDS.Space.x1)
                     .cyGlass(in: Capsule())

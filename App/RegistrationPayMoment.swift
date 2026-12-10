@@ -47,7 +47,7 @@ struct RegistrationPaidTicketMoment: View {
         .background {
             if landed && !reduceMotion {
                 CYBurst(origin: .center, count: 24, duration: CYMotion.Duration.burst, style: .dust, reach: 54,
-                        colors: [CYColor.brand, CYColor.successText, .white])
+                        colors: [CYColor.brand, CYColor.successText, CYDS.Tone.text])
                     .frame(width: 140, height: 110)
             }
         }

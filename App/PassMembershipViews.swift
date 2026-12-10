@@ -717,7 +717,7 @@ struct PassLibraryCardView: View {
                     MPAsset.FeatureIcon.pin.resizable().scaledToFit().frame(width: pinSize, height: pinSize)
                 }
                 .cyText(.label)
-                .foregroundStyle(onPhoto ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+                .foregroundStyle(onPhoto ? AnyShapeStyle(CYDS.Tone.onMedia) : AnyShapeStyle(.secondary))
             }
         }
     }
@@ -726,13 +726,13 @@ struct PassLibraryCardView: View {
         VStack(alignment: .leading, spacing: CYDS.Space.x1) {
             Text(verbatim: card.title)
                 .cyText(.cardTitle)
-                .foregroundStyle(onPhoto ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .foregroundStyle(onPhoto ? AnyShapeStyle(CYDS.Tone.onMedia) : AnyShapeStyle(.primary))
                 .lineLimit(onPhoto ? 2 : nil)
                 .fixedSize(horizontal: false, vertical: !onPhoto)
             if let dataLine {
                 dataLine
                     .cyText(.meta)
-                    .foregroundStyle(onPhoto ? AnyShapeStyle(.white.opacity(0.85)) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(onPhoto ? AnyShapeStyle(CYDS.Tone.onMedia.opacity(0.85)) : AnyShapeStyle(.secondary))
                     .lineLimit(onPhoto ? 2 : nil)
                     .fixedSize(horizontal: false, vertical: !onPhoto)
             }
@@ -741,7 +741,7 @@ struct PassLibraryCardView: View {
                 Spacer(minLength: CYDS.Space.x2)
                 MPAsset.FeatureIcon.chevron.resizable().scaledToFit()
                     .frame(width: chevronSide, height: chevronSide)
-                    .foregroundStyle(onPhoto ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(onPhoto ? AnyShapeStyle(CYDS.Tone.onMedia) : AnyShapeStyle(.secondary))
                     .accessibilityHidden(true)
             }
         }
@@ -761,7 +761,7 @@ struct PassLibraryCardView: View {
             ForEach(Array(card.tags.enumerated()), id: \.offset) { _, tag in
                 Text(verbatim: tag)
                     .cyText(.caption)
-                    .foregroundStyle(onPhoto ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(onPhoto ? AnyShapeStyle(CYDS.Tone.onMedia) : AnyShapeStyle(.secondary))
                     .lineLimit(onPhoto ? 1 : nil)
                     .padding(.horizontal, CYDS.Space.x2)
                     .padding(.vertical, CYDS.Space.x1)

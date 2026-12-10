@@ -286,25 +286,25 @@ struct TopicSessionSelectionView: View {
                 if !chip.topLine.isEmpty {
                     Text(verbatim: chip.topLine)
                         .cyText(.micro, weight: .medium)
-                        .foregroundStyle(isSelected ? Color.black.opacity(0.65) : CYDS.Tone.text2)
+                        .foregroundStyle(isSelected ? CYDS.Tone.onAccent.opacity(0.65) : CYDS.Tone.text2)
                         .lineLimit(1)
                 }
                 Text(verbatim: chip.mainLine)
                     .cyText(.numericTitle, monospacedDigit: true)
-                    .foregroundStyle(isSelected ? Color.black : CYDS.Tone.text)
+                    .foregroundStyle(isSelected ? CYDS.Tone.onAccent : CYDS.Tone.text)
                     .lineLimit(1)
                 if !chip.bottomLine.isEmpty {
                     Text(verbatim: chip.bottomLine)
                         .cyText(.micro)
-                        .foregroundStyle(isSelected ? Color.black.opacity(0.7) : CYDS.Tone.text3)
+                        .foregroundStyle(isSelected ? CYDS.Tone.onAccent.opacity(0.7) : CYDS.Tone.text3)
                         .lineLimit(1)
                 }
             }
             .frame(minWidth: 92, alignment: .leading)
             .padding(.horizontal, CYDS.Space.x3)
             .padding(.vertical, CYDS.Space.x3)
-            .background(isSelected ? Color.white : CYDS.Tone.card, in: shape)
-            .overlay(shape.strokeBorder(isSelected ? Color.white : CYDS.Tone.hairline, lineWidth: isSelected ? 1.5 : 0.5))
+            .background(isSelected ? CYDS.Tone.accent : CYDS.Tone.card, in: shape)
+            .overlay(shape.strokeBorder(isSelected ? CYDS.Tone.accent : CYDS.Tone.hairline, lineWidth: isSelected ? 1.5 : 0.5))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("topic.sessionSelection.activity.\(activity.id)")
@@ -472,14 +472,14 @@ struct TopicSessionSelectionView: View {
                     if !locked {
                         Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                             .cyText(.cardTitle)
-                            .foregroundStyle(isSelected ? Color.white : CYDS.Tone.text3)
+                            .foregroundStyle(isSelected ? CYDS.Tone.text : CYDS.Tone.text3)
                             .accessibilityHidden(true)
                     }
                 }
             }
             .padding(CYDS.Space.x4)
             .background(isSelected ? CYDS.Tone.raised : CYDS.Tone.card, in: shape)
-            .overlay(shape.strokeBorder(isSelected ? Color.white : CYDS.Tone.hairline, lineWidth: isSelected ? 1.5 : 0.5))
+            .overlay(shape.strokeBorder(isSelected ? CYDS.Tone.text : CYDS.Tone.hairline, lineWidth: isSelected ? 1.5 : 0.5))
             .opacity(unavailable ? 0.5 : 1)
         }
         .buttonStyle(.plain)

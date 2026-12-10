@@ -123,7 +123,7 @@ struct TopicXcxCinematicHero: View {
 
             LinearGradient(
                 stops: [
-                    .init(color: Color.black.opacity(0.38), location: 0),
+                    .init(color: CYDS.Tone.bg.opacity(0.38), location: 0),
                     .init(color: .clear, location: 1)
                 ],
                 startPoint: .top,
@@ -149,7 +149,7 @@ struct TopicXcxCinematicHero: View {
             VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                 heroCaption
             }
-            .foregroundStyle(Color.white)
+            .foregroundStyle(CYDS.Tone.text)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, CYDS.Space.pageX)
             .padding(.bottom, CYDS.Space.x8)

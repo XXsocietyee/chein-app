@@ -858,7 +858,7 @@ private struct CYTalentCreator: Identifiable, Hashable {
                 .cyText(.pageTitle)
             Text("square.talent.hero.body")
                 .cyText(.meta)
-                .foregroundStyle(Color.white.opacity(0.85))
+                .foregroundStyle(CYDS.Tone.onMedia.opacity(0.85))
                 .lineLimit(3)
         }
         .padding(.horizontal, CYDS.Space.pageX)
