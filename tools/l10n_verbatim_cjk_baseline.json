@@ -1,0 +1,253 @@
+{
+ "player": {},
+ "debug_only": {
+  "App/AccessibilityReadinessSectionView.swift": {
+   "count": 8,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/AccessibilityReadinessSectionViewTests.swift)"
+  },
+  "App/AccountDeletionAndGDPRPIPLSectionView.swift": {
+   "count": 5,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/AccountDeletionAndGDPRPIPLSectionViewTests.swift)"
+  },
+  "App/AppSessionCompositionDiagnosticsSectionView.swift": {
+   "count": 4,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/AppSessionCompositionDiagnosticsSectionViewTests.swift)"
+  },
+  "App/AppStoreSubmissionReadinessSectionView.swift": {
+   "count": 4,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/AppStoreSubmissionReadinessSectionViewTests.swift)"
+  },
+  "App/AuthAndSessionAdmissionSectionView.swift": {
+   "count": 9,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/AuthAndSessionAdmissionSectionViewTests.swift)"
+  },
+  "App/BackendRolloutAllowlistSwitchboardSectionView.swift": {
+   "count": 5,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/BackendRolloutAllowlistSwitchboardSectionViewTests.swift)"
+  },
+  "App/BackgroundTaskAndScenePhaseLifecycleSectionView.swift": {
+   "count": 4,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/BackgroundTaskAndScenePhaseLifecycleSectionViewTests.swift)"
+  },
+  "App/CloudCIShardStatusSectionView.swift": {
+   "count": 3,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/CloudCIShardStatusSectionViewTests.swift)"
+  },
+  "App/ClubAndTeamCoopGovernanceSectionView.swift": {
+   "count": 4,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/ClubAndTeamCoopGovernanceSectionViewTests.swift)"
+  },
+  "App/CommerceOrderLifecycleSectionView.swift": {
+   "count": 15,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/CommerceOrderLifecycleSectionViewTests.swift)"
+  },
+  "App/CouponAndSponsoredRewardSafetySectionView.swift": {
+   "count": 5,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/CouponAndSponsoredRewardSafetySectionViewTests.swift)"
+  },
+  "App/CrashResilienceAndMetricKitDiagnosticsSectionView.swift": {
+   "count": 4,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/CrashResilienceAndMetricKitDiagnosticsSectionViewTests.swift)"
+  },
+  "App/DeepLinkToMiniProgramPathTranslatorSectionView.swift": {
+   "count": 5,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/DeepLinkToMiniProgramPathTranslatorSectionViewTests.swift)"
+  },
+  "App/EnvironmentBranchAndRewardLedgerSectionView.swift": {
+   "count": 15,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; no app or test code references it"
+  },
+  "App/ExplorationPrivateToolsAndCapsuleSectionView.swift": {
+   "count": 7,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/ExplorationPrivateToolsAndCapsuleSectionViewTests.swift)"
+  },
+  "App/FinalReleaseSignoffAndZeroGapCertificateView.swift": {
+   "count": 6,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/FinalReleaseSignoffAndZeroGapCertificateViewTests.swift)"
+  },
+  "App/FinalThreeDocumentAndSevenDayGoalCompletionView.swift": {
+   "count": 9,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/FinalThreeDocumentAndSevenDayGoalCompletionViewTests.swift)"
+  },
+  "App/FinalTwentyBatchMasterCompletionView.swift": {
+   "count": 6,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/FinalTwentyBatchMasterCompletionViewTests.swift)"
+  },
+  "App/GameJournalCompositionAndPlaySummarySectionView.swift": {
+   "count": 7,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/GameJournalCompositionAndPlaySummarySectionViewTests.swift)"
+  },
+  "App/GrowthAndLeaderboardParitySectionView.swift": {
+   "count": 5,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/GrowthAndLeaderboardParitySectionViewTests.swift)"
+  },
+  "App/HapticFeedbackAndMotionReduceSectionView.swift": {
+   "count": 5,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/HapticFeedbackAndMotionReduceSectionViewTests.swift)"
+  },
+  "App/HomeReturnAndCityDeltaSectionView.swift": {
+   "count": 5,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/HomeReturnAndCityDeltaSectionViewTests.swift)"
+  },
+  "App/IMAndSocialSafetyParitySectionView.swift": {
+   "count": 5,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/IMAndSocialSafetyParitySectionViewTests.swift)"
+  },
+  "App/ImageAndVideoDiskCacheBudgetSectionView.swift": {
+   "count": 13,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/ImageAndVideoDiskCacheBudgetSectionViewTests.swift)"
+  },
+  "App/LBSGeofenceAndBatteryThermalSectionView.swift": {
+   "count": 5,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/LBSGeofenceAndBatteryThermalSectionViewTests.swift)"
+  },
+  "App/LocalizationCompletenessSectionView.swift": {
+   "count": 5,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/LocalizationCompletenessSectionViewTests.swift)"
+  },
+  "App/MapVisualLayerControlSectionView.swift": {
+   "count": 14,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/MapVisualAndMerchantGameViewTests.swift)"
+  },
+  "App/MasterThreeDocument312LaneCommandHubView.swift": {
+   "count": 1,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/Batches24To27ThreeDocsFullClosureAppUnitTests.swift)"
+  },
+  "App/MiniProgramPageByPage99DecisionSectionView.swift": {
+   "count": 6,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/MiniProgramPageByPage99DecisionSectionViewTests.swift)"
+  },
+  "App/NativeSupersetOverMiniProgramSectionView.swift": {
+   "count": 7,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/NativeSupersetOverMiniProgramSectionViewTests.swift)"
+  },
+  "App/NetworkReachabilityAndRetryBackoffSectionView.swift": {
+   "count": 5,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/NetworkReachabilityAndRetryBackoffSectionViewTests.swift)"
+  },
+  "App/PerformanceSignpostSectionView.swift": {
+   "count": 5,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/PerformanceSignpostSectionViewTests.swift)"
+  },
+  "App/PhotoLibraryAndCameraPermissionSectionView.swift": {
+   "count": 7,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/PhotoLibraryAndCameraPermissionSectionViewTests.swift)"
+  },
+  "App/PlayRuntimeAndAuxiliaryBindingSectionView.swift": {
+   "count": 5,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/PlayRuntimeAndAuxiliaryBindingSectionViewTests.swift)"
+  },
+  "App/PrivacyAndSecurityRedactionSectionView.swift": {
+   "count": 5,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/PrivacyAndSecurityRedactionSectionViewTests.swift)"
+  },
+  "App/ProductionSigningAndLocalXcconfigSectionView.swift": {
+   "count": 6,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/ProductionSigningAndLocalXcconfigSectionViewTests.swift)"
+  },
+  "App/ProductionTelemetryAndPrivacyRedactionSectionView.swift": {
+   "count": 5,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/ProductionTelemetryAndPrivacyRedactionSectionViewTests.swift)"
+  },
+  "App/PublishMediaEditorSectionView.swift": {
+   "count": 11,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/PublishMediaEditorSectionViewTests.swift)"
+  },
+  "App/PublishTopicAndCommentModerationSectionView.swift": {
+   "count": 4,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/PublishTopicAndCommentModerationSectionViewTests.swift)"
+  },
+  "App/ReceivedStampsAndPassportToolsSectionView.swift": {
+   "count": 5,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/ReceivedStampsAndPassportToolsSectionViewTests.swift)"
+  },
+  "App/ReformWorkPackagesW02ToW20SectionView.swift": {
+   "count": 6,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/ReformWorkPackagesW02ToW20SectionViewTests.swift)"
+  },
+  "App/RegionalEndpointAllowlistSectionView.swift": {
+   "count": 6,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/RegionalEndpointAllowlistSectionViewTests.swift)"
+  },
+  "App/ReleaseArchiveChecklistSectionView.swift": {
+   "count": 6,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/ReleaseArchiveChecklistSectionViewTests.swift)"
+  },
+  "App/ReleasePreflightDiagnosticsView.swift": {
+   "count": 17,
+   "reason": "Release preflight diagnostics; only ReformWorldHostWorkbenchView embeds it and no screen presents that workbench"
+  },
+  "App/SQLiteAndJSONJournalCorruptionRecoverySectionView.swift": {
+   "count": 4,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/SQLiteAndJSONJournalCorruptionRecoverySectionViewTests.swift)"
+  },
+  "App/SevenDayLaunchCriticalPathSectionView.swift": {
+   "count": 3,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/SevenDayLaunchCriticalPathSectionViewTests.swift)"
+  },
+  "App/SocialGraphAndProfilePrivacySectionView.swift": {
+   "count": 4,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/SocialGraphAndProfilePrivacySectionViewTests.swift)"
+  },
+  "App/StoreKit2SubscriptionAndRefundSectionView.swift": {
+   "count": 7,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/StoreKit2SubscriptionAndRefundSectionViewTests.swift)"
+  },
+  "App/StoryWalkingAndFogSectionView.swift": {
+   "count": 8,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/StoryWalkingFogAndWorkshopUpgradeViewTests.swift, Tests/CoreTests/LocalizationZeroMissingKeysAuditTests.swift)"
+  },
+  "App/TeamMeetingHandshakeSectionView.swift": {
+   "count": 26,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/TeamMeetingHandshakeSectionViewTests.swift)"
+  },
+  "App/ThreeDocumentMasterCrosswalkSectionView.swift": {
+   "count": 7,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/ThreeDocumentMasterCrosswalkSectionViewTests.swift)"
+  },
+  "App/TopicLikeAndSquareEvictionSectionView.swift": {
+   "count": 4,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/TopicLikeAndSquareEvictionSectionViewTests.swift)"
+  },
+  "App/UITestFlowReadinessAnchorSectionView.swift": {
+   "count": 7,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/UITestFlowReadinessAnchorSectionViewTests.swift)"
+  },
+  "App/UITestShardDiagnosticsSectionView.swift": {
+   "count": 7,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/UITestShardDiagnosticsSectionViewTests.swift)"
+  },
+  "App/UltimateReleaseReadinessExecutiveSummaryView.swift": {
+   "count": 1,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/UltimateReleaseReadinessExecutiveSummaryViewTests.swift)"
+  },
+  "App/UnifiedTicketExecutionMatrixSectionView.swift": {
+   "count": 1,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/UnifiedTicketExecutionMatrixSectionViewTests.swift)"
+  },
+  "App/Wave3HandoffStatusSectionView.swift": {
+   "count": 4,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/Wave3HandoffStatusSectionViewTests.swift)"
+  },
+  "App/WeChatAndAppleSignInNonceStateSectionView.swift": {
+   "count": 11,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/WeChatAndAppleSignInNonceStateSectionViewTests.swift)"
+  },
+  "App/WeChatShareCardAndPosterExportSectionView.swift": {
+   "count": 5,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/WeChatShareCardAndPosterExportSectionViewTests.swift)"
+  },
+  "App/WebViewAndExternalSafariSandboxSectionView.swift": {
+   "count": 5,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/WebViewAndExternalSafariSandboxSectionViewTests.swift)"
+  },
+  "App/XcodeGenAndScaffoldDiagnosticsSectionView.swift": {
+   "count": 5,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/XcodeGenAndScaffoldDiagnosticsSectionViewTests.swift)"
+  },
+  "App/ZeroRegressionLegacyServerIsolationSectionView.swift": {
+   "count": 4,
+   "reason": "Diagnostics/audit section not reachable from QuestifyApp in Release; only unit tests reference it (Tests/AppUnitTests/ZeroRegressionLegacyServerIsolationSectionViewTests.swift)"
+  }
+ }
+}

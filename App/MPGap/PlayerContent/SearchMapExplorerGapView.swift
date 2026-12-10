@@ -145,7 +145,7 @@ public struct SearchMapExplorerGapView: View {
                         .cyText(.meta, weight: .semibold)
                         .foregroundStyle(CYDS.Tone.text2)
                         .accessibilityHidden(true)
-                    Text(verbatim: "附近共 \(places.count) 个结果 · 最近")
+                    Text("searchMap.nearby.resultsNearest \(places.count)")
                         .cyText(.cardTitle)
                         .foregroundStyle(CYDS.Tone.text)
                         .monospacedDigit()

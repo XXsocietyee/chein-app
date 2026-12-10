@@ -99,7 +99,7 @@ import SwiftUI
                     Button { preview(editorID, revision: editRevision) } label: { Text("预览原恢复定义修改") }.disabled(!draft.issues.isEmpty)
                     if let review {
                         Text(review.value.text ?? "").font(.caption.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                        Button { apply(review) } label: { Text(verbatim: saveUnconfirmed ? "重试保存原完整项目草稿" : "确认保存原完整项目草稿") }
+                        Button { apply(review) } label: { (saveUnconfirmed ? Text("nativeAuthor.draft.retrySave") : Text("nativeAuthor.draft.confirmSave")) }
                     }
                     Text("随后使用原项目保存、同请求结果恢复及发布。保存后的原项目重载显示读取基线；新共享局按发布快照提供恢复方式，旧局和已保存动作不被追改。").nativeAuthorSupportingCopy()
                 }.disabled(!current)

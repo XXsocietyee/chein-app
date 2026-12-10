@@ -3,12 +3,13 @@ import SwiftUI
 /// Common check fields only; identity and specialized consumers remain untouched and visible in the original preview.
 @MainActor struct NativeComponentAuthorCheckFields: View {
     @ObservedObject var model: NativeConditionAuthorController
+    @Environment(\.locale) private var locale
     private var root: NativeConditionAuthorPath { .init() }
     private var check: [String: ProjectEditJSON] { model.document?.value.object ?? [:] }
     private var binding: NativeComponentAuthorBinding? { model.catalog?.component }
     var body: some View {
         Section("同场景原检定") {
-            LabeledContent("原 checkId", value: check["checkId"]?.text ?? "不可读取")
+            LabeledContent("原 checkId", value: check["checkId"]?.text ?? appLocalized("nativeAuthor.check.unreadable", locale: locale))
             picker("skill", "注册属性 / 原角色技能", options: (binding?.counters ?? []) + (binding?.skills.keys.sorted() ?? []))
             picker("tier", "原难度档", options: ["easy", "medium", "hard"])
             picker("category", "原情境类别", options: ["PHY", "OBS", "SOC", "WIL"], optional: true)
@@ -24,7 +25,7 @@ import SwiftUI
             ForEach(Array(mods.enumerated()), id: \.offset) { i, value in
                 NavigationLink {
                     NativeComponentAuthorModifierFields(model: model, path: root.field("mods").index(i))
-                } label: { Text(value.object?["label"]?.text ?? "未填写说明的修正") }
+                } label: { value.object?["label"]?.text.map { Text(verbatim: $0) } ?? Text("nativeAuthor.check.unlabeledModifier") }
             }.onDelete { model.remove($0, from: root.field("mods")) }
                 .onMove { model.move($0, to: $1, in: root.field("mods")) }
             if check["mods"] == nil || check["mods"]?.array != nil {

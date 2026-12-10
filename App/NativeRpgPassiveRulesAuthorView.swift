@@ -85,7 +85,7 @@ import SwiftUI
                     Button { preview(editorID, revision: editRevision) } label: { Text("预览本主题被动规则修改") }
                     if let review {
                         Text(review.value.text ?? "").font(.caption.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                        Button { apply(review) } label: { Text(verbatim: saveUnconfirmed ? "重试保存原完整项目草稿" : "确认保存原完整项目草稿").fontWeight(.semibold) }
+                        Button { apply(review) } label: { (saveUnconfirmed ? Text("nativeAuthor.draft.retrySave") : Text("nativeAuthor.draft.confirmSave")).fontWeight(.semibold) }
                     }
                     Text("使用原项目保存／同请求恢复／发布后冻结。不会给既有局补开始、到达或线索；TEAM、非当前节点、过目不忘规则仍不因此开放。")
                 }.disabled(!current)

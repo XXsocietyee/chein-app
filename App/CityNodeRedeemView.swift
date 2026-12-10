@@ -172,7 +172,7 @@ extension EnvironmentValues {
                             .accessibilityIdentifier("merchant.cityRedeem.serverMessage")
                     }
                     if let unverified = result.unverifiedServerMessage, !unverified.isEmpty {
-                        Text(verbatim: "服务返回（尚未确认为本次回执）")
+                        Text("cityRedeem.unverifiedServerHeading")
                             .cyText(.meta)
                             .foregroundStyle(palette.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -190,7 +190,7 @@ extension EnvironmentValues {
             if let pending = model.coordinator.pendingScope {
                 Section {
                     if let result = model.coordinator.result, !result.isUnknown {
-                        Text(verbatim: "服务已返回明确结果，但本机待办未能清除，仍保持原有阻断范围。不要重复核销；请联系平台处理。")
+                        Text("cityRedeem.pending.resultNotCleared")
                             .cyText(.body)
                             .foregroundStyle(palette.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -200,7 +200,7 @@ extension EnvironmentValues {
                             .foregroundStyle(palette.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                     } else if pending == .storage {
-                        Text(verbatim: "本机核销待办无法读取或保存，本次未提交。请检查本机存储并联系平台处理；不会自动清除已有待办。")
+                        Text("cityRedeem.pending.storageUnreadable")
                             .cyText(.body)
                             .foregroundStyle(palette.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -209,7 +209,7 @@ extension EnvironmentValues {
                             .cyText(.body)
                             .foregroundStyle(palette.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text(verbatim: "可以核销其他玩家或节点；刷新短码、重新扫码或重新登录都不会重发同一目标。")
+                        Text("cityRedeem.pending.otherTargetsOK")
                             .cyText(.meta)
                             .foregroundStyle(palette.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
