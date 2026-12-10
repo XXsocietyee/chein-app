@@ -16,43 +16,70 @@ import SwiftUI
     var body: some View {
         Group {
             if let flow,flow.isCurrent {
-                Form {
-                    if showsStatus(flow) {
-                        Section {
-                            if flow.state == .loading || flow.state == .submitting || flow.readingCurrent { ProgressView() }
-                            if flow.state == .unknown { NativeChannelFlowNotice(title:Text("d7.channelPersonal.unknown"),symbol:"clock.arrow.circlepath") }
-                            if flow.state == .unavailable { NativeChannelFlowNotice(title:Text("d7.channelPersonal.unavailable"),symbol:"lock") }
-                            if flow.currentReadFailed { Text("d7.channelPersonal.readFailed") }
-                            if flow.state == .appliedHidden { Text("d7.channelPersonal.appliedHidden") }
-                            if flow.hasPending {
-                                Button("d7.channelPersonal.check") { Task { await flow.refresh() } }.disabled(!flow.canRecover)
-                                Button("d7.channelPersonal.retry") { retryConfirmation=true }.disabled(!flow.canRetry)
+                // std-refs Liquid Dark: grouped cards on the canvas (no default Form), spacing separates rows.
+                ScrollView {
+                    VStack(alignment: .leading, spacing: CYDS.Liquid.groupGap) {
+                        if showsStatus(flow) {
+                            CYGroupedCard {
+                                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                                    if flow.state == .loading || flow.state == .submitting || flow.readingCurrent { ProgressView() }
+                                    if flow.state == .unknown { NativeChannelFlowNotice(title:Text("d7.channelPersonal.unknown"),symbol:"clock.arrow.circlepath") }
+                                    if flow.state == .unavailable { NativeChannelFlowNotice(title:Text("d7.channelPersonal.unavailable"),symbol:"lock") }
+                                    if flow.currentReadFailed { Text("d7.channelPersonal.readFailed").fixedSize(horizontal:false,vertical:true) }
+                                    if flow.state == .appliedHidden { Text("d7.channelPersonal.appliedHidden").fixedSize(horizontal:false,vertical:true) }
+                                    if flow.hasPending {
+                                        Button("d7.channelPersonal.check") { Task { await flow.refresh() } }
+                                            .buttonStyle(.cy(.secondary)).disabled(!flow.canRecover)
+                                        Button("d7.channelPersonal.retry") { retryConfirmation=true }
+                                            .buttonStyle(.cy(.secondary)).disabled(!flow.canRetry)
+                                    }
+                                }
+                                .padding(.horizontal, CYDS.Space.x4)
+                                .padding(.vertical, CYDS.Space.x2)
+                            }
+                        }
+                        if let value=flow.currentState {
+                            personalSection("d7.channelPersonal.list") {
+                                CYCardRow(systemImage: value.pinned ? "pin.slash" : "pin",
+                                          title: LocalizedStringKey(value.pinned ? "d7.channelPersonal.unpin" : "d7.channelPersonal.pin"),
+                                          action: { prepare(flow,.pinned,!value.pinned) })
+                                CYCardRow(systemImage: value.hidden ? "eye" : "eye.slash",
+                                          title: LocalizedStringKey(value.hidden ? "d7.channelPersonal.show" : "d7.channelPersonal.hide"),
+                                          action: { prepare(flow,.hidden,!value.hidden) })
+                            }
+                            .disabled(!flow.canPrepare)
+                            personalSection("d7.channelPersonal.notifications") {
+                                CYCardRow(systemImage: "bell", title: "d7.channelPersonal.mute") {
+                                    Text(muteStatus(value))
+                                        .cyText(.label, weight: .regular)
+                                        .foregroundStyle(CYDS.Tone.text2)
+                                        .multilineTextAlignment(.trailing)
+                                        .fixedSize(horizontal:false,vertical:true)
+                                }
+                                if !value.permanentMuted {
+                                    CYCardRow(systemImage: "bell.slash", title: "d7.channelPersonal.muteOn", action: { prepare(flow,.muted,true) })
+                                        .disabled(!flow.canPrepare)
+                                }
+                                if value.muted || value.permanentMuted || value.mutedUntil != nil {
+                                    CYCardRow(systemImage: "bell.badge", title: "d7.channelPersonal.muteOff", action: { prepare(flow,.muted,false) })
+                                        .disabled(!flow.canPrepare)
+                                }
+                            }
+                        }
+                        if flow.state == .reviewing {
+                            CYGroupedCard {
+                                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                                    if let reviewing { Text(LocalizedStringKey(reviewKey(reviewing))).fixedSize(horizontal:false,vertical:true) }
+                                    Button("d7.channelPersonal.confirm") { Task { await flow.confirm() } }.nativeChannelFlowAction()
+                                    Button("d7.channelPersonal.cancel") { flow.cancelReview() }.buttonStyle(.cy(.secondary))
+                                }
+                                .padding(.horizontal, CYDS.Space.x4)
+                                .padding(.vertical, CYDS.Space.x2)
                             }
                         }
                     }
-                    if let value=flow.currentState {
-                        Section {
-                            Button(LocalizedStringKey(value.pinned ? "d7.channelPersonal.unpin" : "d7.channelPersonal.pin")) { prepare(flow,.pinned,!value.pinned) }
-                            Button(LocalizedStringKey(value.hidden ? "d7.channelPersonal.show" : "d7.channelPersonal.hide")) { prepare(flow,.hidden,!value.hidden) }
-                        } header: { Text("d7.channelPersonal.list") }
-                        .disabled(!flow.canPrepare)
-                        Section {
-                            LabeledContent { Text(muteStatus(value)) } label: { Text("d7.channelPersonal.mute") }
-                            if !value.permanentMuted {
-                                Button("d7.channelPersonal.muteOn") { prepare(flow,.muted,true) }.disabled(!flow.canPrepare)
-                            }
-                            if value.muted || value.permanentMuted || value.mutedUntil != nil {
-                                Button("d7.channelPersonal.muteOff") { prepare(flow,.muted,false) }.disabled(!flow.canPrepare)
-                            }
-                        } header: { Text("d7.channelPersonal.notifications") }
-                    }
-                    if flow.state == .reviewing {
-                        Section {
-                            if let reviewing { Text(LocalizedStringKey(reviewKey(reviewing))).fixedSize(horizontal:false,vertical:true) }
-                            Button("d7.channelPersonal.confirm") { Task { await flow.confirm() } }.nativeChannelFlowAction()
-                            Button("d7.channelPersonal.cancel") { flow.cancelReview() }
-                        }
-                    }
+                    .padding(.horizontal, CYDS.Liquid.margin)
+                    .padding(.vertical, CYDS.Space.x4)
                 }
                 .refreshable { await flow.refresh() }
                 // std-refs Liquid Dark: non-destructive confirm = tier-1 floating dialog.
@@ -84,6 +111,17 @@ import SwiftUI
         .task { while !Task.isCancelled { if let flow,!flow.isCurrent { close() };do { try await Task.sleep(nanoseconds:500_000_000) } catch { return } } }
         .onChange(of:scenePhase) { _,phase in if phase == .active { Task { await open() } } else { close() } }
         .onDisappear { close() }.privacySensitive()
+    }
+    /// Section title over one grouped card (std-refs: no list chrome, 24 pt between groups).
+    private func personalSection<Rows: View>(_ title: LocalizedStringKey, @ViewBuilder rows: () -> Rows) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text(title)
+                .cyText(.label)
+                .foregroundStyle(CYDS.Tone.text2)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, CYDS.Space.x1)
+            CYGroupedCard { rows() }
+        }
     }
     private func showsStatus(_ flow: NativeChannelPersonalStateFlow) -> Bool {
         if flow.readingCurrent || flow.currentReadFailed || flow.hasPending { return true }

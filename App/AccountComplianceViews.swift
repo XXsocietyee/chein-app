@@ -423,8 +423,16 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                 }
             }
             .themeDomain(.player)
+            .cySheet(detents: [.large])
         }
         .cyToast(message: $toastMessage, tone: toastTone)
+    }
+    /// The cancellation flow's one white primary (§5): 预检 (notice), 下一步 (verify) or 登录 (fresh login) — one per
+    /// step, so only one is ever on screen. The key doubles as the accessibility identifier.
+    private func stepPrimary(_ key: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text(LocalizedStringKey(key)) }
+            .buttonStyle(.cy(.primary))
+            .accessibilityIdentifier(key)
     }
     /// marketing-consent `state === 'loading'` and the cancellation scene's first 正在核验注销条件.
     /// A marketing save leaves `marketingLoaded` true, so the merchant groups stay on screen.
@@ -617,7 +625,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                                 .disabled(!model.state.localCancellationConsent.allowsNewConsent)
                                 .accessibilityIdentifier("compliance.agreeNotice")
                         } else { Text("compliance.legalMissing") }
-                        Button("compliance.precheck") {
+                        stepPrimary("compliance.precheck") {
                             guard let intent = model.cancellationIntent() else { return }
                             let displayedVersion = document?.version
                             let documentWasRead = document != nil
@@ -625,10 +633,8 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                             // B-DR-04: the notice step only reads the precheck; AGREE is recorded in apply(), after SMS (MP order).
                             Task { await model.precheckOnContract(documentRead: documentWasRead, explicitAgreement: explicitlyAgreed, expectedConsentVersion: displayedVersion, intent: intent) }
                         }
-                        .buttonStyle(.cy(.primary))
                         .disabled(document?.version.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false
                             || !agreement || !model.state.localCancellationConsent.allowsNewConsent)
-                        .accessibilityIdentifier("compliance.precheck")
                     }
                 }
             }
@@ -665,13 +671,12 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                     CYCodeField(code: $code, length: 6)
                         .accessibilityIdentifier("compliance.code")
                 }
-                Button("compliance.review") {
+                stepPrimary("compliance.review") {
                     guard model.cancellationIntent() != nil else { return }
                     model.rememberContractCode(code)
                     model.coordinator.prepareReview(code: code); code = ""
                 }
-                .buttonStyle(.cy(.primary))
-                .disabled(!model.state.smsSent || !model.state.localCancellationConsent.allowsNewConsent).accessibilityIdentifier("compliance.review")
+                .disabled(!model.state.smsSent || !model.state.localCancellationConsent.allowsNewConsent)
             }
         case .verificationUnavailable:
             Section { eligibleSceneLead }
@@ -722,12 +727,10 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
             } description: {
                 EmptyView()
             } actions: { CYStateActions {
-                Button {
+                stepPrimary("compliance.signIn") {
                     dismiss()
                     PlayerJourneySignInBridge.shared.request()
-                } label: { Text("compliance.signIn") }
-                .buttonStyle(.cy(.primary))
-                .accessibilityIdentifier("compliance.signIn")
+                }
             } }
         case .denied:
             // DENIED: title, empty sub, 刷新 (loginToRead reloads the status).

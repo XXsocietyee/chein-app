@@ -217,6 +217,7 @@ import SwiftUI
                     guard let pending = consequenceReview, pending.id == review?.id else { consequenceReview = nil; return }
                     consequenceReview = nil; consequenceAccepted = pending.id; Task { await confirm(pending) }
                 }
+                .cySheet() // §7 tier 2: detents + grabber on the consequence sheet.
 
             }
         }

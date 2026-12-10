@@ -282,7 +282,7 @@ import SwiftUI
             if let deletion {
                 SquareDeletionConfirmView(target: item.target, excerpt: SquareDeletionConfirmView.excerpt(post?.contents), coordinator: deletion)
             }
-        }.presentationDetents([.medium, .large]) }
+        }.cySheet() }
         .onChange(of: deletion?.phase) { _, phase in
             // A confirmed comment deletion refreshes the thread; a deleted post leaves no stale body on screen.
             if case .done(let target)? = phase { if case .post = target { post = nil; comments = SquareCommentPagination() } else { Task { await reload() } } }
@@ -1645,6 +1645,12 @@ struct SquareDetailIssueView: View {
         case .failed: return "square.detail.failed"
         }
     }
+    /// The state's one white primary (§5): 重试 for a failed read, 返回 for an expired link. The kinds are exclusive.
+    private func statePrimary(_ title: LocalizedStringKey, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.cy(.primary, fullWidth: false))
+            .accessibilityIdentifier(identifier)
+    }
     var body: some View {
         ContentUnavailableView {
             Label {
@@ -1667,11 +1673,10 @@ struct SquareDetailIssueView: View {
             }
         } actions: { CYStateActions {
             if kind == .failed {
-                Button("square.retry", action: retry).buttonStyle(.cy(.primary, fullWidth: false)).accessibilityIdentifier("square.retry")
+                statePrimary("square.retry", identifier: "square.retry", action: retry)
             }
             if kind == .gone {
-                Button(LocalizedStringKey("common.back"), action: back).buttonStyle(.cy(.primary, fullWidth: false))
-                    .accessibilityIdentifier("square.detail.back")
+                statePrimary("common.back", identifier: "square.detail.back", action: back)
             } else {
                 Button("square.detail.back", action: back).buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("square.detail.back")

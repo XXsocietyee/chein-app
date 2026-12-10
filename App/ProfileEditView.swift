@@ -664,9 +664,7 @@ struct ProfileEditView: View {
                             Label("profile.edit.signIn", systemImage: "person.crop.circle.badge.exclamationmark")
                         } actions: { CYStateActions {
                             if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
-                                Button("mp.common.signIn", action: signIn)
-                                    .buttonStyle(.cy(.primary))
-                                    .accessibilityIdentifier("profile.edit.signIn")
+                                statePrimary(identifier: "profile.edit.signIn", action: signIn) { Text("mp.common.signIn") }
                             }
                         } }
                     }
@@ -692,9 +690,7 @@ struct ProfileEditView: View {
                                 ContentUnavailableView {
                                     Label("profile.edit.loadUnavailable", systemImage: "person.crop.circle.badge.exclamationmark")
                                 } description: { Text("profile.edit.loadUnavailableHint") } actions: { CYStateActions {
-                                    Button(action: reloadTapped) { Text("mp.common.reload") }
-                                        .buttonStyle(.cy(.primary))
-                                        .accessibilityIdentifier("profile.edit.loadRetry")
+                                    statePrimary(identifier: "profile.edit.loadRetry", action: reloadTapped) { Text("mp.common.reload") }
                                 } }
                                 .accessibilityIdentifier("profile.edit.loadUnavailable")
                             }
@@ -1035,6 +1031,15 @@ struct ProfileEditView: View {
         }
     }
 
+    /// The page's one white primary (§5) for the exclusive states: sign in (signed out), reload (first read failed)
+    /// and the 保存中… bar (a loaded profile saving). They never render together.
+    private func statePrimary<L: View>(identifier: String, fullWidth: Bool = true, action: @escaping () -> Void,
+                                           @ViewBuilder label: () -> L) -> some View {
+        Button(action: action, label: label)
+            .buttonStyle(.cy(.primary, fullWidth: fullWidth))
+            .accessibilityIdentifier(identifier)
+    }
+
     private var editorNavigation: some View {
         editorForm
         .cyPushedChrome(domain: .player)
@@ -1042,16 +1047,14 @@ struct ProfileEditView: View {
             if model.coordinator.identity != nil, model.coordinator.isConfigured, model.coordinator.snapshot != nil {
                 // gerenziliao.wxml:94-95: the bar reads 保存, and 保存中… while saveInfo is in flight.
                 if savingProfile {
-                    Button {} label: {
+                    statePrimary(identifier: "profile.edit.review", fullWidth: true, action: {}) {
                         HStack(spacing: CYDS.Space.x2) {
                             ProgressView()
                             Text("profile.edit.savingButton")
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.primary, fullWidth: true))
                     .disabled(true)
-                    .accessibilityIdentifier("profile.edit.review")
                 } else {
                     CYSubmitButton("profile.edit.review", doneTitle: "profile.edit.saved", phase: submitPhase, kind: .primary, fullWidth: true) {
                         Task { await saveProfile() }

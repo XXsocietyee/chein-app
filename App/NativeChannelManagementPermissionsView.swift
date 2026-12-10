@@ -70,6 +70,8 @@ private func ncmPermissionText(_ key: String) -> Text { Text(LocalizedStringKey(
                             } header: { permissionHeader("myEffectivePermissions") }
                         }
                     }
+                    // Pickers stay native (tri-state per capability); the grouped Form sits on the Liquid canvas.
+                    .scrollContentBackground(.hidden)
                     .refreshable { await model.loadPermissions(channelID); selectOriginal() }
                 } else if model.busy {
                     ProgressView { Text("cy.state.loading") }

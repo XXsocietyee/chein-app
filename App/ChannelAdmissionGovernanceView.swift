@@ -26,81 +26,99 @@ import SwiftUI
     @Environment(\.locale) private var locale
 
     var body: some View {
-        Form {
-            Section {
-                LabeledContent {
-                    Text(verbatim: String(spaceID))
-                        .monospacedDigit()
-                } label: {
-                    Text("admission.space")
+        // std-refs Liquid Dark: pill fields + grouped cards on the canvas, one white primary pinned at the bottom.
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Liquid.groupGap) {
+                CYGroupedCard {
+                    CYCardRow(systemImage: "number", title: "admission.space") {
+                        Text(verbatim: String(spaceID))
+                            .cyText(.bodyCompact)
+                            .monospacedDigit()
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("admission.space"))
+                    .accessibilityValue(Text(verbatim: String(spaceID)))
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("admission.space"))
-                .accessibilityValue(Text(verbatim: String(spaceID)))
-                field("admission.reason", text: $reason)
-                field("admission.note", text: $note)
-                field("admission.invite", text: $inviteID)
-                field("admission.application", text: $applicationID)
-                field("admission.reasonCode", text: $reasonCode)
-            }
-            .listRowBackground(CYDS.Tone.card)
 
-            Section {
-                Button { Task { await submit() } } label: {
-                    Label("admission.submit", systemImage: "paperplane.fill")
+                VStack(spacing: CYDS.Liquid.fieldGap) {
+                    field("admission.reason", text: $reason)
+                    field("admission.note", text: $note)
+                    field("admission.invite", text: $inviteID, kind: .number)
+                    field("admission.application", text: $applicationID, kind: .number)
+                    field("admission.reasonCode", text: $reasonCode, kind: .number)
                 }
-                .disabled(catalog == nil || sending)
-                .accessibilityLabel(Text("admission.submit"))
 
-                Menu {
-                    Button("admission.cancel") { Task { await cancel() } }
-                    Button("admission.approve") { Task { await approve() } }
-                    Button("admission.reject") { Task { await reject() } }
-                    Button("admission.leave") { Task { await leave() } }
-                    Button("admission.pause") { Task { await pause(true) } }
-                    Button("admission.unpause") { Task { await pause(false) } }
-                    Button("admission.revokeInvite") { Task { await revoke() } }
-                    Divider()
-                    recoverButton("admission.recoverSubmit", submitID)
-                    recoverButton("admission.recoverCancel", cancelID)
-                    recoverButton("admission.recoverApprove", approveID)
-                    recoverButton("admission.recoverReject", rejectID)
-                    recoverButton("admission.recoverLeave", leaveID)
-                    recoverButton("admission.recoverPause", lastPauseID)
-                    recoverButton("admission.recoverInvite", revokeID)
-                } label: {
-                    Label(moreTitle, systemImage: "ellipsis.circle")
-                }
-                .disabled(sending)
-                .accessibilityLabel(Text(verbatim: moreTitle))
-            }
-            .listRowBackground(CYDS.Tone.card)
-
-            Section {
-                if sending {
-                    ProgressView("admission.sending")
-                        .accessibilityLabel(Text("admission.sending"))
-                }
-                if !message.isEmpty {
-                    Text(LocalizedStringKey(message))
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                ForEach([submitID, cancelID, approveID, rejectID, leaveID, lastPauseID, revokeID].compactMap { $0 }, id: \.self) { id in
-                    Text(verbatim: shownID(id))
-                        .font(.footnote)
-                        .foregroundStyle(CYDS.Tone.text3)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
+                if sending || !message.isEmpty || !requestIDs.isEmpty {
+                    CYGroupedCard {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                            if sending {
+                                ProgressView("admission.sending")
+                                    .accessibilityLabel(Text("admission.sending"))
+                            }
+                            if !message.isEmpty {
+                                Text(LocalizedStringKey(message))
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            ForEach(requestIDs, id: \.self) { id in
+                                Text(verbatim: shownID(id))
+                                    .font(.footnote)
+                                    .foregroundStyle(CYDS.Tone.text3)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .textSelection(.enabled)
+                            }
+                        }
+                        .padding(.horizontal, CYDS.Space.x4)
+                        .padding(.vertical, CYDS.Space.x2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
             }
-            .listRowBackground(CYDS.Tone.card)
+            .padding(.horizontal, CYDS.Liquid.margin)
+            .padding(.vertical, CYDS.Space.x4)
         }
         .scrollDismissesKeyboard(.interactively)
+        .cyBottomCTA {
+            Button { Task { await submit() } } label: {
+                Label("admission.submit", systemImage: "paperplane.fill")
+            }
+            .buttonStyle(.cyLiquid(.primary, isLoading: sending))
+            .disabled(catalog == nil || sending)
+            .accessibilityLabel(Text("admission.submit"))
+
+            Menu {
+                Button("admission.cancel") { Task { await cancel() } }
+                Button("admission.approve") { Task { await approve() } }
+                Button("admission.reject") { Task { await reject() } }
+                Button("admission.leave") { Task { await leave() } }
+                Button("admission.pause") { Task { await pause(true) } }
+                Button("admission.unpause") { Task { await pause(false) } }
+                Button("admission.revokeInvite") { Task { await revoke() } }
+                Divider()
+                recoverButton("admission.recoverSubmit", submitID)
+                recoverButton("admission.recoverCancel", cancelID)
+                recoverButton("admission.recoverApprove", approveID)
+                recoverButton("admission.recoverReject", rejectID)
+                recoverButton("admission.recoverLeave", leaveID)
+                recoverButton("admission.recoverPause", lastPauseID)
+                recoverButton("admission.recoverInvite", revokeID)
+            } label: {
+                Label(moreTitle, systemImage: "ellipsis.circle")
+            }
+            .buttonStyle(.cyLiquid(.secondary))
+            .disabled(sending)
+            .accessibilityLabel(Text(verbatim: moreTitle))
+        }
         .nativeChannelScreen()
         .navigationTitle(Text("admission.title"))
         .navigationBarTitleDisplayMode(.inline)
         .privacySensitive()
+    }
+
+    /// Request ids shown for support (one per action that has sent).
+    private var requestIDs: [String] {
+        [submitID, cancelID, approveID, rejectID, leaveID, lastPauseID, revokeID].compactMap { $0 }
     }
 
     /// Menu title. Catalog key `ui.cloud05.admission.more` (docs/release/ui-strings-cloud-05.json).
@@ -108,8 +126,8 @@ import SwiftUI
         appLocalized("ui.cloud05.admission.more", locale: locale)
     }
 
-    private func field(_ key: LocalizedStringKey, text: Binding<String>) -> some View {
-        TextField(key, text: text)
+    private func field(_ key: LocalizedStringKey, text: Binding<String>, kind: CYPillFieldKind = .text) -> some View {
+        CYPillField(key, text: text, kind: kind)
     }
 
     private func recoverButton(_ title: LocalizedStringKey, _ requestID: String?) -> some View {

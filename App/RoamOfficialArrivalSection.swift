@@ -86,9 +86,12 @@ extension EnvironmentValues {
             HStack {
                 Text("roam.official.overlayTitle")
                 Spacer()
-                CYPopCloseButton(action: onClose)
-                .accessibilityLabel(Text("roam.official.close"))
-                .accessibilityIdentifier("roam.official.close")
+                // std-refs: an inline section is no pop-up, so no drawn ✕ — a §5 text link (≥ 44 pt hit area).
+                Button("action.close", action: onClose)
+                    .buttonStyle(.cy(.text, fullWidth: false))
+                    .textCase(nil)
+                    .accessibilityLabel(Text("roam.official.close"))
+                    .accessibilityIdentifier("roam.official.close")
             }
         }
         .task(id: target) { await load() }

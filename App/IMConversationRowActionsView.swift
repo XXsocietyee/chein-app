@@ -160,7 +160,7 @@ struct IMConversationRowButtonToken: Equatable {
     @ViewBuilder private func phaseContent(_ appearance: UUID?) -> some View {
         switch model.state {
         case .reviewing:
-            Button {
+            reviewPrimary(identifier: "im.row.confirm") {
                 guard let token = model.prepare(.confirm, appearance: appearance) else { return }
                 Task { _ = await model.perform(token) }
             } label: {
@@ -169,26 +169,18 @@ struct IMConversationRowButtonToken: Equatable {
                 } icon: {
                     if let symbol = model.actions.action?.symbolName { Image(systemName: symbol) }
                 }
-                .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.primary))
-            .disabled(model.isActionPending)
-            .accessibilityIdentifier("im.row.confirm")
         case .submitting:
             CYLoadingState("im.full.submitting", messageIdentifier: "im.row.submitting")
         case .outcomeUnknown:
             Text("d7.rowActions.unknown")
                 .foregroundStyle(CYColor.textSecondary)
-            Button {
+            reviewPrimary(identifier: "im.row.retrySame") {
                 guard let token = model.prepare(.retryUnchanged, appearance: appearance) else { return }
                 Task { _ = await model.perform(token) }
             } label: {
                 Label("d7.rowActions.retry", systemImage: "arrow.clockwise")
-                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.primary))
-            .disabled(model.isActionPending)
-            .accessibilityIdentifier("im.row.retrySame")
         case .acknowledged:
             if model.actions.hasMatchingAcknowledgment {
                 Label {
@@ -214,6 +206,17 @@ struct IMConversationRowButtonToken: Equatable {
             Text("im.full.disabled")
                 .foregroundStyle(CYColor.textSecondary)
         }
+    }
+    /// The one white primary of this sheet (§5): confirm while reviewing, retry-unchanged after an unknown outcome.
+    /// The states are exclusive, so the sheet never shows two.
+    private func reviewPrimary<L: View>(identifier: String, action: @escaping () -> Void,
+                                        @ViewBuilder label: () -> L) -> some View {
+        Button(action: action) {
+            label().frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.cy(.primary))
+        .disabled(model.isActionPending)
+        .accessibilityIdentifier(identifier)
     }
     private var isReviewing: Bool {
         if case .reviewing = model.state { return true }
