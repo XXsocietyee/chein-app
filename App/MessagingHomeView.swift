@@ -183,7 +183,7 @@ private struct MessagingConversationListView: View {
                 }
             }
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(CYDS.Tone.bg)
     }
