@@ -174,6 +174,7 @@ struct PlayChapterPickRow: Identifiable, Equatable {
     let current: Int?
     let onPick: (Int?) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
 
     var body: some View {
         NavigationStack {
@@ -218,8 +219,8 @@ struct PlayChapterPickRow: Identifiable, Equatable {
         case .locked: base = Text("mpd.chapters.lockedSub \(item.nodeCount)")
         case .open: base = Text("mpd.chapters.openSub \(item.nodeCount)")
         }
-        guard let km = item.mileage else { return base }
-        return base + Text(verbatim: " · " + km.formatted(.number.precision(.fractionLength(0...1))) + "km")
+        guard let km = item.mileage, let distance = LocaleDisplay.distance(kilometers: km, locale: locale) else { return base }
+        return base + Text(verbatim: " · " + distance)
     }
 
     private func row(title: Text, subtitle: Text, selected: Bool, locked: Bool = false, meta: Text? = nil, cover: String? = nil) -> some View {
