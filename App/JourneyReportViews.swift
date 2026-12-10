@@ -1207,7 +1207,7 @@ struct JourneySettleView: View {
             VStack(spacing: CYDS.Space.x4) {
                 Image(systemName: "star.fill")
                     .font(.largeTitle).imageScale(.large)
-                    .foregroundStyle(CYDS.Tone.warning)
+                    .foregroundStyle(.yellow)
                     .cySuccessBounce(trigger: thanksPop)
                     .accessibilityHidden(true)
                 Text("mp.settle.thanks")
