@@ -167,7 +167,8 @@ import SwiftUI
                         } label: {
                             Text("club.detail.events.publish")
                         }
-                        .buttonStyle(.cy(.primary))
+                        // pp2: the MP cy-empty CTA; the page's one primary is 创建系列场次 (容量与候补).
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("clubOpsEvent.publishTopic")
                     }
                 } }
