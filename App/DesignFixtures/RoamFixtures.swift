@@ -337,7 +337,7 @@ private struct RoamFogEngineFixture: View {
 
     private var litCellsText: String {
         guard unknown == nil else { return "—" }
-        return "\(confirmed.count) 格"
+        return Locale.current.language.languageCode?.identifier == "zh" ? "\(confirmed.count) 格" : "\(confirmed.count) cells"
     }
 
     private var fogTopBar: some View {
@@ -347,7 +347,7 @@ private struct RoamFogEngineFixture: View {
                     .cyText(.label)
                     .foregroundStyle(light ? Color.black : CYDS.Tone.text)
                     .accessibilityHidden(true)
-                Text(verbatim: "迷雾探索")
+                Text(verbatim: Locale.current.language.languageCode?.identifier == "zh" ? "迷雾探索" : "City Fog")
                     .cyText(.sectionTitle)
                     .foregroundStyle(light ? Color.black : CYDS.Tone.text)
             }
@@ -367,7 +367,7 @@ private struct RoamFogEngineFixture: View {
     private var fogBottomDock: some View {
         HStack(spacing: CYDS.Space.x2) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: "探索面积")
+                Text(verbatim: Locale.current.language.languageCode?.identifier == "zh" ? "探索面积" : "Area")
                     .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.text2)
                     .lineLimit(1)
@@ -385,7 +385,7 @@ private struct RoamFogEngineFixture: View {
                 .frame(height: 28)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: "今日点亮")
+                Text(verbatim: Locale.current.language.languageCode?.identifier == "zh" ? "今日点亮" : "Lit today")
                     .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.text2)
                     .lineLimit(1)
@@ -407,7 +407,7 @@ private struct RoamFogEngineFixture: View {
                     Image(systemName: "camera.fill")
                         .cyText(.label)
                         .accessibilityHidden(true)
-                    Text(verbatim: "拍照打卡")
+                    Text(verbatim: Locale.current.language.languageCode?.identifier == "zh" ? "拍照打卡" : "Photo check-in")
                         .cyText(.label)
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)

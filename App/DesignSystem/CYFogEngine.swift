@@ -31,13 +31,22 @@ enum CYFogCoverageReading: Equatable {
 struct CYFogCoverageBadge: View {
     let reading: CYFogCoverageReading
     var body: some View {
-        HStack(spacing: CYSpacing.sm) {
-            Text("roam.fog.coverage.explored").cyText(.meta).foregroundStyle(CYColor.textSecondary)
-            Text(verbatim: reading.percentText).cyText(.bodyMedium).monospacedDigit().foregroundStyle(CYColor.textPrimary)
-            if reading.pending > 0 {
-                Text(verbatim: "·").foregroundStyle(CYColor.textTertiary)
-                Text("roam.fog.coverage.unconfirmed \(reading.pending)").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+        // English is longer than Chinese: one line when it fits, otherwise the pending count drops to a second line.
+        // Words never hyphenate inside the pill.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: CYSpacing.sm) {
+                explored
+                if reading.pending > 0 {
+                    Text(verbatim: "·").foregroundStyle(CYColor.textTertiary)
+                    pendingText
+                }
             }
+            .fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 0) {
+                explored.fixedSize(horizontal: true, vertical: false)
+                if reading.pending > 0 { pendingText }
+            }
+            .padding(.vertical, CYSpacing.xs)
         }
         .padding(.horizontal, CYSpacing.md).frame(minHeight: 36)
         .background(.regularMaterial, in: Capsule(style: .continuous))
@@ -45,6 +54,15 @@ struct CYFogCoverageBadge: View {
         .accessibilityLabel(Text("roam.fog.coverage.explored"))
         .accessibilityValue(Text(verbatim: reading.percentText))
         .accessibilityIdentifier("roam.fog.coverage")
+    }
+    private var explored: some View {
+        HStack(spacing: CYSpacing.sm) {
+            Text("roam.fog.coverage.explored").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+            Text(verbatim: reading.percentText).cyText(.bodyMedium).monospacedDigit().foregroundStyle(CYColor.textPrimary)
+        }
+    }
+    private var pendingText: some View {
+        Text("roam.fog.coverage.unconfirmed \(reading.pending)").cyText(.meta).foregroundStyle(CYColor.textSecondary)
     }
 }
 
