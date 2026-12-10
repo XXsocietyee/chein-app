@@ -7,6 +7,7 @@ import SwiftUI
     @Environment(\.locale) private var locale
     @State private var confirmsCancel = false
     @State private var reapplying = false
+    @State private var toast: String?
     /// Source `cancelPending`: an unconfirmed withdraw of this application (FIN-12-4).
     private var cancelPending: Bool {
         guard let pending = model.overview?.pending else { return false }
@@ -24,26 +25,28 @@ import SwiftUI
             }
             if let row = model.detail, row.id == applicationID {
                 Section {
+                    // MP state-notice: headline leading, tag trailing. 驳回原因 sits under that row.
                     VStack(alignment: .leading, spacing: 6) {
-                        if cancelPending {
-                            // Source 撤回结果未确认 · 待确认.
-                            Label { Text(verbatim: invoiceString("pendingTag")) } icon: { Image(systemName: "clock.badge.questionmark").foregroundStyle(CYColor.warningText) }
-                                .font(.footnote).foregroundStyle(.secondary)
-                            invoiceText("write.cancel.unknown").font(.headline)
-                        } else {
-                            // MP invoice-detail state-notice tag: the issuing group reads 开具中 (list chips keep 处理中).
-                            Label { Text(verbatim: invoiceString(row.status.playerState == .issuing ? "detailTag.issuing" : row.status.labelKey)) } icon: { Image(systemName: row.status.chipSymbol).foregroundStyle(row.status.chipTint) }
-                                .font(.footnote).foregroundStyle(.secondary)
-                            invoiceText(row.status.noticeKey).font(.headline)
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(verbatim: noticeHeadline(row))
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Text(verbatim: noticeTag(row))
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(noticeTagColor(row))
+                        }
+                        if row.status == .rejected, !cancelPending, let reason = row.rejectReason, !reason.isEmpty {
+                            Text(verbatim: appLocalized("g6a11y.labelValue \(invoiceString("rejectReason")) \(reason)", locale: locale))
+                                .font(.caption)
+                                .foregroundStyle(CYDS.Tone.text3)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("invoice.detail.notice")
-                    if row.status == .rejected, let reason = row.rejectReason, !reason.isEmpty {
-                        LabeledContent { Text(verbatim: reason) } label: { invoiceText("rejectReason") }
-                    }
                 }
                 Section {
                     LabeledContent { Text(verbatim: row.titleName) } label: { invoiceText("titleName") }
@@ -54,42 +57,46 @@ import SwiftUI
                     if let tax = row.taxNoMasked, !tax.isEmpty {
                         LabeledContent { Text(verbatim: tax).speechSpellsOutCharacters() } label: { invoiceText("taxNo") }
                     }
-                    // Source 开票单位 (FIN-12-3): the issuer the orders were applied under.
-                    if let issuer = issuerName(row) {
+                    // Source 开票单位: the application issuer, hidden when the server sends none.
+                    if let issuer = row.issuerName?.trimmingCharacters(in: .whitespacesAndNewlines), !issuer.isEmpty {
                         LabeledContent { Text(verbatim: issuer) } label: { invoiceText("issuer") }
                     }
                     if row.status == .issued {
                         if let number = row.invoiceNo, !number.isEmpty {
                             LabeledContent { Text(verbatim: number).speechSpellsOutCharacters().textSelection(.enabled) } label: { invoiceText("invoiceNo") }
                         }
-                        // Source hides 开具时间 when the server has none (FIN-12-6).
-                        if row.issuedAt != nil {
-                            LabeledContent { Text(verbatim: invoiceTime(row.issuedAt, locale: locale)) } label: { invoiceText("issuedAt") }
+                        // Source hides 开具时间 when timeText is empty.
+                        let issued = invoiceLaunchLiveTime(row.issuedAt, locale: locale)
+                        if !issued.isEmpty {
+                            LabeledContent { Text(verbatim: issued) } label: { invoiceText("issuedAt") }
                         }
                     }
                 } header: { invoiceText("information") }
                 Section {
                     ForEach(row.orders, id: \.orderId) { order in
                         LabeledContent {
-                            Text(verbatim: invoiceLaunchDisplayedAmount(order.amount, locale: locale)).monospacedDigit()
-                        } label: { Text(verbatim: orderName(order)) }
+                            Text(verbatim: invoiceLaunchLiveAmount(order.amount, locale: locale)).monospacedDigit()
+                        } label: { Text(verbatim: invoiceLaunchOrderName(order, locale: locale)) }
                     }
                     LabeledContent {
-                        Text(verbatim: invoiceLaunchDisplayedAmount(row.totalAmount, locale: locale)).monospacedDigit()
+                        Text(verbatim: invoiceLaunchLiveAmount(row.totalAmount, locale: locale)).monospacedDigit()
                     } label: { invoiceText("invoiceAmount") }
                 } header: { invoiceText("includedOrders") }
                 Section {
                     if row.status == .submitted && !cancelPending && model.allows(.cancel) {
-                        Button(role: .destructive) { confirmsCancel = true } label: { invoiceText("withdraw") }
+                        Button(role: .destructive) { confirmsCancel = true } label: { invoiceText("withdraw").frame(maxWidth: .infinity) }
+                            .buttonStyle(.cy(.destructive))
                             .accessibilityIdentifier("invoice.cancel")
                     }
                     // Source 重新申请 on a rejected application (FIN-12-1). Apply stays behind the existing permit.
                     if row.status == .rejected && !cancelPending && model.allows(.apply) {
-                        Button { reapplying = true } label: { invoiceText("reapply") }
+                        Button { reapplying = true } label: { invoiceText("reapply").frame(maxWidth: .infinity) }
+                            .buttonStyle(.cy(.primary))
                             .accessibilityIdentifier("invoice.reapply")
                     }
                     if cancelPending {
-                        Button { Task { await model.refresh(manual: true); await model.loadDetail(applicationID) } } label: { invoiceText("refresh") }
+                        Button { Task { await model.refresh(manual: true); await model.loadDetail(applicationID) } } label: { invoiceText("refresh").frame(maxWidth: .infinity) }
+                            .buttonStyle(.cy(.primary))
                             .disabled(model.busy)
                             .accessibilityIdentifier("invoice.detail.refresh")
                     }
@@ -116,24 +123,32 @@ import SwiftUI
             }
         }
         .navigationDestination(isPresented: $reapplying) { InvoiceLaunchApplyView(model: model, onSignIn: onSignIn) }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let notice = model.writeNotice, notice.action == .cancel {
-                InvoiceLaunchWriteNoticeView(notice: notice)
-                    .padding()
-                    .background(.bar)
-            }
+        // A refused withdraw toasts 撤回未完成. An unconfirmed one stays on the state card (source cancelPending).
+        .onChange(of: model.writeNotice) { _, notice in
+            guard let notice, notice.action == .cancel, notice.kind != .unknown else { return }
+            toast = invoiceString("write.cancel.failed")
         }
+        .cyToast(verbatimMessage: $toast, tone: .warning)
         .cyPushedChrome(domain: .player)
         .cyDomainScreen(.player)
     }
-    private func issuerName(_ row: InvoiceLaunchApplication) -> String? {
-        row.orders.lazy.compactMap { $0.issuerName?.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }
+    /// Source state-notice headline. A pending withdraw replaces the status line.
+    private func noticeHeadline(_ row: InvoiceLaunchApplication) -> String {
+        cancelPending ? invoiceString("write.cancel.unknown") : invoiceString(row.status.noticeKey)
     }
-    /// Source `orderTitle · ticketName`.
-    private func orderName(_ order: InvoiceLaunchOrder) -> String {
-        let title = order.orderTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let ticket = order.ticketName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let head = title.isEmpty ? InvoiceLaunchApplyPage.unknownDisplay : title
-        return ticket.isEmpty ? head : head + " · " + ticket
+    /// Source state-notice tag. Issuing reads 开具中; the list chip keeps 处理中.
+    private func noticeTag(_ row: InvoiceLaunchApplication) -> String {
+        if cancelPending { return invoiceString("pendingTag") }
+        return invoiceString(row.status.playerState == .issuing ? "detailTag.issuing" : row.status.labelKey)
+    }
+    /// Detail tag colours from invoice-detail/index.wxss (issued is success; rejected and cancelled stay tertiary).
+    private func noticeTagColor(_ row: InvoiceLaunchApplication) -> Color {
+        if cancelPending { return CYColor.warningText }
+        switch row.status.playerState {
+        case .issuing: return CYColor.infoText
+        case .paused: return CYColor.warningText
+        case .issued: return CYColor.successText
+        case .rejected, .cancelled: return CYDS.Tone.text3
+        }
     }
 }

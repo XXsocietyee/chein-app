@@ -4,7 +4,7 @@ import SwiftUI
     @ObservedObject var model: InvoiceLaunchPresentation
     let title: InvoiceLaunchTitle?
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
     @State private var type: String
     @State private var name: String
     @State private var tax = ""
@@ -46,27 +46,42 @@ import SwiftUI
                 InvoiceLaunchStateSection(model: model, sessionTitle: "u9cde.invoice.login.titles", onSignIn: onSignIn, loadFailedKey: "titlesLoadFailed")
 
                 VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                    CYSegmented(
-                        [
-                            CYSegment("COMPANY", verbatim: invoiceString("COMPANY")),
-                            CYSegment("PERSONAL", verbatim: invoiceString("PERSONAL"))
-                        ],
-                        selection: $type
-                    )
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        HStack(spacing: 4) {
+                            Text(verbatim: invoiceString("titleType"))
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text)
+                            Text(verbatim: "*")
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.danger)
+                                .accessibilityHidden(true)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel(Text(verbatim: invoiceString("titleType")))
+                        CYSegmented(
+                            [
+                                CYSegment("COMPANY", verbatim: invoiceString("COMPANY")),
+                                CYSegment("PERSONAL", verbatim: invoiceString("PERSONAL"))
+                            ],
+                            selection: $type
+                        )
+                    }
 
                     CYRevolutField(
-                        label: invoiceString("titleName"),
+                        label: invoiceString("titleName") + " *",
                         text: $name,
+                        placeholder: locale.pick("输入抬头名称", "Enter the title"),
                         maxLength: 100
                     )
                     .accessibilityHint(Text("participant.form.required"))
                     .accessibilityIdentifier("invoice.title.name")
 
                     if type == "COMPANY" {
-                        // Editing never pre-fills the masked number: the source asks for the full one again (FIN-15-4).
+                        // The label stays 税号. Editing asks again in the placeholder (重新填写完整税号).
                         CYRevolutField(
-                            label: invoiceString(title == nil ? "taxNo" : "taxNo.reenter"),
+                            label: invoiceString("taxNo") + " *",
                             text: $tax,
+                            placeholder: title == nil ? locale.pick("输入税号", "Enter the tax ID") : invoiceString("taxNo.reenter"),
                             errorMessage: taxError,
                             maxLength: 20
                         )
@@ -125,11 +140,19 @@ import SwiftUI
                     .padding(.horizontal, CYDS.Space.x1)
                 }
 
-                // A server refusal keeps the form and says why: 发票抬头未保存 · reason (FIN-15-3).
+                // A server refusal keeps the form and says why: 发票抬头未保存 · reason · 重试 (FIN-15-3).
                 if let notice = model.writeNotice, notice.action == .saveTitle, notice.kind != .unknown {
-                    InvoiceLaunchWriteNoticeView(notice: notice)
-                        .padding(CYDS.Space.x4)
-                        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                        InvoiceLaunchWriteNoticeView(notice: notice)
+                        Button(action: saveTitle) {
+                            Text("retry", tableName: "InvoiceLaunchUI").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.cy(.secondary, fullWidth: true))
+                        .disabled(saveLocked || model.busy || !InvoiceLaunchTitleRules.canSubmit(type: type, name: name, tax: tax))
+                        .accessibilityIdentifier("invoice.title.retry")
+                    }
+                    .padding(CYDS.Space.x4)
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                 }
             }
             .padding(.horizontal, CYDS.Space.pageX)
@@ -140,15 +163,8 @@ import SwiftUI
         .background(CYDS.Tone.bg.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
             // MP keeps 保存 on screen while a save is unconfirmed and only disables it (`disabled="{{!canSubmit || titlePending}}"`).
-            if model.allows(.saveTitle) {
-                Button {
-                    do {
-                        let draft = try InvoiceLaunchTitleRules.draft(id: title?.id, type: type,
-                            name: name, tax: tax, isDefault: isDefault)
-                        invalid = false
-                        Task { if await model.save(draft) { tax = ""; dismiss() } }
-                    } catch { invalid = true }
-                } label: {
+            if model.allows(.saveTitle) || saveLocked {
+                Button(action: saveTitle) {
                     Text("save", tableName: "InvoiceLaunchUI")
                         .frame(maxWidth: .infinity)
                 }
@@ -166,11 +182,20 @@ import SwiftUI
         // Source limits: 抬头名称 100, 税号 20 (FIN-15-4).
         .onChange(of: name) { _, value in if value.count > 100 { name = String(value.prefix(100)) } }
         .onChange(of: tax) { _, value in if value.count > 20 { tax = String(value.prefix(20)) } }
-        // Only the full tax number leaves memory in the background; the typed name stays (FIN-15-1).
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .background { tax = "" }
+        // An unconfirmed save clears the tax number (source unknown path). A background trip keeps the draft (L09-038).
+        .onChange(of: model.writeNotice) { _, notice in
+            if notice?.action == .saveTitle, notice?.kind == .unknown { tax = "" }
         }
         .onChange(of: model.identityRevision) { _, _ in tax = ""; name = ""; dismiss() }
         .onDisappear { tax = ""; name = "" }
+    }
+
+    private func saveTitle() {
+        do {
+            let draft = try InvoiceLaunchTitleRules.draft(id: title?.id, type: type,
+                name: name, tax: tax, isDefault: isDefault)
+            invalid = false
+            Task { if await model.save(draft) { tax = ""; dismiss() } }
+        } catch { invalid = true }
     }
 }
