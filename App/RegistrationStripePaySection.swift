@@ -82,11 +82,12 @@ import SwiftUI
             case .idle, .notCompleted: payRows
             }
         }
-        .sheet(item: $checkout, onDismiss: checkoutClosed) { target in
+        .cySheet(item: $checkout, onDismiss: checkoutClosed) { target in
             StripeCheckoutSafariView(url: target.url) { checkout = nil }
                 .ignoresSafeArea()
+                .cySheet(detents: [.large])
         }
-        .cySheet(isPresented: $showsWallet) { walletSheet }
+        .cySheet(isPresented: $showsWallet) { walletSheet.cySheet(detents: [.large]) }
         .sensoryFeedback(.success, trigger: stage, condition: Self.becamePaid)
     }
 
@@ -132,24 +133,14 @@ import SwiftUI
         }
     }
 
-    @ViewBuilder private func cardButton(primary: Bool) -> some View {
-        if primary {
-            Button { Task { await payWithCard() } } label: { cardLabel }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .frame(maxWidth: .infinity)
-                .disabled(busy)
-                .accessibilityIdentifier("registration.pay.card")
-                .accessibilityHint(Text(verbatim: localized("registration.stripe.opensCheckout")))
-        } else {
-            Button { Task { await payWithCard() } } label: { cardLabel }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .frame(maxWidth: .infinity)
-                .disabled(busy)
-                .accessibilityIdentifier("registration.pay.card")
-                .accessibilityHint(Text(verbatim: localized("registration.stripe.opensCheckout")))
-        }
+    private func cardButton(primary: Bool) -> some View {
+        // v3 §5: white primary when card is the offered method, the dark secondary capsule when it is the alternate.
+        Button { Task { await payWithCard() } } label: { cardLabel }
+            .buttonStyle(.cy(primary ? CYButtonVariant.primary : .secondary))
+            .frame(maxWidth: .infinity)
+            .disabled(busy)
+            .accessibilityIdentifier("registration.pay.card")
+            .accessibilityHint(Text(verbatim: localized("registration.stripe.opensCheckout")))
     }
 
     @ViewBuilder private var cardLabel: some View {
@@ -203,7 +194,7 @@ import SwiftUI
             .accessibilityIdentifier("registration.pay.stripe.signedOut")
         if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
             Button("mp.common.signIn", action: signIn)
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("registration.pay.stripe.signIn")
         }
     }
@@ -231,7 +222,7 @@ import SwiftUI
         Button(localized("registration.stripe.refresh")) {
             Task { await refresh() }
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.cy(.secondary, fullWidth: false))
         .disabled(working)
         .accessibilityIdentifier("registration.pay.refresh")
     }

@@ -47,7 +47,9 @@ class NativeUIAccessibilitySemanticsChecks(unittest.TestCase):
             # The host id sits on the combined header row only, never on a container around interactive children.
             self.assertIn('.accessibilityAddTraits(.isHeader)\n            .accessibilityIdentifier("nativePlatform.' + family + '.host")', view)
         for key in ['steps.read', 'steps.disabled', 'steps.count', 'reminder.enable', 'reminder.issue']:
-            self.assertIn('.accessibilityIdentifier("nativePlatform.' + key + '")', view)
+            # cloud-1209 liquid-rest1: the exclusive step actions share one primary helper that takes `identifier:`.
+            self.assertTrue('.accessibilityIdentifier("nativePlatform.' + key + '")' in view
+                            or 'identifier: "nativePlatform.' + key + '"' in view, key)
     def test_sound_switch_has_control_sized_frame_and_retains_transactional_storage(self):
         view = source('App/SettingsSupportSections.swift')
         toggle = view[view.index('private func soundToggle'):view.index('@MainActor struct SettingsUnavailableFeatureView')]

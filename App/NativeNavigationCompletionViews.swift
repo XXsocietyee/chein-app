@@ -16,7 +16,7 @@ import SwiftUI
             }
         } actions: {
             Button("homeFeed.title", action: goHome)
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(.cy(.primary, fullWidth: false)).controlSize(.large)
                 .accessibilityIdentifier("nativeNav.error.home")
             Button("nativeNav.close") { dismiss() }
                 .buttonStyle(.borderless)
@@ -138,17 +138,19 @@ import SwiftUI
                                 .accessibilityIdentifier("nativeNav.team.codeLookupError")
                         }
                     }
-                    Section {
-                        Button(action: open) {
-                            Text("nativeNav.team.next").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.cy(.primary))
-                        .disabled(code.isEmpty)
-                        .accessibilityLabel(G1TJ.text("g1tj.team.findByCode"))
-                        .accessibilityIdentifier("nativeNav.team.next")
-                    }
-                    .listRowBackground(Color.clear)
                 }
+                // Liquid Dark: black canvas + ambient glow; 下一步 rides the keyboard as the page's one primary.
+                .scrollContentBackground(.hidden)
+                .cyBottomCTA {
+                    Button(action: open) {
+                        Text("nativeNav.team.next").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.cy(.primary))
+                    .disabled(code.isEmpty)
+                    .accessibilityLabel(G1TJ.text("g1tj.team.findByCode"))
+                    .accessibilityIdentifier("nativeNav.team.next")
+                }
+                .cyLiquidCanvas()
             }
         }
         .cyPageTitle("team.invitation")
@@ -189,12 +191,22 @@ private struct TeamInvitationPresentation: Hashable {
             TextField("nativeNav.badge.path", text: $text, axis: .vertical)
                 .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("nativeNav.badge.path")
             Text("nativeNav.badge.notice").font(.subheadline).foregroundStyle(.secondary)
-            Button("nativeNav.open") {
+            if invalid { Text("nativeNav.invalid").foregroundStyle(CYColor.dangerText) }
+        }
+        // Liquid Dark: black canvas + glow; 打开 is the bottom white primary riding the keyboard.
+        .scrollContentBackground(.hidden)
+        .cyBottomCTA {
+            Button {
                 guard case .badge(let parameters) = NativeNavigationContract.parseInternal(text) else { invalid = true; return }
                 invalid = false; route = BadgeRoutePresentation(parameters: parameters, scope: scope)
-            }.disabled(text.isEmpty)
-            if invalid { Text("nativeNav.invalid") }
-        }.navigationTitle("nativeNav.badge.open").navigationBarTitleDisplayMode(.inline)
+            } label: {
+                Text("nativeNav.open").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.cy(.primary))
+            .disabled(text.isEmpty)
+        }
+        .cyLiquidCanvas()
+        .navigationTitle("nativeNav.badge.open").navigationBarTitleDisplayMode(.inline)
             .cySheet(item: $route) { target in Group {
                 NavigationStack {
                     ObjectBadgeRoutePreview(parameters: target.parameters, expectedScope: target.scope, currentScope: { scope }, media: media)

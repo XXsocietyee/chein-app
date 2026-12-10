@@ -172,6 +172,8 @@ import SwiftUI
             } header: { commerceText("ownedLicenses") }
 
         }
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .modifier(WorkshopLibrarySurface())
         .navigationTitle(commerceString("title", locale: locale)).navigationBarTitleDisplayMode(.inline)
         .task {
@@ -210,6 +212,8 @@ import SwiftUI
                             .disabled(!controller.canAcquire || controller.offer != reviewedOffer)
                             .modifier(WorkshopLibraryPrimaryAction())
                         }
+                        .scrollContentBackground(.hidden)
+                        .cyLiquidCanvas()
                         .modifier(WorkshopLibrarySurface())
                         .navigationTitle(commerceString("confirmationQuestion", locale: locale)).navigationBarTitleDisplayMode(.inline)
                         .toolbar {
@@ -316,6 +320,8 @@ import SwiftUI
                 .disabled(controller.licenseSnapshotLoading || !controller.isCurrent)
             Button { dismiss() } label: { Text("workshopCommerce.returnToCatalog", tableName: "WorkshopCommerce") }
         }
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .modifier(WorkshopLibrarySurface())
         .navigationTitle(commerceString("originalLicense", locale: locale)).navigationBarTitleDisplayMode(.inline)
         .privacySensitive()

@@ -93,6 +93,8 @@ import UIKit
                     }.padding()
                 }
             }
+                // Liquid Dark: photos sit on the black canvas whatever the presenting domain.
+                .cyLiquidCanvas()
                 .appNavigationTitle(key: titleKey).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { dismiss() }.accessibilityIdentifier("media.gallery.close") } }
         }
@@ -103,11 +105,13 @@ import UIKit
     }
     private var previousButton: some View {
         Button("media.destination.previous") { index = max(0, index - 1) }
+            .buttonStyle(.cy(.secondary, fullWidth: false))
             .frame(minHeight: 44).disabled(index == 0)
             .accessibilityIdentifier("media.gallery.previous")
     }
     private var nextButton: some View {
         Button("media.destination.next") { index = min(snapshot.sources.count - 1, index + 1) }
+            .buttonStyle(.cy(.secondary, fullWidth: false))
             .frame(minHeight: 44).disabled(index == snapshot.sources.count - 1)
             .accessibilityIdentifier("media.gallery.next")
     }

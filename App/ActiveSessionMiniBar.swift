@@ -164,20 +164,18 @@ struct ActiveSessionMiniBar: View {
 struct ActiveSessionRunToggle: View {
     let entry: ActiveSessionStore.Entry
     let prominent: Bool
-    /// Full-width `.bordered` under the HUD's 回到游戏 primary (one primary per screen, P3).
+    /// Full-width secondary capsule under the HUD's 回到游戏 primary (one primary per screen, P3).
     var secondary: Bool = false
 
     var body: some View {
         if let pauses = entry.content.runToggle(kind: entry.kind) {
             if prominent && secondary {
                 Button { toggle(pauses) } label: { label(pauses).frame(maxWidth: .infinity) }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("activeSession.hud.toggle")
             } else if prominent {
                 Button { toggle(pauses) } label: { label(pauses).frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("activeSession.hud.toggle")
             } else {
                 Button { toggle(pauses) } label: { label(pauses).labelStyle(.iconOnly).font(.title3) }
@@ -209,8 +207,7 @@ struct ActiveSessionOpenGameLink: View {
             Label("activeSession.play.open", systemImage: "gamecontroller.fill")
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
+        .buttonStyle(.cy(.primary))
         .accessibilityHint(Text("activeSession.play.open.hint"))
         .accessibilityIdentifier("activeSession.hud.openGame")
     }
