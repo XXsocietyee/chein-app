@@ -29,6 +29,8 @@ import QuestifyCore
     static func publishingDecision(relative: String, method: String, request: URLRequest) -> Bool? {
         guard PublishingTabRoutes.all.contains(relative) else { return nil }
         guard method == "POST", request.url?.query == nil else { return false }
+        // G7-routes (e69d66b47): a `.missing` route has no backend controller, so the composition transport refuses it.
+        if ChinaReviewedRouteCapability.isBackendMissing("/" + relative) { return false }
         if relative == "api/project/my", let body = request.httpBody,
            String(decoding: body, as: UTF8.self).contains("MERCHANT") { return false }
         return true

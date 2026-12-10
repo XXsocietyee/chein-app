@@ -4,7 +4,7 @@ import XCTest
 final class PlayGapOwnerGrantTests: XCTestCase {
     func testSwitchesStayClosedOnProduction() {
         XCTAssertFalse(ReviewedAreaSwitch.merchantWrites(host: "www.chengyinhub.com"))
-        XCTAssertTrue(ReviewedAreaSwitch.moneyPayments(host: "WWW.CHENGYINHUB.COM"))
+        XCTAssertFalse(ReviewedAreaSwitch.moneyPayments(host: "WWW.CHENGYINHUB.COM"))  // B: v1 without IAP (393f50f3c)
         XCTAssertFalse(ReviewedAreaSwitch.moneyPayments(host: nil))
         XCTAssertFalse(ReviewedAreaSwitch.merchantWritesBlocked(host: nil))
         XCTAssertTrue(ReviewedAreaSwitch.merchantWritesBlocked(host: "www.chengyinhub.com"))
@@ -15,7 +15,7 @@ final class PlayGapOwnerGrantTests: XCTestCase {
         XCTAssertEqual(ChinaReviewedRouteCapability.missingCount, 349)  // 12 workshop stubs + 337 G7-routes rows with no backend controller (docs/parity-g7/routes.md)
         XCTAssertEqual(ChinaReviewedRouteCapability.wiredPatternCount, 680)
         XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/native/home"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/native/home/return/restore"))
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/native/home/return/restore"))  // B: 82eda3a66 marks the whole /api/native/ family backend-absent
         XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/npc/chat/delete"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
         XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/city-game/action-budget/command"))  // G7-routes: no backend controller (docs/parity-g7/routes.md)
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/sms/send"))
@@ -42,8 +42,10 @@ final class PlayGapOwnerGrantTests: XCTestCase {
             XCTAssertTrue(ReviewedProductionGateLeases.playPaths.contains(path), path)
             XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + path), path)
         }
-        for gated in [PlayerGapService.editionEmptyReasonPath, "api/club/lead/release-station", "api/club/lead/unlock-chapter-receipt"] {
-            XCTAssertFalse(ReviewedProductionGateLeases.playPaths.contains(gated), gated)
+        XCTAssertFalse(ReviewedProductionGateLeases.playPaths.contains(PlayerGapService.editionEmptyReasonPath))
+        // B: mp-club r3 J-18 (4a96d2701) put the non-money club-lead station release and chapter receipt on the play grant.
+        for lead in ["api/club/lead/release-station", "api/club/lead/unlock-chapter-receipt"] {
+            XCTAssertTrue(ReviewedProductionGateLeases.playPaths.contains(lead), lead)
         }
         XCTAssertFalse(ReviewedAreaSwitch.moneyPayments(apiHost: "www.chengyinhub.com"))
         XCTAssertFalse(ReviewedAreaSwitch.passwordLogin(apiHost: "www.chengyinhub.com"))

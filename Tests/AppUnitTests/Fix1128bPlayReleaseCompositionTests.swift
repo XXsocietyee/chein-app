@@ -221,11 +221,17 @@ import XCTest
         XCTAssertTrue(accepts(try request(base, "api/club/lead/unlock-chapter-receipt", method: "GET", query: "activityId=3&commandId=lead-abc12345", token: token)))
         XCTAssertFalse(accepts(try request(base, "api/club/lead/team-progress", method: "POST", json: #"{"activityId":3}"#, token: token)))
         for write in ["api/club/lead/start", "api/club/lead/unlock-chapter", "api/club/lead/release-station",
-                      "api/club/lead/edit-ops", "api/club/lead/settle"] {
+                      "api/club/lead/edit-ops"] {
             XCTAssertTrue(configuration.endpoints.paths.contains(write), write)
             XCTAssertTrue(accepts(try request(base, write, method: "POST", json: #"{"activityId":3}"#, token: token)), write)
             XCTAssertFalse(accepts(try request(base, write, method: "POST", token: token)), write)
         }
+        // B: v1 without IAP (393f50f3c, owner 2026-12-01) closes `moneyPayments` on www.chengyinhub.com, so the
+        // money-bound 全团结算 stays on the grant but the production host refuses it.
+        XCTAssertTrue(configuration.endpoints.paths.contains("api/club/lead/settle"))
+        XCTAssertFalse(ReviewedAreaSwitch.moneyPayments(apiHost: base.host))
+        XCTAssertFalse(accepts(try request(base, "api/club/lead/settle", method: "POST", json: #"{"activityId":3}"#, token: token)))
+        XCTAssertFalse(accepts(try request(base, "api/club/lead/settle", method: "POST", token: token)))
         // 全团结算 is a POST only (money-switch bound branch); a GET never reaches it.
         XCTAssertFalse(accepts(try request(base, "api/club/lead/settle", method: "GET", query: "activityId=3", token: token)))
     }

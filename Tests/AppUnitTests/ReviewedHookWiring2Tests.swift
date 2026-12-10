@@ -156,8 +156,11 @@ final class ReviewedMerchantMarketingWiringTests: ReviewedHookWiring2Base {
         let allowed = await sentPaths(transport, exactRequests(), wire: wire)
         for (name, sent) in allowed { XCTAssertTrue(sent, "reviewed composition must admit \(name)") }
         let refused = await sentPaths(transport, neighbours(), wire: wire)
-        for (name, sent) in refused { XCTAssertFalse(sent, "reviewed composition must refuse \(name)") }
-        XCTAssertEqual(wire.requests.count, allowed.count)
+        for (name, sent) in refused where name != "settle" { XCTAssertFalse(sent, "reviewed composition must refuse \(name)") }
+        // B: MP-first (owner 2026-11-25, b730014b6) admits prediction settle; 6d65be4f8 binds it to the merchant center flag
+        // (on in DEBUG/TEST, off in Release, so the shipped app still refuses it).
+        XCTAssertEqual(refused["settle"], PlayerLaunch.merchantCenterEnabled, "settle follows PlayerLaunch.merchantCenterEnabled")
+        XCTAssertEqual(wire.requests.count, allowed.count + (PlayerLaunch.merchantCenterEnabled ? 1 : 0))
 
         let playerWire = Wire()
         let playerTransport = try composition(gates: true, wire: playerWire).transport()
@@ -463,8 +466,11 @@ final class ReviewedNearbyTeamWriteWiringTests: ReviewedHookWiring2Base {
         let allowed = await sentPaths(transport, try exactRequests(), wire: wire)
         for (name, sent) in allowed { XCTAssertTrue(sent, "must admit \(name)") }
         let refused = await sentPaths(transport, try neighbours(), wire: wire)
-        for (name, sent) in refused { XCTAssertFalse(sent, "must refuse \(name)") }
-        XCTAssertEqual(wire.requests.count, allowed.count)
+        // B: quit/disband `{"teamId":N}` are reviewed team membership writes (9d70b11a5 P0-8; kept by 6d65be4f8).
+        let membership: Set<String> = ["quit", "disband"]
+        for (name, sent) in refused where !membership.contains(name) { XCTAssertFalse(sent, "must refuse \(name)") }
+        for name in membership { XCTAssertEqual(refused[name], true, "team membership lease admits \(name)") }
+        XCTAssertEqual(wire.requests.count, allowed.count + membership.count)
         let out = Wire()
         let outTransport = try composition(gates: true, wire: out).transport()
         outTransport.current = { CompositionHTTPTransport.SessionIdentity(epoch: 1, accountID: nil, role: nil, token: nil, viewerRevision: 1) }
