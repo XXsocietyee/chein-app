@@ -27,7 +27,7 @@ extension EnvironmentValues {
                     VStack(alignment: .leading, spacing: 2) {
                         stationLine.font(.subheadline.weight(.semibold)).foregroundStyle(.primary) // MP `.st__head-s` ink, not the accent
                         if let chapter = stage.chapterTitle {
-                            Text(verbatim: chapter).font(.footnote).foregroundStyle(.secondary)
+                            Text(verbatim: chapter).font(.footnote).foregroundStyle(CYDS.Tone.text2)
                         }
                     }
                     .accessibilityElement(children: .combine)
@@ -87,8 +87,8 @@ extension EnvironmentValues {
             .frame(maxWidth: .infinity)
             .overlay {
                 VStack(spacing: 8) {
-                    if loading { ProgressView() } else { Image(systemName: systemImage).font(.title2).foregroundStyle(.secondary) }
-                    Text(titleKey).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    if loading { ProgressView() } else { Image(systemName: systemImage).font(.title2).foregroundStyle(CYDS.Tone.text2) }
+                    Text(titleKey).font(.footnote).foregroundStyle(CYDS.Tone.text2).multilineTextAlignment(.center)
                 }.padding()
             }
             .accessibilityElement(children: .combine)
@@ -114,7 +114,7 @@ extension EnvironmentValues {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("playkit.close") { open = false } } }
                 }
-                .presentationDetents([.medium, .large])
+                .cySheet()
             }
     }
 }
@@ -158,7 +158,7 @@ extension EnvironmentValues {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("playkit.close") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        .cySheet()
         .onAppear { PlayStageAnalytics.track(analytics, .materialView, nodeID: nodeID, kit: kit) }
     }
 }
@@ -214,7 +214,7 @@ extension EnvironmentValues {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(lines, id: \.self) { line in
                 if left.indices.contains(line.left), right.indices.contains(line.right) {
-                    Text(verbatim: left[line.left] + " — " + right[line.right]).font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: left[line.left] + " — " + right[line.right]).font(.caption).foregroundStyle(CYDS.Tone.text2)
                 }
             }
         }

@@ -87,17 +87,17 @@ import SwiftUI
                     }
                     Section("d7.channelModeration.history") {
                         if flow.readingCurrent { CYLoadingState() }
-                        if flow.currentReadFailed { Text("d7.channelModeration.historyFailed").foregroundStyle(.secondary) }
+                        if flow.currentReadFailed { Text("d7.channelModeration.historyFailed").foregroundStyle(CYDS.Tone.text2) }
                         ForEach(flow.actions) { action in
                             VStack(alignment:.leading,spacing:Theme.Space.s1) {
                                 HStack(alignment:.firstTextBaseline) {
                                     typeText(action.type).font(.headline)
                                     Spacer(minLength:Theme.Space.s2)
-                                    statusText(action.status).font(.subheadline).foregroundStyle(.secondary)
+                                    statusText(action.status).font(.subheadline).foregroundStyle(CYDS.Tone.text2)
                                 }
-                                Text("d7.channelModeration.memberValue \(action.target)").font(.subheadline).foregroundStyle(.secondary)
+                                Text("d7.channelModeration.memberValue \(action.target)").font(.subheadline).foregroundStyle(CYDS.Tone.text2)
                                 if !action.reason.isEmpty { Text(action.reason).fixedSize(horizontal:false,vertical:true) }
-                                if !action.expiresAt.isEmpty { Text("d7.channelModeration.expires \(action.expiresAt)").cyText(.bodyCompact).foregroundStyle(.secondary) }
+                                if !action.expiresAt.isEmpty { Text("d7.channelModeration.expires \(action.expiresAt)").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2) }
                             }
                             .padding(.vertical,Theme.Space.s1)
                             .swipeActions(edge:.trailing) {
@@ -112,6 +112,9 @@ import SwiftUI
                         if flow.canReadMore { CYLoadMoreRow("d7.channelModeration.loadMore") { Task { await flow.loadMore() } } }
                     }
                 }
+                .cyGroupedSurface()
+                .scrollContentBackground(.hidden)
+                .cyLiquidCanvas()
                 .refreshable { await flow.refresh() }
                 .cyDialogSheet(appLocalized("d7.channelModeration.retryTitle", locale: locale), isPresented: $retryConfirmation, titleVisibility: .visible) {
                     Button(appLocalized("d7.channelModeration.retry", locale: locale), role: .destructive) {

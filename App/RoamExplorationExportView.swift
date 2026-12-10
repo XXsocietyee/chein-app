@@ -202,7 +202,7 @@ private struct RoamExportFileSaveLink: View {
             }
             if let saveResult { Section { Text(saveResult).accessibilityIdentifier("roam.export.saveResult") } }
             if prepared { if owner.active { progress } } else { chooser }
-        }.cyGroupedSurface()
+        }.cyGroupedSurface().scrollContentBackground(.hidden).cyLiquidCanvas()
         .task { if startDate.isEmpty { use(.last30Days) } }
         .background(RoamExportReadLifetime(owner: owner).frame(width: 0, height: 0))
         .onAppear { bindDeliveryFacts(); owner.appear(foreground: scenePhase == .active) }
@@ -261,6 +261,9 @@ private struct RoamExportFileSaveLink: View {
                                         }
                                         shareOffer = nil
                                     })
+            // Tier 2 (v3 §7): the system share sheet at Apple's detents with the grabber.
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
         .background { RoamHostedAccessibilityGroup(items: exportAccessibilityItems) }
         .accessibilityIdentifier("roam.export.screen")
@@ -324,7 +327,7 @@ private struct RoamExportFileSaveLink: View {
                        in: RoamShanghaiPicker.date(startDate)..., displayedComponents: .date)
                 .environment(\.timeZone, RoamShanghaiPicker.timeZone).accessibilityIdentifier("roam.export.endDate")
             if !RoamExportContract.isValidRange(start: startDate, end: endDate) {
-                Text("roam.export.rangeLimit").cyText(.meta).foregroundStyle(.secondary).accessibilityIdentifier("roam.export.rangeLimit")
+                Text("roam.export.rangeLimit").cyText(.meta).foregroundStyle(CYDS.Tone.text2).accessibilityIdentifier("roam.export.rangeLimit")
             }
         }.disabled(model.isBusy)
         Section {
@@ -354,7 +357,7 @@ private struct RoamExportFileSaveLink: View {
                 : AnyLayout(HStackLayout(alignment: .firstTextBaseline))) {
                 Text(verbatim: "\(model.percent)%").cyText(.pageTitle).monospacedDigit()
                 if !typeSize.isAccessibilitySize { Spacer() }
-                Text("roam.export.readCount \(model.read) \(model.expected)").cyText(.meta).foregroundStyle(.secondary).monospacedDigit()
+                Text("roam.export.readCount \(model.read) \(model.expected)").cyText(.meta).foregroundStyle(CYDS.Tone.text2).monospacedDigit()
                     .accessibilityLabel(Text("roam.export.readCount.a11y \(model.read) \(model.expected)"))
             }.accessibilityElement(children: .combine).accessibilityIdentifier("roam.export.progress")
             ProgressView(value: Double(model.percent), total: 100).accessibilityLabel(Text("roam.export.title"))
@@ -370,7 +373,7 @@ private struct RoamExportFileSaveLink: View {
                         VStack(alignment: .leading, spacing: CYSpacing.xxs) {
                             (Text("mp.export.fileTitle") + Text(verbatim: " · ") + fileRangeText)
                                 .fixedSize(horizontal: false, vertical: true)
-                            Text(verbatim: file.fileName).cyText(.meta).foregroundStyle(.secondary)
+                            Text(verbatim: file.fileName).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                                 .lineLimit(1).truncationMode(.middle)
                         }
                     } icon: { Text(verbatim: "JSONL").cyText(.caption, weight: .bold).accessibilityHidden(true) }

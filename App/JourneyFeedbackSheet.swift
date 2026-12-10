@@ -69,7 +69,8 @@ import SwiftUI
             }
         } footer: {
             VStack(spacing: CYDS.Space.x3) {
-                if isReceived { receivedActions } else { footer }
+                primaryButton
+                if isReceived { anotherButton }
             }
             .cyMotion(.smooth, value: isReceived)
         }
@@ -155,33 +156,55 @@ import SwiftUI
         }
     }
 
-    @ViewBuilder private var footer: some View {
+    /// The card's one white primary (v3 §5): send → sending (spinner, disabled) → check again → done, by state.
+    private var primaryButton: some View {
+        Button(action: primaryAction) {
+            primaryLabel.frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.cy(.primary, fullWidth: true))
+        .disabled(primaryDisabled)
+        .accessibilityIdentifier(primaryIdentifier)
+    }
+
+    @ViewBuilder private var primaryLabel: some View {
         switch state {
         case .sending:
-            Button {} label: {
-                HStack(spacing: CYDS.Space.x2) {
-                    ProgressView()
-                    Text("mp.feedback.sending")
-                }
-                .frame(maxWidth: .infinity)
+            HStack(spacing: CYDS.Space.x2) {
+                ProgressView()
+                Text("mp.feedback.sending")
             }
-            .buttonStyle(.cy(.primary, fullWidth: true))
-            .disabled(true)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("journeyFeedback.sending")
         case .unconfirmed:
-            Button(action: onRecheck) {
-                Text("mp.feedback.recheck").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.cy(.primary, fullWidth: true))
-            .accessibilityIdentifier("journeyFeedback.recheck")
+            Text("mp.feedback.recheck")
+        case .received:
+            Text("action.done")
         default:
-            Button { onSubmit(category, nodeID, text) } label: {
-                Text("mp.feedback.submit").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.cy(.primary, fullWidth: true))
-            .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .accessibilityIdentifier("journeyFeedback.submit")
+            Text("mp.feedback.submit")
+        }
+    }
+
+    private var primaryAction: () -> Void {
+        switch state {
+        case .sending: return {}
+        case .unconfirmed: return onRecheck
+        case .received: return onClose
+        default: return { onSubmit(category, nodeID, text) }
+        }
+    }
+
+    private var primaryDisabled: Bool {
+        switch state {
+        case .sending: return true
+        case .unconfirmed, .received: return false
+        default: return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+    }
+
+    private var primaryIdentifier: String {
+        switch state {
+        case .sending: return "journeyFeedback.sending"
+        case .unconfirmed: return "journeyFeedback.recheck"
+        case .received: return "journeyFeedback.done"
+        default: return "journeyFeedback.submit"
         }
     }
 
@@ -201,12 +224,7 @@ import SwiftUI
         .padding(.top, CYDS.Space.x2)
     }
 
-    @ViewBuilder private var receivedActions: some View {
-        Button(action: onClose) {
-            Text("action.done").frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.cy(.primary, fullWidth: true))
-        .accessibilityIdentifier("journeyFeedback.done")
+    private var anotherButton: some View {
         Button {
             text = ""; nodeID = nil; onReset()
         } label: {

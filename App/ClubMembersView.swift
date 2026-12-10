@@ -106,7 +106,7 @@ struct ClubMembersView<Reader: ClubReading & ObservableObject>: View {
             } else {
                 Color.clear.onAppear { if memberReport?.id == target.id { memberReport = nil } }
             }
-        }.presentationDetents([.large])
+        }.cySheet(detents: [.large])
         }
         .onChange(of: reportContext) { _, _ in
             reportReadGeneration &+= 1; reportDirectory = nil; memberReport = nil; reportRefreshRevision &+= 1
@@ -148,7 +148,7 @@ struct ClubMembersView<Reader: ClubReading & ObservableObject>: View {
                         }
                     }
                 }
-                .presentationDetents([.medium])
+                .cySheet(detents: [.medium])
             }
         }
         .navigationDestination(item: $destination) { target in
@@ -256,30 +256,30 @@ struct ClubMembersView<Reader: ClubReading & ObservableObject>: View {
         if member.isOwner {
             Text("club.role.creator")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(CYDS.Tone.text2)
         } else if member.isAdmin {
             Text("club.role.administrator")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(CYDS.Tone.text2)
         }
     }
     @ViewBuilder private func memberMeta(_ member: ClubMember, separated: Bool) -> some View {
         if let level = member.displayedLevel {
             Text("club.memberLevel \(level)")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(CYDS.Tone.text2)
                 .monospacedDigit()
                 .fixedSize(horizontal: separated, vertical: true)
                 .accessibilityIdentifier("club.member.level.\(member.memberId)")
             if separated, member.displayedJoinTime != nil {
-                Text(verbatim: "·").font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
+                Text(verbatim: "·").font(.subheadline).foregroundStyle(CYDS.Tone.text2).accessibilityHidden(true)
             }
         }
         // verify-r1 1.5 / MC-02: 11月16日, not the server's raw wall-clock text.
         if let joined = member.displayedJoinTime.map({ ClubJoinDateDisplay.text($0, locale: locale) }) {
             Text("club.memberJoined \(joined)")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(CYDS.Tone.text2)
                 .fixedSize(horizontal: separated, vertical: true)
                 .accessibilityIdentifier("club.member.joined.\(member.memberId)")
         }
