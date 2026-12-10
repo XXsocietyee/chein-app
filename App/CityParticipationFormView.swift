@@ -76,7 +76,7 @@ struct CityParticipationContent: View {
     var body: some View {
         CYCardPage {
             CYArtCoverHeader(title: Text("城市队伍参与"), symbol: "person.3.fill", seed: "participation") {
-                if let title = display.title { Text(verbatim: title).cyText(.meta).foregroundStyle(.white.opacity(0.85)) }
+                if let title = display.title { Text(verbatim: title).cyText(.meta).foregroundStyle(CYDS.Tone.onMedia.opacity(0.85)) }
             }
         } content: {
             CYStepIndicator(titles: [ChannelCopy.text("读取队伍", "Read team", locale: locale), ChannelCopy.text("选择操作", "Choose action", locale: locale),

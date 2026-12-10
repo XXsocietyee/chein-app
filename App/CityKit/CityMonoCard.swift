@@ -21,7 +21,7 @@ struct CityMonoGraphite: View {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
             .fill(LinearGradient(colors: [CYCityPalette.monoPopTop, CYCityPalette.monoPopMid, CYCityPalette.monoPopBottom],
                                  startPoint: .top, endPoint: .bottom))
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(CYDS.Tone.onMedia.opacity(0.08), lineWidth: 1))
     }
 }
 
@@ -155,12 +155,12 @@ struct CityMonoCard: View {
                 LinearGradient(colors: [.clear, Color.black.opacity(0.72)], startPoint: .center, endPoint: .bottom)
                 VStack(alignment: .leading, spacing: 4) {
                     CityMonoOwnerPill(text: ownerShort, mine: shop.owner == .me)
-                    Text(verbatim: shop.place.title ?? copy("城市地产", "City place")).cyText(.cardTitle).foregroundStyle(.white).lineLimit(2)
+                    Text(verbatim: shop.place.title ?? copy("城市地产", "City place")).cyText(.cardTitle).foregroundStyle(CYDS.Tone.onMedia).lineLimit(2)
                     Text(verbatim: "\(game.area(shop)) · \(game.distanceText(shop))").cyText(.caption, monospacedDigit: true)
-                        .foregroundStyle(Color.white.opacity(0.72))
+                        .foregroundStyle(CYDS.Tone.onMedia.opacity(0.72))
                 }
                 .padding(12)
-                Text(verbatim: "↻").cyText(.label, weight: .bold).foregroundStyle(Color.white.opacity(0.8))
+                Text(verbatim: "↻").cyText(.label, weight: .bold).foregroundStyle(CYDS.Tone.onMedia.opacity(0.8))
                     .padding(10).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .accessibilityHidden(true)
             }
