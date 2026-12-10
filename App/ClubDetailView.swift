@@ -143,6 +143,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                 }
             }
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tab)
+            .safeAreaInset(edge: .bottom) { floatingJoin(club: club, tab: tab) }
             .cyHaptic(.selection, trigger: tab)
             .cyTracksHeroScroll($heroScrolledAway)
             .onChange(of: club.name, initial: true) { _, name in loadedClubName = name }
@@ -159,8 +160,8 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                 }
             }
             .toolbar {
-                // MC-22: share sits in the bar beside the system back (a glass circle on iOS 26+ bars).
-                ToolbarItem(placement: .topBarTrailing) { ClubHeaderShareButton(clubID: club.id, clubName: club.name, cover: club.cover) }
+                // pp2 (MP wxml:10, 53-57, owner 10-22): share is not in the bar; it sits at the right end of the club-name
+                // row in the header (ClubDetailHeader). Only the settings gear stays in the bar.
                 // CLB-G06 (MP wxml:11-14, 690): the settings gear for `club.isOwner || canUseManageTab`; the sheet
                 // filters its rows by the same permissions as the MP (owner-only governance rows).
                 if club.isOwner || ClubDetailTabPolicy(club: club, grant: manageGrant).canUseManageTab, management?.operations != nil {
@@ -309,8 +310,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                                                facts: (meta: String, raw: String, channels: Bool, content: ClubDetailPageContent?)) -> some View {
         let headerPeople = r8Mounts.memberAvatars.map { CYFacePile.Person(id: $0.id, name: $0.name, url: $0.url) }
         ClubDetailHeader(club: club, memberText: facts.meta, content: facts.content,
-                         people: headerPeople, peopleTotal: r8Mounts.memberTotal,
-                         joinConfig: headerJoinConfig(club: club))
+                         people: headerPeople, peopleTotal: r8Mounts.memberTotal)
         if let actionCoordinator, tab != .overview, club.isJoined {
             CYGroupedSectionCard {
                 ClubActionPanel(club: club, identity: reader.clubIdentity, coordinator: actionCoordinator, onSignIn: onSignIn,
@@ -387,14 +387,35 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                                            open: { r8Route = $0 })
             }
         }
+        if club.isOwner, let access = management?.governance?.access {
+            CYGroupedSectionCard {
+                ClubEditionsShareSection(clubID: club.id, access: access)
+            }
+        }
+        // MP wxml:497-529 可对接商家 (owner fold) sits between 自由探索期次 and 可对接的活动.
+        if let session = reader as? AppSession {
+            if PlayerLaunch.merchantCenterEnabled {
+                CYGroupedSectionCard {
+                    SessionClubMerchantProfileHost(session: session) {
+                        ClubMerchantDiscoveryView(club: club, clubReader: reader, reader: session.cooperationFlowReader)
+                    }
+                }
+            }
+        }
         if club.isOwner, let session = reader as? AppSession {
             CYGroupedSectionCard {
                 ClubCoopPoolMount(session: session, model: r8Mounts, reloadKey: r8Key(club, tab: tab), clubID: club.id) { r8Route = $0 }
             }
         }
-        if club.isOwner, let access = management?.governance?.access {
+        // MP wxml:584-640 收到的合作邀约 / 我发出的邀约 close the MP 管理 tab; native-only entries follow.
+        if let session = reader as? AppSession, let governance = management?.governance {
+            if PlayerLaunch.merchantCenterEnabled {
+                CYGroupedSectionCard {
+                    ClubInvitationFeedbackEntry(club: club, clubReader: reader, reader: session.cooperationFlowReader, access: governance.access)
+                }
+            }
             CYGroupedSectionCard {
-                ClubEditionsShareSection(clubID: club.id, access: access)
+                ClubLeadProgressEntry(club: club, clubReader: reader, reader: session.cooperationFlowReader, access: governance.access, projects: session.creatorContentReader, destinations: session.clubLeadPrimaryDestinations(club: club, governance: governance))
             }
         }
         if club.isOwner, let session = reader as? AppSession {
@@ -409,25 +430,6 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("club.projectLaunch.entry")
-            }
-        }
-        if let session = reader as? AppSession {
-            if PlayerLaunch.merchantCenterEnabled {
-                CYGroupedSectionCard {
-                    SessionClubMerchantProfileHost(session: session) {
-                        ClubMerchantDiscoveryView(club: club, clubReader: reader, reader: session.cooperationFlowReader)
-                    }
-                }
-            }
-            if let governance = management?.governance {
-                if PlayerLaunch.merchantCenterEnabled {
-                    CYGroupedSectionCard {
-                        ClubInvitationFeedbackEntry(club: club, clubReader: reader, reader: session.cooperationFlowReader, access: governance.access)
-                    }
-                }
-                CYGroupedSectionCard {
-                    ClubLeadProgressEntry(club: club, clubReader: reader, reader: session.cooperationFlowReader, access: governance.access, projects: session.creatorContentReader, destinations: session.clubLeadPrimaryDestinations(club: club, governance: governance))
-                }
             }
         }
         if let governance = management?.governance {
@@ -470,7 +472,8 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
     private func workbenchQuickGrid(club: ClubRecord) -> some View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: CYDS.Space.x2), count: typeSize.isAccessibilitySize ? 2 : 3)
         let scanReady = (club.canGovern || canManageActivities(club)) && (reader as? AppSession)?.clubScanSubmit != nil
-        return CYGroupedSectionCard("club.detail.tab.manage") {
+        // MP wxml:368-397 quick-acts: a bare row of round actions at the top of 管理, no section title.
+        return CYGroupedSectionCard {
             LazyVGrid(columns: columns, spacing: CYDS.Space.x2) {
                 if scanReady {
                     workbenchTile(title: "club.quick.scan", systemImage: "qrcode.viewfinder", identifier: "club.quick.scan") {
@@ -529,13 +532,9 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
         .padding(.vertical, CYDS.Space.x3)
         .background(CYDS.Tone.raised.opacity(0.45), in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
     }
+    /// MP wxml:160-218: the 发布 head (owner / club:activity:manage), then the upcoming event cards with their empty and
+    /// error states. pp2: the native-only hub row and 开一场 entry follow the list instead of leading it.
     @ViewBuilder private func eventsTabContent(club: ClubRecord) -> some View {
-        ClubDetailQuickHubRow(
-            onEventCalendar: openEventCalendarAction,
-            onPublicActivities: openPublicActivitiesAction,
-            onStatsOverview: openStatsOverviewAction(club)
-        )
-        .padding(.horizontal, CYDS.Space.pageX)
         if let session = reader as? AppSession {
             if canManageActivities(club) {
                 CYGroupedSectionCard {
@@ -553,6 +552,12 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                     groupCode: groupCodeCardAction(club))
             }
         }
+        ClubDetailQuickHubRow(
+            onEventCalendar: openEventCalendarAction,
+            onPublicActivities: openPublicActivitiesAction,
+            onStatsOverview: openStatsOverviewAction(club)
+        )
+        .padding(.horizontal, CYDS.Space.pageX)
         if let governance = management?.governance {
             CYGroupedSectionCard {
                 ClubSessionQuickStartEntry(club: club, reader: reader, governance: governance)
@@ -577,29 +582,13 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
         CYGroupedSectionCard {
             ClubOverviewFacts(club: club, content: facts.content)
         }
-        ClubDetailQuickHubRow(
-            onEventCalendar: openEventCalendarAction,
-            onPublicActivities: openPublicActivitiesAction,
-            onStatsOverview: openStatsOverviewAction(club)
-        )
-        .padding(.horizontal, CYDS.Space.pageX)
         if club.isOwner || club.isJoined, let host = badgeHost(id) {
             CYGroupedSectionCard {
                 ClubBadgeManagementNavigationEntry(host: host).id(host.id)
             }
         }
         overviewMembersCard(club: club, facts: facts)
-        overviewLeaderboardCard(club: club)
-        if !tabs.canUseManageTab, let governance = management?.governance {
-            if club.isOwner {
-                CYGroupedSectionCard {
-                    ClubStatsInlineSummary(clubID: id, identity: reader.clubIdentity, governance: governance)
-                }
-            }
-            CYGroupedSectionCard {
-                ClubGovernanceEntryButton(clubID: id, identity: reader.clubIdentity, access: governance.access, coordinator: governance.coordinator, enrollmentProfile: governance.enrollmentProfile, ownerRefund: governance.ownerRefund, opsTimeFactory: governance.opsTimeFactory, customerTopics: governance.customerTopics, storyTemplates: governance.storyTemplates, terminalSessions: governance.terminalSessions, ownerFunds: governance.ownerFunds, titleKey: "club.gov.myRecords")
-            }
-        }
+        // MP wxml:288-289: the identity notice sits in the member section, before 本团贡献榜.
         if club.viewerIdentityUnavailable {
             CYGroupedSectionCard {
                 Text("club.detail.identityUnavailable")
@@ -608,6 +597,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                     .accessibilityIdentifier("club.detail.identityUnavailable")
             }
         }
+        overviewLeaderboardCard(club: club)
         if club.isOwner || club.viewerIsAdmin, let governance = management?.governance {
             CYGroupedSectionCard("club.detail.safety.title") {
                 NavigationLink {
@@ -623,6 +613,23 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("club.detail.safety.report")
                 }
+            }
+        }
+        // pp2: the MP 概览 ends at 治理与安全 (wxml:350-360). Native-only entries (hub, records, chat, 退出) follow it.
+        ClubDetailQuickHubRow(
+            onEventCalendar: openEventCalendarAction,
+            onPublicActivities: openPublicActivitiesAction,
+            onStatsOverview: openStatsOverviewAction(club)
+        )
+        .padding(.horizontal, CYDS.Space.pageX)
+        if !tabs.canUseManageTab, let governance = management?.governance {
+            if club.isOwner {
+                CYGroupedSectionCard {
+                    ClubStatsInlineSummary(clubID: id, identity: reader.clubIdentity, governance: governance)
+                }
+            }
+            CYGroupedSectionCard {
+                ClubGovernanceEntryButton(clubID: id, identity: reader.clubIdentity, access: governance.access, coordinator: governance.coordinator, enrollmentProfile: governance.enrollmentProfile, ownerRefund: governance.ownerRefund, opsTimeFactory: governance.opsTimeFactory, customerTopics: governance.customerTopics, storyTemplates: governance.storyTemplates, terminalSessions: governance.terminalSessions, ownerFunds: governance.ownerFunds, titleKey: "club.gov.myRecords")
             }
         }
         if (club.isOwner || club.isJoined), reader.clubIdentity.isSignedIn, let session = reader as? AppSession {
@@ -651,7 +658,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                             onSignIn: onSignIn
                         )
                     } label: {
-                        detailNavRowLabel(LocalizedStringKey(locale.pick("俱乐部频道", "Club Channels")), systemImage: "number.square")
+                        detailNavRowLabel("messaging.category.clubChannels", systemImage: "number.square")
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("club.channels.discordEntry")
@@ -726,33 +733,46 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
             }
         }
     }
+    /// MP wxml:309-315 (LbHead 23:39): 「本团贡献榜 · 本周」 head with the sort as one 「综合 ▾」 link on its right,
+    /// then the rows (or the locked line) in the card below, like the 成员 head above it.
     private func overviewLeaderboardCard(club: ClubRecord) -> some View {
-        CYGroupedSectionCard("club.detail.leaderboard.title") {
-            if club.canSeeMembers, let governance = management?.governance {
-                Menu {
-                    Picker("club.detail.leaderboard.sortTitle", selection: Binding(get: { r8Leaderboard.sort }, set: { value in
-                        r8Leaderboard.sort = value
-                        Task { await loadInlineLeaderboard(club: club, governance: governance, force: true) }
-                    })) {
-                        ForEach(ClubInlineLeaderboardModel.Sort.allCases) { Text($0.titleKey).tag($0) }
-                    }
-                } label: {
-                    HStack {
-                        Text("club.detail.leaderboard.sortTitle")
-                            .cyText(.bodyCompact)
-                            .foregroundStyle(CYDS.Tone.text)
-                        Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            HStack {
+                Text("club.detail.leaderboard.title")
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: CYDS.Space.x2)
+                if club.canSeeMembers, let governance = management?.governance {
+                    Menu {
+                        Picker("club.detail.leaderboard.sortTitle", selection: Binding(get: { r8Leaderboard.sort }, set: { value in
+                            r8Leaderboard.sort = value
+                            Task { await loadInlineLeaderboard(club: club, governance: governance, force: true) }
+                        })) {
+                            ForEach(ClubInlineLeaderboardModel.Sort.allCases) { Text($0.titleKey).tag($0) }
+                        }
+                    } label: {
                         HStack(spacing: CYDS.Space.x1) {
                             Text(r8Leaderboard.sort.titleKey)
-                            Image(systemName: "chevron.up.chevron.down").cyText(.caption).accessibilityHidden(true)
+                            Image(systemName: "chevron.down").cyText(.caption).accessibilityHidden(true)
                         }
                         .cyText(.meta)
                         .foregroundStyle(CYDS.Tone.text2)
+                        .frame(minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle())
                     }
-                    .frame(minHeight: CYDS.Size.touch)
-                    .contentShape(Rectangle())
+                    .accessibilityLabel(Text("club.detail.leaderboard.sortTitle"))
+                    .accessibilityValue(Text(r8Leaderboard.sort.titleKey))
+                    .accessibilityIdentifier("club.detail.leaderboard.sort")
                 }
-                .accessibilityIdentifier("club.detail.leaderboard.sort")
+            }
+            .padding(.horizontal, CYDS.Space.pageX + CYDS.Space.x1)
+            overviewLeaderboardBody(club: club)
+        }
+    }
+    private func overviewLeaderboardBody(club: ClubRecord) -> some View {
+        CYGroupedSectionCard {
+            if club.canSeeMembers, let governance = management?.governance {
                 ClubInlineLeaderboardRows(model: r8Leaderboard, club: club, identity: reader.clubIdentity, governance: governance) {
                     Task { await loadInlineLeaderboard(club: club, governance: governance, force: true) }
                 }
@@ -802,8 +822,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
         let headerPeople = r8Mounts.memberAvatars.map { CYFacePile.Person(id: $0.id, name: $0.name, url: $0.url) }
         Section {
             ClubDetailHeader(club: club, memberText: facts.meta, content: facts.content,
-                             people: headerPeople, peopleTotal: r8Mounts.memberTotal,
-                             joinConfig: headerJoinConfig(club: club))
+                             people: headerPeople, peopleTotal: r8Mounts.memberTotal)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
@@ -838,8 +857,17 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                                               nextOnly: true, showAll: showAll)
         }
     }
-    /// MP detail wxml:74-77 (`profile-cta`): the Join / Re-apply / Pending CTA sits on the right side of the
-    /// club name/meta header row so the entire bottom of the screen stays open for posts & overview.
+    /// pp2 (MP wxml:1026-1037, owner 10-22): a non-member gets one small 加入 / 申请加入 / 重新申请 capsule floating at the
+    /// bottom right on 帖文 / 活动 / 概览 (never on 管理), or the greyed 等待主理人审核; guests sign in first.
+    @ViewBuilder private func floatingJoin(club: ClubRecord, tab: ClubDetailTab) -> some View {
+        if tab != .manage, !club.isJoined, !club.isOwner, let joinConfig = headerJoinConfig(club: club) {
+            ClubDetailHeaderJoinHost(config: joinConfig) { EmptyView() }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.bottom, CYDS.Space.x2)
+                .accessibilityIdentifier("club.detail.joinFloat")
+        }
+    }
+    /// The 加入 / 申请加入 / 重新申请 / 等待审核 CTA configuration, now drawn by `floatingJoin` (MP `.join-float`).
     private func headerJoinConfig(club: ClubRecord) -> ClubDetailHeaderJoinConfig? {
         guard let actionCoordinator else { return nil }
         return ClubDetailHeaderJoinConfig(
@@ -1139,8 +1167,6 @@ private struct ClubDetailHeader: View {
     /// Design pass P6: members the viewer may see (MP 成员 strip), shown as faces beside the meta line.
     var people: [CYFacePile.Person] = []
     var peopleTotal: Int = 0
-    /// MP detail wxml:74-77: Join / Re-apply / Pending CTA on the right side of the club name/meta header row.
-    var joinConfig: ClubDetailHeaderJoinConfig? = nil
     @State private var liftedPersonID: String?
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -1172,16 +1198,24 @@ private struct ClubDetailHeader: View {
         }
     }
 
-    @ViewBuilder private var headerCaption: some View {
-        if let joinConfig {
-            ClubDetailHeaderJoinHost(config: joinConfig) {
-                headerIdentityContent
+    /// pp2 (MP wxml:46-65, owner 10-22): logo, name, then share at the right end of the name row. 加入 is no longer in
+    /// the header; it is the floating capsule at the bottom right (ClubDetailView `floatingJoin`).
+    private var headerCaption: some View {
+        HStack(alignment: .bottom, spacing: CYDS.Space.x3) {
+            headerIdentityContent
+            Spacer(minLength: 0)
+            ClubInviteShareLink(clubID: club.id, clubName: club.name, cover: club.cover) {
+                Image(systemName: "square.and.arrow.up")
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .frame(width: CYDS.Size.touch, height: CYDS.Size.touch)
+                    .background(CYDS.Tone.raised, in: Circle())
+                    .contentShape(Circle())
+                    .accessibilityHidden(true)
             }
-        } else {
-            HStack(alignment: .bottom, spacing: CYDS.Space.x3) {
-                headerIdentityContent
-                Spacer(minLength: 0)
-            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(ClubR4Text.text("r4club.header.share"))
+            .accessibilityIdentifier("club.detail.share")
         }
     }
 
@@ -1293,7 +1327,7 @@ private struct ClubDetailHeader: View {
                     .foregroundStyle(.secondary)
                 }
                 if let reason = declinedReason {
-                    Text(verbatim: locale.pick("申请未通过：\(reason)", "Application not approved: \(reason)"))
+                    Text("club.pp2.detail.joinRejectedReason \(reason)")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
