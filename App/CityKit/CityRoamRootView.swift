@@ -177,6 +177,7 @@ struct CityRoamRootView: View {
             CityMonoScreen(store: store, captureFix: dependencies.captureFix, photoUploader: dependencies.photoUploader,
                            onClose: { showsMonopoly = false })
         }
+        .cyDarkOnlyScreen()
     }
 
     private var isPropertyOpen: Bool { if case .property = route { return true }; return false }

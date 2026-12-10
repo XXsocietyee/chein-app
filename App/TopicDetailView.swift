@@ -1762,7 +1762,7 @@ struct TopicDetailView: View {
                             .cyText(.caption, weight: .semibold)
                             .lineLimit(1)
                     }
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(CYDS.Tone.onMedia)
                     .padding(.horizontal, CYDS.Space.x2)
                     .padding(.vertical, CYDS.Space.x1)
                     .cyGlass(in: Capsule())

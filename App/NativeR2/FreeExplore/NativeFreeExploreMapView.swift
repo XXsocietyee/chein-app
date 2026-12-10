@@ -92,6 +92,7 @@ import SwiftUI
             .onChange(of: model.identity) { _, _ in reset() }
             .onChange(of: model.gameplayMode) { _, mode in if mode != nil && mode != .freeExploration { reset() } }
             .accessibilityIdentifier("playFree.overview")
+            .cyDarkOnlyScreen()
     }
 
     // MARK: Stores
@@ -237,7 +238,7 @@ import SwiftUI
         return Image(systemName: symbol)
             .font(font)
             .symbolRenderingMode(.palette)
-            .foregroundStyle(Color.white, color)
+            .foregroundStyle(CYDS.Tone.onMedia, color)
             .nativeR2SymbolReplace()
             .accessibilityLabel(name.map { Text(verbatim: $0 + ", ") + Text(LocalizedStringKey(Self.stateKey(state))) }
                                 ?? Text(LocalizedStringKey(Self.stateKey(state))))

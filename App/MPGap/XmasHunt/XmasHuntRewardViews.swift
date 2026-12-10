@@ -317,7 +317,7 @@ struct XmasCardFace: View {
                 CYKnitTexture(yoke: true, readingWash: false)
                 LinearGradient(colors: [.clear, CYXmasTone.shade.swiftUIColor.opacity(0.75)], startPoint: .top, endPoint: .bottom)
                 Text("xmasHunt.finale.greeting").cyText(.pageTitle, weight: .bold)
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(CYDS.Tone.onMedia)
                     .padding(CYDS.Space.x4)
             }
             .frame(height: 110)

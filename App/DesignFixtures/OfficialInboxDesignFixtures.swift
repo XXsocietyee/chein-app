@@ -91,6 +91,7 @@ struct OfficialInboxDesignFixture: View {
             OfficialInboxView(reader: reader)
         }
         .themeDomain(.player)
+        .cyFixtureAppearance(.dark)
         .cyDomainPageBackground()
     }
 }

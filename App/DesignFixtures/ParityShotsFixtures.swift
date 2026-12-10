@@ -65,7 +65,7 @@ enum ParityShotsFixtures {
     /// Player domain like the other play fixtures. No forced colour scheme: the simulator appearance decides,
     /// and a route look still applies its own scheme where the real screen does.
     @MainActor private static func wrap<V: View>(_ view: V) -> AnyView {
-        AnyView(view.themeDomain(.player))
+        AnyView(view.themeDomain(.player).cyFixtureAppearance(.dark))
     }
 }
 

@@ -172,7 +172,7 @@ struct FogPlayerDot: View {
             Circle().fill(CYColor.brand.opacity(reduceMotion ? 0.28 : (pulse ? 0 : 0.40)))
                 .frame(width: 22, height: 22)
                 .scaleEffect(reduceMotion ? 1.6 : (pulse ? 3.2 : 1))
-            Circle().fill(Color.white).frame(width: 18, height: 18).shadow(color: .black.opacity(0.35), radius: 3)
+            Circle().fill(CYDS.Tone.onMedia).frame(width: 18, height: 18).shadow(color: .black.opacity(0.35), radius: 3)
             Circle().fill(CYColor.brand).frame(width: 12, height: 12)
         }
         .onAppear {

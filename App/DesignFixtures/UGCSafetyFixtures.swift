@@ -332,9 +332,9 @@ private struct UGCFixtureTheme: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if merchant {
-            content.themeDomain(.merchant).preferredColorScheme(.light)
+            content.themeDomain(.merchant).cyFixtureAppearance(.light)
         } else {
-            content.themeDomain(.player).preferredColorScheme(.dark)
+            content.themeDomain(.player).cyFixtureAppearance(.dark)
         }
     }
 }

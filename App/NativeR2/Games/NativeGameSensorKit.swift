@@ -281,7 +281,7 @@ import SwiftUI
                     let fade: Double = max(0, 0.14 - Double(index) * 0.035)
                     let x: CGFloat = point.x * scale
                     let y: CGFloat = point.y * scale
-                    Circle().fill(Color.white.opacity(0.16))
+                    Circle().fill(ink.opacity(0.16))
                         .frame(width: diameter, height: diameter)
                         .opacity(fade)
                         .position(x: x, y: y)
@@ -295,7 +295,7 @@ import SwiftUI
         }
         .aspectRatio(PlayKitBallRun.width / PlayKitBallRun.height, contentMode: .fit)
         .clipShape(shape)
-        .overlay(shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+        .overlay(shape.strokeBorder(ink.opacity(0.14), lineWidth: 1))
         .onChange(of: stage.ball) { old, next in
             guard next.phase == .running else { if next.phase != .measured { trail = [] }; return }
             trail = Array(([CGPoint(x: old.x, y: old.y)] + trail).prefix(4))
@@ -486,7 +486,7 @@ import SwiftUI
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 14).padding(.vertical, 8)
-                            .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .background(CYDS.Tone.text.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
                 }
             }
@@ -569,7 +569,7 @@ import SwiftUI
                 .padding(.horizontal, CYDS.Space.x3)
                 .padding(.vertical, CYDS.Space.x1 + 2)
                 .cyGlass(in: Capsule(style: .continuous))
-                .overlay(Capsule(style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+                .overlay(Capsule(style: .continuous).strokeBorder(CYDS.Tone.text.opacity(0.14), lineWidth: 1))
             }
             VStack(spacing: CYDS.Space.x1) {
                 Label("nativeGames.permission.sensor", systemImage: "sensor")
@@ -594,7 +594,7 @@ import SwiftUI
             RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
                 .strokeBorder(
                     LinearGradient(
-                        colors: [Color.white.opacity(0.18), Color.white.opacity(0.04)],
+                        colors: [CYDS.Tone.text.opacity(0.18), CYDS.Tone.text.opacity(0.04)],
                         startPoint: .top,
                         endPoint: .bottom
                     ),
@@ -824,7 +824,7 @@ extension NativeGameVerdictLine {
                         RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
                             .strokeBorder(
                                 LinearGradient(
-                                    colors: [Color.white.opacity(0.18), Color.white.opacity(0.04)],
+                                    colors: [CYDS.Tone.text.opacity(0.18), CYDS.Tone.text.opacity(0.04)],
                                     startPoint: .top,
                                     endPoint: .bottom
                                 ),

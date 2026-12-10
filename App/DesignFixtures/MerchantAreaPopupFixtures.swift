@@ -30,7 +30,7 @@ enum MerchantAreaPopupFixtures {
             view
                 .roleTheme(.merchant)
                 .themeDomain(domain)
-                .preferredColorScheme(.light)
+                .cyFixtureAppearance(.light)
                 .environment(\.locale, Locale(identifier: "zh-Hans"))
         )
     }

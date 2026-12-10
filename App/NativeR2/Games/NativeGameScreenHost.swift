@@ -354,7 +354,7 @@ extension PlayKitScreen {
                     .overlay {
                         RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous)
                             .fill(LinearGradient(
-                                colors: [Color.white.opacity(0.06), Color.clear],
+                                colors: [CYDS.Tone.text.opacity(0.06), Color.clear],
                                 startPoint: .top,
                                 endPoint: .bottom
                             ))
@@ -363,7 +363,7 @@ extension PlayKitScreen {
                         RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous)
                             .strokeBorder(
                                 LinearGradient(
-                                    colors: [Color.white.opacity(0.14), Color.white.opacity(0.03)],
+                                    colors: [CYDS.Tone.text.opacity(0.14), CYDS.Tone.text.opacity(0.03)],
                                     startPoint: .top,
                                     endPoint: .bottom
                                 ),

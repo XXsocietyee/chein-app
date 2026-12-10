@@ -46,6 +46,9 @@ struct CYProgressiveCardBlur<Content: View>: View {
     private let start: CGFloat
     /// Maximum opacity of the bottom-weighted legibility scrim (default `0.58`).
     private let scrimOpacity: Double
+    /// `true` when the caption on the blur is `CYDS.Tone.onMedia` (white): the scrim is black in both appearances.
+    /// `false` (default): the scrim is the page colour (`CYDS.Tone.bg`) for `CYDS.Tone.text` captions. Same in dark.
+    private let darkScrim: Bool
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -54,10 +57,12 @@ struct CYProgressiveCardBlur<Content: View>: View {
     init(
         start: CGFloat = 0.46,
         scrimOpacity: Double = 0.58,
+        darkScrim: Bool = false,
         @ViewBuilder content: () -> Content
     ) {
         self.start = start
         self.scrimOpacity = scrimOpacity
+        self.darkScrim = darkScrim
         self.content = content()
     }
 
@@ -117,12 +122,13 @@ struct CYProgressiveCardBlur<Content: View>: View {
         let span = 1.0 - origin
         let strong = reduceTransparency || contrast == .increased
         let peak = strong ? max(scrimOpacity, 0.85) : scrimOpacity
+        let tint = darkScrim ? Color.black : CYDS.Tone.bg
         return LinearGradient(
             stops: [
-                .init(color: CYDS.Tone.bg.opacity(0.0), location: origin),
-                .init(color: CYDS.Tone.bg.opacity(peak * 0.28), location: origin + span * 0.42),
-                .init(color: CYDS.Tone.bg.opacity(peak * 0.68), location: origin + span * 0.76),
-                .init(color: CYDS.Tone.bg.opacity(peak), location: 1.0)
+                .init(color: tint.opacity(0.0), location: origin),
+                .init(color: tint.opacity(peak * 0.28), location: origin + span * 0.42),
+                .init(color: tint.opacity(peak * 0.68), location: origin + span * 0.76),
+                .init(color: tint.opacity(peak), location: 1.0)
             ],
             startPoint: .top,
             endPoint: .bottom
@@ -136,14 +142,17 @@ struct CYProgressiveBlur<Photo: View>: View {
     private let photo: Photo
     /// Where the blur starts, as a fraction of the height from the top.
     private let start: CGFloat
+    /// See `CYProgressiveCardBlur.darkScrim`: pass `true` under `CYDS.Tone.onMedia` captions.
+    private let darkScrim: Bool
 
-    init(start: CGFloat = 0.46, @ViewBuilder photo: () -> Photo) {
+    init(start: CGFloat = 0.46, darkScrim: Bool = false, @ViewBuilder photo: () -> Photo) {
         self.start = start
+        self.darkScrim = darkScrim
         self.photo = photo()
     }
 
     var body: some View {
-        CYProgressiveCardBlur(start: start) {
+        CYProgressiveCardBlur(start: start, darkScrim: darkScrim) {
             photo
         }
     }
@@ -179,7 +188,7 @@ struct CYPhotoCard<Photo: View, Caption: View>: View {
         return Color.clear
             .aspectRatio(aspectRatio, contentMode: .fit)
             .overlay { photo }
-            .overlay { CYProgressiveCardBlur { photo } }
+            .overlay { CYProgressiveCardBlur(darkScrim: true) { photo } }
             .overlay(alignment: .bottomLeading) { captionStack }
             .clipShape(shape)
             .contentShape(shape)
@@ -189,7 +198,7 @@ struct CYPhotoCard<Photo: View, Caption: View>: View {
         VStack(alignment: .leading, spacing: CYDS.Space.x1) {
             caption
         }
-        .foregroundStyle(Color.white)
+        .foregroundStyle(CYDS.Tone.onMedia)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(CYDS.Space.x4)
     }
@@ -250,7 +259,8 @@ struct CYFullBleedHero<Photo: View, TopOverlay: View, Caption: View>: View {
             VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                 caption
             }
-            .foregroundStyle(Color.white)
+            // The caption sits on `bottomMelt`, which fades into the page canvas: page text, not white (light-mode 12-10).
+            .foregroundStyle(CYDS.Tone.text)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, CYDS.Space.pageX)
             .padding(.bottom, CYDS.Space.x5)
@@ -264,7 +274,8 @@ struct CYFullBleedHero<Photo: View, TopOverlay: View, Caption: View>: View {
     private var topScrim: some View {
         LinearGradient(
             stops: [
-                .init(color: Color.black.opacity(reduceTransparency ? 0.55 : 0.38), location: 0),
+                // Page-coloured, so the status bar (black in light, white in dark) and the header on it stay legible.
+                .init(color: CYDS.Tone.bg.opacity(reduceTransparency ? 0.55 : 0.38), location: 0),
                 .init(color: .clear, location: 1)
             ],
             startPoint: .top,
@@ -482,7 +493,7 @@ struct CY3DFlipCard<Front: View, Back: View>: View {
                         perspective: 0.55
                     )
             }
-            .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5))
+            .overlay(shape.strokeBorder(CYDS.Tone.text.opacity(0.12), lineWidth: 0.5))
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.impact(weight: .light), trigger: flipTick)
@@ -537,7 +548,7 @@ struct CYExpandableNodeCard<Thumbnail: View, ExpandedContent: View>: View {
                         Text(verbatim: "\(index)")
                             .cyText(.micro, weight: .bold)
                             .monospacedDigit()
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(CYDS.Tone.onMedia)
                             .frame(width: 22, height: 22)
                             .background(Color.black.opacity(0.72), in: Circle())
                             .padding(4)
@@ -582,7 +593,7 @@ struct CYExpandableNodeCard<Thumbnail: View, ExpandedContent: View>: View {
             }
         }
         .background(CYDS.Tone.card, in: shape)
-        .overlay(shape.strokeBorder(Color.white.opacity(0.06), lineWidth: 0.5))
+        .overlay(shape.strokeBorder(CYDS.Tone.text.opacity(0.06), lineWidth: 0.5))
         .sensoryFeedback(.selection, trigger: toggleTick)
     }
 }
@@ -1032,7 +1043,7 @@ struct CYBadgeStampModal: View {
             .foregroundStyle(
                 LinearGradient(
                     colors: item.isUnlocked
-                        ? [Color.white, accent]
+                        ? [CYDS.Tone.onMedia, accent]
                         : [CYDS.Tone.text3, CYDS.Tone.text3.opacity(0.55)],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing

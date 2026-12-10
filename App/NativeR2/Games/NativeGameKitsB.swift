@@ -333,7 +333,7 @@ extension PlayKitScreen {
                             Text(left > 0 ? LocalizedStringKey("playkit.blind.dontPeek") : LocalizedStringKey("playkit.blind.releaseOpen"))
                                 .font(.headline)
                         }
-                        .foregroundStyle(.white)
+                        .foregroundStyle(CYDS.Tone.onMedia)
                         .frame(maxWidth: .infinity, minHeight: 180)
                         .background(Color.black, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
                         .sensoryFeedback(.impact(weight: .medium), trigger: left == 0)
@@ -427,7 +427,7 @@ extension PlayKitScreen {
             let left = max(0, Self.tasteSeconds - Int(timeline.date.timeIntervalSince(closedAt)))
             VStack(spacing: 24) {
                 ZStack {
-                    Circle().strokeBorder(.white.opacity(0.35), lineWidth: 2)
+                    Circle().strokeBorder(CYDS.Tone.onMedia.opacity(0.35), lineWidth: 2)
                         .scaleEffect(reduceMotion ? 1 : (left % 2 == 0 ? 1.08 : 0.92))
                         .animation(reduceMotion ? nil : CYMotion.second, value: left)
                     if left > 0 {
@@ -437,7 +437,7 @@ extension PlayKitScreen {
                         Text("playkit.blind.ready").font(.largeTitle.bold())
                     }
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(CYDS.Tone.onMedia)
                 .frame(width: 120, height: 120)
                 Group {
                     if left > 0 {
@@ -447,7 +447,7 @@ extension PlayKitScreen {
                         Text(verbatim: locale.pick("尝好了，松手睁眼", "Done tasting. Let go to open your eyes"))
                     }
                 }
-                .font(.headline).foregroundStyle(.white.opacity(0.8))
+                .font(.headline).foregroundStyle(CYDS.Tone.onMedia.opacity(0.8))
                 .multilineTextAlignment(.center)
             }
             .padding()

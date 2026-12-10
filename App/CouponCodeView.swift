@@ -309,11 +309,11 @@ private struct CouponQRLogoMark: View {
             .resizable()
             .renderingMode(.template)
             .scaledToFit()
-            .foregroundStyle(Color.black)
+            .foregroundStyle(CYDS.Tone.onAccent)
             .accessibilityHidden(true)
             .frame(width: 28, height: 28)
             .frame(width: 48, height: 48)
-            .background(Circle().fill(Color.white))
+            .background(Circle().fill(CYDS.Tone.accent))
     }
 }
 

@@ -20,6 +20,7 @@ struct E1Fixture: View {
             .themeDomain(.player)
             .cyDomainPageBackground()
             .themeDomain(.player)
+            .cyFixtureAppearance(.dark)
     }
 
     @ViewBuilder private var host: some View {
@@ -80,7 +81,7 @@ struct E1Fixture: View {
         case "e1-participants-empty": return AnyView(E1Fixture(screen: .participants(.empty)))
         case "e1-routes": return AnyView(E1Fixture(screen: .routes))
         case "e1-routes-empty": return AnyView(E1Fixture(screen: .routesEmpty))
-        case "e1-official-empty": return AnyView(NavigationStack { OfficialEventsBrowserView(reader: OfficialFixtureReader(scenario: .empty)) }.themeDomain(.player).cyDomainPageBackground())
+        case "e1-official-empty": return AnyView(NavigationStack { OfficialEventsBrowserView(reader: OfficialFixtureReader(scenario: .empty)) }.themeDomain(.player).cyDomainPageBackground().cyFixtureAppearance(.dark))
         case "e1-route-detail": return AnyView(E1Fixture(screen: .routeDetail))
         case "e1-discovery": return AnyView(E1Fixture(screen: .discovery))
         case "e1-motion-hero": return AnyView(E1MotionLabFixture(mode: .hero))

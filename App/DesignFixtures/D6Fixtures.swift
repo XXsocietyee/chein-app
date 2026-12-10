@@ -19,11 +19,12 @@ struct D6MapFixture: View {
             content
         }
         .themeDomain(.player)
-        .preferredColorScheme(followsSystem ? nil : .dark)
+        .cyFixtureAppearance(.dark) // production: play / roam maps sit under the dark player root
         .background(followsSystem ? Color.clear : Color.black)
     }
 
-    /// Play maps follow the system appearance (one map style across d2-play / d6-play, sweep 11-27 23:50).
+    /// Play / roam maps keep a clear backdrop (the map fills the screen); the others sit on black. Appearance is the
+    /// shipping dark (player root), overridable with `--appearance` (light-mode 12-10).
     private var followsSystem: Bool {
         kind == .roam || kind == .play || kind == .playLoading
     }
@@ -207,7 +208,7 @@ struct D6RealLiveHost: View {
             if let fixture { RoamLiveSessionView(controller: fixture.controller, offlineExample: true) }
         }
         .task { if fixture == nil { fixture = await MainActor.run { RoamLiveFixture() } } }
-        .themeDomain(.player).preferredColorScheme(.dark)
+        .themeDomain(.player).cyFixtureAppearance(.dark)
     }
 }
 #endif

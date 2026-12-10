@@ -188,11 +188,11 @@ public struct TopicTemplateDeckPreviewView: View {
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                 Text(card.isCover ? preview.name : card.title)
                     .cyText(.cardTitle)
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(CYDS.Tone.onMedia)
                 if !footLine(card).isEmpty {
                     Text(verbatim: footLine(card))
                         .cyText(.bodyCompact)
-                        .foregroundStyle(Color.white.opacity(0.85))
+                        .foregroundStyle(CYDS.Tone.onMedia.opacity(0.85))
                 }
             }
             .padding(CYDS.Space.x4)
@@ -201,7 +201,7 @@ public struct TopicTemplateDeckPreviewView: View {
         .overlay(alignment: .topTrailing) {
             Image(systemName: "arrow.trianglehead.2.clockwise.rotate.90")
                 .cyText(.caption)
-                .foregroundStyle(Color.white)
+                .foregroundStyle(CYDS.Tone.text)
                 .padding(CYDS.Space.x2)
                 .cyGlass(in: Circle())
                 .padding(CYDS.Space.x3)

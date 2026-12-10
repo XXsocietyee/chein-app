@@ -385,13 +385,13 @@ enum CYPassCardPick {
         let side = Self.qrSide
         return VStack(spacing: 8) {
             if ticket.status == .ready, let n = ticket.registrationNumber, !n.isEmpty {
-                Text(verbatim: n).font(.title2.weight(.semibold)).monospaced().foregroundStyle(.black)
+                Text(verbatim: n).font(.title2.weight(.semibold)).monospaced().foregroundStyle(CYDS.Tone.onAccent)
                     .minimumScaleFactor(0.5).lineLimit(2).multilineTextAlignment(.center).textSelection(.enabled)
                     .accessibilityLabel(Text(verbatim: c.t("票号", "Ticket number"))).accessibilityValue(Text(verbatim: n))
                     .accessibilityIdentifier("ticketPass.number")
             } else {
-                Image(systemName: state.systemImage).font(.largeTitle).foregroundStyle(.black.opacity(0.55)).accessibilityHidden(true)
-                Text(LocalizedStringKey("ticketWallet.status." + ticket.status.rawValue)).font(.headline).foregroundStyle(.black.opacity(0.7))
+                Image(systemName: state.systemImage).font(.largeTitle).foregroundStyle(CYDS.Tone.onAccent.opacity(0.55)).accessibilityHidden(true)
+                Text(LocalizedStringKey("ticketWallet.status." + ticket.status.rawValue)).font(.headline).foregroundStyle(CYDS.Tone.onAccent.opacity(0.7))
             }
         }
         .padding(12)

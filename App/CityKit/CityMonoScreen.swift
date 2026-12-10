@@ -158,7 +158,7 @@ struct CityMonoPin: View {
                 .frame(width: 18, height: 18).background(CYCityPalette.monoText, in: Circle())
                 .overlay(Circle().strokeBorder(Color.black, lineWidth: 1.5))
         case .player(let name):
-            Text(verbatim: String(name.prefix(1))).cyText(.micro, weight: .heavy).foregroundStyle(Color.white)
+            Text(verbatim: String(name.prefix(1))).cyText(.micro, weight: .heavy).foregroundStyle(CYDS.Tone.onMedia)
                 .frame(width: 18, height: 18).background(CYCityPalette.monoOther, in: Circle())
                 .overlay(Circle().strokeBorder(Color.black, lineWidth: 1.5))
         case .none:
@@ -305,7 +305,7 @@ struct CityMonoScreen: View {
             if let coach, coach.step == 1, cardID == nil, sheet == nil, modal == nil { open(coach.shopID) }
         }
         .cyHaptic(.impactLight, trigger: game.hapticTick)
-        .environment(\.colorScheme, .dark)
+        .cyDarkOnlyScreen()
         .background(Color.black.ignoresSafeArea())
         .accessibilityIdentifier("city.mono.screen")
     }

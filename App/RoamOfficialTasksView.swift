@@ -370,7 +370,7 @@ private struct RoamOfficialTaskPhotoCard: View {
                     }
                 }
                 .cyText(.cardTitle)
-                .foregroundStyle(Color.white)
+                .foregroundStyle(CYDS.Tone.onMedia)
                 .lineLimit(2)
                 Spacer(minLength: CYDS.Space.x1)
                 statusBadge
@@ -378,26 +378,26 @@ private struct RoamOfficialTaskPhotoCard: View {
             if fromSignup {
                 Text(verbatim: locale.pick("来自你的报名", "From your signup"))
                     .cyText(.meta)
-                    .foregroundStyle(Color.white.opacity(0.84))
+                    .foregroundStyle(CYDS.Tone.onMedia.opacity(0.84))
             }
             if let subtitle = event.subtitle?.trimmingCharacters(in: .whitespacesAndNewlines), !subtitle.isEmpty {
                 Text(verbatim: subtitle)
                     .cyText(.meta)
-                    .foregroundStyle(Color.white.opacity(0.84))
+                    .foregroundStyle(CYDS.Tone.onMedia.opacity(0.84))
                     .lineLimit(2)
             }
             metaLine
                 .cyText(.caption)
-                .foregroundStyle(Color.white.opacity(0.82))
+                .foregroundStyle(CYDS.Tone.onMedia.opacity(0.82))
                 .lineLimit(1)
             if let percent = litPercent {
                 VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                     ProgressView(value: Double(percent), total: 100)
-                        .tint(Color.white)
+                        .tint(CYDS.Tone.onMedia)
                         .accessibilityHidden(true)
                     Text("official.card.collective \(percent)")
                         .cyText(.caption)
-                        .foregroundStyle(Color.white.opacity(0.85))
+                        .foregroundStyle(CYDS.Tone.onMedia.opacity(0.85))
                 }
             }
         }
@@ -410,11 +410,11 @@ private struct RoamOfficialTaskPhotoCard: View {
         } else if event.status == 0 {
             Text(verbatim: locale.pick("尚未开放", "Not open yet"))
                 .cyText(.meta)
-                .foregroundStyle(Color.white.opacity(0.84))
+                .foregroundStyle(CYDS.Tone.onMedia.opacity(0.84))
         } else {
             Text(verbatim: locale.pick("状态待确认", "Status to be confirmed"))
                 .cyText(.meta)
-                .foregroundStyle(Color.white.opacity(0.84))
+                .foregroundStyle(CYDS.Tone.onMedia.opacity(0.84))
         }
     }
     /// MP `timeText`: hour countdown, then 即将开始 / 即将结束 / 已结束, else the status words or —.

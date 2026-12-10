@@ -48,6 +48,7 @@ struct ActivityListEmptyFixture: View {
             OfficialEventsBrowserView(reader: reader)
         }
         .themeDomain(.player)
+        .cyFixtureAppearance(.dark)
         .cyDomainPageBackground()
     }
 }

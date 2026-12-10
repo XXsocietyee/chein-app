@@ -61,6 +61,7 @@ import Foundation
             }
         }
         .themeDomain(.player)
+        .cyFixtureAppearance(.dark)
     }
 }
 
@@ -153,6 +154,7 @@ import Foundation
             }
         }
         .themeDomain(.player)
+        .cyFixtureAppearance(.dark)
     }
 }
 

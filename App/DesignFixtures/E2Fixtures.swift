@@ -25,6 +25,7 @@ struct E2Fixture: View {
             content
         }
         .themeDomain(.player)
+        .cyFixtureAppearance(.dark)
         .background(CYColor.bgPage.ignoresSafeArea())
     }
 

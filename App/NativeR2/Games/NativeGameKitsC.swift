@@ -374,7 +374,7 @@ extension PlayKitScreen {
                 ticketShape.fill(CYDS.Tone.card)
                 ticketShape.fill(
                     LinearGradient(
-                        colors: [Color.white.opacity(0.06), Color.clear, Color.black.opacity(0.28)],
+                        colors: [CYDS.Tone.text.opacity(0.06), Color.clear, CYDS.Tone.bg.opacity(0.28)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
@@ -383,7 +383,7 @@ extension PlayKitScreen {
             .overlay(
                 ticketShape.strokeBorder(
                     LinearGradient(
-                        colors: [Color.white.opacity(0.38), Color.white.opacity(0.08), Color.white.opacity(0.22)],
+                        colors: [CYDS.Tone.text.opacity(0.38), CYDS.Tone.text.opacity(0.08), CYDS.Tone.text.opacity(0.22)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
@@ -537,12 +537,12 @@ extension PlayKitScreen {
             Text(verbatim: coverLabel ?? appLocalized("playkit.scratch.coverPrompt", locale: .current))
                 .cyText(.label, weight: .semibold)
         }
-        .foregroundStyle(Color.white)
+        .foregroundStyle(CYDS.Tone.onMedia)
         .padding(.horizontal, CYSpacing.md)
         .padding(.vertical, CYSpacing.sm)
         .background(Color.black.opacity(0.52), in: Capsule())
         .cyGlass(in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.32), lineWidth: 0.5))
+        .overlay(Capsule().strokeBorder(CYDS.Tone.onMedia.opacity(0.32), lineWidth: 0.5))
     }
 
     private var primaryAction: NativeGameSubmit? {

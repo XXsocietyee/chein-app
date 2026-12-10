@@ -32,7 +32,7 @@ enum PremergeChineseFixtures {
                 .environment(\.locale, Locale(identifier: "zh-Hans"))
                 .themeDomain(.player)
                 .cyDomainPageBackground()
-                .preferredColorScheme(.dark)
+                .cyFixtureAppearance(.dark)
         )
     }
 }

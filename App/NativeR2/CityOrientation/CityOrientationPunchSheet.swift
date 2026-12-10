@@ -337,7 +337,7 @@ import SwiftUI
                 .frame(width: 7, height: 7)
             Text(verbatim: text)
                 .cyText(.caption, weight: .semibold)
-                .foregroundStyle(Color.white)
+                .foregroundStyle(CYDS.Tone.onMedia)
         }
         .padding(.horizontal, CYDS.Space.x3)
         .padding(.vertical, CYDS.Space.x1)

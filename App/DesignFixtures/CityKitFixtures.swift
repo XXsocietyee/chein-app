@@ -129,9 +129,9 @@ enum CityKitFixtures {
     @MainActor static func make(_ name: String) -> AnyView {
         // `-ax3` renders the same fixture at accessibility size AX3 (SR2-35 proofs).
         if name.hasSuffix("-ax3") {
-            return AnyView(CityKitFixtureHost(name: String(name.dropLast(4))).themeDomain(.player).environment(\.dynamicTypeSize, .accessibility3))
+            return AnyView(CityKitFixtureHost(name: String(name.dropLast(4))).themeDomain(.player).cyFixtureAppearance(.dark).environment(\.dynamicTypeSize, .accessibility3))
         }
-        return AnyView(CityKitFixtureHost(name: name).themeDomain(.player))
+        return AnyView(CityKitFixtureHost(name: name).themeDomain(.player).cyFixtureAppearance(.dark))
     }
 
     /// The store is made once per host (the registry is called on every root render).

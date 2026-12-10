@@ -21,7 +21,7 @@ enum R4PlayFlowFixtures {
     }
 
     @MainActor private static func wrap<V: View>(_ view: V) -> AnyView {
-        AnyView(view.themeDomain(.player).cyDomainPageBackground().preferredColorScheme(.dark))
+        AnyView(view.themeDomain(.player).cyDomainPageBackground().cyFixtureAppearance(.dark))
     }
 }
 

@@ -60,7 +60,7 @@ private struct E3Page<Content: View>: View {
             .background(CYColor.bgPage.ignoresSafeArea())
             .navigationTitle(title).navigationBarTitleDisplayMode(.large)
         }
-        .preferredColorScheme(.dark)
+        .cyFixtureAppearance(.dark)
     }
 }
 
@@ -121,7 +121,7 @@ struct E3ClubDetailFixture: View {
             }
             .navigationBarTitleDisplayMode(.inline)
         }
-        .preferredColorScheme(.dark)
+        .cyFixtureAppearance(.dark)
     }
 }
 
@@ -255,7 +255,7 @@ struct E3RichChatFixture: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .cyFixtureAppearance(.dark)
     }
     private func row(_ own: Bool, _ seed: String, _ pos: ChatGroupPosition, _ text: String, time: String? = nil) -> some View {
         HStack(alignment: .bottom, spacing: 8) {
@@ -322,7 +322,7 @@ struct E3InviteFixture: View {
             }
             .navigationTitle(t("合作邀请", "Invitation")).navigationBarTitleDisplayMode(.inline)
         }
-        .preferredColorScheme(.dark)
+        .cyFixtureAppearance(.dark)
     }
     private func term(_ icon: String, _ k: String, _ v: String) -> some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .top, spacing: CYSpacing.md))

@@ -197,7 +197,7 @@ struct CityMonoLedgerSheet: View {
                         .frame(maxWidth: .infinity, alignment: .leading).padding(14)
                 }
                 ForEach(Array(events.enumerated()), id: \.element.id) { index, event in
-                    if index > 0 { Divider().overlay(Color.white.opacity(0.08)).padding(.leading, 70) }
+                    if index > 0 { Divider().overlay(CYDS.Tone.onMedia.opacity(0.08)).padding(.leading, 70) }
                     row(event, copy: copy)
                 }
             }
@@ -712,7 +712,7 @@ struct CityMonoSettingsSheet: View {
                 CityMonoSection(title: copy("帮助", "Help"))
                 VStack(spacing: 0) {
                     nav("doc.text", copy("玩法介绍", "How to play"), action: onIntro)
-                    Divider().overlay(Color.white.opacity(0.08))
+                    Divider().overlay(CYDS.Tone.onMedia.opacity(0.08))
                     nav("figure.walk", copy("重新走一遍新手引导", "Replay the guided first check-in"), action: onCoach)
                 }
                 .background(CYCityPalette.monoInner, in: RoundedRectangle(cornerRadius: 20, style: .continuous))

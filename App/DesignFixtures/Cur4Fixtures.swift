@@ -75,7 +75,7 @@ enum Cur4Fixtures {
                     .padding(CYSpacing.md)
             }
             .themeDomain(.player)
-            .preferredColorScheme(.dark)
+            .cyFixtureAppearance(.dark)
         )
     }
 }

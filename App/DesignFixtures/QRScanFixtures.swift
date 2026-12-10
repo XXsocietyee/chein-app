@@ -46,7 +46,7 @@ struct QRScanFixture: View {
             }
         }
         .themeDomain(.player)
-        .preferredColorScheme(.dark)
+        .cyFixtureAppearance(.dark)
         .task { await play() }
     }
 

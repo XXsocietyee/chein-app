@@ -109,9 +109,10 @@ struct IAPassportFixture: View {
             .cyRootHeader(.mine)
             .cyPassportStampHost()
         }
-        // mp-mine r3 (18:15 sweep): fixtures follow the system appearance (player forcedColorScheme == nil);
+        // Shows the shipping player appearance (dark root), overridable with `--appearance` (light-mode 12-10);
         // the Passport tab root carries the large top-left title (OWNER RULE 2).
         .themeDomain(.player)
+        .cyFixtureAppearance(.dark)
     }
 }
 

@@ -391,13 +391,13 @@ struct E3VideoCard: View {
             CYIMCoverArt(seed: seed, systemImage: "film.fill", symbolSize: 44)
             // native-a r3: media controls on a dark system material (as Photos / TV), not a hand-tinted black disc.
             // a11y-dt r3: thick (not ultra-thin) glass keeps the white glyph at 3:1 over bright generated covers.
-            Image(systemName: "play.fill").accessibilityLabel(Text("messaging.video.play")).font(.title3).foregroundStyle(.white)
+            Image(systemName: "play.fill").accessibilityLabel(Text("messaging.video.play")).font(.title3).foregroundStyle(CYDS.Tone.onMedia)
                 .frame(width: 52, height: 52).cyGlass(in: Circle())
                 .environment(\.colorScheme, .dark)
         }
         .frame(width: 240, height: 150)
         .overlay(alignment: .bottomTrailing) {
-            Text(verbatim: duration).cyText(.meta, weight: .semibold).monospacedDigit().foregroundStyle(.white)
+            Text(verbatim: duration).cyText(.meta, weight: .semibold).monospacedDigit().foregroundStyle(CYDS.Tone.onMedia)
                 .padding(.horizontal, 8).padding(.vertical, 3).cyGlass(in: Capsule())
                 .environment(\.colorScheme, .dark).padding(CYSpacing.sm)
         }

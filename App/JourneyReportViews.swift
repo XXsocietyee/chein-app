@@ -652,7 +652,7 @@ struct JourneyReportView: View {
             if let result = report.result {
                 Label { Text(result.label) } icon: { Image(systemName: result.win ? "trophy.fill" : "flag.checkered") }
                     .cyText(.pageTitle)
-                    .foregroundStyle(result.win ? CYColor.brand : Color.white)
+                    .foregroundStyle(result.win ? CYColor.brand : CYDS.Tone.text)
                     .cyHeroTitleRise()
             }
         }

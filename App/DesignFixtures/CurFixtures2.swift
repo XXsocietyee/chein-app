@@ -224,6 +224,7 @@ final class Cur2Transport: HTTPTransport, @unchecked Sendable {
             .navigationTitle(Text(verbatim: title)).navigationBarTitleDisplayMode(.inline)
         }
         .themeDomain(.player)
+        .cyFixtureAppearance(.dark)
     }
 }
 
@@ -241,6 +242,7 @@ final class Cur2Transport: HTTPTransport, @unchecked Sendable {
                 .accessibilityIdentifier("cur2.fixture.footer")
         }
         .themeDomain(.player)
+        .cyFixtureAppearance(.dark)
     }
 }
 

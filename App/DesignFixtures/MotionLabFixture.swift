@@ -44,7 +44,7 @@ struct E1MotionLabFixture: View {
         .task { await run() }
         .themeDomain(.player)
         .cyDomainPageBackground()
-        .preferredColorScheme(.dark)
+        .cyFixtureAppearance(.dark)
     }
 
     // MARK: stage

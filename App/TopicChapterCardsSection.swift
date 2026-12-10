@@ -266,7 +266,7 @@ struct TopicStoryFanCard: View {
             .overlay(alignment: .top) {
                 Text(verbatim: card.title)
                     .cyText(.bodyCompact, weight: .bold)
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(CYDS.Tone.onMedia)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)

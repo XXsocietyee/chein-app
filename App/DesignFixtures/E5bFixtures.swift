@@ -72,7 +72,7 @@ struct E5bBadgeWallFixture: View {
             }
         }
         .themeDomain(.player)
-        .preferredColorScheme(.dark)
+        .cyFixtureAppearance(.dark)
         .task {
             guard let club = try? await reader.clubDetail(id: 81) else { return }
             flow.consider(club: club, identity: ClubReadIdentity(accountID: 1, epoch: 0), namespace: "fixture", role: nil, active: true)

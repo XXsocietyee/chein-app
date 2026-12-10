@@ -13,7 +13,7 @@ enum RoamR3NearbyFixture {
     enum Scenario { case content, empty, failure, mine, mineEmpty, mineFailure, mineSignedOut }
 
     @MainActor static func make(_ scenario: Scenario) -> AnyView {
-        AnyView(RoamR3NearbyFixtureHost(scenario: scenario).themeDomain(.player))
+        AnyView(RoamR3NearbyFixtureHost(scenario: scenario).themeDomain(.player).cyFixtureAppearance(.dark))
     }
 
     static func isMine(_ scenario: Scenario) -> Bool {

@@ -58,7 +58,7 @@ private enum Cur9Push: Hashable {
                 .accessibilityIdentifier(visibility.isHidden ? "cur9.tabBar.hidden" : "cur9.tabBar.visible")
         }
         .themeDomain(.player)
-        .preferredColorScheme(.dark)
+        .cyFixtureAppearance(.dark)
     }
 }
 
@@ -90,7 +90,7 @@ private enum Cur9Push: Hashable {
         }
         .accessibilityIdentifier(failed ? "cur9.offline.still" : "cur9.offline.sync")
         .themeDomain(.player)
-        .preferredColorScheme(.dark)
+        .cyFixtureAppearance(.dark)
     }
 }
 
@@ -128,7 +128,7 @@ private enum Cur9Push: Hashable {
         }
         .accessibilityIdentifier(known ? "cur9.ledger" : "cur9.ledger.missing")
         .themeDomain(.merchant)
-        .preferredColorScheme(.light)
+        .cyFixtureAppearance(.light)
         .task {
             await ledgerSession.authChannels.loginWithPhone(phone: "10000000000", code: "123456")
             ready = true
