@@ -235,8 +235,12 @@ extension EnvironmentValues {
                         }
                     }
                 }
-            } header: { Text("mpd.review.current") }
-            .task(id: taskID) { await load(reader, taskID) }
+            } header: {
+                // pq-social: the read hangs on the one stable header view, so it runs once per task id in a List
+                // section and in the Liquid 生成时记录 sheet alike (section modifiers reach every row outside a List).
+                Text("mpd.review.current")
+                    .task(id: taskID) { await load(reader, taskID) }
+            }
         }
     }
     private func load(_ reader: any IMReviewAuditReading, _ taskID: String) async {

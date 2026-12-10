@@ -276,6 +276,34 @@ final class RegistrationContractTests: XCTestCase {
         XCTAssertNil(try body(intent())["childAge"])
     }
 
+    /// pq-social (MP baoming.js:1323-1345, 1366-1391, 1657): the 优惠码 rides on quote and create only when set,
+    /// trimmed and upper-cased; the quote counts as applied only with `promoCodeApplied` and an echoed code.
+    func testPromoCodeIsSentOnQuoteAndCreateOnlyWhenSet() throws {
+        let coded = try RegistrationQuoteRequest(ownerID: 7, ticketID: 11, promoCode: "  spring26 ")
+        XCTAssertEqual(coded.promoCode, "SPRING26")
+        XCTAssertEqual(try body(coded)["promoCode"] as? String, "SPRING26")
+        XCTAssertNil(try body(RegistrationQuoteRequest(ownerID: 7, ticketID: 11, promoCode: "   "))["promoCode"])
+        XCTAssertNil(try body(RegistrationQuoteRequest(ownerID: 7, ticketID: 11))["promoCode"])
+        XCTAssertThrowsError(try RegistrationQuoteRequest(ownerID: 7, ticketID: 11, promoCode: String(repeating: "A", count: 33)))
+        let create = try RegistrationCreateIntent(selection: coded, quote: quote(),
+                                                  realName: "Test Participant", phone: "fixture-phone")
+        XCTAssertEqual(try body(create)["promoCode"] as? String, "SPRING26")
+        XCTAssertNil(try body(intent())["promoCode"])
+    }
+
+    func testPromoQuoteFieldsNeedAnEchoedCodeToCountAsApplied() throws {
+        let applied = try quote(#"{"payAmount":9.9,"quoteSign":"s","promoCodeApplied":true,"promoCode":"SPRING26","promoDiscountYuan":"10"}"#)
+        XCTAssertTrue(applied.promoCodeApplied)
+        XCTAssertEqual(applied.promoCode, "SPRING26")
+        XCTAssertEqual(applied.promoDiscountYuan, Decimal(10))
+        let unechoed = try quote(#"{"payAmount":19.9,"quoteSign":"s","promoCodeApplied":true}"#)
+        XCTAssertFalse(unechoed.promoCodeApplied)
+        let refused = try quote(#"{"payAmount":19.9,"quoteSign":"s","promoCodeApplied":false,"promoErrorMsg":"优惠码已过期"}"#)
+        XCTAssertFalse(refused.promoCodeApplied)
+        XCTAssertEqual(refused.promoMessage, "优惠码已过期")
+        XCTAssertNil(try quote().promoMessage)
+    }
+
     func testTicketChildAgeRangeNeedsAChildAndBothBounds() throws {
         let ticket = try decode(ActivityTicket.self, #"{"id":3,"name":"亲子票","childCount":1,"childAgeMin":"4","childAgeMax":8}"#)
         XCTAssertEqual(ticket.childAgeRange?.options, [4, 5, 6, 7, 8])

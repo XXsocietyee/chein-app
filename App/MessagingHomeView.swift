@@ -22,6 +22,9 @@ struct MessagingHomeView: View {
     /// 收件箱 lists conversations; 发件箱 shows only the invites I sent.
     @State private var box: MessagingBox = .inbox
     @State private var inboxUnread = 0
+    /// pq-social (MP im/list/index.js:316-319): received invites waiting for my answer join the 收件箱 badge.
+    /// Kept while the 发件箱 tab unmounts the received strip; only a received strip's own read changes it.
+    @State private var pendingInvites = 0
     /// mp-states-b (sweep 11-29 00:30 P3, P41): signed out, the locked state replaces the whole content area, so the
     /// 收件箱/发件箱 picker, prediction entry, invite strip and search field are hidden (MP hides the invite rows on loginRequired).
     private var isSignedOut: Bool { reader.isConfigured && identity == nil }
@@ -34,8 +37,9 @@ struct MessagingHomeView: View {
                 signedInBody
             }
         }
-        .onChange(of: identity) { _, _ in box = .inbox; inboxUnread = 0 }
+        .onChange(of: identity) { _, _ in box = .inbox; inboxUnread = 0; pendingInvites = 0 }
         .onPreferenceChange(MessagingInboxUnreadKey.self) { inboxUnread = $0 }
+        .onPreferenceChange(IMCoopPendingInviteKey.self) { value in if let value { pendingInvites = value } }
         .socialLiquidCanvas()
         .navigationTitle(Text("messaging.title"))
         .navigationBarTitleDisplayMode(.inline)
@@ -53,7 +57,7 @@ struct MessagingHomeView: View {
             emptyFeedAction: emptyFeedAction,
             predictionEntry: predictionEntry,
             box: $box,
-            inboxUnread: inboxUnread
+            inboxUnread: inboxUnread + pendingInvites
         )
         .id(identity)
     }
@@ -390,6 +394,13 @@ enum MessagingSegment: String, CaseIterable, Hashable {
         configuration: hold.configuration, transport: hold.transport, token: hold.token,
         accountID: hold.accountID, epoch: hold.epoch,
         selection: ChannelDirectorySelection(channelID: context.channelID, spaceID: context.spaceID, kind: context.kind))
+}
+
+/// pq-social (MP im/list/index.js:316 `pendingIn`): received invites still waiting for my answer, reported by the
+/// received coop-invite strip after its read. Nil = no received strip has read (the badge keeps its last count).
+struct IMCoopPendingInviteKey: PreferenceKey {
+    static let defaultValue: Int? = nil
+    static func reduce(value: inout Int?, nextValue: () -> Int?) { value = nextValue() ?? value }
 }
 
 /// MP im/list/index.js:271 `unread`: muted conversations never count toward the 收件箱 badge.

@@ -87,6 +87,10 @@ struct MessagingHistoryView: View {
     @State private var safety: IMSafetyPresentation?
     /// design-r2-social P13: a card answer tapped in the transcript opens its page from here.
     @State private var cardRoute: MessagingCardRoute?
+    /// pq-social (MP im/chat `reviewResult`, index.wxml:217): the system card whose 生成时记录 sheet is open in place.
+    @State private var recordMessageID: Int?
+    /// pq-social (MP im/chat `openNotices`, index.wxml:56 / index.js:1199): 城瘾小助手 text notices shown in full.
+    @State private var openNotices: Set<Int> = []
     /// Session-local quiet lines: the MP button the viewer picked, and the option they voted for (from the poll read).
     @State private var cardChoices: [Int: String] = [:]
     @State private var pollVotes: [Int: String] = [:]
@@ -311,10 +315,21 @@ struct MessagingHistoryView: View {
             if let owner = expanded?.coordinator(conversationID) { conversationControls(owner, lease: lease) }
         }
         .navigationDestination(item: $cardRoute) { route in cardRouteDestination(route) }
+        // pq-social (MP im/chat/index.wxml:217-235): 生成时记录 opens over the chat as a tier-2 layered sheet.
+        .cyLayeredSheet(isPresented: Binding(get: { recordMessageID != nil }, set: { if !$0 { recordMessageID = nil } })) {
+            if currentHistoryReady, let messageID = recordMessageID,
+               let message = history.messages.first(where: { $0.id == messageID }),
+               let result = MessagingCardTap.generatedRecord(message) {
+                IMGeneratedRecordSheet(result: result, cardTitle: message.card?.title)
+            }
+        }
         .onChange(of: cardRoute) { old, new in
             if new == nil, case .poll(let messageID) = old { readPollVote(messageID) }
         }
-        .onChange(of: loadedIdentity) { _, _ in cardRoute = nil; cardChoices = [:]; pollVotes = [:]; replyingTo = nil; reactions = [:] }
+        .onChange(of: loadedIdentity) { _, _ in
+            cardRoute = nil; cardChoices = [:]; pollVotes = [:]; replyingTo = nil; reactions = [:]
+            recordMessageID = nil; openNotices = []
+        }
         .privacySensitive()
         // MP im/chat/index.wxml:9 and index.json navigationBarTitleText overridden by the custom bar:
         // empty title, or 城瘾小助手 on the system notice. The name of a person chat stays in the hero.
@@ -676,7 +691,8 @@ struct MessagingHistoryView: View {
             if let label = MessagingInlineCardAnswers.choiceLabel(action, in: message) { cardChoices[messageID] = label }
             cardRoute = .couponWallet
         case .review:
-            cardRoute = .detail(messageID: messageID)
+            // MP index.js:1205-1214 `onCardTap`: 查看生成时记录 opens the sheet in place, not a pushed page.
+            recordMessageID = messageID
         case .unsupported:
             break
         }
@@ -696,11 +712,32 @@ struct MessagingHistoryView: View {
                                              answersInline: Bool, inlineTime: IMInboxTime.DividerText? = nil) -> some View {
         let topicTap: Int? = !answersInline && expanded != nil ? MessagingCardTap.topicID(message) : nil
         let opensDetail = answersInline || (topicTap == nil && MessagingCardTap.mapItem(message) == nil)
+        let togglesNotice = !answersInline && topicTap == nil && MessagingCardTap.togglesNotice(message, conversation: conversation, accountID: accountID)
+        let opensRecord = expanded != nil && MessagingCardTap.generatedRecord(message) != nil
         let bubble = MessagingBubble(message: message, conversation: conversation, accountID: accountID, position: position,
-                                     answersInline: answersInline, opensDetail: opensDetail, inlineTime: inlineTime)
+                                     answersInline: answersInline, opensDetail: opensDetail && !togglesNotice && !opensRecord,
+                                     inlineTime: inlineTime,
+                                     noticeExpanded: togglesNotice ? openNotices.contains(message.id) : nil)
             .environment(\.imRecipientPreview, recipientPreviewInput)
             .imSendFlight(message.id, in: sendFlight.namespace)
-        if let topicID = topicTap {
+        if opensRecord {
+            // MP index.wxml:115 `bindtap="onCardTap"`: tapping a system review card opens 生成时记录 in place too.
+            Button { if currentHistoryReady { recordMessageID = message.id } } label: { bubble }
+                .buttonStyle(.cyPressable)
+                .accessibilityHint(Text("im.full.reviewResult"))
+                .accessibilityIdentifier("messaging.message.\(message.id)")
+        } else if togglesNotice {
+            // MP index.wxml:56 `onNoticeToggle`: a 城瘾小助手 text notice is clamped to three lines; a tap shows it all.
+            let isOpen = openNotices.contains(message.id)
+            Button {
+                withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) {
+                    if isOpen { openNotices.remove(message.id) } else { openNotices.insert(message.id) }
+                }
+            } label: { bubble }
+                .buttonStyle(.cyPressable)
+                .accessibilityHint(Text(LocalizedStringKey(isOpen ? "pqsocial.chat.notice.collapseHint" : "pqsocial.chat.notice.expandHint")))
+                .accessibilityIdentifier("messaging.message.\(message.id)")
+        } else if let topicID = topicTap {
             Button { openCardTopic(topicID, signup: MessagingCardTap.isSignup(message)) } label: { bubble }
                 .buttonStyle(.cyPressable)
                 .accessibilityIdentifier("messaging.message.\(message.id)")
@@ -830,6 +867,8 @@ private struct MessagingBubble: View {
     var opensDetail = true
     /// G8 messages-square (MP im/chat `timeDivider`, index.wxml:146,162): the burst time drawn above this bubble.
     var inlineTime: IMInboxTime.DividerText? = nil
+    /// pq-social (MP im/chat `.notice__text` / `--open`): nil = not a toggling notice; false = clamped to three lines.
+    var noticeExpanded: Bool? = nil
     @Environment(\.imRecipientPreview) private var recipientPreview
     @ScaledMetric(relativeTo: .caption) private var avatarSize: CGFloat = 28
     @ScaledMetric(relativeTo: .body) private var noticeIconSide: CGFloat = 36
@@ -856,6 +895,7 @@ private struct MessagingBubble: View {
                     }
                 }
                 MessagingMessageContent(message: message, inTranscript: !answersInline).foregroundStyle(.primary)
+                    .lineLimit(noticeExpanded == false ? 3 : nil)
                     .fixedSize(horizontal: false, vertical: true)
                 IMRecipientPreviewRow(message: message, input: recipientPreview)
             }

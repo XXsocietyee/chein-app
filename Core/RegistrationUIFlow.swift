@@ -55,6 +55,12 @@ public final class RegistrationUIFlow {
     public private(set) var childAge: Int?
     /// OWN-D-01.b: why the server quoted 0 for points after the toggle was on. Cleared by the next toggle or ticket change.
     public private(set) var pointsRefusal: RegistrationPointsRefusal?
+    /// pq-social (MP baoming.wxml:287-323 优惠码): the code carried by the current selection. Set only while a code is
+    /// being tried or after the server applied it; a refused code is dropped and the quote re-read without it.
+    public private(set) var promoCode: String?
+    /// Why the last 使用 did not apply a code. Cleared by typing, clearing, or a successful apply.
+    public private(set) var promoIssue: RegistrationPromoCodeIssue?
+    public private(set) var isApplyingPromoCode = false
     /// The viewer's point balance (`userInfo.point`). Nil when unknown, as in `baoming.js:1240`.
     public var availablePoints: (() -> Int?)?
     public private(set) var consented = false
@@ -190,6 +196,7 @@ public final class RegistrationUIFlow {
         guard hasCurrentSession else { block = .sessionChanged; changed(); return }
         if let intent = coordinator.retainedIntent {
             selectedTicketID = intent.selection.ticketID; usePoints = intent.selection.usePoints; childAge = intent.selection.childAge
+            promoCode = intent.selection.promoCode
         } else {
             selectedTicketID = activity.tickets.first?.id; usePoints = false
             applySelection()
@@ -248,6 +255,48 @@ public final class RegistrationUIFlow {
     @discardableResult public func setUsePoints(_ value: Bool) -> Bool {
         guard canEdit, value != usePoints else { return false }
         usePoints = value; pointsRefusal = nil; applySelection(); changed(); return true
+    }
+    /// MP `applyPromoCode` (baoming.js:1198-1207 + refreshQuote 1323-1457): quote with the code; when the server does not
+    /// apply it, keep the reason, drop the code and quote again without it, so the selection and quote always agree.
+    public func applyPromoCode(_ raw: String) async {
+        guard canEdit, !isApplyingPromoCode else { return }
+        let code = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !code.isEmpty else { promoIssue = .empty; changed(); return }
+        guard code.count <= 32 else { promoIssue = .notApplied(nil); changed(); return }
+        let stamp = generation
+        promoIssue = nil; promoCode = code; isApplyingPromoCode = true; applySelection(); changed()
+        await requestQuote()
+        guard generation == stamp else { return }
+        isApplyingPromoCode = false
+        switch quoteState {
+        case .received(let quote) where quote.promoCodeApplied:
+            promoIssue = nil; changed()
+        case .received(let quote):
+            await dropPromoCode(.notApplied(quote.promoMessage))
+        case .unavailable(.business(let failure)):
+            await dropPromoCode(.notApplied(failure.message))
+        case .unavailable:
+            await dropPromoCode(.network)
+        case .idle, .loading:
+            changed()
+        }
+    }
+    /// MP `clearPromoCode` (baoming.js:1209-1220): drop the code and quote again.
+    public func clearPromoCode() async {
+        guard canEdit, !isApplyingPromoCode, promoCode != nil || promoIssue != nil else { return }
+        let hadCode = promoCode != nil
+        promoCode = nil; promoIssue = nil
+        if hadCode { applySelection(); changed(); await requestQuote() } else { changed() }
+    }
+    /// MP `onPromoCodeInput`: typing clears the last error.
+    public func clearPromoIssue() {
+        guard promoIssue != nil else { return }
+        promoIssue = nil; changed()
+    }
+    private func dropPromoCode(_ issue: RegistrationPromoCodeIssue) async {
+        promoCode = nil; promoIssue = issue; applySelection(); changed()
+        await requestQuote()
+        promoIssue = issue; changed()
     }
     public func setConsent(_ value: Bool) {
         guard canEdit, creationPolicy.permitsCreation else { return }
@@ -545,7 +594,7 @@ public final class RegistrationUIFlow {
     }
     private var expectedSelection: RegistrationQuoteRequest? {
         try? RegistrationQuoteRequest(ownerID: activity.summary.id, ticketID: selectedTicketID, usePoints: usePoints, waitlistOffer: activeWaitlistOffer,
-                                       childAge: childAge)
+                                       childAge: childAge, promoCode: promoCode)
     }
     /// `baoming.js` turns the toggle off when the quote deducts nothing, and says why.
     private func applySelection() {
@@ -564,11 +613,22 @@ public final class RegistrationUIFlow {
         resetWaitlist(); quoteReceivedAt = nil; durableCreation = .none; durableStatus = nil; durableStatusFailed = false
         draft = .init(); participantSuppliedDraft = false; participants = []; participantProjectionIdentity = nil; participantsState = .idle; participantsStale = false; selectedParticipantID = nil
         selectedTicketID = nil; usePoints = false; childAge = nil; pointsRefusal = nil; consented = false; confirmation = nil; block = nil
+        promoCode = nil; promoIssue = nil; isApplyingPromoCode = false
         manuallyEdited = false; isQuoting = false; isSubmitting = false; isReadingStatus = false
     }
     private func changed() { onChange?() }
 }
 
+
+/// pq-social: why 使用 did not apply a 优惠码 (MP baoming.js:1202, 1391, 1425, 1453).
+public enum RegistrationPromoCodeIssue: Equatable, Sendable {
+    /// 「请输入优惠码」
+    case empty
+    /// The server's reason, or 「优惠码无效或已使用」 when it gave none.
+    case notApplied(String?)
+    /// 「网络异常，请重试」
+    case network
+}
 
 /// OWN-D-01.b: the two reasons a points deduction is refused (`mp:pages/activity/baoming/baoming.js:1238-1243`).
 /// The server quote is the only source; the client never computes a rate.
