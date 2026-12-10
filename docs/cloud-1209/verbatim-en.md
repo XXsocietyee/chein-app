@@ -1,0 +1,8 @@
+# Lane verbatim-en (cloud-1209, wave 4)
+`tools/check_l10n.py` does not see Chinese inside `Text(verbatim: "…")`, `?? "…"` fallbacks, or other verbatim string literals, so English mode still shows Chinese (e.g. HomeFeedView 「主题展台」, 「城瘾编辑部」). A scan finds ~415 such literals in ~120 player App files (excluding DesignFixtures/Merchant and bilingual pairs like `locale.pick(zh, en)`, `c.t(zh, en)`, `copy(zh, en)`).
+
+1. Extend `tools/check_l10n.py` with a rule "verbatim CJK": CJK inside `Text(verbatim:`, `verbatim:` args, `?? "…"` defaults, `Label(verbatim…)`, `.accessibilityLabel(Text(verbatim:` in App/ (same exclusions as the existing rule; a bilingual pair call site is allowed). Ratchet with a baseline file like the existing one; record today's counts, then drive them to 0 for player files.
+2. Fix every hit in player-facing files: move the text to `Resources/Localizable.xcstrings` with zh-Hans + en (TRANSLATION.md glossary/tone), or — where the string is a fallback for server content — keep the server value and make the fallback a catalog key. Add keys with a `tools/add_cloud1209_verbatim_localizations.py` script in the catalog's own text layout (copy the approach of `tools/add_cloud1209_gameplay_localizations.py`).
+3. Diagnostic/debug-only views (Release-hidden diagnostics, preflight) may stay Chinese-only if they are not reachable in Release — list them in the baseline with a reason instead of translating.
+4. Gates must pass; l10n counts must go down. Write Swift that compiles by construction.
+Base: current `origin/parity/g11-integrated`. Branch `cloud/1209-verbatim-en`, draft PR. Never merge.
