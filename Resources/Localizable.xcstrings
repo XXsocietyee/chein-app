@@ -22039,13 +22039,30 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loading badges…"
+            "value" : "Reading club badges"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在加载勋章…"
+            "value" : "正在读取俱乐部勋章"
+          }
+        }
+      }
+    },
+    "club.badges.confirming" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking the badge list…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在确认勋章列表…"
           }
         }
       }
@@ -23672,6 +23689,23 @@
         }
       }
     },
+    "club.community.feedFailed.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t load posts. Try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "动态加载失败，请重试"
+          }
+        }
+      }
+    },
     "club.community.history" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24330,6 +24364,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "分享"
+          }
+        }
+      }
+    },
+    "club.community.signInRequired" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to see posts"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后查看帖文"
           }
         }
       }
@@ -37973,6 +38024,74 @@
         }
       }
     },
+    "club.notify.keep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep editing"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续编辑"
+          }
+        }
+      }
+    },
+    "club.notify.leave" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放弃"
+          }
+        }
+      }
+    },
+    "club.notify.leaveMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The title and body you entered will not be kept."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已填写的标题和正文不会保留。"
+          }
+        }
+      }
+    },
+    "club.notify.leaveTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave this unsent notice?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放弃未发送的通知？"
+          }
+        }
+      }
+    },
     "club.notify.deliveryStatus" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -38618,6 +38737,23 @@
         }
       }
     },
+    "club.ops.clubLimit.rule" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each host can create up to 2 clubs"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每位主理人最多创建 2 个俱乐部"
+          }
+        }
+      }
+    },
     "club.ops.clubType" : {
       "localizations" : {
         "en" : {
@@ -38864,6 +39000,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请先选择俱乐部类型"
+          }
+        }
+      }
+    },
+    "club.ops.create.previousStep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一步"
+          }
+        }
+      }
+    },
+    "club.ops.create.redirectingHost" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taking you to the host application"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在前往主理人申请"
           }
         }
       }
@@ -39228,6 +39398,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "放弃本轮修改？"
+          }
+        }
+      }
+    },
+    "club.ops.create.discard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放弃"
+          }
+        }
+      }
+    },
+    "club.ops.create.discardMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What you entered and the pictures you uploaded will not be kept."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已填写的信息和上传的图片不会保留。"
+          }
+        }
+      }
+    },
+    "club.ops.create.discardTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave club creation?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放弃创建俱乐部？"
+          }
+        }
+      }
+    },
+    "club.ops.create.keep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep editing"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续填写"
           }
         }
       }
@@ -45051,6 +45289,74 @@
         }
       }
     },
+    "club.schedule.discard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放弃"
+          }
+        }
+      }
+    },
+    "club.schedule.discardMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The schedule you entered will not be kept."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已填写的排期不会保留。"
+          }
+        }
+      }
+    },
+    "club.schedule.discardTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave this unsent schedule?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放弃未提交的排期？"
+          }
+        }
+      }
+    },
+    "club.schedule.keep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep editing"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续编辑"
+          }
+        }
+      }
+    },
     "club.schedule.expired" : {
       "localizations" : {
         "en" : {
@@ -46629,6 +46935,23 @@
         }
       }
     },
+    "club.story.answer.failed.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The answer isn’t available yet. Try again later."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "答案暂时取不到，请稍后再试"
+          }
+        }
+      }
+    },
     "club.story.answer.hints" : {
       "localizations" : {
         "en" : {
@@ -47728,6 +48051,23 @@
         }
       }
     },
+    "club.tab.state.loadFailed.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t load the club list. Try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "俱乐部列表加载失败，请重试"
+          }
+        }
+      }
+    },
     "club.tab.state.signIn" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -47741,6 +48081,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登录后查看我的俱乐部"
+          }
+        }
+      }
+    },
+    "club.tab.state.signIn.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to see your clubs."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后可查看我的俱乐部"
           }
         }
       }
