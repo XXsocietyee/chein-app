@@ -1429,8 +1429,8 @@ struct DiscoveryTopicTemplateDeckHost: View {
         self.makeDetail = makeDetail
     }
     private func adopt(_ item: PublicTopicTemplateDetail) {
-        let copy = {
-            Task {
+        let copy: @MainActor () -> Void = {
+            _ = Task {
                 await SessionOfflineSyncModel.shared.performWriteOptIn(
                     environmentSession: offlineWriteSession.session,
                     routes: ["/api/template/topic-template/use"]

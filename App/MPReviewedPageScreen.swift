@@ -1244,8 +1244,8 @@ import SwiftUI
                             guard let id = Int(topicID), id > 0, String(id) == topicID else { return AnyView(TopicIssueView(issue: .unavailable)) }
                             return AnyView(SessionTopicDetailView(id: id, session: session))
                         },
-                        featureFlags: { await roamFeatureFlags() },
-                        locationSettings: RoamSystemLocationSettingsProvider())
+                        locationSettings: RoamSystemLocationSettingsProvider(),
+                        featureFlags: { await roamFeatureFlags() })
             .environment(\.roamPOIActions, session.makeRoamPOIActions())
             .environment(\.roamReceivedStampReader, session.roamReceivedStampReader)
             .environment(\.roamPassportHistoryReader, session.roamPassportHistoryReader)

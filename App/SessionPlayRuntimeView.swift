@@ -53,15 +53,15 @@ import UIKit
                             session.playDevice(scope: scope, nodeID: nodeID, lifetime: model.makeInteractionLifetime()) })) },
                         teamPoolModel: { session.teamPoolHint(topicID: model.snapshot?.result.topicID, nodeID: $0, runTeamID: model.snapshot?.result.teamID) },
                         mediaScope: session.platformConsumers.scope,
-                        characterReadback: { topicID, activityID in
-                            session.characterCardReadback(topicID: topicID, activityID: activityID, scope: scope)
-                        },
                         makeAudio: session.platformConsumers.audioFactory, makeExternalMaps: session.platformConsumers.mapsFactory,
                         approvedArtworkHosts: session.playKitArtworkHosts, makeSensorProvider: session.playKitSensorFactory,
                         spatialApproval: session.playKitSpatialApproval,
                         rewardCollectionDestination: { target in
                             AnyView(PlayRewardBadgeCollectionView(target: target, reader: session.profileReader,
                                 growthReader: session.growthCenterReader, isCurrent: { model.identity != nil }).id(session.profileReader.identity))
+                        },
+                        characterReadback: { topicID, activityID in
+                            session.characterCardReadback(topicID: topicID, activityID: activityID, scope: scope)
                         })
                         .environment(\.playThemeReplay, PlayThemeReplayBridge.binding(session: session, scope: scope, topicID: model.snapshot?.result.topicID))
                         .environment(\.inGameChannelHost, session.inGameChannelHost)

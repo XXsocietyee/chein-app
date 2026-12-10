@@ -318,7 +318,6 @@ import UniformTypeIdentifiers
     }
 
     @ViewBuilder
-    @ViewBuilder
     private var chapterCompletionRequirementCard: some View {
         // fabu/index.wxml chapter sheet: 章节奖励, 完成要求, 超出后补做一站, 章末配给, 章末消耗, 互斥选项, 背包, 途中彩蛋, 开场/结尾视频.
         let bookend = ProjectEditChapterAuthoring.isBookend(chapter.wrappedValue)

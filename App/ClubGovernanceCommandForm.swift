@@ -119,10 +119,10 @@ import SwiftUI
     @State private var showDiscard = false
     /// MP notify index.js:86-93: leaving an unsent notice asks 放弃未发送的通知？ Other commands keep the shared draft copy.
     private var leavingUnsentNotice: Bool { route.operation == .sendNotification && !locked }
-    private var discardTitleKey: String { leavingUnsentNotice ? "club.notify.leaveTitle" : "club.gov.discardTitle" }
-    private var discardActionKey: String { leavingUnsentNotice ? "club.notify.leave" : "club.gov.discard" }
-    private var discardKeepKey: String { leavingUnsentNotice ? "club.notify.keep" : "action.cancel" }
-    private var discardBodyKey: String { leavingUnsentNotice ? "club.notify.leaveMessage" : "club.gov.discardBody" }
+    private var discardTitleKey: String.LocalizationValue { leavingUnsentNotice ? "club.notify.leaveTitle" : "club.gov.discardTitle" }
+    private var discardActionKey: String.LocalizationValue { leavingUnsentNotice ? "club.notify.leave" : "club.gov.discard" }
+    private var discardKeepKey: String.LocalizationValue { leavingUnsentNotice ? "club.notify.keep" : "action.cancel" }
+    private var discardBodyKey: String.LocalizationValue { leavingUnsentNotice ? "club.notify.leaveMessage" : "club.gov.discardBody" }
     @State private var cancelConfirmReview: ClubGovernanceReview?
     /// verify-r1 3.8 / MC-33: the heavy club commands (封禁, 转让, 撤销身份, 解散) confirm in `ClubConsequenceSheet`,
     /// which replaces the plain confirm, so the organiser is asked once, with the consequences in front of them.

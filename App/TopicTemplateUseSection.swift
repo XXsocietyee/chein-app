@@ -96,8 +96,8 @@ extension AppCompositionRoot {
                     MiniProgramAnalytics.track(analytics, "template_reuse", bizType: "template", bizID: MiniProgramAnalytics.bizID(templateID), pagePath: "/pages/templatedetail/templatedetail")
                 }
                 // MP topic-detail `useTemplate`: ensureLoginFor('publish') before adopt. Readonly still keeps the button.
-                let copy = {
-                    Task {
+                let copy: @MainActor () -> Void = {
+                    _ = Task {
                         await SessionOfflineSyncModel.shared.performWriteOptIn(
                             environmentSession: offlineWriteSession.session,
                             routes: ["/api/template/topic-template/use"]

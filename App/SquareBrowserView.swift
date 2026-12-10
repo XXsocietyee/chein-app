@@ -165,41 +165,7 @@ import SwiftUI
                             LazyVStack(alignment: .leading, spacing: 0) {
                                 SquareThreadsHairline()
                                 ForEach(pagination.items) { post in
-                                    UGCBlockedFilterContainer(memberID: post.memberID, authorName: post.nickname) {
-                                        VStack(alignment: .leading, spacing: 0) {
-                                            SquareThreadsFeedRow(
-                                                post: post,
-                                                mediaScope: reader.scope,
-                                                onLike: feedLikeAction(post),
-                                                onComment: { openedPost = post.id },
-                                                onOpenReference: { openReference(post) },
-                                                onTryPlay: { openPlay(post) },
-                                                showsFollowPlus: showsFollowPlus(post),
-                                                onRepost: post.showsListRepost ? feedRepostAction(post) : nil,
-                                                onFollow: followAction(post),
-                                                onAuthor: accountReader == nil || post.memberID <= 0 ? nil : { profileMember = .init(id: post.memberID) },
-                                                onOpenClub: post.clubName == nil ? nil : { openClub(post) }
-                                            ) {
-                                                postDetail(post.id)
-                                            } safetyContextMenu: {
-                                                AnyView(
-                                                    Group {
-                                                        if actions?.identity.accountID != post.memberID, post.memberID > 0 {
-                                                            UGCReviewSafetyFooter(
-                                                                target: post.generation == .communityV1
-                                                                    ? .community(targetType: .content, targetID: post.id)
-                                                                    : .creativeSquarePost(id: post.id),
-                                                                subjectTitle: post.contents,
-                                                                authorMemberID: post.memberID,
-                                                                authorName: post.nickname
-                                                            )
-                                                        }
-                                                    }
-                                                )
-                                            }
-                                            SquareThreadsHairline()
-                                        }
-                                    }
+                                    feedRow(post)
                                 }
                             }
                         }
@@ -505,6 +471,44 @@ import SwiftUI
         if playDestination != nil { playTopicID = FeedTopicRoute(id: id) }
         else { referenceTopicID = FeedTopicRoute(id: id) }
     }
+    @ViewBuilder private func feedRow(_ post: SquarePost) -> some View {
+        UGCBlockedFilterContainer(memberID: post.memberID, authorName: post.nickname) {
+            VStack(alignment: .leading, spacing: 0) {
+                SquareThreadsFeedRow(
+                    post: post,
+                    mediaScope: reader.scope,
+                    onLike: feedLikeAction(post),
+                    onComment: { openedPost = post.id },
+                    onRepost: post.showsListRepost ? feedRepostAction(post) : nil,
+                    onOpenReference: { openReference(post) },
+                    onTryPlay: { openPlay(post) },
+                    showsFollowPlus: showsFollowPlus(post),
+                    onFollow: followAction(post),
+                    onAuthor: accountReader == nil || post.memberID <= 0 ? nil : { profileMember = .init(id: post.memberID) },
+                    onOpenClub: post.clubName == nil ? nil : { openClub(post) }
+                ) {
+                    postDetail(post.id)
+                } safetyContextMenu: {
+                    AnyView(
+                        Group {
+                            if actions?.identity.accountID != post.memberID, post.memberID > 0 {
+                                UGCReviewSafetyFooter(
+                                    target: post.generation == .communityV1
+                                        ? .community(targetType: .content, targetID: post.id)
+                                        : .creativeSquarePost(id: post.id),
+                                    subjectTitle: post.contents,
+                                    authorMemberID: post.memberID,
+                                    authorName: post.nickname
+                                )
+                            }
+                        }
+                    )
+                }
+                SquareThreadsHairline()
+            }
+        }
+    }
+
     private func showsFollowPlus(_ post: SquarePost) -> Bool {
         guard post.isFollowTheUser == 0, post.memberID > 0 else { return false }
         if let viewer = actions?.identity.accountID { return viewer != post.memberID }

@@ -69,6 +69,16 @@ enum RelationFeedMerger {
     }
 }
 
+/// Business `code` in a JSON envelope (a 200 response can still carry 401).
+func clubCommunityBusinessCode(_ data: Data) -> Int? {
+    guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+    if let number = root["code"] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
+        return number.intValue
+    }
+    if let text = root["code"] as? String { return Int(text) }
+    return nil
+}
+
 public struct ClubCommunityService {
     private let baseURL: URL
     private let transport: any HTTPTransport
@@ -146,7 +156,7 @@ public struct ClubCommunityService {
         try check()
         let (data, status) = try await transport.send(request)
         try check()
-        if status == 401 || Self.businessCode(data) == 401 {
+        if status == 401 || clubCommunityBusinessCode(data) == 401 {
             // MP talent/list index.js:184-189: a guest 401 keeps the community lane when it is on
             // (empty club rows, then 还没有帖文 if that lane is empty). Community off, or a signed-in 401, does not.
             if !session.identity.isSignedIn, let community, community.available {
@@ -509,14 +519,7 @@ public final class ClubCommunityCoordinator {
     }
 
     /// MP talent/list treats HTTP 401 and business code 401 as the sign-in gate. Other codes stay load failures.
-    private static func businessCode(_ data: Data) -> Int? {
-        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
-        if let number = root["code"] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
-            return number.intValue
-        }
-        if let text = root["code"] as? String { return Int(text) }
-        return nil
-    }
+    private static func businessCode(_ data: Data) -> Int? { clubCommunityBusinessCode(data) }
 }
 
 public protocol ClubCommunityImageUploading {
