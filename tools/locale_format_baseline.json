@@ -39,14 +39,8 @@
     "App/ModUpgradeView.swift": {
       "joinzh": 4
     },
-    "App/NativeR2/CityOrientation/CityOrientationNavComponents.swift": {
-      "pattern": 1
-    },
     "App/NativeR2/Components/CYJoinCountdownRow.swift": {
       "unit": 1
-    },
-    "App/NativeR2/MapHome/RoamMapHomeSheet.swift": {
-      "measure": 1
     },
     "App/NativeR2/Motion/MotionR2Metrics.swift": {
       "unit": 1
@@ -85,8 +79,8 @@
   },
   "totals": {
     "joinzh": 8,
-    "measure": 1,
-    "pattern": 6,
+    "measure": 0,
+    "pattern": 5,
     "unit": 13,
     "yuan": 15
   }

@@ -1410,6 +1410,7 @@ struct PlayThemeMusicKey: Equatable {
     @ViewBuilder private var runHeader: some View {
         if model.snapshot != nil {
             let seconds = model.clock.elapsedSeconds
+            VStack(alignment: .leading, spacing: CYSpacing.sm) {
             HStack(spacing: CYSpacing.sm) {
                 // N-PLAY-MAP (r10): system clock label on a regular material capsule (MP pages/play/index.wxml run timer).
                 Label {
@@ -1434,6 +1435,12 @@ struct PlayThemeMusicKey: Equatable {
                         .disabled(!model.canManageRun)
                         .accessibilityIdentifier("playx.run.end")
                 }
+            }
+            // cloud-1209: MP hud2-line (d20 属性 HUD) on routes with character attributes.
+            if let snapshot = model.snapshot, let topicID = snapshot.result.topicID, topicID > 0,
+               !PlayJournal.attributes(in: snapshot).isEmpty {
+                PlayHUDCharacterLine(topicID: topicID)
+            }
             }
         }
     }

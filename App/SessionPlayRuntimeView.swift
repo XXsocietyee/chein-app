@@ -69,6 +69,13 @@ import UIKit
                         .environment(\.playRuntimeGap, PlayRuntimeGapBridge.binding(session: session, scope: scope, topicID: model.snapshot?.result.topicID))
                         .environment(\.playToolsSessionStatsLoader, PlayToolsSessionStatsRead.make(session: session))
                         .environment(\.playOrientBoardLoader, OrientScoreBoardRead.make(session: session))
+                        // cloud-1209: the d20 属性 HUD line reads the same character card as 我的角色.
+                        .environment(\.playHUDCharacterCard, { topicID in
+                            if case .activity(let activityID) = scope {
+                                return session.characterCardReadback(topicID: topicID, activityID: activityID, scope: scope)
+                            }
+                            return session.characterCardReadback(topicID: topicID, activityID: nil, scope: scope)
+                        })
                         .task(id: session.sessionRevision) { await mountTeamAndFinish(scope: scope, model: model) }
                         .task(id: session.sessionRevision) { await consumeInviteCode(scope: scope) }
                 } else { CYEmptyState(systemImage: "gamecontroller", "playx.disabled") }

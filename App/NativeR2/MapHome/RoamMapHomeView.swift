@@ -61,15 +61,14 @@ struct RoamMapHomeDependencies {
     @State private var showsStartRoamSheet = false
     @ObservedObject private var cityLinks = CityDeepLinks.shared
     @Environment(\.locale) private var locale
+    /// MP `roamNpcEvent` gate for the 足迹边缘 hint (same flag read the roam NPC prompt uses).
+    @Environment(\.g6Capabilities) private var g6
     /// P-035: the peek grows with Dynamic Type so the search field is never clipped.
     @ScaledMetric(relativeTo: .body) private var peekHeight: CGFloat = RoamMapHomeModel.peekHeight
 
     private var area: RoamSearchArea? { dependencies.entryReader?.searchArea ?? dependencies.roamReader.searchArea }
-    private var isChinese: Bool { locale.language.languageCode?.identifier.hasPrefix("zh") ?? true }
     private var isPeeking: Bool { model.detent == RoamMapHomeModel.peek && model.path.isEmpty && !model.searchActive }
     private var roamTitle: String { appLocalized(String.LocalizationValue(stringLiteral: RootTab.roam.titleKey), locale: locale) }
-    private var searchPlaceholder: String { isChinese ? "搜索活动或地点" : "Search activities or places" }
-    private var historyLabel: String { isChinese ? "记录" : "History" }
 
     private struct PlacesKey: Equatable {
         let area: RoamSearchArea?
@@ -139,6 +138,14 @@ struct RoamMapHomeDependencies {
             if placesKey.wantsStops { await model.loadStops(reader: dependencies.roamReader) }
         }
         .onChange(of: area, initial: true) { _, newArea in recentre(on: newArea) }
+        // MP 去这儿: the map flies to the place whose page just opened.
+        .onChange(of: model.flyRevision) { _, _ in
+            guard let id = model.flyPinID,
+                  let pin = model.allPins(reader: dependencies.entryReader, center: area?.coordinate).first(where: { $0.id == id }) else { return }
+            fit([pin.coordinate])
+        }
+        // MP `_scheduleFootprintHint`: once the map has a position, read the local walks once.
+        .task(id: area != nil) { await prepareFootprintEdge() }
         .onChange(of: cityLinks.pendingProperty, initial: true) { _, id in
             // A City property deep link still opens on the City board (decision 1: the board is a map mode).
             if id != nil, dependencies.cityBoardDestination != nil { model.showsCityBoard = true }
@@ -163,7 +170,7 @@ struct RoamMapHomeDependencies {
                         Image(systemName: "magnifyingglass")
                             .cyText(.body, weight: .medium)
                             .foregroundStyle(CYDS.Tone.text2)
-                        Text(verbatim: searchPlaceholder)
+                        Text("nativeR2.mapHome.searchPlaceholder")
                             .cyText(.body, weight: .medium)
                             .foregroundStyle(CYDS.Tone.onAccent)
                             .lineLimit(1)
@@ -194,7 +201,13 @@ struct RoamMapHomeDependencies {
             if area != nil, let provider = dependencies.locationSettings {
                 RoamMapLocationOffPill(provider: provider)
             }
+            // MP prompt-slot 足迹边缘: the lowest-priority card, only on the resting map.
+            if model.showsFootprintEdge {
+                RoamMapFootprintEdgeCard { model.dismissFootprintEdge() }
+                    .transition(.opacity)
+            }
         }
+        .cyAnimation(CYMotion.smooth, value: model.showsFootprintEdge)
         .padding(.horizontal, CYDS.Space.pageX)
         .padding(.top, CYDS.Space.x2)
         .padding(.bottom, CYDS.Space.x4)
@@ -221,7 +234,7 @@ struct RoamMapHomeDependencies {
                     model.detent = .medium
                 }
             } label: {
-                Text(verbatim: historyLabel)
+                Text("nativeR2.mapHome.history")
                     .cyText(.label, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text)
                     .frame(minWidth: 112)
@@ -276,12 +289,12 @@ struct RoamMapHomeDependencies {
                     Picker("nativeR2.mapHome.range", selection: $model.radius) {
                         ForEach(RoamMapHomeModel.radiusOptions, id: \.self) { meters in
                             Text(Measurement(value: Double(meters) / 1000, unit: UnitLength.kilometers),
-                                 format: .measurement(width: .abbreviated)).tag(meters)
+                                 format: .measurement(width: .abbreviated, usage: .road)).tag(meters)
                         }
                     }
                     .accessibilityIdentifier("roam.radius")
 
-                    Picker(isChinese ? "显示内容" : "Layer", selection: $model.category) {
+                    Picker("nativeR2.mapHome.layerContent", selection: $model.category) {
                         ForEach(RoamMapHomeCategory.allCases) { category in
                             Text(category.titleKey).tag(category)
                         }
@@ -309,11 +322,11 @@ struct RoamMapHomeDependencies {
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle(Text(isChinese ? "选择地图图层" : "Map Layers"))
+            .navigationTitle(Text("nativeR2.mapHome.layers.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isChinese ? "完成" : "Done") { showsLayersSheet = false }
+                    Button("action.done") { showsLayersSheet = false }
                 }
             }
         }
@@ -409,7 +422,7 @@ struct RoamMapHomeDependencies {
         .cyMotion(.morph, value: model.selectedPinID)
         .cyPinPopOut(item: pinSelectionBinding(pin), anchor: .bottom, alignment: .bottom) { selectedPin in
             CYPinPlaceCard(title: selectedPin.title, url: selectedPin.imageURL) {
-                Text(selectedPin.kindKey)
+                Text(selectedPin.tagKey)
             }
             .fixedSize()
             .offset(y: -(CYPhotoPin.side + CYDS.Space.x3))
@@ -440,6 +453,13 @@ struct RoamMapHomeDependencies {
                     .tag(pin.id)
                 }
             }
+            // MP footprint circle (radius 72 m, light fill, thin rim): where the last saved walk ended.
+            if model.showsFootprintEdge, let edge = model.footprintEdge {
+                MapCircle(center: CLLocationCoordinate2D(latitude: edge.latitude, longitude: edge.longitude),
+                          radius: RoamMapFootprintEdge.radiusMeters)
+                    .foregroundStyle(CYDS.Tone.text.opacity(0.12))
+                    .stroke(CYDS.Tone.text.opacity(0.72), lineWidth: 1)
+            }
             if let route = model.officialRoute {
                 MapPolyline(coordinates: RoamMapHomePin.make(officialRoute: route).map(\.coordinate))
                     .stroke(.tint, lineWidth: 5)
@@ -462,6 +482,19 @@ struct RoamMapHomeDependencies {
             MapScaleView()
         }
         .accessibilityIdentifier("city.roam.map")
+    }
+
+    /// MP `_tryShowFootprintHint`: flag on, a position, and a saved walk whose end still borders unwalked ground.
+    /// An example read, a failed flag read or an unreadable journal all stay silent.
+    private func prepareFootprintEdge() async {
+        guard area != nil, !model.footprintPrepared, !model.footprintDismissed,
+              let reader = dependencies.experienceReader, reader.isConfigured, !reader.isOfflineExample,
+              let flags = g6.flags() else { return }
+        let outcome = await flags.load(token: g6.token())
+        guard !Task.isCancelled, case .loaded(let loaded) = outcome, loaded.isOn(RoamMapFootprintEdge.flagKey) else { return }
+        model.footprintPrepared = true
+        guard let records = try? reader.history() else { return }
+        model.footprintEdge = RoamMapFootprintEdge.edge(in: records)
     }
 
     private func recentre(on newArea: RoamSearchArea?) {

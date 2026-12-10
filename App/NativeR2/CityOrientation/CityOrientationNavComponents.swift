@@ -18,11 +18,11 @@ enum CityOrientationETA {
 
     /// `HH:mm` in Asia/Shanghai, the same clock as the MP and the opening hours.
     static func clockText(minutes: Int, from now: Date) -> String {
-        formatter.string(from: now.addingTimeInterval(Double(minutes) * 60))
+        LocaleDisplay.time(now.addingTimeInterval(Double(minutes) * 60), locale: Locale(identifier: "zh-Hans"), timeZone: beijing)
     }
     /// i18n r1: Chinese keeps `HH:mm`; English reads the locale clock (`2:32 PM`). Same Beijing zone.
     static func clockText(minutes: Int, from now: Date, locale: Locale) -> String {
-        LocaleDisplay.time(now.addingTimeInterval(Double(minutes) * 60), locale: locale, timeZone: formatter.timeZone)
+        LocaleDisplay.time(now.addingTimeInterval(Double(minutes) * 60), locale: locale, timeZone: beijing)
     }
 
     /// MP `dur`: `N分钟`, or `H小时M分` from one hour.
@@ -33,13 +33,8 @@ enum CityOrientationETA {
         return appLocalized("nativeR2.city.eta.minutes \(minutes)", locale: locale)
     }
 
-    private static let formatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
-        formatter.dateFormat = "HH:mm"
-        return formatter
-    }()
+    /// The MP and opening-hours clock zone (L01-098).
+    static let beijing = TimeZone(identifier: "Asia/Shanghai") ?? .current
 }
 
 /// 预计 12分钟 · 14:32 到达. The arrival clock refreshes every minute; nothing shows without a distance.
