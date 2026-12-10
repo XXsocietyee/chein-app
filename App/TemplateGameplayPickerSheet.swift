@@ -251,7 +251,7 @@ struct TemplateGameplayPickerSheet: View {
                 Text(LocalizedStringKey(item.title))
                     .cyText(.cardTitle)
                     .foregroundStyle(isDisabled ? CYDS.Tone.text2 : CYDS.Tone.text)
-                    .lineLimit(1)
+                    .lineLimit(2)
 
                 Text(LocalizedStringKey(item.isInfoOnly ? (infoReason(item) ?? item.summary) : item.summary))
                     .cyText(.caption)

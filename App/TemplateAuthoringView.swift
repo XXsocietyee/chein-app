@@ -1335,7 +1335,7 @@ extension EnvironmentValues {
                                 Text(LocalizedStringKey(activeCatalog.summary))
                                     .cyText(.caption)
                                     .foregroundStyle(CYDS.Tone.text2)
-                                    .lineLimit(1)
+                                    .lineLimit(2)
                             }
 
                             Spacer(minLength: CYDS.Space.x2)
