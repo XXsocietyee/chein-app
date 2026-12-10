@@ -247,7 +247,7 @@ struct VideoBountyView: View {
                             .cyText(.label)
                             .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.cyPressable)
                     .foregroundStyle(platform == item ? CYColor.textPrimary : CYColor.textSecondary)
                     .accessibilityAddTraits(platform == item ? .isSelected : [])
                 }
@@ -395,7 +395,7 @@ struct VideoBountyView: View {
     /// `video-bounty-view.js` accrualRow: `¥` or `CODE ` plus `money-format.js` decimalText. Unknown stays an em dash.
     private func paintedAmount(_ text: String?) -> String {
         guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return MPText.unknown }
-        let painted = VideoBountyAmountPaint.display(text)
+        let painted = VideoBountyAmountPaint.display(text, locale: locale)
         return LocaleDisplay.yuanAmounts(in: painted, locale: locale)
     }
 }
@@ -414,12 +414,13 @@ private enum VideoBountyWrite {
 
 /// Trailing-zero trim from `chengyinhub-xcx/utils/money-format.js` `decimalText`, which this page's accrual row paints.
 private enum VideoBountyAmountPaint {
-    static func display(_ raw: String) -> String {
+    static func display(_ raw: String, locale: Locale) -> String {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.hasPrefix("¥") {
-            let number = text.dropFirst().trimmingCharacters(in: .whitespaces)
+        let yuan = LocaleDisplay.currencySymbol(currencyCode: "CNY", locale: locale)
+        if text.hasPrefix(yuan) {
+            let number = text.dropFirst(yuan.count).trimmingCharacters(in: .whitespaces)
             guard !number.isEmpty else { return text }
-            return "¥" + decimalText(String(number))
+            return yuan + decimalText(String(number))
         }
         if let space = text.firstIndex(of: " ") {
             let code = String(text[..<space])
