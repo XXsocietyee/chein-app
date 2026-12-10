@@ -209524,6 +209524,23 @@
         }
       }
     },
+    "official.detail.mission.unsupportedVerify" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This task type can't be verified yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该任务类型暂不支持核验"
+          }
+        }
+      }
+    },
     "official.detailPage.unknown" : {
       "extractionState" : "manual",
       "localizations" : {
