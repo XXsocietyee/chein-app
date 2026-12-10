@@ -205274,6 +205274,23 @@
         }
       }
     },
+    "nearby.w208.mine.failedSpoken" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load your teams, tap to retry"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "队伍获取失败，轻点重试"
+          }
+        }
+      }
+    },
     "nearby.w208.mine.failedTitle" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -205682,6 +205699,40 @@
         }
       }
     },
+    "nearby.w208.recruit.failedLine" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load nearby teams · tap to retry"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "附近的队伍获取失败 · 轻点重试"
+          }
+        }
+      }
+    },
+    "nearby.w208.recruit.failedSpoken" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load nearby teams, tap to retry"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "附近的队伍获取失败，轻点重试"
+          }
+        }
+      }
+    },
     "nearby.w208.recruit.failedTitle" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -205729,6 +205780,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "需要定位才能看附近的队伍 · 点按重试"
+          }
+        }
+      }
+    },
+    "nearby.w208.recruit.noAreaLine" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location is needed to see nearby teams · tap to retry"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要定位才能看附近的队伍 · 轻点重试"
+          }
+        }
+      }
+    },
+    "nearby.w208.recruit.noAreaSpoken" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location is needed to see nearby teams, tap to retry"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要定位才能看附近的队伍，轻点重试"
           }
         }
       }
@@ -313620,6 +313705,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "节点无法打开"
+          }
+        }
+      }
+    },
+    "roam.place.sources.hide" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide sources"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "资料来源 收起"
+          }
+        }
+      }
+    },
+    "roam.place.sources.show" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show sources"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "资料来源 展开"
           }
         }
       }

@@ -404,7 +404,7 @@ struct RoamPlaceExtrasSection: View {
 
     /// MP `资料来源 展开` / `资料来源 收起` on both the link list and the photo credit.
     private func sourceToggle(_ open: Bool) -> String {
-        c.t(open ? "资料来源 收起" : "资料来源 展开", open ? "Hide sources" : "Show sources")
+        open ? appLocalized("roam.place.sources.hide", locale: locale) : appLocalized("roam.place.sources.show", locale: locale)
     }
 
     private func creditRow(_ credit: String) -> some View {

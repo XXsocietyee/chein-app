@@ -649,9 +649,7 @@ import SwiftUI
                 NearbyLoadIssueCard(issue: mineIssue, onSignIn: onSignIn) {}
             } else if mine.failed && !model.running {
                 // my-teams `mineError`: one tappable line. The same loadMine retry as before.
-                NearbyRetryLine(visible: "队伍获取失败 · 轻点重试", spoken: "队伍获取失败，轻点重试",
-                                englishVisible: "Couldn't load your teams · tap to retry",
-                                englishSpoken: "Couldn't load your teams, tap to retry",
+                NearbyRetryLine(visible: "nearby.w208.mine.failed", spoken: "nearby.w208.mine.failedSpoken",
                                 identifier: "nearby.w208.mine.retry") { Task { await loadMine() } }
             }
             let rows = NearbyTeamBridge.myRows(joined: joinedTeamsStatus.isLoaded ? joinedTeams : [], applications: coordinator.myApplications)

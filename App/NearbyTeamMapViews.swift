@@ -169,11 +169,11 @@ private struct NearbyTeamCardStrip: View {
                 .padding(.horizontal, CYSpacing.lg)
                 .background {
                     GeometryReader { geo in
-                        Color.clear.preference(key: NearbyStripOffsetKey.self, value: -geo.frame(in: .named("nearby.strip")).minX)
+                        Color.clear.preference(key: NearbyStripOffsetKey.self, value: -geo.frame(in: .named("nearbyStripSpace")).minX)
                     }
                 }
             }
-            .coordinateSpace(name: "nearby.strip")
+            .coordinateSpace(name: "nearbyStripSpace")
             .scrollPosition(id: $scrollID, anchor: .leading)
             .frame(height: 130)
             .background {
@@ -504,17 +504,13 @@ struct NearbyMineMembersText: View {
 
 /// my-teams `mt-err`: the whole sentence is the control. Visible copy uses · ; VoiceOver uses ，.
 struct NearbyRetryLine: View {
-    let visible: String
-    let spoken: String
-    let englishVisible: String
-    let englishSpoken: String
+    let visible: LocalizedStringKey
+    let spoken: LocalizedStringKey
     let identifier: String
     let action: () -> Void
-    @Environment(\.locale) private var locale
     var body: some View {
-        let copy = CoreLoopCopy(locale: locale)
         Button(action: action) {
-            Text(verbatim: copy.t(visible, englishVisible))
+            Text(visible)
                 .cyText(.body)
                 .foregroundStyle(CYColor.dangerText)
                 .multilineTextAlignment(.center)
@@ -525,7 +521,7 @@ struct NearbyRetryLine: View {
                 .background(CYColor.dangerSoft, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: copy.t(spoken, englishSpoken)))
+        .accessibilityLabel(Text(spoken))
         .accessibilityIdentifier(identifier)
     }
 }
@@ -549,14 +545,10 @@ struct NearbyRecruitingSection: View {
             case .loading: CYLoadingStateView(rows: 1, label: "nearby.w208.recruit.loading")
             case .failed:
                 // my-teams `openError`: the tappable line 附近的队伍获取失败 · 轻点重试.
-                NearbyRetryLine(visible: "附近的队伍获取失败 · 轻点重试", spoken: "附近的队伍获取失败，轻点重试",
-                                englishVisible: "Couldn't load nearby teams · tap to retry",
-                                englishSpoken: "Couldn't load nearby teams, tap to retry",
+                NearbyRetryLine(visible: "nearby.w208.recruit.failedLine", spoken: "nearby.w208.recruit.failedSpoken",
                                 identifier: "nearby.w208.recruit.retry", action: retry)
             case .noArea:
-                NearbyRetryLine(visible: "需要定位才能看附近的队伍 · 轻点重试", spoken: "需要定位才能看附近的队伍，轻点重试",
-                                englishVisible: "Location is needed to see nearby teams · tap to retry",
-                                englishSpoken: "Location is needed to see nearby teams, tap to retry",
+                NearbyRetryLine(visible: "nearby.w208.recruit.noAreaLine", spoken: "nearby.w208.recruit.noAreaSpoken",
                                 identifier: "nearby.w208.recruit.retry", action: retry)
             case .loaded:
                 if teams.isEmpty {
