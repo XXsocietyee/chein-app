@@ -80,7 +80,7 @@ struct InvoiceLaunchApplyGroup: Identifiable {
         for row in rows {
             if let value = InvoiceLaunchApplyAmount.from(row.amount).literal { sum += value }
         }
-        return invoiceLaunchLiveAmount(sum)
+        return invoiceLaunchLiveAmount(sum, locale: locale)
     }
     var body: some View {
         List {
@@ -392,7 +392,7 @@ struct InvoiceLaunchApplyGroup: Identifiable {
     }
     private func applyAmount(_ order: InvoiceLaunchOrder) -> String {
         let line = applyPage.lines.first { $0.orderID == order.orderId }
-        if line?.amount.literal == nil { return invoiceLaunchLiveAmount(nil) }
-        return invoiceLaunchLiveAmount(order.amount)
+        if line?.amount.literal == nil { return invoiceLaunchLiveAmount(nil, locale: locale) }
+        return invoiceLaunchLiveAmount(order.amount, locale: locale)
     }
 }

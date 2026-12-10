@@ -37,7 +37,7 @@ import SwiftUI
                                 .foregroundStyle(noticeTagColor(row))
                         }
                         if row.status == .rejected, !cancelPending, let reason = row.rejectReason, !reason.isEmpty {
-                            Text(verbatim: invoiceString("rejectReason") + locale.pick("：", ": ") + reason)
+                            Text(verbatim: appLocalized("g6a11y.labelValue \(invoiceString("rejectReason")) \(reason)", locale: locale))
                                 .font(.caption)
                                 .foregroundStyle(CYDS.Tone.text3)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -66,7 +66,7 @@ import SwiftUI
                             LabeledContent { Text(verbatim: number).speechSpellsOutCharacters().textSelection(.enabled) } label: { invoiceText("invoiceNo") }
                         }
                         // Source hides 开具时间 when timeText is empty.
-                        let issued = invoiceLaunchLiveTime(row.issuedAt)
+                        let issued = invoiceLaunchLiveTime(row.issuedAt, locale: locale)
                         if !issued.isEmpty {
                             LabeledContent { Text(verbatim: issued) } label: { invoiceText("issuedAt") }
                         }
@@ -75,11 +75,11 @@ import SwiftUI
                 Section {
                     ForEach(row.orders, id: \.orderId) { order in
                         LabeledContent {
-                            Text(verbatim: invoiceLaunchLiveAmount(order.amount)).monospacedDigit()
+                            Text(verbatim: invoiceLaunchLiveAmount(order.amount, locale: locale)).monospacedDigit()
                         } label: { Text(verbatim: invoiceLaunchOrderName(order, locale: locale)) }
                     }
                     LabeledContent {
-                        Text(verbatim: invoiceLaunchLiveAmount(row.totalAmount)).monospacedDigit()
+                        Text(verbatim: invoiceLaunchLiveAmount(row.totalAmount, locale: locale)).monospacedDigit()
                     } label: { invoiceText("invoiceAmount") }
                 } header: { invoiceText("includedOrders") }
                 Section {

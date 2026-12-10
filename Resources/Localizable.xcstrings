@@ -398131,6 +398131,23 @@
           }
         }
       }
+    },
+    "invoiceLaunch.history.amountLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invoice amount:"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开票金额："
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

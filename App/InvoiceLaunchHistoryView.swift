@@ -163,7 +163,7 @@ import SwiftUI
                 .font(.headline)
                 .fixedSize(horizontal: false, vertical: true)
             // MP `moh-ico`: d_orderIcon (申请于) and d_orderIcon2 (issuer · N 笔订单). Hide 申请于 when timeText is empty.
-            let applied = invoiceLaunchLiveTime(row.createTime)
+            let applied = invoiceLaunchLiveTime(row.createTime, locale: locale)
             if !applied.isEmpty {
                 HStack(alignment: .firstTextBaseline) {
                     metaIcon(MPAsset.FeatureIcon.dOrderIcon)
@@ -184,7 +184,7 @@ import SwiftUI
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(verbatim: [invoiceString("historyCardKind"), status, row.titleName]
             .filter { !$0.isEmpty }
-            .joined(separator: locale.pick("，", ", "))))
+            .joined(separator: appLocalized("i18nR3.clauseSeparator", locale: locale))))
     }
 
     /// Source orderbox_li_bot: 开票金额：amount, then 撤回申请 and 查看详情.
@@ -218,10 +218,10 @@ import SwiftUI
 
     private func historyAmount(_ row: InvoiceLaunchApplication) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(verbatim: invoiceString("invoiceAmount") + locale.pick("：", ": "))
+            Text("invoiceLaunch.history.amountLabel")
                 .font(.subheadline)
                 .foregroundStyle(CYDS.Tone.text)
-            Text(verbatim: invoiceLaunchLiveAmount(row.totalAmount))
+            Text(verbatim: invoiceLaunchLiveAmount(row.totalAmount, locale: locale))
                 .cyText(.numericTitle)
                 .foregroundStyle(.primary)
         }
@@ -254,8 +254,13 @@ import SwiftUI
 
 /// Live `utils/wxs/money.wxs` `amount` (chengyin de13d8e3): a missing or non-finite amount is ¥0.
 /// Whole yuan drops the fraction, a zero tenths digit drops the second place, otherwise two places.
-func invoiceLaunchLiveAmount(_ value: Decimal?) -> String {
-    guard let value, !value.isNaN else { return "¥0" }
+/// Chinese paints that string; other languages keep `LocaleDisplay.money` (two decimals).
+func invoiceLaunchLiveAmount(_ value: Decimal?, locale: Locale) -> String {
+    let symbol = LocaleDisplay.currencySymbol(locale: locale)
+    guard let value, !value.isNaN else {
+        return LocaleDisplay.isChinese(locale) ? symbol + "0" : LocaleDisplay.money(0, locale: locale)
+    }
+    if !LocaleDisplay.isChinese(locale) { return LocaleDisplay.money(value, locale: locale) }
     var rounded = Decimal()
     var source = value
     NSDecimalRound(&rounded, &source, 2, .plain)
@@ -265,30 +270,29 @@ func invoiceLaunchLiveAmount(_ value: Decimal?) -> String {
     var scaled = magnitude * 100
     NSDecimalRound(&cents, &scaled, 0, .plain)
     let centsInt = NSDecimalNumber(decimal: cents).intValue
-    if centsInt == 0 { return "¥0" }
+    if centsInt == 0 { return symbol + "0" }
     let yuan = centsInt / 100
     let frac = centsInt % 100
     let digits: String
     if frac == 0 { digits = String(yuan) }
     else if frac % 10 == 0 { digits = "\(yuan).\(frac / 10)" }
     else { digits = String(format: "%d.%02d", yuan, frac) }
-    return "¥" + (negative ? "-" : "") + digits
+    return symbol + (negative ? "-" : "") + digits
 }
 
-/// Source base.js `timeText`: 「10月27日 10:30」. Unparseable text is empty so the row stays hidden.
-func invoiceLaunchLiveTime(_ time: InvoiceLaunchTime?) -> String {
+/// Source base.js `timeText`: 「10月27日 10:30」 through `LocaleDisplay.monthDayTime` (`Oct 27, 10:30 AM` in English).
+/// Unparseable text is empty so the row stays hidden.
+func invoiceLaunchLiveTime(_ time: InvoiceLaunchTime?, locale: Locale) -> String {
     switch time {
-    case .text(let value): return invoiceLaunchWallClock(value)
+    case .text(let value): return invoiceLaunchWallClock(value, locale: locale)
     case .epochMilliseconds(let milliseconds):
         let date = Date(timeIntervalSince1970: Double(milliseconds) / 1000)
-        let parts = Calendar.current.dateComponents([.month, .day, .hour, .minute], from: date)
-        guard let month = parts.month, let day = parts.day, let hour = parts.hour, let minute = parts.minute else { return "" }
-        return "\(month)月\(day)日 " + String(format: "%02d:%02d", hour, minute)
+        return LocaleDisplay.monthDayTime(date, locale: locale)
     case nil: return ""
     }
 }
 
-private func invoiceLaunchWallClock(_ value: String) -> String {
+private func invoiceLaunchWallClock(_ value: String, locale: Locale) -> String {
     let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty,
           let regex = try? NSRegularExpression(pattern: #"^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})"#),
@@ -298,9 +302,9 @@ private func invoiceLaunchWallClock(_ value: String) -> String {
         guard let range = Range(match.range(at: index), in: trimmed) else { return "" }
         return String(trimmed[range])
     }
-    let month = Int(piece(2)) ?? 0
-    let day = Int(piece(3)) ?? 0
-    return "\(month)月\(day)日 \(piece(4)):\(piece(5))"
+    guard let year = Int(piece(1)), let month = Int(piece(2)), let day = Int(piece(3)),
+          let hour = Int(piece(4)), let minute = Int(piece(5)) else { return "" }
+    return LocaleDisplay.monthDay(month: month, day: day, year: year, hour: hour, minute: minute, locale: locale) ?? ""
 }
 
 /// Source `orderTitle · ticketName`. An empty title is 报名订单 (`user-invoice.js` `order()`).
