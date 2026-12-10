@@ -533,10 +533,10 @@ private struct ProfileOrderRow: View {
                 // MP OR-021: 待付款 reads pendingPayAmount and hides the whole line when it is missing.
                 if order.registrationStatus != 1 || order.pendingPayAmount != nil {
                 Text(order.registrationStatus == 1 ? "u9cde.orders.payable" : "profile.orders.paid").font(.subheadline).foregroundStyle(.secondary)
-                Text(verbatim: footerAmountText)
+                Text(verbatim: LocaleDisplay.yuanAmounts(in: footerAmountText, locale: locale))
                     .cyText(.numericTitle).foregroundStyle(.primary)
                     .cyWrapText()
-                    .accessibilityLabel(Text(verbatim: footerAmountText))
+                    .accessibilityLabel(Text(verbatim: LocaleDisplay.yuanAmounts(in: footerAmountText, locale: locale)))
                 }
             }
             if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
@@ -701,7 +701,7 @@ struct ProfileOrderDetailView: View {
         CYGroupedSectionCard(LocalizedStringKey(order.paymentSectionTitleKey)) {
             // V-20 / D-119: 票价 is always on the card. A missing snapshot, including a free signup, paints ¥0.
             LabeledContent {
-                Text(verbatim: order.sourceTicketPriceLine).monospacedDigit()
+                Text(verbatim: order.sourceTicketPriceLine(locale: detailLocale)).monospacedDigit()
             } label: {
                 Text(verbatim: CoreLoopCopy(locale: detailLocale).t("票价", "Ticket price"))
             }
@@ -910,6 +910,7 @@ struct ProfileOrderTicketTimeRow: View {
 private struct ProfileOrderHeroSection: View {
     let order: ProfileOrder
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var heroLocale
     private var title: String? {
         let value = order.title?.trimmingCharacters(in: .whitespacesAndNewlines)
         return value?.isEmpty == false ? value : nil
@@ -934,7 +935,7 @@ private struct ProfileOrderHeroSection: View {
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                 // D-119: hero amount is money.amount(actualPaidAmount). Missing and 0 paint ¥0.
                 // Whole yuan has no fraction. A missing time is not painted as money.
-                Text(verbatim: profileOrderHeroAmount(order.actualPaidAmount))
+                Text(verbatim: profileOrderHeroAmount(order.actualPaidAmount, locale: heroLocale))
                     .cyText(.dataXL).foregroundStyle(Color.white)
                 if let title {
                     Text(verbatim: title).cyText(.cardTitle, weight: .bold).foregroundStyle(Color.white)
@@ -1077,21 +1078,29 @@ private struct ProfileOrderCodeText: View {
 /// D-119 (`utils/wxs/money.wxs` `amount`): undefined, null, empty, and a real 0 all paint ¥0.
 /// A non-zero amount keeps `ProfileOrderYuan`.
 private func profileOrderLiveAmount(_ amount: Decimal?, locale: Locale) -> String {
-    guard let amount, amount != .zero else { return "¥0" }
+    guard let amount, amount != .zero else { return profileOrderZeroYuan(locale: locale) }
     return ProfileOrderYuan.text(amount, locale: locale)
 }
 
+/// Chinese paints the MP `¥0`; other languages read the shared money label (`¥0.00`).
+private func profileOrderZeroYuan(locale: Locale) -> String {
+    guard LocaleDisplay.isChinese(locale) else { return LocaleDisplay.money(Decimal.zero, locale: locale) }
+    return LocaleDisplay.currencySymbol(locale: locale) + "0"
+}
+
 /// Hero `amount()`: missing and 0 are ¥0. Whole yuan drops the fraction (39 → ¥39, 29.90 → ¥29.9, 12.35 stays ¥12.35).
-private func profileOrderHeroAmount(_ amount: Decimal?) -> String {
-    guard let amount, !amount.isNaN else { return "¥0" }
+/// Other languages read the shared money label (`LocaleDisplay.money`).
+private func profileOrderHeroAmount(_ amount: Decimal?, locale: Locale) -> String {
+    guard let amount, !amount.isNaN else { return profileOrderZeroYuan(locale: locale) }
     var rounded = Decimal()
     var value = amount
     NSDecimalRound(&rounded, &value, 2, .plain)
-    if rounded == .zero { return "¥0" }
+    if rounded == .zero { return profileOrderZeroYuan(locale: locale) }
+    guard LocaleDisplay.isChinese(locale) else { return LocaleDisplay.money(rounded, locale: locale) }
     let negative = rounded < 0
     let magnitude = negative ? -rounded : rounded
     let body = profileOrderTrimmedYuan(NSDecimalNumber(decimal: magnitude).stringValue)
-    return (negative ? "¥-" : "¥") + body
+    return LocaleDisplay.currencySymbol(locale: locale) + (negative ? "-" : "") + body
 }
 
 /// `39`, `39.0`, and `39.00` stay whole. A single trailing tenth zero drops (`29.90` → `29.9`).
@@ -1128,8 +1137,8 @@ private struct ProfileOrderAmountLabel: View {
 extension ProfileOrder {
     /// V-20: 票价 has no unit or original snapshot on this model, so `amount()` paints ¥0.
     /// A free signup keeps the unit form (`¥0 ×` quantity). Any other missing price is the total form, with no ×.
-    var sourceTicketPriceLine: String {
-        let zero = "¥0"
+    func sourceTicketPriceLine(locale: Locale) -> String {
+        let zero = profileOrderZeroYuan(locale: locale)
         guard isSourceFreeOrder else { return zero }
         let quantity = (orderNum ?? 0) > 0 ? (orderNum ?? 1) : 1
         return zero + " × " + String(quantity)
