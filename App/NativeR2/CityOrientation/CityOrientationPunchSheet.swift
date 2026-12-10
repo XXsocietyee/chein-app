@@ -101,7 +101,10 @@ import SwiftUI
         .motionR2EdgeGlow(when: done) // motion r2 R8
         // MP index.js:7987 closes the card before `+N 探索值` rises; the sheet stays open here, so the number rises over it.
         .modifier(PlayFlyScoreOverlay(receipt: model.reward, announces: false))
-        .cySheet(isPresented: $photosShown) { CityOrientationStationPhotos(sources: stationPhotos, title: node?.name ?? "") }
+        .cySheet(isPresented: $photosShown) {
+            CityOrientationStationPhotos(sources: stationPhotos, title: node?.name ?? "")
+                .cySheet(detents: [.large])
+        }
         .cySheet(isPresented: $scanning, onDismiss: {
             if let code = scannedCode { scannedCode = nil; prepareScan(code) }
         }) {
@@ -109,6 +112,7 @@ import SwiftUI
                 scannedCode = code
                 scanning = false
             }
+            .cySheet(detents: [.large])
         }
         .confirmationDialog(Text("playx.review"), isPresented: $confirmReview, titleVisibility: .visible) {
             Button("playx.submit") {
@@ -634,39 +638,32 @@ import SwiftUI
 
     // MARK: actions
 
+    /// The one white primary of the sheet (v3 §5): the states never show together, so a single button changes its
+    /// label and action — 查看城市足迹卡 / 去下一站 once punched, 我已到达 / 开始 before.
+    private enum PunchPrimary: Equatable {
+        case footprint
+        case next(Int)
+        case arrive
+    }
+
+    private var punchPrimary: PunchPrimary? {
+        if done {
+            // MP `continueText` (index.js:6585): every station done → 查看城市足迹卡.
+            if model.snapshot?.result.allDone == true, onFinish != nil { return .footprint }
+            if let next = nextNodeID { return .next(next) }
+            return nil
+        }
+        return arrival?.offer(for: nodeID) != nil ? .arrive : nil
+    }
+
     private var bottomActions: some View {
         let offersArrival = arrival?.offer(for: nodeID) != nil
         return VStack(spacing: CYDS.Space.x2) {
-            if done {
-                if model.snapshot?.result.allDone == true, let onFinish {
-                    // MP `continueText` (index.js:6585): every station done → 查看城市足迹卡.
-                    Button(action: onFinish) {
-                        Label("nativeR2.city.punch.footprint", systemImage: "rosette")
-                    }
-                    .buttonStyle(.cy(.primary, fullWidth: true))
-                    .accessibilityIdentifier("nativeR2.city.punch.footprint")
-                } else if let next = nextNodeID {
-                    Button { onNext(next) } label: {
-                        Label("nativeR2.city.punch.goNext", systemImage: "arrow.right")
-                    }
-                    .buttonStyle(.cy(.primary, fullWidth: true))
-                    .accessibilityIdentifier("nativeR2.city.punch.next")
-                }
-            } else {
-                navigateButton
-                if let arrival, offersArrival {
-                    Button { Task { await arrival.arrive(nodeID: nodeID, context: model.interactionContext) } } label: {
-                        // MP index.wxml:1205: 开始 for a station without coordinates, else 我已到达.
-                        CYBusyLabel(busy: arrival.isBusy) {
-                            Label(LocalizedStringKey(node?.latitude == nil ? "playArrival.start" : "playArrival.action"), systemImage: "location.fill")
-                        }
-                    }
-                    .buttonStyle(.cy(.primary, fullWidth: true))
-                    .disabled(arrival.isBusy || arrival.phase == .unknown || arrival.phase == .succeeded)
-                    .accessibilityIdentifier("playArrival.action")
-                }
+            if !done { navigateButton }
+            if let primary = punchPrimary { primaryButton(primary) }
+            if !done {
                 // S1 Visual Focal Sheet: when arrival isn't offered (e.g. scan/stop card), 扫码到达 IS the
-                // solid white 52pt primary CTA — never a dull grey button!
+                // solid white primary CTA; next to 我已到达 it is the secondary capsule.
                 Button { if scanArrives { startScan() } else { onOpenTask(nodeID) } } label: {
                     Label("nativeR2.city.punch.scan", systemImage: "qrcode.viewfinder")
                 }
@@ -678,6 +675,49 @@ import SwiftUI
         .padding(.horizontal, CYDS.Space.pageX)
         .padding(.top, CYDS.Space.x2)
         .padding(.bottom, CYDS.Space.x3)
+    }
+
+    private func primaryButton(_ primary: PunchPrimary) -> some View {
+        let arriving = primary == .arrive
+        let busy = arriving && arrival?.isBusy == true
+        let blocked = arriving && (arrival?.phase == .unknown || arrival?.phase == .succeeded)
+        return Button { performPrimary(primary) } label: { primaryLabel(primary) }
+            .buttonStyle(.cy(.primary, fullWidth: true, isLoading: busy))
+            .disabled(busy || blocked)
+            .accessibilityIdentifier(primaryIdentifier(primary))
+    }
+
+    @ViewBuilder private func primaryLabel(_ primary: PunchPrimary) -> some View {
+        switch primary {
+        case .footprint:
+            Label("nativeR2.city.punch.footprint", systemImage: "rosette")
+        case .next:
+            Label("nativeR2.city.punch.goNext", systemImage: "arrow.right")
+        case .arrive:
+            // MP index.wxml:1205: 开始 for a station without coordinates, else 我已到达.
+            Label(LocalizedStringKey(node?.latitude == nil ? "playArrival.start" : "playArrival.action"), systemImage: "location.fill")
+        }
+    }
+
+    private func primaryIdentifier(_ primary: PunchPrimary) -> String {
+        switch primary {
+        case .footprint: return "nativeR2.city.punch.footprint"
+        case .next: return "nativeR2.city.punch.next"
+        case .arrive: return "playArrival.action"
+        }
+    }
+
+    private func performPrimary(_ primary: PunchPrimary) {
+        switch primary {
+        case .footprint:
+            onFinish?()
+        case .next(let id):
+            onNext(id)
+        case .arrive:
+            guard let arrival else { return }
+            let context = model.interactionContext
+            Task { await arrival.arrive(nodeID: nodeID, context: context) }
+        }
     }
 
     /// MP 导航 (index.wxml:1187, 1203): only for a station with coordinates, through the existing maps chooser.

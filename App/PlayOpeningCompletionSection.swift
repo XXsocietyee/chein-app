@@ -27,8 +27,7 @@ import SwiftUI
             departButton
         case .reviewing:
             Text("playx.opening.review").accessibilityIdentifier("playx.opening.review")
-            Button("playx.opening.confirm") { Task { await model.confirm() } }
-                .buttonStyle(.cy(.primary)).accessibilityIdentifier("playx.opening.confirm")
+            primaryButton("playx.opening.confirm", identifier: "playx.opening.confirm") { Task { await model.confirm() } }
             Button("playx.opening.cancel", role: .cancel) { model.cancelReview() }
                 .accessibilityIdentifier("playx.opening.cancel")
         case .departed:
@@ -54,7 +53,12 @@ import SwiftUI
     }
 
     private var departButton: some View {
-        Button("playx.opening.depart") { model.depart(chapterIsOpening: true) }
-            .buttonStyle(.cy(.primary)).accessibilityIdentifier("playx.opening.depart")
+        primaryButton("playx.opening.depart", identifier: "playx.opening.depart") { model.depart(chapterIsOpening: true) }
+    }
+
+    /// The section's one white primary (v3 §5): 出发 or, while reviewing, 确认出发 — the phases never show together.
+    private func primaryButton(_ title: LocalizedStringKey, identifier: String, action: @escaping @MainActor () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.cy(.primary)).accessibilityIdentifier(identifier)
     }
 }

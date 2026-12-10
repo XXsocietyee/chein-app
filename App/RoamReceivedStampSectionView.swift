@@ -143,8 +143,9 @@ import SwiftUI
                 RoamStampDetailView(stamp: stamp, offline: offline)
             } label: {
                 RoamStampCard(stamp: stamp, offline: offline)
+                    .contentShape(RoundedRectangle(cornerRadius: CYRadius.hero, style: .continuous))
             }
-            .buttonStyle(QuestifyCardButtonStyle())
+            .buttonStyle(CYLiquidPressStyle())
             .accessibilityIdentifier("roam.receivedStamp.row")
         }
 

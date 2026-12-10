@@ -40,15 +40,10 @@ struct CityMonoPill: View {
                 if let systemImage { Image(systemName: systemImage).font(.body.weight(.semibold)).accessibilityHidden(true) }
                 Text(verbatim: title).cyText(.button).lineLimit(2).multilineTextAlignment(.center)
             }
-            .foregroundStyle(kind == .primary ? Color.black : CYCityPalette.monoText)
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .padding(.horizontal, 16)
-            .background(kind == .primary ? CYCityPalette.monoText : CYCityPalette.monoSecondary, in: Capsule())
-            .contentShape(Capsule())
         }
-        .buttonStyle(QuestifyCardButtonStyle())
+        // Liquid Dark capsule (std-refs §5): white primary / stroked dark secondary, grey when disabled, 0.97 press.
+        .buttonStyle(.cyLiquid(kind == .primary ? .primary : .secondary))
         .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.4)
     }
 }
 
@@ -248,7 +243,7 @@ struct CityMonoCard: View {
             .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(QuestifyCardButtonStyle())
+        .buttonStyle(CYLiquidPressStyle())
         .accessibilityLabel(Text(verbatim: title))
     }
 

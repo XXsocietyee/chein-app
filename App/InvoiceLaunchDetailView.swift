@@ -116,17 +116,19 @@ import SwiftUI
                         .buttonStyle(.cy(.destructive))
                         .accessibilityIdentifier("invoice.cancel")
                 }
-                // Source 重新申请 on a rejected application (FIN-12-1). Apply stays behind the existing permit.
-                if row.status == .rejected && !cancelPending && model.allows(.apply) {
-                    Button { reapplying = true } label: { invoiceText("reapply").frame(maxWidth: .infinity) }
-                        .buttonStyle(.cy(.primary))
-                        .accessibilityIdentifier("invoice.reapply")
-                }
-                if cancelPending {
-                    Button { Task { await model.refresh(manual: true); await model.loadDetail(applicationID) } } label: { invoiceText("refresh").frame(maxWidth: .infinity) }
-                        .buttonStyle(.cy(.primary, busy: model.busy))
-                        .disabled(model.busy)
-                        .accessibilityIdentifier("invoice.detail.refresh")
+                // The one white primary (v3 §5): 刷新 while a withdraw is unconfirmed, else source 重新申请 on a
+                // rejected application (FIN-12-1; apply stays behind the existing permit).
+                if cancelPending || (row.status == .rejected && model.allows(.apply)) {
+                    Button {
+                        if cancelPending {
+                            Task { await model.refresh(manual: true); await model.loadDetail(applicationID) }
+                        } else {
+                            reapplying = true
+                        }
+                    } label: { invoiceText(cancelPending ? "refresh" : "reapply").frame(maxWidth: .infinity) }
+                        .buttonStyle(.cy(.primary, busy: cancelPending && model.busy))
+                        .disabled(cancelPending && model.busy)
+                        .accessibilityIdentifier(cancelPending ? "invoice.detail.refresh" : "invoice.reapply")
                 }
             }
         }

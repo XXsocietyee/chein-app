@@ -148,7 +148,7 @@ struct CityRoamRootView: View {
             }
             .cySheet(isPresented: $showsPassport) {
                 dependencies.passportDestination?()
-                    .presentationDragIndicator(.visible)
+                    .cySheet(detents: [.large])
             }
             .onChange(of: selection) { _, id in if let id { open(id) } }
             .onChange(of: route) { _, value in if value == nil { selection = nil } }

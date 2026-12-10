@@ -83,11 +83,16 @@ import PhotosUI
             onSecondary: { purpose = false }
         )
         .cySheet(isPresented: $showing) {
+            // Full-height camera sheet: grabber + the 48 pt glass ✕ (std-refs §1, the only chrome allowed here).
             ZStack(alignment: .topTrailing) {
                 PlayKitCameraOverlaySurface(overlay: overlay).ignoresSafeArea()
-                CYGlassIconButton.close { showing = false }
-                    .padding()
-            }.privacySensitive().presentationDetents([.large])
+                CYCircleButton.close { showing = false }
+                    .padding(CYDS.Space.pageX)
+            }
+            .privacySensitive()
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+            .preferredColorScheme(.dark)
         }
         .onAppear {
             if autoOpen, cameraEnabled, active, scenePhase == .active,
@@ -144,6 +149,7 @@ import PhotosUI
         let camera = UIImagePickerController(); camera.sourceType = .camera; camera.cameraDevice = .rear
         camera.showsCameraControls = false; camera.isModalInPresentation = true
         let host = UIHostingController(rootView: OverlayContent(overlay: overlay))
+        host.overrideUserInterfaceStyle = .dark // player domain is dark-only (v3 §3)
         host.view.backgroundColor = .clear; host.view.isUserInteractionEnabled = false
         host.view.frame = camera.view.bounds; host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         context.coordinator.host = host; camera.cameraOverlayView = host.view

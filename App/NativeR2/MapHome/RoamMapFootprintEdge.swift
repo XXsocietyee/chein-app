@@ -93,8 +93,17 @@ struct RoamMapFootprintEdgeCard: View {
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
-            CYPopCloseButton(action: onClose)
-                .accessibilityIdentifier("roam.mapHome.footprintEdge.close")
+            // Liquid Dark (std-refs §1): an inline card closes with a text link, not a drawn ✕.
+            Button(action: onClose) {
+                Text("liquid.action.gotIt")
+                    .cyText(.label, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.link)
+                    .padding(.horizontal, CYDS.Space.x3)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(CYLiquidPressStyle())
+            .accessibilityIdentifier("roam.mapHome.footprintEdge.close")
         }
         .padding(.leading, CYDS.Space.x4)
         .padding(.vertical, CYDS.Space.x1)
