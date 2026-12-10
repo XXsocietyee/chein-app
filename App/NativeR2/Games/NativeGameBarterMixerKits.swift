@@ -274,7 +274,7 @@ import SwiftUI
                     .labelsHidden()
                     .disabled(locked)
                     // MP switch aria: the track name plus ，开着 or ，静音.
-                    .accessibilityLabel(Text(verbatim: track.label + locale.pick(track.on ? "，开着" : "，静音", track.on ? ", on" : ", muted")))
+                    .accessibilityLabel(Text(verbatim: track.label + (track.on ? locale.pick("，开着", ", on") : locale.pick("，静音", ", muted"))))
                 }
                 .listRowBackground(edgeOn ? CYColor.dangerSoft : (selected == track.id ? Color.primary.opacity(0.08) : nil))
                 .accessibilityIdentifier("playkit.mixer.track." + track.id)

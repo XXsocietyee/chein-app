@@ -204,7 +204,7 @@ extension PlayKitScreen {
     @MainActor private struct HiddenObjectEmptyScene: View {
         var body: some View {
             ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous)
                     .fill(Color.primary.opacity(0.04))
                 Circle()
                     .fill(Color.primary.opacity(0.28))
@@ -219,9 +219,9 @@ extension PlayKitScreen {
                     .offset(y: 22)
             }
             .frame(width: 80, height: 64)
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous)
                     .strokeBorder(Color.primary.opacity(0.28), lineWidth: 2)
             }
             .frame(maxWidth: .infinity, minHeight: 160)
