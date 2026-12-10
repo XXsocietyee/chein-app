@@ -85,7 +85,7 @@ struct PlayWalkChapter: Equatable {
                 .onChange(of: stop?.distanceMeters) { _, distance in noteArrival(distance) }
         }
         .background(Color.black.ignoresSafeArea())
-        .environment(\.colorScheme, .dark)
+        .cyDarkOnlyScreen()
         .cyHaptic(.success, trigger: arrivals)
         .onAppear { heading.start(); UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { heading.stop(); UIApplication.shared.isIdleTimerDisabled = false }

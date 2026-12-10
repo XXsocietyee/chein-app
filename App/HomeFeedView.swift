@@ -1247,14 +1247,14 @@ struct HomeFeedShelfLockup: View {
             if let facts { facts }
             Text(verbatim: title)
                 .cyText(.cardTitle)
-                .foregroundStyle(CYDS.Tone.text)
+                .foregroundStyle(CYDS.Tone.onMedia)
                 .lineLimit(style == .shelf ? 2 : nil)
                 .fixedSize(horizontal: false, vertical: true)
             if !meta.isEmpty {
                 Text(verbatim: meta)
                     .cyText(.meta)
                     .monospacedDigit()
-                    .foregroundStyle(CYDS.Tone.text.opacity(0.85))
+                    .foregroundStyle(CYDS.Tone.onMedia.opacity(0.85))
                     .lineLimit(style == .shelf ? 2 : nil)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(PageTemplateVoiceOver.spoken(meta, locale: locale))
@@ -1322,7 +1322,7 @@ struct HomeFeedFeaturedFacts: View {
     private var tagLine: Text? {
         var parts: [Text] = []
         if item.isBeta {
-            parts.append(Text("topic.source.betaBadge").fontWeight(.semibold).foregroundColor(onArtwork ? CYDS.Tone.text : CYColor.brand))
+            parts.append(Text("topic.source.betaBadge").fontWeight(.semibold).foregroundColor(onArtwork ? CYDS.Tone.onMedia : CYColor.brand))
         }
         for name in item.featuredCategoryTags { parts.append(Text(verbatim: name)) }
         if let status = item.featuredStatusText { parts.append(Text(verbatim: status)) }
@@ -1336,14 +1336,14 @@ struct HomeFeedFeaturedFacts: View {
             if let club = item.featuredClubText {
                 Text(verbatim: club)
                     .font(.footnote)
-                    .foregroundStyle(onArtwork ? AnyShapeStyle(CYDS.Tone.text.opacity(0.85)) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(onArtwork ? AnyShapeStyle(CYDS.Tone.onMedia.opacity(0.85)) : AnyShapeStyle(.secondary))
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                     .accessibilityIdentifier("homeFeed.featured.club")
             }
             if let tagLine {
                 tagLine
                     .font(.footnote)
-                    .foregroundStyle(onArtwork ? AnyShapeStyle(CYDS.Tone.text.opacity(0.85)) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(onArtwork ? AnyShapeStyle(CYDS.Tone.onMedia.opacity(0.85)) : AnyShapeStyle(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("homeFeed.featured.tags")
             }

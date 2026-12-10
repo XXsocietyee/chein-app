@@ -443,9 +443,9 @@ private struct RoamStampAlbumPage: View {
                 .allowsHitTesting(false)
             VStack(alignment: .leading, spacing: CYSpacing.xxs) {
                 if let caption = stamp.caption, !caption.isEmpty {
-                    Text(verbatim: caption).cyText(.cardTitle).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(verbatim: caption).cyText(.cardTitle).foregroundStyle(CYDS.Tone.onMedia).lineLimit(2).multilineTextAlignment(.leading)
                 }
-                Text(verbatim: number).cyText(.caption).monospaced().foregroundStyle(.white.opacity(0.82))
+                Text(verbatim: number).cyText(.caption).monospaced().foregroundStyle(CYDS.Tone.onMedia2)
             }
             .padding(CYSpacing.lg)
         }

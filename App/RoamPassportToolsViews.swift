@@ -1005,10 +1005,10 @@ struct RoamRecapShareFace: View {
     @Environment(\.locale) private var locale
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.md) {
-            Text(month, format: .dateTime.year().month(.wide)).cyText(.meta, weight: .semibold).foregroundStyle(.white.opacity(0.85))
-            Text(routes, format: .number).cyText(.data2XL).foregroundStyle(.white)
+            Text(month, format: .dateTime.year().month(.wide)).cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.onMedia.opacity(0.85))
+            Text(routes, format: .number).cyText(.data2XL).foregroundStyle(CYDS.Tone.onMedia)
                 .cyWrapText()
-            Text("roam.tools.recap.routesDone").cyText(.bodyMedium).foregroundStyle(.white.opacity(0.9))
+            Text("roam.tools.recap.routesDone").cyText(.bodyMedium).foregroundStyle(CYDS.Tone.onMedia.opacity(0.9))
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: CYSpacing.sm) { tiles }
                 VStack(spacing: CYSpacing.sm) { tiles }
@@ -1031,10 +1031,10 @@ struct RoamRecapShareFace: View {
     }
     private func tile(_ n: Int, _ key: String, _ symbol: String) -> some View {
         HStack(spacing: CYSpacing.sm) {
-            Image(systemName: symbol).font(.body.weight(.semibold)).foregroundStyle(.white).accessibilityHidden(true)
+            Image(systemName: symbol).font(.body.weight(.semibold)).foregroundStyle(CYDS.Tone.onMedia).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
-                Text(n, format: .number).cyText(.dataXL).monospacedDigit().foregroundStyle(.white)
-                Text(LocalizedStringKey(key)).cyText(.caption).foregroundStyle(.white.opacity(0.85))
+                Text(n, format: .number).cyText(.dataXL).monospacedDigit().foregroundStyle(CYDS.Tone.onMedia)
+                Text(LocalizedStringKey(key)).cyText(.caption).foregroundStyle(CYDS.Tone.onMedia.opacity(0.85))
             }
             Spacer(minLength: 0)
         }

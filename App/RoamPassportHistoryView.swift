@@ -403,7 +403,7 @@ private struct RoamPassportTrackView: View {
                     .stroke(CYColor.brand, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
                 ForEach(Array(stops.enumerated()), id: \.offset) { _, place in
                     Annotation("", coordinate: place) {
-                        Circle().fill(.orange).overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
+                        Circle().fill(.orange).overlay(Circle().strokeBorder(CYDS.Tone.onMedia, lineWidth: 1.5))
                             .frame(width: 8, height: 8).accessibilityHidden(true)
                     }
                 }
@@ -415,7 +415,7 @@ private struct RoamPassportTrackView: View {
                 }
                 if let end = line.last {
                     Annotation("", coordinate: end) {
-                        Circle().fill(CYColor.brand).overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                        Circle().fill(CYColor.brand).overlay(Circle().strokeBorder(CYDS.Tone.onMedia, lineWidth: 2))
                             .frame(width: 12, height: 12).accessibilityHidden(true)
                     }
                 }

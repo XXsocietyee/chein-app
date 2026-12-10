@@ -561,7 +561,7 @@ private struct TicketWalletRow: View {
     private var coverBand: some View {
         let shape = RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
         return coverArt
-            .overlay { CYProgressiveBlur(start: 0.32) { coverArt } }
+            .overlay { CYProgressiveBlur(start: 0.32, darkScrim: true) { coverArt } }
             .overlay { coverScrim }
             .overlay(alignment: .topLeading) { headerBadges }
             .overlay(alignment: .bottomLeading) {

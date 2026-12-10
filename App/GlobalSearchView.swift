@@ -1173,7 +1173,7 @@ private struct GlobalSearchResultCard: View {
             } caption: {
                 Text(row.kind.titleKey)
                     .cyText(.caption, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.text.opacity(0.85))
+                    .foregroundStyle(CYDS.Tone.onMedia.opacity(0.85))
                 Group {
                     if row.title.isEmpty { Text("searchMap.untitled") } else { Text(verbatim: row.title) }
                 }
@@ -1182,13 +1182,13 @@ private struct GlobalSearchResultCard: View {
                 if let detail = row.detail, !detail.isEmpty {
                     Text(verbatim: detail)
                         .cyText(.meta)
-                        .foregroundStyle(CYDS.Tone.text.opacity(0.82))
+                        .foregroundStyle(CYDS.Tone.onMedia.opacity(0.82))
                         .lineLimit(1)
                 }
                 if !row.tags.isEmpty {
                     Text(verbatim: row.tags.prefix(3).joined(separator: " · "))
                         .cyText(.caption)
-                        .foregroundStyle(CYDS.Tone.text.opacity(0.75))
+                        .foregroundStyle(CYDS.Tone.onMedia.opacity(0.75))
                         .lineLimit(1)
                 }
             }
@@ -1265,20 +1265,20 @@ private struct GlobalSearchTemplateCard: View {
             } caption: {
                 Text(kindKey)
                     .cyText(.caption, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.text.opacity(0.85))
+                    .foregroundStyle(CYDS.Tone.onMedia.opacity(0.85))
                 Text(verbatim: row.title)
                     .cyText(.cardTitle)
                     .lineLimit(2)
                 if let detail = row.detail, !detail.isEmpty {
                     Text(verbatim: detail)
                         .cyText(.meta)
-                        .foregroundStyle(CYDS.Tone.text.opacity(0.82))
+                        .foregroundStyle(CYDS.Tone.onMedia.opacity(0.82))
                         .lineLimit(2)
                 }
                 if row.previewOnly {
                     Text("searchMap.template.previewOnly")
                         .cyText(.caption)
-                        .foregroundStyle(CYDS.Tone.text.opacity(0.75))
+                        .foregroundStyle(CYDS.Tone.onMedia.opacity(0.75))
                 }
             }
             .accessibilityElement(children: .combine)

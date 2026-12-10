@@ -40,7 +40,23 @@ owner wants it, and it lets light mode be reviewed today with `--appearance ligh
 | Dynamic-island toast, celebration stage, medal stage | dark capsule / stage in both appearances | `CYDS.Tone.onMedia` on a dark backing |
 | Merchant console, creator authoring | **light-only** | role root / `cyCreatorAuthoringRoot()` |
 
-Dark-only screen roots marked in code (file:line) are listed in the PR body.
+### Dark-only roots in code
+
+| Screen | Root |
+| :--- | :--- |
+| Topic play stage | `App/PlayExperienceView.swift` `body` → `.cyDarkOnlyScreen()` (look scopes below it still set their own scheme, so PAPER stays light) |
+| Walk mode | `App/PlayWalkModeView.swift` |
+| Live roam map | `App/RoamLiveSessionView.swift` (dark while the map shows; the finish report that replaces it follows the root) |
+| Free exploration map / experience | `App/NativeR2/FreeExplore/NativeFreeExploreMapView.swift`, `App/FreeExplorationViews.swift` (`FreeExplorationExperienceView`) |
+| City orientation run | `App/NativeR2/CityOrientation/CityOrientationRunView.swift` (dark when no look; a look sets its own scheme) |
+| Stamp camera | `App/RoamStampCameraView.swift`, `App/RoamStampFramingCamera.swift` (`overrideUserInterfaceStyle = .dark`) |
+| City Monopoly board, city roam root | `App/CityKit/CityMonoScreen.swift`, `App/CityKit/CityRoamRootView.swift` (pages pushed inside the city root are dark too) |
+| Medal stage, badge unlock cover, stamp slam | `App/DesignSystem/CYMedalStack.swift`, `App/DesignSystem/CYCelebrationViews.swift` |
+| Portfolio image viewer | `App/SocialPublicProfileView.swift` |
+| Channel, search map sheet | already forced (`NativeChannelScreenPresentation`, `GlobalSearchView`) |
+
+Native game kits (`NativeGameShell`) are **not** forced: each skin sets its own scheme and the kit is also embedded inside
+station sheets.
 
 ## Rules for new code
 
@@ -52,8 +68,11 @@ Dark-only screen roots marked in code (file:line) are listed in the PR body.
    even on a pure-white photo.
 3. A page-coloured hero (`CYFullBleedHero`) melts into `Tone.bg`, so its caption and any header on it use `Tone.text`;
    the top scrim is `Tone.bg`-tinted so the status bar (black in light, white in dark) stays legible.
-4. A screen that is dark by design calls `.cyDarkOnlyScreen()` once at its root (status bar and system controls follow).
-5. Contrast: WCAG AA — 4.5:1 body, 3:1 large text (≥ 17 pt semibold / 24 pt regular).
+4. Photo cards: `CYPhotoCard` and `CYProgressiveCardBlur(darkScrim: true)` / `CYProgressiveBlur(darkScrim: true)` keep the
+   photo dark under the caption in both appearances, so their captions are `onMedia` / `onMedia2`. The default blur
+   (`darkScrim: false`) melts into `Tone.bg`, so captions on it are `Tone.text`.
+5. A screen that is dark by design calls `.cyDarkOnlyScreen()` once at its root (status bar and system controls follow).
+6. Contrast: WCAG AA — 4.5:1 body, 3:1 large text (≥ 17 pt semibold / 24 pt regular).
 
 ## Reviewing light mode
 
