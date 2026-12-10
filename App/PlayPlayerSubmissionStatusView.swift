@@ -15,10 +15,7 @@ struct PlayPlayerSubmissionStatusView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     CYStatusChip(LocalizedStringKey(record.status.titleKey), tone: tone(record.status), systemImage: symbol(record.status))
                         .accessibilityIdentifier("playerSubmission.status." + record.status.rawValue.lowercased())
-                    if record.status == .pending {
-                        LabeledContent("playerSubmission.number", value: String(record.submissionID))
-                            .cyText(.bodyCompact).accessibilityIdentifier("playerSubmission.number")
-                    }
+                    // MP f945f086 / 2ff0b2e4: the player no longer sees 核验编号 on a pending record.
                     if record.status == .rejected, let reason = record.rejectionReason {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("playerSubmission.reason").cyText(.meta)

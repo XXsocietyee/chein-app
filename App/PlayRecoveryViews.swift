@@ -153,27 +153,26 @@ struct PlayArrivalReadingSection: View {
 /// the approved replacement exactly as projected. No replacement means there is nothing to skip to.
 struct PlayStationPauseView: View {
     let notice: PlayStationPauseNotice
+    /// MP index.wxml gmod__task-evidence (R9-38): 本站暂停 (· 已启用替代行动), 原因 · …, 预计恢复 · …, the replacement's
+    /// message and 前往 …, then 如需退款请联系平台客服.
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            CYStatusChip(verbatim: recoveryText("station.paused.chip"), tone: .warning, systemImage: "pause.circle")
-            if let reason = notice.reason { Text(verbatim: reason).cyText(.body).fixedSize(horizontal: false, vertical: true) }
-            else { Text("station.paused.noReason", tableName: table).cyText(.caption).foregroundStyle(CYColor.textSecondary) }
+            CYStatusChip(LocalizedStringKey(notice.hasApprovedReplacement ? "playx.player.paused.fallback" : "playx.player.paused"),
+                         tone: .warning, systemImage: "pause.circle")
+            if let reason = notice.reason {
+                Text("playx.player.paused.reason \(reason)").cyText(.body).fixedSize(horizontal: false, vertical: true)
+            }
             if let eta = notice.resumeEta {
-                LabeledContent { Text(verbatim: eta) } label: { Text("station.paused.resume", tableName: table) }.cyText(.caption)
-            } else {
-                Text("station.paused.resumeUnknown", tableName: table).cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                Text("playx.player.paused.resume \(eta)").cyText(.caption)
             }
             if let message = notice.replacementMessage {
                 Label { Text(verbatim: message).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "arrow.triangle.branch") }
                     .cyText(.body)
                 if let name = notice.replacementName {
-                    Text("station.paused.replacement \(name)", tableName: table).cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                    Text("playx.player.paused.goTo \(name)").cyText(.caption).foregroundStyle(CYColor.textSecondary)
                 }
-            } else {
-                Text("station.paused.noReplacement", tableName: table).cyText(.caption).foregroundStyle(CYColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
-            Text("station.paused.contact", tableName: table).cyText(.caption).foregroundStyle(CYColor.textSecondary)
+            Text("playx.player.paused.refund").cyText(.caption).foregroundStyle(CYColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)

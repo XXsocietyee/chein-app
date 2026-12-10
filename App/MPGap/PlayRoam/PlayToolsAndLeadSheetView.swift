@@ -27,6 +27,15 @@ public struct PlayToolsAndLeadSheetView: View {
     public var showsContentRows: Bool = true
     /// PLAY-r11-2: 证据卡 (station name + passText of finished stations); empty hides the row.
     public var evidenceCards: [PlayEvidenceCard] = []
+    /// MP 游玩工具 我的游玩记录 (`openPSheet` record), subtitle 用时、站数和答题, right after 联系主办. Nil hides it.
+    public var recordsDestination: (() -> AnyView)? = nil
+    /// MP 游玩工具 本局线索 (`gameModule.enabled`, `openGameModuleFromTools`), subtitle 你已经知道的答案和选择. Nil hides it.
+    public var gameModuleDestination: (() -> AnyView)? = nil
+    /// MP 游玩工具 人物表 (`cast.on`, `openCastBill`), subtitle 这条线上的人. Nil hides the row. Set through `configured`.
+    public var openCastBill: (() -> Void)? = nil
+    /// MP 游玩工具 各站奖励 (`topicId`, `openJourneyRewards` → GET /api/play/journey/backpack), subtitle 已完成 N 站.
+    /// Nil hides the row. Set through `configured`.
+    public var rewardsDestination: (() -> AnyView)? = nil
     /// mp-journey r3: MP 游玩工具 city rows 自动记录足迹 / 到点提醒 follow the location permission (`gpsOk`).
     /// nil hides both rows; tapping an off row asks for location (MP `onLocationRowTap`).
     public var locationOn: Bool? = nil
@@ -190,7 +199,40 @@ public struct PlayToolsAndLeadSheetView: View {
             Form {
                 leadSection
                 contactSection
+                if let recordsDestination {
+                    Section {
+                        NavigationLink { recordsDestination() } label: {
+                            Label {
+                                Text("playx.themeRecords.title")
+                                Text("playTools.records.subtitle")
+                            } icon: { Image(systemName: "clock") }
+                        }
+                        .accessibilityIdentifier("playTools.records")
+                    }
+                }
                 contentSection
+                if let openCastBill {
+                    Section {
+                        Button(action: openCastBill) {
+                            Label {
+                                Text("playTools.cast")
+                                Text("playTools.cast.subtitle")
+                            } icon: { Image(systemName: "person.2") }
+                        }
+                        .accessibilityIdentifier("playTools.castBill")
+                    }
+                }
+                if let gameModuleDestination {
+                    Section {
+                        NavigationLink { gameModuleDestination() } label: {
+                            Label {
+                                Text("playTools.gameModule")
+                                Text("playTools.gameModule.subtitle")
+                            } icon: { Image(systemName: "magnifyingglass") }
+                        }
+                        .accessibilityIdentifier("playTools.gameModule")
+                    }
+                }
                 evidenceSection
                 if !thoughts.isEmpty {
                     Section("playTools.thoughts.section") {
@@ -608,6 +650,18 @@ public struct PlayToolsAndLeadSheetView: View {
                 .accessibilityIdentifier("playTools.evidence.list")
             }
         }
+        // MP index.wxml:414 各站奖励 (`openJourneyRewards`), between 证据卡 and 背包与任务.
+        if let rewardsDestination {
+            Section {
+                NavigationLink { rewardsDestination() } label: {
+                    Label {
+                        Text("playTools.rewards")
+                        Text("playTools.rewards.subtitle \(completedCount)")
+                    } icon: { Image(systemName: "gift") }
+                }
+                .accessibilityIdentifier("playTools.rewardsList")
+            }
+        }
         // G8 tools_popups #7 (MP index.wxml:416): 背包与任务 with its status line, right after 证据卡 / 各站奖励.
         if let backpackRow {
             Section {
@@ -729,6 +783,12 @@ struct PlayJournalListView: View {
 struct PlayJournalStoryView: View {
     let row: PlayJournalRow
 
+    private var paragraphs: [String] {
+        (row.story ?? "").components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -748,9 +808,12 @@ struct PlayJournalStoryView: View {
                     .clipShape(.rect(cornerRadius: CYRadius.card))
                     .accessibilityHidden(true)
                 }
-                Text(verbatim: row.story ?? "")
-                    .font(.body)
-                    .textSelection(.enabled)
+                // MP story-sheet `sts__p`: one block per paragraph.
+                ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
+                    Text(verbatim: paragraph)
+                        .font(.body)
+                        .textSelection(.enabled)
+                }
             }
             .padding()
         }

@@ -337,7 +337,7 @@ struct PlayHUDBar<Team: View>: View {
     }
 
     /// The device fix (WGS-84) in the server's datum. A coarse or stale fix gives no distance rather than a wrong one.
-    private static func gcj02(_ fix: CLLocation?) -> RoamCoordinate? {
+    static func gcj02(_ fix: CLLocation?) -> RoamCoordinate? {
         guard let fix, let coordinate = RoamCoordinate(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude),
               let device = try? RoamDeviceFix(coordinate: coordinate, accuracyMeters: fix.horizontalAccuracy, measuredAt: fix.timestamp, datum: .wgs84),
               let projected = try? RuntimeLocationProjection.gcj02(device) else { return nil }

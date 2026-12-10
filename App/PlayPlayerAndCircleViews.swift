@@ -5,6 +5,7 @@ import SwiftUI
     var deviceModel: ((Int) -> PlayDeviceCaptureCoordinator)? = nil
     @State private var evidenceTarget: PlayerTaskEvidenceTarget?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
     @StateObject private var actionReview: PlayPlayerActionReviewController
     @FocusState private var focusedNode: Int?
     private var sameModel: Bool { actionReview.model === model }
@@ -14,9 +15,22 @@ import SwiftUI
         _actionReview = StateObject(wrappedValue: .init(model: model))
     }
     @State private var issue: PlayExperienceError?
+    /// MP index.js f945f086: after an applied PLAYER_SUBMIT, a toast 任务已提交 (证据已记录 for an evidence-only photo task).
+    @State private var submitToast: String?
     @State private var submissionReadback: PlayPlayerSubmissionReadback?
     @State private var teamReadback: PlayPlayerTeamReadback?
     @State private var leaderboardReadback: PlayPlayerLeaderboardReadback?
+    /// MP role icon map (NAVIGATOR / OBSERVER / RECORDER / NEGOTIATOR / DECODER), else a star.
+    static func roleSymbol(_ code: String) -> String {
+        switch code {
+        case "NAVIGATOR": return "safari"
+        case "OBSERVER": return "magnifyingglass"
+        case "RECORDER": return "camera"
+        case "NEGOTIATOR": return "bubble.left.and.bubble.right"
+        case "DECODER": return "qrcode.viewfinder"
+        default: return "star"
+        }
+    }
     var body: some View {
         let ticket = sameModel ? actionReview.capture() : nil
         ScrollViewReader { proxy in
@@ -41,25 +55,40 @@ import SwiftUI
                     .accessibilityIdentifier("playx.player.loading")
             }
             if model.hasCurrentProjection, let projection = model.projection {
+                // MP index.wxml `.rolecard`: 今晚的身份, the role's icon and name, its summary (or the MP fallback line),
+                // the skill with a star, then 确认身份.
                 Section("play.roleCard.tag") {
-                    if let name = projection.role["name"].text { Text(verbatim: name).cyText(.cardTitle) }
-                    if let brief = projection.role["publicBrief"].text { Text(verbatim: brief) }
+                    let role = projection.role
+                    HStack(spacing: CYSpacing.md) {
+                        Image(systemName: Self.roleSymbol(role["roleCode"].text ?? role["code"].text ?? ""))
+                            .font(.title2).foregroundStyle(CYColor.brand).accessibilityHidden(true)
+                        if let name = role["roleName"].text ?? role["name"].text { Text(verbatim: name).cyText(.cardTitle) }
+                    }
+                    if let brief = role["summary"].text ?? role["publicBrief"].text, !brief.isEmpty { Text(verbatim: brief) }
+                    else { Text("playx.player.role.fallback") }
+                    if let skill = role["skill"].text, !skill.isEmpty {
+                        Label { Text(verbatim: skill) } icon: { Image(systemName: "star") }.cyText(.bodyCompact)
+                    }
                     if projection.roleConfirmed { CYStatusChip("playx.player.role.confirmed", tone: .success, systemImage: "checkmark.seal") }
                     else { CYPillButton("play.roleCard.confirm") { actionReview.prepare(.role, ticket: ticket) }.listRowBackground(Color.clear).disabled(!canAct) }
                 }
                 PlayPlayerTeamStatusView(state: teamReadback?.state ?? .unconfirmed)
                     .islandTeamStatus(String(projection.teamID))
                 PlayPlayerLeaderboardView(state: leaderboardReadback?.state ?? .hidden)
-                ForEach(projection.nodes) { node in
+                ForEach(Array(projection.nodes.enumerated()), id: \.element.id) { index, node in
                     Section {
-                        Text(verbatim: node.name ?? "#\(node.id)").cyText(.cardTitle).accessibilityAddTraits(.isHeader)
+                        // MP index.wxml gmod__node-head: 节点 N.
+                        Text("playx.player.nodeIndex \(index + 1)").cyText(.cardTitle).accessibilityAddTraits(.isHeader)
                         if let clue = node.clue { Text(verbatim: clue) }
+                        else if node.state == "LOCKED" || node.stationState == "LOCKED" {
+                            Text("playx.player.lockedClue").cyText(.meta).foregroundStyle(.secondary)
+                        }
                         if let pause = PlayStationPauseNotice(state: node.state, pause: node.pause, fallback: node.fallback) {
                             PlayStationPauseView(notice: pause)
                         }
-                        if node.state == "FALLBACK_COMPLETED" {
-                            // U05-02: completed through the approved replacement; the history stays.
-                            Text("station.fallbackCompleted", tableName: "PlayRecovery").cyText(.caption)
+                        if node.state == "FALLBACK_COMPLETED" || node.completionStatus == "FALLBACK_COMPLETED" {
+                            // MP gmod__status: 保底完成 · 不计入榜单分.
+                            Text("playx.player.fallbackCompleted").cyText(.caption)
                                 .accessibilityIdentifier("playRecovery.fallbackCompleted.\(node.id)")
                         }
                         if let prompt = node.task["prompt"].text {
@@ -91,17 +120,18 @@ import SwiftUI
                             }
                         }
                         ForEach(Array((node.hint["revealedTexts"].array ?? []).enumerated()), id: \.offset) { offset, hint in
-                            if let text = hint["text"].text { Text("playx.player.hintLine \(offset + 1) \(text)") }
+                            if let text = hint["text"].text { Text("playx.player.hintLine \(hint["level"].integer ?? (offset + 1)) \(text)") }
                         }
                         if let level = node.hint["nextLevel"].integer, let impact = node.hint["nextImpactLabel"].text, !impact.isEmpty {
-                            Button("playx.hints.request") { actionReview.prepare(.hint(nodeID: node.id), ticket: ticket) }
-                                .disabled(!canAct)
+                            // MP: the impact label first, then 查看第 N 级提示.
                             Text(verbatim: impact).cyText(.meta).foregroundStyle(.secondary)
+                            Button("playx.player.hintLevel \(level)") { actionReview.prepare(.hint(nodeID: node.id), ticket: ticket) }
+                                .disabled(!canAct)
                         }
                         if node.hint["revealAvailable"].bool == true, let impact = node.hint["revealImpactLabel"].text, !impact.isEmpty {
-                            Button("playx.player.reveal") { actionReview.prepare(.reveal(nodeID: node.id), ticket: ticket) }
-                                .disabled(!canAct)
                             Text(verbatim: impact).cyText(.meta).foregroundStyle(.secondary)
+                            Button("playx.player.revealFallback") { actionReview.prepare(.reveal(nodeID: node.id), ticket: ticket) }
+                                .disabled(!canAct)
                         }
                         if let completion = node.completionStatus { Text(verbatim: completion).cyText(.bodyCompact) }
                     }
@@ -124,6 +154,13 @@ import SwiftUI
             }
             if actionReview.working { CYSkeleton(label: "playerEvidence.working") }
         }.cyGroupedSurface().privacySensitive().cyPageTitle("playx.player.title").accessibilityIdentifier("playx.player.view")
+            .onChange(of: model.receipt) { _, receipt in
+                guard let receipt, receipt.action == "PLAYER_SUBMIT", receipt.outcome == "APPLIED" else { return }
+                let node = receipt.result["nodeId"].integer.flatMap { id in model.projection?.nodes.first { $0.id == id } }
+                let evidenceOnly = node?.task["inputType"].text == "PHOTO" && node?.task["completionPolicy"].text == "EVIDENCE_ONLY"
+                submitToast = appLocalized(String.LocalizationValue(stringLiteral: evidenceOnly ? "playerSubmission.toast.recorded" : "playerSubmission.toast.submitted"), locale: locale)
+            }
+            .cyToast(verbatimMessage: $submitToast)
             .task {
                 guard !Task.isCancelled else { return }
                 submissionReadback?.dismiss()

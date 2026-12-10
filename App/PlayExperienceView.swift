@@ -95,6 +95,7 @@ struct PlayThemeMusicKey: Equatable {
     @State private var sessionStats: PlayToolsSessionStats?
     @State private var sessionStatsOff = false
     @Environment(\.playToolsSessionStatsLoader) private var sessionStatsLoader
+    @Environment(\.playScoreScreenLoader) private var scoreScreenLoader
     @Environment(\.playOrientBoardLoader) private var orientBoardLoader
     @AppStorage(PlatformBGMPreference.storageKey) private var playBGMOn = PlatformBGMPreference.defaultValue
     @StateObject private var musicLifetime = PlayBackgroundMusicLifetime()
@@ -777,14 +778,17 @@ struct PlayThemeMusicKey: Equatable {
                         }
                     }
                     if let snapshot = model.snapshot, snapshot.availability == .completed, model.hasCurrentMediaSnapshot {
-                        // mp-journey r3 (MP pages/play/index.wxml 通关 banner): N 处旧址已点亮 over 领取你的城市足迹卡.
+                        // mp-journey r3 (MP pages/play/index.wxml 通关 banner): N 处旧址已点亮 over 领取你的城市足迹卡;
+                        // mode 2: 本轮探索已完成 over 看看这一天的收获.
                         let lit = snapshot.visibleNodes.filter { snapshot.isDone($0) }.count
+                        let shopDay = snapshot.result.mode == 2
                         Button { finishScreen = true } label: {
                             Label {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("playx.finish.banner.lit \(lit)").font(.footnote).foregroundStyle(.secondary)
+                                    (shopDay ? Text("playx.finish.banner.shopDay") : Text("playx.finish.banner.lit \(lit)"))
+                                        .font(.footnote).foregroundStyle(.secondary)
                                         .cyNumericRoll(Double(lit))
-                                    Text("playx.finish.banner.claim").font(.headline)
+                                    Text(LocalizedStringKey(shopDay ? "playx.finish.banner.shopDay.claim" : "playx.finish.banner.claim")).font(.headline)
                                 }
                             } icon: { Image(systemName: "rosette") }
                         }
@@ -844,7 +848,10 @@ struct PlayThemeMusicKey: Equatable {
                     PlayCompletedHistorySection(routeSessionID: snapshot.route?.sessionID,
                                                 liveChapterIDs: Set(snapshot.result.chapters.map(\.id)))
                 }
-                if let reward = model.reward { PlayRewardSection(reward: reward, collectionDestination: rewardCollectionDestination) }
+                if let reward = model.reward {
+                    PlayRewardSection(reward: reward, collectionDestination: rewardCollectionDestination,
+                                      stopHasCoupon: PlayCouponToast.shows(receipt: reward, snapshot: model.snapshot))
+                }
                 if let ending = model.ending {
                     Section("playx.ending") {
                         if ending.hasStory {
@@ -883,8 +890,8 @@ struct PlayThemeMusicKey: Equatable {
                     .disabled(model.phase == .submitting || !model.available).accessibilityIdentifier("playx.refresh")
             }
             ToolbarItem(placement: .topBarTrailing) {
-                // 游玩工具: 切换章节 when the route has more than one chapter (also after the run is done), 紧急求助 always.
-                PlayToolsMenu(showsChapters: (model.snapshot?.result.chapters.count ?? 0) > 1, showsEmergency: model.snapshot != nil,
+                // 游玩工具: 切换章节 when the route has more than one chapter (also after the run is done). 紧急求助 is gone (MP D-38).
+                PlayToolsMenu(showsChapters: (model.snapshot?.result.chapters.count ?? 0) > 1, showsEmergency: false /* MP D-38: 紧急求助 removed from 游玩工具 */,
                               openChapters: { showChapterPicker = true }, openEmergency: { showEmergencyHelp = true },
                               openScanArrival: hudStop == nil ? nil : { if let id = hudStop?.node.id { selectedNode = id } },
                               openPreferences: openPlayTools)
@@ -949,6 +956,30 @@ struct PlayThemeMusicKey: Equatable {
         )
         .configured { sheet in
             sheet.showsMusic = PlayToolsFacts.musicAvailable(model.snapshot)
+            if castModel?.config != nil {
+                // MP 游玩工具 人物表 (`openCastBill`): the sheet closes first, then the roster opens.
+                sheet.openCastBill = {
+                    showPlayTools = false
+                    Task { try? await Task.sleep(for: .milliseconds(350)); showingCastRoster = true }
+                }
+            }
+            if let themeRecordsModel, themeRecordsModel.isAvailable {
+                // MP 游玩工具 我的游玩记录.
+                let title = model.snapshot?.result.topicName
+                sheet.recordsDestination = { AnyView(PlayThemeRecordsView(model: themeRecordsModel, title: title)) }
+            }
+            if let playerModel {
+                // MP 游玩工具 本局线索 (`gameModule.enabled`): the player's game-module page.
+                let device = deviceModel
+                sheet.gameModuleDestination = { AnyView(PlayPlayerSessionView(model: playerModel, deviceModel: device)) }
+            }
+            if model.snapshot?.result.topicID != nil, let narrative = narrativeModel?(.backpack) {
+                // MP 游玩工具 各站奖励: GET /api/play/journey/backpack, rows named after the stations.
+                let names = journeyNodeNames
+                sheet.rewardsDestination = { [narrativeImageReader, makeAudio, mediaScope] in
+                    AnyView(JourneyNarrativeView(model: narrative, imageReader: narrativeImageReader, makeAudio: makeAudio, mediaScope: mediaScope, nodeNames: names))
+                }
+            }
             sheet.showsNarration = PlayToolsFacts.narrationAvailable(extras: model.extras, stories: model.chapterStories)
             sheet.lowAccuracy = PlayArrivalAccuracy.isLow(Self.locationAuthorized ? CLLocationManager().location?.horizontalAccuracy : nil)
             sheet.leadBusy = model.leadToolBusy || !model.canWrite || model.leaderOutcomeUnknown
@@ -996,6 +1027,14 @@ struct PlayThemeMusicKey: Equatable {
         var query = ["topicId": String(topicID), "sessionId": String(sessionID)]
         if case .activity(let activityID) = model.scope { query["activityId"] = String(activityID) }
         let route = MPParityRoute.screen(page: "subpackageMember/orient-score/index", query: query)
+        // MP `openScoreOverlay`: 本局成绩 is a layer over the play page (play-overlays.wxml); 申诉 goes on to the score page.
+        if let loader = scoreScreenLoader,
+           let scope = try? OrientSessionScope(topicID: topicID, activityID: query["activityId"].flatMap { Int($0) } ?? 0, productType: 1) {
+            let done = model.snapshot.map { PlayToolsFacts.stationCounts($0).done }
+            let nodes = model.snapshot?.visibleNodes.count
+            return { AnyView(PlayScoreScreenView(load: { await loader(sessionID, scope, done, nodes) },
+                                                 disputeDestination: { AnyView(MPParityDestination(route: route)) })) }
+        }
         return { AnyView(MPParityDestination(route: route)) }
     }
     /// mp-journey r3: MP `gpsOk` for the 游玩工具 location rows (when-in-use or always).
@@ -1333,7 +1372,7 @@ struct PlayThemeMusicKey: Equatable {
             backpack: backpackModel,
             backpackDestination: backpackPage,
             tools: {
-                AnyView(PlayToolsMenu(showsChapters: (model.snapshot?.result.chapters.count ?? 0) > 1, showsEmergency: model.snapshot != nil,
+                AnyView(PlayToolsMenu(showsChapters: (model.snapshot?.result.chapters.count ?? 0) > 1, showsEmergency: false /* MP D-38: 紧急求助 removed from 游玩工具 */,
                                       openChapters: { showChapterPicker = true }, openEmergency: { showEmergencyHelp = true },
                                       openPreferences: openPlayTools))
             },
@@ -1741,6 +1780,8 @@ struct PlayThemeMusicKey: Equatable {
     @State private var nodeToastMessage: String?
     /// This screen's own submission settled as done (the button shows 已完成 in place).
     @State private var justSubmitted = false
+    /// MP 扫码到达 fallback: location could not be read, so this stop's device section scans the station code.
+    @State private var scanArrival = false
     /// Native r2: the stage result shown in place as a medium sheet after this screen's own submission.
     @State private var nr2Result: NR2StageResultTarget?
     /// The server's reason when this screen's answer was not accepted, shown above the button.
@@ -2064,7 +2105,7 @@ struct PlayThemeMusicKey: Equatable {
         nodeHelpAndHintSections(node: node, context: context)
         nodeSensorAndDeviceSections(node: node, context: context)
         if let arrival, arrival.offer(for: node.id) != nil {
-            Section { PlayArrivalControl(arrival: arrival, nodeID: node.id, context: context) }
+            Section { PlayArrivalControl(arrival: arrival, nodeID: node.id, context: context, onScan: model.snapshot?.result.mode == 2 ? nil : { scanArrival = true }) }
         }
         if let card = model.aiScores[node.id] { PlayAIScoreSection(card: card) }
     }
@@ -2199,8 +2240,8 @@ struct PlayThemeMusicKey: Equatable {
             }
         }
         let resolvedTask = PlayNodeTask.resolve(mode: model.snapshot?.result.mode, node: node)
-        let arrivalReplacesDevice = arrival?.offer(for: node.id) != nil && (resolvedTask == .arrive || resolvedTask == .merchantScan)
-        if let device, !arrivalReplacesDevice { PlayDeviceTaskSection(model: device, task: resolvedTask,
+        let arrivalReplacesDevice = !scanArrival && arrival?.offer(for: node.id) != nil && (resolvedTask == .arrive || resolvedTask == .merchantScan)
+        if let device, !arrivalReplacesDevice { PlayDeviceTaskSection(model: device, task: scanArrival && resolvedTask == .arrive ? .scan : resolvedTask,
             photoFilter: node.sensorType == "filter_shot" ? PlayPhotoFilter(rawValue: model.extras[nodeID]?.sensorConfig["filterStyle"].text ?? "") : nil,
             unsupportedPhotoSubtype: node.validationMethod == 2 && node.sensorType?.isEmpty == false && (node.sensorType != "filter_shot" || PlayPhotoFilter(rawValue: model.extras[nodeID]?.sensorConfig["filterStyle"].text ?? "") == nil), interaction: .init(context: context, current: { model.interactionContext }), onEvidence: { prepare($0, context: $1) }) }
         else if !arrivalReplacesDevice, resolvedTask != .answer { Text("playx.device.disabled") }
@@ -2296,6 +2337,16 @@ struct PlayThemeMusicKey: Equatable {
                     .cyText(.cardTitle)
                     .foregroundStyle(palette.textPrimary)
                     .accessibilityIdentifier("playx.scan.prompt")
+            }
+            if model.snapshot?.result.mode != 2 {
+                // MP 地点卡 `.sheet-dist` (play-stage-pops.js sheetFacts): 距离 · 分钟步行 · 开放, each only when known.
+                let here = PlayHUDReading.gcj02(SessionBackgroundLocationTracker.shared.freshFix(maxAge: 30))
+                let meters: Double? = here.flatMap { here in
+                    guard let lat = node.latitude, let lng = node.longitude else { return nil }
+                    return PlayHUDGeometry.distanceMeters(fromLatitude: here.latitude, longitude: here.longitude, toLatitude: lat, longitude: lng)
+                }
+                let facts = PlayPlaceFacts.make(node: node, distanceMeters: meters, locale: locale)
+                if !facts.isEmpty { PlayPlaceFactsRow(facts: facts) }
             }
             if let address = node.address, !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Label {
@@ -2520,6 +2571,8 @@ struct PlayExperienceIssueView: View {
 @MainActor struct PlayRewardSection: View {
     let reward: PlayWireValue
     var collectionDestination: ((PlayRewardBadgeTarget) -> AnyView)? = nil
+    /// MP 勋章颁发 `medal.coupon`: the finished city stop also carries a coupon (`node.couponId`).
+    var stopHasCoupon = false
     @Environment(\.locale) private var locale
     var body: some View {
         Section("playx.reward") {
@@ -2559,6 +2612,10 @@ struct PlayExperienceIssueView: View {
                 .accessibilityIdentifier("playx.reward.dispatchedTask")
             }
             if let medal = reward["medalName"].text { Text(verbatim: medal) }
+            if reward["medalName"].text != nil, stopHasCoupon {
+                // MP woo__coupon (勋章颁发): 同时到账一张券 · 到店出示核销.
+                Label("playx.reward.couponWithMedal", systemImage: "ticket").accessibilityIdentifier("playx.reward.coupon")
+            }
             // MP index.js:8010-8011 (g20): the completing station goes straight to the finish card, which carries the medals.
             if reward["completed"].bool != true {
                 PlayRewardBadgeRows(targets: PlayRewardBadgeTarget.targets(in: reward), destination: collectionDestination)
