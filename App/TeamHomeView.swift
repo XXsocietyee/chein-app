@@ -406,10 +406,12 @@ private struct TeamHomeRow: View {
         // 队伍邀请码 pill (owner-approved 2026-12-05, mirrors the mini-program team detail): members of a recruiting team only
         // (MP wxml:41 `joined && status == 0 && inviteCode`); nobody else sees the code on this page.
         let showsPill = hasInvite && (detail.joined == true || detail.leader == true)
-        if showsPill, let code = detail.team.inviteCode {
-            TeamInvitePill(code: code)
-                .padding(.horizontal, CYDS.Space.pageX)
-                .disabled(model.actionLocked)
+        if !readOnly, detail.team.status == .recruiting, let code = detail.team.inviteCode, TeamLookup.validInvite(code) {
+            if showsPill {
+                TeamInvitePill(code: code)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .disabled(model.actionLocked)
+            }
         }
         // MP `.team-actions` (status 0): 邀请队友 is the page's one primary, then 二维码 (members) or 加入队伍
         // (non-members) as the secondary capsule. Members see their code in the pill above, like the MP.
