@@ -290185,6 +290185,312 @@
         }
       }
     },
+    "pp1.baoming.ticketSheetTitle": {
+      "comment": "Checkout (baoming): title of the ticket picker sheet opened from the ticket row in Price details",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a ticket"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择票种"
+          }
+        }
+      }
+    },
+    "pp1.baoming.participantSheetTitle": {
+      "comment": "Checkout (baoming): title of the participant picker sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a participant"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择参与人信息"
+          }
+        }
+      }
+    },
+    "pp1.baoming.deadline": {
+      "comment": "Checkout (baoming): Price details row label for the ticket / activity signup deadline",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signup closes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "截止日期"
+          }
+        }
+      }
+    },
+    "pp1.baoming.payPending.title": {
+      "comment": "Checkout (baoming): floating dialog title when the payment result is not yet confirmed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Payment status pending"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支付结果待确认"
+          }
+        }
+      }
+    },
+    "pp1.baoming.payPending.detailed": {
+      "comment": "Checkout (baoming): payment-pending dialog body before the order is known",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This payment is still being confirmed. Please don't pay again — check Me > Orders shortly."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这笔付款还在确认中，请勿重复支付。稍后可到「我的-订单」查看最终状态。"
+          }
+        }
+      }
+    },
+    "pp1.baoming.payPending.short": {
+      "comment": "Checkout (baoming): payment-pending dialog body once the order exists",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please don't pay again — check your orders shortly for the result."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请勿重复支付，稍后到订单中查看结果"
+          }
+        }
+      }
+    },
+    "pp1.baoming.payPending.viewOrders": {
+      "comment": "Checkout (baoming): payment-pending dialog primary button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View orders"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看订单"
+          }
+        }
+      }
+    },
+    "pp1.baoming.payPending.later": {
+      "comment": "Checkout (baoming): payment-pending dialog secondary button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Later"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "稍后再看"
+          }
+        }
+      }
+    },
+    "pp1.baoming.payPending.checkOrders": {
+      "comment": "Checkout (baoming): toast after tapping View orders in the payment-pending dialog",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the final status in Me > Orders"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在“我的 - 订单”查看支付结果"
+          }
+        }
+      }
+    },
+    "pp1.official.card.noCover %@": {
+      "comment": "VoiceOver label of an official event card cover with no image (pages/activity/list/index.wxml cover-error aria-label); %@ is the event title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, no cover yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 暂无封面"
+          }
+        }
+      }
+    },
+    "pp1.official.recover.confirm": {
+      "comment": "official-mine 安全恢复原投递 floating dialog: primary button (cy-modal-host default confirm)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确定"
+          }
+        }
+      }
+    },
+    "pp1.clubBadges.listError": {
+      "comment": "Club badges page: load failure state title (MP cy-state-shell)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load the badge list"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "勋章列表没加载成功"
+          }
+        }
+      }
+    },
+    "pp1.clubBadges.notAvailable": {
+      "comment": "Club badges page: badge service not configured for this build",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Club badges aren't available yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "俱乐部勋章暂未开放。"
+          }
+        }
+      }
+    },
+    "pp1.clubBadges.empty": {
+      "comment": "Club badges page: empty state title (MP cy-state-shell kind=empty)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No club badges yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有俱乐部勋章"
+          }
+        }
+      }
+    },
+    "pp1.clubBadges.membersEmpty": {
+      "comment": "Club badges 颁给谁？ sheet: empty member list",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No members yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无成员"
+          }
+        }
+      }
+    },
+    "pp1.clubBadges.grantShort": {
+      "comment": "Club badges page: per-badge award button (MP badge-grant)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Award"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "颁发"
+          }
+        }
+      }
+    },
+    "pp1.clubBadges.createSubmit": {
+      "comment": "Club badges 创建勋章 sheet: footer primary button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建"
+          }
+        }
+      }
+    },
     "profile.participants.title": {
       "extractionState": "manual",
       "localizations": {

@@ -214,7 +214,6 @@ import SwiftUI
     /// pp1: the shared Liquid Dark empty state (glyph + title + hint, no action — MP cy-empty has no cta here).
     private func emptyState(_ title: LocalizedStringKey, systemImage: String, detail: LocalizedStringKey?) -> some View {
         CYEmptyState(systemImage: systemImage, title, detail: detail)
-            .accessibilityIdentifier("official.list.empty")
     }
     private func checkPublisherPermission() async {
         let captured = reader.scope
