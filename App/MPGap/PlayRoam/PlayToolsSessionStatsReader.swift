@@ -28,6 +28,27 @@ typealias PlayToolsSessionStatsLoader = (_ sessionID: Int, _ scope: OrientSessio
     }
 }
 
+/// MP `openScoreOverlay`: the same two reads, projected into the full 本局成绩 screen. Nil = 成绩暂时没有读到.
+typealias PlayScoreScreenLoader = (_ sessionID: Int, _ scope: OrientSessionScope, _ done: Int?, _ nodes: Int?) async -> PlayScoreScreen?
+
+extension PlayToolsSessionStatsRead {
+    static func makeScreen(session: AppSession) -> PlayScoreScreenLoader? {
+        guard let configuration = session.regionalConfiguration?.apiConfiguration else { return nil }
+        let service = OrientSessionService(configuration: configuration, transport: session.runtimeHTTPTransport, contract: .currentC6)
+        let access = session.squareGovernanceAccess()
+        return { sessionID, scope, done, nodes in
+            guard let token = access.token, AuthRequestBuilder.isValidToken(token),
+                  let score = try? await service.score(sessionID: sessionID, scope: scope, token: token) else { return nil }
+            let board = try? await service.leaderboard(sessionID: sessionID, token: token)
+            return PlayScoreScreen.project(score: score, board: board, done: done, nodes: nodes)
+        }
+    }
+}
+
+private struct PlayScoreScreenLoaderKey: EnvironmentKey {
+    static let defaultValue: PlayScoreScreenLoader? = nil
+}
+
 private struct PlayToolsSessionStatsLoaderKey: EnvironmentKey {
     static let defaultValue: PlayToolsSessionStatsLoader? = nil
 }
@@ -38,6 +59,10 @@ private struct PlayOrientBoardLoaderKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
+    var playScoreScreenLoader: PlayScoreScreenLoader? {
+        get { self[PlayScoreScreenLoaderKey.self] }
+        set { self[PlayScoreScreenLoaderKey.self] = newValue }
+    }
     var playToolsSessionStatsLoader: PlayToolsSessionStatsLoader? {
         get { self[PlayToolsSessionStatsLoaderKey.self] }
         set { self[PlayToolsSessionStatsLoaderKey.self] = newValue }

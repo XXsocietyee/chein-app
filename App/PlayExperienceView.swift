@@ -95,6 +95,7 @@ struct PlayThemeMusicKey: Equatable {
     @State private var sessionStats: PlayToolsSessionStats?
     @State private var sessionStatsOff = false
     @Environment(\.playToolsSessionStatsLoader) private var sessionStatsLoader
+    @Environment(\.playScoreScreenLoader) private var scoreScreenLoader
     @Environment(\.playOrientBoardLoader) private var orientBoardLoader
     @AppStorage(PlatformBGMPreference.storageKey) private var playBGMOn = PlatformBGMPreference.defaultValue
     @StateObject private var musicLifetime = PlayBackgroundMusicLifetime()
@@ -1013,6 +1014,14 @@ struct PlayThemeMusicKey: Equatable {
         var query = ["topicId": String(topicID), "sessionId": String(sessionID)]
         if case .activity(let activityID) = model.scope { query["activityId"] = String(activityID) }
         let route = MPParityRoute.screen(page: "subpackageMember/orient-score/index", query: query)
+        // MP `openScoreOverlay`: 本局成绩 is a layer over the play page (play-overlays.wxml); 申诉 goes on to the score page.
+        if let loader = scoreScreenLoader,
+           let scope = try? OrientSessionScope(topicID: topicID, activityID: query["activityId"].flatMap { Int($0) } ?? 0, productType: 1) {
+            let done = model.snapshot.map { PlayToolsFacts.stationCounts($0).done }
+            let nodes = model.snapshot?.visibleNodes.count
+            return { AnyView(PlayScoreScreenView(load: { await loader(sessionID, scope, done, nodes) },
+                                                 disputeDestination: { AnyView(MPParityDestination(route: route)) })) }
+        }
         return { AnyView(MPParityDestination(route: route)) }
     }
     /// mp-journey r3: MP `gpsOk` for the 游玩工具 location rows (when-in-use or always).
