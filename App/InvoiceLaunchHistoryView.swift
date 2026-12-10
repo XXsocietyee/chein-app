@@ -38,7 +38,7 @@ import SwiftUI
                     .padding(.horizontal, CYDS.Space.pageX)
                     .accessibilityIdentifier("invoice.history.filter")
                 }
-                InvoiceLaunchStateSection(model: model, onSignIn: onSignIn, loadFailedKey: "historyLoadFailed")
+                InvoiceLaunchStateSection(model: model, onSignIn: onSignIn, loadFailedKey: "historyLoadFailed", skeletonCount: 3)
                     .padding(.horizontal, CYDS.Space.pageX)
                 if let overview = model.overview {
                     if rows.isEmpty {
@@ -131,12 +131,8 @@ import SwiftUI
             HStack(alignment: .firstTextBaseline) {
                 invoiceText("historyCardKind").font(.subheadline).foregroundStyle(.secondary)
                 Spacer(minLength: 8)
-                Text(verbatim: status)
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(listStatusColor(row.status))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(CYDS.Tone.bg, in: Capsule())
+                // pp9: the status word is the five-colour status chip (v3 §4), same words as MP `.moh-state`.
+                CYStatusChip(verbatim: status, tone: row.status.chipTone)
             }
             // MP order-mode-line comes before the title name and only when the title has a type.
             if !row.titleType.isEmpty {
@@ -223,16 +219,6 @@ import SwiftUI
         .accessibilityElement(children: .combine)
     }
 
-    /// List status colours from invoice/index.wxss `.moh-state` (issued is body text, rejected is success).
-    private func listStatusColor(_ status: InvoiceLaunchStatus) -> Color {
-        switch status.playerState {
-        case .issuing: return CYColor.infoText
-        case .paused: return CYColor.warningText
-        case .issued: return CYDS.Tone.text
-        case .rejected: return CYColor.successText
-        case .cancelled: return CYDS.Tone.text3
-        }
-    }
     private func metaIcon(_ image: Image) -> some View {
         image.resizable().scaledToFit()
             .frame(width: metaIconSize, height: metaIconSize)

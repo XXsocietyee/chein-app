@@ -25,7 +25,7 @@ import SwiftUI
         // Liquid Dark: one canvas, the state cards and one grouped card of titles; no inset-grouped list chrome.
         ScrollView {
             VStack(alignment: .leading, spacing: CYDS.Space.x6) {
-                InvoiceLaunchStateSection(model: model, sessionTitle: "u9cde.invoice.login.titles", onSignIn: onSignIn, loadFailedKey: "titlesLoadFailed")
+                InvoiceLaunchStateSection(model: model, sessionTitle: "u9cde.invoice.login.titles", onSignIn: onSignIn, loadFailedKey: "titlesLoadFailed", skeletonCount: 3)
                 if facts.readOnly, let key = facts.readOnlyKey {
                     CYGroupedCard { invoiceText(key).foregroundStyle(.secondary) }
                         .accessibilityIdentifier(facts.readOnlyIdentifier ?? "invoice.titlesReadOnly")
@@ -71,7 +71,7 @@ import SwiftUI
                 .accessibilityIdentifier("invoice.title.add")
             }
         }
-        .navigationDestination(isPresented: $adding) { InvoiceLaunchTitleEditor(model: model, title: nil) }
+        .navigationDestination(isPresented: $adding) { InvoiceLaunchTitleEditor(model: model, title: nil, onSignIn: onSignIn) }
         .cyPageTitle(verbatim: invoiceString("titles"))
         .task { await model.refresh() }.refreshable { await model.refresh() }
         .cySheet(isPresented: Binding(
@@ -122,7 +122,7 @@ import SwiftUI
     @ViewBuilder private func editControl(_ title: InvoiceLaunchTitlesPage.Row, source: InvoiceLaunchTitle?, name: String) -> some View {
         let label = actionLabel("edit", name: name)
         if title.canEdit, let source {
-            NavigationLink { InvoiceLaunchTitleEditor(model: model, title: source) } label: {
+            NavigationLink { InvoiceLaunchTitleEditor(model: model, title: source, onSignIn: onSignIn) } label: {
                 invoiceText("edit")
                     .underline()
                     .foregroundStyle(CYDS.Tone.text)
