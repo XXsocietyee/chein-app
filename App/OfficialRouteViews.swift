@@ -5,7 +5,6 @@ import SwiftUI
 
 @MainActor struct OfficialRouteListView: View {
     @Environment(\.locale) private var locale
-    @Environment(\.dismiss) private var dismiss
     private var officialRouteIsChinese: Bool { locale.language.languageCode?.identifier == "zh" }
     let reader: OfficialRouteReader
     @State private var state: LoadState = .loading
@@ -13,9 +12,9 @@ import SwiftUI
     @State private var loadSequence = 0
     /// Route cards zoom into the detail they open (iOS 18+; a plain push on iOS 17 and under Reduce Motion).
     @Namespace private var hero
-    private enum LoadState { case loading, ready([OfficialRoute]), empty, failed, offline }
+    private enum LoadState { case loading, ready([OfficialRoute]), empty, failed }
     private var stateKey: Int {
-        switch state { case .loading: return 0; case .ready: return 1; case .empty: return 2; case .failed: return 3; case .offline: return 4 }
+        switch state { case .loading: return 0; case .ready: return 1; case .empty: return 2; case .failed: return 3 }
     }
     var body: some View {
         // cloud-1205 page-motion: a ZStack (was a Group) so the skeleton and the list overlap while they cross-fade;
@@ -31,29 +30,17 @@ import SwiftUI
                 .scrollDisabled(true)
                 .cyLoadSwapBranch()
             case .failed:
-                // MP cy-error: 线路加载失败 + 重试 (no second line).
+                // MP cy-error: 线路加载失败 + 重试 (no second line). A dropped network uses this same state.
                 ContentUnavailableView {
                     Label("officialRoute.list.error", systemImage: "exclamationmark.triangle")
                 } actions: { CYStateActions {
                     Button { Task { await load() } } label: { Text("officialRoute.retry") }.buttonStyle(.cy(.secondary, fullWidth: false))
                 } }
-            case .offline:
-                ContentUnavailableView {
-                    Label("officialRoute.list.error", systemImage: "wifi.slash")
-                } description: {
-                    Text("cy.kit.offline.body")
-                } actions: { CYStateActions {
-                    Button { Task { await load() } } label: { Text("officialRoute.retry") }.buttonStyle(.cy(.secondary, fullWidth: false))
-                } }
             case .empty:
-                // MP cy-empty kind="empty". The next step is the same return the map-home list already offers.
+                // MP cy-empty kind="empty": title 还没有上架的官方线路, no button.
                 ContentUnavailableView {
                     Label("officialRoute.list.empty", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-                } actions: { CYStateActions {
-                    Button("roamSub.w208.poi.backToMap") { dismiss() }
-                        .buttonStyle(.cy(.secondary, fullWidth: false))
-                        .accessibilityIdentifier("officialRoute.list.empty.backToMap")
-                } }
+                }
             case .ready(let routes):
                 ScrollView {
                     // OfficialRouteCard draws its own surface; the links stay plain.
@@ -94,9 +81,7 @@ import SwiftUI
             guard sequence == loadSequence else { return }
             state = routes.isEmpty ? .empty : .ready(routes)
         } catch is CancellationError { return }
-        catch let error as URLError where error.code == .notConnectedToInternet || error.code == .networkConnectionLost {
-            if sequence == loadSequence { state = .offline }
-        } catch { if sequence == loadSequence { state = .failed } }
+        catch { if sequence == loadSequence { state = .failed } }
     }
 }
 
@@ -106,7 +91,6 @@ import SwiftUI
     let reader: OfficialRouteReader
     let routeID: String
     @State private var state: LoadState = .loading
-    @State private var showShare = false
     private enum LoadState { case loading, ready(OfficialRouteDetail), notFound, failed }
     var body: some View {
         Group {
@@ -133,44 +117,8 @@ import SwiftUI
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
         .cyDomainScreen(.player)
-        .toolbar {
-            if case .ready = state {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showShare = true } label: { Label("officialRoute.share", systemImage: "square.and.arrow.up") }
-                        .accessibilityIdentifier("officialRoute.share")
-                }
-            }
-        }
-        .cySheet(isPresented: $showShare) { Group {
-            if case .ready(let detail) = state { CatalogShareCardView(content: shareContent(detail), tint: .ember, link: PublicContentShareLink.officialRoute(id: routeID)) }
-        }.cySheet() }
         .task { await load() }
         .accessibilityIdentifier("officialRoute.detail")
-    }
-    /// Share card content: name, city (behind the composer's place toggle), duration / distance / stops and the
-    /// relative shape of the stops. No coordinates, addresses or node names leave in the image.
-    private func shareContent(_ detail: OfficialRouteDetail) -> CYShareCardContent {
-        let route = detail.route
-        let duration = OfficialRouteFormat.duration(route.totalMinutes, chinese: officialRouteIsChinese)
-        let metric = OfficialRouteFormat.distance(route.distanceKm)
-        let distance = (!metric.isEmpty && LocaleDisplay.usesMiles(locale)) ? (LocaleDisplay.distance(kilometers: route.distanceKm, locale: locale) ?? metric) : metric
-        let located = detail.nodes.filter { $0.latitude != nil && $0.longitude != nil }
-        return CYShareCardContent(
-            kind: .route,
-            eyebrow: appLocalized("share.card.route.eyebrow", locale: locale),
-            title: route.name,
-            subtitle: nil,
-            place: route.city.isEmpty ? nil : route.city,
-            stats: [
-                CYShareStat(appLocalized("share.card.stat.duration", locale: locale), duration.isEmpty ? nil : duration),
-                CYShareStat(appLocalized("share.card.stat.distance", locale: locale), distance.isEmpty ? nil : distance),
-                CYShareStat(appLocalized("share.card.stat.stops", locale: locale), detail.nodes.isEmpty ? nil : String(detail.nodes.count)),
-            ],
-            silhouette: CYShareCardContent.silhouette(latitudes: located.compactMap(\.latitude), longitudes: located.compactMap(\.longitude)),
-            artSeed: route.name,
-            artSymbol: "point.topleft.down.to.point.bottomright.curvepath",
-            brand: appLocalized("share.card.brand", locale: locale),
-            mpRouteArt: true) // MP share card: no cover → the route illustration
     }
     /// RROUTE-2: the route's own name is the inline title once loaded; 线路详情 only while loading / on errors.
     private var navTitle: Text {
