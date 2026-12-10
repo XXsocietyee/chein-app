@@ -141,6 +141,10 @@ struct CYShareCardContent: Equatable {
     /// MP share card without a cover: the route illustration (`subpackageRoam/components/cy/share-card/route-art.png`)
     /// replaces the generated art. Default off keeps every other card unchanged.
     var mpRouteArt = false
+    /// Already-downloaded https cover (JPEG or PNG). Nil keeps the route art or generated art.
+    var coverImageData: Data? = nil
+    /// https, http, or `chein` URL drawn as a QR an iPhone camera can scan. A WeChat-only code is not drawn.
+    var scanURL: URL? = nil
 
     var placeDisplay: String { place?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false ? place! : "—" }
     var trimmedCaption: String { caption.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -152,6 +156,7 @@ struct CYShareCardContent: Equatable {
         if showsPlace { parts.append(placeDisplay) }
         parts.append(contentsOf: stats.map { "\($0.label) \($0.display)" })
         if !trimmedCaption.isEmpty { parts.append(trimmedCaption) }
+        if scanURL != nil { parts.append("QR") }
         return parts.joined(separator: ", ")
     }
 
@@ -237,10 +242,33 @@ struct CYShareCard: View {
             }
         }
         .frame(width: size.width, height: size.height)
+        .overlay(alignment: .bottomTrailing) { CYShareScanMark(url: content.scanURL, side: style.ratio.metric(72, 56)) }
         .clipped()
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: content.accessibilitySummary))
+    }
+}
+
+/// Local CI QR of a camera-scannable URL. WeChat codes are not drawn (`PlayerShareScanLink.accepts`).
+/// Drawn in `body` so `ImageRenderer` captures it. The generator uses the shared context.
+private struct CYShareScanMark: View {
+    let url: URL?
+    let side: CGFloat
+
+    var body: some View {
+        if let url, PlayerShareScanLink.accepts(url),
+           let image = CYQRCodeRenderer.image(for: url.absoluteString) {
+            Image(uiImage: image)
+                .interpolation(.none)
+                .resizable()
+                .scaledToFit()
+                .padding(6)
+                .frame(width: side, height: side)
+                .background(Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .padding(16)
+                .accessibilityLabel(Text("playerShare.qr"))
+        }
     }
 }
 
@@ -400,6 +428,22 @@ private struct CYShareMedalArt: View {
     }
 }
 
+/// Cover bytes when the caller already downloaded an https image; otherwise the route art or generated art.
+private struct CYShareCoverFill: View {
+    let content: CYShareCardContent
+    var showsGlyph = false
+
+    var body: some View {
+        if let data = content.coverImageData, let image = UIImage(data: data) {
+            Image(uiImage: image).resizable().scaledToFill()
+        } else if content.mpRouteArt {
+            MPAsset.BannerCover.routeArt.resizable().scaledToFill()
+        } else {
+            CYCoverArt(seed: content.artSeed, symbol: content.artSymbol, showsDebugLabel: content.debugArt, showsGlyph: showsGlyph)
+        }
+    }
+}
+
 // MARK: - Template 1: poster (image-led, text over a scrim)
 
 private struct CYShareCardPoster: View {
@@ -408,8 +452,7 @@ private struct CYShareCardPoster: View {
     var body: some View {
         let ratio = style.ratio
         ZStack(alignment: .bottomLeading) {
-            if content.mpRouteArt { MPAsset.BannerCover.routeArt.resizable().scaledToFill() }
-            else { CYCoverArt(seed: content.artSeed, symbol: content.artSymbol, showsDebugLabel: content.debugArt, showsGlyph: content.kind != .medal) }
+            CYShareCoverFill(content: content, showsGlyph: content.kind != .medal)
             LinearGradient(colors: [style.tint.primary.opacity(0.22), style.tint.secondary.opacity(0.92)],
                            startPoint: .top, endPoint: .bottom)
             LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
@@ -456,11 +499,8 @@ private struct CYShareCardTicket: View {
         let ground = style.tint.secondary
         ZStack {
             LinearGradient(colors: [style.tint.secondary, style.tint.secondary.opacity(0.75)], startPoint: .top, endPoint: .bottom)
-            Group {
-                if content.mpRouteArt { MPAsset.BannerCover.routeArt.resizable().scaledToFill() }
-                else { CYCoverArt(seed: content.artSeed, symbol: content.artSymbol, showsDebugLabel: content.debugArt, showsGlyph: false) }
-            }
-                .opacity(0.28)
+            CYShareCoverFill(content: content, showsGlyph: false)
+                .opacity(content.coverImageData == nil ? 0.28 : 0.55)
             VStack(spacing: 0) {
                 // Upper stub: identity.
                 VStack(alignment: .leading, spacing: 10) {

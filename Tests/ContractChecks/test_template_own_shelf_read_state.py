@@ -5,20 +5,18 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# chengyinhub-xcx/subpackageMember/mytemplate/mytemplate.wxml lines 13, 119, 121, 125, 130–135.
-# Failure title and the kept-list line are the same page's getList/handleListError fallbacks.
+# chengyinhub-xcx/subpackageA/pages/myproject/index.wxml template tab (de13d8e3).
+# First-load failure title is tplErrorMsg, default 节点玩法加载失败. A refresh that keeps rows does not show an error line.
 COPY = {
     'templateOwnShelf.read.signIn': '登录后查看我的节点玩法',
     'templateOwnShelf.read.signInHint': '登录后可管理当前账号创作的节点玩法',
     'templateOwnShelf.read.signInAction': '登录',
     'templateOwnShelf.read.denied': '当前身份不能查看这些模板',  # MP subpackageA/pages/myproject/index.wxml:110
-    'templateOwnShelf.read.deniedHint': '请确认当前账号的查看权限',
     'templateOwnShelf.read.loading': '正在加载你的节点玩法',
-    'templateOwnShelf.read.failed': '玩法草稿没加载出来',  # handbook wording, design hand-off r1 CF-70 (owner default Q-E),
+    'templateOwnShelf.read.syncing': '正在同步最新节点玩法…',
+    'templateOwnShelf.read.failed': '节点玩法加载失败',
     'templateOwnShelf.read.retry': '重试',
-    'templateOwnShelf.read.failedKept': '刷新失败，请重试',
-    'templateOwnShelf.read.empty': '还没有节点玩法',
-    'templateOwnShelf.read.emptyHint': '发布路线时可以沉淀自己的节点互动，之后在这里复用和管理。',
+    'templateOwnShelf.read.empty': '还没有模板',
     'templateOwnShelf.read.moreFailed': '更多玩法没有加载出来',
     'templateOwnShelf.read.moreFailedHint': '玩法草稿加载失败',
     'templateOwnShelf.read.loadingMore': '正在加载更多',  # no ellipsis, CF-69,
@@ -58,7 +56,10 @@ class TemplateOwnShelfReadStateContract(unittest.TestCase):
         self.assertIn('readMessageKey == "templateAuthor.signIn"', self.view)
         self.assertIn('readMessageKey == "templateOwnShelf.read.denied" || !coordinator.canRead', self.view)
         self.assertIn('readMessageKey == "templateAuthor.listUnavailable", rows.isEmpty', self.view)
-        self.assertIn('Text("templateOwnShelf.read.failedKept")', self.view)
+        self.assertIn('Text("templateOwnShelf.read.syncing")', self.view)
+        self.assertNotIn('Text("templateOwnShelf.read.failedKept")', self.view)
+        self.assertNotIn('Text("templateOwnShelf.read.emptyHint")', self.view)
+        self.assertNotIn('templateOwnShelf.read.deniedHint', self.view)
         self.assertIn('readMessageKey == "templateAuthor.shelf.empty"', self.view)
         self.assertIn('readMessageKey == "templateAuthor.shelf.moreFailed"', self.view)
         self.assertIn('Text("templateOwnShelf.read.loadingMore")', self.view)

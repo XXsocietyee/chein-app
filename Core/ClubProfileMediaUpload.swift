@@ -74,6 +74,7 @@ public struct ClubProfileMediaReceipt: Equatable {
     @MainActor func isCurrent() -> Bool { live() }
 }
 @MainActor public final class ClubProfileMediaService {
+    /// Logo and cover stay on this upload and return `ClubProfileMediaReceipt`. No second host.
     public nonisolated static let path = "api/common/uploadOSS"
     private let configuration: APIConfiguration
     private let runtime: ClubProfileMediaRuntime

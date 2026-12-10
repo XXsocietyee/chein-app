@@ -40,115 +40,164 @@ final class MemoryUsageConsentStorage: UsageConsentStorage {
 }
 #endif
 
-/// Mini-program components/cy/privacy-gate. The sheet cannot be swiped away while a decision is pending.
+/// Mini-program `components/cy/privacy-gate`: the in-page half sheet. It cannot be swiped away, and it has no close control.
+/// Continuing agrees to both documents. There is no checkbox; the home gate also names city and roam location.
 struct UsageConsentGateView: View {
     let market: RegionalMarket?
+    /// Home first open passes this (pages/index `cy-privacy-gate location`). Other hosts, including 我的 login, do not.
+    var includesLocation = false
     let onAgree: () -> Void
     let onDecline: () -> Void
     var legalReader: any SettingsLegalReading = SettingsBundledLegalReader(
         privacyPolicyApproved: RegionalLaunchConfiguration.composition.reviewed?.legalCatalogApproved == true
     )
+    @Environment(\.locale) private var locale
     @State private var agreeTaps = 0
     @State private var document: AuthEntryLegalSheet?
-    /// r9 B-PV-04: MP pages/privacy/index.wxml:10 `我已阅读并同意` checkbox; :22 同意 is disabled until it is checked.
-    @State private var agreementChecked = false
-
-    /// MP privacy/index.wxml:10: one checkbox row 我已阅读并同意《用户服务协议》《隐私保护指引》.
-    /// iOS has no checkbox control, so the closest Apple control is a `Toggle` (native-r2 N-12, noted in the receipt).
-    private var agreementToggle: some View {
-        Toggle(isOn: $agreementChecked) {
-            Text("fixr9.ap.consent.readAndAgree")
-        }
-        .accessibilityIdentifier("authEntry.gate.checkbox")
-    }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Text("authEntry.gate.lead", tableName: "AuthEntry")
-                        .accessibilityIdentifier("authEntry.gate.lead")
-                }
-                Section {
-                    documentRow("authEntry.gate.openAgreement", id: "authEntry.gate.agreement", type: .userAgreement)
-                    documentRow("authEntry.gate.openPrivacyGuide", id: "authEntry.gate.privacyGuide", type: .privacyPolicy)
-                } header: {
-                    Text("authEntry.gate.continueMeans", tableName: "AuthEntry")
-                }
-                Section {
-                    agreementToggle
-                }
-                Section {
-                    // MP privacy/index.wxml:17-21 (owner 2026-08-06): two buttons side by side, 暂不同意 left, 同意并继续
-                    // right (iOS puts the confirming action on the trailing side). Stacks at large text, agree first.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 12) { declineButton; agreeButton }
-                        VStack(spacing: 12) { agreeButton; declineButton }
-                    }
-                }
-                .listRowBackground(Color.clear)
-            }
-            .themeDomain(.player)
-            .navigationTitle(Text("authEntry.gate.title", tableName: "AuthEntry"))
-            .navigationBarTitleDisplayMode(.inline)
-            .cySheet(item: $document) { sheet in
-                NavigationStack {
-                    SettingsLegalDocumentView(type: sheet.type, market: UserMarketMemory.legalDocumentMarket(deployment: market), reader: legalReader)
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button("action.close") { document = nil }
-                                    .accessibilityIdentifier("usageConsent.legal.close")
-                            }
+        // The sheet carries its own in-page title, so it has no navigation stack and no bar to hide.
+        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            header
+            bullets
+            terms
+            agreeButton
+            declineButton
+        }
+        .padding(CYDS.Space.x4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(CYDS.Tone.bg)
+        .themeDomain(.player)
+        .cySheet(item: $document) { sheet in
+            NavigationStack {
+                SettingsLegalDocumentView(type: sheet.type, market: UserMarketMemory.legalDocumentMarket(deployment: market), reader: legalReader)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("action.close") { document = nil }
+                                .accessibilityIdentifier("usageConsent.legal.close")
                         }
-                }
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
+                    }
             }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
         }
         .interactiveDismissDisabled()
     }
 
-    /// One confirm button agrees to both documents (MP privacy/index.wxml:21, disabled until the box is checked).
+    private var header: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            Image(systemName: "lock.fill")
+                .cyText(.cardTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .frame(width: CYDS.Size.touch, height: CYDS.Size.touch)
+                .background(CYDS.Tone.card, in: Circle())
+                .accessibilityHidden(true)
+            Text("authEntry.gate.title", tableName: "AuthEntry")
+                .cyText(.pageTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("authEntry.gate.title")
+        }
+    }
+
+    private var bullets: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            bullet(locale.pick(
+                "仅在你使用对应功能时收集必要信息",
+                "We only collect what a feature needs, when you use it."
+            ), id: "authEntry.gate.collect")
+            if includesLocation {
+                bullet(locale.pick(
+                    "位置仅用于确定首页城市与漫游记录，不作他用",
+                    "Location is only used to set your home city and roaming record."
+                ), id: "authEntry.gate.location")
+            }
+            bullet(locale.pick(
+                "可随时在「设置 · 隐私与定位」中撤回授权",
+                "You can withdraw this any time in Settings · Privacy and location."
+            ), id: "authEntry.gate.withdraw")
+        }
+        .padding(CYDS.Space.x4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+    }
+
+    private func bullet(_ text: String, id: String) -> some View {
+        HStack(alignment: .top, spacing: CYDS.Space.x2) {
+            Circle()
+                .fill(CYDS.Tone.text2)
+                .frame(width: CYDS.Space.x2, height: CYDS.Space.x2)
+                .padding(.top, CYDS.Space.x2)
+                .accessibilityHidden(true)
+            Text(verbatim: text)
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier(id)
+        }
+    }
+
+    /// `继续即表示同意` then the two document titles, in that order.
+    private var terms: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: CYDS.Space.x1) { continueMeans; agreementLink; privacyLink }
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) { continueMeans; agreementLink; privacyLink }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var continueMeans: some View {
+        Text("authEntry.gate.continueMeans", tableName: "AuthEntry")
+            .cyText(.caption)
+            .foregroundStyle(CYDS.Tone.text2)
+            .accessibilityIdentifier("authEntry.gate.continueMeans")
+    }
+
+    private var agreementLink: some View {
+        Button { document = AuthEntryLegalSheet(type: .userAgreement) } label: {
+            Text(verbatim: locale.pick("《用户服务协议》", "Terms of Service"))
+                .cyText(.caption)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(CYDS.Tone.link)
+        .accessibilityLabel(Text("authEntry.gate.openAgreement", tableName: "AuthEntry"))
+        .accessibilityIdentifier("authEntry.gate.agreement")
+    }
+
+    private var privacyLink: some View {
+        Button { document = AuthEntryLegalSheet(type: .privacyPolicy) } label: {
+            Text(verbatim: locale.pick("《隐私保护指引》", "Privacy Policy"))
+                .cyText(.caption)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(CYDS.Tone.link)
+        .accessibilityLabel(Text("authEntry.gate.openPrivacyGuide", tableName: "AuthEntry"))
+        .accessibilityIdentifier("authEntry.gate.privacyGuide")
+    }
+
+    /// Native agree control on the mini-program: enabled immediately, one tap agrees to both documents.
     private var agreeButton: some View {
         Button {
             agreeTaps += 1
             onAgree()
         } label: {
             Text("authEntry.gate.agree", tableName: "AuthEntry")
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(.cy(.primary))
-        .disabled(!agreementChecked)
         .sensoryFeedback(.success, trigger: agreeTaps)
         .accessibilityIdentifier("authEntry.gate.agree")
         .accessibilityHint(Text("authEntry.gate.continueMeans", tableName: "AuthEntry"))
     }
 
-    /// MP privacy/index.wxml:20 `cy-btn variant="secondary"` 暂不同意: the same size as agree, bordered.
+    /// Text action under the confirm button, not a second equal button beside it.
     private var declineButton: some View {
         Button(action: onDecline) {
             Text("authEntry.gate.decline", tableName: "AuthEntry")
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.cy(.secondary))
+        .buttonStyle(.cy(.text))
         .accessibilityIdentifier("authEntry.gate.decline")
-    }
-
-    private func documentRow(_ title: LocalizedStringKey, id: String, type: SettingsLegalType) -> some View {
-        // A sheet instead of a pushed page keeps the gate in place (Settings → Privacy style rows with a chevron).
-        Button { document = AuthEntryLegalSheet(type: type) } label: {
-            LabeledContent {
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
-            } label: {
-                Text(title, tableName: "AuthEntry").foregroundStyle(.primary)
-            }
-        }
-        .accessibilityIdentifier(id)
     }
 }
 
@@ -173,13 +222,13 @@ private struct UsageConsentLaunchGate: ViewModifier {
             .onAppear { presented = UsageConsentGateDecision.showAtLaunch(granted: policy.granted, signedIn: signedIn, declinedThisLaunch: declinedThisLaunch); presentation?.consentActive = presented }
             .onChange(of: presented) { _, value in presentation?.consentActive = value }
             .cySheet(isPresented: $presented) { Group {
-                UsageConsentGateView(market: market, onAgree: {
+                UsageConsentGateView(market: market, includesLocation: true, onAgree: {
                     try? policy.agree(agreementChecked: true); presented = false
                 }, onDecline: {
                     policy.decline(); declinedThisLaunch = true; presented = false; onDecline()
                 })
                 }
-                .presentationDetents([.large])
+                .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
             }
     }
@@ -213,7 +262,7 @@ struct UsageConsentSignInRequirement: View {
                 try? policy.agree(agreementChecked: true); granted = policy.granted; presented = false
             }, onDecline: { policy.decline(); granted = false; presented = false })
             }
-            .presentationDetents([.large])
+            .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
     }

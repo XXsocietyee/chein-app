@@ -11,10 +11,21 @@ import SwiftUI
     var onChanged: (() async -> Void)? = nil
     /// MP play-topbar.js:131-134: reward rows name the stop from the page's nodes (`names[nodeId]`).
     var nodeNames: [Int: String] = [:]
+    @Environment(\.locale) private var locale
+    /// Case book and stop rewards are the play-page sheets (`play-topbar.wxml`), not the other journey records.
+    private var isPlayTopbar: Bool { model.query == .casebook || model.query == .backpack }
     var body: some View {
         List {
             CYCoverHeaderSection(LocalizedStringKey(model.query.titleKey), symbol: "book.closed.fill", seed: model.query.key)
-            if model.busy { CYSkeleton(label: "journey.working").listRowBackground(Color.clear) }
+            if model.busy, isPlayTopbar {
+                // MP play-topbar.wxml: a loading sheet is the one line 正在读取.
+                Text(verbatim: said("正在读取", "Reading"))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("journey.record.reading")
+            } else if model.busy {
+                CYSkeleton(label: "journey.working").listRowBackground(Color.clear)
+            }
             if let issue = model.issue, model.document == nil, !model.busy {
                 failureState(issue)
             } else if let issue = model.issue {
@@ -31,7 +42,7 @@ import SwiftUI
                     effectRows(dialogueReceipt.effects)
                 }
             }
-            if let document = model.document { content(document) }
+            if let document = model.document, !(model.busy && isPlayTopbar) { content(document) }
         }.cyGroupedSurface()
         .navigationTitle(LocalizedStringKey(model.query.titleKey)).navigationBarTitleDisplayMode(.inline).privacySensitive()
         .accessibilityIdentifier("journey.record." + model.query.key)
@@ -60,18 +71,32 @@ import SwiftUI
     /// (no loose refresh row); turned off → one state with no action.
     @ViewBuilder private func failureState(_ issue: String) -> some View {
         if Self.refreshable(issue) {
-            ContentUnavailableView {
-                Label("mp.common.loadFailed", systemImage: "exclamationmark.triangle")
-                    .accessibilityIdentifier("journey.record.error")
-            } description: {
-                Text(LocalizedStringKey(Self.failureKey(issue, query: model.query)))
-            } actions: { CYStateActions {
-                Button("action.retry") { Task { await model.load() } }
-                    .buttonStyle(.cy(.primary, fullWidth: false))
-                    .disabled(!model.available)
-                    .accessibilityIdentifier("journey.record.refresh")
-            } }
-            .listRowBackground(Color.clear)
+            // MP play-topbar.wxml: the error line is the record sentence (案件册暂时没有读到 / 奖励暂时没有读到) and the button is 重试.
+            if isPlayTopbar {
+                ContentUnavailableView {
+                    Label(LocalizedStringKey(Self.failureKey(issue, query: model.query)), systemImage: "exclamationmark.triangle")
+                        .accessibilityIdentifier("journey.record.error")
+                } actions: { CYStateActions {
+                    Button("action.retry") { Task { await model.load() } }
+                        .buttonStyle(.cy(.primary, fullWidth: false))
+                        .disabled(!model.available)
+                        .accessibilityIdentifier("journey.record.refresh")
+                } }
+                .listRowBackground(Color.clear)
+            } else {
+                ContentUnavailableView {
+                    Label("mp.common.loadFailed", systemImage: "exclamationmark.triangle")
+                        .accessibilityIdentifier("journey.record.error")
+                } description: {
+                    Text(LocalizedStringKey(Self.failureKey(issue, query: model.query)))
+                } actions: { CYStateActions {
+                    Button("action.retry") { Task { await model.load() } }
+                        .buttonStyle(.cy(.primary, fullWidth: false))
+                        .disabled(!model.available)
+                        .accessibilityIdentifier("journey.record.refresh")
+                } }
+                .listRowBackground(Color.clear)
+            }
         } else {
             ContentUnavailableView {
                 Label(LocalizedStringKey(issue), systemImage: "book.closed")
@@ -109,40 +134,39 @@ import SwiftUI
     @ViewBuilder private func content(_ document: JourneyNarrativeDocument) -> some View {
         switch document {
         case .casebook(let value):
-            progress(found: value.found, total: value.total)
-            lines("journey.record.facts", value.facts)
-            relations(value.relations)
-            if !value.effects.isEmpty {
-                Section("journey.record.effects") { effectRows(value.effects) }
-            }
-            lines("journey.record.costs", value.costs)
-            Section("journey.record.log") {
-                if value.log.isEmpty { Text("journey.record.empty") }
-                ForEach(Array(value.log.enumerated()), id: \.offset) { _, item in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(verbatim: item.text)
-                        if let at = item.at { Text(Date(timeIntervalSince1970: Double(at) / 1000), style: .date).cyText(.meta) }
-                        LabeledContent("journey.hp", value: String(item.hpDelta)); LabeledContent("journey.luck", value: String(item.luckDelta))
-                    }
-                        .accessibilityElement(children: .combine)
-                }
+            // MP play-topbar.wxml: 发现 only when total > 0; 事实 / 人物 / 代价 / 日志 only when that list has rows;
+            // one empty line when every list is empty. Relation chips are 信任 / 中立 / 戒备.
+            if value.total > 0 { progress(found: value.found, total: value.total, caption: said("发现", "Found")) }
+            if !value.facts.isEmpty { casebookLines(said("事实", "Facts"), value.facts) }
+            if !value.relations.isEmpty { casebookPeople(value.relations) }
+            if !value.costs.isEmpty { casebookLines(said("代价", "Cost"), value.costs) }
+            if !value.log.isEmpty { casebookLog(value.log) }
+            if value.facts.isEmpty, value.relations.isEmpty, value.costs.isEmpty, value.log.isEmpty {
+                Text(verbatim: said("还没有记下什么", "Nothing written down yet"))
+                    .accessibilityIdentifier("journey.record.casebook.empty")
             }
         case .backpack(let all):
             // MP play-topbar.js:133: only stops with a reward whose status is not none are listed.
+            // An empty list is 这个主题没有站点奖励. The row is the stop name (or the reward), the reward under it, and 已领 / 待领取 / 完成后可领.
             let items = all.filter { ($0.reward?.isEmpty == false) && $0.status != "none" }
-            Text("journey.record.rewardAuthority").cyText(.meta).foregroundStyle(CYColor.textTertiary)
-            if items.isEmpty { Text("journey.record.empty") }
+            if items.isEmpty {
+                Text(verbatim: said("这个主题没有站点奖励", "This theme has no stop rewards"))
+                    .accessibilityIdentifier("journey.record.rewards.empty")
+            }
             ForEach(items) { item in
-                Section {
-                    if let name = nodeNames[item.id], !name.isEmpty {
-                        Text(verbatim: name).cyText(.bodyMedium)
-                    } else {
-                        LabeledContent("journey.record.node", value: String(item.id))
+                let name = nodeNames[item.id]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: name.isEmpty ? (item.reward ?? "") : name).cyText(.bodyMedium)
+                        if !name.isEmpty, let reward = item.reward, !reward.isEmpty {
+                            Text(verbatim: reward).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                        }
                     }
-                    if let reward = item.reward { Text(verbatim: reward) }
-                    Text(LocalizedStringKey(Self.rewardStateKey(item)))
-                    if let at = item.claimableAt { Text(Date(timeIntervalSince1970: Double(at) / 1000), style: .date) }
-                }.accessibilityIdentifier("journey.record.reward.\(item.id)")
+                    Spacer(minLength: CYSpacing.sm)
+                    Text(LocalizedStringKey(Self.rewardStateKey(item))).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("journey.record.reward.\(item.id)")
             }
         case .stage(let value):
             lines("journey.record.changed", value.changed)
@@ -168,7 +192,7 @@ import SwiftUI
             if !model.canAsk { Text("journey.record.actionGate").cyText(.bodyCompact) }
         }
     }
-    private func progress(found: Int, total: Int) -> some View {
+    private func progress(found: Int, total: Int, caption: String? = nil) -> some View {
         // At accessibility sizes the count goes under the ring, so "12 / 20" keeps its size instead of shrinking.
         let layout: AnyLayout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
@@ -181,7 +205,13 @@ import SwiftUI
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 Text(verbatim: "\(found) / \(total)").accessibilityLabel(Text("a11y.value.ofTotal \(Int(found)) \(Int(total))")).cyText(.data2XL).foregroundStyle(CYColor.textPrimary)
                     .minimumScaleFactor(0.6).lineLimit(1)
-                Text("journey.record.discoveries").cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                Group {
+                    if let caption {
+                        Text(verbatim: caption)
+                    } else {
+                        Text("journey.record.discoveries")
+                    }
+                }.cyText(.meta).foregroundStyle(CYColor.textTertiary)
             }
         }.accessibilityElement(children: .combine)
             .sensoryFeedback(.success, trigger: total > 0 && found == total)
@@ -268,6 +298,79 @@ import SwiftUI
             }
         }
         if value.chapter.object != nil { JourneyEndingChapterView(raw: value.chapter, imageReader: imageReader, makeAudio: makeAudio, mediaScope: mediaScope) }
+    }
+    private func said(_ zh: String, _ en: String) -> String {
+        ChannelCopy.text(zh, en, locale: locale)
+    }
+    @ViewBuilder private func casebookLines(_ title: String, _ values: [String]) -> some View {
+        Section {
+            ForEach(Array(values.enumerated()), id: \.offset) { _, text in Text(verbatim: text) }
+        } header: {
+            Text(verbatim: title)
+        }
+    }
+    @ViewBuilder private func casebookPeople(_ values: [JourneyRecordRelation]) -> some View {
+        Section {
+            ForEach(Array(values.enumerated()), id: \.offset) { _, item in
+                HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+                    Text(verbatim: item.name ?? "").cyText(.bodyMedium)
+                    Spacer(minLength: CYSpacing.xs)
+                    Text(verbatim: casebookRelation(item.state)).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        } header: {
+            Text(verbatim: said("人物", "People"))
+        }
+    }
+    /// MP play-topbar.js REL: ally 信任, neutral 中立, guarded 戒备.
+    private func casebookRelation(_ state: String) -> String {
+        switch state {
+        case "ally": return said("信任", "Trust")
+        case "guarded": return said("戒备", "Guarded")
+        default: return said("中立", "Neutral")
+        }
+    }
+    @ViewBuilder private func casebookLog(_ rows: [JourneyRecordLog]) -> some View {
+        Section {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, item in
+                HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: item.text)
+                        let change = logDelta(item)
+                        if !change.isEmpty {
+                            Text(verbatim: change).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                        }
+                    }
+                    Spacer(minLength: CYSpacing.xs)
+                    let clock = chinaClock(item.at)
+                    if !clock.isEmpty {
+                        Text(verbatim: clock).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        } header: {
+            Text(verbatim: said("日志", "Log"))
+        }
+    }
+    /// MP play-topbar.js delta: theme names when the bag has them, otherwise 生命 / 运气. This sheet has no bag, so the fallbacks.
+    private func logDelta(_ item: JourneyRecordLog) -> String {
+        var parts: [String] = []
+        if item.hpDelta != 0 { parts.append(signed(said("生命", "Health"), item.hpDelta)) }
+        if item.luckDelta != 0 { parts.append(signed(said("运气", "Luck"), item.luckDelta)) }
+        return parts.joined(separator: " · ")
+    }
+    private func signed(_ name: String, _ delta: Int) -> String {
+        "\(name) \(delta > 0 ? "+" : "")\(delta)"
+    }
+    /// MP play-topbar.js hhmm: China clock, blank when `at` is missing.
+    private func chinaClock(_ at: Int64?) -> String {
+        guard let at, at > 0 else { return "" }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        let parts = calendar.dateComponents([.hour, .minute], from: Date(timeIntervalSince1970: Double(at) / 1000))
+        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
     }
     @ViewBuilder private func photo(_ url: String, title: String) -> some View {
         if !title.isEmpty { Text(verbatim: title) }

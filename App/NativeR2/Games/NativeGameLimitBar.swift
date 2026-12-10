@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// MP `cy-play-stage` 限时条: 「限时」 + a draining bar + 「Ns」, counted down to the server `deadlineAt`
-/// (`limitLeft = ceil((deadlineAt − now) / 1000)`, the same phone-clock reading the MP uses). At zero it reads
-/// 时间到; the server still judges the timeout — the bar never submits or fails the round itself.
+/// (`limitLeft = ceil((deadlineAt − now) / 1000)`, the same phone-clock reading the MP uses). At zero the
+/// number is still `0s` (`st__limit-n`); 时间到 belongs to the verdict, not this bar. The bar never submits
+/// or fails the round — the server still judges the timeout.
 @MainActor struct NativeGameLimitBar: View {
     /// Server deadline in epoch milliseconds.
     let deadlineAt: Int64
@@ -24,16 +25,12 @@ import SwiftUI
                 Text("playkit.limit.label").font(.footnote.weight(.semibold))
                 ProgressView(value: Double(min(remaining, full)), total: Double(full))
                     .tint(skin?.ink.swiftUIColor ?? CYColor.brand)
-                if remaining > 0 {
-                    Text(verbatim: "\(remaining)s").font(.footnote).monospacedDigit()
-                        .contentTransition(.numericText(countsDown: true))
-                } else {
-                    Text("playVerdict.timeUp").font(.footnote.weight(.semibold)).foregroundStyle(CYColor.dangerText)
-                }
+                Text(verbatim: "\(remaining)s").font(.footnote).monospacedDigit()
+                    .contentTransition(.numericText(countsDown: true))
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("playkit.limit.label"))
-            .accessibilityValue(remaining > 0 ? Text("playkit.limit.secondsLeft \(remaining)") : Text("playVerdict.timeUp"))
+            .accessibilityValue(Text("playkit.limit.secondsLeft \(remaining)"))
         }
         .onAppear { if total == nil { total = left(at: Date()) } }
         .accessibilityIdentifier("playkit.limit")

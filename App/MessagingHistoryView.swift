@@ -185,7 +185,6 @@ struct MessagingHistoryView: View {
             && !isLoading && issue == nil
     }
     @Environment(\.imRecipientPreviewLeases) private var previewLeases
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// E2E-20261113b N1. The lease's conversation is server-provided only: the decoded conversation record, else the
     /// decoded messages' own conversation. The route's `conversationID` is never used; `issue` re-checks each message.
     private var recipientPreviewInput: IMRecipientPreviewInput {
@@ -210,17 +209,9 @@ struct MessagingHistoryView: View {
                 ChatHistoryLoading(labelKey: "messaging.loading", identifier: "messaging.history.loading")
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             } else if let issue {
-                VStack(spacing: CYSpacing.lg) {
-                    ChatHistoryStatus(issue: issue, identifier: "messaging.history.error") { Task { await reload() } }
-                    // Source closed hangout: 「返回消息列表」 instead of a dead end.
-                    // This is the one primary action on the closed screen. Retry stays secondary.
-                    if issue.titleKey == "messaging.closed" {
-                        Button("im.chat.returnToList") { dismissHistory() }
-                            .buttonStyle(.cy(.primary))
-                            .accessibilityIdentifier("im.chat.returnToList")
-                    }
-                }
-                .padding(.horizontal, CYSpacing.lg)
+                // MP im/chat/index.wxml:39-42: one empty or error block, and one back action
+                // (返回 / 返回消息列表). A closed hangout is not a second button under that block.
+                ChatHistoryStatus(issue: issue, identifier: "messaging.history.error") { Task { await reload() } }
             } else if currentHistoryReady {
                 transcript
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
@@ -233,8 +224,19 @@ struct MessagingHistoryView: View {
         .background(CYTelegramChatWallpaper())
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: currentHistoryReady)
         .safeAreaInset(edge: .top, spacing: 0) {
-            // System assistant (type 2): 「我的举报」 above the transcript, as in the mini-program chat page.
-            if replyPolicy.isSystemNotice, currentHistoryReady { IMReportProgressEntry() }
+            // MP im/chat/index.wxml:16-18: the conversation name is a fixed band under an empty bar.
+            // The 城瘾小助手 notice has no hero; its name is the bar title (wxml:9).
+            if conversation != nil, !replyPolicy.isSystemNotice, currentHistoryReady {
+                MessagingConversationName(conversation: conversation)
+                    .font(.title3.weight(.semibold)).foregroundStyle(.primary)
+                    .cyWrapText()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, CYSpacing.lg)
+                    .padding(.top, CYSpacing.md)
+                    .padding(.bottom, 4)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("messaging.history.hero")
+            }
         }
         .safeAreaInset(edge:.bottom, spacing: 0) {
             if replyPolicy.isSystemNotice, currentHistoryReady {
@@ -313,59 +315,25 @@ struct MessagingHistoryView: View {
         }
         .onChange(of: loadedIdentity) { _, _ in cardRoute = nil; cardChoices = [:]; pollVotes = [:]; replyingTo = nil; reactions = [:] }
         .privacySensitive()
-        .appNavigationTitle("messaging.history.title")
+        // MP im/chat/index.wxml:9 and index.json navigationBarTitleText overridden by the custom bar:
+        // empty title, or 城瘾小助手 on the system notice. The name of a person chat stays in the hero.
+        .navigationTitle(replyPolicy.isSystemNotice && conversation != nil ? Text("messaging.system") : Text(verbatim: ""))
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
         .cyHideTabBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                if currentHistoryReady,
-                   let owner = expanded?.coordinator(conversationID) {
-                    NavigationLink {
-                        conversationControls(owner, lease: lease)
-                    } label: { Label("im.full.title", systemImage: "info.circle") }
-                    .accessibilityIdentifier("im.full.controlsEntry")
-                }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                // With a composer the poll entry is its leading `+`; otherwise it joins the … menu.
+                // MP im/chat/index.wxml:10-12: 更多 only when this is not the system notice.
+                // Image / location / route stay on the composer +, which opens the same controls page.
                 let createPoll: (() -> Void)? = canCreatePoll && !showsComposer ? { showingPollComposer = true } : nil
-                if currentHistoryReady, let owner = expanded?.safetyCoordinator?(conversationID), owner.isCurrent {
+                if currentHistoryReady, !replyPolicy.isSystemNotice,
+                   let owner = expanded?.safetyCoordinator?(conversationID), owner.isCurrent {
                     IMChatMoreMenu(owner: owner, conversation: conversation, blockedByMe: pageBlockedByMe,
                                    messages: history.messages, accountID: loadedIdentity?.accountID ?? 0, createPoll: createPoll) { safety = .init(owner: owner) }
                 } else if let createPoll {
                     Button("poll.create", systemImage: "chart.bar.xaxis", action: createPoll)
                         .accessibilityIdentifier("poll.createEntry")
                 }
-            }
-            ToolbarItem(placement: .principal) {
-                if conversation != nil {
-                    HStack(spacing: CYSpacing.sm) {
-                        // R7-PC-D9-4 (MP im/chat/index.wxml:68): the counterparty's avatar, generated art as fallback.
-                        IMRemoteAvatar(url: conversation?.kind == .system || conversation?.kind == .group ? nil : IMRemoteAvatar<EmptyView>.url(conversation?.counterparty?.avatar)) {
-                            if conversation?.kind == .system || conversation?.kind == .group {
-                                Image(systemName: conversation?.kind == .group ? "person.3.fill" : "person.fill")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .background(.quaternary)
-                                    .accessibilityHidden(true)
-                            } else {
-                                MPAsset.AvatarDefault.dProfile.resizable().scaledToFill() // MP `/images/d_profile.png`
-                            }
-                        }
-                            .frame(width: 28, height: 28).clipShape(Circle())
-                            .accessibilityHidden(true)
-                        // a11y-dt r3 run 77: the name used to be dropped at AX sizes, so VoiceOver heard only the
-                        // avatar. It stays on one line, capped like the system inline title (long-press shows the Large Content Viewer).
-                        MessagingConversationName(conversation: conversation).font(.headline)
-                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 1 : 2)
-                    }
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .accessibilityShowsLargeContentViewer()
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
-                } else { Text("messaging.history.title").font(.headline) }
             }
         }
         .cySheet(item: $safety) { presentation in
@@ -431,14 +399,11 @@ struct MessagingHistoryView: View {
     private var transcript: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: CYSpacing.sm) {
-                // Mini-program chat-hero: the conversation name sits large under the bar. G8 messages-square (MP
-                // im/chat/index.wxml:9,16): the 城瘾小助手 notice conversation has no hero; its name is the bar title.
-                if conversation != nil, !replyPolicy.isSystemNotice {
-                    MessagingConversationName(conversation: conversation)
-                        .font(.title3.weight(.semibold)).foregroundStyle(.primary)
-                        .cyWrapText().padding(.bottom, 4)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("messaging.history.hero")
+                // MP im/chat/index.wxml:25-30: 我的举报 is the first row of the notice transcript, not a pinned bar.
+                // The list's horizontal padding stays on the messages; this row stays full width, as the notice page draws it.
+                if replyPolicy.isSystemNotice {
+                    IMReportProgressEntry()
+                        .padding(.horizontal, -CYSpacing.lg)
                 }
                 if history.hasMore {
                     if isLoadingEarlier {

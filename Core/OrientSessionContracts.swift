@@ -411,8 +411,10 @@ public struct OrientSessionSettlement: Decodable, Equatable {
     public let pointsAwarded: Int
     public let xpAwarded: Int
     public let idempotencyKey: String
+    /// Raw `settledAt`. Missing and JSON null stay nil so the card can omit the line. The view formats a number.
+    public let settledAt: OrientSessionJSON?
     private enum CodingKeys: String, CodingKey {
-        case state, settlementId, sessionId, totalCenti, pointsAwarded, xpAwarded, idempotencyKey
+        case state, settlementId, sessionId, totalCenti, pointsAwarded, xpAwarded, idempotencyKey, settledAt
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -420,6 +422,7 @@ public struct OrientSessionSettlement: Decodable, Equatable {
         settlementID = try c.orientInt(.settlementId); sessionID = try c.orientInt(.sessionId)
         totalCenti = try c.orientInt(.totalCenti); pointsAwarded = try c.orientInt(.pointsAwarded)
         xpAwarded = try c.orientInt(.xpAwarded); idempotencyKey = try c.decode(String.self, forKey: .idempotencyKey)
+        settledAt = try c.decodeIfPresent(OrientSessionJSON.self, forKey: .settledAt)
         guard state == "SETTLED", settlementID > 0, sessionID > 0, pointsAwarded >= 0, xpAwarded >= 0,
               !idempotencyKey.isEmpty else { throw APIError.malformedResponse }
     }

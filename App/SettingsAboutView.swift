@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// pages/shezhi/about/index. Settings archetype: hero, fact cards, one copy action, empty personal code.
+/// pages/shezhi/about/index. Settings archetype: hero, fact cards, one copy action. No player-code card.
 /// Reads the same bundle facts and CN contact. Missing facts stay an em dash. No ICP, address, or legal body.
 /// The generative-AI filing number (`aigcFilingNo`) shows under the version only when the features read supplies it.
 @MainActor struct SettingsAboutView: View {
@@ -12,7 +12,6 @@ import UIKit
     @Environment(\.cyPalette) private var palette
     @Environment(\.locale) private var locale
     @State private var copyStatus: CopyStatus?
-    @State private var showsPlayerCodePending = false
     @State private var toastMessage: LocalizedStringKey?
     /// cloud-1205 onboarding: replays the first-launch flow. Hidden when `FirstLaunchOnboarding.isEnabled` is off.
     @State private var showsOnboardingReplay = false
@@ -23,12 +22,13 @@ import UIKit
     var body: some View {
         Form {
             Section {
-                VStack {
-                    // MP about: `/images/cy_logo_mark.png`, aspectFit, no backdrop.
+                VStack(spacing: CYSpacing.md) {
+                    // MP about/index.wxss: `/images/cy_logo_mark.png`, aspectFit, --cy-space-8, --cy-radius-md, no backdrop.
                     MPAsset.BrandLogo.cyLogoMark
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 112, height: 112)
+                        .frame(width: CYSpacing.jumbo, height: CYSpacing.jumbo)
+                        .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
                         .accessibilityHidden(true)
                     appName // MP about.wxml: logo + 城瘾 only, no tagline
                 }
@@ -105,21 +105,13 @@ import UIKit
                 .listRowBackground(CYDS.Tone.card)
             }
             SettingsAttributionsSection(copyText: copyText)
-            // B-AB-01 (hand-off MC-43): 我的二维码 shows only once a real player code exists; no permanent error voucher.
-            // mp-settings r3: app-only, so it follows the MP about sections (hero → links → 联系我们 → 素材署名).
-            if model.playerCode.imageURL != nil {
-                Section {
-                    playerCodeVoucher
-                } header: { Text("settingsNative.about.playerCode") }
-                .listRowBackground(CYDS.Tone.card)
-            }
         }
         .scrollContentBackground(.hidden)
         .background(CYDS.Tone.bg)
         .cyPageTitle("settingsNative.about.title")
         .cyTransparentEdgeNav()
         .themeDomain(.player)
-        .onDisappear { copyStatus = nil; showsPlayerCodePending = false; toastMessage = nil }
+        .onDisappear { copyStatus = nil; toastMessage = nil }
         .cyFullScreenCover(isPresented: $showsOnboardingReplay) {
             FirstLaunchOnboardingHost(replay: true, onFinish: { _ in showsOnboardingReplay = false })
                 .themeDomain(.player)
@@ -127,88 +119,15 @@ import UIKit
         .cyToast(message: $toastMessage, tone: copyStatus == .failed ? .warning : .info)
     }
 
-    /// `SettingsAboutPageModel.playerCode`. Production is `.error` (the player-code POST stays uninstalled), so the
-    /// voucher shows the source error copy; nothing generates or requests a code here.
-    @ViewBuilder private var playerCodeVoucher: some View {
-        let phase = model.playerCode
-        VStack {
-            ZStack {
-                if let url = phase.imageURL {
-                    // mp-states r3: a failed code image falls back to the qrcode glyph instead of an endless spinner.
-                    CYAsyncImage(url: url) { phase in
-                        if let image = phase.image {
-                            image.resizable().interpolation(.none).scaledToFit().padding()
-                        } else if phase.error != nil {
-                            Image(systemName: "qrcode")
-                                .font(.largeTitle).imageScale(.large)
-                                .foregroundStyle(.tertiary)
-                        } else {
-                            ProgressView()
-                        }
-                    }
-                    .accessibilityLabel(Text("settingsNative.about.playerCode"))
-                } else {
-                    Image(systemName: "qrcode")
-                        .font(.largeTitle).imageScale(.large)
-                        .foregroundStyle(.tertiary)
-                        .accessibilityHidden(true)
-                }
-            }
-            .frame(width: 168, height: 168)
-            switch phase {
-            case .ready:
-                EmptyView()
-            case .loading:
-                CYSkeleton(variant: .row, label: "settingsNative.loading")
-                    .accessibilityIdentifier("settingsNative.about.playerCodeLoading")
-            case .error:
-                Text("settingsNative.about.playerCodeUnavailable").font(.body.weight(.medium)).foregroundStyle(.primary)
-                    .accessibilityIdentifier("settingsNative.about.playerCodeUnavailable")
-                Text("settingsNative.about.playerCodeHint").font(.footnote).foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            case .empty, .unknown:
-                Text(verbatim: SettingsAboutMetadataPhase.unknownText).monospacedDigit().foregroundStyle(.secondary)
-                    .accessibilityLabel(Text("settingsNative.about.playerCodeUnavailable"))
-            }
-            if showsPlayerCodePending {
-                Label("settingsNative.about.playerCodePending", systemImage: "clock")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("settingsNative.about.playerCodePending")
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .contentShape(Rectangle())
-        // Source bind:retry="explainQrPending": a tap explains, it never requests a code.
-        .onTapGesture {
-            if case .error = phase {
-                showsPlayerCodePending = true
-                toastMessage = "settingsNative.about.playerCodePending"
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(phase == .error ? .isButton : [])
-        .accessibilityAction {
-            if case .error = phase {
-                showsPlayerCodePending = true
-                toastMessage = "settingsNative.about.playerCodePending"
-            }
-        }
-        .accessibilityIdentifier("settingsNative.about.playerCode")
-    }
-
     private var appName: some View {
-        // B-AB-04: MP about/index.wxml:24 shows the product name 城瘾 only; the English brand is Chein.
+        // B-AB-04: MP about/index.wxml shows the product name 城瘾 only; the English brand is Chein.
+        // Name size is --cy-type-section-title at weight 700.
         Text(verbatim: AppLanguage.interfaceIsChinese(locale) ? "城瘾" : "Chein")
-            .font(.title2.bold())
+            .cyText(.sectionTitle, weight: .bold)
             .foregroundStyle(.primary)
             .multilineTextAlignment(.center)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("settingsNative.about.appName")
-    }
-
-    private var versionLine: String {
-        "v" + model.version.text + " (" + model.build.text + ")"
     }
 
     private var marketRow: some View {

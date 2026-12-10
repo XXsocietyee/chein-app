@@ -158,9 +158,9 @@ extension EnvironmentValues {
             canEditActivity: canEditActivity,
             merchantScopeAccess: merchantScopeAccess
         )
-        HStack(spacing: 6) {
-            if card.pending { Circle().fill(CYColor.dangerText).frame(width: 6, height: 6).accessibilityHidden(true) }
-            Text(LocalizedStringKey(card.roleKey)).cyText(.meta, weight: .bold)
+        // myproject/index.wxml (de13d8e3) paints the date, state, and ···. It does not paint 主办 / 承办.
+        if card.pending {
+            Circle().fill(CYColor.dangerText).frame(width: 6, height: 6).accessibilityHidden(true)
         }
         if let when = MyProjectListPresentation.whenText(start: project.startTime, end: project.endTime, chinese: chinese) {
             Text(verbatim: when).cyText(.meta)
@@ -211,7 +211,7 @@ extension EnvironmentValues {
                     .frame(width: CYSpacing.minTouchTarget, height: CYSpacing.minTouchTarget)
                     .contentShape(Rectangle())
             }
-            .accessibilityLabel(Text("a11y.label.moreFor \(project.title)"))
+            .accessibilityLabel(Text("更多"))
             .accessibilityIdentifier("myProject.more.\(project.id)")
         }
     }

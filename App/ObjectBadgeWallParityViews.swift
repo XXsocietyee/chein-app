@@ -398,15 +398,30 @@ enum ObjectBadgeShowroomMode: Equatable {
     @Environment(\.objectCardMedia) private var envMedia
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
+    @Environment(\.dismiss) private var dismiss
     @State private var mode: ObjectBadgeShowroomMode = .loading
     @State private var scene: SCNScene?
 
     private var effectiveMedia: (any ObjectCardImageLoading)? { media ?? envMedia }
+    /// MP badge-3d index.js:68-70: enamel and glow without a valid image are the missing-param empty. A pin is drawn on the device and may omit `img`.
+    private var showsMissingParameter: Bool {
+        parameters.style != "pin" && parameters.image.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+    private var preparingKey: LocalizedStringKey {
+        parameters.style == "glow" ? "badge3d.loading.glow" : "badge3d.loading"
+    }
 
     var body: some View {
         Group {
             if currentScope() != expectedScope {
                 ObjectSessionChangedState(systemImage: "arrow.triangle.2.circlepath", identifier: "objects.badge3d.error.session")
+            } else if showsMissingParameter {
+                // MP wxml:13 cy-empty kind="missing-param": 链接已失效 · 返回. No example badge.
+                CYEmptyState(systemImage: "info.circle", "mp.common.linkExpired",
+                             messageIdentifier: "objects.badge3d.empty",
+                             actionTitle: "action.back", actionIdentifier: "objects.badge3d.empty.back",
+                             action: { dismiss() })
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if mode == .twoDFallback {
                 ObjectBadgeRoutePreview(
                     parameters: parameters,
@@ -414,6 +429,15 @@ enum ObjectBadgeShowroomMode: Equatable {
                     currentScope: currentScope,
                     media: effectiveMedia
                 )
+                // MP wxml:32 renderState === 'fallback': the status line is 静态预览 (not a 3D / static toggle).
+                .safeAreaInset(edge: .bottom) {
+                    Text("badge3d.toggle.static")
+                        .cyText(.meta)
+                        .foregroundStyle(CYColor.textTertiary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, CYSpacing.sm)
+                        .accessibilityIdentifier("objects.badge3d.staticPreview")
+                }
             } else if mode == .threeD, let scene {
                 VStack(spacing: CYSpacing.lg) {
                     // B3D-6 (MP wxss:50-56): a full-bleed dark stage, not a rounded card on the page.
@@ -460,19 +484,29 @@ enum ObjectBadgeShowroomMode: Equatable {
                 .themeDomain(.player)
                 .accessibilityIdentifier("objects.badge3d.ready")
             } else {
-                // MP badge-3d wxml:32: 正在准备发光徽章… for the glow style, 正在准备 3D 徽章… otherwise.
-                CYSkeleton(variant: .detail, label: parameters.style == "glow" ? "badge3d.loading.glow" : "badge3d.loading")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .cyDomainPageBackground()
-                    .themeDomain(.player)
-                    .accessibilityIdentifier("objects.badge3d.loading")
+                // MP badge-3d wxml:32 paints the sentence (正在准备发光徽章… / 正在准备 3D 徽章…). The skeleton keeps the same words for VoiceOver.
+                VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                    CYSkeleton(variant: .detail, label: preparingKey)
+                    Text(preparingKey)
+                        .cyText(.meta)
+                        .foregroundStyle(CYColor.textTertiary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, CYSpacing.pageHorizontal)
+                .padding(.top, CYSpacing.lg)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .cyDomainPageBackground()
+                .themeDomain(.player)
+                .accessibilityIdentifier("objects.badge3d.loading")
             }
         }
-        // G1-collect: no 静态预览 / 3D 展台 toggle — the MP page falls back to the static preview on its own.
+        // The MP falls back to the static image on its own and says 静态预览. There is no 3D / static toggle.
         // B3D-3: inline title 徽章 (MP header); the badge name stays under the stage.
         .cyPlainPlayer()
         .cyLargePageTitle("badge3d.title")
         .task(id: "\(expectedScope.uuidString):\(parameters.image):\(parameters.name)") {
+            guard !showsMissingParameter else { return }
             await loadShowroom()
         }
     }

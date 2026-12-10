@@ -5,12 +5,19 @@ import SwiftUI
 struct ClubCreateHostApplicationLink: View {
     let identity: ClubReadIdentity?
     let governance: ClubGovernanceContext
+    var title: LocalizedStringKey = "club.ops.applyHost"
+    var systemImage = "person.badge.plus"
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         NavigationLink {
             ClubGovernanceReadView(operation: .hostStatus, scope: .init(), identity: identity, access: governance.access, coordinator: governance.coordinator)
                 .environment(\.clubEnrollmentProfile, governance.enrollmentProfile)
-        } label: { Label("club.ops.applyHost", systemImage: "person.badge.plus") }
-            .accessibilityIdentifier("club.ops.applyHost")
+        } label: {
+            Label(title, systemImage: systemImage)
+                .labelStyle(.titleAndIcon)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+        }
+        .accessibilityIdentifier("club.ops.applyHost")
     }
 }
 

@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// MKT-7-1 / flows-g1 `free-explore?topicId=`: the MP page reads `GET /api/free-explore/bundle/catalog?topicId=`
-/// (`free-explore/index.js` `loadEntry`) and lists the bundle's chapters and stores before purchase. It does not
-/// open the topic page. Signed out shows 请登录后查看 (index.js:37); a failed read shows the server message or
-/// 加载失败，请稍后重试 with 刷新, which is hidden when the server says `BUNDLE_LEDGER_OFF` (R11 F-7).
+/// MKT-7-1 / flows-g1 `free-explore?topicId=`: `loadEntry` reads `GET /api/free-explore/bundle/catalog?topicId=`.
+/// Native r2 still draws `NativeFreeExploreBundleDetailView`. With that flag off, this screen paints the live
+/// `index.wxml` catalog: an inline error, 刷新 (处理中 while the read runs), the topic name (empty falls back to
+/// 自由探索), 暂未开售 when sale is off, then one block per chapter. A catalog failure does not set `featureOff`
+/// (only the order `reload` path does), so 刷新 stays. Signed out is the login gate: 登录后查看 and 登录.
 /// Read only: the catalog never enables a reservation or a purchase here.
 @MainActor struct FreeExploreTopicCatalogScreen: View {
     let topicID: Int
@@ -17,6 +18,7 @@ import SwiftUI
     }
     @State private var phase: Phase = .loading
     @State private var openingTopic = false
+    @Environment(\.locale) private var locale
 
     var body: some View {
         Group {
@@ -53,74 +55,107 @@ import SwiftUI
     @ViewBuilder private var content: some View {
         switch phase {
         case .loading:
-            CYLoadingStateView(rows: 3)
+            catalogPage(serverMessage: nil, catalog: nil, loading: true, failed: false)
                 .accessibilityIdentifier("freeBundle.topicCatalog.loading")
         case .signedOut:
-            CYStateLayout(kind: .generic, title: Text("freeBundle.catalog.signIn"),
+            // Live `cy-access-gate kind="login"` covers the page: 登录后查看, CTA 登录.
+            CYStateLayout(kind: .generic,
+                          title: Text(verbatim: locale.pick("登录后查看", "Sign in to view")),
                           primary: (title: "mp.common.signIn", action: onSignIn),
                           primaryIdentifier: "freeBundle.topicCatalog.signIn")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        case .failed(let ledgerOff, let message):
-            CYStateLayout(kind: .failure,
-                          title: (message?.isEmpty == false) ? Text(verbatim: message!) : Text("freeBundle.catalog.loadFailed"),
-                          primary: ledgerOff ? nil : reloadAction,
-                          primaryIdentifier: "freeBundle.topicCatalog.reload")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .failed(_, let message):
+            catalogPage(serverMessage: message, catalog: nil, loading: false, failed: true)
                 .accessibilityIdentifier("freeBundle.topicCatalog.failed")
         case .ready(let catalog):
-            FreeExploreCatalogBundleView(topicTitle: catalog.topicName ?? "",
-                                         items: Self.rows(catalog),
-                                         onOpenTopic: { openingTopic = true })
-                .safeAreaInset(edge: .top, spacing: 0) { header(catalog) }
+            catalogPage(serverMessage: nil, catalog: catalog, loading: false, failed: false)
                 .accessibilityIdentifier("freeBundle.topicCatalog")
         }
     }
 
-    private var reloadAction: (title: LocalizedStringKey, action: () -> Void) {
-        (title: LocalizedStringKey("刷新"), action: { Task { await load() } })
-    }
-
-    /// MP `bundle-title` (topic name) and the `暂未开售` note above the chapter cards.
-    @ViewBuilder private func header(_ catalog: FreeExploreLaunchCatalog) -> some View {
-        if catalog.topicName?.isEmpty == false || !catalog.saleEnabled {
-            VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                if let name = catalog.topicName, !name.isEmpty {
-                    Text(verbatim: name).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+    /// Live order under the page title: inline error, then 刷新, then the catalog block. No order, reserve, or purchase blocks.
+    private func catalogPage(serverMessage: String?, catalog: FreeExploreLaunchCatalog?, loading: Bool, failed: Bool) -> some View {
+        List {
+            Section {
+                if failed {
+                    if let serverMessage, !serverMessage.isEmpty {
+                        CYInlineError(verbatim: serverMessage)
+                    } else {
+                        CYInlineError("freeBundle.catalog.loadFailed")
+                    }
+                }
+                reloadButton(loading: loading)
+                if let catalog {
+                    Text(verbatim: topicTitle(catalog))
+                        .cyText(.cardTitle)
+                        .foregroundStyle(CYColor.textPrimary)
                         .accessibilityAddTraits(.isHeader)
-                }
-                if !catalog.saleEnabled {
-                    Text("freeBundle.catalog.notOnSale").cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                        .accessibilityIdentifier("freeBundle.catalog.notOnSale")
+                    if !catalog.saleEnabled {
+                        Text("freeBundle.catalog.notOnSale")
+                            .cyText(.meta)
+                            .foregroundStyle(CYColor.textSecondary)
+                            .accessibilityIdentifier("freeBundle.catalog.notOnSale")
+                    }
+                    ForEach(Array(catalog.items.enumerated()), id: \.offset) { _, item in
+                        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                            Text(verbatim: chapterLine(item))
+                                .cyText(.cardTitle)
+                                .foregroundStyle(CYColor.textPrimary)
+                                .accessibilityAddTraits(.isHeader)
+                            ForEach(Array(item.stores.enumerated()), id: \.offset) { _, store in
+                                Text(verbatim: storeLine(store))
+                                    .cyText(.meta)
+                                    .foregroundStyle(CYColor.textSecondary)
+                            }
+                        }
+                    }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, CYSpacing.pageHorizontal)
-            .padding(.vertical, CYSpacing.sm)
-            .background(.bar)
         }
+        .listStyle(.insetGrouped)
     }
 
-    /// One row per store, as the MP prints `{{merchantName}}` under `{{chapter}} · 每人N次`.
-    static func rows(_ catalog: FreeExploreLaunchCatalog) -> [FreeExploreCatalogMerchantItem] {
-        catalog.items.flatMap { item in
-            item.stores.compactMap { store -> FreeExploreCatalogMerchantItem? in
-                guard let id = Int(exactly: store.offerId.value) else { return nil }
-                // R8-MEM-7-2: keyed copy (MP `name || '章节'`, `每人N次`, `次数待确认` when the count is not positive).
-                let chapter = item.name?.isEmpty == false ? item.name! : appLocalized("freeBundle.catalog.chapterFallback", locale: Locale.current)
-                let units = item.unitsPerHolder > 0
-                    ? appLocalized("freeBundle.catalog.unitsPerHolder \(item.unitsPerHolder)", locale: Locale.current)
-                    : appLocalized("freeBundle.catalog.unitsUnknown", locale: Locale.current)
-                // R7-MEM-7-1: MP free-explore/index.wxml:23 prints `{{merchantName}} · 可用 / 暂不可用` for every store.
-                let availability = appLocalized(store.available ? "freeBundle.catalog.storeAvailable" : "freeBundle.catalog.storeUnavailable",
-                                                locale: Locale.current)
-                // MP `merchantName || '合作商家'`: an unnamed store reads 合作商家 / Partner store, never "—".
-                let storeName = store.merchantName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                let merchantName = storeName.isEmpty
-                    ? appLocalized("nativeR2.freeExplore.bundle.store.unnamed", locale: Locale.current) : storeName
-                return FreeExploreCatalogMerchantItem(id: id, merchantName: merchantName,
-                                                     chapterName: "\(chapter) · \(units)", perkSummary: availability)
-            }
+    /// Live `cy-btn` 刷新. While `loading` the label is 处理中 and the tap is ignored, matching `reload` returning early.
+    private func reloadButton(loading: Bool) -> some View {
+        Button {
+            Task { await load() }
+        } label: {
+            Text(verbatim: loading
+                 ? locale.pick("处理中", "Processing")
+                 : appLocalized("刷新", locale: locale))
         }
+        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+        .disabled(loading)
+        .accessibilityIdentifier("freeBundle.topicCatalog.reload")
+    }
+
+    /// Live `catalog.topicName || '自由探索'`.
+    private func topicTitle(_ catalog: FreeExploreLaunchCatalog) -> String {
+        if let name = catalog.topicName, !name.isEmpty { return name }
+        return locale.pick("自由探索", "Free exploration")
+    }
+
+    /// Live `{{name || '章节'}} · 每人{{unitsText}}`. `unitsText` is `N次` or `次数待确认`, and 每人 is always in front.
+    private func chapterLine(_ item: FreeExploreLaunchCatalog.Item) -> String {
+        let name = item.name.flatMap { $0.isEmpty ? nil : $0 }
+            ?? appLocalized("freeBundle.catalog.chapterFallback", locale: locale)
+        let units: String
+        if item.unitsPerHolder > 0 {
+            units = appLocalized("freeBundle.catalog.unitsPerHolder \(item.unitsPerHolder)", locale: locale)
+        } else {
+            units = locale.pick("每人次数待确认", "Uses per person to be confirmed")
+        }
+        return name + " · " + units
+    }
+
+    /// Live `{{merchantName || '商家'}} · 可用 / 暂不可用`.
+    private func storeLine(_ store: FreeExploreLaunchCatalog.Item.Store) -> String {
+        let raw = store.merchantName ?? ""
+        let name = raw.isEmpty ? locale.pick("商家", "Merchant") : raw
+        let availability = appLocalized(
+            store.available ? "freeBundle.catalog.storeAvailable" : "freeBundle.catalog.storeUnavailable",
+            locale: locale)
+        return name + " · " + availability
     }
 
     private func load() async {
@@ -142,9 +177,10 @@ import SwiftUI
             let catalog = try await service.catalog(topicID: topic)
             guard !Task.isCancelled else { return }
             phase = .ready(catalog)
-        } catch FreeExploreLaunchFailure.response(_, _, let businessCode, let message) {
+        } catch FreeExploreLaunchFailure.response(_, _, _, let message) {
             guard !Task.isCancelled else { return }
-            phase = .failed(ledgerOff: businessCode == "BUNDLE_LEDGER_OFF", message: message)
+            // `loadEntry` never sets `featureOff`. Hiding 刷新 is only the order `reload` path (`BUNDLE_LEDGER_OFF`).
+            phase = .failed(ledgerOff: false, message: message)
         } catch {
             guard !Task.isCancelled else { return }
             phase = session.currentRuntimeDependencyContext == nil ? .signedOut : .failed(ledgerOff: false, message: nil)

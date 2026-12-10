@@ -125,9 +125,14 @@ import UIKit
     let context: GamesBKitContext
     /// `PlayKitScreen.profileStep`: 1 once the line is scratched open (read by the bottom bar).
     @Binding var stage: Int
-    @State private var shareImage: Image?
+    /// Pixel slip for 保存到相册. Nil while the poster is still rendering.
+    @State private var renderedCard: CGImage?
     /// MP `签卡生成失败，再试一次`: the render gave nothing back.
     @State private var renderFailed = false
+    /// MP `saving`: the album write is in flight (the button reads 生成中… and ignores a second tap).
+    @State private var albumSaving = false
+    @State private var albumNotice: String?
+    @State private var albumTone: CYToastTone = .info
     @State private var printedAt = Date()
     /// MP `printing` (1.5 s out of the slot) and `torn` (pulled off the printer).
     @State private var printing = false
@@ -136,6 +141,7 @@ import UIKit
     @State private var pull: CGSize = .zero
     @Environment(\.displayScale) private var displayScale
     @Environment(\.locale) private var locale
+    @Environment(\.nativeGameCloseSpeech) private var closeSpeech
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var raw: PlayWireValue { context.segment }
@@ -185,14 +191,22 @@ import UIKit
             .frame(maxWidth: .infinity)
         }
         .onAppear(perform: open)
+        .cyToast(verbatimMessage: $albumNotice, tone: albumTone)
+        // MP `ds__navbtn` aria-label. Other kits leave the shell override unset and keep 退出这个玩法.
+        .onAppear { closeSpeech?.text = locale.pick("关闭今日城市签", "Close today's city sign") }
+        .onChange(of: locale.pick("关闭今日城市签", "Close today's city sign")) { _, spoken in
+            closeSpeech?.text = spoken
+        }
         // MP launch keeps only the claim (playkit-dailysign/index.js:2): no message or photo field.
         // 收下这张签 (CLAIM_DAILY_SIGN) and 出发 are the shell's bottom button (`nativeKitSubmitB`).
         if claimed {
             Section {
-                if let rendered = shareImage {
-                    ShareLink(item: rendered, preview: SharePreview(Text("playkit.daily.ticketTitle"), image: rendered)) {
-                        Label("nativeR2.gamesB.daily.save", systemImage: "square.and.arrow.down")
+                if renderedCard != nil {
+                    Button(action: saveToAlbum) {
+                        Label(albumSaving ? LocalizedStringKey("playkit.daily.saving") : LocalizedStringKey("nativeR2.gamesB.daily.save"),
+                              systemImage: albumSaving ? "hourglass" : "square.and.arrow.down")
                     }
+                    .disabled(albumSaving)
                     .accessibilityIdentifier("nativeR2.gamesB.daily.save")
                 } else if renderFailed {
                     Button { renderShareImage() } label: {
@@ -384,8 +398,7 @@ import UIKit
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
-    /// The share sheet's "Save Image" replaces the MP canvas poster (`dailysign-poster.js`): same slip, line shown,
-    /// on white thermal paper (`DAILY_SIGN_CARD.paper`).
+    /// MP `dailysign-poster.js`: the same slip, line shown, on white thermal paper, then `saveImageToPhotosAlbum`.
     private func renderShareImage() {
         let snapshot = VStack(alignment: .leading, spacing: CYSpacing.md) { slip(scratchable: false) }
             .foregroundStyle(CYChanceKitPalette.slipInk)
@@ -396,7 +409,85 @@ import UIKit
             .environment(\.locale, locale)
         let renderer = ImageRenderer(content: snapshot)
         renderer.scale = displayScale
-        if let image = renderer.cgImage { shareImage = Image(decorative: image, scale: displayScale); renderFailed = false }
-        else { renderFailed = true }
+        if let image = renderer.cgImage { renderedCard = image; renderFailed = false }
+        else { renderedCard = nil; renderFailed = true }
+    }
+
+    /// MP `onSave`: saved toast stays 已保存到相册, a player cancel stays silent, `fail` says to check storage.
+    /// `denied` opens Settings and does not use the storage sentence (`index.js` result switch).
+    private func saveToAlbum() {
+        guard !albumSaving, let card = renderedCard else { return }
+        albumSaving = true
+        let image = UIImage(cgImage: card)
+        Task { @MainActor in
+            defer { albumSaving = false }
+            let writer = RoamSharePhotoLibraryWriter()
+            var status = writer.authorizationStatus()
+            if case .notDetermined = status {
+                status = await writer.requestAuthorization()
+            }
+            guard !Task.isCancelled else { return }
+            switch status {
+            case .authorized:
+                do {
+                    try await writer.add(image)
+                    guard !Task.isCancelled else { return }
+                    albumTone = .success
+                    albumNotice = locale.pick("已保存到相册", "Saved to Photos")
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    noteAlbumFailure(error)
+                }
+            case .notDetermined:
+                break
+            case .denied, .restricted:
+                CYPermissionPrimer.openSettings(using: openURL)
+            case .unavailable:
+                albumTone = .warning
+                albumNotice = locale.pick("没存进相册，检查存储空间后再试", "Couldn't save it to Photos. Check storage and try again.")
+            }
+        }
+    }
+
+    private func noteAlbumFailure(_ error: Error) {
+        if ChoiceDailySignAlbumFailure.isCancel(error) { return }
+        if ChoiceDailySignAlbumFailure.isDenied(error) {
+            CYPermissionPrimer.openSettings(using: openURL)
+            return
+        }
+        albumTone = .warning
+        albumNotice = locale.pick("没存进相册，检查存储空间后再试", "Couldn't save it to Photos. Check storage and try again.")
+    }
+}
+
+/// MP `saveImageToPhotosAlbum` fail branch: `cancel` is not an error; `auth` / `deny` is not the storage toast.
+private enum ChoiceDailySignAlbumFailure {
+    static func isCancel(_ error: Error) -> Bool {
+        let ns = error as NSError
+        if let cocoa = error as? CocoaError, cocoa.code == .userCancelled { return true }
+        if ns.domain == NSCocoaErrorDomain && ns.code == CocoaError.Code.userCancelled.rawValue { return true }
+        if ns.domain == "PHPhotosErrorDomain" && ns.code == 3072 { return true }
+        return describe(error).range(of: "cancel", options: .caseInsensitive) != nil
+    }
+
+    static func isDenied(_ error: Error) -> Bool {
+        if isCancel(error) { return false }
+        let blob = describe(error)
+        if blob.range(of: "auth", options: .caseInsensitive) != nil { return true }
+        if blob.range(of: "deny", options: .caseInsensitive) != nil { return true }
+        if blob.range(of: "restrict", options: .caseInsensitive) != nil { return true }
+        return abs((error as NSError).code) == 3311
+    }
+
+    private static func describe(_ error: Error) -> String {
+        let ns = error as NSError
+        var parts = [ns.domain, ns.localizedDescription, String(ns.code)]
+        if let reason = ns.localizedFailureReason { parts.append(reason) }
+        if let underlying = ns.userInfo[NSUnderlyingErrorKey] as? NSError {
+            parts.append(underlying.domain)
+            parts.append(underlying.localizedDescription)
+            parts.append(String(underlying.code))
+        }
+        return parts.joined(separator: " ")
     }
 }

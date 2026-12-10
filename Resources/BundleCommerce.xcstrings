@@ -1,6 +1,22 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "bundle.exit.noMerchant":   {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "No merchants available to switch to"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "暂无可更换的商家"
+        }
+      }
+    }
+  },
     "activation.active": {
       "localizations": {
         "en": {

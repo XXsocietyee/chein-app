@@ -798,6 +798,7 @@ private struct TeamWriteResultHaptics: ViewModifier {
     @State private var copied = false
     @State private var copyTick = 0
     @State private var liftedMemberID: Int?
+    @State private var showShareCard = false
     @QuestifyReduceMotion private var reduceMotion
     @Environment(\.locale) private var locale
 
@@ -820,6 +821,15 @@ private struct TeamWriteResultHaptics: ViewModifier {
         .padding(.vertical, CYDS.Space.x2)
         .animation(CYMotion.token(.morph, reduceMotion: reduceMotion), value: inviteExpanded)
         .cyFeedback(.success, trigger: copyTick)
+        .cySheet(isPresented: $showShareCard) {
+            PlayerShareCardSheet(
+                content: Self.shareCard(title: meetingTitle, code: inviteCode, locale: locale),
+                titleKey: "playerShare.teamEyebrow",
+                saveKey: "playerShare.session.save",
+                backKey: "action.done",
+                showsCopy: true
+            )
+        }
         .task(id: copyTick) {
             guard copyTick > 0 else { return }
             try? await Task.sleep(for: .seconds(2))
@@ -956,8 +966,7 @@ private struct TeamWriteResultHaptics: ViewModifier {
     }
 
     private var inviteActions: some View {
-        let shareURL = PublicContentShareLink.teamInvite(code: inviteCode)?.absoluteString ?? inviteCode
-        return HStack(spacing: CYDS.Space.x2) {
+        HStack(spacing: CYDS.Space.x2) {
             Button(action: copyCode) {
                 Label {
                     Text(verbatim: copied ? copy.t("已复制", "Copied") : copy.t("复制", "Copy"))
@@ -972,7 +981,7 @@ private struct TeamWriteResultHaptics: ViewModifier {
             .buttonStyle(.cy(.primary))
             .accessibilityIdentifier("team.inviteCard.copy")
 
-            ShareLink(item: shareURL, preview: SharePreview(meetingTitle)) {
+            Button { showShareCard = true } label: {
                 Label {
                     Text(verbatim: copy.t("分享", "Share"))
                 } icon: {
@@ -983,6 +992,27 @@ private struct TeamWriteResultHaptics: ViewModifier {
             .buttonStyle(.cy(.secondary))
             .accessibilityIdentifier("team.inviteCard.share")
         }
+    }
+
+    /// MP `pages/team/detail/index.wxml` `cy-share-card` kind `invite`. The QR is the team join URL.
+    private static func shareCard(title: String, code: String, locale: Locale) -> CYShareCardContent {
+        var components = URLComponents(string: PublicContentShareLink.httpsOrigin)
+        components?.path = "/pages/team/join/index"
+        components?.queryItems = [URLQueryItem(name: "code", value: code)]
+        let reviewed = PublicContentShareLink.teamInvite(code: code)
+        let scan = (reviewed ?? components?.url).flatMap { PlayerShareScanLink.accepts($0) ? $0 : nil }
+        return CYShareCardContent(
+            kind: .activity,
+            eyebrow: appLocalized("playerShare.teamEyebrow", locale: locale),
+            title: title,
+            subtitle: code,
+            showsPlace: false,
+            artSeed: "team-\(code)",
+            artSymbol: "person.3",
+            brand: appLocalized("share.card.brand", locale: locale),
+            mpRouteArt: true,
+            scanURL: scan
+        )
     }
 
     private func toggleExpand() {

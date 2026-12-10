@@ -56,6 +56,13 @@ enum OfficialDetailID {
     @State private var shareEvent: OfficialEvent?
     /// K50-P03: one SIGNUP command flow per page; its recovery card is the first row (MP od-root `recoveryShown`).
     @State private var signupFlow: OfficialSignupCommandFlow?
+    /// MP `policyChecked`: the 安全须知 box starts unchecked. The pinned 立即报名 toasts until it is on.
+    @State private var safetyConsented = false
+    /// MP `doSignup` toast (请先勾选安全须知 / 参与资格已失效 / 该任务类型暂不支持核验).
+    @State private var signupNotice: LocalizedStringKey?
+    /// Guest 立即报名: sign in, then continue the same free signup (MP `ensureLoginFor('signup', doSignup)`).
+    @State private var resumeSignupAfterLogin = false
+    @State private var pendingSignupEvent: OfficialEvent?
     @Environment(\.playerGapService) private var gapService
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -78,16 +85,37 @@ enum OfficialDetailID {
     /// PC-C-4-3: share card for an official event. Unknown facts stay out (em dash on the card, never a guess).
     /// Split out of `body` so the detail scroll view type-checks in reasonable time.
     @ViewBuilder private func safetyNotice(event: OfficialEvent) -> some View {
-        if let notice = event.safetyNoticeTitle, event.signed != true {
+        // MP official-detail/index.wxml:180-184: 安全须知 holds the unchecked consent, and the
+        // neutral block line after ORIENT_SAFETY_BLOCKED. The pinned 立即报名 reads this flag.
+        let notice = event.safetyNoticeTitle
+        let showConsent = notice != nil && event.signed != true && pinsFreeSignup(event)
+        let showTitle = notice != nil && event.signed != true && !pinsFreeSignup(event)
+        let blocked = signupFlow?.safetyBlocked == true
+        if showConsent || showTitle || blocked {
             CYGroupedSectionCard {
                 Text(verbatim: OfficialReadCopy.safetyNoticeHeading(locale: locale))
                     .cyText(.meta, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text2)
-                Text(verbatim: notice)
-                    .cyText(.body)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
                     .accessibilityIdentifier(OfficialDetailID.leaf("safetyNotice"))
+                if showTitle, let notice {
+                    Text(verbatim: notice)
+                        .cyText(.body)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+                if showConsent, let notice {
+                    Toggle(isOn: $safetyConsented) {
+                        Text("official.safetyNotice.agree \(notice)")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityIdentifier("officialAction.safetyNotice.consent")
+                }
+                if blocked {
+                    Text("playerGap.signup.safetyBlocked")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }
@@ -194,9 +222,16 @@ enum OfficialDetailID {
                 .cySheet()
         }
         .task(id: signupFlowKey) { makeSignupFlow() }
+        .cyToast(message: $signupNotice)
+        .onChange(of: id) { _, _ in
+            safetyConsented = false
+            resumeSignupAfterLogin = false
+            pendingSignupEvent = nil
+            visit = UUID()
+        }
+        .onChange(of: reader.isAuthenticated) { _, _ in consumePendingSignup() }
         .onAppear { visible = true }
         .onDisappear { visible = false; visit = UUID() }
-        .onChange(of: id) { _, _ in visit = UUID() }
         .onChange(of: reader.scope) { _, _ in visit = UUID() }
         .onChange(of: scenePhase) { _, _ in visit = UUID() }
         .onAppear { sourceObservation.bind(reader) }
@@ -380,6 +415,97 @@ extension OfficialEventDetailView {
         guard let service = gapService, let account = service.accountID else { signupFlow = nil; return }
         signupFlow = OfficialSignupCommandFlow(service: service, store: OfficialSignupCommandDefaultsStore(),
                                                accountID: account, eventID: id)
+        consumePendingSignup()
+    }
+
+    /// MP `od-cta-bar` shows 立即报名 for status 2 or 3 while the player is not signed up.
+    /// A guest uses it to sign in and continue. The participation sheet stays for an account that has no signup command grant.
+    private func pinsFreeSignup(_ event: OfficialEvent) -> Bool {
+        guard event.detailCTA == .signup else { return false }
+        if !reader.isAuthenticated { return true }
+        return gapService != nil
+    }
+
+    private var freeSignupCanStart: Bool {
+        guard let phase = signupFlow?.phase else { return true }
+        if case .idle = phase { return true }
+        return false
+    }
+
+    /// MP `onMissionTap` before a signup exists: invalid and paused/settled toasts, unsupported types say so, otherwise `doSignup`.
+    private func unsignedMissionTapped(event: OfficialEvent, mission: OfficialDetailMission) {
+        if event.participationInvalid {
+            signupNotice = "activityR3.official.detail.participationInvalid"
+            return
+        }
+        if event.paused || (event.status ?? -1) >= 4 {
+            signupNotice = LocalizedStringKey(event.detailCTA.key)
+            return
+        }
+        if mission.action == .unsupported {
+            signupNotice = "official.detail.mission.unsupportedVerify"
+            return
+        }
+        beginFreeSignup(event: event)
+    }
+
+    /// MP `doSignup`: login first, then the invalid and 安全须知 checks, then the SIGNUP command.
+    private func beginFreeSignup(event: OfficialEvent) {
+        if !reader.isAuthenticated {
+            pendingSignupEvent = event
+            resumeSignupAfterLogin = true
+            (onLogin ?? rootSignIn.signedOutAction(fallback: rootTabSwitch))?()
+            return
+        }
+        if event.participationInvalid {
+            signupNotice = "activityR3.official.detail.participationInvalid"
+            return
+        }
+        if event.safetyNoticeTitle != nil, event.signed != true, !safetyConsented {
+            signupNotice = "official.safetyNotice.required"
+            return
+        }
+        guard freeSignupCanStart, let flow = signupFlow else { return }
+        Task { await runPinnedSignup(flow) }
+    }
+
+    private func consumePendingSignup() {
+        guard resumeSignupAfterLogin, reader.isAuthenticated, signupFlow != nil, let event = pendingSignupEvent else { return }
+        resumeSignupAfterLogin = false
+        pendingSignupEvent = nil
+        beginFreeSignup(event: event)
+    }
+
+    private func runPinnedSignup(_ flow: OfficialSignupCommandFlow) async {
+        guard let state = await flow.start() else { return }
+        if case .applied = state {
+            try? await NativeNotificationPermissionAdapter().requestFromUserAction()
+        }
+        signupSettled(OfficialDetailReturnLease(eventID: id, scope: reader.scope, visit: visit))
+    }
+
+    @ViewBuilder private func pinnedSignupButton(event: OfficialEvent) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            if case .storageError? = signupFlow?.phase {
+                Text("playerGap.signup.storageError")
+                    .cyText(.meta)
+                    .foregroundStyle(CYColor.dangerText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("gap.signup.storageError")
+            }
+            let busy: Bool = { if case .busy? = signupFlow?.phase { return true }; return false }()
+            Button {
+                beginFreeSignup(event: event)
+            } label: {
+                CYBusyLabel(busy: busy) {
+                    Text(busy ? LocalizedStringKey("playerGap.signup.busy") : LocalizedStringKey(OfficialDetailCTA.signup.key))
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.cy(.primary))
+            .disabled(!freeSignupCanStart)
+            .accessibilityIdentifier(busy ? "gap.signup.busy" : "gap.signup.submit")
+        }
     }
 
     /// MP official-detail/index.wxml:2 `recoveryShown`: the kept request (UNKNOWN, or a result to confirm)
@@ -621,6 +747,15 @@ extension OfficialEventDetailView {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("official.mission.\(mission.index)")
+                } else if event.signed != true, mission.action != .verified {
+                    // MP onMissionTap: an incomplete task before signup starts the free SIGNUP command.
+                    Button {
+                        unsignedMissionTapped(event: event, mission: mission)
+                    } label: {
+                        OfficialDetailMissionRow(mission: mission, topicName: topicID.flatMap { topicNames[$0] })
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("official.mission.\(mission.index)")
                 } else {
                     OfficialDetailMissionRow(mission: mission, topicName: topicID.flatMap { topicNames[$0] })
                         .accessibilityIdentifier("official.mission.\(mission.index)")
@@ -676,7 +811,8 @@ extension OfficialEventDetailView {
             (event.signed == false && [2, 3].contains(event.status ?? -1)) ||
             (event.signed == true && event.status == 3 && !event.isV2 && !event.roamEnabled)
         )
-        if hasAction {
+        // Pinned 立即报名 owns the free SIGNUP command. Complete / explore stays in this card.
+        if hasAction, !pinsFreeSignup(event) {
             let lease = OfficialDetailReturnLease(eventID: id, scope: reader.scope, visit: visit)
             CYGroupedSectionCard {
                 OfficialParticipationActions(coordinator: actions, event: event, onReturn: {
@@ -700,11 +836,11 @@ extension OfficialEventDetailView {
     private func hasCTABar(event: OfficialEvent, presentation: OfficialEventDetailPresentation) -> Bool {
         if topicLinks != nil, OfficialDetailTopicLinks.ctaTopic(event, cta: presentation.cta) != nil { return true }
         if !presentation.cta.isSourceAction { return true }
+        if pinsFreeSignup(event) { return true }
         return (presentation.cta == .roamArrival || presentation.cta == .roamLight) && (onOpenRoam != nil || rootTabSwitch.isAvailable)
     }
-    /// Source CTA wording. Only the theme CTA navigates (to its bound topic); signup stays with
-    /// OfficialParticipationActions. An action label that cannot act here is not drawn as a button:
-    /// only the waiting / ended states remain, as plain status text.
+    /// Source CTA wording. The theme CTA navigates to its bound topic. 立即报名 runs the free SIGNUP command.
+    /// A label that cannot act here is not drawn as a button: waiting and ended states stay plain status text.
     @ViewBuilder private func ctaBar(event: OfficialEvent, presentation: OfficialEventDetailPresentation) -> some View {
         if let topicLinks, let topic = OfficialDetailTopicLinks.ctaTopic(event, cta: presentation.cta) {
             NavigationLink { topicLinks.destination(topic) } label: {
@@ -712,6 +848,8 @@ extension OfficialEventDetailView {
             }
             .buttonStyle(.cy(.primary))
             .accessibilityIdentifier(OfficialDetailID.ctaTopic)
+        } else if presentation.cta == .signup, pinsFreeSignup(event) {
+            pinnedSignupButton(event: event)
         } else if !presentation.cta.isSourceAction {
             Text(LocalizedStringKey(presentation.cta.key))
                 .cyText(.label, weight: .semibold)

@@ -569,7 +569,7 @@ extension QuickPublishingView {
     @State private var message = ""
     private var acknowledged: Bool { submission.outcome == .acknowledged }
     private var uncertain: Bool { submission.outcome == .unknown || submission.lockUnavailable }
-    /// MP cy-inline-error 活动尚未发布 (activity/index.wxml:270): the submit stopped, so the failure gets a warning haptic.
+    /// MP cy-inline-error 活动尚未发布 (activity/index.wxml): the submit stopped, so the failure gets a warning haptic.
     private var submitFailed: Bool {
         switch submission.outcome {
         case .some(.notSent), .some(.rejected): return true
@@ -693,6 +693,13 @@ extension QuickPublishingView {
         case (true, true): return "—"
         }
     }
+    /// Empty type matches the mini-program placeholder. A chosen type keeps the selected-count line.
+    private var activityTypeRowValue: String {
+        guard !draft.categoryIDs.isEmpty else {
+            return PlayAreaPopupCopy.text("请选择活动类型", "Choose activity type", locale: locale)
+        }
+        return appLocalized("publishModes.selectedCount \(draft.categoryIDs.count)", locale: locale)
+    }
     private func publishingForm(templateSelectionAction: UUID, templateReadID: UUID) -> some View {
         // Mini-program publish/activity: step dots, then per step —
         // basics (title, venue, dates, type), content (description, cover, template),
@@ -765,7 +772,8 @@ extension QuickPublishingView {
                 .disabled(!editable)
                 Section {
                     Button { picker = "category" } label: {
-                        chooserRow("publishParity.activity.type", value: draft.categoryIDs.isEmpty ? nil : appLocalized("publishModes.selectedCount \(draft.categoryIDs.count)", locale: locale), icon: "tag")
+                        // MP activity/index.wxml: no category yet is 请选择活动类型, never an em dash.
+                        chooserRow("publishParity.activity.type", value: activityTypeRowValue, icon: "tag")
                     }
                     fieldError("categoryIds")
                 }
@@ -1039,7 +1047,7 @@ extension QuickPublishingView {
             }
         }
     }
-    /// MP `cy-inline-error` above the footer (activity/index.wxml:270): title 活动尚未发布, the reason, 重试 runs submit again.
+    /// MP `cy-inline-error` above the footer (activity/index.wxml): title 活动尚未发布, the reason, 重试 runs submit again.
     @ViewBuilder private func submitFailure(reason: String) -> some View {
         Text(verbatim: PlayAreaPopupCopy.text("活动尚未发布", "Activity not published yet", locale: locale))
             .font(.headline)

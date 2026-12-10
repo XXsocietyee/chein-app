@@ -8,6 +8,7 @@ import SwiftUI
     let value: ClubGovernanceValue
     let scope: ClubGovernanceScope
     let coordinator: ClubGovernanceCoordinator
+    @Environment(\.locale) private var locale
     @State private var flags: [String: Bool] = [:]
     @State private var saving = false
     @State private var failureText: String?
@@ -18,6 +19,11 @@ import SwiftUI
     var body: some View {
         Section {
             toggle("coopOpen", "club.topicSetting.coopOpen")
+            // MP topic-detail wxml:515: the two display switches sit under 在俱乐部页的展示.
+            Text(verbatim: locale.pick("在俱乐部页的展示", "On the club page"))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
             toggle("pinned", "club.topicSetting.pinned")
             toggle("memberOnly", "club.topicSetting.memberOnly")
         } footer: { footer }

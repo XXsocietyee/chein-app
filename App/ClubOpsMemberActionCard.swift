@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// CLB-governance-01 (MP pages/club/governance/index.wxml:89-122): the manage page is one page — 治理记录 on top,
-/// then the 对成员执行 card: 选择成员 → 选择期限 → 封禁原因 (填写原因并封禁) and, for the owner, 转让主理人.
-/// The card reads the same `.members` governance read the members page uses. Ban and transfer still open the
-/// reviewed command form (reason, confirm, server write), seeded with the picked member and duration.
+/// Manage mode of pages/club/governance (de13d8e3 wxml:92-121): one card, 对成员执行.
+/// 选择成员 and 选择期限 belong to the ban. 转让主理人 opens its own member list and does not
+/// change the ban pick. Ban and transfer still open the reviewed command form.
 /// A failed members read keeps the old 成员 link so the actions stay reachable.
 @MainActor struct ClubOpsMemberActionCard: View {
     let clubID: Int?
@@ -18,44 +17,55 @@ import SwiftUI
     @State private var roster: ClubOpsGovernanceMembers?
     @State private var canBan = false
     @State private var failed = false
-    @State private var selectedID: Int?
+    /// Ban target only. A transfer pick never writes this.
+    @State private var banMemberID: Int?
+    /// Live `selectedDurationDays` / `selectedDurationLabel`: 30 天 on load. Only 7, 30, and 90 are choices.
     @State private var days = String(ClubGovernanceFormDraft.defaultBanDays)
-    private var selected: ClubOpsGovernanceMember? { roster?.members.first { $0.id == selectedID } }
-    private var banDays: Int { Int(days) ?? ClubGovernanceFormDraft.defaultBanDays }
+    private var banMember: ClubOpsGovernanceMember? { roster?.members.first { $0.id == banMemberID } }
+    /// A term outside 7/30/90 is not sent. The row and the request stay on 30.
+    private var banDays: Int {
+        guard let value = Int(days), ClubGovernanceFormDraft.banDayChoices.contains(value) else {
+            return ClubGovernanceFormDraft.defaultBanDays
+        }
+        return value
+    }
     var body: some View {
         Group {
             if let roster, !roster.members.isEmpty {
-                // MP wxml:91 wx:if members.length — the card is hidden when there is nobody to act on.
+                // MP wxml:92 wx:if members.length — the card is hidden when there is nobody to act on.
                 Section {
-                    Picker(selection: $selectedID) {
+                    Picker(selection: $banMemberID) {
                         Text("club.rolePicker.unselected").tag(Int?.none)
                         ForEach(roster.members) { member in
                             ClubOpsGovernanceCopy.member(member.nickname, id: member.id).tag(Int?.some(member.id))
                         }
                     } label: { Text("club.rolePicker.member") }
+                    .pickerStyle(.navigationLink)
                     .accessibilityIdentifier("clubOpsGov.card.member")
                     if canBan {
                         ClubOpsBanDurationPicker(days: $days)
+                            .pickerStyle(.navigationLink)
+                            .accessibilityIdentifier("clubOpsGov.card.duration")
                         LabeledContent {
-                            if let selected {
-                                ban(selected, banDays)
-                            } else {
-                                Text("clubOpsGov.card.banAction").foregroundStyle(.tertiary)
-                            }
+                            banAction
                         } label: { Text("clubOpsGov.card.banReason") }
                         .accessibilityIdentifier("clubOpsGov.card.ban")
                     }
                     if roster.viewerIsOwner {
-                        LabeledContent {
-                            if let selected {
-                                transfer(selected)
-                            } else {
-                                Text("club.rolePicker.member").foregroundStyle(.tertiary)
-                            }
+                        NavigationLink {
+                            transferList(roster)
                         } label: {
-                            VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                                Text("club.gov.action.transferOwner")
-                                ClubOpsGovernanceCopy.text("clubOpsGov.transfer.hint").font(.subheadline).foregroundStyle(.secondary)
+                            HStack(alignment: .center, spacing: CYSpacing.sm) {
+                                VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                                    Text("club.gov.action.transferOwner")
+                                    ClubOpsGovernanceCopy.text("clubOpsGov.transfer.hint")
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer(minLength: CYSpacing.sm)
+                                Text("club.rolePicker.member")
+                                    .font(.subheadline)
+                                    .foregroundStyle(CYColor.warningText)
                             }
                         }
                         .accessibilityIdentifier("clubOpsGov.card.transfer")
@@ -67,6 +77,45 @@ import SwiftUI
             }
         }
         .task(id: TaskKey(clubID: clubID, identity: identity, authorization: access.authorizationGeneration)) { await load() }
+    }
+    /// 填写原因并封禁 stays quiet until a ban member is chosen. 30 天 is already selected, so the
+    /// action does not wait for another term. The ban control itself stays disabled while a write is in flight.
+    @ViewBuilder private var banAction: some View {
+        if let banMember {
+            ban(banMember, banDays)
+                .opacity(0)
+                .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .trailing)
+                .overlay(alignment: .trailing) {
+                    Text("clubOpsGov.card.banAction")
+                        .foregroundStyle(CYColor.dangerText)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+                .accessibilityLabel(Text("clubOpsGov.card.banAction"))
+        } else {
+            Text("clubOpsGov.card.banAction")
+                .foregroundStyle(.tertiary)
+        }
+    }
+    /// MP transferSelectedOwner: its own member list. Picking someone opens that member's transfer
+    /// and leaves the ban member alone. The sheet does not mark the ban pick as 已选.
+    private func transferList(_ roster: ClubOpsGovernanceMembers) -> some View {
+        List {
+            ForEach(roster.members) { member in
+                HStack(spacing: CYSpacing.sm) {
+                    ClubMPAvatar(url: nil, name: member.nickname ?? "", size: .sm)
+                        .accessibilityHidden(true)
+                    ClubOpsGovernanceCopy.member(member.nickname, id: member.id)
+                    Spacer(minLength: CYSpacing.sm)
+                    transfer(member)
+                        .accessibilityLabel(Text("club.gov.a11y.transfer \(member.nickname ?? "#\(member.id)")"))
+                }
+                .accessibilityIdentifier("clubOpsGov.card.transferMember.\(member.id)")
+            }
+        }
+        .navigationTitle(Text("club.rolePicker.member"))
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("clubOpsGov.card.transferList")
     }
     private struct TaskKey: Equatable {
         let clubID: Int?
@@ -89,8 +138,8 @@ import SwiftUI
             roster = members
             onLoaded?(members.members.count)
             canBan = snapshot.permissions?.canGovernMembers == true
-            // CLB-G16: a `memberId` link preselects that member (MP governance js onLoad).
-            if let focusMemberID, members.members.contains(where: { $0.id == focusMemberID }) { selectedID = focusMemberID }
+            // A `memberId` link preselects the ban member only (MP governance js loadMembers).
+            if let focusMemberID, members.members.contains(where: { $0.id == focusMemberID }) { banMemberID = focusMemberID }
         } catch is CancellationError {
             return
         } catch {

@@ -38,12 +38,15 @@ import SwiftUI
         }
     }
     @ViewBuilder private func item(_ row: ClubActivityRow) -> some View {
-        if canOpen {
-            Button { open(row) } label: { ClubActivityCard(row: row).foregroundStyle(.primary) }
-                .accessibilityHint("roamEvent.openTopic")
-                .accessibilityIdentifier("club.calendar.topic.\(row.id)")
-        } else { ClubActivityCard(row: row) }
-        if let report { report(row) }
+        // MP detail wxml:167-198: 邀约承接 / 出示团码 / 更多 sit inside the card, not on a following row.
+        VStack(alignment: .leading, spacing: 8) {
+            if canOpen {
+                Button { open(row) } label: { ClubActivityCard(row: row).foregroundStyle(.primary) }
+                    .accessibilityHint("roamEvent.openTopic")
+                    .accessibilityIdentifier("club.calendar.topic.\(row.id)")
+            } else { ClubActivityCard(row: row) }
+            if let report { report(row) }
+        }
     }
 }
 
@@ -51,7 +54,6 @@ private struct ClubActivityCard: View {
     let row: ClubActivityRow
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         // CLB-detail-39 (MP detail wxml:166-212, `.ev-*`): the cover (130 pt), then the status and details as plain
         // system text. The list row is the card.
@@ -82,25 +84,9 @@ private struct ClubActivityCard: View {
                 else { Text("club.calendar.untitled").font(.headline) }
             }
             .accessibilitySortPriority(1)
+            // MP detail wxml:170, P-14: the cover tag is the clock plus 已开始 / 未开始. There is no 距开始 line.
             if let value = timeText { Text(verbatim: value) }
             else { Text("club.calendar.dateUnknown") }
-            if let start = soonStart {
-                // Design pass P2 / P1: inside the last hour the start time is a live 距开始 mm:ss (system timer text,
-                // same clock as the Live Activity), and reads 进行中 once it passes.
-                // a11y-dt r3: system orange text was ~2:1 on white → `CYColor.warningText` (≥ 4.5:1); the label and the
-                // timer stack at accessibility sizes instead of running off the row.
-                let startsLayout = typeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-                    : AnyLayout(HStackLayout(spacing: 4))
-                startsLayout {
-                    Text("comp.kit.startsIn")
-                    CYCountdown(until: start, style: nil, tint: nil, endedKey: "comp.kit.countdown.started")
-                }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(CYColor.warningText)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("club.activityList.startsIn.\(row.id)")
-            }
             if let address = row.address {
                 Label { Text(verbatim: address) } icon: { Image(systemName: "mappin") }
                     .font(.subheadline).foregroundStyle(.secondary)
@@ -131,12 +117,6 @@ private struct ClubActivityCard: View {
                 .animation(reduceMotion ? nil : .snappy, value: value)
             Text(title).font(.footnote).foregroundStyle(.secondary)
         }.accessibilityElement(children: .combine)
-    }
-    /// The start date when a recruiting activity starts within the hour (date-only starts never count down).
-    private var soonStart: Date? {
-        guard row.status == .recruiting, !row.dateOnly, let start = row.start else { return nil }
-        let left = start.timeIntervalSinceNow
-        return left > 0 && left <= 3600 ? start : nil
     }
     private var timeText: String? {
         guard let date = row.start else { return row.sourceStart.map { LocaleDisplay.civil(String($0.prefix(16)).replacingOccurrences(of: "T", with: " "), locale: locale) } }

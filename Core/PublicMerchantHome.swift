@@ -38,6 +38,20 @@ public struct PublicMerchantReviewTarget: Hashable {
         self.merchantRowID = merchantRowID; self.ownerMemberID = ownerMemberID
     }
 }
+/// A merchant coordinate from public-home JSON. A number or a numeric string. Garbage stays nil and does not fail the home.
+public struct PublicMerchantCoordinate: Decodable, Equatable {
+    public let value: Double?
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if container.decodeNil() { value = nil; return }
+        if let number = try? container.decode(Double.self), number.isFinite { value = number; return }
+        if let text = try? container.decode(String.self) {
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let number = Double(trimmed), number.isFinite { value = number; return }
+        }
+        value = nil
+    }
+}
 public struct PublicMerchantHome: Decodable, Equatable {
     public let id: Int?
     public let memberId: Int?
@@ -47,6 +61,9 @@ public struct PublicMerchantHome: Decodable, Equatable {
     public let slogan: String?
     public let cityRole: String?
     public let address: String?
+    /// Kept for the pricing partner map. 0 is a real value; the page opens Maps only when both are non-zero.
+    public let latitude: PublicMerchantCoordinate?
+    public let longitude: PublicMerchantCoordinate?
     public let businessTime: String?
     public let businessStatus: Int?
     public var businessState: PublicMerchantBusinessState { .init(sourceStatus: businessStatus) }

@@ -39,6 +39,10 @@ public struct MemberReportProgressSelection: Identifiable, Hashable {
     private var storedFailure: MemberReportProgressFailure?
     private var storedLoaded = false
     private var storedBusy = false
+    /// A history read is in flight. Kept reloads do not publish `busy`, so this blocks a second read on its own.
+    private var inFlight = false
+    /// Set when a row is opened. The list's next reload is the quiet return from that report.
+    private var quietReturn = false
     public var isCurrent: Bool { active && reader.isCurrent }
     private var filtered: [MemberReportProgressRecord] {
         guard isCurrent else { return [] }
@@ -76,30 +80,49 @@ public struct MemberReportProgressSelection: Identifiable, Hashable {
     public func retire() {
         generation &+= 1; active = false; owner = nil; allRecords = []; originalRecord = nil; detailBaseline = nil
         storedDetail = nil; storedTaxonomy = nil; storedFailure = nil; storedLoaded = false; storedBusy = false
-        shown = Self.displayPageSize
+        inFlight = false; quietReturn = false; shown = Self.displayPageSize
     }
     public func changeFilter(_ value: MemberReportProgressFilter, intent: MemberReportProgressIntent) {
-        guard accepts(intent), !storedBusy, originalRecord == nil else { return }
+        guard accepts(intent), !storedBusy, !inFlight, originalRecord == nil else { return }
         generation &+= 1; storedFilter = value; shown = Self.displayPageSize
     }
     public func showMore(intent: MemberReportProgressIntent) {
-        guard accepts(intent), !storedBusy, originalRecord == nil, hasMore else { return }
+        guard accepts(intent), !storedBusy, !inFlight, originalRecord == nil, hasMore else { return }
         generation &+= 1; shown = min(shown + Self.displayPageSize, allRecords.count)
     }
     public func select(_ record: MemberReportProgressRecord, intent: MemberReportProgressIntent) -> MemberReportProgressSelection? {
         guard accepts(intent), !storedBusy, originalRecord == nil, records.contains(record), reader.allows(.detail) else { return nil }
+        quietReturn = true
         return .init(record: record, reader: reader)
     }
+    /// `keep` matches report-mine `load`: a page that is already ready or empty stays up.
+    /// The return from a report (`select`) is quiet: keep the rows and the page window, and do not publish a failure.
+    /// A later reload is the pull-to-refresh: keep the rows, and publish a failure only while some row is still visible
+    /// so the list toasts instead of swapping in the error card. The first load, with nothing kept, still fails empty.
     public func loadHistory(intent: MemberReportProgressIntent) async {
-        guard accepts(intent), !storedBusy, originalRecord == nil else { return }
+        guard accepts(intent), !inFlight, !storedBusy, originalRecord == nil else { return }
+        let keep = storedLoaded
+        let quiet = quietReturn
+        quietReturn = false
+        inFlight = true
         generation &+= 1; let stamp = generation
-        storedBusy = true; storedFailure = nil; storedLoaded = false; allRecords = []; storedTaxonomy = nil; shown = Self.displayPageSize
-        defer { if generation == stamp { storedBusy = false } }
+        if keep {
+            storedFailure = nil
+        } else {
+            storedBusy = true; storedFailure = nil; storedLoaded = false; allRecords = []; storedTaxonomy = nil
+            shown = Self.displayPageSize
+        }
+        defer { if generation == stamp { storedBusy = false; inFlight = false } }
         do {
             let result = try await reader.history()
-            guard current(stamp) else { return }; allRecords = result; storedLoaded = true
+            guard current(stamp) else { return }
+            allRecords = result; storedLoaded = true; storedFailure = nil
+            if !quiet { shown = Self.displayPageSize }
         } catch {
-            if current(stamp) { storedFailure = error as? MemberReportProgressFailure ?? .unavailable }
+            guard current(stamp) else { return }
+            // Quiet, and a kept list with nothing visible, must not become the error card.
+            if keep && (quiet || records.isEmpty) { return }
+            storedFailure = error as? MemberReportProgressFailure ?? .unavailable
             return
         }
         await loadTaxonomy(stamp: stamp)

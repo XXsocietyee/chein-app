@@ -25,6 +25,23 @@
       "card shadow": "reward art (level A celebration): the gold coin ticket that lands on a city moment; not a card",
       "raw radius": "procedural reward art: the tilted gold coin ticket that lands on a city moment (P7), drawn to its own size, not a card"
     },
+    "App/CityKit/CityMonoCard.swift": {
+      "level text": "City Monopoly shop level (店铺等级), not a player level; CYLevelText is for player levels",
+      "raw radius": "City Monopoly game card art (owner 12-04: Monopoly keeps its own design, prototype v26 radii 36/22/18/14)"
+    },
+    "App/CityKit/CityMonoScreen.swift": {
+      "level text": "City Monopoly (owner 12-04: keeps its own game design, prototype v26): shop and reputation levels inside the game HUD",
+      "monogram avatar": "City Monopoly (owner 12-04: keeps its own game design, prototype v26): rival player tokens on the board are initials by design",
+      "popup scrim": "City Monopoly full-screen game map: the map dims behind game pop-ups and never shrinks (owner rule, Monopoly keeps its own design)",
+      "raw radius": "City Monopoly full-screen game map shop marker (prototype v26)"
+    },
+    "App/CityKit/CityMonoSheets.swift": {
+      "custom sheet": "City Monopoly (owner 12-04: keeps its own game design, prototype v26): game pop-ups float over the live board, which never shrinks",
+      "font design": "City Monopoly (owner 12-04: keeps its own game design, prototype v26): rules slide art glyph",
+      "level text": "City Monopoly (owner 12-04: keeps its own game design, prototype v26): shop level rows",
+      "monogram avatar": "City Monopoly (owner 12-04: keeps its own game design, prototype v26): rival player initials",
+      "raw radius": "City Monopoly (owner 12-04: keeps its own game design, prototype v26): game pop-up card art"
+    },
     "App/CityKit/CityPropertySheet.swift": {
       "card shadow": "map chrome (level A): Maps-style persistent place sheet lifted over the live 漫游 map; not an in-flow card",
       "custom sheet": "full-screen 漫游 City board map: Maps-style persistent place sheet over the live map (map stays interactive, deed tile flies into it); map chrome"
@@ -134,6 +151,9 @@
     },
     "App/DesignSystem/CYSignature.swift": {
       "raw font": "procedural art: SF Symbol / numeral sized as a fraction of its own drawn frame (badge, medal, cover), not reading text"
+    },
+    "App/DesignSystem/CYSouvenirCard.swift": {
+      "card shadow": "celebration art (#151): the chapter souvenir card is a physical card the player turns and drags; the drop shadow is its lift over the theme page, not an in-flow card"
     },
     "App/DesignSystem/CYStampContinuity.swift": {
       "card shadow": "stamp celebration (level A): earned stamp seals and their foil glow, clear when not earned"
@@ -258,6 +278,12 @@
       "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)",
       "tracking": "G8-kits: mini-program kit lettering (letter-spacing from the kit wxss: coin / dice / ticket / HUD numerals)"
     },
+    "App/NativeR2/Games/PlayXferParityKit.swift": {
+      "status capsule": "per-look game badge (#151, theme play): the kit kind badge takes the route look accent, which CYStatusChip does not; it fills with the accent once the game is passed"
+    },
+    "App/NativeR2/Island/IslandItem.swift": {
+      "raw colour": "Dynamic Island item tint decoded from server/game hex (Live Activity content cannot read the app palette)"
+    },
     "App/NativeR2/Motion/MotionR2Rewards.swift": {
       "raw radius": "procedural reward art: postage stamp with a 6 pt paper margin and dashed perforation edge (P8), not a card"
     },
@@ -299,9 +325,6 @@
     },
     "App/ProductionCanaryRolloutAndPhasedReleaseSectionView.swift": {
       "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
-    },
-    "App/ProfileBadgesView.swift": {
-      "raw radius": "holo sheen on the round 96 pt medal: radius = half the medal size, so the sheen stays a circle"
     },
     "App/ProfileEditView.swift": {
       "page spinner": "P10 status, not a page loader: save/reload busy row under the loaded form (snapshot != nil; reviewed run 100)"
@@ -375,6 +398,9 @@
     },
     "App/StoryWalkingAndFogSectionView.swift": {
       "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/TemplateExternalGameImportSheet.swift": {
+      "custom back": "step back inside the floating-card import flow (CYFloatingCard has no navigation bar; v3 §10.1)"
     },
     "App/ThreeDocumentMasterCrosswalkSectionView.swift": {
       "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"

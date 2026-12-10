@@ -62,6 +62,20 @@ struct TopicDetailView: View {
     @Environment(\.popupCloseActions) private var popupCloseActions
     @Environment(\.openURL) private var openURL
     @Environment(\.rootTabSwitch) private var rootTabSwitch
+    /// MP `_loadProgress` reads the buyer's `/api/play/nodes` only after purchase.
+    @Environment(\.topicRouteGapService) private var topicRouteGapService
+    @Environment(\.topicLineupMerchantDestination) private var merchantDestination
+    @Environment(\.topicLineupClubDestination) private var clubDestination
+    /// Same signed-in session the topic page already injects for theme records. It owns the user-info and address reads.
+    @Environment(\.topicThemeRecordsSession) private var topicThemeRecordsSession
+    /// 0/0 until the topic's own read lands. Never a previous topic's completed bar.
+    @State private var routeDone = 0
+    @State private var routeTotal = 0
+    @State private var merchantRail: [TopicFreeExploreMerchantCard] = []
+    @State private var merchantRailTopicID = 0
+    @State private var openedMerchantMemberID: Int?
+    /// Session-picker 去加入俱乐部 closes the sheet, then pushes the existing club page.
+    @State private var sessionClubGate: Int?
     @QuestifyReduceMotion private var reduceMotion
     @State private var showsPricing = false
     @State private var showsEditor = false
@@ -76,17 +90,24 @@ struct TopicDetailView: View {
     @State private var showsTransferredTopic = false
     @State private var showingContactPromptModal = false
     @State private var showingContactSheet = false
-    @State private var contactRealName = ""
-    @State private var contactPhone = ""
+    /// Signup parts from the existing user-info and address reads. Unloaded until both return.
+    @State private var contactSavedName = ""
+    @State private var contactBoundPhone = ""
+    @State private var contactProfileLoaded = false
+    @State private var contactProfileGeneration = 0
+    @State private var showingContactProfileEditor = false
+    @State private var showingContactParticipants = false
+    @State private var contactNameDraft = ""
+    @State private var contactNameError: String?
+    @State private var contactNameBusy = false
+    @State private var contactPhoneAlert = false
+    @FocusState private var contactNameFocused: Bool
     @State private var popupBusy = false
-    @State private var contactSaveError: String?
     @State private var resultSheetTitle: String?
     @State private var resultSheetMessage: String?
     @State private var topicToastMessage: String?
     @State private var heroScrolledAway = false
     @State private var tab: TopicXcxTab = .details
-    private enum TopicQuickPlayOption: String, Hashable { case solo, duo, squad }
-    @State private var quickPlayOption: TopicQuickPlayOption = .solo
     private struct Key: Hashable { let id: Int; let scope: UUID; let configured: Bool }
     private var key: Key { Key(id: id, scope: reader.scope, configured: reader.isConfigured) }
     /// R7-PC-B1-5: the prep 开始游玩 opens the play runtime (MP); the ticket wallet stays the fallback when no runtime is mounted.
@@ -251,62 +272,53 @@ struct TopicDetailView: View {
         .cySheet(isPresented: $showingContactSheet) {
             NavigationStack {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                        CYRevolutField(
-                            label: PlayCloseCopy.text("真实姓名", "Real name", locale),
-                            text: $contactRealName,
-                            placeholder: PlayCloseCopy.text("请输入姓名", "Enter name", locale)
-                        )
-                        .textContentType(.name)
-                        .submitLabel(.next)
-
-                        CYRevolutField(
-                            label: PlayCloseCopy.text("手机号", "Phone number", locale),
-                            text: $contactPhone,
-                            placeholder: PlayCloseCopy.text("请输入手机号", "Enter phone", locale),
-                            errorMessage: contactSaveError,
-                            keyboard: .phonePad
-                        )
-                        .textContentType(.telephoneNumber)
-                        .overlay {
-                            if contactSaveError != nil {
-                                Color.clear
-                                    .allowsHitTesting(false)
-                                    .accessibilityIdentifier("topic.contactSheet.error")
-                            }
-                        }
-                    }
-                    .padding(.horizontal, CYDS.Space.pageX)
-                    .padding(.top, CYDS.Space.x4)
-                    .padding(.bottom, CYDS.Space.x8)
+                    contactParticipantCard
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.top, CYDS.Space.x4)
+                        .padding(.bottom, CYDS.Space.x8)
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .background(CYDS.Tone.bg.ignoresSafeArea())
-                .safeAreaInset(edge: .bottom) {
-                    Button {
-                        saveContactBeforeSelfPlay()
-                    } label: {
-                        Text(verbatim: popupBusy
-                            ? PlayCloseCopy.text("保存中…", "Saving…", locale)
-                            : PlayCloseCopy.text("保存并继续", "Save and continue", locale))
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.cy(.primary, fullWidth: true))
-                    .disabled(popupBusy || contactRealName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || contactPhone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .padding(.horizontal, CYDS.Space.pageX)
-                    .padding(.bottom, CYDS.Space.x3)
-                }
-                .navigationTitle(Text(verbatim: PlayCloseCopy.text("补全姓名和手机号", "Complete Name & Phone", locale)))
+                .navigationTitle(Text(verbatim: PlayCloseCopy.text("参与人信息", "Participant", locale)))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button { showingContactSheet = false } label: { Text(verbatim: PlayCloseCopy.cancel(locale)) }
+                        Button { showingContactSheet = false } label: {
+                            Text(verbatim: PlayCloseCopy.text("返回", "Back", locale))
+                        }
+                        .accessibilityLabel(PlayCloseCopy.text("返回", "Back", locale))
                     }
                 }
-                .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: popupBusy)
+                .navigationDestination(isPresented: $showingContactProfileEditor) {
+                    if let session = topicThemeRecordsSession {
+                        ProfileEditView(coordinator: session.profileEditCoordinator, sessionRevision: session.contentDetailRevision, categoryReader: session,
+                                        avatarDependencies: session.profileAvatarDependencies,
+                                        currentReviewReader: session.profileCurrentReviewReader, nicknameReader: session.profileNicknameReader,
+                                        savedMedia: session.profileSavedMediaReaders)
+                            .environmentObject(session)
+                            .cyPushedChrome()
+                    }
+                }
+                .navigationDestination(isPresented: $showingContactParticipants) {
+                    if let session = topicThemeRecordsSession {
+                        ProfileParticipantsView(reader: session.participantReader, coordinator: session.participantCoordinator,
+                                                boundPhoneLoader: { await session.participantBoundPhone() })
+                            .environmentObject(session)
+                            .cyPushedChrome()
+                    }
+                }
+                .onChange(of: showingContactProfileEditor) { _, shown in
+                    if !shown { Task { await fillCheckoutProfile() } }
+                }
+                .onChange(of: showingContactParticipants) { _, shown in
+                    if !shown { Task { await fillCheckoutProfile() } }
+                }
             }
             .cyPlayerSheetGlass()
             .cyDomainSheet(detents: [.half, .full])
+        }
+        .onChange(of: showingContactSheet) { _, shown in
+            if shown { Task { await fillCheckoutProfile() } }
         }
         // G11-home: confirmations and results are the design-system centred modal (cy-modal) with pinned buttons.
         .cyModalOverlay(isPresented: resultSheetTitle != nil) {
@@ -384,8 +396,175 @@ struct TopicDetailView: View {
     }
     private func openContactSheetFromPrompt() {
         showingContactPromptModal = false
-        contactSaveError = nil
+        contactNameError = nil
         showingContactSheet = true
+    }
+
+    /// Checkout participant card (`self-play-checkout` 参与人信息, `checkout-profile.js` profileView).
+    /// Both parts present: one read-only row. A missing part is the only thing the card asks for.
+    private var contactParticipantCard: some View {
+        let loaded = contactProfileLoaded
+        let needName = loaded && contactSavedName.isEmpty
+        let needPhone = loaded && contactBoundPhone.isEmpty
+        let fill = needName || needPhone
+        return VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text(verbatim: PlayCloseCopy.text("参与人信息", "Participant", locale))
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+            if fill {
+                contactFillCard(needName: needName, needPhone: needPhone)
+            } else {
+                contactSavedRow
+            }
+        }
+    }
+
+    private func contactFillCard(needName: Bool, needPhone: Bool) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x3) {
+                Text(verbatim: PlayCloseCopy.text("姓名", "Name", locale))
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text2)
+                if needName {
+                    TextField(
+                        "",
+                        text: $contactNameDraft,
+                        prompt: Text(verbatim: PlayCloseCopy.text("输入姓名", "Enter name", locale))
+                            .foregroundStyle(CYDS.Tone.text3)
+                    )
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .textContentType(.name)
+                    .submitLabel(.done)
+                    .focused($contactNameFocused)
+                    .disabled(contactNameBusy)
+                    .accessibilityLabel(PlayCloseCopy.text("姓名", "Name", locale))
+                    .onSubmit { saveCheckoutName() }
+                    .onChange(of: contactNameFocused) { _, focused in
+                        if !focused { saveCheckoutName() }
+                    }
+                    .onChange(of: contactNameDraft) { _, _ in
+                        if contactNameError != nil { contactNameError = nil }
+                    }
+                } else {
+                    Text(verbatim: contactSavedName)
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text)
+                }
+            }
+            if needName, let contactNameError, !contactNameError.isEmpty {
+                Text(verbatim: contactNameError)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.danger)
+                    .accessibilityIdentifier("topic.contactSheet.error")
+            }
+            if needPhone {
+                // WeChat `getPhoneNumber`. Not wired: no WeChat SDK and no `/api/getwxbindphone`.
+                Button(action: {}) {
+                    HStack(spacing: CYDS.Space.x3) {
+                        Text(verbatim: PlayCloseCopy.text("手机号", "Phone", locale))
+                            .cyText(.body)
+                            .foregroundStyle(contactPhoneAlert ? CYDS.Tone.danger : CYDS.Tone.text2)
+                        Spacer(minLength: CYDS.Space.x2)
+                        Text(verbatim: PlayCloseCopy.text("绑定手机号", "Bind phone", locale))
+                            .cyText(.body)
+                            .foregroundStyle(contactPhoneAlert ? CYDS.Tone.danger : CYDS.Tone.text)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(CYDS.Tone.text3)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(PlayCloseCopy.text("绑定手机号", "Bind phone", locale))
+                .accessibilityIdentifier("topic.contactSheet.bindPhone")
+            } else {
+                HStack(spacing: CYDS.Space.x3) {
+                    Text(verbatim: PlayCloseCopy.text("手机号", "Phone", locale))
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text2)
+                    Text(verbatim: Self.maskedContactPhone(contactBoundPhone))
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text)
+                }
+            }
+        }
+        .padding(CYDS.Space.x4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+    }
+
+    private var contactSavedRow: some View {
+        Button(action: openContactProfileFix) {
+            HStack(spacing: CYDS.Space.x3) {
+                Text(verbatim: PlayCloseCopy.text("参与人", "Participant", locale))
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text2)
+                if !contactSavedName.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: contactSavedName)
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                        if !contactBoundPhone.isEmpty {
+                            Text(verbatim: Self.maskedContactPhone(contactBoundPhone))
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
+                    }
+                }
+                Spacer(minLength: CYDS.Space.x2)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(CYDS.Tone.text3)
+            }
+            .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(PlayCloseCopy.text("修改参与人信息", "Edit participant", locale))
+        .accessibilityIdentifier("topic.contactSheet.profile")
+        .padding(CYDS.Space.x4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+    }
+
+    /// `_goFixSignupProfile`: no phone opens 个人资料; a phone opens the participant address page.
+    private func openContactProfileFix() {
+        guard topicThemeRecordsSession != nil else { return }
+        guard !showingContactProfileEditor, !showingContactParticipants else { return }
+        if contactBoundPhone.isEmpty {
+            showingContactProfileEditor = true
+        } else {
+            showingContactParticipants = true
+        }
+    }
+
+    /// `_fillCheckoutProfile`: both existing reads must return. A failure keeps the row already on screen.
+    private func fillCheckoutProfile() async {
+        guard showingContactSheet, let session = topicThemeRecordsSession else { return }
+        contactProfileGeneration += 1
+        let generation = contactProfileGeneration
+        async let phoneResult = session.participantBoundPhone()
+        let rows: [ProfileParticipant]
+        do {
+            rows = try await session.participantReader.profileParticipants()
+        } catch {
+            _ = await phoneResult
+            return
+        }
+        let phone = await phoneResult
+        guard showingContactSheet, generation == contactProfileGeneration else { return }
+        let picked = rows.first(where: \.isDefault) ?? rows.first
+        contactSavedName = picked?.fullName.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        contactBoundPhone = phone ?? ""
+        contactProfileLoaded = true
+    }
+
+    /// `checkout-profile.js` maskPhone: first 3 + **** + last 4 when the number is at least 7 characters.
+    private static func maskedContactPhone(_ phone: String) -> String {
+        guard phone.count >= 7 else { return phone }
+        return "\(phone.prefix(3))****\(phone.suffix(4))"
     }
     private func content(_ value: TopicDetail) -> some View {
         ScrollView {
@@ -441,11 +620,27 @@ struct TopicDetailView: View {
         }
         .cySheet(isPresented: $showingSessionSelection, onDismiss: { sessionPreferName = nil; loads.start { await load() } }) {
             TopicSessionSelectionView(detail: value, scope: key.scope, activityDestination: activityDestination,
-                                      preferredTicketName: sessionPreferName)
+                                      preferredTicketName: sessionPreferName,
+                                      onJoinClub: clubDestination == nil ? nil : { clubID in
+                                          sessionClubGate = clubID
+                                          showingSessionSelection = false
+                                      })
                 .modifier(TopicBarHeroDestination(sheet: .sessions, origin: .sessions, namespace: barHero))
                 .cyPlayerSheetGlass()
                 .cyDomainSheet(detents: [.half, .full])
         }
+        .navigationDestination(isPresented: Binding(get: { sessionClubGate != nil }, set: { if !$0 { sessionClubGate = nil } })) {
+            if let clubID = sessionClubGate, let clubDestination {
+                clubDestination(clubID).cyPushedChrome()
+            }
+        }
+        .navigationDestination(isPresented: Binding(get: { openedMerchantMemberID != nil }, set: { if !$0 { openedMerchantMemberID = nil } })) {
+            if let memberID = openedMerchantMemberID, let merchantDestination {
+                merchantDestination(memberID).cyPushedChrome()
+            }
+        }
+        .task(id: "\(value.id)-\(value.isSignUp)") { await loadRouteProgress(value) }
+        .task(id: value.id) { await loadExploreMerchants(value) }
         .navigationDestination(isPresented: $showsEditor) {
             if let editorDestination, case .editor(let scope) = TopicXcxFacts.ownerSaleRoute(value) {
                 editorDestination(value.id, scope)
@@ -731,9 +926,11 @@ struct TopicDetailView: View {
 
     @ViewBuilder
     private func detailsTabBody(_ value: TopicDetail, covers: [String]) -> some View {
+        // MP pages/topic/index/index.wxml:160: the details tab has no venue card and no points promo.
         detailsSectionCard(value)
-        if let venue = TopicXcxFacts.venue(value.addressName) {
-            venueCard(venue)
+        let merchants = exploreCards(value)
+        if !merchants.isEmpty {
+            TopicMerchantCardsBlock(cards: merchants, owned: value.isSignUp, onSelect: openMerchant)
         }
         if value.isSignUp {
             PlayTopicPrepSection(topicID: id, onStart: prepStartAction)
@@ -776,7 +973,6 @@ struct TopicDetailView: View {
         }
         contentIncludesSectionCard(value)
         TopicDepartSection(items: TopicDepartNotes.items(for: value))
-        quickPlayPopoverSection
         if value.productType == 2 {
             sessionsSectionCard(value)
         }
@@ -799,7 +995,6 @@ struct TopicDetailView: View {
         TopicTeamsCard(topic: value)
             .padding(.horizontal, CYDS.Space.pageX)
         reviewsSectionCard(value)
-        pointsPromoCard
     }
 
     private func audioGuideCard(audioURL: String, duration: Int?) -> some View {
@@ -879,103 +1074,6 @@ struct TopicDetailView: View {
             return ("medal.fill", PlayCloseCopy.text("主题通关勋章", "Completion badge", locale))
         case .coupon:
             return ("ticket.fill", PlayCloseCopy.text("通关奖励优惠券", "Completion reward coupon", locale))
-        }
-    }
-
-    private var pointsPromoCard: some View {
-        CYGroupedSectionCard {
-            HStack(alignment: .center, spacing: CYDS.Space.x3) {
-                Image(systemName: "gift.fill")
-                    .cyText(.bodyMedium)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .frame(width: 40, height: 40)
-                    .background(CYDS.Tone.raised, in: Circle())
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                    Text(verbatim: PlayCloseCopy.text("设计路线、报名、分享、评论都可以获得平台积分", "Earn points by designing routes, signing up, sharing, and reviewing", locale))
-                        .cyText(.cardTitle)
-                        .foregroundStyle(CYDS.Tone.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(verbatim: PlayCloseCopy.text("和好友一起报名更划算，路线票可抵扣减免", "Sign up with friends for more savings — points can offset ticket costs", locale))
-                        .cyText(.meta)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-            }
-        }
-        .accessibilityIdentifier("topic.pointsPromo")
-    }
-
-    private var quickPlayPopoverSection: some View {
-        let options: [CYFluidPopoverOption<TopicQuickPlayOption>] = [
-            CYFluidPopoverOption(id: .solo, title: "独自出发", detail: "随时开启，按自己节奏探索", systemImage: "person"),
-            CYFluidPopoverOption(id: .duo, title: "双人同行", detail: "两人结伴，互相讨论线索", systemImage: "person.2"),
-            CYFluidPopoverOption(id: .squad, title: "好友小队", detail: "3–5 人同行，热闹更出片", systemImage: "person.3")
-        ]
-        let currentTitle = options.first(where: { $0.id == quickPlayOption })?.title ?? "出发方式"
-        return HStack(spacing: CYDS.Space.x2) {
-            CYFluidPopover(
-                icon: "figure.walk.motion",
-                title: currentTitle,
-                headerTitle: "选择出发方式",
-                options: options,
-                selection: $quickPlayOption
-            )
-            .accessibilityIdentifier("topic.quickPlay.popover")
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, CYDS.Space.pageX)
-    }
-
-    @ViewBuilder
-    private func venueCard(_ venue: (name: String, address: String?)) -> some View {
-        let mapURL = HomeFeedMapsLink.url(for: venue.address ?? venue.name)
-        let cardContent = HStack(alignment: .center, spacing: CYDS.Space.x3) {
-            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                Text(verbatim: venue.name)
-                    .cyText(.cardTitle)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .multilineTextAlignment(.leading)
-                if let addr = venue.address, !addr.isEmpty {
-                    Text(verbatim: addr)
-                        .cyText(.meta)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: "mappin.and.ellipse")
-                .cyText(.bodyMedium)
-                .foregroundStyle(mapURL != nil ? CYDS.Tone.link : CYDS.Tone.text2)
-                .frame(width: 36, height: 36)
-                .background(CYDS.Tone.raised, in: Circle())
-                .accessibilityHidden(true)
-        }
-        .contentShape(Rectangle())
-
-        CYGroupedSectionCard {
-            if let mapURL {
-                Button {
-                    inAppNavTarget = TopicInAppNavTarget(
-                        name: venue.name,
-                        address: venue.address,
-                        latitude: nil,
-                        longitude: nil,
-                        externalMapURL: mapURL
-                    )
-                } label: {
-                    cardContent
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
-                .accessibilityIdentifier("topic.venue")
-            } else {
-                cardContent
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("topic.venue")
-            }
         }
     }
 
@@ -1112,16 +1210,15 @@ struct TopicDetailView: View {
     @ViewBuilder
     private func routeTabBody(_ value: TopicDetail) -> some View {
         let pins = TopicXcxRouteSection.mapPins(value)
-        let freeExploreMerchants = value.productType == 2 ? TopicFreeExploreMerchantCard.cards(fromChapters: value.chapters) : []
+        let merchants = exploreCards(value)
         VStack(alignment: .leading, spacing: CYDS.Space.x4) {
             CYGroupedSectionCard(value.productType == 2 ? "topicXcx.tab.places" : "topicXcx.tab.route") {
-                if !pins.isEmpty || !freeExploreMerchants.isEmpty {
+                if routeTotal > 0 || !pins.isEmpty {
                     TopicRouteMapAndTeamsSection(
                         pins: pins,
-                        completedCount: 0,
-                        totalCount: 0,
+                        completedCount: routeDone,
+                        totalCount: routeTotal,
                         isFreeExplore: value.productType == 2,
-                        merchantCards: freeExploreMerchants,
                         onSelectPin: { pin in
                             let node = value.chapters.flatMap(\.nodes).first {
                                 $0.name == pin.name && $0.latitude == pin.latitude && $0.longitude == pin.longitude
@@ -1164,6 +1261,10 @@ struct TopicDetailView: View {
                 }
             }
 
+            if !merchants.isEmpty {
+                TopicMerchantCardsBlock(cards: merchants, owned: value.isSignUp, counted: false, onSelect: openMerchant)
+            }
+
             if !value.chapters.isEmpty {
                 chaptersSectionCard(value)
             }
@@ -1200,12 +1301,54 @@ struct TopicDetailView: View {
         return parts.joined(separator: separator) + end
     }
 
+    private func exploreCards(_ value: TopicDetail) -> [TopicFreeExploreMerchantCard] {
+        guard value.productType == 2 else { return [] }
+        if merchantRailTopicID == value.id { return merchantRail }
+        return TopicFreeExploreMerchantCard.cards(fromChapters: value.chapters)
+    }
+
+    private func openMerchant(_ card: TopicFreeExploreMerchantCard) {
+        guard merchantDestination != nil, card.memberID > 0 else { return }
+        openedMerchantMemberID = card.memberID
+    }
+
+    /// Bought topics use `/api/play/nodes`. Everyone else, and a failed or empty read, stays at 0 done.
+    private func loadRouteProgress(_ topic: TopicDetail) async {
+        let fallback = TopicRouteProgress.fallback(topic)
+        routeDone = fallback.done
+        routeTotal = fallback.total
+        guard topic.isSignUp, let service = topicRouteGapService?() else { return }
+        let data = await service.fetchTopicRouteNodes(topicID: topic.id).data
+        guard !Task.isCancelled else { return }
+        if let bought = TopicRouteProgress.bought(data) {
+            routeDone = bought.done
+            routeTotal = bought.total
+        }
+    }
+
+    private func loadExploreMerchants(_ topic: TopicDetail) async {
+        guard topic.productType == 2 else {
+            merchantRail = []
+            merchantRailTopicID = topic.id
+            return
+        }
+        let base = TopicFreeExploreMerchantCard.cards(fromChapters: topic.chapters)
+        merchantRail = base
+        merchantRailTopicID = topic.id
+        guard let service = topicRouteGapService?() else { return }
+        let catalog = await service.fetchFreeExploreCatalog(topicID: topic.id).data
+        guard !Task.isCancelled else { return }
+        merchantRail = base.isEmpty
+            ? TopicFreeExploreMerchantCard.cards(fromCatalog: catalog)
+            : TopicFreeExploreMerchantCard.overlay(base, catalog: catalog)
+        merchantRailTopicID = topic.id
+    }
+
     @ViewBuilder private func detailsSectionCard(_ value: TopicDetail) -> some View {
-        let shops = value.productType == 2 ? TopicFreeExploreMerchantCard.cards(fromChapters: value.chapters).count : 0
         let subtitle = value.subtitle?.trimmingCharacters(in: .whitespacesAndNewlines)
         let hasSubtitle = !(subtitle ?? "").isEmpty && subtitle != "null"
         let hasTitle = !value.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        let hasContent = hasTitle || hasSubtitle || (value.locationCount ?? 0) > 0 || shops > 0
+        let hasContent = hasTitle || hasSubtitle || (value.locationCount ?? 0) > 0
         if hasContent {
             CYGroupedSectionCard {
                 if hasTitle {
@@ -1222,12 +1365,6 @@ struct TopicDetailView: View {
                 }
                 if (value.locationCount ?? 0) > 0 {
                     TopicTotalStops(count: value.locationCount, identifier: "topic.totalStops")
-                }
-                if shops > 0 {
-                    LabeledContent {
-                        Text("topicXcx.merchantsCount \(shops)").monospacedDigit()
-                    } label: { Text("topicRoute.merchants.title") }
-                        .accessibilityIdentifier("topic.detail.merchants")
                 }
             }
             .id(TopicXcxTab.details.anchor)
@@ -1977,25 +2114,33 @@ struct TopicDetailView: View {
     private func sellsSelfPlay(_ value: TopicDetail) -> Bool {
         value.selfPlay == 1 && value.canOfferPurchase && !saleClosed(value) && selfPlayOnSale(value)
     }
-    private func saveContactBeforeSelfPlay() {
+    /// Name blur/confirm (`onCheckoutNameSave`). An empty leave is not an error. The name is not
+    /// posted until a phone is already bound. The phone itself is the WeChat bind row, not a text field.
+    private func saveCheckoutName() {
+        let draft = contactNameDraft
+        if !contactSavedName.isEmpty || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return }
+        if contactBoundPhone.isEmpty || contactNameBusy { return }
         guard let save = popupCloseActions.saveUserPhoneAndName else {
-            contactSaveError = PlayCloseCopy.text("暂时无法保存，请稍后再试", "Can't save right now. Try again later", locale)
+            contactNameError = PlayCloseCopy.text("参与人信息暂时没有保存，请重试", "Participant details were not saved. Try again", locale)
             return
         }
-        contactSaveError = nil
-        popupBusy = true
+        contactNameError = nil
+        contactNameBusy = true
         Task {
-            defer { popupBusy = false }
-            switch await save(contactRealName, contactPhone) {
+            defer { contactNameBusy = false }
+            switch await save(draft, contactBoundPhone) {
             case .success:
-                showingContactSheet = false
-                topicToastMessage = PlayCloseCopy.text("资料已保存，请继续建单", "Contact saved. Continue placing your order", locale)
-                asSignedIn { showingSelfPlay = true }
+                contactSavedName = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+                contactNameDraft = ""
+                contactNameError = nil
             case .failure(let error):
-                // The toast sits under this sheet, so the reason shows in the sheet itself.
-                // MP shows the server's own reason (e.g. 请输入正确的手机号) under the field.
-                if case PublisherLifecycleError.rejected(let message) = error { contactSaveError = message }
-                else { contactSaveError = PlayCloseCopy.text("保存失败，请检查姓名与手机号", "Save failed. Check name and phone", locale) }
+                if case PublisherLifecycleError.rejected(let message) = error, !message.isEmpty {
+                    contactNameError = message
+                } else if case PublisherLifecycleError.rejected = error {
+                    contactNameError = PlayCloseCopy.text("参与人信息暂时没有保存，请重试", "Participant details were not saved. Try again", locale)
+                } else {
+                    contactNameError = PlayCloseCopy.text("网络没连上，请检查后重试", "No network. Check your connection and try again", locale)
+                }
             }
         }
     }

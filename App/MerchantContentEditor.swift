@@ -32,6 +32,7 @@ import SwiftUI
     /// R7-PC-B3-3: MP merchantapply 你的门店 card (index.js:225-262 `/api/merchant/info`); nil hides the section.
     @State private var applyShop: MerchantApplyShop?
     @State private var showsApplyProgress = false
+    @State private var showsApplySignIn = false
     @Environment(\.merchantApplyShopService) private var makeApplyShopService
     @Environment(\.playerContentImageUploader) private var imageUploader
     private struct AddressConfirmation: Equatable {
@@ -74,15 +75,20 @@ import SwiftUI
         let currentAvailabilityContext = availabilityContext
         let currentAvailabilitySource = c.snapshot.map { MerchantRegistrationAvailabilitySource($0.value) }
         let renderedScope = service.scope
+        let applyGate = registrationLoadGate
         Form {
             Group {
-                Section { MerchantContentStatus(model: model, allowsReload: !dirty, reload: {
-                    guard service.scope == renderedScope, !dirty, !c.busy, !c.locked else { return }
-                    addressGeneration = UUID()
-                    await model.load()
-                }) }
+                if let applyGate {
+                    applyGate
+                } else {
+                    Section { MerchantContentStatus(model: model, allowsReload: !dirty, reload: {
+                        guard service.scope == renderedScope, !dirty, !c.busy, !c.locked else { return }
+                        addressGeneration = UUID()
+                        await model.load()
+                    }) }
+                }
                 // Registration create/edit has no live write grant yet: say so up front instead of after the review sheet.
-                if registrationWritesGated, !service.permitsWrites { Section { MerchantContentBoundary() } }
+                if applyGate == nil, registrationWritesGated, !service.permitsWrites { Section { MerchantContentBoundary() } }
                 // Keep this entry mounted while the parent's existing read clears its snapshot.
                 if case .placement = kind { Section { MerchantCityTemplateHandoffField(binding: placementTemplateBinding, model: cityTemplateHandoff) } }
                 if availabilityReplacement != nil, c.receipt != nil, c.snapshot == nil, !c.busy {
@@ -164,6 +170,7 @@ import SwiftUI
         .onChange(of: addressScenePhase) { _, phase in addressChoice.sceneChanged(active: phase == .active) }
         .onChange(of: service.scope) { _, _ in addressChoice.invalidate() }
         .appNavigationTitle(key: navigationTitleKey).navigationBarTitleDisplayMode(.inline)
+        .cySheet(isPresented: $showsApplySignIn) { LoginView(intent: .merchant) }
         .task(id: service.scope) { addressGeneration = UUID(); addressConfirmation = nil; placementTemplateReturnReadback = false; placementTemplateProtectedReadback = nil; text = [:]; availabilityReplacement = nil; pauseFallback = nil; dirty = false; addressGeneration = UUID(); await model.load(); if c.isCurrent, let s = c.snapshot { seed(s) } }
         // type-and-chrome §3: one exit guard — system back while clean; the same-looking guarded back asks first while dirty.
         .cyGuardedBack(when: dirty) { discard = true }
@@ -239,13 +246,85 @@ import SwiftUI
         }
     }
     private var isApplyEdit: Bool { if case .registrationEdit = kind { return true }; return false }
-    /// G2 pages-ops (MP topic/merchantapply/index.wxml:21): 商家报名 / 修改报名 head the registration form.
+    /// G2 pages-ops (MP topic/merchantapply/index.wxml:21): 商家报名 / 修改报名 head the form.
+    /// After submit the nav title becomes 提交成功 / 修改已保存 (index.wxml:21 `nav-title`).
     private var navigationTitleKey: String {
+        if applySuccessTopicID != nil {
+            return isApplyEdit ? "merchantApply.success.saved" : "merchant.onboarding.submittedTitle"
+        }
         switch kind {
         case .registrationCreate: return "merchantApply.title.create"
         case .registrationEdit: return "merchant.content.edit"
         default: return "merchant.content." + query.key
         }
+    }
+    private var isRegistrationForm: Bool {
+        switch kind { case .registrationCreate, .registrationEdit: return true; default: return false }
+    }
+    /// MP load states (index.wxml:32-47): 登录后填写报名 / 登录, or 报名信息加载失败 / 重试.
+    private var registrationLoadGate: AnyView? {
+        guard isRegistrationForm, c.snapshot == nil, !c.busy, applySuccessTopicID == nil else { return nil }
+        if c.issue == "merchant.content.signedOut" {
+            return AnyView(ContentUnavailableView {
+                Label {
+                    Text(verbatim: locale.pick("登录后填写报名", "Sign in to fill in the application"))
+                } icon: {
+                    Image(systemName: "person.crop.circle.badge.exclamationmark")
+                }
+            } actions: {
+                Button { showsApplySignIn = true } label: {
+                    Text("auth.signIn").frame(minHeight: CYSpacing.minTouchTarget)
+                }
+                .buttonStyle(.cy(.primary, .l))
+                .accessibilityIdentifier("merchantApply.signIn")
+            }
+            .accessibilityIdentifier("merchantApply.signInState"))
+        }
+        if c.issue == "merchant.content.loadFailed" {
+            return AnyView(ContentUnavailableView {
+                Label {
+                    Text(verbatim: locale.pick("报名信息加载失败", "Couldn't load the application"))
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle")
+                }
+            } description: {
+                if let message = c.serverMessage, !message.isEmpty { Text(verbatim: message) }
+            } actions: {
+                Button("action.retry") {
+                    Task { addressGeneration = UUID(); await model.load() }
+                }
+                .accessibilityIdentifier("merchantApply.reload")
+            }
+            .accessibilityIdentifier("merchantApply.loadFailed"))
+        }
+        // MP index.wxml:44-46: 403 is a permission empty, not a retryable load failure. No retry button.
+        if c.issue == "merchant.content.denied" {
+            let detail: String
+            if let message = c.serverMessage, !message.isEmpty { detail = message }
+            else { detail = locale.pick("当前状态不能修改", "This can't be changed in the current state") }
+            return AnyView(ContentUnavailableView {
+                Label {
+                    if isApplyEdit { Text("merchantApplyXcx.editBlockTitle") }
+                    else { Text(verbatim: locale.pick("当前身份不能提交商家报名", "This identity can't submit a merchant application")) }
+                } icon: {
+                    Image(systemName: "lock")
+                }
+            } description: {
+                Text(verbatim: detail)
+            } actions: {
+                Button("action.back") { dismiss() }
+                    .accessibilityIdentifier("merchantApply.permission.back")
+            }
+            .accessibilityIdentifier("merchantApply.permission"))
+        }
+        return nil
+    }
+    /// MP `isRejectedRegistration`: status 2 or 3 with auditStatus 2.
+    private var applyResubmittedAfterRejection: Bool {
+        guard isApplyEdit, let value = c.snapshot?.value else { return false }
+        let status = value["status"].integer
+        let audit = value["auditStatus"].integer
+        return (status == 2 || status == 3) && audit == 2
     }
     /// G2 pages-ops (MP topic/merchantapply/index.wxml:203-206): 提交报名 / 保存修改; other editors keep 下一步.
     private var primaryActionKey: String {
@@ -260,8 +339,9 @@ import SwiftUI
             MerchantApplySuccessSummaryView(
                 saved: isApplyEdit,
                 lines: applyTarget ?? [],
+                resubmitted: applyResubmittedAfterRejection,
                 onViewProgress: topicID > 0 ? { showsApplyProgress = true } : nil,
-                // MP shows 返回商家首页 only after an edit (index.wxml:203-206).
+                // MP shows 返回商家首页 only after an edit (index.wxml:208-210).
                 onBackHome: isApplyEdit ? { dismiss() } : nil)
         }
         .accessibilityIdentifier("merchantApply.success")
@@ -325,6 +405,33 @@ import SwiftUI
         Binding(get: { (text["picUrl"] ?? "").split(separator: ",").map(String.init).filter { !$0.isEmpty } },
                 set: { binding("picUrl").wrappedValue = $0.prefix(MerchantApplyXcx.maximumPhotos).joined(separator: ",") })
     }
+    /// MP textarea maxlength 500 (index.wxml:102-104).
+    private var applyRuleBinding: Binding<String> {
+        Binding(get: { text["activityDesc"] ?? "" }, set: { binding("activityDesc").wrappedValue = String($0.prefix(500)) })
+    }
+    /// MP index.wxml:110-129: empty state is 上传现场照片 + 5:3 hint; with photos, 添加照片 opens the same picker.
+    @ViewBuilder private var applyPhotoRow: some View {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            Text("merchantApply.pic.title")
+            Button { showApplyPicker = true } label: {
+                if applyPicBinding.wrappedValue.isEmpty {
+                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                        Text(verbatim: locale.pick("上传现场照片", "Upload site photos"))
+                        Text("merchantApplyXcx.photosHint").foregroundStyle(.secondary)
+                    }
+                } else {
+                    HStack {
+                        Text(verbatim: locale.pick("添加照片", "Add photos"))
+                        Spacer()
+                        Text(verbatim: "\(applyPicBinding.wrappedValue.count)/\(MerchantApplyXcx.maximumPhotos)")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .accessibilityIdentifier("merchantApply.pic.open")
+            .accessibilityValue(Text("a11y.value.ofTotal \(applyPicBinding.wrappedValue.count) \(MerchantApplyXcx.maximumPhotos)"))
+        }
+    }
     private func addressContext(_ source: MerchantContentSnapshot) -> AddressConfirmation {
         .init(scope: source.scope, observedAt: source.observedAt, generation: addressGeneration,
               fields: Dictionary(uniqueKeysWithValues: Self.addressFields.map { ($0, Data((text[$0] ?? "").utf8)) }))
@@ -348,18 +455,24 @@ import SwiftUI
             }
             if let shop = applyShop, !shop.isEmpty { applyShopSection(shop) }
             Section("merchant.content.registrationContent") {
-                // R7-PC-B3-2: MP merchantapply map picker + ≤9 photos + 承接说明 replace the raw address/coordinate/picUrl fields.
-                field("addressName")
+                // MP form has no 场地名称 field. addressName still rides the POI payload; it is not a row.
                 Button { showApplyPicker = true } label: {
                     LabeledContent("merchantApply.location.field", value: applyLocationBinding.wrappedValue?.address ?? appLocalized("merchantApply.location.placeholder", locale: locale))
                 }
                 .accessibilityIdentifier("merchantApply.location.open")
-                if !(text["picUrl"] ?? "").isEmpty {
-                    LabeledContent("merchantApply.pic.title", value: "\(applyPicBinding.wrappedValue.count)/\(MerchantApplyXcx.maximumPhotos)")
-                        .accessibilityValue(Text("a11y.value.ofTotal \(applyPicBinding.wrappedValue.count) \(MerchantApplyXcx.maximumPhotos)"))
+                // MP index.wxml:99-108: 承接说明 sits on the form, maxlength 500.
+                VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                    Text("merchantApply.rule.title")
+                    TextField("merchantApply.rule.placeholder", text: applyRuleBinding, axis: .vertical)
+                        .lineLimit(3...8)
+                        .accessibilityIdentifier("merchant.content.field.activityDesc")
+                    Text(verbatim: "\(applyRuleBinding.wrappedValue.count)/500")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
                 }
-                field("limitNum")
-                if case .registrationCreate = kind { field("cooperateDate") }
+                applyPhotoRow
+                if case .registrationEdit = kind { applyGuestLimitField }
             }
             if case .registrationCreate = kind { applyDateSection }
             if case .registrationEdit = kind, let block = MerchantApplyXcx.editBlock(status: s.value["status"].integer, auditStatus: s.value["auditStatus"].integer,
@@ -517,18 +630,41 @@ import SwiftUI
         }
         return draft
     }
-    /// Source 可配合的时间 group: date range from today, same-day allowed; plus the first missing item hint.
+    /// MP 限定人数 / placeholder 不填则不限 (index.wxml:160-165).
+    private var applyGuestLimitField: some View {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            Text(verbatim: locale.pick("限定人数", "Guest limit"))
+            TextField(locale.pick("不填则不限", "Leave blank for no limit"), text: binding("limitNum"))
+                .keyboardType(.numberPad)
+                .accessibilityIdentifier("merchant.content.field.limitNum")
+                .accessibilityLabel(Text(verbatim: locale.pick("限定人数", "Guest limit")))
+        }
+    }
+    /// Source 可配合的时间 group: 可配合日期, 每日可接待时段 (选填), 限定人数.
+    /// The success sentence 主理人确认后生效 stays on the success screen, not under this group.
     @ViewBuilder private var applyDateSection: some View {
         Section {
-            if applyDays == nil {
-                Button("merchantApplyXcx.pickDates") { applyStart = Date(); applyEnd = Date(); applyDays = applyStart...applyEnd; dirty = true }
-                    .accessibilityIdentifier("merchantApply.pickDates")
-            } else {
-                DatePicker("merchantApplyXcx.startDay", selection: $applyStart, in: Calendar.current.startOfDay(for: Date())..., displayedComponents: .date)
-                DatePicker("merchantApplyXcx.endDay", selection: $applyEnd, in: applyStart..., displayedComponents: .date)
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                Text(verbatim: locale.pick("可配合日期", "Dates you can host"))
+                if applyDays == nil {
+                    Button("merchantApplyXcx.pickDates") { applyStart = Date(); applyEnd = Date(); applyDays = applyStart...applyEnd; dirty = true }
+                        .accessibilityIdentifier("merchantApply.pickDates")
+                } else {
+                    DatePicker("merchantApplyXcx.startDay", selection: $applyStart, in: Calendar.current.startOfDay(for: Date())..., displayedComponents: .date)
+                    DatePicker("merchantApplyXcx.endDay", selection: $applyEnd, in: applyStart..., displayedComponents: .date)
+                }
             }
-            Text("merchantApplyXcx.locationPurpose").font(.caption).foregroundStyle(.secondary)
-            Text("merchantApplyXcx.photosHint").font(.caption).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                HStack(spacing: CYSpacing.xs) {
+                    Text(verbatim: locale.pick("每日可接待时段", "Daily hosting hours"))
+                    Text(verbatim: locale.pick("选填", "Optional"))
+                        .foregroundStyle(.secondary)
+                }
+                TextField(locale.pick("点击选择时段", "Choose a time range"), text: binding("cooperateDate"))
+                    .accessibilityIdentifier("merchant.content.field.cooperateDate")
+                    .accessibilityLabel(Text(verbatim: locale.pick("每日可接待时段", "Daily hosting hours")))
+            }
+            applyGuestLimitField
             let draft = registrationDraft()
             let missing = MerchantApplyXcx.allMissing(
                 address: text["address"] ?? "", startDay: draft.createStartDay, endDay: draft.createEndDay,
@@ -538,7 +674,7 @@ import SwiftUI
                 Text(verbatim: failure.message).font(.footnote).foregroundStyle(CYColor.warningText)
                     .accessibilityIdentifier("merchantApply.missing." + String(describing: failure.kind))
             }
-        } header: { Text("merchantApplyXcx.timeGroup") } footer: { Text("merchantApplyXcx.notAWin") }
+        } header: { Text("merchantApplyXcx.timeGroup") }
         .onChange(of: applyStart) { _, start in if applyEnd < start { applyEnd = start }; if applyDays != nil { applyDays = start...max(start, applyEnd); dirty = true } }
         .onChange(of: applyEnd) { _, end in if applyDays != nil { applyDays = applyStart...max(applyStart, end); dirty = true } }
     }

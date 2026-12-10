@@ -4,28 +4,38 @@ struct ClubOpsSettlementSummaryCard: View {
     @Environment(\.locale) private var locale
     let summary: ClubOpsSettlementSummary
     var body: some View {
-        // Mini-program .settled-card: caption, then one large tabular amount; unknown stays 「金额待核验」, never 0.
-        // CLB-r10-nat-settlement-06: a LabeledContent row (amount `.monospacedDigit()`) instead of a hero card.
+        // Mini-program .settled-card (pages/club/settlement/index.wxml): caption, then the server amount.
+        // Unverified is the visible 「金额待核验」, never 0 and never an em dash.
         Section {
-            LabeledContent {
-                Group {
-                    if let amount = summary.settledAmountText { Text(verbatim: amount).monospacedDigit() }
-                    else {
-                        Text(verbatim: ClubOpsGovernanceCount.unknownDisplay).monospacedDigit()
-                            .accessibilityLabel(Text("clubOps.settlement.amountUnverified", tableName: "ClubOpsCustomer"))
-                    }
-                }
-                .accessibilityIdentifier("club.gov.fact.settledAmountStatus")
-            } label: {
+            VStack(alignment: .leading, spacing: CYSpacing.s2_5) {
                 Text("clubOps.settlement.settledLabel", tableName: "ClubOpsCustomer")
+                    .cyText(.caption)
+                    .foregroundStyle(CYColor.textTertiary)
+                settledAmount
+                    .cyText(.data2XL)
+                    .foregroundStyle(CYColor.textPrimary)
+                if summary.unverifiedSettledCount > 0 {
+                    Text(verbatim: unverifiedCount)
+                        .cyText(.caption)
+                        .foregroundStyle(CYColor.textTertiary)
+                }
             }
-            if summary.unverifiedSettledCount > 0 {
-                Label(String(localized: LocalizedStringResource("clubOps.settlement.unverifiedCount \(summary.unverifiedSettledCount)", table: "ClubOpsCustomer", locale: locale)),
-                      systemImage: "questionmark.circle")
-                    .font(.subheadline)
-                    .foregroundStyle(CYColor.warningText)
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("club.gov.fact.settledAmountStatus")
         }
+    }
+
+    @ViewBuilder private var settledAmount: some View {
+        if let amount = summary.settledAmountText {
+            Text(verbatim: amount)
+        } else {
+            Text("clubOps.settlement.amountUnverified", tableName: "ClubOpsCustomer")
+        }
+    }
+
+    private var unverifiedCount: String {
+        String(localized: LocalizedStringResource("clubOps.settlement.unverifiedCount \(summary.unverifiedSettledCount)", table: "ClubOpsCustomer", locale: locale))
     }
 }
 
@@ -43,9 +53,7 @@ struct ClubOpsSettlementOwnerOnlyWithdraw: View {
     }
 }
 
+/// The live settlement page (de13d8e3) does not paint a footer under 各主题结算.
 struct ClubOpsSettlementFootnote: View {
-    var body: some View {
-        Text("clubOps.settlement.footnote", tableName: "ClubOpsCustomer").font(.footnote).foregroundStyle(.secondary)
-            .accessibilityIdentifier("clubOps.settlement.footnote")
-    }
+    var body: some View { EmptyView() }
 }

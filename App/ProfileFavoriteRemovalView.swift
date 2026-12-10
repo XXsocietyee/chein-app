@@ -55,241 +55,153 @@ private struct ProfileFavoriteRemovalLifecycleEvidence: ViewModifier {
     }
 }
 
-/// No nil/disabled production button. A reviewed factory must supply the exact capability.
+/// Saved-post removal from 我的收藏. Live mylike (de13d8e3): ··· opens an immediate
+/// option sheet titled 帖文操作 whose only row is 取消收藏. That row unbookmarks at once.
+/// 取消 closes the sheet and does not write. A known removal drops the card. A refusal
+/// says 操作失败; a write whose result did not come back says 网络错误，请重试.
 @MainActor struct ProfileFavoriteRemovalEntry: View {
     let post: SquarePost
     let scope: UUID
     let controller: ProfileFavoriteRemovalController
     let isCurrent: () -> Bool
     let onRemoved: () async -> Void
-    /// A4-05 (mylike.wxml:25-27): the saved-post card keeps 取消收藏 behind a ··· menu instead of a row of its own.
+    /// A4-05 (mylike.wxml:25-27): the saved-post card keeps 取消收藏 behind ···.
     var presentsAsMenu = false
-    @State private var presentation: ProfileFavoriteRemovalPresentation?
+    @State private var active: ProfileFavoriteRemovalPresentation?
+    @State private var showChoice = false
+    @State private var removing = false
+    @State private var failure: LocalizedStringKey?
     @State private var lifecycle = ProfileFavoriteRemovalLifecycleDiagnostics()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
     var body: some View {
         Group {
             if isCurrent(), controller.isAvailable(post: post, collectionScope: scope) {
-                if presentsAsMenu {
-                    Menu {
-                        openButton
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .imageScale(.large)
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel(Text("profile.favoriteRemoval.more"))
-                    .accessibilityIdentifier("profile.favoriteRemoval.more.\(post.id)")
-                    .disabled(controller.isBusy)
-                } else {
-                    openButton
-                }
+                opener
             }
         }
-        .cySheet(item: $presentation) { value in Group {
-            ProfileFavoriteRemovalSheet(presentation: value, contents: post.contents, controller: controller,
-                isCurrent: isCurrent, onRemoved: onRemoved, diagnostics: lifecycle)
-        }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        }
-        .onAppear { lifecycle.record("entryHost.appeared", scene: scenePhase, presentation: presentation, controller: controller) }
+        .confirmationDialog(Text(verbatim: appLocalized("square.cloud.postActions", locale: locale)),
+                            isPresented: $showChoice, titleVisibility: .visible) { choiceActions }
+        .onChange(of: showChoice) { _, shown in if !shown { choiceDismissed() } }
+        .cyToast(message: $failure, tone: .warning)
+        .onAppear { lifecycle.record("entryHost.appeared", scene: scenePhase, presentation: active, controller: controller) }
         .onChange(of: scope) { _, _ in
-            lifecycle.record("entryHost.scopeChanged", scene: scenePhase, presentation: presentation, controller: controller)
-            close()
+            lifecycle.record("entryHost.scopeChanged", scene: scenePhase, presentation: active, controller: controller)
+            abandon()
         }
         .onChange(of: scenePhase) { _, value in
-            lifecycle.record("entryHost.sceneChanged", scene: value, presentation: presentation, controller: controller)
-            if value != .active { close() }
+            lifecycle.record("entryHost.sceneChanged", scene: value, presentation: active, controller: controller)
+            if value != .active { abandon() }
         }
         .onDisappear {
-            lifecycle.record("entryHost.disappeared", scene: scenePhase, presentation: presentation, controller: controller)
-            close()
+            lifecycle.record("entryHost.disappeared", scene: scenePhase, presentation: active, controller: controller)
+            abandon()
         }
     }
-    private var openButton: some View {
-        Button("profile.favoriteRemoval.open", role: .destructive) {
-            lifecycle.record("entry.tap", scene: scenePhase, presentation: presentation, controller: controller)
-            guard scenePhase == .active else {
-                lifecycle.record("entry.rejectedScene", scene: scenePhase, presentation: presentation, controller: controller)
-                return
+    @ViewBuilder private var opener: some View {
+        if presentsAsMenu {
+            Button(action: open) {
+                Image(systemName: "ellipsis.circle")
+                    .imageScale(.large)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
-            guard isCurrent() else {
-                lifecycle.record("entry.rejectedCurrent", scene: scenePhase, presentation: presentation, controller: controller)
-                return
-            }
-            guard let id = controller.begin(post: post, collectionScope: scope) else {
-                lifecycle.record("entry.rejectedBegin", scene: scenePhase, presentation: presentation, controller: controller)
-                return
-            }
-            presentation = .init(id: id, postID: post.id, scope: scope)
-            lifecycle.record("entry.opened", scene: scenePhase, presentation: presentation, controller: controller)
-        }.disabled(controller.isBusy)
-            .accessibilityIdentifier("profile.favoriteRemoval.open.\(post.id)")
+            .accessibilityLabel(Text("ui.cloud05.admission.more"))
+            .accessibilityIdentifier("profile.favoriteRemoval.more.\(post.id)")
+            .disabled(controller.isBusy || removing)
             .modifier(ProfileFavoriteRemovalLifecycleEvidence(diagnostics: lifecycle))
+        } else {
+            Button("square.cloud.removeBookmark", action: open)
+                .disabled(controller.isBusy || removing)
+                .accessibilityIdentifier("profile.favoriteRemoval.open.\(post.id)")
+                .modifier(ProfileFavoriteRemovalLifecycleEvidence(diagnostics: lifecycle))
+        }
     }
-    private func close() {
-        presentation?.finish(controller: controller, isCurrent: isCurrent, onRemoved: onRemoved)
-        presentation = nil
+    /// Native action list (§7): the one 取消收藏 row, then 取消.
+    @ViewBuilder private var choiceActions: some View {
+        Button("square.cloud.removeBookmark") { commit() }
+            .accessibilityIdentifier("profile.favoriteRemoval.confirm")
+        Button("common.cancel", role: .cancel) { showChoice = false }
+            .accessibilityIdentifier("profile.favoriteRemoval.close")
+    }
+    private func open() {
+        lifecycle.record("entry.tap", scene: scenePhase, presentation: active, controller: controller)
+        guard scenePhase == .active else {
+            lifecycle.record("entry.rejectedScene", scene: scenePhase, presentation: active, controller: controller)
+            return
+        }
+        guard isCurrent(), !controller.isBusy, !removing else {
+            lifecycle.record("entry.rejectedCurrent", scene: scenePhase, presentation: active, controller: controller)
+            return
+        }
+        showChoice = true
+        lifecycle.record("entry.opened", scene: scenePhase, presentation: active, controller: controller)
+    }
+    /// The row is the action. Live `immediate` option sheet: no second question, and the
+    /// default confirm word 确定 is not shown. Cancel stays 取消.
+    private func commit() {
+        lifecycle.record("entry.commit", scene: scenePhase, presentation: active, controller: controller)
+        guard !removing, scenePhase == .active, isCurrent(), !controller.isBusy,
+              let id = controller.begin(post: post, collectionScope: scope) else {
+            lifecycle.record("entry.rejectedBegin", scene: scenePhase, presentation: active, controller: controller)
+            return
+        }
+        let presentation = ProfileFavoriteRemovalPresentation(id: id, postID: post.id, scope: scope)
+        active = presentation
+        removing = true
+        showChoice = false
+        Task { await remove(presentation) }
+    }
+    private func remove(_ presentation: ProfileFavoriteRemovalPresentation) async {
+        defer { removing = false }
+        guard !presentation.isFinished else { return }
+        guard scenePhase == .active, isCurrent(), controller.presentationID == presentation.id else {
+            presentation.finish(controller: controller, isCurrent: isCurrent, onRemoved: onRemoved)
+            return
+        }
+        // The row sends bookmark 0. prepare does not read /api/creativesquare/info.
+        await controller.prepare(presentation.id)
+        guard !presentation.isFinished, controller.presentationID == presentation.id else { return }
+        if controller.phase == .reviewed, let review = controller.review {
+            guard scenePhase == .active, isCurrent() else {
+                presentation.finish(controller: controller, isCurrent: isCurrent, onRemoved: onRemoved)
+                return
+            }
+            await controller.confirm(review)
+        }
+        guard !presentation.isFinished, controller.presentationID == presentation.id else { return }
+        switch controller.phase {
+        case .failed: failure = "i18nR3.actionFailed" // A body came back and its code was not 200.
+        case .unknown: failure = "club.follow.networkFailed" // The request did not come back.
+        case .removed: break // Code 200 drops the card. No success toast.
+        default: break
+        }
+        lifecycle.record("entry.finished", scene: scenePhase, presentation: presentation, controller: controller)
+        presentation.finish(controller: controller, isCurrent: isCurrent, onRemoved: onRemoved)
+        if active?.id == presentation.id { active = nil }
+    }
+    private func choiceDismissed() {
+        lifecycle.record("entry.choiceDismissed", scene: scenePhase, presentation: active, controller: controller)
+        guard !removing else { return }
+    }
+    private func abandon() {
+        showChoice = false
+        let current = active
+        active = nil
+        removing = false
+        current?.finish(controller: controller, isCurrent: isCurrent, onRemoved: onRemoved)
     }
 }
 
-/// This owner stays mounted when an unresolved post disappears from the saved list
-/// or successful reconciliation clears its journal row. It never creates a write review.
+/// Live mylike does not open a second screen after a removal. The card stays only when
+/// the write was refused or did not come back, and the next 取消收藏 sends bookmark 0 again.
 @MainActor struct ProfileFavoriteRecoverySection: View {
     let scope: UUID
     let controller: ProfileFavoriteRemovalController
     let isCurrent: () -> Bool
     let onRemoved: () async -> Void
-    @State private var presentation: ProfileFavoriteRemovalPresentation?
-    @State private var lifecycle = ProfileFavoriteRemovalLifecycleDiagnostics()
-    @State private var readRevision = 0
-    @Environment(\.scenePhase) private var scenePhase
-    private var availability: ProfileFavoriteRemovalController.RecoveryAvailability {
-        _ = readRevision
-        return isCurrent() ? controller.recoveryAvailability(collectionScope: scope) : .unavailable
-    }
     var body: some View {
-        Group {
-            switch availability {
-            case .unavailable: EmptyView()
-            case .unreadable:
-                Section {
-                    Text("profile.favoriteRecovery.unreadable", tableName: "ProfileSettingsFavorites")
-                    Button("action.retry") { readRevision &+= 1 }
-                        .accessibilityIdentifier("profile.favoriteRecovery.retry")
-                }
-            case .pending(let ids):
-                // Keep a rendered section while its result sheet is open, even
-                // after the successful readback removes the last pending row.
-                if !ids.isEmpty || presentation != nil {
-                    Section {
-                        Text("profile.favoriteRecovery.explanation", tableName: "ProfileSettingsFavorites")
-                        ForEach(ids, id: \.self) { postID in
-                            Button {
-                                guard scenePhase == .active, isCurrent(),
-                                      let id = controller.beginRecovery(postID: postID, collectionScope: scope) else { return }
-                                presentation = .init(id: id, postID: postID, scope: scope)
-                            } label: {
-                                HStack {
-                                    Text("profile.favoriteRecovery.check", tableName: "ProfileSettingsFavorites")
-                                    Text(verbatim: String(postID))
-                                }
-                            }.disabled(controller.isBusy)
-                                .accessibilityIdentifier("profile.favoriteRecovery.open.\(postID)")
-                        }
-                    } header: { Text("profile.favoriteRecovery.title", tableName: "ProfileSettingsFavorites") }
-                }
-            }
-        }
-        .cySheet(item: $presentation) { value in Group {
-            ProfileFavoriteRemovalSheet(presentation: value, controller: controller,
-                isCurrent: isCurrent, onRemoved: onRemoved, diagnostics: lifecycle)
-        }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        }
-        .onAppear { lifecycle.record("recoveryHost.appeared", scene: scenePhase, presentation: presentation, controller: controller) }
-        .onChange(of: scope) { _, _ in
-            lifecycle.record("recoveryHost.scopeChanged", scene: scenePhase, presentation: presentation, controller: controller)
-            close()
-        }
-        .onChange(of: scenePhase) { _, value in
-            lifecycle.record("recoveryHost.sceneChanged", scene: value, presentation: presentation, controller: controller)
-            if value != .active { close() }
-        }
-        .onDisappear {
-            lifecycle.record("recoveryHost.disappeared", scene: scenePhase, presentation: presentation, controller: controller)
-            close()
-        }
+        EmptyView()
+            .accessibilityHidden(true)
     }
-    private func close() {
-        presentation?.finish(controller: controller, isCurrent: isCurrent, onRemoved: onRemoved)
-        presentation = nil
-    }
-}
-
-@MainActor private struct ProfileFavoriteRemovalSheet: View {
-    let presentation: ProfileFavoriteRemovalPresentation
-    var contents: String? = nil
-    let controller: ProfileFavoriteRemovalController
-    let isCurrent: () -> Bool
-    let onRemoved: () async -> Void
-    var diagnostics: ProfileFavoriteRemovalLifecycleDiagnostics? = nil
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var scenePhase
-    private var current: Bool {
-        !presentation.isFinished && isCurrent() && controller.presentationID == presentation.id &&
-            controller.isAvailable(postID: presentation.postID, collectionScope: presentation.scope)
-    }
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    if let contents { Text(verbatim: contents).lineLimit(6) }
-                    LabeledContent("profile.favoriteRemoval.postID", value: String(presentation.postID))
-                    Text("profile.favoriteRemoval.explanation")
-                }
-                if !current { Section { Text("profile.favoriteRemoval.changed") } }
-                else {
-                    Section {
-                        switch controller.phase {
-                        case .idle: Text("profile.favoriteRemoval.changed")
-                        case .loading, .working: ProgressView("profile.favoriteRemoval.working")
-                        case .reviewed:
-                            if let review = controller.review {
-                                Button("profile.favoriteRemoval.confirm", role: .destructive) {
-                                    Task { guard scenePhase == .active, current else { return }; await controller.confirm(review) }
-                                }.accessibilityIdentifier("profile.favoriteRemoval.confirm")
-                            }
-                        case .failed:
-                            CYSectionFailure {
-                                Text("profile.favoriteRemoval.failed")
-                            } actions: {
-                                Button("action.retry") {
-                                    Task { guard scenePhase == .active, current else { return }; await controller.retryPreparation(presentation.id) }
-                                }.accessibilityIdentifier("profile.favoriteRemoval.retry")
-                            }
-                        case .unknown:
-                            Text("profile.favoriteRemoval.unknown")
-                            Button("profile.favoriteRemoval.check") {
-                                Task { guard scenePhase == .active, current else { return }; await controller.reconcile(presentation.id) }
-                            }.accessibilityIdentifier("profile.favoriteRemoval.check")
-                        case .removed:
-                            Text("profile.favoriteRecovery.removed", tableName: "ProfileSettingsFavorites")
-                            Button("action.done") { close() }.accessibilityIdentifier("profile.favoriteRemoval.done")
-                        }
-                    }
-                }
-            }
-            .navigationTitle(Text("profile.favoriteRemoval.title")).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) {
-                Button("action.close") { close() }.accessibilityIdentifier("profile.favoriteRemoval.close")
-            } }
-            .modifier(ProfileFavoriteRemovalLifecycleEvidence(diagnostics: diagnostics))
-            .task(id: presentation.id) {
-                diagnostics?.record("sheet.prepareEntered", scene: scenePhase, presentation: presentation, controller: controller)
-                guard scenePhase == .active else {
-                    diagnostics?.record("sheet.prepareRejectedScene", scene: scenePhase, presentation: presentation, controller: controller)
-                    return
-                }
-                guard current else {
-                    diagnostics?.record("sheet.prepareRejectedCurrent", scene: scenePhase, presentation: presentation, controller: controller)
-                    return
-                }
-                await controller.prepare(presentation.id)
-                diagnostics?.record("sheet.prepareReturned", scene: scenePhase, presentation: presentation, controller: controller)
-            }
-            .onDisappear {
-                diagnostics?.record("sheet.disappeared", scene: scenePhase, presentation: presentation, controller: controller)
-                finish()
-            }
-        }
-    }
-    private func finish() {
-        diagnostics?.record("sheet.finish", scene: scenePhase, presentation: presentation, controller: controller)
-        presentation.finish(controller: controller, isCurrent: isCurrent, onRemoved: onRemoved)
-    }
-    private func close() { finish(); dismiss() }
 }

@@ -10,7 +10,28 @@ import SwiftUI
                 orders: { AnyView(ProfileOrdersView(reader: session.profileReader, lifecycleCoordinator: session.orderLifecycleCoordinator)) },
                 tickets: { AnyView(SessionTicketWalletHost(isPushed: true, focusTopicID: topic.id).environmentObject(session)) },
                 play: { AnyView(SessionPlayRuntimeView(session: session, destination: .journey(.topic(topic.id)))) },
-                consentService: { session.makePlayerContentRound4Service() })
+                consentService: { session.makePlayerContentRound4Service() },
+                loadQuote: { promo in
+                    guard let token = session.token, AuthRequestBuilder.isValidToken(token),
+                          let api = session.regionalConfiguration?.apiConfiguration else { throw TopicPurchaseQuoteFailure.failed }
+                    let request = try TopicPurchaseQuoteRequest(ownerID: topic.id, promoCode: promo)
+                    return try await TopicPurchaseQuoteClient(configuration: api, transport: session.runtimeHTTPTransport).quote(request, token: token)
+                },
+                loadProducts: {
+                    guard let api = session.regionalConfiguration?.apiConfiguration else { return [] }
+                    let token = session.token.flatMap { AuthRequestBuilder.isValidToken($0) ? $0 : nil }
+                    return (try? await TopicPurchaseQuoteClient(configuration: api, transport: session.runtimeHTTPTransport).products(token: token)) ?? []
+                },
+                loadParticipant: {
+                    let phone = await session.participantBoundPhone()
+                    let rows = (try? await session.participantReader.profileParticipants()) ?? []
+                    let chosen = rows.first(where: \.isDefault) ?? rows.first { !$0.fullName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                    let name = chosen?.fullName.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    let bound = phone?.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let number = (bound?.isEmpty == false ? bound : nil) ?? chosen?.mobilePhone ?? ""
+                    if name.isEmpty, number.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return nil }
+                    return TopicPurchaseParticipant(name: name, phone: number)
+                })
                 .id(session.sessionRevision)
                 .onAppear {
                     flow.ticketAttribution = ticketSource?.topicID == topic.id ? ticketSource : nil

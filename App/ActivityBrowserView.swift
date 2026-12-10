@@ -4,187 +4,110 @@ import SwiftUI
 /// This identity does not select a gameplay mode.
 private struct ActivityListDestination: Hashable { let id: Int }
 
-private enum ActivityBrowserFilter: String, CaseIterable, Identifiable {
-    case all, live, upcoming, ended
-    var id: String { rawValue }
-    var systemImage: String {
-        switch self {
-        case .all: return CYChipIcons.all
-        case .live: return "flame.fill"
-        case .upcoming: return "calendar"
-        case .ended: return "checkmark.circle"
-        }
-    }
-    func title(locale: Locale) -> String {
-        switch self {
-        case .all: return locale.pick("全部", "All")
-        case .live: return appLocalized("activity.list.state.live", locale: locale)
-        case .upcoming: return appLocalized("activity.list.state.upcoming", locale: locale)
-        case .ended: return appLocalized("activity.list.state.ended", locale: locale)
-        }
-    }
-}
-
+/// Player activity stream the home page opens (`pages/index/index` 活动 tab, `loadBottomActivityList`).
+/// Official events stay on `OfficialEventsBrowserView`. The 城瘾玩法 page loads server articles
+/// (`subpackageA/pages/infomation`); this screen does not ship invented guide bodies.
 @MainActor struct ActivityBrowserView: View {
     let reader: any ActivityReading
     var playReaderForActivity: ((Int)->PlaySessionReader)? = nil
     var peopleProfile: ActivityPeopleProfileContext? = nil
     var registrationEnabled=false
     @StateObject private var model = ActivityListModel()
-    @State private var query = ""
-    @State private var filter: ActivityBrowserFilter = .all
     @State private var path: [ActivityListDestination] = []
-    @State private var showsPlayGuide = false
     @State private var readerChange: UInt64 = 0
     @State private var loads = SignedInContentDetailLoadOwner()
     /// Activity cards zoom into the detail they open (iOS 18+; a plain push on iOS 17 and under Reduce Motion).
     @Namespace private var hero
     @Environment(\.locale) private var locale
+    @Environment(\.openURL) private var openURL
+    @Environment(\.timeZone) private var timeZone
     private var identity: ActivityListReadIdentity { _ = readerChange; return ActivityListReadIdentity(reader) }
-    private var filteredItems: [ActivitySummary] {
-        guard filter != .all else { return model.items }
-        return model.items.filter { item in
-            guard let state = E1ActivityState.of(start: item.startDate, end: item.endDate) else { return false }
-            switch filter {
-            case .all: return true
-            case .live: return state == .live
-            case .upcoming: return state == .upcoming
-            case .ended: return state == .ended
-            }
-        }
-    }
     var body: some View {
         NavigationStack(path: $path) {
             ZStack {
                 CYDS.Tone.bg.ignoresSafeArea()
                 if !reader.activityListIsConfigured {
-                    ContentUnavailableView {
-                        Label { Text("activity.unavailable") } icon: { Image(systemName: "network.slash") }
-                    } description: {
-                        Text(LocalizedStringKey(reader.activityListUnavailableMessageKey ?? "auth.notConfigured"))
-                    }
-                } else if model.identity != identity || (model.isLoading && model.items.isEmpty) {
+                    CYEmptyState(
+                        systemImage: "network.slash",
+                        "activity.unavailable",
+                        detail: LocalizedStringKey(reader.activityListUnavailableMessageKey ?? "auth.notConfigured"),
+                        kind: .offline
+                    )
+                } else if model.identity != identity || (model.isLoading && model.items.isEmpty && !model.failed) {
                     ScrollView {
-                        CYSkeleton(variant: .card, label: "activity.loading")
-                            .padding(.horizontal, CYDS.Space.pageX)
-                            .padding(.top, CYDS.Space.x3)
-                            .accessibilityIdentifier("activity.list.loading")
+                        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                            CYSkeleton(variant: .feedCard, label: "activity.loading")
+                            CYSkeleton(variant: .feedCard, label: "activity.loading")
+                        }
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.top, CYDS.Space.x3)
+                        .accessibilityIdentifier("activity.list.loading")
                     }
                     .scrollIndicators(.hidden)
                     .cyLoadSwapBranch()
                 } else if model.failed && model.items.isEmpty {
-                    ContentUnavailableView {
-                        Label { Text("activity.loadFailed").accessibilityIdentifier("activity.list.error") } icon: { Image(systemName: "wifi.exclamationmark") }
-                    } actions: { CYStateActions {
-                        Button {
-                            loads.start { await model.load(reader: reader, reset: true, keyword: query) }
-                        } label: { Text("action.retry") }
-                        .buttonStyle(.cy(.secondary, fullWidth: false))
-                        .accessibilityIdentifier("activity.list.retry")
-                    } }
-                } else if model.items.isEmpty {
-                    ContentUnavailableView {
-                        Label { Text("activity.empty").accessibilityIdentifier("activity.list.empty") } icon: { Image(systemName: "map") }
-                    } description: {
-                        Text("activity.emptyHint")
+                    activityIssue(
+                        "square.cloud.eventListLoadFailed",
+                        messageIdentifier: "activity.list.error",
+                        actionIdentifier: "activity.list.retry"
+                    ) {
+                        loads.start { await model.load(reader: reader, reset: true, keyword: "") }
                     }
+                } else if model.items.isEmpty {
+                    activityIssue(
+                        "homeFeed.activitiesEmpty",
+                        systemImage: "tray",
+                        messageIdentifier: "activity.list.empty",
+                        kind: .generic
+                    )
                 } else {
                     ScrollView {
-                        LazyVStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                            filterChipRail
-                            if filteredItems.isEmpty {
-                                ContentUnavailableView {
-                                    Label { Text("activity.empty") } icon: { Image(systemName: "map") }
-                                } description: {
-                                    Text("activity.emptyHint")
-                                }
-                                .padding(.horizontal, CYDS.Space.pageX)
-                                .padding(.top, CYDS.Space.x6)
-                            } else {
-                                ForEach(Array(filteredItems.enumerated()), id: \.element.id) { index, item in
-                                    NavigationLink(value: ActivityListDestination(id: item.id)) {
-                                        ActivityBrowserPhotoCard(item: item, index: index)
-                                            .cyHeroSource(item.id, in: hero, cornerRadius: CYDS.Radius.card)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .padding(.horizontal, CYDS.Space.pageX)
+                        LazyVStack(alignment: .leading, spacing: CYDS.Space.x5) {
+                            ForEach(Array(model.items.enumerated()), id: \.element.id) { index, item in
+                                streamRow(item)
                                     .cyPageArrival("activity-list", index: index)
-                                    .accessibilityIdentifier("activity.row.\(item.id)")
-                                }
                             }
                             if model.failed {
-                                // mp-states r3: a failed next page says what failed, with its retry inside the same row.
-                                CYSectionFailure {
-                                    Text("activity.list.more.failed")
-                                } actions: {
-                                    Button("action.retry") {
-                                        loads.start { await model.load(reader: reader, reset: false, keyword: query) }
-                                    }
-                                    .buttonStyle(.cy(.secondary, fullWidth: false))
-                                    .disabled(model.isLoading)
-                                    .accessibilityIdentifier("activity.list.loadMore")
+                                activityIssue(
+                                    "activity.list.more.failed",
+                                    messageIdentifier: "activity.list.more.error",
+                                    actionIdentifier: "activity.list.loadMore"
+                                ) {
+                                    loads.start { await model.load(reader: reader, reset: false, keyword: "") }
                                 }
-                                .padding(.horizontal, CYDS.Space.pageX)
                             } else if model.hasMore {
-                                CYLoadMoreRow("activity.loadMore", isLoading: model.isLoading) {
-                                    loads.start { await model.load(reader: reader, reset: false, keyword: query) }
+                                CYLoadMoreRow("homeFeed.loadingMore", isLoading: model.isLoading) {
+                                    loads.start { await model.load(reader: reader, reset: false, keyword: "") }
                                 }
-                                .padding(.horizontal, CYDS.Space.pageX)
                                 .accessibilityIdentifier("activity.list.loadMore")
+                            } else if !model.isLoading {
+                                Text(verbatim: HomeIndexParityPresentation.noMoreFooterCopy(locale: locale))
+                                    .cyText(.meta)
+                                    .foregroundStyle(CYColor.textSecondary)
+                                    .frame(maxWidth: .infinity, alignment: .center)
+                                    .accessibilityIdentifier("activity.list.noMore")
                             }
-                            if model.isLoading {
-                                ProgressView("activity.loading")
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, CYDS.Space.x3)
+                            if model.isLoading, model.hasMore == false {
+                                CYLoadingState("homeFeed.loadingMore", messageIdentifier: "activity.list.loadingMore")
                             }
                         }
+                        .padding(.horizontal, CYDS.Space.pageX)
                         .padding(.top, CYDS.Space.x2)
                         .padding(.bottom, CYDS.Space.x8)
                     }
                     .scrollIndicators(.hidden)
                     .background(CYDS.Tone.bg.ignoresSafeArea())
-                    .refreshable { await loads.run { await model.load(reader: reader, reset: true, keyword: query) } }
+                    .refreshable { await loads.run { await model.load(reader: reader, reset: true, keyword: "") } }
                     .accessibilityIdentifier("activity.list.content")
                     .cyLoadSwapBranch()
                 }
             }
-            .cyLoadSwap(value: model.identity != identity || (model.isLoading && model.items.isEmpty))
+            .cyLoadSwap(value: model.identity != identity || (model.isLoading && model.items.isEmpty && !model.failed))
             .appNavigationTitle("activity.browse")
             .navigationBarTitleDisplayMode(.inline)
             .cyTransparentEdgeNav()
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        CYHaptics.selection.play()
-                        showsPlayGuide = true
-                    } label: {
-                        HStack(spacing: CYDS.Space.x1) {
-                            Image(systemName: "book.pages.fill")
-                            Text(verbatim: "玩法指南")
-                        }
-                        .cyText(.label)
-                        .foregroundStyle(CYDS.Tone.text)
-                        .padding(.horizontal, CYDS.Space.x3)
-                        .frame(minHeight: CYDS.Size.chip)
-                        .cyGlass(in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("activity.playGuide.entry")
-                }
-            }
-            .navigationDestination(isPresented: $showsPlayGuide) {
-                CYPlayGuideListView()
-            }
-            .searchable(text:$query,placement:.navigationBarDrawer(displayMode:.always),prompt:"activity.search")
-            .onSubmit(of:.search) { loads.start { await model.load(reader: reader, reset: true, keyword: query) } }
-            .onChange(of: query) { _, text in
-                if text.isEmpty, model.canClearSearch(reader: reader) {
-                    loads.start { await model.clearSearchIfNeeded(reader: reader) }
-                }
-            }
             .task(id: identity) {
-                if model.identity != identity { query = "" }
-                await loads.run { await model.resume(reader: reader, keyword: query) }
+                await loads.run { await model.resume(reader: reader, keyword: "") }
             }
             .onDisappear { loads.cancel(); model.cancelPending() }
             // Kept outside replaceable content, preserving a pushed Activity→topic route.
@@ -199,126 +122,245 @@ private enum ActivityBrowserFilter: String, CaseIterable, Identifiable {
         .cyDomainScreen(.player)
     }
 
-    private var filterChipRail: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: CYDS.Space.x2) {
-                ForEach(ActivityBrowserFilter.allCases) { item in
-                    CYFilterChip(
-                        verbatim: item.title(locale: locale),
-                        systemImage: item.systemImage,
-                        isSelected: filter == item
-                    ) {
-                        filter = item
-                    }
+    /// Title text keeps the accessibility identifier the activity list tests read as a static text.
+    /// `CYEmptyState` puts that identifier on the container, which those tests do not see.
+    @ViewBuilder private func activityIssue(
+        _ title: LocalizedStringKey,
+        systemImage: String = "exclamationmark.triangle",
+        messageIdentifier: String,
+        actionIdentifier: String? = nil,
+        kind: CYStateKind = .failure,
+        action: (() -> Void)? = nil
+    ) -> some View {
+        ContentUnavailableView {
+            Label {
+                Text(title).accessibilityIdentifier(messageIdentifier)
+            } icon: {
+                if let art = CYEmptyIllustration.kind(matching: systemImage) {
+                    CYEmptyIllustration(kind: art, size: 96)
+                } else {
+                    Image(systemName: kind.symbol)
                 }
             }
-            .padding(.horizontal, CYDS.Space.pageX)
+        } actions: {
+            if let action, let actionIdentifier {
+                CYStateActions {
+                    Button(action: action) { Text("action.retry") }
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
+                        .accessibilityIdentifier(actionIdentifier)
+                }
+            }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("activity.list.filter")
-        .cyHaptic(.selection, trigger: filter)
+    }
+
+    private func streamRow(_ item: ActivitySummary) -> some View {
+        let place = ActivityStreamFacts.place(item)
+        let placeURL = HomeFeedMapsLink.url(for: place)
+        return VStack(alignment: .leading, spacing: 0) {
+            NavigationLink(value: ActivityListDestination(id: item.id)) {
+                ActivityStreamCard(item: item, showsPlace: placeURL == nil)
+                    .cyHeroSource(item.id, in: hero, cornerRadius: CYDS.Radius.card)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("activity.row.\(item.id)")
+            if let placeURL, let place {
+                Button { openURL(placeURL) } label: {
+                    ActivityStreamStatusRow(label: "homeFeed.place") {
+                        Text(verbatim: place)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("accountCollection.coupon.openInMaps"))
+                .accessibilityValue(Text(verbatim: place))
+                .accessibilityIdentifier("activity.row.\(item.id).place")
+            }
+        }
     }
 }
 
-/// Full-bleed dark photo activity card using `CYPhotoCard` with bundled cover fallback.
-private struct ActivityBrowserPhotoCard: View {
+/// `pages/index/index.wxml` `v2-fcard` + `v2-status` for the 活动 stream.
+private struct ActivityStreamCard: View {
     let item: ActivitySummary
-    let index: Int
+    var showsPlace: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
 
-    private var titleText: Text {
-        ActivityPresentation.nonempty(item.name).map { Text(verbatim: $0) } ?? Text("activity.untitled")
-    }
-    private var metaLine: String? {
-        QuestifyCardText.metaLine(
-            date: QuestifyCardText.date(item.startDate, locale: locale, displayTimeZone: timeZone),
-            place: ActivityPresentation.place(item)
-        )
-    }
-    private var fallbackCover: Image {
-        index.isMultiple(of: 2) ? MPAsset.BannerCover.feNight : MPAsset.BannerCover.routeCityCover
+    private var eyebrow: LocalizedStringKey? {
+        switch item.productType {
+        case 1: return "homeFeed.type.orienteering"
+        case 2: return "homeFeed.type.freeExplore"
+        default: return nil
+        }
     }
 
+    /// `utils/index/feed-card.js`: drop 城市漫步, keep the first two names.
+    private var tags: [String] { item.feedCardTags }
+
     var body: some View {
-        CYPhotoCard(aspectRatio: typeSize.isAccessibilitySize ? 1.15 : 16.0 / 10.0) {
-            ZStack {
-                fallbackCover
-                    .resizable()
-                    .scaledToFill()
-                if let url = QuestifyCardArtwork.safeURL(item.imageURL) {
-                    CYAsyncImage(url: url) { phase in
-                        if let image = phase.image {
-                            image.resizable().scaledToFill()
-                        }
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            cover
+            VStack(alignment: .leading, spacing: 0) {
+                ActivityStreamStatusRow(label: "homeFeed.status.price", emphasis: true, showsDivider: true) {
+                    Text("activity.pinned.price \(LocaleDisplay.money(item.minimumAmount ?? 0, locale: locale))")
+                }
+                ActivityStreamStatusRow(label: "homeFeed.status.time", showsDivider: true) {
+                    if let shown = ActivityStreamClock.display(item.startDate, locale: locale, displayTimeZone: timeZone) {
+                        Text(verbatim: shown)
+                    } else {
+                        Text("homeFeed.openEnded")
+                    }
+                }
+                if showsPlace {
+                    ActivityStreamStatusRow(label: "homeFeed.place") {
+                        Text(verbatim: ActivityStreamFacts.place(item) ?? "")
                     }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .clipped()
-        } caption: {
-            titleText
-                .cyText(.cardTitle)
-                .multilineTextAlignment(.leading)
-                .lineLimit(2)
-            if let metaLine {
-                Text(verbatim: metaLine)
-                    .cyText(.meta)
-                    .opacity(0.85)
-                    .lineLimit(2)
+        }
+    }
+
+    private var cover: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        let height: CGFloat = typeSize.isAccessibilitySize ? 300 : 248
+        return ZStack {
+            artwork.frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
+            CYProgressiveCardBlur(start: 0.44) {
+                artwork.frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
             }
         }
-        .overlay(alignment: .top) {
-            topBadges
+        .frame(maxWidth: .infinity)
+        .frame(height: height)
+        .overlay(alignment: .bottomLeading) { caption }
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(Color.white.opacity(0.10), lineWidth: CYDS.Size.hairline) }
+        .contentShape(shape)
+    }
+
+    private var caption: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            if let eyebrow {
+                Text(eyebrow)
+                    .cyText(.caption)
+                    .foregroundStyle(Color.white.opacity(0.78))
+                    .lineLimit(1)
+            }
+            Text(verbatim: item.name)
+                .cyText(.pageTitle)
+                .foregroundStyle(Color.white)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+            if !tags.isEmpty {
+                HStack(spacing: CYDS.Space.x2) {
+                    ForEach(tags, id: \.self) { tag in
+                        Text(verbatim: tag)
+                            .cyText(.caption, weight: .medium)
+                            .foregroundStyle(Color.white.opacity(0.92))
+                            .lineLimit(1)
+                            .padding(.horizontal, CYDS.Space.x2 + 2)
+                            .padding(.vertical, CYDS.Space.x1)
+                            .background(Capsule().fill(Color.black.opacity(0.48)))
+                            .overlay {
+                                Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: CYDS.Size.hairline)
+                            }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(CYDS.Space.x4)
+    }
+
+    @ViewBuilder private var artwork: some View {
+        if let url = QuestifyCardArtwork.safeURL(item.imageURL) {
+            PlayerFeedRemoteImage(url: url, maxPixel: 1200, placeholder: { coverFallback }, failure: { coverFallback })
+        } else {
+            coverFallback
+        }
+    }
+
+    private var coverFallback: some View {
+        MPAsset.BannerCover.homeRouteCityPlaceholder.resizable().scaledToFill()
+    }
+}
+
+private struct ActivityStreamStatusRow<Value: View>: View {
+    let label: LocalizedStringKey
+    var emphasis = false
+    var showsDivider = false
+    @ViewBuilder var value: () -> Value
+
+    var body: some View {
+        LabeledContent {
+            value()
+                .cyText(emphasis ? .numericBody : .bodyCompact)
+                .foregroundStyle(emphasis ? CYColor.textPrimary : CYColor.textSecondary)
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+        } label: {
+            Text(label).cyText(.label).foregroundStyle(CYColor.textTertiary)
+        }
+        .padding(.vertical, CYDS.Space.x3)
+        .overlay(alignment: .bottom) {
+            if showsDivider {
+                Rectangle().fill(CYColor.borderSubtle).frame(height: CYDS.Size.hairline)
+            }
         }
         .accessibilityElement(children: .combine)
     }
+}
 
-    private var topBadges: some View {
-        HStack(alignment: .center, spacing: CYDS.Space.x2) {
-            if let state = E1ActivityState.of(start: item.startDate, end: item.endDate) {
-                stateBadge(state)
-            }
-            Spacer(minLength: CYDS.Space.x2)
-            if let amount = item.minimumAmount, amount >= 0 {
-                priceBadge(amount)
-            }
+private enum ActivityStreamFacts {
+    /// `addressName || address || ''`. A missing place stays blank, not an em dash.
+    static func place(_ item: ActivitySummary) -> String? {
+        for raw in [item.addressName, item.address] {
+            let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if !trimmed.isEmpty, trimmed != HomeFeedSurfaceState.unknownText { return trimmed }
         }
-        .padding(CYDS.Space.x3)
+        return nil
+    }
+}
+
+/// `utils/index/index-format.js` `formatDateTimeForDisplay` for Chinese: `2026年9月5日 周六 14:30`.
+/// A date the page cannot parse is omitted so the row reads 长期开放.
+private enum ActivityStreamClock {
+    static func display(_ raw: String?, locale: Locale, displayTimeZone: TimeZone) -> String? {
+        guard let raw else { return nil }
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "/", with: "-")
+        guard !text.isEmpty else { return nil }
+        if LocaleDisplay.isChinese(locale) { return chinese(text, timeZone: displayTimeZone) }
+        return QuestifyCardText.date(raw, locale: locale, displayTimeZone: displayTimeZone)
     }
 
-    private func stateBadge(_ state: E1ActivityState) -> some View {
-        let info: (String, String) = {
-            switch state {
-            case .upcoming: return (appLocalized("activity.list.state.upcoming", locale: locale), "clock")
-            case .live: return (appLocalized("activity.list.state.live", locale: locale), "dot.radiowaves.left.and.right")
-            case .ended: return (appLocalized("activity.list.state.ended", locale: locale), "checkmark")
-            }
-        }()
-        return Label {
-            Text(verbatim: info.0)
-        } icon: {
-            Image(systemName: info.1)
+    private static func chinese(_ text: String, timeZone: TimeZone) -> String? {
+        let pattern = #"^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{1,2}))?"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
+        func group(_ index: Int) -> Int? {
+            let range = match.range(at: index)
+            guard range.location != NSNotFound, let span = Range(range, in: text) else { return nil }
+            return Int(text[span])
         }
-        .cyText(.caption)
-        .foregroundStyle(Color.white)
-        .padding(.horizontal, CYDS.Space.x2)
-        .padding(.vertical, CYDS.Space.x1)
-        .cyGlass(in: Capsule())
-    }
-
-    private func priceBadge(_ amount: Decimal) -> some View {
-        let label: String = amount == 0
-            ? appLocalized("activity.price.free", locale: locale)
-            : appLocalized("activity.price.from \(LocaleDisplay.money(amount, locale: locale))", locale: locale)
-        return Text(verbatim: label)
-            .cyText(.caption)
-            .monospacedDigit()
-            .foregroundStyle(amount == 0 ? CYDS.Tone.success : Color.white)
-            .padding(.horizontal, CYDS.Space.x2)
-            .padding(.vertical, CYDS.Space.x1)
-            .cyGlass(in: Capsule())
+        guard let year = group(1), let month = group(2), let day = group(3),
+              (1...12).contains(month), (1...31).contains(day) else { return nil }
+        let hour = group(4) ?? 0
+        let minute = group(5) ?? 0
+        guard (0...23).contains(hour), (0...59).contains(minute) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let components = DateComponents(year: year, month: month, day: day, hour: hour, minute: minute)
+        guard let date = calendar.date(from: components) else { return nil }
+        let check = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        guard check.year == year, check.month == month, check.day == day, check.hour == hour, check.minute == minute else { return nil }
+        // zh_Hans_CN templates: `yMMMd` is 2026年9月5日, `EEE` is 周六.
+        func part(_ template: String) -> String {
+            let formatter = DateFormatter()
+            formatter.calendar = calendar
+            formatter.timeZone = timeZone
+            formatter.locale = Locale(identifier: "zh_Hans_CN")
+            formatter.setLocalizedDateFormatFromTemplate(template)
+            return formatter.string(from: date)
+        }
+        return "\(part("yMMMd")) \(part("EEE")) \(String(format: "%02d", hour)):\(String(format: "%02d", minute))"
     }
 }
 
@@ -414,575 +456,5 @@ struct AmountLabel: View {
     }
     private func localized(_ key: String) -> String {
         appLocalized(String.LocalizationValue(stringLiteral: key), locale: locale)
-    }
-}
-
-// MARK: - 城瘾玩法指南 / 官方资讯列表与详情 (MP subpackageA/pages/infomation & infomationdetail)
-
-struct CYPlayGuideArticle: Identifiable, Hashable {
-    let id: String
-    let category: String
-    let tag: String
-    let title: String
-    let subtitle: String
-    let readMinutes: Int
-    let publishDate: String
-    let systemImage: String
-    let cover: CoverKind
-    let sections: [SectionBlock]
-    let tip: String
-
-    enum CoverKind: Hashable {
-        case routeCity, feCoffee, branchStory, flavorStamp, feNight, anomaly
-        var image: Image {
-            switch self {
-            case .routeCity: return MPAsset.BannerCover.routeCityCover
-            case .feCoffee: return MPAsset.BannerCover.feCoffee
-            case .branchStory: return MPAsset.BannerCover.branchStory
-            case .flavorStamp: return MPAsset.BannerCover.flavorStamp
-            case .feNight: return MPAsset.BannerCover.feNight
-            case .anomaly: return MPAsset.BannerCover.anomalyCoordinate
-            }
-        }
-    }
-
-    struct SectionBlock: Identifiable, Hashable {
-        let id: String
-        let heading: String
-        let body: String
-    }
-
-    static let coreModes: [CYPlayGuideArticle] = [
-        CYPlayGuideArticle(
-            id: "mode-orienteering",
-            category: "核心玩法",
-            tag: "组队 · 按顺序",
-            title: "城市定向",
-            subtitle: "按顺序打卡通关，到点了大家一起出发。适合约人、适合有剧情与竞速节奏的路线。",
-            readMinutes: 3,
-            publishDate: "2026-11-28",
-            systemImage: "flag.fill",
-            cover: .routeCity,
-            sections: [
-                SectionBlock(
-                    id: "o1",
-                    heading: "出发前如何组队",
-                    body: "报名场次后可创建或加入小队。开赛倒计时结束时，全队同步解锁第一个任务坐标，队内成员的打卡进度会实时同步。"
-                ),
-                SectionBlock(
-                    id: "o2",
-                    heading: "按站点顺序推进",
-                    body: "每抵达一个真实城市点位，系统通过定位与现场线索验证解锁下一站。遇到岔路时可查看队友位置与路线提示，不必担心掉队。"
-                ),
-                SectionBlock(
-                    id: "o3",
-                    heading: "完赛结算与勋章",
-                    body: "完成终点打卡后立即生成队伍耗时、排名与专属电子勋章，支持一键生成完赛轨迹分享到广场。"
-                )
-            ],
-            tip: "建议穿着舒适步行鞋，提前 15 分钟在起点附近完成小队集结与定位校准。"
-        ),
-        CYPlayGuideArticle(
-            id: "mode-free-explore",
-            category: "核心玩法",
-            tag: "随时 · 自己走",
-            title: "自由探索",
-            subtitle: "点位全开，想从哪个开始都行。买张通行证随时开玩，不用等人凑齐。",
-            readMinutes: 2,
-            publishDate: "2026-11-26",
-            systemImage: "figure.walk",
-            cover: .feCoffee,
-            sections: [
-                SectionBlock(
-                    id: "f1",
-                    heading: "无固定顺序，随心规划",
-                    body: "自由探索路线的全部点位在地图上同时开放。你可以就近从咖啡馆、书店或街角地标开始，今天走一半、周末再接着走完。"
-                ),
-                SectionBlock(
-                    id: "f2",
-                    heading: "通行证即买即用",
-                    body: "领取或购买自由探索通行证后，在有效期内随时从票夹继续上次进度。支持单人轻装出行，也欢迎拉上朋友边逛边拍。"
-                )
-            ],
-            tip: "在活动页或票夹中点击「继续探索」，可随时恢复未打卡的剩余点位。"
-        ),
-        CYPlayGuideArticle(
-            id: "mode-mystery",
-            category: "核心玩法",
-            tag: "实景 · 分支叙事",
-            title: "剧情解谜",
-            subtitle: "把整座街区变成沉浸式舞台，结合建筑细节、现场线索与分支选择推动故事结局。",
-            readMinutes: 4,
-            publishDate: "2026-11-24",
-            systemImage: "sparkles",
-            cover: .branchStory,
-            sections: [
-                SectionBlock(
-                    id: "m1",
-                    heading: "读懂环境里的线索",
-                    body: "谜题答案藏在真实街道的门牌、铭文、雕塑与店招里。仔细观察现场并结合手头证据，输入密码或触发互动机关即可推进章节。"
-                ),
-                SectionBlock(
-                    id: "m2",
-                    heading: "多结局与内置提示",
-                    body: "关键节点的选择会影响后续剧情走向。如果卡关超过 3 分钟，可随时打开分级提示，在不剧透的前提下获得方向指引。"
-                )
-            ],
-            tip: "夜间或雨天游玩剧情路线时，优先留意安全照明区域，蓝牙耳机可获得更好的语音沉浸感。"
-        ),
-        CYPlayGuideArticle(
-            id: "mode-roam-stamp",
-            category: "核心玩法",
-            tag: "无终点 · 散步集章",
-            title: "漫游集章",
-            subtitle: "边走边点亮城市迷雾，没有任务也没有终点。顺路散个步、顺手盖枚街区印章都算数。",
-            readMinutes: 2,
-            publishDate: "2026-11-20",
-            systemImage: "map.fill",
-            cover: .flavorStamp,
-            sections: [
-                SectionBlock(
-                    id: "r1",
-                    heading: "走过即点亮迷雾",
-                    body: "开启漫游模式后，你的步行轨迹会自动擦除地图迷雾，累计探索面积与跨城足迹，生成专属城市热力图。"
-                ),
-                SectionBlock(
-                    id: "r2",
-                    heading: "收集街区限定印章",
-                    body: "路过合作独立店铺或城市地标时，靠近即可触发电子集章。集齐同系列印章可解锁限定称号与 3D 徽章。"
-                )
-            ],
-            tip: "开启后台定位权限后锁屏散步同样记录轨迹，结束漫游即可查看本次点亮战报。"
-        )
-    ]
-
-    static let officialDocs: [CYPlayGuideArticle] = [
-        CYPlayGuideArticle(
-            id: "doc-starter-checklist",
-            category: "玩法文档",
-            tag: "新手必看",
-            title: "第一次参加城瘾：出发前 3 分钟清单",
-            subtitle: "电量、定位权限、小队集结与现场签到一文看懂。",
-            readMinutes: 3,
-            publishDate: "2026-11-18",
-            systemImage: "checklist",
-            cover: .feNight,
-            sections: [
-                SectionBlock(
-                    id: "d1",
-                    heading: "确认定位与通知权限",
-                    body: "进入路线前请允许「使用 App 期间定位」与精确位置，确保抵达街区打卡点时能秒级识别。"
-                ),
-                SectionBlock(
-                    id: "d2",
-                    heading: "查看票夹核销码与路线简报",
-                    body: "报名成功后，电子通行证会自动收纳在底部「票夹」中。开赛前可先预览集合点、预计步行里程与补给建议。"
-                )
-            ],
-            tip: "若现场信号较弱，App 会自动缓存已解锁章节内容，恢复网络后同步打卡记录。"
-        ),
-        CYPlayGuideArticle(
-            id: "doc-team-rules",
-            category: "玩法文档",
-            tag: "规则说明",
-            title: "小队计时、补时与排行榜判定规则",
-            subtitle: "了解城市定向冲榜成绩如何计算，以及同分时的排序方式。",
-            readMinutes: 3,
-            publishDate: "2026-11-15",
-            systemImage: "timer",
-            cover: .anomaly,
-            sections: [
-                SectionBlock(
-                    id: "t1",
-                    heading: "统一发令与终点停表",
-                    body: "城市定向以队长触发起点签到为计时开始，全部必达点位完成并在终点核销时停止计时。"
-                ),
-                SectionBlock(
-                    id: "t2",
-                    heading: "公平竞赛与提示扣时",
-                    body: "部分竞速主题在使用终极答案提示时会附带固定加时，具体以路线开篇规则卡为准。"
-                )
-            ],
-            tip: "路线途中请严格遵守交通规则，禁止翻越围栏或进入未开放区域。"
-        )
-    ]
-}
-
-@MainActor struct CYPlayGuideListView: View {
-    private enum PlayPaceOption: String, Hashable, CaseIterable {
-        case casual, story, team
-    }
-
-    @State private var selectedPace: PlayPaceOption = .casual
-
-    private var paceOptions: [CYFluidSelectOption<PlayPaceOption>] {
-        [
-            CYFluidSelectOption(id: .casual, title: "轻松慢走 · 1–2 小时", subtitle: "适合初次体验，随走随停", systemImage: "figure.walk"),
-            CYFluidSelectOption(id: .story, title: "沉浸剧情 · 2–3 小时", subtitle: "含音频线索与章节推理", systemImage: "book.pages"),
-            CYFluidSelectOption(id: .team, title: "多人组队 · 约 3 小时", subtitle: "双人或好友协作解锁", systemImage: "person.2")
-        ]
-    }
-
-    private var modeBubbles: [CYFluidBubbleItem] {
-        CYPlayGuideArticle.coreModes.map { mode in
-            CYFluidBubbleItem(
-                id: mode.id,
-                title: mode.title,
-                subtitle: mode.tag,
-                detail: "\(mode.subtitle)\n\(mode.tip)",
-                systemImage: mode.systemImage
-            )
-        }
-    }
-
-    private var faqItems: [CYFluidTileItem] {
-        [
-            CYFluidTileItem(
-                id: "faq-solo",
-                title: "一个人可以玩吗？需要提前组队吗？",
-                answer: "随时可以独自出发。自游主题与探索打卡模式均支持 1 人即开即玩，不需要凑齐人数，也不受固定开场时间限制。",
-                systemImage: "person.fill"
-            ),
-            CYFluidTileItem(
-                id: "faq-pause",
-                title: "中途有事可以暂停，改天继续吗？",
-                answer: "支持。你的章节进度、已解锁线索与打卡记录会自动保存在当前账号下，下次回到对应点位即可无缝接着玩。",
-                systemImage: "pause.circle"
-            ),
-            CYFluidTileItem(
-                id: "faq-location",
-                title: "必须到达现场才能解锁下一站吗？",
-                answer: "大部分站点需在真实街区附近触发定位或扫码核销，确保沉浸感；部分主题的第一章支持在家预览或远程开篇。",
-                systemImage: "location.circle"
-            ),
-            CYFluidTileItem(
-                id: "faq-refund",
-                title: "买错场次或临时去不了怎么办？",
-                answer: "未核销的自游通行证与活动票据可在票夹中查看退改规则；若遇天气等特殊情况，也可联系主办俱乐部协调改期。",
-                systemImage: "ticket"
-            )
-        ]
-    }
-
-    var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: CYDS.Space.x5) {
-                heroManifesto
-                quickPaceSelector
-                quickModeBubblesSection
-                coreModesSection
-                faqSection
-                officialDocsSection
-            }
-            .padding(.top, CYDS.Space.x2)
-            .padding(.bottom, CYDS.Space.x8)
-        }
-        .scrollIndicators(.hidden)
-        .background(CYDS.Tone.bg.ignoresSafeArea())
-        .navigationTitle(Text(verbatim: "城瘾玩法"))
-        .navigationBarTitleDisplayMode(.inline)
-        .cyTransparentEdgeNav()
-        .cyDomainScreen(.player)
-        .navigationDestination(for: CYPlayGuideArticle.self) { article in
-            CYPlayGuideDetailView(article: article)
-        }
-        .accessibilityIdentifier("playGuide.list.view")
-    }
-
-    private var quickPaceSelector: some View {
-        CYFluidSelect(
-            label: "出发节奏",
-            selection: $selectedPace,
-            options: paceOptions,
-            accessibilityID: "playGuide.paceSelect"
-        )
-        .padding(.horizontal, CYDS.Space.pageX)
-    }
-
-    private var quickModeBubblesSection: some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: "一分钟看懂四种玩法")
-                    .cyText(.sectionTitle)
-                    .foregroundStyle(CYDS.Tone.text)
-                Spacer()
-                Text(verbatim: "轻点展开")
-                    .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.text3)
-            }
-            CYFluidBubbleAccordion(items: modeBubbles, showsStepper: true)
-        }
-        .padding(.horizontal, CYDS.Space.pageX)
-    }
-
-    private var faqSection: some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: "常见问题")
-                    .cyText(.sectionTitle)
-                    .foregroundStyle(CYDS.Tone.text)
-                Spacer()
-                Text(verbatim: "行前必看")
-                    .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.text3)
-            }
-            CYFluidTileAccordion(items: faqItems)
-        }
-        .padding(.horizontal, CYDS.Space.pageX)
-        .accessibilityIdentifier("playGuide.faq.section")
-    }
-
-    private var heroManifesto: some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            Text(verbatim: "四种玩法，即开即玩")
-                .cyText(.pageTitle)
-                .foregroundStyle(CYDS.Tone.text)
-            Text(verbatim: "不用先学规则。挑一种出发方式，城市自己会讲下去。")
-                .cyText(.bodyCompact)
-                .foregroundStyle(CYDS.Tone.text2)
-        }
-        .padding(.horizontal, CYDS.Space.pageX)
-    }
-
-    private var coreModesSection: some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            ForEach(CYPlayGuideArticle.coreModes) { mode in
-                NavigationLink(value: mode) {
-                    CYPlayGuideModeCard(article: mode)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("playGuide.mode.\(mode.id)")
-            }
-        }
-        .padding(.horizontal, CYDS.Space.pageX)
-    }
-
-    private var officialDocsSection: some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: "玩法文档")
-                    .cyText(.sectionTitle)
-                    .foregroundStyle(CYDS.Tone.text)
-                Spacer()
-                Text(verbatim: "规则与玩法细节")
-                    .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.text3)
-            }
-            .padding(.horizontal, CYDS.Space.pageX)
-
-            VStack(spacing: CYDS.Space.x3) {
-                ForEach(CYPlayGuideArticle.officialDocs) { doc in
-                    NavigationLink(value: doc) {
-                        CYPlayGuideDocRow(article: doc)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("playGuide.doc.\(doc.id)")
-                }
-            }
-            .padding(.horizontal, CYDS.Space.pageX)
-        }
-    }
-}
-
-private struct CYPlayGuideModeCard: View {
-    let article: CYPlayGuideArticle
-
-    var body: some View {
-        CYPhotoCard(aspectRatio: 16.0 / 9.5) {
-            article.cover.image
-                .resizable()
-                .scaledToFill()
-        } caption: {
-            HStack(spacing: CYDS.Space.x2) {
-                Image(systemName: article.systemImage)
-                    .cyText(.label)
-                Text(verbatim: article.title)
-                    .cyText(.cardTitle)
-                Text(verbatim: "·")
-                    .cyText(.meta)
-                    .foregroundStyle(Color.white.opacity(0.65))
-                Text(verbatim: article.tag)
-                    .cyText(.meta)
-                    .foregroundStyle(Color.white.opacity(0.82))
-            }
-            Text(verbatim: article.subtitle)
-                .cyText(.meta)
-                .foregroundStyle(Color.white.opacity(0.85))
-                .lineLimit(2)
-        }
-    }
-}
-
-private struct CYPlayGuideDocRow: View {
-    let article: CYPlayGuideArticle
-
-    var body: some View {
-        HStack(alignment: .center, spacing: CYDS.Space.x3) {
-            Image(systemName: article.systemImage)
-                .cyText(.cardTitle)
-                .foregroundStyle(CYDS.Tone.text)
-                .frame(width: 40, height: 40)
-                .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                Text(verbatim: article.title)
-                    .cyText(.cardTitle)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .multilineTextAlignment(.leading)
-                Text(verbatim: "\(article.tag) · 约 \(article.readMinutes) 分钟阅读")
-                    .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.text2)
-            }
-            Spacer(minLength: CYDS.Space.x2)
-            Image(systemName: "chevron.right")
-                .cyText(.meta)
-                .foregroundStyle(CYDS.Tone.text3)
-        }
-        .padding(CYDS.Space.x4)
-        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-                .strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
-        )
-    }
-}
-
-@MainActor struct CYPlayGuideDetailView: View {
-    let article: CYPlayGuideArticle
-    @State private var isBookmarked = false
-    @State private var showsResetDialog = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CYDS.Space.x5) {
-                CYFullBleedHero(height: 300) {
-                    article.cover.image
-                        .resizable()
-                        .scaledToFill()
-                } caption: {
-                    Text(verbatim: "\(article.category) · \(article.tag)")
-                        .cyText(.caption)
-                        .foregroundStyle(Color.white.opacity(0.8))
-                    Text(verbatim: article.title)
-                        .cyText(.pageTitle)
-                    Text(verbatim: "\(article.publishDate) · 约 \(article.readMinutes) 分钟阅读")
-                        .cyText(.meta)
-                        .foregroundStyle(Color.white.opacity(0.75))
-                }
-
-                VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                    Text(verbatim: article.subtitle)
-                        .cyText(.bodyMedium)
-                        .foregroundStyle(CYDS.Tone.text)
-
-                    ForEach(Array(article.sections.enumerated()), id: \.element.id) { idx, block in
-                        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                            HStack(spacing: CYDS.Space.x2) {
-                                Text(verbatim: "0\(idx + 1)")
-                                    .cyText(.numericBody)
-                                    .foregroundStyle(CYDS.Tone.text3)
-                                Text(verbatim: block.heading)
-                                    .cyText(.cardTitle)
-                                    .foregroundStyle(CYDS.Tone.text)
-                            }
-                            Text(verbatim: block.body)
-                                .cyText(.body)
-                                .foregroundStyle(CYDS.Tone.text2)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(CYDS.Space.x4)
-                        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-                                .strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
-                        )
-                    }
-
-                    HStack(alignment: .top, spacing: CYDS.Space.x3) {
-                        Image(systemName: "lightbulb.fill")
-                            .cyText(.cardTitle)
-                            .foregroundStyle(CYDS.Tone.accent)
-                        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                            Text(verbatim: "出发小贴士")
-                                .cyText(.label)
-                                .foregroundStyle(CYDS.Tone.text)
-                            Text(verbatim: article.tip)
-                                .cyText(.bodyCompact)
-                                .foregroundStyle(CYDS.Tone.text2)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(CYDS.Space.x4)
-                    .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-
-                    HStack {
-                        Spacer()
-                        CYFluidMenu(
-                            title: "更多操作",
-                            systemImage: "ellipsis",
-                            items: [
-                                CYFluidMenuItem(
-                                    id: "bookmark",
-                                    title: isBookmarked ? "取消收藏指南" : "收藏这份指南",
-                                    systemImage: isBookmarked ? "bookmark.slash" : "bookmark"
-                                ) {
-                                    isBookmarked.toggle()
-                                    if isBookmarked { CYHaptics.success.play() } else { CYHaptics.selection.play() }
-                                },
-                                CYFluidMenuItem(
-                                    id: "reset",
-                                    title: "重置阅读记录",
-                                    systemImage: "arrow.counterclockwise",
-                                    role: .destructive
-                                ) {
-                                    showsResetDialog = true
-                                }
-                            ],
-                            accessibilityID: "playGuide.detail.fluidMenu"
-                        )
-                    }
-                }
-                .padding(.horizontal, CYDS.Space.pageX)
-            }
-            .padding(.bottom, CYDS.Space.x8)
-        }
-        .ignoresSafeArea(edges: .top)
-        .scrollIndicators(.hidden)
-        .background(CYDS.Tone.bg.ignoresSafeArea())
-        .navigationBarTitleDisplayMode(.inline)
-        .cyTransparentEdgeNav()
-        .cyDomainScreen(.player)
-        .cyFluidDialog(
-            isPresented: $showsResetDialog,
-            title: "重置阅读记录？",
-            subtitle: "将清除这篇玩法指南的本地收藏标记，不影响已购买的主题进度。",
-            cancelTitle: "再看看",
-            confirmTitle: "确认重置",
-            confirmRole: .destructive,
-            onConfirm: {
-                isBookmarked = false
-                CYHaptics.selection.play()
-            }
-        )
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    let next = !isBookmarked
-                    CYMotion.animate(.snappy, reduceMotion: reduceMotion) {
-                        isBookmarked = next
-                    }
-                    if next {
-                        CYHaptics.success.play()
-                    } else {
-                        CYHaptics.selection.play()
-                    }
-                } label: {
-                    Image(systemName: isBookmarked ? "bookmark.fill" : "bookmark")
-                        .foregroundStyle(isBookmarked ? CYDS.Tone.accent : CYDS.Tone.text)
-                }
-                .accessibilityIdentifier("playGuide.detail.bookmark")
-            }
-        }
-        .accessibilityIdentifier("playGuide.detail.view")
     }
 }

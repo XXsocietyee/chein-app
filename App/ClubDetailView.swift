@@ -17,6 +17,12 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
     /// CLB-G02: MP `scan=1` lands on 管理 and starts 扫码核销 once.
     var autoScan = false
     @State private var selectedTab: ClubDetailTab? = nil
+    /// Set only when the viewer picks a tab. A `tab=manage` link stays on `landingTab` until then.
+    @State private var viewerChoseTab = false
+    @State private var workbenchScanRequest = false
+    /// Nil until topic-manage-stats and the calendar snapshot have been read. Never a stand-in zero.
+    @State private var workbenchCheckins: Int?
+    @State private var workbenchSessions: Int?
     @State private var manageGrant: ClubDetailManageGrant? = nil
     @State private var actionDetail: ClubRecord? = nil
     @State private var actionIdentity: ClubReadIdentity? = nil
@@ -84,6 +90,11 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
             ownerStage = nil
         }
     }
+    /// A viewer pick is kept after the access read. Deep links use `landingTab` until this runs.
+    private func pickTab(_ next: ClubDetailTab, policy: ClubDetailTabPolicy, from current: ClubDetailTab) {
+        viewerChoseTab = true
+        selectedTab = policy.select(next, from: current)
+    }
     /// CLB-detail-20 / CLB-r7-A-01: MP `club.isOwner || canManageActivities` (access/me `club:activity:manage`).
     private func canManageActivities(_ club: ClubRecord) -> Bool {
         club.isOwner || manageGrant?.permissions.contains("club:activity:manage") == true
@@ -109,7 +120,8 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
             let club = actionIdentity == reader.clubIdentity && actionDetail?.id == id ? (actionDetail ?? loadedClub) : loadedClub
             let facts = detailFacts(club)
             let tabs = ClubDetailTabPolicy(club: club, grant: manageGrant)
-            let tab = tabs.resolve(selectedTab ?? tabs.initialTab(requested: focusPostID != nil ? .posts : requestedTab))
+            let requested = focusPostID != nil ? ClubDetailTab.posts : requestedTab
+            let tab = tabs.landingTab(requested: requested, picked: selectedTab, viewerChose: viewerChoseTab)
             // CLB-detail-14 (MP detail wxml:96-158): 帖文 is the feed itself, inline under the header and tab bar.
             ZStack {
                 if tab == .posts, let community {
@@ -148,7 +160,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
             }
             .toolbar {
                 // MC-22: share sits in the bar beside the system back (a glass circle on iOS 26+ bars).
-                ToolbarItem(placement: .topBarTrailing) { ClubHeaderShareButton(clubID: club.id, clubName: club.name) }
+                ToolbarItem(placement: .topBarTrailing) { ClubHeaderShareButton(clubID: club.id, clubName: club.name, cover: club.cover) }
                 // CLB-G06 (MP wxml:11-14, 690): the settings gear for `club.isOwner || canUseManageTab`; the sheet
                 // filters its rows by the same permissions as the MP (owner-only governance rows).
                 if club.isOwner || ClubDetailTabPolicy(club: club, grant: manageGrant).canUseManageTab, management?.operations != nil {
@@ -233,7 +245,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                     ClubMemberWelcomeHost(club: club, identity: reader.clubIdentity,
                         namespace: context.baseURL.absoluteString + "|" + context.session.namespace,
                         role: context.role, active: !managementNeedsRefresh,
-                        goEvents: { selectedTab = .events })
+                        goEvents: { viewerChoseTab = true; selectedTab = tabs.select(.events, from: tab) })
                 }
             }
             .task(id: ClubDetailManageGrantKey(clubID: id, identity: reader.clubIdentity, hasGovernance: management?.governance != nil)) {
@@ -265,7 +277,11 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                 actionDetail = nil; actionIdentity = nil
                 managementRevision &+= 1
             }
-            .onChange(of: reader.clubIdentity) { _, _ in actionDetail = nil; actionIdentity = nil; manageGrant = nil; selectedTab = nil; hubDestination = nil }
+            .onChange(of: reader.clubIdentity) { _, _ in
+                actionDetail = nil; actionIdentity = nil; manageGrant = nil
+                selectedTab = nil; viewerChoseTab = false; hubDestination = nil
+                workbenchCheckins = nil; workbenchSessions = nil
+            }
     }
 
     /// Projects the decoded club through `ClubDetailPageModel`. `ClubRecord` stores a missing
@@ -299,7 +315,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                 }
             }
         }
-        scrollTabBar(tabs: tabs.tabs, selection: tab) { selectedTab = tabs.select($0, from: tab) }
+        scrollTabBar(tabs: tabs.tabs, selection: tab) { pickTab($0, policy: tabs, from: tab) }
     }
     @ViewBuilder private func scrollTabBar(tabs: [ClubDetailTab], selection: ClubDetailTab,
                                            select: @escaping (ClubDetailTab) -> Void) -> some View {
@@ -331,26 +347,24 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
     @ViewBuilder private func manageTabContent(club: ClubRecord, tabs: ClubDetailTabPolicy, tab: ClubDetailTab) -> some View {
         // MP pages/club/detail 管理 tab: quick-action workbench grid + NOW card + overview stats + managed projects + settings.
         if club.canGovern || canManageActivities(club) {
-            workbenchQuickGrid(club: club, tabs: tabs, tab: tab)
+            workbenchQuickGrid(club: club)
+                .background {
+                    ClubManageQuickActions(canScan: club.canGovern || canManageActivities(club), canGovern: club.canGovern,
+                                           canManageActivities: canManageActivities(club), autoStartScan: autoScan && !consumedAutoScan,
+                                           showsRows: false, scanRequest: $workbenchScanRequest,
+                                           submitScan: (reader as? AppSession)?.clubScanSubmit,
+                                           onConsumeAutoStart: { consumedAutoScan = true })
+                }
         }
         if club.canGovern {
             CYGroupedSectionCard {
-                ClubWorkbenchSection(summary: ClubWorkbenchSummary(club: club),
+                ClubWorkbenchSection(summary: ClubWorkbenchSummary(pendingApprovals: club.pendingJoinRequestCount,
+                                                                   pendingCheckins: workbenchCheckins,
+                                                                   sessionsThisWeek: workbenchSessions),
                                      ownerStage: ownerStage,
                                      onApprovals: management == nil ? nil : { showsApprovals = true },
-                                     onEvents: { selectedTab = tabs.select(.events, from: tab) })
+                                     onEvents: { pickTab(.events, policy: tabs, from: tab) })
             }
-        }
-        CYGroupedSectionCard {
-            ClubManageQuickActions(canScan: club.canGovern || canManageActivities(club), canGovern: club.canGovern,
-                                   canManageActivities: canManageActivities(club), autoStartScan: autoScan && !consumedAutoScan,
-                                   submitScan: (reader as? AppSession)?.clubScanSubmit,
-                                   onConsumeAutoStart: { consumedAutoScan = true },
-                                   onSettings: openSettingsAction,
-                                   onGroupCode: groupCodeQuickAction(club),
-                                   onEventCalendar: openEventCalendarAction,
-                                   onPublicActivities: openPublicActivitiesAction,
-                                   onStatsOverview: openStatsOverviewAction(club))
         }
         if let governance = management?.governance, club.isOwner {
             CYGroupedSectionCard {
@@ -447,74 +461,68 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
             }
         }
     }
-    private func workbenchQuickGrid(club: ClubRecord, tabs: ClubDetailTabPolicy, tab: ClubDetailTab) -> some View {
+    /// MP `pages/club/detail/index.wxml` quick-acts: 扫码, 出示二维码, 分享, 结算, 设置.
+    private func workbenchQuickGrid(club: ClubRecord) -> some View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: CYDS.Space.x2), count: typeSize.isAccessibilitySize ? 2 : 3)
-        let pendingCount = club.pendingJoinRequestCount ?? 0
+        let scanReady = (club.canGovern || canManageActivities(club)) && (reader as? AppSession)?.clubScanSubmit != nil
         return CYGroupedSectionCard("club.detail.tab.manage") {
             LazyVGrid(columns: columns, spacing: CYDS.Space.x2) {
-                if management != nil, club.canGovern {
-                    workbenchTile(title: locale.pick("审批", "Approvals"), systemImage: "person.badge.clock",
-                                  badge: pendingCount > 0 ? "\(pendingCount)" : nil) {
-                        showsApprovals = true
+                if scanReady {
+                    workbenchTile(title: "club.quick.scan", systemImage: "qrcode.viewfinder", identifier: "club.quick.scan") {
+                        workbenchScanRequest = true
+                    }
+                    .accessibilityLabel(Text("club.quick.scan.a11y"))
+                }
+                if groupCodeQuickAction(club) != nil {
+                    workbenchTile(title: "club.quick.groupCode", systemImage: "qrcode", identifier: "club.quick.groupCode") {
+                        groupCodeQuickAction(club)?()
                     }
                 }
-                if club.canSeeMembers {
-                    workbenchTile(title: locale.pick("成员", "Members"), systemImage: "person.2") {
-                        showsMembers = true
+                ClubInviteShareLink(clubID: club.id, clubName: club.name) {
+                    workbenchTileLabel(title: "r4club.header.share", table: ClubR4Text.table, systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("club.manage.quick.share")
+                if club.isOwner, management?.governance != nil {
+                    workbenchTile(title: "club.detail.manage.settlement", systemImage: "yensign.circle", identifier: "club.quick.settlement") {
+                        r8Route = .settlement
                     }
                 }
-                workbenchTile(title: locale.pick("活动", "Events"), systemImage: "flag.checkered") {
-                    selectedTab = tabs.select(.events, from: tab)
-                }
-                if PlayerLaunch.merchantCenterEnabled, club.isOwner, management?.governance != nil {
-                    workbenchTile(title: locale.pick("协作", "Co-op"), systemImage: "arrow.triangle.2.circlepath") {
-                        r8Route = .myCoop
-                    }
-                }
-                if club.isOwner || club.viewerIsAdmin, management?.operations != nil {
-                    workbenchTile(title: locale.pick("资料", "Profile"), systemImage: "slider.horizontal.3") {
-                        r8Route = .workspace
-                    }
-                }
-                if club.isOwner || club.viewerIsAdmin, management?.operations != nil {
-                    workbenchTile(title: locale.pick("设置", "Settings"), systemImage: "gearshape") {
+                if openSettingsAction != nil {
+                    workbenchTile(title: "club.quick.settings", systemImage: "gearshape", identifier: "club.quick.settings") {
                         showsSettings = true
                     }
                 }
             }
         }
     }
-    private func workbenchTile(title: String, systemImage: String, badge: String? = nil, action: @escaping () -> Void) -> some View {
+    private func workbenchTile(title: LocalizedStringKey, table: String? = nil, systemImage: String, identifier: String, action: @escaping () -> Void) -> some View {
         Button {
             CYHaptic.select()
             action()
         } label: {
-            VStack(spacing: CYDS.Space.x2) {
-                ZStack(alignment: .topTrailing) {
-                    Image(systemName: systemImage)
-                        .cyText(.cardTitle)
-                        .foregroundStyle(CYDS.Tone.text)
-                        .frame(width: CYDS.Size.touch, height: CYDS.Size.touch)
-                        .background(CYDS.Tone.raised, in: Circle())
-                    if let badge {
-                        Text(verbatim: badge)
-                            .cyText(.caption)
-                            .foregroundStyle(CYDS.Tone.onAccent)
-                            .padding(.horizontal, CYDS.Space.x1)
-                            .background(CYDS.Tone.danger, in: Capsule())
-                            .offset(x: CYDS.Space.x1, y: -CYDS.Space.x1)
-                    }
-                }
-                Text(verbatim: title)
-                    .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, CYDS.Space.x3)
-            .background(CYDS.Tone.raised.opacity(0.45), in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+            workbenchTileLabel(title: title, table: table, systemImage: systemImage)
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
+    }
+    private func workbenchTileLabel(title: LocalizedStringKey, table: String? = nil, systemImage: String) -> some View {
+        VStack(spacing: CYDS.Space.x2) {
+            Image(systemName: systemImage)
+                .cyText(.cardTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .frame(width: CYDS.Size.touch, height: CYDS.Size.touch)
+                .background(CYDS.Tone.raised, in: Circle())
+            Group {
+                if let table { Text(title, tableName: table) } else { Text(title) }
+            }
+            .cyText(.meta)
+            .foregroundStyle(CYDS.Tone.text)
+            .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, CYDS.Space.x3)
+        .background(CYDS.Tone.raised.opacity(0.45), in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
     }
     @ViewBuilder private func eventsTabContent(club: ClubRecord) -> some View {
         ClubDetailQuickHubRow(
@@ -813,7 +821,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
         Section {
             CYTextTabBar(
                 tabs.tabs.map { CYTabBarItem($0, $0.titleKey) },
-                selection: Binding(get: { tab }, set: { selectedTab = tabs.select($0, from: tab) })
+                selection: Binding(get: { tab }, set: { pickTab($0, policy: tabs, from: tab) })
             )
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
@@ -826,7 +834,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
     /// public topic list as 活动 (MP wxml:210 `upcomingTopics`); it draws nothing while loading, on failure or when empty.
     @ViewBuilder private func overviewNextActivity(tabs: ClubDetailTabPolicy, tab: ClubDetailTab) -> some View {
         if let session = reader as? AppSession {
-            let showAll: (() -> Void)? = tabs.tabs.contains(.events) ? { selectedTab = tabs.select(.events, from: tab) } : nil
+            let showAll: (() -> Void)? = tabs.tabs.contains(.events) ? { pickTab(.events, policy: tabs, from: tab) } : nil
             SessionClubPublicActivityListView(clubID: id, session: session, onSignIn: onSignIn,
                                               embedded: { (topicID: Int) in openedTopicID = topicID },
                                               nextOnly: true, showAll: showAll)
@@ -939,6 +947,55 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
         guard let governance = management?.governance else { return }
         await r8Mounts.loadProjects(key: r8Key(club, tab: tab), clubID: club.id, showsDirector: club.isOwner || club.viewerIsAdmin,
                                     locale: locale, access: governance.access, force: true)
+        await loadWorkbenchCounts(club: club, access: governance.access)
+    }
+    /// 待核销 from each project's topic-manage-stats; 本周场次 from the calendar snapshot already on the access.
+    /// A missing, failed, or partial read stays nil so the tile hides and any summary shows —.
+    private func loadWorkbenchCounts(club: ClubRecord, access: any ClubGovernanceAccess) async {
+        guard club.canGovern else {
+            workbenchCheckins = nil
+            workbenchSessions = nil
+            return
+        }
+        let generation = detailGeneration
+        let identity = reader.clubIdentity
+        workbenchCheckins = nil
+        workbenchSessions = nil
+        let stillCurrent = { generation == detailGeneration && identity == reader.clubIdentity && !Task.isCancelled }
+        if r8Mounts.projectsState == .ready {
+            let ids = r8Mounts.projects.map(\.id)
+            if !ids.isEmpty {
+                var rows: [ClubGovernanceValue] = []
+                var known = true
+                for topicID in ids {
+                    guard stillCurrent() else { return }
+                    do {
+                        let snapshot = try await access.read(.topicStats, scope: .init(clubID: club.id, topicID: topicID), options: [:]) {
+                            guard stillCurrent() else { throw CancellationError() }
+                        }
+                        rows.append(snapshot.value)
+                    } catch {
+                        known = false
+                        break
+                    }
+                }
+                guard stillCurrent() else { return }
+                workbenchCheckins = known ? ClubWorkbenchTiles.pendingVerifyCount(across: rows) : nil
+            }
+        }
+        guard stillCurrent() else { return }
+        do {
+            let zone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: 8 * 3600) ?? .gmt
+            let month = ClubEventMonth(now: Date(), timeZone: zone)
+            let snapshot = try await access.readCalendarSessions(clubID: club.id, month: month) {
+                guard stillCurrent() else { throw CancellationError() }
+            }
+            guard stillCurrent() else { return }
+            workbenchSessions = ClubWorkbenchTiles.sessionsThisWeek(snapshot)
+        } catch {
+            guard stillCurrent() else { return }
+            workbenchSessions = nil
+        }
     }
     /// MP `canSeeClubRoster` visitor branch: public-join club, signed-in viewer, public roster approved for this identity.
     private func showsPublicFacePile(_ club: ClubRecord) -> Bool {
@@ -953,6 +1010,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
         if tab == .manage, club.canGovern || canManageActivities(club), let governance = management?.governance {
             await r8Mounts.loadProjects(key: key, clubID: club.id, showsDirector: club.isOwner || club.viewerIsAdmin,
                                         locale: locale, access: governance.access)
+            await loadWorkbenchCounts(club: club, access: governance.access)
         }
         if tab == .manage, club.isOwner, let session = reader as? AppSession {
             await r8Mounts.loadCoopPool(key: key, reader: session.cooperationReader, locale: locale)

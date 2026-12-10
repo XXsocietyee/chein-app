@@ -144,11 +144,31 @@ public enum ChallengePOIRules {
     }
 
     /// Pre-write rejection codes from `pages/play/poi-challenge/index.js` (`PREWRITE_REJECTIONS`).
+    /// `applyCompletionResult` still treats these codes as a settled wrong answer. The HTTP complete
+    /// path does not: the live page matches `msg` against `rejectionMessages` and ignores the code.
     public static let prewriteRejectionCodes: Set<Int> = [1001, 1002, 1003, 1004, 1009, 1011, 1013]
 
     public static func isPrewriteRejection(_ code: Int) -> Bool {
         prewriteRejectionCodes.contains(code)
     }
+
+    /// Live `REJECTIONS` (`pages/play/poi-challenge/index.js`). Exact `msg` match.
+    public static let rejectionMessages: Set<String> = [
+        "离据点太远，请到店后再完成",
+        "答案不正确",
+        "请上传拍照打卡照片",
+        "照片地址不合法，请重新上传",
+        "照片未上传成功或不属于当前账号，请重新拍摄上传",
+        "照片校验暂不可用，请稍后重试",
+        "据点未开放或已下线",
+        "节点未上线",
+        "缺少定位",
+    ]
+
+    /// `fail` → toast 网络异常，请重试.
+    public static var networkFailureNotice: String { W8Text.t("网络异常，请重试", "Network error. Please retry.") }
+    /// Success callback when the body is not a receipt and not a rejection, and an abnormal status with an empty msg.
+    public static var unconfirmedNotice: String { W8Text.t("结果还没确认，请稍后重试", "Result is not confirmed yet. Please try again.") }
 
     /// Haversine distance in meters matching `pages/play/poi-challenge/index.js`.
     public static func haversineDistanceMeters(
@@ -234,6 +254,8 @@ public enum ChallengePOIRules {
     /// offers only 返回地图.
     public private(set) var retryable = true
     public private(set) var submitting: Bool = false
+    /// L02-002: the last complete was neither a receipt nor a `REJECTIONS` message.
+    /// The quiz stays on this step. This does not block another `POST /api/city/nodes/{id}/complete`.
     public private(set) var unknownSubmission: Bool = false
 
     public init(nodeId: Int) {
@@ -257,6 +279,29 @@ public enum ChallengePOIRules {
         self.retryable = retryable
         self.state = .error
         self.errorMessage = message.isEmpty ? W8Text.t("加载挑战失败，请重试", "Could not load the challenge. Please retry.") : message
+    }
+
+    /// MP `_load`: a photo-only place that already has a photo stays on the skeleton until the empty-answer complete returns.
+    public func holdForPhotoOnlySubmit() {
+        state = .loading
+        retryable = true
+        errorMessage = ""
+    }
+
+    /// The complete was not sent. Leave the skeleton and return to the photo or quiz step.
+    public func cancelPhotoOnlySubmitHold() {
+        guard state == .loading, let node else { return }
+        state = ChallengePOIRules.initialStep(for: node)
+        errorMessage = ""
+        retryable = true
+        unknownSubmission = false
+    }
+
+    /// MP photo-only callback: a failed complete shows `errorText` and can be retried. It must not stay on the skeleton.
+    public func presentPhotoOnlySubmitFailure(_ message: String) {
+        unknownSubmission = false
+        let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        applyLoadError(text.isEmpty ? ChallengePOIRules.unconfirmedNotice : text, retryable: true)
     }
 
     /// MP poi-challenge photo refusals that arrive after the answer was accepted.
@@ -285,9 +330,6 @@ public enum ChallengePOIRules {
     public func buildCompletionPayload(userLat: Double?, userLon: Double?) throws -> [String: PlayWireValue] {
         guard let node else {
             throw PlayExperienceError.invalidAction
-        }
-        guard !unknownSubmission else {
-            throw NSError(domain: "ChallengePOI", code: 10, userInfo: [NSLocalizedDescriptionKey: W8Text.t("上次提交结果待核对，请先刷新节点状态", "The last submission is awaiting confirmation. Refresh the station status first.")])
         }
         if node.latitude != nil && node.longitude != nil {
             // MP poi-challenge `_submit`: wx.getLocation fail → 需要定位才能确认你到了这里.
@@ -364,8 +406,8 @@ public enum ChallengePOIRules {
             errorMessage = message ?? W8Text.t("未通过挑战，请核对后重试", "Challenge not passed. Check and try again.")
             return
         }
-        // Ambiguous or network error: lock against blind duplicate submission until node state is refreshed
+        // L02-002: unknown re-opens this step. A later complete is allowed; nothing here throws.
         unknownSubmission = true
-        errorMessage = message ?? W8Text.t("提交结果未确认，请刷新查看是否已完成", "Submission not confirmed. Refresh to see whether it completed.")
+        errorMessage = message ?? ChallengePOIRules.unconfirmedNotice
     }
 }

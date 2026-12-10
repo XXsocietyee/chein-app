@@ -166,30 +166,34 @@ public struct CharacterRpgSheet: Equatable, Sendable {
     public static func read(_ raw: PlayWireValue) -> CharacterRpgSheet? {
         guard raw.object != nil, raw["enabled"].bool == true else { return nil }
         let momentum: CharacterRpgMomentum?
-        if let mVal = raw["momentum"].integer, let mMax = raw["momentumMax"].integer, mMax > 0 {
+        // user-character.js rpgView: momentum is { value, max }. The integer momentum/momentumMax pair stays for older payloads.
+        if let value = raw["momentum"]["value"].integer, let max = raw["momentum"]["max"].integer,
+           value >= 0, max >= value {
+            momentum = CharacterRpgMomentum(value: value, max: max)
+        } else if let mVal = raw["momentum"].integer, let mMax = raw["momentumMax"].integer, mMax > 0 {
             momentum = CharacterRpgMomentum(value: mVal, max: mMax)
         } else {
             momentum = nil
         }
-        let clocks: [CharacterRpgClock] = (raw["clocks"].array ?? []).enumerated().compactMap { idx, c in
-            guard c.object != nil,
+        let clocks: [CharacterRpgClock] = (raw["clocks"].array ?? []).compactMap { c in
+            guard c.object != nil, !Self.hidden(c),
+                  let key = Self.visibleLabel(c["var"]),
                   let val = c["value"].integer,
-                  let seg = c["segments"].integer, seg > 0 else { return nil }
-            let key = c["var"].text ?? "clock-\(idx)"
-            let label = (c["label"].text?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? key
+                  let seg = c["segments"].integer, seg > 0, val >= 0, val <= seg,
+                  let label = Self.visibleLabel(c["label"]) else { return nil }
             return CharacterRpgClock(key: key, label: label, value: val, segments: seg)
         }
-        let facets: [CharacterRpgTrait] = (raw["facets"].array ?? []).enumerated().compactMap { idx, f in
-            guard f.object != nil,
-                  let label = f["label"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty else { return nil }
-            let key = f["key"].text ?? "facet-\(idx)"
+        let facets: [CharacterRpgTrait] = (raw["facets"].array ?? []).enumerated().compactMap { _, f in
+            guard f.object != nil, !Self.hidden(f),
+                  let key = Self.visibleLabel(f["key"]),
+                  let label = Self.visibleLabel(f["label"]) else { return nil }
             let desc = f["desc"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             return CharacterRpgTrait(key: key, label: label, desc: desc, tag: W8Text.t("侧面", "Aspect"))
         }
-        let aspects: [CharacterRpgTrait] = (raw["aspects"].array ?? []).enumerated().compactMap { idx, a in
-            guard a.object != nil,
-                  let label = a["label"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty else { return nil }
-            let key = a["key"].text ?? "aspect-\(idx)"
+        let aspects: [CharacterRpgTrait] = (raw["aspects"].array ?? []).enumerated().compactMap { _, a in
+            guard a.object != nil, !Self.hidden(a),
+                  let key = Self.visibleLabel(a["key"]),
+                  let label = Self.visibleLabel(a["label"]) else { return nil }
             let desc = a["desc"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             return CharacterRpgTrait(key: key, label: label, desc: desc, tag: W8Text.t("本局特质", "Run trait"))
         }
@@ -197,6 +201,17 @@ public struct CharacterRpgSheet: Equatable, Sendable {
             return nil
         }
         return CharacterRpgSheet(momentum: momentum, clocks: clocks, facets: facets, aspects: aspects)
+    }
+
+    /// user-character.js drops `visible: false` and `hidden: true` before the page sees a row.
+    private static func hidden(_ raw: PlayWireValue) -> Bool {
+        raw["visible"].bool == false || raw["hidden"].bool == true
+    }
+
+    /// A blank label is not a name. The state key is never painted in its place.
+    private static func visibleLabel(_ raw: PlayWireValue) -> String? {
+        guard let label = raw.text?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty else { return nil }
+        return label
     }
 }
 
@@ -212,18 +227,19 @@ extension CharacterCard {
         return W8Text.t("尚未建卡", "Card not created yet")
     }
 
+    /// `user-character.js` `projectCard` definitionNote. These are the only notes the card paints.
     public func definitionNote(for definitionSource: String? = nil) -> String {
         switch definitionSource {
         case "SESSION_SNAPSHOT_PARTIAL":
-            return W8Text.t("部分跨局属性展示当前主题定义，不代表建卡时原始区间。", "Some cross-run attributes show the current theme definition, not the original range at card creation.")
+            return W8Text.t("本局属性使用开始时的配置；部分展示信息未记录", "This run uses the configuration from the start; some display details were not recorded.")
         case "SESSION_SNAPSHOT_V1":
-            return W8Text.t("展示本局开始时的角色属性定义。", "Shows the character attribute definitions from the start of this run.")
+            return W8Text.t("属性定义已随本局冻结", "Attribute definitions are frozen with this run.")
         case "LEGACY_LIVE":
-            return W8Text.t("历史角色未保存建卡快照，当前按主题最新规则展示。", "This older character has no creation snapshot; shown with the theme’s latest rules.")
+            return W8Text.t("旧局未保存完整配置，当前展示可能随主题更新", "This older run did not save a complete configuration; what is shown may change with the theme.")
         default:
             return created
-                ? W8Text.t("仅展示服务端已记录的本人角色数值。", "Showing only your character values recorded on the server.")
-                : W8Text.t("当前尚未建立本人角色，以下为主题属性模板与初始值。", "You have no character yet; below are the theme’s attribute template and starting values.")
+                ? W8Text.t("属性以当前已保存的记录为准", "Attributes follow the saved record.")
+                : W8Text.t("以下为角色模板的初始属性，尚未创建角色", "These are the template's starting attributes. No character has been created.")
         }
     }
 }

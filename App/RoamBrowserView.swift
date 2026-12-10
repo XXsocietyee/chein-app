@@ -43,6 +43,8 @@ struct RoamBrowserView: View {
     var anniversaryRouteDestination: ((String) -> AnyView)? = nil
     /// B03 开始漫游 permission notice: a static OS location-status reader (never prompts). nil hides the notice.
     var locationSettings: (any RoamLocationSettingsProviding)? = nil
+    /// `POST /api/config/features`. Nil leaves demo pins and the footprint edge off.
+    var featureFlags: (() async -> LaunchFeatureFlags)? = nil
     /// ROAM-3: opened as the 漫游护照与工具 sheet over the City map root. The sheet has no second map, GO or
     /// large 漫游 title: it opens on the passport tab under an inline sheet title with one ✕.
     var presentedAsSheet = false
@@ -83,6 +85,12 @@ struct RoamBrowserView: View {
     @State private var roamToastMessage: String?
     /// ROAM-13: the 本城推荐 card being resolved to its server place (MP `onEntryCityPlaceTap`).
     @State private var cityGuideOpen: RoamCityGuideOpen?
+    /// Exact `roamDemoPois` (and a debug build, matching `canUseDemoRoamPois`). A missing flag injects nothing.
+    @State private var demoPinsEnabled = false
+    /// Exact `roamNpcEvent`. Off leaves the footprint edge hidden.
+    @State private var footprintEdgeEnabled = false
+    @State private var footprintHint: RoamFootprintHint?
+    @State private var footprintDismissed = false
     /// Map-first layout: map fills the screen, the segmented tabs / search / lists live in the bottom sheet.
     /// DEBUG screenshots can start expanded with `--design-detent medium|large`; Release always starts collapsed.
     private static var initialDetent: CYPanelDetent {
@@ -144,7 +152,21 @@ struct RoamBrowserView: View {
     }
     private var visibleItems: [RoamMapItem] {
         guard loadedKey == requestKey, !loading, issue == nil else { return [] }
-        return items.filter { item in
+        return filtered(rowsWithDemoPins(items))
+    }
+    /// Demo seeds sit beside the current read. They are not written into the retained snapshot.
+    private func rowsWithDemoPins(_ rows: [RoamMapItem]) -> [RoamMapItem] {
+        guard demoPinsEnabled, layer == .places, let center = effectiveReader.searchArea?.coordinate else { return rows }
+        #if DEBUG
+        let known = Set(rows.map(\.id))
+        let extras = RoamDemoPins.places(around: center).filter { !known.contains("place-\($0.id)") }.map(RoamMapItem.place)
+        return extras.isEmpty ? rows : rows + extras
+        #else
+        return rows
+        #endif
+    }
+    private func filtered(_ rows: [RoamMapItem]) -> [RoamMapItem] {
+        rows.filter { item in
             switch item {
             case .place(let place): if !placeFilter.includes(place) { return false }
             case .event(let event): if eventFilter != .all && event.kind != eventFilter.rawValue { return false }
@@ -246,6 +268,8 @@ struct RoamBrowserView: View {
                 guard !Task.isCancelled else { return }
                 readOwner.activate(); await load()
             }
+            .task { await loadRoamFlags() }
+            .task(id: footprintToken) { await loadFootprintHint() }
             .onAppear {
                 readOwner.activate()
                 recoveryEntry.appear(reader: experienceReader, foreground: recoveryScenePhase == .active, hasDestination: liveDestination != nil)
@@ -479,17 +503,13 @@ struct RoamBrowserView: View {
         }
         .accessibilityIdentifier("roam.radius")
         if layer == .places {
-            Picker("roam.placeFilter", selection: $placeFilter) {
-                ForEach(RoamPlaceFilter.allCases, id: \.self) { value in
-                    Text(LocalizedStringKey("roam.filter." + String(value.rawValue))).tag(value)
-                }
-            }.cyAdaptiveSegmented().labelsHidden()
+            RoamCatalogFilterRail(selection: $placeFilter, accessibilityID: "roam.placeFilter", options: RoamPlaceFilter.allCases.map { value in
+                (value, LocalizedStringKey("roam.filter." + value.rawValue))
+            })
         } else if layer == .events {
-            Picker("roam.eventFilter", selection: $eventFilter) {
-                ForEach(RoamEventFilter.allCases, id: \.self) { value in
-                    Text(LocalizedStringKey("roam.filter." + String(value.rawValue))).tag(value)
-                }
-            }.cyAdaptiveSegmented().labelsHidden()
+            RoamCatalogFilterRail(selection: $eventFilter, accessibilityID: "roam.eventFilter", options: RoamEventFilter.allCases.map { value in
+                (value, LocalizedStringKey("roam.filter." + value.rawValue))
+            })
         }
     }
     /// Radius choice in the reader's units text (1 km / 1公里); VoiceOver no longer spells a hard-coded "km".
@@ -547,7 +567,9 @@ struct RoamBrowserView: View {
     }
     private func roamMap(scope: RoamMapCameraScope, key: PresentationKey, items: [RoamMapItem]) -> some View {
         RoamMapView(area: scope.area, items: items, selectedID: selected?.id,
-            interactionID: AnyHashable(key), fillsHeight: true, onSelect: { item in
+            interactionID: AnyHashable(key), fillsHeight: true,
+            footprintHighlight: footprintDismissed ? nil : footprintHint?.coordinate,
+            onSelect: { item in
             select(item, key: key, snapshot: items)
         }).id(scope)
         .modifier(RoamMapWeather(area: scope.area))
@@ -598,6 +620,9 @@ struct RoamBrowserView: View {
                         }
                     }
                 }
+            }
+            if let hint = footprintHint, !footprintDismissed {
+                footprintEdgeCard(hint)
             }
             ForEach(visibleItems) { item in
                 Button {
@@ -652,6 +677,56 @@ struct RoamBrowserView: View {
         } else {
             roamToastMessage = appLocalized("roam.cityGuide.openFailed", locale: locale)
         }
+    }
+    private var footprintToken: String {
+        let area = reader.searchArea?.coordinate
+        return "\(footprintEdgeEnabled)|\(area?.latitude ?? 0)|\(area?.longitude ?? 0)"
+    }
+    private func loadRoamFlags() async {
+        guard let featureFlags else { demoPinsEnabled = false; footprintEdgeEnabled = false; return }
+        let flags = await featureFlags()
+        #if DEBUG
+        demoPinsEnabled = flags.isOn("roamDemoPois")
+        #else
+        demoPinsEnabled = false
+        #endif
+        footprintEdgeEnabled = flags.isOn("roamNpcEvent")
+    }
+    /// Latest saved track edge, only when `roamNpcEvent` is on and a neighbour tile is still unlit.
+    /// `closeFootprintHint` stays dismissed for the rest of this visit; a later area read does not bring the card back.
+    private func loadFootprintHint() async {
+        guard footprintEdgeEnabled, let experience = experienceReader, let tiles = tileMemoryReader,
+              let current = reader.searchArea?.coordinate else {
+            footprintHint = nil
+            return
+        }
+        let records = (try? experience.history()) ?? []
+        var revealed = Set<String>()
+        var after = 0
+        for _ in 0..<4 {
+            guard let page = try? await tiles.tilePage(afterID: after, limit: 2000) else { break }
+            revealed.formUnion(page.tiles)
+            if !page.hasMore || page.nextAfterId <= after { break }
+            after = page.nextAfterId
+        }
+        guard !Task.isCancelled else { return }
+        footprintHint = RoamFootprintHint.build(records: records, current: current, revealedTiles: revealed)
+    }
+    @ViewBuilder private func footprintEdgeCard(_: RoamFootprintHint) -> some View {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            HStack {
+                Text("roam.footprintEdge.title").cyText(.label)
+                Spacer(minLength: CYSpacing.sm)
+                Button { footprintDismissed = true } label: { Image(systemName: "xmark").accessibilityHidden(true) }
+                    .accessibilityLabel(Text("roam.footprintEdge.close"))
+                    .accessibilityIdentifier("roam.footprintEdge.close")
+            }
+            Text("roam.footprintEdge.body").cyText(.bodyCompact).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, CYSpacing.sm)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("roam.footprintEdge")
     }
     private func startLoad() {
         selected = nil; loadedKey = nil; generation += 1
@@ -709,7 +784,12 @@ struct RoamItemRow: View {
             VStack(alignment: .leading, spacing: 6) {
                 RoamTitle(item.title).cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
                 Text(item.kindLabel).cyText(.caption).foregroundStyle(CYColor.textTertiary)
-                if showsCurrentReadStatus, case .place(let place) = item {
+                if case .place(let place) = item, place.isDemoBrowse {
+                    Text("roam.demo.browseCaption").cyText(.caption).foregroundStyle(CYColor.warningText)
+                    if place.type == 2 { Text("roam.demo.merchantBanner").cyText(.meta) }
+                    Text("roam.demo.browseOnly").cyText(.meta)
+                }
+                if showsCurrentReadStatus, case .place(let place) = item, !place.isDemoBrowse {
                     RoamPlaceReadStatusLabel(status: place.readStatus).cyText(.meta)
                 }
                 if let address = item.address, !address.isEmpty { Text(verbatim: address).cyText(.bodyCompact) }
@@ -719,7 +799,9 @@ struct RoamItemRow: View {
                 if item.coordinate == nil { Label("roam.noCoordinates", systemImage: "mappin.slash").cyText(.meta) }
             }
             Spacer(minLength: 0)
-            if navigable { Image(systemName: "chevron.right").foregroundStyle(CYColor.textTertiary).font(.caption) }
+            if navigable {
+                Image(systemName: "chevron.right").foregroundStyle(CYColor.textTertiary).font(.caption)
+            }
         }
         .padding(.vertical, CYDS.Space.x2).contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -785,5 +867,22 @@ private struct RoamMapListStyle: ViewModifier {
     let plain: Bool
     @ViewBuilder func body(content: Content) -> some View {
         if plain { content.listStyle(.plain) } else { content }
+    }
+}
+
+/// pages/roam nearby filter as the same text chips the rest of the app uses (`CYFilterChip`), not a system picker.
+struct RoamCatalogFilterRail<Value: Hashable>: View {
+    @Binding var selection: Value
+    var accessibilityID: String
+    let options: [(Value, LocalizedStringKey)]
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: CYSpacing.sm) {
+                ForEach(options, id: \.0) { value, title in
+                    CYFilterChip(title, systemImage: "", isSelected: selection == value) { selection = value }
+                }
+            }
+        }
+        .accessibilityIdentifier(accessibilityID)
     }
 }

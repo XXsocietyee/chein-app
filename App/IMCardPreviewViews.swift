@@ -1,9 +1,61 @@
 import SwiftUI
 import MapKit
 
+/// Live chat route/signup line (`num.n(totalMileage) km · num.n(locationCount) 个点`).
+/// `num.n` paints an em dash for null, undefined, or blank, and paints a real 0.
+enum IMChatRouteCountLine {
+    static let missing = "—"
+
+    static func text(mileage: Double?, stops: Int?) -> String {
+        line(mileage: mileage, stops: stops.map { Double($0) })
+    }
+
+    static func text(extraJSON: String?) -> String {
+        let pair = payload(extraJSON)
+        return line(mileage: pair.mileage, stops: pair.stops)
+    }
+
+    private static func line(mileage: Double?, stops: Double?) -> String {
+        "\(paint(mileage)) km · \(paint(stops)) 个点"
+    }
+
+    static func paint(_ value: Double?) -> String {
+        guard let value, value.isFinite else { return missing }
+        if value == 0 { return "0" }
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.numberStyle = .decimal
+        formatter.usesGroupingSeparator = false
+        formatter.minimumFractionDigits = 0
+        formatter.maximumFractionDigits = 8
+        return formatter.string(from: NSNumber(value: value)) ?? missing
+    }
+
+    private static func payload(_ extraJSON: String?) -> (mileage: Double?, stops: Double?) {
+        guard let extraJSON,
+              let data = extraJSON.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return (nil, nil)
+        }
+        return (finite(object["totalMileage"]), finite(object["locationCount"]))
+    }
+
+    private static func finite(_ value: Any?) -> Double? {
+        if value == nil || value is NSNull { return nil }
+        if let text = value as? String {
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, let number = Double(trimmed), number.isFinite else { return nil }
+            return number
+        }
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+        let double = number.doubleValue
+        return double.isFinite ? double : nil
+    }
+}
+
 /// Mini-program im/chat `fetchTopics`: a route/signup card carries only a topic ID
 /// and its display is read fresh from `/api/topic/info-to-user` (TopicReading.topicDetail).
-/// Values the server omits stay hidden; nothing (mileage, point count) defaults to 0.
+/// A missing mileage or point count stays in the line as an em dash. A real 0 stays 0.
 /// Unlike the source, a failed read is not reported as 已下架: only a successful
 /// read proves anything, so failure shows an unavailable state with retry.
 @MainActor struct IMRouteCardPreview: View {
@@ -47,11 +99,11 @@ import MapKit
                         .accessibilityHidden(true)
                     Text(verbatim: displayName(detail.name))
                         .font(.headline)
-                    if let meta = summary(detail) {
-                        meta
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
+                    Text(verbatim: IMChatRouteCountLine.text(mileage: detail.totalMileage, stops: detail.locationCount))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("im.card.route.stats")
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("im.card.route.loaded")
@@ -92,21 +144,6 @@ import MapKit
             return url
         }
         return nil
-    }
-    /// "x km · N 个点" with only the parts the server actually returned.
-    private func summary(_ detail: TopicDetail) -> Text? {
-        var mileage: Text?
-        if let value = detail.totalMileage, value.isFinite, value >= 0 {
-            mileage = Text(verbatim: value.formatted(.number.precision(.fractionLength(0...1))) + " km")
-        }
-        var points: Text?
-        if let count = detail.locationCount, count >= 0 { points = Text("im.card.pointCount \(count)") }
-        switch (mileage, points) {
-        case let (m?, p?): return m + Text(verbatim: " · ") + p
-        case let (m?, nil): return m
-        case let (nil, p?): return p
-        default: return nil
-        }
     }
     private func load() async {
         guard reader.isConfigured, !loading else { failed = !reader.isConfigured; return }

@@ -416,6 +416,44 @@ struct PlayHUDBar<Team: View>: View {
 
 /// What the play screen hands the chapter reader for its top stack. Nil (the default) keeps the reader as it was, so
 /// readers opened outside the city run (free exploration, previews) are unchanged.
+/// Second line of `theme-story-hud` (`pages/play/index.wxml` hud2-line). Nil hides it.
+enum PlayAttributeHUDDisplay: Equatable {
+    case loading
+    case failed
+    case ready(initial: String, rows: [PlayAttributeHUDRow])
+}
+
+struct PlayAttributeHUDRow: Equatable, Identifiable {
+    let id: String
+    let label: String
+    let numberText: String?
+    let barPercent: Int?
+    let stars: Int
+    let starsFilled: Int
+
+    /// MP `hudAttrs`: the first three attributes. Stars only when `displayType == stars`, min is 0, and max is 1...10.
+    static func make(from attributes: [CharacterCardAttribute]) -> [PlayAttributeHUDRow] {
+        attributes.prefix(3).map { attr in
+            let stars = attr.displayType == "stars" && attr.min == 0 && attr.max > 0 && attr.max <= 10
+            let bar = attr.displayType == "bar"
+            let number = attr.displayType == "number" || (attr.displayType == "stars" && !stars)
+            let percent: Int? = {
+                guard bar else { return nil }
+                if attr.max == attr.min { return 100 }
+                return Int(((Double(attr.value - attr.min) * 100) / Double(attr.max - attr.min)).rounded())
+            }()
+            return PlayAttributeHUDRow(
+                id: attr.stateKey,
+                label: attr.label,
+                numberText: number ? String(attr.value) : nil,
+                barPercent: percent,
+                stars: stars ? attr.max : 0,
+                starsFilled: stars ? min(attr.max, max(0, attr.value)) : 0
+            )
+        }
+    }
+}
+
 struct PlayReaderHUDContext {
     /// The theme backpack the play screen already read (never read again here).
     var backpack: PlayThemeBackpackCoordinator?
@@ -423,6 +461,9 @@ struct PlayReaderHUDContext {
     var backpackDestination: (() -> AnyView)?
     /// The play screen's 游玩工具 menu (MP `wxml:229` `more`); nil hides it.
     var tools: (() -> AnyView)?
+    /// d20 attribute line. Nil leaves the existing HP / bag / progress row unchanged.
+    var attributeHUD: PlayAttributeHUDDisplay? = nil
+    var onAttributeHUD: (() -> Void)? = nil
 }
 
 private struct PlayReaderHUDContextKey: EnvironmentKey { static let defaultValue: PlayReaderHUDContext? = nil }
@@ -463,61 +504,71 @@ extension EnvironmentValues {
     @ViewBuilder private func row(_ context: PlayReaderHUDContext) -> some View {
         let bag = context.backpack?.displayedBackpack
         let hp = bag?.values.first { $0.key == "hp" }
-        let zero = hp?.zero == true || bag?.zeroHP != nil
-        if hp != nil || context.backpackDestination != nil || progress != nil {
-            HStack(spacing: CYSpacing.sm) {
-                if model.gameplayMode == .cityOrientation { PlayReaderCompass(model: model) }
-                if let hp {
-                    Label {
-                        Text(verbatim: "") + valueName(hp.name) + Text(verbatim: " \(hp.value)")
-                            + Text(verbatim: hp.max.map { "/\($0)" } ?? "").foregroundStyle(.secondary)
-                    } icon: {
-                        Image(systemName: "heart.fill").foregroundStyle(CYColor.dangerText)
-                    }
-                    .cyNumericRoll(Double(hp.value) ?? 0)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("playReaderHUD.hp")
-                }
-                if let destination = context.backpackDestination {
-                    if zero {
-                        NavigationLink { destination() } label: {
-                            Text(LocalizedStringKey("playx.backpack.zeroPolicy." + zeroPolicyKey(bag?.zeroHP?.policy)))
-                                .foregroundStyle(CYColor.dangerText)
-                                .frame(minHeight: 44)
-                        }
-                        .accessibilityIdentifier("playReaderHUD.zeroHP")
-                    }
-                    NavigationLink { destination() } label: {
-                        Label {
-                            if let bag, bag.capacity > 0, bag.used > 0 || !bag.items.isEmpty || !bag.clues.isEmpty {
-                                Text(verbatim: "\(bag.used)/\(bag.capacity)")
-                                    .cyNumericRoll(Double(bag.used))
-                            }
-                        } icon: { Image(systemName: "bag") }
-                        .frame(minWidth: 44, minHeight: 44)
-                    }
-                    .accessibilityLabel(Text("playx.backpack.title"))
-                    .accessibilityIdentifier("playReaderHUD.backpack")
-                }
-                Spacer(minLength: 0)
-                if let progress {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(verbatim: "\(progress.done)/\(progress.total)")
-                            .cyNumericRoll(Double(progress.done))
-                        ProgressView(value: Double(progress.done), total: Double(progress.total))
-                            .frame(width: 48)
-                            .cyMotion(.smooth, value: progress.done)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("a11y.value.ofTotal \(progress.done) \(progress.total)"))
-                    .accessibilityIdentifier("playReaderHUD.progress")
+        let showsPrimary = hp != nil || context.backpackDestination != nil || progress != nil
+        if showsPrimary || context.attributeHUD != nil {
+            VStack(alignment: .leading, spacing: context.attributeHUD == nil ? 0 : CYSpacing.xs) {
+                if showsPrimary { primaryRow(context, bag: bag, hp: hp) }
+                if let attributes = context.attributeHUD {
+                    PlayAttributeHUDLine(display: attributes, onTap: context.onAttributeHUD)
                 }
             }
             .font(.footnote.weight(.semibold))
             .buttonStyle(.plain)
             .padding(.horizontal, CYSpacing.lg)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: context.attributeHUD == nil ? .center : .leading)
             .cyGlass(in: Rectangle())
+        }
+    }
+
+    @ViewBuilder private func primaryRow(_ context: PlayReaderHUDContext, bag: PlayThemeBackpack?, hp: PlayThemeBackpack.Value?) -> some View {
+        let zero = hp?.zero == true || bag?.zeroHP != nil
+        HStack(spacing: CYSpacing.sm) {
+            if model.gameplayMode == .cityOrientation { PlayReaderCompass(model: model) }
+            if let hp {
+                Label {
+                    Text(verbatim: "") + valueName(hp.name) + Text(verbatim: " \(hp.value)")
+                        + Text(verbatim: hp.max.map { "/\($0)" } ?? "").foregroundStyle(.secondary)
+                } icon: {
+                    Image(systemName: "heart.fill").foregroundStyle(CYColor.dangerText)
+                }
+                .cyNumericRoll(Double(hp.value) ?? 0)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("playReaderHUD.hp")
+            }
+            if let destination = context.backpackDestination {
+                if zero {
+                    NavigationLink { destination() } label: {
+                        Text(LocalizedStringKey("playx.backpack.zeroPolicy." + zeroPolicyKey(bag?.zeroHP?.policy)))
+                            .foregroundStyle(CYColor.dangerText)
+                            .frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("playReaderHUD.zeroHP")
+                }
+                NavigationLink { destination() } label: {
+                    Label {
+                        if let bag, bag.capacity > 0, bag.used > 0 || !bag.items.isEmpty || !bag.clues.isEmpty {
+                            Text(verbatim: "\(bag.used)/\(bag.capacity)")
+                                .cyNumericRoll(Double(bag.used))
+                        }
+                    } icon: { Image(systemName: "bag") }
+                    .frame(minWidth: 44, minHeight: 44)
+                }
+                .accessibilityLabel(Text("playx.backpack.title"))
+                .accessibilityIdentifier("playReaderHUD.backpack")
+            }
+            Spacer(minLength: 0)
+            if let progress {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(verbatim: "\(progress.done)/\(progress.total)")
+                        .cyNumericRoll(Double(progress.done))
+                    ProgressView(value: Double(progress.done), total: Double(progress.total))
+                        .frame(width: 48)
+                        .cyMotion(.smooth, value: progress.done)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("a11y.value.ofTotal \(progress.done) \(progress.total)"))
+                .accessibilityIdentifier("playReaderHUD.progress")
+            }
         }
     }
 
@@ -536,6 +587,71 @@ extension EnvironmentValues {
         case .genericNumber: return Text("playx.backpack.genericNumber")
         case .genericSupply: return Text("playx.backpack.genericSupply")
         }
+    }
+}
+
+/// MP hud2-line (`pages/play/index.wxml:204-215`). Loading and the missed read are the only non-ready states.
+private struct PlayAttributeHUDLine: View {
+    let display: PlayAttributeHUDDisplay
+    var onTap: (() -> Void)?
+
+    var body: some View {
+        Button { onTap?() } label: {
+            switch display {
+            case .loading:
+                Text("play.hud.attributes.loading").foregroundStyle(.secondary)
+            case .failed:
+                Text("play.hud.attributes.unavailable").foregroundStyle(.secondary)
+            case .ready(let initial, let rows):
+                HStack(spacing: CYSpacing.sm) {
+                    if !initial.isEmpty {
+                        Text(verbatim: initial)
+                            .frame(width: 22, height: 22)
+                            .background(Circle().fill(Color.secondary.opacity(0.2)))
+                            .accessibilityHidden(true)
+                    }
+                    ForEach(rows) { row in
+                        HStack(spacing: 2) {
+                            Text(verbatim: row.label + (row.numberText.map { " \($0)" } ?? ""))
+                            if row.stars > 0 {
+                                HStack(spacing: 1) {
+                                    ForEach(0..<row.stars, id: \.self) { index in
+                                        Image(systemName: "star.fill")
+                                            .imageScale(.small)
+                                            .foregroundStyle(index < row.starsFilled ? Color.primary : Color.secondary.opacity(0.35))
+                                            .accessibilityHidden(true)
+                                    }
+                                }
+                            }
+                            if let percent = row.barPercent {
+                                attributeBar(percent)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(onTap == nil || display == .loading)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityIdentifier("playReaderHUD.attributes")
+    }
+
+    private var accessibilityLabel: Text {
+        switch display {
+        case .loading: return Text("play.hud.attributes.loading")
+        case .failed: return Text("play.hud.attributes.retryA11y")
+        case .ready: return Text("play.hud.attributes.openA11y")
+        }
+    }
+
+    private func attributeBar(_ percent: Int) -> some View {
+        GeometryReader { geo in
+            Capsule().fill(CYColor.borderSubtle)
+            Capsule().fill(Color.primary).frame(width: geo.size.width * CGFloat(min(100, max(0, percent))) / 100)
+        }
+        .frame(width: 48, height: 4)
+        .accessibilityHidden(true)
     }
 }
 

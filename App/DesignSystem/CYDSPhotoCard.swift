@@ -337,6 +337,19 @@ enum CYCollectiblePalette {
     static let all: [Color] = [gold, sky, indigo, teal, coral, amber]
     static func accent(at index: Int) -> Color { all[abs(index) % all.count] }
 
+    /// Badge-wall monogram medal (`.bw-medal__mono--0` indigo through `--5` brown): radial glaze pairs, light to deep.
+    static let enamelGlazes: [(Color, Color)] = [
+        (Color(red: 52.0 / 255, green: 90.0 / 255, blue: 184.0 / 255), Color(red: 26.0 / 255, green: 47.0 / 255, blue: 102.0 / 255)),
+        (Color(red: 30.0 / 255, green: 126.0 / 255, blue: 87.0 / 255), Color(red: 13.0 / 255, green: 66.0 / 255, blue: 44.0 / 255)),
+        (Color(red: 155.0 / 255, green: 49.0 / 255, blue: 63.0 / 255), Color(red: 82.0 / 255, green: 20.0 / 255, blue: 30.0 / 255)),
+        (Color(red: 158.0 / 255, green: 104.0 / 255, blue: 38.0 / 255), Color(red: 82.0 / 255, green: 51.0 / 255, blue: 13.0 / 255)),
+        (Color(red: 34.0 / 255, green: 111.0 / 255, blue: 115.0 / 255), Color(red: 15.0 / 255, green: 59.0 / 255, blue: 62.0 / 255)),
+        (Color(red: 90.0 / 255, green: 82.0 / 255, blue: 76.0 / 255), Color(red: 42.0 / 255, green: 37.0 / 255, blue: 34.0 / 255)),
+    ]
+    /// The monogram medal's gold ring and ivory initial.
+    static let enamelGold = Color(red: 214.0 / 255, green: 166.0 / 255, blue: 70.0 / 255)
+    static let enamelIvory = Color(red: 247.0 / 255, green: 242.0 / 255, blue: 230.0 / 255)
+
     static var champagneMetallic: LinearGradient {
         LinearGradient(
             colors: [champagneLight, gold, amber, champagneDeep, gold],

@@ -73,6 +73,10 @@ private struct CreatorContentIssueView: View {
     }
     @ViewBuilder private var reason: some View {
         if case .server(let text) = issue { Text(verbatim: text) }
+        else if failureTitleKey == "myProject.loadFailed", issue == .failure || issue == .network {
+            // MP myproject error sub falls back to 项目加载失败，请重试 (getRequestErrorMessage).
+            Text("myProject.loadFailedDetail")
+        }
         else { Text(LocalizedStringKey(issue.localizationKey)) }
     }
 }
@@ -136,7 +140,14 @@ private struct CreatorContentIssueView: View {
                                 card(project).allowsHitTesting(false)
                             }
                         }
-                        else if model.state.isLoading || model.state.loadedScope != key.scope { CYSkeleton(variant: .card, label: "myProject.loading").accessibilityIdentifier("myProject.loading").listRowBackground(Color.clear) } // MP 项目加载中 (P42 skeleton)
+                        else if model.state.isLoading || model.state.loadedScope != key.scope {
+                            // MP myproject cy-empty kind=loading title 项目加载中 (visible words, not a silent skeleton).
+                            ContentUnavailableView {
+                                Label { Text("myProject.loading") } icon: { ProgressView() }
+                            }
+                            .accessibilityIdentifier("myProject.loading")
+                            .listRowBackground(Color.clear)
+                        }
                         else if let failure = model.state.visibleIssue(scope: key.scope) { issue(failure) }
                         else if let page = model.state.visibleValue(scope: key.scope) {
                             if page.rows.isEmpty { MyProjectEmptyView(type: query.type) }

@@ -10,6 +10,9 @@ import Observation
     public private(set) var detailFailures: [Int: ClubGovernanceFailure] = [:]
     public private(set) var loading = false
     public private(set) var hasLoaded = false
+    /// Roster-view permission check (`/api/club/access/me`) before `loading` starts the topics read.
+    public private(set) var checkingPermission = false
+    private var permissionReady = false
     public private(set) var failure: ClubGovernanceFailure?
     public private(set) var identity: ClubReadIdentity?
     public private(set) var presentationRevision: UInt64 = 0
@@ -67,15 +70,17 @@ import Observation
     }
     public func activate(identity: ClubReadIdentity?) async {
         if self.identity != identity { clear(); self.identity = identity }
-        if !hasLoaded && !loading { await refresh() }
+        if !hasLoaded && !loading && !checkingPermission { await refresh() }
     }
-    public func suspend() { generation &+= 1; detailGenerations.removeAll(); detailLoading.removeAll(); loading = false }
+    public func suspend() { generation &+= 1; detailGenerations.removeAll(); detailLoading.removeAll(); loading = false; checkingPermission = false }
+    /// True only while permission is being confirmed and the roster read has not started.
+    public var confirmingRosterPermission: Bool { checkingPermission && !loading }
     /// End private presentation without deleting any operation journal.
     public func invalidatePresentation() { clear() }
     private func clear() {
         presentationRevision &+= 1
         suspend(); teams = []; rosters = [:]; expanded = []; detailFailures = [:]
-        failure = nil; hasLoaded = false; didFocus = false
+        failure = nil; hasLoaded = false; permissionReady = false; didFocus = false
     }
     private func current(_ expected: ClubReadIdentity?, _ revision: UInt64) -> Bool {
         isCurrentAccess && generation == revision && identity == expected && access.identity == expected && !Task.isCancelled
@@ -99,11 +104,34 @@ import Observation
         guard identity?.isSignedIn == true, identity == access.identity else { clear(); failure = .signedOut; return }
         guard access.isConfigured else { clear(); failure = .notConfigured; return }
         guard isCurrentAccess else { clear(); failure = .staleReview; return }
+        guard !loading, !checkingPermission else { return }
         presentationRevision &+= 1
         generation &+= 1; let revision = generation, expected = identity
-        detailGenerations.removeAll(); detailLoading.removeAll(); loading = true; failure = nil
+        detailGenerations.removeAll(); detailLoading.removeAll(); failure = nil
+        let scope = ClubGovernanceScope(clubID: clubID)
+        if !permissionReady {
+            // MP enroll: permissionState === 'loading' finishes before loadTeams. The roster read has not started.
+            checkingPermission = true
+            defer { if generation == revision { checkingPermission = false } }
+            do {
+                let permission = try await access.read(.access, scope: scope, options: [:], check: {
+                    guard self.current(expected, revision) else { throw ClubGovernanceFailure.staleReview }
+                })
+                guard current(expected, revision) else { retireChangedOwner(expected, revision); return }
+                guard permission.operation == .access, permission.scope == scope else { throw ClubGovernanceFailure.targetChanged }
+                guard permission.permissions?.allows("club:member:list:read", scope: scope) == true else { throw ClubGovernanceFailure.forbidden }
+                permissionReady = true
+                checkingPermission = false
+            } catch {
+                guard current(expected, revision) else { retireChangedOwner(expected, revision); return }
+                let issue = self.error(error)
+                if clearsSnapshot(issue) { clear() }
+                failure = issue; checkingPermission = false
+                return
+            }
+        }
+        loading = true
         do {
-            let scope = ClubGovernanceScope(clubID: clubID)
             let snapshot = try await access.read(.topics, scope: scope, options: [:], check: {
                 guard self.current(expected, revision) else { throw ClubGovernanceFailure.staleReview }
             })

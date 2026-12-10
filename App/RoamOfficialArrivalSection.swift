@@ -12,12 +12,16 @@ import QuestifyCore
     }
     static let shared = RoamOfficialEventHandoff()
     @Published private(set) var target: Target?
+    /// Settle `finish.eventErr`. Idle hides the line. Unknown is not drawn as 0.
+    @Published private(set) var eventReport: RoamEventReportMark = .idle
     func hand(eventID: Int, missionCode: String?) {
         guard eventID > 0 else { return }
         target = Target(eventID: eventID, missionCode: missionCode?.isEmpty == true ? nil : missionCode)
+        eventReport = .idle
     }
+    func markEventReport(_ mark: RoamEventReportMark) { eventReport = mark }
     /// MP `closeEventOverlay`: the overlay is dismissible and ordinary roaming continues unchanged.
-    func clear() { target = nil }
+    func clear() { target = nil; eventReport = .idle }
 }
 
 /// The official reads/commands the live roam needs; nil keeps the roam free of any official overlay (fixtures).
@@ -198,8 +202,12 @@ extension EnvironmentValues {
             let review = try await actions.prepare(.complete(event.id))
             _ = try await actions.confirm(review)
             feedback = "roam.official.feedback.v1Done"
+            RoamOfficialEventHandoff.shared.markEventReport(.confirmed)
         } catch {
-            feedback = "roam.official.feedback.v1Failed"
+            let mark = RoamEventReportMark.classify(error)
+            guard mark != .idle else { v1Reported = false; return }
+            RoamOfficialEventHandoff.shared.markEventReport(mark)
+            feedback = mark == .failed ? "roam.official.feedback.v1Failed" : "roam.finish.eventUnknown.title"
         }
     }
 }

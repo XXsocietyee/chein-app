@@ -330,20 +330,14 @@ struct RoamShareLinkDormantNotice: View {
                 }
             }
             VStack(spacing: 0) {
-                statRow("roam.experience.distance") {
-                    if let distance = snapshot.distance {
-                        Text(LocaleDisplay.roadNumber(kilometers: distance, locale: locale), format: .number.precision(.fractionLength(1)))
-                            + Text(verbatim: " ") + Text(LocalizedStringKey(LocaleDisplay.usesMiles(locale) ? "unit.mile.abbr" : "roam.history.km"))
-                    } else { Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)) }
-                }
+                // scene-roam-session UI-04: an unread distance, shop count, or explore percent paints 0.
+                // Duration stays the em dash the page already stored on `time`.
+                statRow("roam.experience.distance") { distanceValue(snapshot.distance) }
                 statRow("roam.experience.duration") { Text(verbatim: snapshot.time) }
-                statRow("roam.experience.shops") {
-                    if let shops = snapshot.shops { Text("roamSub.w208.session.shopsValue \(shops)") } else { Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)) }
-                }
+                statRow("roam.experience.shops") { Text("roamSub.w208.session.shopsValue \(snapshot.shops ?? 0)") }
                 statRow("roam.session.arrived") { Text("roam.session.arrivedValue \(Self.footprintCount(snapshot))") }
                 statRow("roam.experience.explorePct") {
-                    let percent = snapshot.explorePct.map { "\(Int($0))%" }
-                    Text(verbatim: percent ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: percent))
+                    Text(verbatim: "\(Int(snapshot.explorePct ?? 0))%")
                 }
             }.monospacedDigit()
             Text("roam.experience.rewards").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader)
@@ -394,18 +388,25 @@ struct RoamShareLinkDormantNotice: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("roam.experience.routeSketch"))
         } else {
-            Text("roamSub.w208.shared.noTrack").cyText(.meta).foregroundStyle(.secondary)
+            // Scene empty route (not the share-card tip): 这次没有记录到连续轨迹.
+            G8JS.text("g8js.session.noTrack").cyText(.meta).foregroundStyle(.secondary)
                 .accessibilityIdentifier("roamSub.w208.shared.noTrack")
         }
     }
-    /// MP `footprintCount`: unique reached places (by name and position).
+    /// Live scene distance: a known value keeps one decimal; an unread value is `0`, then `km`.
+    @ViewBuilder private func distanceValue(_ kilometers: Double?) -> some View {
+        let number = kilometers.map {
+            LocaleDisplay.roadNumber(kilometers: $0, locale: locale)
+                .formatted(.number.precision(.fractionLength(1)).locale(locale))
+        } ?? "0"
+        Text(verbatim: number) + Text(verbatim: " ") + distanceUnit
+    }
+    private var distanceUnit: Text {
+        LocaleDisplay.usesMiles(locale) ? Text("unit.mile.abbr") : Text("roam.session.kmUnit")
+    }
+    /// MP `footprintCount`: a place without an id counts by row. Snapshots carry no id, so every place counts.
     static func footprintCount(_ snapshot: RoamShareSnapshot) -> Int {
-        var seen = Set<String>()
-        for place in snapshot.pois {
-            let clean = place.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            seen.insert("\(clean):\(place.lat ?? 0):\(place.lng ?? 0)")
-        }
-        return seen.count
+        snapshot.pois.count
     }
     private func statRow(_ label: LocalizedStringKey, @ViewBuilder value: () -> some View) -> some View {
         VStack(spacing: 0) {
@@ -518,14 +519,16 @@ struct RoamPOIMissingView: View {
 /// (still behind the existing VerificationCodeApproval). A missing poiId has no retry.
 @MainActor struct RoamCityVoucherCodeView: View {
     let poiID: Int?
+    /// Kept for callers. The embedded voucher does not paint the node name; the page title is 据点核销码.
     var name: String? = nil
     @Environment(\.verificationCodeFactory) private var codeFactory
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     var body: some View {
         if let poiID, poiID > 0 {
             if let codeFactory {
                 VerificationCodeView(model: codeFactory(.init(kind: .cityVoucher, id: poiID)),
-                                     title: RoamCityVoucherCopy.displayName(name), autoIssue: true)
+                                     title: appLocalized("verificationCode.city.title", locale: locale), autoIssue: true)
             } else {
                 CYEmptyState(systemImage: "lock", "roamSub.w208.voucher.disabled",
                              detail: "roamSub.w208.voucher.desc")
