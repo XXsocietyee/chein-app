@@ -125,8 +125,6 @@ import SwiftUI
             }
         }
         .onChange(of: scenePhase) { _, phase in handleScenePhase(phase) }
-        // Same as the hub (73a06a74f): iOS 27 only exposes a screen-level identifier on an accessibility container.
-        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ticketWallet.detail")
         .background {
             if !reader.isOfflineExample, let ticket = model.value(owner: key), ticket.id == id,

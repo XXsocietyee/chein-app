@@ -415,6 +415,13 @@ struct RoamTileMemoryPageOwner: Equatable, Hashable {
                 presentation.setForeground(phase == .active)
             }
             .onDisappear { presentation.disappear() }
+            // iOS 27.2 does not surface the container identifier below on a List, so hosted lookups could not tell
+            // whether this page was still mounted. The hosted probe lives exactly as long as this content.
+            .background {
+                RoamHostedAccessibilityGroup(items: [
+                    RoamHostedAccessibilityItem(identifier: showsLiveUnavailable ? "roam.experience.live" : "roam.experience.tileMemory")
+                ])
+            }
             // Same as the hub (73a06a74f): iOS 27 only exposes a screen-level identifier on an accessibility container.
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(showsLiveUnavailable ? "roam.experience.live" : "roam.experience.tileMemory")

@@ -167,7 +167,7 @@ import UIKit
             RunLoop.main.run(until: Date().addingTimeInterval(0.002))
             try await Task.sleep(nanoseconds: 20_000_000)
         }
-        XCTFail("Original resume control did not settle"); throw APIError.notConfigured
+        XCTFail("Original resume control did not settle" + " " + hostedDiagnostics()); throw APIError.notConfigured
     }
     private func tap(_ id: String, in window: UIWindow) async throws {
         try await waitFor { self.find(id, in: window) != nil }
