@@ -2521,17 +2521,16 @@ struct ClubGovernanceReadView: View {
                         Button(LocalizedStringKey(phase.primaryKey)) {
                             if phase == .running { directorEndConfirm = true } else { sendDirector(phase == .confirmed ? .prepare : .start) }
                         }
-                        .buttonStyle(.cy(.primary))
                         .disabled(model.phase != "ready")
                         .accessibilityIdentifier("club.topic.primary")
                     } else if let sessionScope {
                         NavigationLink { ClubGovernanceEventView(scope: sessionScope, identity: identity, access: access, coordinator: coordinator) } label: {
                             Text(LocalizedStringKey(phase.primaryKey))
-                        }.buttonStyle(.cy(.primary)).accessibilityIdentifier("club.topic.primary")
+                        }.accessibilityIdentifier("club.topic.primary")
                     } else {
                         NavigationLink { ClubOpsEventView(scope: opsScope, identity: identity, access: access, coordinator: coordinator) } label: {
                             Text(LocalizedStringKey(phase.primaryKey))
-                        }.buttonStyle(.cy(.primary)).accessibilityIdentifier("club.topic.primary")
+                        }.accessibilityIdentifier("club.topic.primary")
                     }
                 case .selfrun:
                     if let sessionScope {

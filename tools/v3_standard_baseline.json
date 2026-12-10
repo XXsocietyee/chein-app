@@ -7,6 +7,9 @@
     "App/ChannelRedeemSheet.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
+    "App/ChapterReplacementInvitationView.swift": {
+      "extra primary": "one primary per mutually exclusive state (the review 发送 and the unknown-outcome 核实 are different `switch model.phase` cases)"
+    },
     "App/ChapterStoryView.swift": {
       "raw cover": "pinch-zoom image viewer: a 2-D pan surface; the glass cover drag-to-dismiss would fight panning a zoomed image (closes from its toolbar). Video and start state use .cyFullScreenGlassCover"
     },
@@ -22,6 +25,11 @@
     "App/ClubDetailView.swift": {
       "extra primary": "burn6: header CTA — signed-out 加入 vs signed-in 申请 / 加入 are if/else branches; one primary renders"
     },
+    "App/ClubGovernanceViews.swift": {
+      "extra primary": "one primary per mutually exclusive state (the signed-out 登录 state never renders with the topic's one club.topic.primary)",
+      "raw cover": "切换到商家端 relaunches the merchant home as a new root (MP wx.reLaunch), not a pop-up; merchant light palette, no glass",
+      "switch popup": "the sheets present full pages (governance workspace, recruit / customers lists, node answer) whose segmented control is a list filter, not pop-up paging; the merchant relaunch cover is a new root"
+    },
     "App/ClubManagementView.swift": {
       "extra primary": "one primary per surface: the pushed request detail's 通过 opens the confirmation sheet, whose 确认 is that sheet's primary; list rows use secondary capsules"
     },
@@ -31,6 +39,9 @@
     },
     "App/ClubPostImageGallery.swift": {
       "switch popup": "large layered photo viewer: TabView pages the post photos, it is not a tab / step pop-up"
+    },
+    "App/ClubPublicActivityListView.swift": {
+      "extra primary": "one primary per mutually exclusive state (empty-list 发布活动 vs the load-failure 登录)"
     },
     "App/ClubTerminalSessionView.swift": {
       "switch popup": "full-page governance browsers (NavigationStack with pushes, toolbar Close) presented as large sheets; the segmented control is the page's list filter, not pop-up steps"
@@ -88,6 +99,9 @@
     "App/NativeR2/Games/NativeGameShell.swift": {
       "extra primary": "the result sheet owns one primary (继续 or 完成, exclusive branches) over the game page's submit bar"
     },
+    "App/NativeR2/Motion/MotionR2Flows.swift": {
+      "switch popup": "the permission primer must not be dismissible before the system prompt (App Review 5.1.1(iv)); .cyCardSheet always closes on drag / backdrop, so the two-step primer stays a detented system sheet with the grabber"
+    },
     "App/OrderCenterEntryView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
@@ -122,6 +136,9 @@
     "App/PlayPreferenceViews.swift": {
       "extra primary": "one primary per mutually exclusive state (下一步/生成 only while answering, 完成 only after completion)"
     },
+    "App/PlayerTaskEvidenceView.swift": {
+      "extra primary": "one primary per mutually exclusive state (scan and photo targets never render together; 上传 turns secondary once the photo is uploaded)"
+    },
     "App/ProjectNodeTemplateCreationField.swift": {
       "switch popup": "hosts the full-height TemplateAuthoringView editor in a NavigationStack; its intro/name/edit steps are page states, not a switching pop-up card"
     },
@@ -133,6 +150,9 @@
     },
     "App/RoamPOIActions.swift": {
       "extra primary": "answer pop-up submit and the signed-out sign-in never render together (different presentation / state)"
+    },
+    "App/RoamPassportPrivateToolsViews.swift": {
+      "extra primary": "one primary per surface: 封存 on the composer opens the seal confirm sheet, whose 确认封存 is that pop-up's own primary (UI tests drive its identifier)"
     },
     "App/RoamStampCameraView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 存入集邮册 only while a photo is pending, 兑换 only after the stamp is created",
@@ -152,6 +172,9 @@
     },
     "App/TeamHomeView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): the invitation bar is one if / else-if chain (open team / joined / buy ticket / join)"
+    },
+    "App/TeamReportReasonSheet.swift": {
+      "extra primary": "one primary per mutually exclusive state (result receipt vs signed-out 登录 are different `switch state` cases)"
     },
     "App/TemplateAuthoringView.swift": {
       "extra primary": "one primary per mutually exclusive state (sign-in when signed out; 继续 on the name step; 发布 on the edit step) — merchant/creator screen",
@@ -794,7 +817,7 @@
     },
     "App/NativeR2/FreeExplore/NativeFreeExploreMapView.swift": {
       "extra primary": 1,
-      "raw sheet": 2
+      "raw sheet": 1
     },
     "App/NativeR2/FreeExplore/NativeStampAlbumView.swift": {
       "extra primary": 1

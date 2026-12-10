@@ -66,12 +66,13 @@ final class IslandPassthroughWindow: UIWindow {
     }
 }
 
-/// The island window's SwiftUI root: same language and tint as the app root.
+/// The island window's SwiftUI root: same language and tint as the app root, dark like the player domain (§3).
 private struct IslandWindowRoot: View {
     @AppStorage(AppLanguage.storageKey) private var storedLanguage = RegionalLaunchConfiguration.language(nil).rawValue
     var body: some View {
         IslandOverlay(center: IslandCenter.shared)
             .modifier(AppLanguageEnvironment(stored: storedLanguage))
             .tint(CYColor.brand)
+            .preferredColorScheme(.dark)
     }
 }

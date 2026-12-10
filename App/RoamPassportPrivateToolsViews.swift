@@ -260,6 +260,9 @@ struct RoamPrivatePageScope: Hashable {
                     .accessibilityIdentifier("roam.capsule.screen")
             }
         }.cyPageTitle("roam.capsule.title")
+        // std-refs 12-10 Liquid Dark: the grouped rows float on the black canvas with the ambient glow.
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .cyDomainScreen(.player)
     }
 }
@@ -295,11 +298,6 @@ struct RoamPrivatePageScope: Hashable {
         value ?? String(localized: LocalizedStringResource("curA11y.unknown", table: "CurA11y", locale: locale))
     }
     private var options: [RoamCapsuleUnlockOption] { RoamCapsuleUnlockOption.options(now: tools.now) }
-    /// Unlock presets are S chips: the chosen one is primary, the others secondary.
-    private func presetStyle(selected: Bool) -> CYDSButtonStyle {
-        let kind: CYButtonVariant = selected ? .primary : .secondary
-        return CYDSButtonStyle(kind: kind, size: .l, fullWidth: false)
-    }
     private func presetKey(_ preset: RoamCapsuleUnlockOption.Preset) -> LocalizedStringKey {
         switch preset { case .month: return "roam.capsule.unlock.month"; case .halfYear: return "roam.capsule.unlock.halfYear"; case .year: return "roam.capsule.unlock.year" }
     }
@@ -563,8 +561,15 @@ struct RoamPrivatePageScope: Hashable {
                 .accessibilityIdentifier("roam.capsule.unlockDate")
             presetLayout {
                 ForEach(options) { option in
-                    Button { unlockDate = option.date; custom = false } label: { Text(presetKey(option.preset)) }
-                        .buttonStyle(presetStyle(selected: !custom && unlockDate == option.date))
+                    // Unlock presets are secondary chips; the chosen one carries a checkmark (the seal below is the one primary).
+                    Button { unlockDate = option.date; custom = false } label: {
+                        if !custom && unlockDate == option.date {
+                            Label(presetKey(option.preset), systemImage: "checkmark")
+                        } else {
+                            Text(presetKey(option.preset))
+                        }
+                    }
+                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                         .accessibilityAddTraits(!custom && unlockDate == option.date ? .isSelected : [])
                         .accessibilityIdentifier("roam.capsule.unlock.\(option.preset.rawValue)")
                 }
@@ -648,6 +653,8 @@ struct RoamPrivatePageScope: Hashable {
             }
         }
         .cyPageTitle("roam.goals.title")
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .cyDomainScreen(.player)
     }
 }
