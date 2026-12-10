@@ -79,20 +79,11 @@ struct ProfileOrdersView: View {
             // the map hand-off stays reachable as a named action on the card.
             .accessibilityActions { orderRowMapAction(order) }
             .accessibilityIdentifier("profile.order.\(order.id)")
-            // NIT-R11-1: MP order-history card shows its buttons (index.wxml:84-90); a visible menu makes them discoverable.
-            if hasCardAction(order), !showsPayButtons(order) {
-                Menu { cardExitButton(order) } label: {
-                    Label("profile.orderExit.more", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
-                        .frame(minWidth: 44, minHeight: 44)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("a11y.label.moreFor \(orderRowTitle(order))"))
-                .accessibilityIdentifier("profile.order.cardMenu.\(order.id)")
-            }
         }
-        // mp-mine r3: MP order-history pending card bottom row (index.wxml:83-86): 取消订单 then 立即支付, both on the card.
-        // They open the same reviewed lifecycle sheet as the swipe action, which owns the pay section.
-        if showsPayButtons(order) {
+        // pp10 (12-10): MP order-history card bottom row (index.wxml:83-95) draws its buttons on the card, never in a
+        // menu: pending → 取消订单 then 立即支付; registered and refundable → 取消报名 / 取消并退款 beside the card's
+        // 查看详情. They open the same reviewed lifecycle sheet, which owns the gated pay section and the refund confirm.
+        if hasCardAction(order) {
             payButtonsLayout {
                 if let key = order.cardExitKey {
                     Button(role: .destructive) { cardExit = ProfileOrderCardExit(id: order.id) } label: {
@@ -101,22 +92,19 @@ struct ProfileOrdersView: View {
                     .buttonStyle(.cy(.destructive))
                     .accessibilityIdentifier("profile.order.rowCancel.\(order.id)")
                 }
-                Button { cardExit = ProfileOrderCardExit(id: order.id) } label: {
-                    Text("profile.orderExit.payNow")
+                if order.cardPayNowShown {
+                    Button { cardExit = ProfileOrderCardExit(id: order.id) } label: {
+                        Text("profile.orderExit.payNow")
+                    }
+                    .buttonStyle(.cy(.primary))
+                    .accessibilityIdentifier("profile.order.rowPay.\(order.id)")
                 }
-                .buttonStyle(.cy(.primary))
-                .accessibilityIdentifier("profile.order.rowPay.\(order.id)")
             }
         }
         }
         // R7-MEM-16-1: MP order-history card 取消订单 / 取消报名 (index.wxml:84-90) as the context menu
-        // alongside the visible ⋯ menu and card buttons; it opens the reviewed cancel flow (MP confirm + 处理中).
+        // alongside the visible card buttons; it opens the reviewed cancel flow (MP confirm + 处理中).
         .contextMenu { cardExitButton(order) }
-    }
-    /// G6-a11y: names the order on its per-row ⋯ menu ("More for X"), since every row has one.
-    private func orderRowTitle(_ order: ProfileOrder) -> String {
-        if let title = order.title, !title.isEmpty { return title }
-        return appLocalized("profile.orders.untitled", locale: rowLocale)
     }
     @ViewBuilder private func orderRowMapAction(_ order: ProfileOrder) -> some View {
         if let location = order.addressName?.trimmingCharacters(in: .whitespaces), !location.isEmpty,
@@ -178,12 +166,6 @@ struct ProfileOrdersView: View {
                 let owner = filterOwner
                 ScrollView {
                     VStack(spacing: CYDS.Space.x4) {
-                        CYGroupedSectionCard {
-                            ProfileOrderFilterSection(selection: Binding(
-                                get: { filterSelection.value(for: filterOwner) },
-                                set: { filterSelection.choose($0, rendered: owner, current: filterOwner) }),
-                                isEmpty: false)
-                        }
                         // Liquid Dark empty state (std-refs §10, ref 1685): outlined card, one secondary capsule.
                         CYLiquidEmptyState(systemImage: "tray", title: "profile.orders.sourceEmpty",
                                            actionTitle: "profile.orderParity.discover", showsOr: false,
@@ -198,6 +180,12 @@ struct ProfileOrdersView: View {
                     .padding(.bottom, CYDS.Space.x8)
                 }
                 .background(CYDS.Tone.bg)
+                // pp10 (12-10): MP scene-member-order-history keeps its 9 chip tabs (cy-tabs variant=chip sticky) on top.
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    ProfileOrderChipTabs(selection: Binding(
+                        get: { filterSelection.value(for: filterOwner) },
+                        set: { filterSelection.choose($0, rendered: owner, current: filterOwner) }))
+                }
             } else {
                 // Local time may move an already-loaded order between categories.
                 // No timer-triggered read or financial action is performed here.
@@ -209,12 +197,11 @@ struct ProfileOrdersView: View {
                     let matches = ProfileOrderSearch.matches(visible, query: orderQuery)
                     ScrollView {
                         LazyVStack(spacing: CYDS.Space.x3) {
-                            CYGroupedSectionCard {
-                                ProfileOrderFilterSection(selection: Binding(
-                                    get: { filterSelection.value(for: filterOwner) },
-                                    set: { filterSelection.choose($0, rendered: owner, current: filterOwner) }),
-                                    isEmpty: visible.isEmpty)
-                            }
+                            // MP 当前筛选暂无订单 under the chips (scene-member-order-history wxml:24-25).
+                            ProfileOrderFilteredEmpty(selection: Binding(
+                                get: { filterSelection.value(for: filterOwner) },
+                                set: { filterSelection.choose($0, rendered: owner, current: filterOwner) }),
+                                isEmpty: visible.isEmpty)
                             if !visible.isEmpty, matches.isEmpty {
                                 ContentUnavailableView.search(text: orderQuery)
                                     .padding(.top, CYDS.Space.x6)
@@ -253,6 +240,11 @@ struct ProfileOrdersView: View {
                         .padding(.bottom, CYDS.Space.x8)
                     }
                     .background(CYDS.Tone.bg)
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        ProfileOrderChipTabs(selection: Binding(
+                            get: { filterSelection.value(for: filterOwner) },
+                            set: { filterSelection.choose($0, rendered: owner, current: filterOwner) }))
+                    }
                     .cyMotion(.smooth, value: matches.map(\.id))
                     .searchable(text: $orderQuery, placement: .navigationBarDrawer(displayMode: .automatic),
                                 prompt: Text("profile.orders.search.prompt"))
@@ -391,6 +383,49 @@ private struct ProfileOrderCardExit: Identifiable {
     let id: Int
 }
 
+/// pp10 (12-10): MP `cy-tabs variant="chip" sticky` with the nine order tabs (全部 / 待支付 / 未开始 / 进行中 / 已完成 /
+/// 退款中 / 退款成功 / 不可退款 / 人工售后), always on screen above the list. Choosing a tab only filters rows already read.
+private struct ProfileOrderChipTabs: View {
+    @Binding var selection: ProfileOrderHistoryFilter
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: CYDS.Space.x1) {
+                ForEach(ProfileOrderHistoryFilter.allCases) { filter in
+                    CYFilterChip(LocalizedStringKey(filter.chipTitleKey), systemImage: "", isSelected: selection == filter) {
+                        selection = filter
+                    }
+                    .accessibilityIdentifier("profile.orderFilter.chip.\(filter.rawValue)")
+                }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+        }
+        .padding(.vertical, CYDS.Space.x1)
+        .background(CYDS.Tone.bg)
+        .sensoryFeedback(.selection, trigger: selection)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("profile.orderFilter.title"))
+        .accessibilityValue(Text(LocalizedStringKey(selection.chipTitleKey)))
+        .accessibilityIdentifier("profile.orderFilter.picker")
+    }
+}
+
+/// MP filtered-empty (`当前筛选暂无订单`, title only). The reset is kept as the one quiet secondary capsule.
+private struct ProfileOrderFilteredEmpty: View {
+    @Binding var selection: ProfileOrderHistoryFilter
+    let isEmpty: Bool
+    var body: some View {
+        if isEmpty {
+            CYLiquidEmptyState(systemImage: "line.3.horizontal.decrease.circle", title: "profile.orderFilter.empty",
+                               actionTitle: "profile.orderFilter.clear", showsOr: false,
+                               titleIdentifier: "profile.orderFilter.empty", actionIdentifier: "profile.orderFilter.clear",
+                               action: { selection = .all })
+                .frame(minHeight: 320)
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.top, CYDS.Space.x4)
+        }
+    }
+}
+
 /// G-052: case- and diacritic-insensitive match on the order's own text facts (title, registration and order number,
 /// place, ticket, organizer). Pure; the list stays in server order.
 enum ProfileOrderSearch {
@@ -442,8 +477,8 @@ private struct ProfileOrderRow: View {
                 Text(verbatim: explanation).font(.subheadline).foregroundStyle(.secondary)
                     .accessibilityIdentifier("profile.orders.history.unknownPayment")
             }
-            Divider()
-            footer
+            // Liquid Dark (std-refs): no divider inside the card; spacing separates the 实付款 line.
+            footer.padding(.top, CYDS.Space.x1)
         }
         .padding(.vertical, 4)
     }
@@ -655,7 +690,6 @@ struct ProfileOrderDetailView: View {
                                  beforePaymentInfo: AnyView(ProfileOrderConsentSection(order: order)),
                                  beforeRegistrant: AnyView(ProfileOrderInvoiceSection(order: order)))
                         .padding(.horizontal, CYDS.Space.pageX)
-                    orderActionCards(order)
                     ExploreCompletionEntry(order: order, requestedID: id, origin: reader)
                         .padding(.horizontal, CYDS.Space.pageX)
                     ProfileOrderRecordSection(order: order)
@@ -665,6 +699,8 @@ struct ProfileOrderDetailView: View {
                     BundleCommerceOrderEntry(order: order, requestedID: id, origin: reader)
                         .padding(.horizontal, CYDS.Space.pageX)
                     orderSupportCard(order)
+                    // pp10 (12-10): MP secondary-actions (取消订单 / 取消报名 / 取消并退款) sit at the foot, after 退款与客服.
+                    orderActionCards(order)
                 }
                 .padding(.bottom, CYDS.Space.x8)
             }
