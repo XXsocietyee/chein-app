@@ -150,6 +150,8 @@ struct WorkshopPurchasedAccountLink: View {
                 .listRowBackground(Color.clear)
             }
         }
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .modifier(PurchasedTitle("detail"))
         .toolbar {
             if let detail = browser.detail, detail.item.id == licenseId {

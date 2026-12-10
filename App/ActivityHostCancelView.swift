@@ -168,7 +168,7 @@ import SwiftUI
                             Button {
                                 Task { await model.loadPreview() }
                             } label: { Text(verbatim: s("activity.hostCancel.recheck")) }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("activity.hostCancel.recheck")
                             .accessibilityLabel(Text(verbatim: s("activity.hostCancel.recheck")))
                         } }
@@ -186,7 +186,7 @@ import SwiftUI
                             Button {
                                 Task { await model.loadPreview() }
                             } label: { Text(verbatim: s("activity.hostCancel.recheck")) }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityLabel(Text(verbatim: s("activity.hostCancel.recheck")))
                         } }
                         .accessibilityIdentifier("activity.hostCancel.error")
@@ -304,7 +304,7 @@ import SwiftUI
                         guard ActivityHostCancelRefundGate.open else { return }
                         confirming = true
                     } label: { Text(verbatim: s("action.retry")) }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .disabled(!model.canSubmit || !ActivityHostCancelRefundGate.open)
                     .accessibilityIdentifier("activity.hostCancel.retry")
                     .accessibilityLabel(Text(verbatim: s("action.retry")))

@@ -260,6 +260,8 @@ import SwiftUI
                     }
                 }
                 .formStyle(.grouped)
+                .scrollContentBackground(.hidden)
+                .cyLiquidCanvas()
                 .navigationTitle(Text("friend.new", tableName: "NativeFriend"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -300,13 +302,9 @@ import SwiftUI
                             }
                         }
                         Section {
-                            Button {
+                            NativeFriendSheetPrimaryButton(title: localized("friend.confirmContinue"), systemImage: "checkmark.circle") {
                                 Task { await flow.confirmReview(expected: review) }
-                            } label: {
-                                Label(localized("friend.confirmContinue"), systemImage: "checkmark.circle")
-                                    .frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.cy(.primary))
                             .disabled(!flow.canWrite)
                             .accessibilityIdentifier("friend.confirmContinue")
                         }
@@ -314,6 +312,8 @@ import SwiftUI
                         .listRowInsets(EdgeInsets())
                     }
                     .formStyle(.grouped)
+                    .scrollContentBackground(.hidden)
+                    .cyLiquidCanvas()
                     .navigationTitle(Text(verbatim: localized("friend.confirm." + review.command.action.rawValue)))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
@@ -407,15 +407,10 @@ import SwiftUI
         }
         .accessibilityIdentifier("friend.row.\(item.peerID)")
     }
-    /// G11: reject is the destructive kind, accept the primary, the rest secondary.
-    private func friendActionKind(_ kind: NativeFriendAction) -> CYButtonVariant {
-        if kind == .reject { return .destructive }
-        if kind == .accept { return .primary }
-        return .secondary
-    }
     private func action(_ key: String, _ kind: NativeFriendAction, _ item: NativeFriendItem) -> some View {
         return Button { flow.reviewAction(kind, item: item) } label: { Text(verbatim: localized(key)) }
-        .buttonStyle(.cy(friendActionKind(kind)))
+        // v3 §5: reject is the destructive kind, the rest secondary — a list of requests never stacks white primaries.
+        .buttonStyle(.cy(kind == .reject ? CYButtonVariant.destructive : .secondary))
         .disabled(!flow.canWrite)
         .accessibilityIdentifier("friend.\(kind.rawValue).\(item.peerID)")
     }
@@ -434,6 +429,21 @@ import SwiftUI
         case .rejected, .cancelled, .expired, .invalidated: return .red
         case .pending: return .orange
         }
+    }
+}
+
+/// v3 §5: the confirmation sheet's one white primary (its own screen, apart from the home's empty-state CTA).
+private struct NativeFriendSheetPrimaryButton: View {
+    let title: String
+    let systemImage: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.cy(.primary))
     }
 }
 

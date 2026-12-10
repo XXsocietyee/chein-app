@@ -92,7 +92,10 @@ import SwiftUI
             }
             if !message.isEmpty { Text(message).accessibilityIdentifier("creatorApplication.message") }
             Section { Button(zh ? "刷新状态" : "Refresh status") { Task { await refresh() } }.disabled(busy) }
-        }.navigationTitle(zh ? "申请成为创作者" : "Apply as a creator").navigationBarTitleDisplayMode(.inline)
+        }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .navigationTitle(zh ? "申请成为创作者" : "Apply as a creator").navigationBarTitleDisplayMode(.inline)
         .task { await refresh() }
         .onChange(of: name) { _, _ in clear() }.onChange(of: bio) { _, _ in clear() }
         .onDisappear { clear() }.onChange(of: phase) { _, value in if value != .active { clear() } }

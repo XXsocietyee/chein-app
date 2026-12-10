@@ -100,6 +100,7 @@ public struct NearbyTeamsMapSheetView: View {
             }
             .listStyle(.insetGrouped)
             .presentationDetents([.height(64), .medium, .large])
+            .presentationDragIndicator(.visible)
             .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             .interactiveDismissDisabled()
         }

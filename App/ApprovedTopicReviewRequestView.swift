@@ -80,7 +80,7 @@ import SwiftUI
                 } else {
                     stateCopy(art: .failure, key: "topicReview.changed", identifier: "topicReview.changed")
                 }
-            }
+            }.scrollContentBackground(.hidden).cyLiquidCanvas()
             .p04LifecycleSurface()
             .cyHeroScreen()
             .cyDomainPageBackground()
@@ -260,7 +260,7 @@ import SwiftUI
                     }
                     .cloud02GutterRow()
                 }
-            }
+            }.scrollContentBackground(.hidden).cyLiquidCanvas()
             .p04LifecycleSurface()
             .cyHeroScreen()
             .cyDomainPageBackground()

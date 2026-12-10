@@ -62,7 +62,7 @@ import QuestifyCore
                 .fixedSize(horizontal: false, vertical: true)
         }
         .cyDomainCard()
-        .cyFullScreenCover(isPresented: $showingCamera) {
+        .cyFullScreenGlassCover(isPresented: $showingCamera) {
             let ticket = generation
             RoamNativeStampCamera { result in
                 guard ticket == generation, scenePhase == .active else { return }

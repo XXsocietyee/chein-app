@@ -81,8 +81,7 @@ import SwiftUI
                     status(message, id: "preset.gameplay.message")
                 }
                 Button { Task { await model.create() } } label: { Text(verbatim: W8Text.t("建成草稿", "Create draft")).frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary))
                     .disabled(!canDraft)
                     .accessibilityIdentifier("preset.gameplay.create")
             }

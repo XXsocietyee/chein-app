@@ -369,7 +369,7 @@ import SwiftUI
                                                    primary: nil, identifier: "cooperation.list.apply.\(row.applyId)") { rowAction = .init(operation: $0) }
                                 // MC8-30-4 (wxml:117-123 `replyApplyInvite`): 回邀约 = a formal invite with terms to that club.
                                 if let club = row.clubId, club > 0 {
-                                    CYPillButton("merchantCoop.list.apply.replyInvite") {
+                                    CYPillButton("merchantCoop.list.apply.replyInvite", style: .secondary) {
                                         invitePreset = .init(target: CoopInviteLockedTarget(type: CoopFlowTargetKind.club.rawValue, toID: club, name: row.clubName ?? ""),
                                                              topicID: row.topicId)
                                     }
@@ -447,7 +447,7 @@ import SwiftUI
                         // MC8-30-5 (wxml:145-151 `goTermsInvite`): a confirmed registration can get its invite with terms,
                         // merchant target locked. The MP also hides it once an invite exists (`inviteState`, not decoded yet).
                         if peerReader != nil, row.auditStatus == 1, let member = row.memberId, member > 0, let topic = row.topicId, topic > 0 {
-                            CYPillButton("merchantCoop.list.registration.invite") {
+                            CYPillButton("merchantCoop.list.registration.invite", style: .secondary) {
                                 invitePreset = .init(target: CoopInviteLockedTarget(type: CoopFlowTargetKind.merchant.rawValue, toID: member, name: row.merchantName ?? ""),
                                                      topicID: topic)
                             }

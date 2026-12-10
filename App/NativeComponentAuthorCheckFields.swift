@@ -59,7 +59,7 @@ import SwiftUI
         return Picker(title, selection: Binding(get: { current }, set: { value in
             if optional && value.isEmpty { model.removeField(key, at: root) } else { model.setField(key, at: root, to: .string(value)) }
         })) {
-            Text(optional ? "未配置（保留原语义）" : "请选择").tag("")
+            (optional ? Text("nativeComponentAuthor.choice.unsetKeepsOriginal") : Text("请选择")).tag("")
             if !current.isEmpty && !options.contains(current) { Text("原值（不可用）：" + current).tag(current) }
             ForEach(options, id: \.self) { Text(verbatim: $0).tag($0) }
         }
@@ -94,7 +94,10 @@ import SwiftUI
             }.disabled(!model.canEdit)
             if row["when"] != nil { NativeConditionAuthorExpressionSection(model: model, path: path.field("when"), effect: false) }
             else { Section { Button("配置原只读条件") { model.setField("when", at: path, to: .array([])) }.disabled(!model.canEdit) } }
-        }.navigationTitle("原检定修正").navigationBarTitleDisplayMode(.inline)
+        }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .navigationTitle("原检定修正").navigationBarTitleDisplayMode(.inline)
     }
     private func text(_ key: String) -> Binding<String> {
         Binding(get: { row[key]?.text ?? "" }, set: { model.setField(key, at: path, to: .string($0)) })
@@ -103,6 +106,15 @@ import SwiftUI
 
 /// Labels only. The original compiler, not this list, defines arithmetic semantics.
 enum NativeComponentAuthorLabels {
-    static let operations = ["ADD": "ADD · 加减原属性", "MIN": "MIN · 原属性下限操作", "MAX": "MAX · 原属性上限操作",
-                             "RESET": "RESET · 原定义初始值", "CLAMP": "CLAMP · 原定义范围"]
+    /// Computed so a language switch inside the app re-reads the catalog (app language, not system region).
+    static var operations: [String: String] {
+        let locale = AppLanguageRuntime.active?.locale ?? .current
+        return [
+            "ADD": appLocalized("nativeComponentAuthor.operation.add", locale: locale),
+            "MIN": appLocalized("nativeComponentAuthor.operation.min", locale: locale),
+            "MAX": appLocalized("nativeComponentAuthor.operation.max", locale: locale),
+            "RESET": appLocalized("nativeComponentAuthor.operation.reset", locale: locale),
+            "CLAMP": appLocalized("nativeComponentAuthor.operation.clamp", locale: locale),
+        ]
+    }
 }

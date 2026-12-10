@@ -94,9 +94,11 @@ class ActivityDesignStructureTests(unittest.TestCase):
             "activity.openRegistration", "activity.ticket.price.\\(ticket.id)",
             "activity.ticket.soldOut.\\(ticket.id)", "activity.ticket.inventoryUnknown.\\(ticket.id)",
         ):
-            # Empty/error states pass their ids as component parameters (messageIdentifier/actionIdentifier).
+            # Empty/error states pass their ids as component parameters (messageIdentifier/actionIdentifier);
+            # the footer pill (cloud-1209 liquid-rest1, one white primary) passes `identifier:` the same way.
             self.assertTrue(('accessibilityIdentifier("' + identifier + '")') in sources
-                            or ('Identifier: "' + identifier + '"') in sources, identifier)
+                            or ('Identifier: "' + identifier + '"') in sources
+                            or ('identifier: "' + identifier + '"') in sources, identifier)
 
     def test_only_source_artwork_is_presented_through_shared_safe_loader(self):
         source = app("ActivityPresentationComponents.swift")

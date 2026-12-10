@@ -215,6 +215,8 @@ private struct OwnMediaModelPreviewViewIdentity: Hashable {
                 } else { Text("unavailable", tableName: "OwnMediaModelPreview") }
                 Text("limits", tableName: "OwnMediaModelPreview").cyText(.bodyCompact).foregroundStyle(.secondary)
             }
+            .scrollContentBackground(.hidden)
+            .cyLiquidCanvas()
             .navigationTitle(Text("title", tableName: "OwnMediaModelPreview")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) {
                 Button { model.close(offered) } label: { Text("close", tableName: "OwnMediaModelPreview") }.frame(minWidth: 44, minHeight: 44)

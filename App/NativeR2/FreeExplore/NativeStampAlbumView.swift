@@ -49,7 +49,8 @@ import SwiftUI
                 mineScroll(read: read, refresh: refresh)
             }
         }
-        .cyGroupedBackground()
+        // std-refs Liquid Dark: black canvas + one warm ambient glow.
+        .cyLiquidCanvas()
         .cyPlainPlayer()
         .cyAlbumChildTitle("roam.experience.album")
         .toolbar {
@@ -139,15 +140,11 @@ import SwiftUI
                 CYEmptyState(systemImage: "lock", "stampAlbum.denied")
                     .accessibilityIdentifier("roam.experience.album.denied")
             case .signIn:
-                ContentUnavailableView {
-                    Label("objectCards.signIn", systemImage: "person.crop.circle")
-                } actions: { CYStateActions {
-                    if let signIn = signInAction {
-                        Button("action.goSignIn", action: signIn)
-                            .buttonStyle(.cy(.primary, fullWidth: false))
-                            .accessibilityIdentifier("roam.experience.album.signIn")
-                    }
-                } }
+                // Liquid Dark empty state (std-refs 1685): outlined card, one capsule action.
+                CYEmptyState(systemImage: "person.crop.circle", "objectCards.signIn",
+                             actionTitle: signInAction == nil ? nil : "action.goSignIn",
+                             actionIdentifier: "roam.experience.album.signIn",
+                             action: signInAction)
                 .accessibilityIdentifier("roam.experience.error")
             case .retryWholePage:
                 ContentUnavailableView {
@@ -170,8 +167,9 @@ import SwiftUI
                 Label("roam.experience.albumEmpty", systemImage: "photo.on.rectangle")
             } actions: { CYStateActions {
                 if album.allowsCapture {
+                    // Empty-state CTA = the capsule secondary (std-refs 1685).
                     NavigationLink { album.captureDestination } label: { Label("stampAlbum.openCamera", systemImage: "camera") }
-                        .buttonStyle(.cy(.primary, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("roam.experience.album.openCamera")
                 }
             } }

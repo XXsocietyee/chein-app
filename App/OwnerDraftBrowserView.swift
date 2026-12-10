@@ -37,7 +37,7 @@ struct OwnerDraftGuestView: View {
                 Text("ownerDraft.signIn.detail").fixedSize(horizontal: false, vertical: true)
                 CYPillButton("ownerDraft.signIn") { showsLogin = true }.listRowBackground(Color.clear).accessibilityIdentifier("ownerDraft.signIn")
             }
-        }.appNavigationTitle("ownerDraft.title").navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).cyGroupedBackground().appNavigationTitle("ownerDraft.title").navigationBarTitleDisplayMode(.inline)
             .cySheet(isPresented: $showsLogin) { Group { LoginView(intent: .player) }.presentationDetents([.large]).presentationDragIndicator(.visible) }
     }
 }
@@ -136,7 +136,7 @@ private struct OwnerDraftDetailView: View {
                     OwnerDraftFailureView(issue: issue)
                 }
             }
-        }
+        }.scrollContentBackground(.hidden).cyGroupedBackground()
         .appNavigationTitle("ownerDraft.detail").navigationBarTitleDisplayMode(.inline)
         .task(id: id) { await browser.restore(id: id) }
         .onDisappear { browser.closeDetail() }
@@ -170,12 +170,12 @@ private struct OwnerDraftFailureView: View {
             if issue == .unauthorized {
                 if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                     Button("ownerDraft.signIn", action: signIn)
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary, fullWidth: false))
                         .accessibilityIdentifier("ownerDraft.signIn")
                 }
             } else if let retry {
                 Button("action.retry", action: retry)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier(retryIdentifier)
             }
         } }

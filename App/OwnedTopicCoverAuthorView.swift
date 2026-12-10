@@ -124,7 +124,9 @@ extension RetainedNativeImagePicker: OwnedTopicCoverSelecting {}
                         .accessibilityIdentifier("ownedCover.editBeforeChange")
                 }
                 Section {
-                    CYPillButton(verbatim: text("ownedCover.choose","Choose an image")) { Task { await model.choose() } }
+                    CYPillButton(verbatim: text("ownedCover.choose","Choose an image"),
+                                 // v3 §5: once an uploaded image waits for 确认这张封面, choosing again steps down.
+                                 style: model.image != nil && model.renderedAsset != nil ? .secondary : .primary) { Task { await model.choose() } }
                         .disabled(!flow.canPick).accessibilityIdentifier("ownedCover.choose").e1ActionRow()
                     if let local {
                         if let image = UIImage(data:local.image.jpeg) { Image(uiImage:image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous)).accessibilityLabel(Text("image.retained.preview")).accessibilityIdentifier("ownedCover.localPreview") }
@@ -206,10 +208,23 @@ extension RetainedNativeImagePicker: OwnedTopicCoverSelecting {}
         Text(verbatim:asset.contentHash).textSelection(.enabled).accessibilityIdentifier(prefix + ".hash")
     }
     private func selectionConfirmation(_ captured:OwnedTopicCoverAuthorFlow.SelectionReview) -> some View {
+        OwnedCoverSelectionConfirmation(model: model, captured: captured)
+    }
+}
+
+/// The cover selection confirmation sheet: its own surface, so 使用这张封面 is its one primary (v3 §5).
+@MainActor private struct OwnedCoverSelectionConfirmation: View {
+    @ObservedObject var model: OwnedTopicCoverAuthorModel
+    let captured: OwnedTopicCoverAuthorFlow.SelectionReview
+    @Environment(\.locale) private var locale
+    private func text(_ key:StaticString,_ english:String.LocalizationValue) -> String { String(localized:LocalizedStringResource(key,defaultValue:english,locale:locale)) }
+    var body: some View {
         NavigationStack {
             Form {
                 Text(text("ownedCover.confirmScope","This image becomes the cover for the next review. Published versions aren't affected."))
-                assetFields(captured.command.asset,prefix:"ownedCover.confirm")
+                Text(verbatim:captured.command.asset.assetID).textSelection(.enabled).accessibilityIdentifier("ownedCover.confirm.asset")
+                Text(verbatim:captured.command.asset.sourceVersion).textSelection(.enabled).accessibilityIdentifier("ownedCover.confirm.version")
+                Text(verbatim:captured.command.asset.contentHash).textSelection(.enabled).accessibilityIdentifier("ownedCover.confirm.hash")
                 LabeledContent(text("ownedCover.topic","Topic"),value:String(captured.command.topicID))
                 LabeledContent(text("ownedCover.contentSlot","Cover record"),value:String(captured.command.expectedContentSlotID))
                 LabeledContent(text("ownedCover.config","Content version"),value:String(captured.command.expectedConfigVersion))

@@ -65,7 +65,7 @@ import SwiftUI
                     Text("privateHome.datum").cyText(.bodyCompact)
                     Text("privateHome.gamePoint").cyText(.bodyCompact)
                     CYPillButton("privateHome.map.open", style: .secondary, systemImage: "map") { picker.open() }.accessibilityIdentifier("privateHome.map.open").e1ActionRow()
-                    CYPillButton("privateHome.reviewSet") { prepare() }.accessibilityIdentifier("privateHome.reviewSet").e1ActionRow()
+                    CYPillButton("privateHome.reviewSet", style: model.review != nil && model.canConfirm ? .secondary : .primary) { prepare() }.accessibilityIdentifier("privateHome.reviewSet").e1ActionRow()
                     if invalidInput { Text("privateHome.invalid") }
                     if model.home?.status == .active {
                         Button("privateHome.reviewDelete", role: .destructive) { model.prepareDelete(); clearInput() }
@@ -103,15 +103,17 @@ import SwiftUI
                 HomeReturnSection(model: homeReturn, home: model.home)
             }
         }
-        .formStyle(.grouped).cyGroupedSurface().cyHeroScreen().privacySensitive().accessibilityIdentifier("privateHome.host")
+        .formStyle(.grouped).cyGroupedSurface()
+        // Liquid Dark: black canvas + one ambient glow; 确认 in the review owns the white primary while it is up.
+        .scrollContentBackground(.hidden).cyLiquidCanvas()
+        .cyHeroScreen().privacySensitive().accessibilityIdentifier("privateHome.host")
         .task { await model.load() }
         .task { await nativeHomeReturnSelection?.load() }
         .cySheet(isPresented: Binding(get: { picker.isPresented }, set: { if !$0 { picker.close() } })) { Group {
             PrivateHomeMapPickerView(picker: picker, initialLabel: label)
                 .id(picker.selection.generation)
             }
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
+            .cySheet(detents: [.large])
         }
         .onDisappear { picker.close(); clearInput(); model.cancelReview() }
         .onDisappear { nativeHomeReturnSelection?.cancelVerification() }

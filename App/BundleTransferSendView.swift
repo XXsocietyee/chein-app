@@ -40,10 +40,9 @@ import SwiftUI
         .onDisappear { model.leave() }
     }
 
-    /// Page title. Catalog key `ui.cloud05.transfer.title` (docs/release/ui-strings-cloud-05.json).
-    /// A missing catalog entry shows the bilingual copy, never the dotted key.
+    /// Page title. Catalog key `ui.cloud05.transfer.title` (docs/release/ui-strings-cloud-05.json), in the reader's locale.
     private var screenTitle: String {
-        Cloud05Copy.resolved("ui.cloud05.transfer.title", en: "Transfer a bundle", zh: "转赠套餐", locale: locale)
+        appLocalized("ui.cloud05.transfer.title", locale: locale)
     }
 
     @ViewBuilder private var phaseBody: some View {
@@ -170,16 +169,26 @@ import SwiftUI
         }
     }
 
+    private var isReadyPhase: Bool {
+        if case .ready = model.phase { return true }
+        return false
+    }
+
     @ViewBuilder private var bottomAction: some View {
         switch model.phase {
-        case .ready:
-            Button { confirming = true } label: {
-                Label { text("transfer.confirm") } icon: { Image(systemName: "paperplane.fill") }
-                    .frame(maxWidth: .infinity)
+        case .ready, .outcomeUnknown:
+            // The page's one primary: 确认转赠 when ready, 恢复 after an unknown outcome (exclusive phases).
+            Button {
+                if isReadyPhase { confirming = true } else { Task { await model.recover() } }
+            } label: {
+                Label { text(isReadyPhase ? "transfer.confirm" : "transfer.recover") } icon: {
+                    Image(systemName: isReadyPhase ? "paperplane.fill" : "arrow.clockwise")
+                }
+                .frame(maxWidth: .infinity)
             }
             .buttonStyle(.cy(.primary))
-            .disabled(phone.isEmpty)
-            .accessibilityLabel(text("transfer.confirm"))
+            .disabled(isReadyPhase && phone.isEmpty)
+            .accessibilityLabel(text(isReadyPhase ? "transfer.confirm" : "transfer.recover"))
             .padding(.horizontal)
             .padding(.vertical, CYSpacing.sm)
             // G11 §6.3: the page primary floats; no bar or background behind it.
@@ -189,16 +198,6 @@ import SwiftUI
             }
             .buttonStyle(.cy(.destructive))
             .accessibilityLabel(text("transfer.revoke"))
-            .padding(.horizontal)
-            .padding(.vertical, CYSpacing.sm)
-            // G11 §6.3: the page primary floats; no bar or background behind it.
-        case .outcomeUnknown:
-            Button { Task { await model.recover() } } label: {
-                Label { text("transfer.recover") } icon: { Image(systemName: "arrow.clockwise") }
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.cy(.primary))
-            .accessibilityLabel(text("transfer.recover"))
             .padding(.horizontal)
             .padding(.vertical, CYSpacing.sm)
             // G11 §6.3: the page primary floats; no bar or background behind it.
@@ -230,14 +229,6 @@ import SwiftUI
 
 /// Presentation copy for this screen. Server text that is a dotted catalog key is never shown raw.
 private enum Cloud05Copy {
-    static func resolved(_ key: String, en: String, zh: String, locale: Locale) -> String {
-        let resolved = String(localized: String.LocalizationValue(stringLiteral: key))
-        if resolved == key || resolved.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return CYKitCopy(locale: locale)(en, zh)
-        }
-        return resolved
-    }
-
     static func bundle(_ key: String) -> String {
         let resolved = String(localized: String.LocalizationValue(stringLiteral: key), table: "BundleCommerce")
         if resolved == key || resolved.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "—" }

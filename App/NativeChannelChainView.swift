@@ -66,6 +66,7 @@ import SwiftUI
                 }
             }
         }
+        .scrollContentBackground(.hidden)
         .nativeChannelScreen()
         .navigationTitle(Text("d7.chain.title"))
         .navigationBarTitleDisplayMode(.inline)
