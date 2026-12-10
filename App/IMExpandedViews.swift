@@ -317,7 +317,7 @@ func imShownName(_ name: String) -> String {
                 }
             }
             if !writerReady && !showsAdmissionEntry && !replyPolicy.isSystemNotice && !hasPendingState {
-                ContentUnavailableView("d7.chatInfo.unavailable", systemImage: "bubble.left.and.exclamationmark.bubble.right")
+                CYEmptyState(systemImage: "bubble.left.and.exclamationmark.bubble.right", "d7.chatInfo.unavailable")
             }
         }
     @ViewBuilder private var pendingRows: some View {
@@ -585,7 +585,7 @@ struct IMMutationSummary: View {
                 default: EmptyView()
                 }
             } else {
-                ContentUnavailableView("d7.newChat.unavailable", systemImage: "bubble.left.and.bubble.right")
+                CYEmptyState(systemImage: "bubble.left.and.bubble.right", "d7.newChat.unavailable")
             }
         }
 }
@@ -695,7 +695,7 @@ struct IMUploadSubmission: Equatable {
                     }
                 }
             } else {
-                ContentUnavailableView("d7.imPhoto.unavailable", systemImage: "photo")
+                CYEmptyState(systemImage: "photo", "d7.imPhoto.unavailable")
             }
         }
     private func submit(_ operation: IMUploadSubmission.Operation) {
@@ -779,7 +779,7 @@ private extension IMOutgoingPayload {
                             }.imScreenPrimary().disabled(!confirmedDatum)
                         }
                     } else {
-                        ContentUnavailableView("d7.imLocation.unavailable", systemImage: "mappin.slash")
+                        CYEmptyState(systemImage: "mappin.slash", "d7.imLocation.unavailable")
                     }
                 case .reviewing(let mutation):
                     if isLocation(mutation) {
@@ -889,7 +889,7 @@ private extension IMOutgoingPayload {
                             }
                         }
                     } else {
-                        ContentUnavailableView("d7.imRoute.unavailable", systemImage: "map")
+                        CYEmptyState(systemImage: "map", "d7.imRoute.unavailable")
                     }
                 case .reviewing(let mutation):
                     if isRoute(mutation),let source=model.owner.selectedRouteShareSource {

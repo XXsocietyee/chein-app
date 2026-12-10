@@ -55,16 +55,17 @@ import SwiftUI
                     }
                 }
                 .refreshable { await flow.refresh() }
-                .cyDialogSheet(
-                    appLocalized("d7.channelPersonal.retryConfirm", locale: locale),
+                // std-refs Liquid Dark: non-destructive confirm = tier-1 floating dialog.
+                .cyRevolutConfirmModal(
                     isPresented: $retryConfirmation,
-                    titleVisibility: .visible
-                ) {
-                    Button(appLocalized("d7.channelPersonal.retry", locale: locale)) {
+                    title: appLocalized("d7.channelPersonal.retryConfirm", locale: locale),
+                    primaryTitle: appLocalized("d7.channelPersonal.retry", locale: locale),
+                    secondaryTitle: appLocalized("d7.channelPersonal.cancel", locale: locale),
+                    onPrimary: {
+                        retryConfirmation = false
                         Task { await flow.retryOriginal() }
                     }
-                    Button(appLocalized("d7.channelPersonal.cancel", locale: locale), role: .cancel) {}
-                }
+                )
             } else if attempted {
                 ContentUnavailableView {
                     Label("d7.channelPersonal.unavailableTitle", systemImage: "pin.slash")

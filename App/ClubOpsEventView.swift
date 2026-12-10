@@ -78,6 +78,7 @@ import SwiftUI
                 } }
             }
         }
+        .socialLiquidCanvas()
         .navigationTitle(Text("clubOpsEvent.title", tableName: "ClubOpsEvent"))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("clubOpsEvent.root")

@@ -127,6 +127,7 @@ struct ClubGroupCodeMissingLinkView: View {
             .accessibilityIdentifier("club.groupCode.enterManage")
         } }
         .accessibilityIdentifier("club.groupCode.invalid")
+        .socialLiquidCanvas()
         .navigationTitle(Text("club.groupCode.pageTitle"))
         .navigationBarTitleDisplayMode(.inline)
     }

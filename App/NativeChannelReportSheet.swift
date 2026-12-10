@@ -2,55 +2,38 @@ import SwiftUI
 
 @MainActor struct NativeChannelReportSheet: View {
     @Environment(\.themeDomain) private var domain
+    @Environment(\.locale) private var locale
     let owner: NativeChannelReportFlow
     @Environment(\.dismiss) private var dismiss
+    private var noteTooLong: Bool { owner.note.utf16.count > 500 }
+    private var noteBinding: Binding<String> {
+        Binding(get: { owner.note }, set: { owner.select(reason: owner.selectedReason, note: $0) })
+    }
     var body: some View {
+        // std-refs 12-10 Liquid Dark: grouped cards + capsule field on the ambient canvas (no default Form);
+        // the one white primary rides above the safe area / keyboard and spins while the report is sent.
         NavigationStack {
             Group {
                 if owner.isCurrent {
-                    Form {
-                        switch owner.state {
-                        case .reviewing:
-                            Section {
-                                Picker(selection: Binding(get: { owner.selectedReason }, set: { owner.select(reason: $0, note: owner.note) })) {
-                                    Text("d7.channelReport.choose").tag(Optional<NativeChannelReportReason>.none)
-                                    ForEach(NativeChannelReportReason.allCases) { reason in
-                                        Text(NativeChannelReportPresentation.reasonKey(reason)).tag(Optional(reason))
-                                    }
-                                } label: { Text("d7.channelReport.reason") }
-                                TextField("d7.channelReport.note", text: Binding(get: { owner.note }, set: { owner.select(reason: owner.selectedReason, note: $0) }), axis: .vertical).lineLimit(3...8)
-                                if owner.note.utf16.count > 500 {
-                                    Text("d7.channelReport.noteTooLong").font(.footnote).foregroundStyle(CYColor.dangerText)
-                                }
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                            stateContent
+                        }
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.top, CYDS.Space.x4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .cyBottomCTA {
+                        if owner.state == .reviewing || owner.state == .submitting {
+                            Button { Task { await owner.submit() } } label: {
+                                Text("d7.channelReport.submit").frame(maxWidth: .infinity)
                             }
-                            Section {
-                                Button { Task { await owner.submit() } } label: { Text("d7.channelReport.submit") }
-                                    .disabled(!owner.canSubmit || owner.selectedReason == nil || owner.note.utf16.count > 500)
-                            }
-                        case .submitting, .reading: ProgressView { Text("d7.channelReport.submit") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
-                        case .unknown:
-                            Section {
-                                NativeChannelFlowNotice(title: Text("d7.channelReport.unknown"), symbol: "clock.arrow.circlepath")
-                                if let reason = owner.selectedReason {
-                                    LabeledContent { Text(NativeChannelReportPresentation.reasonKey(reason)) } label: { Text("d7.channelReport.reason") }
-                                }
-                                Button("d7.channelReport.check") { Task { await owner.recover() } }.disabled(!owner.canRecover)
-                                Button("d7.channelReport.retry") { Task { await owner.submit() } }.disabled(!owner.canSubmit)
-                            }
-                        case .acknowledged(_, let status):
-                            Section {
-                                Label("d7.channelReport.submitted", systemImage: "checkmark.circle")
-                                LabeledContent { NativeChannelReportPresentation.status(status) } label: { Text("d7.channelReport.status") }
-                            }
-                        case .unavailable:
-                            NativeChannelFlowNotice(title: Text("d7.channelReport.unavailable"), symbol: "lock.shield")
-                        case .idle:
-                            Text("d7.channelReport.idle")
+                            .buttonStyle(CYDSButtonStyle(kind: .primary, isLoading: owner.state == .submitting))
+                            .disabled(owner.state != .reviewing || !owner.canSubmit || owner.selectedReason == nil || noteTooLong)
                         }
                     }
-                    .formStyle(.grouped)
                 } else {
-                    ContentUnavailableView { Label("d7.channelReport.unavailable", systemImage: "lock.shield") }
+                    CYEmptyState(systemImage: "lock.shield", "d7.channelReport.unavailable")
                 }
             }
             .nativeChannelFlowPage()
@@ -59,6 +42,65 @@ import SwiftUI
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+    }
+
+    @ViewBuilder private var stateContent: some View {
+        switch owner.state {
+        case .reviewing, .submitting:
+            CYGroupedCard {
+                LabeledContent {
+                    Picker(selection: Binding(get: { owner.selectedReason }, set: { owner.select(reason: $0, note: owner.note) })) {
+                        Text("d7.channelReport.choose").tag(Optional<NativeChannelReportReason>.none)
+                        ForEach(NativeChannelReportReason.allCases) { reason in
+                            Text(NativeChannelReportPresentation.reasonKey(reason)).tag(Optional(reason))
+                        }
+                    } label: { Text("d7.channelReport.reason") }
+                    .labelsHidden()
+                } label: { Text("d7.channelReport.reason") }
+                .disabled(owner.state == .submitting)
+                .padding(.horizontal, CYDS.Space.x4).padding(.vertical, CYDS.Space.x2)
+            }
+            CYField(
+                label: appLocalized("d7.channelReport.note", locale: locale),
+                text: noteBinding,
+                multiline: true,
+                errorText: noteTooLong ? appLocalized("d7.channelReport.noteTooLong", locale: locale) : nil,
+                isDisabled: owner.state == .submitting
+            )
+        case .reading:
+            CYGroupedCard {
+                ProgressView { Text("d7.channelReport.submit") }.frame(maxWidth: .infinity)
+                    .padding(.horizontal, CYDS.Space.x4).padding(.vertical, CYDS.Space.x2)
+            }
+        case .unknown:
+            CYGroupedCard {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    NativeChannelFlowNotice(title: Text("d7.channelReport.unknown"), symbol: "clock.arrow.circlepath")
+                    if let reason = owner.selectedReason {
+                        LabeledContent { Text(NativeChannelReportPresentation.reasonKey(reason)) } label: { Text("d7.channelReport.reason") }
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.x4).padding(.vertical, CYDS.Space.x2)
+            }
+            Button { Task { await owner.recover() } } label: { Text("d7.channelReport.check").frame(maxWidth: .infinity) }
+                .buttonStyle(CYDSButtonStyle(kind: .primary))
+                .disabled(!owner.canRecover)
+            Button { Task { await owner.submit() } } label: { Text("d7.channelReport.retry").frame(maxWidth: .infinity) }
+                .buttonStyle(CYDSButtonStyle(kind: .secondary))
+                .disabled(!owner.canSubmit)
+        case .acknowledged(_, let status):
+            CYGroupedCard {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    Label("d7.channelReport.submitted", systemImage: "checkmark.circle")
+                    LabeledContent { NativeChannelReportPresentation.status(status) } label: { Text("d7.channelReport.status") }
+                }
+                .padding(.horizontal, CYDS.Space.x4).padding(.vertical, CYDS.Space.x2)
+            }
+        case .unavailable:
+            NativeChannelFlowNotice(title: Text("d7.channelReport.unavailable"), symbol: "lock.shield")
+        case .idle:
+            Text("d7.channelReport.idle")
+        }
     }
 }
 

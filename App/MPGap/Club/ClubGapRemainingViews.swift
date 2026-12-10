@@ -47,6 +47,7 @@ struct ClubGapPlayRecordPickerRow: View {
         .cySheet(isPresented: $showPicker) {
             NavigationStack {
                 List { pickerContent }
+                    .socialLiquidCanvas()
                     .navigationTitle(Text("club.postRef.pick"))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {

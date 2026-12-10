@@ -35,6 +35,7 @@ struct MessagingHomeView: View {
         }
         .onChange(of: identity) { _, _ in box = .inbox; inboxUnread = 0 }
         .onPreferenceChange(MessagingInboxUnreadKey.self) { inboxUnread = $0 }
+        .socialLiquidCanvas()
         .navigationTitle(Text("messaging.title"))
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
@@ -217,7 +218,7 @@ private struct MessagingConversationListView: View {
 
     private var outboxEmpty: some View {
         ScrollView {
-            ContentUnavailableView("im.list.box.outboxEmpty", systemImage: "tray")
+            CYEmptyState(systemImage: "tray", "im.list.box.outboxEmpty")
                 .frame(maxWidth: .infinity, minHeight: 280)
                 .accessibilityIdentifier("messaging.list.outboxEmpty")
         }

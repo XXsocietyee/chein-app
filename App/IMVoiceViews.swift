@@ -42,6 +42,7 @@ import SwiftUI
                 .imFlowForm()
             }
         }
+        .socialLiquidCanvas()
         .navigationTitle(Text("d7.imVoice.title"))
         .navigationBarTitleDisplayMode(.inline)
         .themeDomain(.player)
@@ -252,6 +253,7 @@ import SwiftUI
                 RouteUnavailableState(identifier: "im.voice.playback.unavailable", title: Text("d7.imVoice.messageUnavailable"))
             }
         }
+        .socialLiquidCanvas()
         .navigationTitle(Text("d7.imVoice.message"))
         .navigationBarTitleDisplayMode(.inline)
         .themeDomain(.player)

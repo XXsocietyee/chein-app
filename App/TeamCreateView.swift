@@ -39,7 +39,7 @@ import SwiftUI
     private var createHost: some View {
         Color.clear
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .socialLiquidCanvas()
             .accessibilityIdentifier("team.create")
             .cyGuardedBack(when: model.running) {}
             .onAppear { sheet = true }

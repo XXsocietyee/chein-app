@@ -52,7 +52,7 @@ import SwiftUI
             .padding(.vertical, CYDS.Space.x4)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .socialLiquidCanvas()
         .cyFloatingPrimary {
             floatingPrimaryAction
         }

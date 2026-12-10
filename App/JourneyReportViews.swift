@@ -282,6 +282,7 @@ struct JourneyRankBoardView: View {
                     }
                     .accessibilityIdentifier("rankBoard.more.\(scope.id)")
                 }
+                .socialLiquidCanvas()
                 .navigationTitle(Text("mp.rank.moreTitle"))
                 .navigationBarTitleDisplayMode(.inline)
             }
@@ -1097,6 +1098,7 @@ struct JourneySettleView: View {
             }
         }
         .cyMotion(.smooth, value: phase)
+        .socialLiquidCanvas()
         .cyPushedChrome(domain: .player)
         .navigationTitle(Text("mp.settle.title"))
         .navigationBarTitleDisplayMode(.inline)

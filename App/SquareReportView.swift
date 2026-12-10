@@ -76,6 +76,7 @@ extension EnvironmentValues {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .socialLiquidCanvas()
         .cyPageTitle(verbatim: step == .reasons ? appLocalized("im.reportPeer.pickHeader", locale: locale) : "")
         .privacySensitive()
         .toolbar {

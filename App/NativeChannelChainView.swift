@@ -39,7 +39,7 @@ import SwiftUI
     private var available: Bool { current() && scene == .active }
     var body: some View {
         Form {
-            if !flow.isCurrent { ContentUnavailableView("d7.chain.unavailable", systemImage: "list.number").listRowBackground(Color.clear) }
+            if !flow.isCurrent { CYEmptyState(systemImage: "list.number", "d7.chain.unavailable").listRowBackground(Color.clear) }
             else {
                 status
                 // A confirmed original receipt survives a separate current-roster read failure.
@@ -77,12 +77,17 @@ import SwiftUI
         .onChange(of: current()) { _, valid in if !valid { retireScreen() } }
         .onChange(of: scene) { _, phase in if phase != .active { retireScreen() } }
         .onDisappear { retireScreen() }
-        .cyDialogSheet(Text("d7.chain.retry.title"), isPresented: $retryPresented, titleVisibility: .visible) {
-            Button("d7.channelActivity.retry") {
+        // std-refs Liquid Dark: non-destructive confirm = tier-1 floating dialog.
+        .cyRevolutConfirmModal(
+            isPresented: $retryPresented,
+            title: appLocalized("d7.chain.retry.title", locale: locale),
+            primaryTitle: appLocalized("d7.channelActivity.retry", locale: locale),
+            secondaryTitle: appLocalized("d7.channelActivity.cancel", locale: locale),
+            onPrimary: {
+                retryPresented = false
                 run { current in await flow.retryOriginal(); guard current() else { return }; await refreshAfterSettlement() }
             }
-            Button("d7.channelActivity.cancel", role: .cancel) {}
-        }
+        )
     }
     @ViewBuilder private func chainPage(_ page: NativeChannelChainPage) -> some View {
         Section {
@@ -101,7 +106,7 @@ import SwiftUI
         }
         Section {
             if flow.entries.isEmpty {
-                ContentUnavailableView("d7.chain.entries.empty", systemImage: "tray")
+                CYEmptyState(systemImage: "tray", "d7.chain.entries.empty")
             }
             ForEach(flow.entries) { entry in chainEntry(entry) }
             if page.hasMore {
@@ -126,7 +131,7 @@ import SwiftUI
             } header: { Text("d7.chain.create") }
             .disabled(!flow.canCreate)
         } else {
-            ContentUnavailableView("d7.chain.unavailable", systemImage: "list.number")
+            CYEmptyState(systemImage: "list.number", "d7.chain.unavailable")
         }
     }
     @ViewBuilder private func mineSection(_ page: NativeChannelChainPage) -> some View {

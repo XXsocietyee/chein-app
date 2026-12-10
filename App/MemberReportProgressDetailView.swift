@@ -152,6 +152,7 @@ import SwiftUI
             }
         }
         .listStyle(.insetGrouped)
+        .socialLiquidCanvas()
         .cyPushedChrome(domain: .player)
         .navigationTitle(memberReportProgressText("report.detail.title")).navigationBarTitleDisplayMode(.inline)
         .cyRefreshable {
@@ -371,6 +372,7 @@ import SwiftUI
             } else {
                 state
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .socialLiquidCanvas()
                     .cyPushedChrome(domain: .player)
                     .navigationTitle(memberReportProgressText("report.detail.title")).navigationBarTitleDisplayMode(.inline)
                     .cyDomainScreen(.player)

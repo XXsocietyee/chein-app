@@ -208,6 +208,7 @@ public struct ClubGapGroupCodeSessionPickerView: View {
                 } }.listRowBackground(Color.clear)
             }
         }
+        .socialLiquidCanvas()
         .cyPageTitle("gap.club.groupCode.select")
     }
 }

@@ -141,6 +141,7 @@ struct MemberReportProgressTimeView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .socialLiquidCanvas()
         .cyPushedChrome(domain: .player)
         .navigationTitle(memberReportProgressText("report.history.title")).navigationBarTitleDisplayMode(.inline)
         .privacySensitive()

@@ -75,7 +75,7 @@ struct ClubManagementView: View {
                 } }
                 .listRowBackground(Color.clear)
             } else if !access.isConfigured {
-                ContentUnavailableView("club.management.unconfigured", systemImage: "network.slash").listRowBackground(Color.clear)
+                CYEmptyState(systemImage: "network.slash", "club.management.unconfigured").listRowBackground(Color.clear)
             } else {
                 if loading && snapshot == nil {
                     // mp-club r3 (MP join-requests wxml:11, P10): say 正在加载入会申请 in words.
@@ -106,7 +106,7 @@ struct ClubManagementView: View {
                     Section {
                         if snapshot.requests.isEmpty {
                             // MP join-requests wxml:20: the title only (暂无待审申请).
-                            ContentUnavailableView("club.management.empty", systemImage: "person.badge.clock")
+                            CYEmptyState(systemImage: "person.badge.clock", "club.management.empty")
                         }
                         ForEach(snapshot.requests) { request in
                             VStack(alignment: .leading, spacing: CYDS.Space.x3) {
@@ -191,7 +191,7 @@ struct ClubManagementView: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .socialLiquidCanvas()
         .cyPageTitle(joinRequestsOnly ? "club.management.requests" : "club.management.title")
         .overlay(alignment: .top) {
             // MP join-requests wxml: the float is only while refreshing a ready list. First load stays 正在加载入会申请.
@@ -272,7 +272,7 @@ struct ClubManagementView: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .socialLiquidCanvas()
         .cyPageTitle(detailTitle)
         // The root List's task is suspended while this destination is pushed.
         // Invalidate its selection here, where viewer changes are still observed.

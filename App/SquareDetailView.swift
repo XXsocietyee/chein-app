@@ -155,7 +155,7 @@ import SwiftUI
         }
         .contentMargins(.top, CYDS.Space.x6, for: .scrollContent)
         .scrollIndicators(.hidden)
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .socialLiquidCanvas()
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: detailLoading)
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: commentsLoading)
         .cyPushedChrome(domain: .player)
@@ -1392,7 +1392,7 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
                     CYSkeleton(variant: .row, label: "cy.state.loading")
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 case .empty:
-                    ContentUnavailableView("square.authorDelete.empty", systemImage: "square.and.pencil")
+                    CYEmptyState(systemImage: "square.and.pencil", "square.authorDelete.empty")
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 case .failed:
                     Text("square.authorDelete.failed").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

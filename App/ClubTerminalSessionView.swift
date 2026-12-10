@@ -282,7 +282,7 @@ extension EnvironmentValues {
             }
             if flow.isCurrent {
                 if flow.activities.isEmpty, !flow.loading {
-                    ContentUnavailableView("club.terminal.empty", systemImage: "flag.checkered").listRowBackground(Color.clear)
+                    CYEmptyState(systemImage: "flag.checkered", "club.terminal.empty").listRowBackground(Color.clear)
                 }
                 if !flow.activities.isEmpty {
                     Section {
@@ -330,6 +330,7 @@ extension EnvironmentValues {
                 }
             }
         }
+        .socialLiquidCanvas()
         .cyPageTitle("club.terminal.title")
         .privacySensitive()
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { flow.close(); dismiss() } } }

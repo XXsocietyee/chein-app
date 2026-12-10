@@ -486,6 +486,7 @@ private struct ClubPostImagePreviewSheet: View {
                     .accessibilityLabel(Text("a11y.label.pixelSize \(candidate.width) \(candidate.height)"))
             }
             .padding()
+            .socialLiquidCanvas()
             .navigationTitle(Text("club.community.imagePreview")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 Button("club.community.closePreview") {

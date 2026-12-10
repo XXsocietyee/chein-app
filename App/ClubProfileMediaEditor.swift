@@ -88,6 +88,7 @@ import UIKit
                 if let issue { Text(verbatim: issue) }
             }
         }
+        .socialLiquidCanvas()
         .navigationTitle(flow.field == .logo ? String(localized: LocalizedStringResource("media.logo", table: "ClubProfileMedia", locale: locale)) : String(localized: LocalizedStringResource("media.cover", table: "ClubProfileMedia", locale: locale))).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button(String(localized: LocalizedStringResource("media.done", table: "ClubProfileMedia", locale: locale))) { dismiss() }.disabled(flow.state == .uploading) } }
         .interactiveDismissDisabled(flow.state == .uploading)

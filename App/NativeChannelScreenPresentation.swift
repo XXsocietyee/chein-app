@@ -14,7 +14,8 @@ private struct NativeChannelScreenPresentation: ViewModifier {
             .themeDomain(.player)
             .preferredColorScheme(.dark)
             .scrollContentBackground(.hidden)
-            .background(CYDS.Tone.bg.ignoresSafeArea())
+            // std-refs 12-10 Liquid Dark: black canvas + one warm ambient glow (theme-tinted).
+            .cyLiquidCanvas()
             .cyTransparentEdgeNav()
             .transaction { transaction in
                 // Kit press springs stay inside the components. Anything else degrades to a cross-fade.

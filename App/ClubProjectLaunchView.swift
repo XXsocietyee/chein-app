@@ -89,6 +89,7 @@ import SwiftUI
                 launchActions(scope)
             }
         }
+        .socialLiquidCanvas()
         .navigationTitle(Text("club.projectLaunch.title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.cancel") { model.leave(); dismiss() }.accessibilityIdentifier("club.projectLaunch.cancel") } }

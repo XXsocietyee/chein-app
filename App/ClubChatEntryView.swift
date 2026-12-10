@@ -129,6 +129,7 @@ private struct ClubChatGateChrome: ViewModifier {
             content
         } else {
             content
+                .socialLiquidCanvas()
                 .navigationTitle(Text("club.chat.title"))
                 .navigationBarTitleDisplayMode(.inline)
                 .accessibilityIdentifier("club.chat.screen")

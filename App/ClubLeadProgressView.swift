@@ -218,6 +218,7 @@ enum ClubOwnerStageNow {
                     .accessibilityIdentifier("club.leadProgress.reload")
             }
         }
+        .socialLiquidCanvas()
         .cyPageTitle("club.leadProgress.title")
         .task(id: scope) {
             guard let permit = model.activate(scope) else { return }

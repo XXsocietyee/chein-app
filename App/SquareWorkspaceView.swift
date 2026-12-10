@@ -208,6 +208,7 @@ import UniformTypeIdentifiers
             }.disabled(coordinator.busy || (initialPostID != nil && !editReady))
         }
         .cyPageTitle("squareWorkspace.title")
+        .socialLiquidCanvas()
         .toolbar {
             // Mini `cy-post-drafts` entry on the composer.
             ToolbarItem(placement: .topBarTrailing) {

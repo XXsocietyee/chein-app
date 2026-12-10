@@ -255,6 +255,7 @@ struct SquareCloudPostActions: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .socialLiquidCanvas()
             .navigationTitle(Text("square.cloud.postActions"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -374,6 +375,7 @@ struct SquareCloudJoinedActivityList: View {
             content
         }
         .listStyle(.insetGrouped)
+        .socialLiquidCanvas()
         .navigationTitle(Text("square.cloud.chooseAnActivity"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
@@ -477,6 +479,7 @@ struct SquareCloudCompletedActivityPicker: View {
             }
         }
         .listStyle(.insetGrouped)
+        .socialLiquidCanvas()
         .navigationTitle(Text("square.cloud.chooseAClearedActivity"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)

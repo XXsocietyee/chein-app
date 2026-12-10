@@ -135,6 +135,7 @@ import SwiftUI
                 sessionActions(scope)
             }
         }
+        .socialLiquidCanvas()
         .navigationTitle(Text("club.sessionStart.title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.cancel") { pendingSelection = nil; creation.retire(); model.leave(scope); dismiss() }.accessibilityIdentifier("club.sessionStart.cancel") } }

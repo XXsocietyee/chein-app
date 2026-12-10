@@ -102,7 +102,7 @@ struct MessagingMessageDetailView: View {
                                 if reader.identity == identity, currentSnapshot == message,
                                    let destination = expanded?.channelGovernanceDestination?(notice) { destination }
                                 else {
-                                    ContentUnavailableView("messaging.governance.unavailable", systemImage: "exclamationmark.circle")
+                                    CYEmptyState(systemImage: "exclamationmark.circle", "messaging.governance.unavailable")
                                 }
                             } label: {
                                 Label("messaging.governance.open", systemImage: "doc.text.magnifyingglass")
@@ -208,6 +208,7 @@ struct MessagingMessageDetailView: View {
                         IMReviewCurrentRecordSection(taskID: result.taskID, cardTitle: currentSnapshot?.card?.title)
                     }
                     .listStyle(.insetGrouped)
+                    .socialLiquidCanvas()
                     .navigationTitle(Text("im.full.reviewResult")).navigationBarTitleDisplayMode(.inline)
                     .toolbar { Button("action.done") { selectedReview = nil } }
                 }.privacySensitive()
@@ -218,6 +219,7 @@ struct MessagingMessageDetailView: View {
         .onChange(of: currentSnapshot) { _, _ in selectedTopicID = nil; selectedReview = nil; selectedPage = nil }
         .onChange(of: reader.identity) { _, _ in selectedTopicID = nil; selectedReview = nil; selectedPage = nil }
         .privacySensitive()
+        .socialLiquidCanvas()
         .navigationTitle(Text("messaging.message.title")).navigationBarTitleDisplayMode(.inline)
     }
 

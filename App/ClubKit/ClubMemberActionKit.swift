@@ -125,6 +125,7 @@ struct ClubConsequenceSheet: View {
                     .accessibilityIdentifier("club.consequence.confirm")
                 }
             }
+            .socialLiquidCanvas()
             .navigationTitle(Text(verbatim: title))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

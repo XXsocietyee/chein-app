@@ -56,6 +56,7 @@ enum ClubGroupCodePhotoSaver {
     var sessionName: String? = nil
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
+    @Environment(\.locale) private var locale
     @State private var savedBrightness: CGFloat?
     @State private var saving = false
     @State private var saveNotice: LocalizedStringKey?
@@ -163,11 +164,17 @@ enum ClubGroupCodePhotoSaver {
             savedBrightness = nil
         }
         .cyToast(message: $saveNotice, duration: CYMotion.Duration.toastUndo)
-        .cyDialogSheet(Text("club.groupCode.save.deniedTitle"), isPresented: $saveDenied) {
-            Button("club.groupCode.save.openSettings") { CYPermissionPrimer.openSettings(using: openURL) }
-            Button("action.cancel", role: .cancel) {}
-        } message: {
-            Text("club.groupCode.save.denied")
-        }
+        // std-refs Liquid Dark: permission prompt = tier-1 floating dialog (white primary + dark secondary).
+        .cyRevolutConfirmModal(
+            isPresented: $saveDenied,
+            title: appLocalized("club.groupCode.save.deniedTitle", locale: locale),
+            message: appLocalized("club.groupCode.save.denied", locale: locale),
+            primaryTitle: appLocalized("club.groupCode.save.openSettings", locale: locale),
+            secondaryTitle: appLocalized("action.cancel", locale: locale),
+            onPrimary: {
+                saveDenied = false
+                CYPermissionPrimer.openSettings(using: openURL)
+            }
+        )
     }
 }

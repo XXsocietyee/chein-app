@@ -14,6 +14,7 @@ import SwiftUI
                 NativeChannelWelcomeView(flow: flow, selectChannel: { if parentRouteIsActive() { selection.selected = $0 } })
             } else {
                 RouteUnavailableState(identifier: "channel.welcome.unavailable", title: Text("d7.channelWelcome.unavailable"))
+                .socialLiquidCanvas()
                 .navigationTitle(Text("d7.channelWelcome.title"))
                 .navigationBarTitleDisplayMode(.inline)
             }
@@ -69,7 +70,7 @@ import SwiftUI
                     }
                 }
             } else {
-                ContentUnavailableView("d7.channelWelcome.expired", systemImage: "lock.shield").listRowBackground(Color.clear)
+                CYEmptyState(systemImage: "lock.shield", "d7.channelWelcome.expired").listRowBackground(Color.clear)
             }
         }
         .refreshable { await flow.refresh() }

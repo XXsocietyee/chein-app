@@ -118,10 +118,17 @@ typealias NativeChannelNotificationScreenOperation = @MainActor (NativeChannelNo
             }
             if model.unreadIssue { Text(c("unreadIssue")) }
         }
-        .cyDialogSheet(c("recovery.confirm"), isPresented: $retryConfirmation, titleVisibility: .visible) {
-            Button(c("recovery.checkAndRetry")) { run { await $0.retryOriginal() } }
-            Button(c("cancel"), role: .cancel) {}
-        }
+        // std-refs Liquid Dark: non-destructive confirm = tier-1 floating dialog.
+        .cyRevolutConfirmModal(
+            isPresented: $retryConfirmation,
+            title: c("recovery.confirm"),
+            primaryTitle: c("recovery.checkAndRetry"),
+            secondaryTitle: c("cancel"),
+            onPrimary: {
+                retryConfirmation = false
+                run { await $0.retryOriginal() }
+            }
+        )
         .onDisappear { retryConfirmation = false }
         .onChange(of: model.isCurrent) { _, current in if !current { retryConfirmation = false } }
     }
@@ -279,13 +286,18 @@ enum NativeChannelNotificationCopy {
                 .accessibilityIdentifier("notification.save")
                 .accessibilityLabel(Text(verbatim: c("editor.save")))
         }
-        .cyDialogSheet(c("editor.confirmSave"), isPresented: $saveConfirmation, titleVisibility: .visible) {
-            Button(c("save")) {
+        // std-refs Liquid Dark: non-destructive confirm = tier-1 floating dialog.
+        .cyRevolutConfirmModal(
+            isPresented: $saveConfirmation,
+            title: c("editor.confirmSave"),
+            primaryTitle: c("save"),
+            secondaryTitle: c("cancel"),
+            onPrimary: {
+                saveConfirmation = false
                 let intent = draft, version = preference.version
                 perform { await $0.save(intent, expectedVersion: version) }
             }
-            Button(c("cancel"), role: .cancel) {}
-        }
+        )
     }
     private func mute(_ minutes: Int) { perform { await $0.mute(minutes: minutes) } }
     private func prepareSave() {

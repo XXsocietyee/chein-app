@@ -186,13 +186,13 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 .padding(.top, CYDS.Space.x2)
             }
             .scrollIndicators(.hidden)
-            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .socialLiquidCanvas()
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: locality.phase(in: discoveryScope))
         }
         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
         }
         }
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .socialLiquidCanvas()
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: topTab)
         .navigationDestination(item: $openedClubID) { id in
             ClubDetailView(id: id, reader: reader, onSignIn: onSignIn, actionCoordinator: actionCoordinator, management:management, community:community, publicRoster:publicRoster)
@@ -864,7 +864,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .socialLiquidCanvas()
         .onDisappear { generationTask?.cancel() }
         .accessibilityIdentifier("club.ai.designSheet")
     }
@@ -912,49 +912,29 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
     }
 
     private var inputSection: some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                Text("club.ai.input.label")
-                    .cyText(.caption, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.text2)
-                TextField("例如：静安 情侣 夜间 Citywalk 90分钟", text: $promptText, axis: .vertical)
-                    .lineLimit(2...4)
-                    .cyText(.body)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .padding(CYDS.Space.x3)
-                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
-                            .strokeBorder(CYDS.Tone.hairline, lineWidth: 0.5)
-                    )
-                    .disabled(isGenerating)
-                    .accessibilityIdentifier("club.ai.prompt")
-            }
+        // std-refs 12-10 Liquid Dark: capsule fields with floating labels (CYField) instead of hand-drawn boxes.
+        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            CYField(
+                label: appLocalized("club.ai.input.label", locale: locale),
+                placeholder: appLocalized("club.ai.input.placeholder", locale: locale),
+                text: $promptText,
+                multiline: true,
+                isDisabled: isGenerating
+            )
+            .accessibilityIdentifier("club.ai.prompt")
 
-            HStack(spacing: CYDS.Space.x2) {
-                TextField("频道风格（选填）", text: $styleText)
-                    .cyText(.bodyCompact)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .padding(CYDS.Space.x3)
-                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
-                            .strokeBorder(CYDS.Tone.hairline, lineWidth: 0.5)
-                    )
-                    .disabled(isGenerating)
-
-                TextField("时长(分)", text: $durationText)
-                    .cyText(.bodyCompact, monospacedDigit: true)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .keyboardType(.numberPad)
-                    .padding(CYDS.Space.x3)
-                    .frame(width: 108)
-                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
-                            .strokeBorder(CYDS.Tone.hairline, lineWidth: 0.5)
-                    )
-                    .disabled(isGenerating)
+            HStack(alignment: .top, spacing: CYDS.Space.x2) {
+                CYField(
+                    label: appLocalized("club.ai.style.label", locale: locale),
+                    text: $styleText,
+                    isDisabled: isGenerating
+                )
+                CYField(
+                    label: appLocalized("club.ai.duration.label", locale: locale),
+                    text: $durationText,
+                    isDisabled: isGenerating
+                )
+                .keyboardType(.numberPad)
             }
         }
     }

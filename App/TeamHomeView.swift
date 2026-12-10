@@ -109,7 +109,7 @@ extension EnvironmentValues {
             .padding(.top, CYDS.Space.x3)
             .padding(.bottom, CYDS.Space.x8)
         }
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .socialLiquidCanvas()
         .cyPageTitle("team.title")
             .toolbar { if let nearbyDestination { NavigationLink("nearby.title") { nearbyDestination(model.coordinator.currentTeams) } } }
             .task {
@@ -211,12 +211,11 @@ private struct TeamHomeRow: View {
             .padding(.top, CYDS.Space.x3)
             .padding(.bottom, CYDS.Space.x8)
         }
-        .background(CYDS.Tone.bg.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom) {
+        .socialLiquidCanvas()
+        .cyBottomCTA {
+            // std-refs Liquid Dark: invitation actions pinned 16 pt above the safe area (cyBottomCTA).
             if let invitationCode, let detail = model.coordinator.detail {
                 VStack(spacing: CYDS.Space.x2) { invitationActions(detail: detail, invitationCode: invitationCode) }
-                    .padding(.horizontal, CYDS.Space.pageX)
-                    .padding(.vertical, CYDS.Space.x2)
             }
         }
         .appNavigationTitle(invitationCode == nil ? "team.detail" : "team.invitation")
@@ -356,7 +355,7 @@ private struct TeamHomeRow: View {
         }
         CYGroupedSectionCard("team.members.title") {
             if detail.members.isEmpty {
-                ContentUnavailableView("team.page.membersEmpty", systemImage: "person.2")
+                CYEmptyState(systemImage: "person.2", "team.page.membersEmpty")
             } else {
                 teamMemberAvatarStack(detail.members)
             }
@@ -745,7 +744,7 @@ struct TeamInviteQRSheetButton: View {
             .cySheet(isPresented: $shown) {
                 NavigationStack {
                     ScrollView { TeamInviteQRSection(teamID: teamID, loadsOnAppear: true).padding(CYDS.Space.pageX) }
-                        .background(CYDS.Tone.bg.ignoresSafeArea())
+                        .socialLiquidCanvas()
                         .navigationTitle(Text("fixr3.team.qr.title")).navigationBarTitleDisplayMode(.inline)
                 }
                 .presentationDetents([.medium, .large])
