@@ -136,15 +136,13 @@ import SwiftUI
             OrderLifecycleReviewView(review: review, canSimulate: coordinator.canSimulate, canDispatch: coordinator.canDispatch,
                 confirm: { Task { await model.confirm(review.id) } }, close: model.dismiss)
                 .themeDomain(.player)
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
+                .cySheet(detents: [.large])
         }
         .cySheet(item: Binding(get: { coordinator.paymentReturn }, set: { if $0 == nil { model.closePayment() } })) { flow in Group {
             PaymentProviderReturnSheet(flow: flow) { _ in model.closePayment() }
                 .themeDomain(.player)
         }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+        .cySheet(detents: [.large])
         }
         .accessibilityIdentifier("orderLifecycle.detail")
     }
@@ -749,8 +747,7 @@ struct OrderLifecycleField: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("orderLifecycle.review.close", action: close).accessibilityIdentifier("orderLifecycle.review.close") } }
             .accessibilityIdentifier("orderLifecycle.review.sheet")
         }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+        .cySheet(detents: [.large])
         .cyDomainScreen(.player)
     }
 }

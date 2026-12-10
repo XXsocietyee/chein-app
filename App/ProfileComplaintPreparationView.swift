@@ -38,7 +38,7 @@ import SwiftUI
             .id(revision)
             .cySheet(isPresented: $showsSignIn) {
                 LoginView(intent: .player).environmentObject(session)
-                    .presentationDetents([.large]).presentationDragIndicator(.visible)
+                    .cySheet(detents: [.large])
             }
     }
 }

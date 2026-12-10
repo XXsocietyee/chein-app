@@ -159,15 +159,14 @@ import UIKit
         .modifier(HomeFeedTitleChrome(usesFullBleedHero: hasHeroHeader))
         .task(id: binding) { await model.resume(reader: reader, query: query, available: unavailableMessageKey == nil, expectedBinding: binding) }
         .onDisappear { model.suspend() }
-        .sheet(isPresented: $showsThemeEntryDeck) {
+        .cySheet(isPresented: $showsThemeEntryDeck) {
             CYThemeEntryDeckView(items: themeEntryDeckItems) { destination in
                 showsThemeEntryDeck = false
                 if let destination, model.canOpen(reader) {
                     onDestination(destination)
                 }
             }
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
+            .cySheet(detents: [.large])
             .cyDomainScreen(.player)
         }
         .cyDomainScreen(.player)

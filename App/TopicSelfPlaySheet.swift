@@ -164,6 +164,7 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
             }.cySheet() }
             .cySheet(item: Binding(get: { model.flow.result }, set: { _ in })) { result in
                 PaymentProviderReturnSheet(flow: result) { model.flow.closeResult($0) }
+                    .cySheet(detents: [.large])
             }
         }
     }

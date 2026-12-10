@@ -17,8 +17,7 @@ import SwiftUI
             }
             .cySheet(isPresented: $presented) {
                 SettingsPostGovernanceSheet(coordinator: coordinator, access: session.squareGovernanceAccess())
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
+                    .cySheet(detents: [.medium, .large])
             }
         }
     }

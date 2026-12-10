@@ -276,8 +276,7 @@ struct ProfileOrdersView: View {
                             }
                         }
                 }
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+                .cySheet(detents: [.medium, .large])
             }
         }
         .appNavigationTitle("profile.orders.title").navigationBarTitleDisplayMode(.inline)

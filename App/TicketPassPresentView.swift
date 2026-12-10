@@ -34,9 +34,7 @@ import SwiftUI
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(action: onClose) {
-                        Label("action.close", systemImage: "xmark")
-                    }
+                    Button("action.close", action: onClose)
                     .accessibilityLabel(Text("action.close"))
                     .accessibilityIdentifier("ticketWallet.present.close")
                 }

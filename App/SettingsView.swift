@@ -253,7 +253,7 @@ struct SettingsView: View {
                 }
             }
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: isSearching)
-            .cySheet(isPresented: $showsSignIn) { Group { LoginView(intent: .player) }.presentationDetents([.large]).presentationDragIndicator(.visible) }
+            .cySheet(isPresented: $showsSignIn) { Group { LoginView(intent: .player) }.cySheet(detents: [.large]) }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("settings.search.prompt"))
             .modifier(ProfileSettingsProfileNavigation(session: session, owner: profileOwner))
             .modifier(ProfileSettingsFavoritesNavigation(session: session, owner: favoritesOwner))
@@ -748,8 +748,7 @@ private struct SettingsSearchResults: View {
                 AccountComplianceSheetStack(coordinator: c, destination: destination, market: session.operationalMarket, legalReader: session.legalReader)
             }
         }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+        .cySheet(detents: [.large])
         }
     }
     @ViewBuilder private func row(_ e: Entry) -> some View {

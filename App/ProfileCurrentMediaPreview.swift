@@ -79,8 +79,7 @@ import UIKit
                             reader: reader, index: value.index, selectedKeys: value.keys, titleKey: titleKey,
                             close: { close(value, restoreFocus: true) })
                     }
-                    .presentationDetents([.large])
-                    .presentationDragIndicator(.visible)
+                    .cySheet(detents: [.large])
                     }.id(presented.id)
             }
         }

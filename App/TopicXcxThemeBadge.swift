@@ -80,8 +80,7 @@ struct TopicXcxThemeBadgeDetail: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .cySheet(detents: [.medium, .large])
         .accessibilityIdentifier("topic.themeBadge.detail")
     }
 

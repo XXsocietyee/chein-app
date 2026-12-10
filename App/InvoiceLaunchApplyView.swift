@@ -187,8 +187,7 @@ struct InvoiceLaunchApplyGroup: Identifiable {
         .cySheet(isPresented: $choosingTitle) {
             titlePicker
                 .themeDomain(.player)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+                .cySheet(detents: [.medium, .large])
         }
         .navigationDestination(isPresented: $managingTitles) { InvoiceLaunchTitlesView(model: model, onSignIn: onSignIn) }
         .navigationDestination(isPresented: $addingTitle) { InvoiceLaunchTitleEditor(model: model, title: nil) }
