@@ -130,6 +130,8 @@ struct OrientScoreReviewSheetTarget: Identifiable, Equatable {
                     sheet = nil
                 },
                 onClose: { sheet = nil })
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
         .cySheet(isPresented: Binding(
             get: { if case .awaitingConfirmation = model.state { return true } else { return false } },
