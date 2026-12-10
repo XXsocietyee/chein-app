@@ -18,6 +18,9 @@ import SwiftUI
     @State private var horizontal = 0.5
     @State private var vertical = 0.5
     @State private var zoom = 1.0
+    /// pages/crop `exportError`: the preview is still up, but the crop file was not produced.
+    @State private var exportFailed = false
+    @Environment(\.locale) private var locale
     private var rect: TemplateImageCropRect? {
         try? .init(sourceWidth: draft.source.width, sourceHeight: draft.source.height,
                    horizontal: horizontal, vertical: vertical, zoom: zoom)
@@ -43,33 +46,67 @@ import SwiftUI
                 Slider(value: $zoom, in: 1...4).accessibilityLabel("image.crop.zoom")
                     .accessibilityValue(Text(verbatim: zoom.formatted(.percent.precision(.fractionLength(0)))))
                     .accessibilityIdentifier("template.imageCrop.zoom")
-                // One solid action (mini 选取); reset / use-original / cancel stay quiet.
-                Button { confirm(draft.id, rect) } label: { Text("template.imageCrop.confirm").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.primary))
-                    .accessibilityIdentifier("template.imageCrop.confirm")
-                Button { horizontal = 0.5; vertical = 0.5; zoom = 1 } label: { Label("template.imageCrop.reset", systemImage: "arrow.counterclockwise") }
-                    .buttonStyle(.cy(.link))
-                    .accessibilityIdentifier("template.imageCrop.reset")
-                // Mini pages/crop "使用原图": the identity rect keeps the original bytes unchanged.
-                if let original = try? TemplateImageCropRect(sourceWidth: draft.source.width, sourceHeight: draft.source.height,
+                // A ready frame offers confirm and reset. Bar labels stay. A failed export adds 裁剪没有完成 and 使用原图.
+                let page = CropPageModel.facts(hasOpener: true, paths: [draft.id.uuidString],
+                                               width: Double(draft.source.width), height: Double(draft.source.height))
+                if exportFailed {
+                    CYInlineError(
+                        text: Text(verbatim: locale.pick("裁剪没有完成", "The crop didn't finish")),
+                        retryTitle: "publishParity.crop.useOriginal",
+                        retryIdentifier: "template.imageCrop.useOriginal",
+                        onRetry: useOriginal
+                    )
+                    .accessibilityIdentifier("template.imageCrop.exportFailed")
+                }
+                if page.canConfirm {
+                    Button {
+                        exportFailed = false
+                        if (try? TemplateImageCropRenderer.render(draft.source, rect: rect)) != nil {
+                            confirm(draft.id, rect)
+                        } else {
+                            exportFailed = true
+                        }
+                    } label: { Text("template.imageCrop.confirm").frame(maxWidth: .infinity) }
+                        .buttonStyle(.cy(.primary))
+                        .accessibilityIdentifier("template.imageCrop.confirm")
+                }
+                if page.canReset {
+                    Button {
+                        exportFailed = false
+                        horizontal = 0.5; vertical = 0.5; zoom = 1
+                    } label: { Label("template.imageCrop.reset", systemImage: "arrow.counterclockwise") }
+                        .buttonStyle(.cy(.link))
+                        .accessibilityIdentifier("template.imageCrop.reset")
+                }
+            } else {
+                // Unreadable source or unrenderable preview. Title is the live 图片没能打开.
+                // 使用原图 only when the page allows it.
+                let page = CropPageModel.facts(hasOpener: true, paths: [draft.id.uuidString],
+                                               width: Double(draft.source.width), height: Double(draft.source.height),
+                                               failed: true)
+                Text("pages.crop.openFailed").foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("template.imageCrop.failed")
+                if page.canUseOriginal,
+                   let original = try? TemplateImageCropRect(sourceWidth: draft.source.width, sourceHeight: draft.source.height,
                                                              horizontal: 0.5, vertical: 0.5, zoom: 1) {
                     Button { confirm(draft.id, original) } label: { Text("publishParity.crop.useOriginal").frame(maxWidth: .infinity) }
                         .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("template.imageCrop.useOriginal")
                 }
-            } else {
-                // pages/crop error copy from CropPageModel: a non-positive size or an unrenderable preview.
-                let page = CropPageModel.facts(hasOpener: true, paths: [draft.id.uuidString],
-                                               width: Double(draft.source.width), height: Double(draft.source.height),
-                                               failed: true)
-                Text(LocalizedStringKey(page.copyKey)).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("template.imageCrop.failed")
             }
             Button("image.retained.cancel", role: .cancel) { cancel(draft.id) }
                 .buttonStyle(.cy(.link))
                 .accessibilityIdentifier("template.imageCrop.cancel")
         }
         .onDisappear { cancel(draft.id) }
+    }
+
+    /// MP `onUseOriginal`: the identity rect keeps the original bytes.
+    private func useOriginal() {
+        exportFailed = false
+        guard let original = try? TemplateImageCropRect(sourceWidth: draft.source.width, sourceHeight: draft.source.height,
+                                                        horizontal: 0.5, vertical: 0.5, zoom: 1) else { return }
+        confirm(draft.id, original)
     }
 }

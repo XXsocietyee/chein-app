@@ -25,17 +25,16 @@ public struct ProfileEditGapPhoneBindRow: View {
 }
 
 /// Mount hook for `MiniCropView` (`AP-G06` / `A7-01/03/05`):
-/// Dimmed outer frame + circular logo cropper / rule-of-thirds grid + `还原` reset action,
+/// Dimmed outer frame + circular logo cropper / rule-of-thirds grid,
 /// aligned to the exact computed `cropSize` from `MiniCropGeometry.frame(ratio:)`.
+/// 还原 lives in the crop bar, not on this mask.
 public struct MiniCropGapOverlay: View {
     public let shape: CropGapShape
     public let cropSize: CGSize
-    public let onReset: () -> Void
 
-    public init(shape: CropGapShape, cropSize: CGSize, onReset: @escaping () -> Void) {
+    public init(shape: CropGapShape, cropSize: CGSize) {
         self.shape = shape
         self.cropSize = cropSize
-        self.onReset = onReset
     }
 
     public var body: some View {
@@ -86,11 +85,6 @@ public struct MiniCropGapOverlay: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-
-            Button("fixr8.crop.reset", action: onReset)
-                .buttonStyle(.cy(.secondary, .l))
-                .padding()
-                .accessibilityIdentifier("miniCrop.reset")
         }
     }
 }
