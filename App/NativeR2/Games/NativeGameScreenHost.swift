@@ -452,19 +452,11 @@ extension PlayKitScreen {
         }
         if !model.isCurrent {
             Section {
-                ContentUnavailableView {
-                    Label("nativeGames.sessionChanged.title", systemImage: "arrow.triangle.2.circlepath")
-                } description: {
-                    Text("playkit.sessionChanged")
-                }
+                CYEmptyState(systemImage: "arrow.triangle.2.circlepath", "nativeGames.sessionChanged.title", detail: "playkit.sessionChanged")
             }
         } else if raw.object == nil {
             Section {
-                ContentUnavailableView {
-                    Label("playkit.unavailable", systemImage: "rectangle.slash")
-                } description: {
-                    Text("nativeGames.unavailable.pull")
-                }
+                CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable", detail: "nativeGames.unavailable.pull")
             }
         }
         Section {

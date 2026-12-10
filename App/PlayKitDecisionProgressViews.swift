@@ -43,7 +43,7 @@ extension PlayKitScreen {
             }
         }.frame(maxWidth: .infinity)
         if values.isEmpty {
-            ContentUnavailableView("playkit.dice.waiting", systemImage: "dice")
+            CYEmptyState(systemImage: "dice", "playkit.dice.waiting")
                 .accessibilityIdentifier("playkit.dice.waiting")
         }
         if let action = raw["action"].text, !action.isEmpty { Text(verbatim: action) }
@@ -90,7 +90,7 @@ extension PlayKitScreen {
             }.padding().frame(maxWidth: .infinity, alignment: .leading).cyGlass(in: RoundedRectangle(cornerRadius: CYRadius.hero))
         }
         if count == 0, drawn.isEmpty {
-            ContentUnavailableView("playkit.unavailable", systemImage: "rectangle.stack")
+            CYEmptyState(systemImage: "rectangle.stack", "playkit.unavailable")
                 .accessibilityIdentifier("playkit.random.empty")
         }
         if count > drawn.count {
@@ -103,7 +103,7 @@ extension PlayKitScreen {
         PlayKitDailySignTicket(segment: raw)
         artwork(raw["photoUrl"].text)
         let limit = PlayKitShortMessageLimit.resolve(raw["textMax"])
-        TextField("playkit.daily.message", text: textBinding(limit: limit), axis: .vertical).textFieldStyle(.roundedBorder).disabled(!enabled)
+        TextField("playkit.daily.message", text: textBinding(limit: limit), axis: .vertical).playLiquidField(multiline: true).disabled(!enabled)
         Text("playkit.daily.audience").cyText(.bodyCompact)
         submitButton("CLAIM_DAILY_SIGN", payload: ["text": .string(text), "photoUrl": .string(avatarURL)], valid: !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }

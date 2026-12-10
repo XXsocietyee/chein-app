@@ -19,6 +19,7 @@ import VisionKit
 /// (or system photo picker) -> preview -> upload-review dialog -> upload -> use.
 @MainActor struct CameraPhotoInput: View {
     @Bindable var model: PlayDeviceCaptureCoordinator
+    @Environment(\.locale) private var locale
     let identity: String
     let enabled: Bool
     var frame: PlayKitPhotoFrame? = nil
@@ -179,10 +180,20 @@ import VisionKit
                                           confirmTitle: "playkit.photo.skipConfirm.continue",
                                           cancelTitle: "playkit.photo.skipConfirm.retry",
                                           confirmIdentifier: "playkit.photo.skipConfirm") { continueWithout?() })
-            .confirmationDialog("playkit.camera.purpose", isPresented: $cameraPurpose, titleVisibility: .visible) {
-                Button("playkit.photo.capture") { takePhoto() }
-                Button("playkit.cancel", role: .cancel) {}
-            } message: { Text("playkit.camera.photoPurpose") }
+            // Liquid Dark: the camera-purpose prompt is the full-screen permission prompt (std-refs, ref 1688).
+            .cyRevolutFullScreenPrompt(
+                isPresented: $cameraPurpose,
+                systemImage: "camera",
+                title: appLocalized("playkit.camera.purpose", locale: locale),
+                subtitle: appLocalized("playkit.camera.photoPurpose", locale: locale),
+                primaryTitle: appLocalized("playkit.photo.capture", locale: locale),
+                secondaryTitle: appLocalized("playkit.cancel", locale: locale),
+                onPrimary: {
+                    cameraPurpose = false
+                    takePhoto()
+                },
+                onSecondary: { cameraPurpose = false }
+            )
             .modifier(PlayKitConfirmSheet(isPresented: $uploadReview, title: "playkit.photo.uploadReview",
                                           message: "playkit.photo.uploadBoundary", confirmTitle: "playkit.photo.upload",
                                           cancelTitle: "playkit.cancel", confirmIdentifier: "playkit.photo.uploadConfirm") {
@@ -244,6 +255,7 @@ import VisionKit
 /// Either way the code goes to the same `SUBMIT_SCAN` review.
 @MainActor struct CameraScanInput: View {
     @Bindable var model: PlayDeviceCaptureCoordinator
+    @Environment(\.locale) private var locale
     let identity: String
     let enabled: Bool
     let onDirty: () -> Void
@@ -319,8 +331,16 @@ import VisionKit
                     onDirty()
                 }
             }
-            .confirmationDialog("playkit.camera.purpose", isPresented: $purpose, titleVisibility: .visible) {
-                Button("playkit.scan.capture") {
+            // Liquid Dark: the camera-purpose prompt is the full-screen permission prompt (std-refs, ref 1688).
+            .cyRevolutFullScreenPrompt(
+                isPresented: $purpose,
+                systemImage: "qrcode.viewfinder",
+                title: appLocalized("playkit.camera.purpose", locale: locale),
+                subtitle: appLocalized("playkit.camera.scanPurpose", locale: locale),
+                primaryTitle: appLocalized("playkit.scan.capture", locale: locale),
+                secondaryTitle: appLocalized("playkit.cancel", locale: locale),
+                onPrimary: {
+                    purpose = false
                     let expected = identity
                     capturedIdentity = expected
                     Task {
@@ -328,9 +348,9 @@ import VisionKit
                         if !mounted || identity != expected { model.cancel() }
                         else if let output = model.output, case .scan = output { onDirty() }
                     }
-                }
-                Button("playkit.cancel", role: .cancel) {}
-            } message: { Text("playkit.camera.scanPurpose") }
+                },
+                onSecondary: { purpose = false }
+            )
             .onAppear { mounted = true; model.cancel() }
             .onChange(of: identity) { _, _ in capturedIdentity = nil; liveCode = nil; purpose = false; scanning = false; model.cancel() }
             .onDisappear { mounted = false; capturedIdentity = nil; liveCode = nil; model.cancel() }

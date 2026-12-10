@@ -857,7 +857,7 @@ import UIKit
     @ViewBuilder private var chapterFlowEmpty: some View {
         if segments.isEmpty {
             if NativeR2Flags.storyFlow {
-                ContentUnavailableView("chapterStory.empty", systemImage: "book.closed")
+                CYEmptyState(systemImage: "book.closed", "chapterStory.empty")
             } else {
                 CYEmptyState(systemImage: "book.closed", "chapterStory.empty")
             }

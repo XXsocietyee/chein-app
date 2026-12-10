@@ -319,7 +319,7 @@ import SwiftUI
                     PlayExperienceIssueView(issue: issue)
                 }
                 if !model.available {
-                    ContentUnavailableView("playx.disabled.title", systemImage: "nosign", description: Text("playx.disabled"))
+                    CYEmptyState(systemImage: "nosign", "playx.disabled.title", detail: "playx.disabled")
                 }
                 if let snapshot {
                     if snapshot.availability == .registrationRequired {
@@ -327,7 +327,7 @@ import SwiftUI
                             .cyText(.body)
                             .foregroundStyle(CYDS.Tone.text)
                     } else if stores.isEmpty {
-                        ContentUnavailableView("playFree.stores.empty", systemImage: "storefront")
+                        CYEmptyState(systemImage: "storefront", "playFree.stores.empty")
                     } else {
                         nextStopSection(snapshot)
                         sheetHairline

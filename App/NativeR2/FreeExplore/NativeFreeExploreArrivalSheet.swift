@@ -53,7 +53,7 @@ import SwiftUI
                         .listRowBackground(Color.clear)
                         .accessibilityIdentifier("nativeR2.freeExplore.arrival.loading")
                 } else {
-                    ContentUnavailableView("playFree.store.unavailable", systemImage: "storefront").listRowBackground(Color.clear)
+                    CYEmptyState(systemImage: "storefront", "playFree.store.unavailable").listRowBackground(Color.clear)
                 }
             }
             .listStyle(.insetGrouped)

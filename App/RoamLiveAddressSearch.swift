@@ -149,32 +149,30 @@ struct RoamLiveAddressSearchSheet: View {
         RoamLiveAddressMatch.rows(local: localRows, shops: RoamLiveAddressMatch.matchingShops(shops, query: query), remote: remote.places)
     }
 
+    /// Liquid Dark (std-refs §9, refs 1698 / 1701): full-height search sheet — search pill + ✕ circle in one row,
+    /// results in one grouped card.
     var body: some View {
-        NavigationStack {
-            List {
+        CYSearchSheet(text: $query, prompt: "roam.live.addressSearch.prompt", onClose: cancel) {
+            CYGroupedCard {
                 resultsSection
             }
-            .listStyle(.insetGrouped)
-            .navigationTitle(Text("roam.live.addressSearch.title"))
-            .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
-                        prompt: Text("roam.live.addressSearch.prompt"))
-            .onSubmit(of: .search, pickFirst)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { cancel() } label: { Text("common.cancel") }
-                        .accessibilityIdentifier("roam.live.addressSearch.cancel")
-                }
-            }
-            .task(id: SearchKey(query: query, account: capabilities?.accountID)) { await runRemote() }
-            .confirmationDialog(PlatformMapApp.reviewTitle(maps?.apps ?? []), isPresented: navigateShown, titleVisibility: .visible) {
-                navigateChoices
-            } message: {
-                Text(verbatim: navigateTarget.map { destination($0).copyText } ?? "")
+            if remote.remoteError {
+                Text("roam.live.addressSearch.remoteError")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .padding(.horizontal, CYDS.Space.x4)
+                    .accessibilityIdentifier("roam.live.addressSearch.remoteError")
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .onSubmit(pickFirst)
+        .task(id: SearchKey(query: query, account: capabilities?.accountID)) { await runRemote() }
+        .confirmationDialog(PlatformMapApp.reviewTitle(maps?.apps ?? []), isPresented: navigateShown, titleVisibility: .visible) {
+            navigateChoices
+        } message: {
+            Text(verbatim: navigateTarget.map { destination($0).copyText } ?? "")
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.hidden)
         .onAppear { if maps == nil { maps = makeExternalMaps?() } }
         .onDisappear { maps?.invalidate(); remote.cancel() }
     }
@@ -183,28 +181,16 @@ struct RoamLiveAddressSearchSheet: View {
         if rows.isEmpty {
             if remote.searching {
                 CYSkeleton(variant: .row, label: "search.r3.loading.results")
-                .listRowBackground(Color.clear)
-                .accessibilityIdentifier(RoamLiveAddressMatch.searchingID)
+                    .accessibilityIdentifier(RoamLiveAddressMatch.searchingID)
             } else {
-                ContentUnavailableView {
-                    Label("roam.live.addressSearch.none", systemImage: "magnifyingglass")
-                } description: {
-                    Text("roam.live.addressSearch.noneHint \(query)")
-                }
-                .listRowBackground(Color.clear)
-                .accessibilityIdentifier("roam.live.addressSearch.none")
+                CYCardRow(systemImage: "magnifyingglass", title: "roam.live.addressSearch.none",
+                          subtitle: "roam.live.addressSearch.noneHint \(query)")
+                    .accessibilityIdentifier("roam.live.addressSearch.none")
             }
         } else {
             ForEach(rows) { item in
                 rowButton(item)
             }
-        }
-        if remote.remoteError {
-            Text("roam.live.addressSearch.remoteError")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .listRowBackground(Color.clear)
-                .accessibilityIdentifier("roam.live.addressSearch.remoteError")
         }
     }
 
@@ -240,18 +226,18 @@ struct RoamLiveAddressSearchSheet: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: item.name.isEmpty ? appLocalized(blank, locale: locale) : item.name)
-                    .font(.body)
-                    .foregroundStyle(.primary)
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
                 if let sub = item.subtitle {
                     Text(verbatim: sub)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .lineLimit(2)
                 }
             }
             Spacer(minLength: 0)
         }
-        .frame(minHeight: 44)
+        .frame(minHeight: 64)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)

@@ -225,6 +225,7 @@ import SwiftUI
 /// ("play story audio?") and later clips start straight away (the per-clip Core approval is given for them).
 @MainActor struct NR2MiniAudioPlayer: View {
     let title: String?
+    @Environment(\.locale) private var locale
     /// The story (route) title for Now Playing's second line; nil leaves it out.
     var chapterTitle: String? = nil
     /// This chapter's clips in reading order (narration / guide first, then audio blocks).
@@ -333,11 +334,21 @@ import SwiftUI
         }
         .cyGlass(in: Rectangle())
         .sensoryFeedback(.impact(weight: .light), trigger: state == .playing)
-        .confirmationDialog("play.nr2.audio.consent.title", isPresented: $review, titleVisibility: .visible) {
-            Button("play.nr2.audio.consent.allow") { consented = true; model?.approveSelectedMedia(); model?.toggle() }
-                .accessibilityIdentifier("play.nr2.audio.consent.allow")
-            Button("platform.cancel", role: .cancel) {}
-        } message: { Text("play.nr2.audio.consent.message") }
+        // Liquid Dark: media consent is the full-screen permission prompt (std-refs, ref 1688); the mini player
+        // is a bar, so an in-place overlay would be clipped to it.
+        .cyRevolutFullScreenPrompt(
+            isPresented: $review,
+            systemImage: "headphones",
+            title: appLocalized("play.nr2.audio.consent.title", locale: locale),
+            subtitle: appLocalized("play.nr2.audio.consent.message", locale: locale),
+            primaryTitle: appLocalized("play.nr2.audio.consent.allow", locale: locale),
+            secondaryTitle: appLocalized("platform.cancel", locale: locale),
+            onPrimary: {
+                review = false
+                consented = true; model?.approveSelectedMedia(); model?.toggle()
+            },
+            onSecondary: { review = false }
+        )
         .cySheet(isPresented: $showsPlayer) {
             NR2StoryFullAudioPlayer(title: title, state: state, canSkip: canSkip,
                                     togglePlay: playPause, skipClip: skip)

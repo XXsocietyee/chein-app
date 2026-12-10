@@ -609,7 +609,7 @@ struct RoamPrivatePageScope: Hashable {
                 }
             }
             if !model.isBusy && model.items.isEmpty && model.phase == .ready {
-                ContentUnavailableView("roam.capsule.empty", systemImage: "archivebox").accessibilityIdentifier("roam.capsule.empty")
+                CYEmptyState(systemImage: "archivebox", "roam.capsule.empty").accessibilityIdentifier("roam.capsule.empty")
             }
             if model.hasMore && !model.isBusy && model.phase == .ready {
                 CYLoadMoreRow("roam.tools.loadMore") { page.read { await model.load(more: true) } }.accessibilityIdentifier("roam.capsule.more")

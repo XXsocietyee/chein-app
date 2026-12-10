@@ -76,44 +76,49 @@ import UIKit
             .cySheet(isPresented: $showingPlanFallbackSheet) {
                 if let projection = model.projection {
                     NavigationStack {
-                        Form {
-                            if planFallbackStatus?.available == false {
-                                Section {
-                                    Text(verbatim: PlayCloseCopy.text("当前暂无待处理的 Plan Fallback", "No active Plan Fallback state.", locale))
-                                        .cyText(.caption)
-                                        .foregroundStyle(CYDS.Tone.text2)
-                                }
-                            }
-                            Section {
-                                TextField(
-                                    PlayCloseCopy.text("说明默认结局收尾原因（最多 500 字）", "Reason (up to 500 chars)", locale),
-                                    text: $planFallbackReason,
-                                    axis: .vertical
-                                )
-                                .lineLimit(3...8)
-                                .onChange(of: planFallbackReason) { _, newValue in
-                                    if newValue.count > 500 { planFallbackReason = String(newValue.prefix(500)) }
-                                }
-                            } header: {
-                                Text(verbatim: PlayCloseCopy.text("收尾原因", "Fallback reason", locale))
-                            }
-                            Section {
-                                Button {
-                                    guard (try? PlayPlanFallbackStatus.validatedReason(planFallbackReason)) != nil else {
-                                        toastMessage = PlayCloseCopy.text("请填写 1–500 字收尾原因", "Enter 1–500 chars reason", locale)
-                                        return
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                                if planFallbackStatus?.available == false {
+                                    CYGroupedCard {
+                                        Text(verbatim: PlayCloseCopy.text("当前暂无待处理的 Plan Fallback", "No active Plan Fallback state.", locale))
+                                            .cyText(.caption)
+                                            .foregroundStyle(CYDS.Tone.text2)
                                     }
-                                    showingPlanFallbackSheet = false
-                                    showingPlanFallbackConfirm = true
-                                } label: {
-                                    Text(verbatim: PlayCloseCopy.text("提交默认结局收尾", "Submit default wrap-up", locale))
                                 }
-                                .buttonStyle(.cy(.primary, fullWidth: true))
-                                .listRowBackground(Color.clear)
-                                .listRowInsets(EdgeInsets())
+                                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                                    Text(verbatim: PlayCloseCopy.text("收尾原因", "Fallback reason", locale))
+                                        .cyText(.label).foregroundStyle(CYDS.Tone.text2)
+                                    CYGroupedCard {
+                                        TextField(
+                                            PlayCloseCopy.text("说明默认结局收尾原因（最多 500 字）", "Reason (up to 500 chars)", locale),
+                                            text: $planFallbackReason,
+                                            axis: .vertical
+                                        )
+                                        .lineLimit(3...8)
+                                        .onChange(of: planFallbackReason) { _, newValue in
+                                            if newValue.count > 500 { planFallbackReason = String(newValue.prefix(500)) }
+                                        }
+                                    }
+                                }
                             }
+                            .padding(.horizontal, CYDS.Space.pageX)
+                            .padding(.vertical, CYDS.Space.x4)
                         }
-                        .cyGroupedSurface()
+                        .scrollDismissesKeyboard(.interactively)
+                        .cyLiquidCanvas()
+                        .cyBottomCTA {
+                            Button {
+                                guard (try? PlayPlanFallbackStatus.validatedReason(planFallbackReason)) != nil else {
+                                    toastMessage = PlayCloseCopy.text("请填写 1–500 字收尾原因", "Enter 1–500 chars reason", locale)
+                                    return
+                                }
+                                showingPlanFallbackSheet = false
+                                showingPlanFallbackConfirm = true
+                            } label: {
+                                Text(verbatim: PlayCloseCopy.text("提交默认结局收尾", "Submit default wrap-up", locale))
+                            }
+                            .buttonStyle(CYDSButtonStyle(kind: .primary))
+                        }
                         .cyPageTitle(verbatim: PlayCloseCopy.text("默认结局收尾", "Default Ending Fallback", locale))
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
@@ -493,7 +498,7 @@ import UIKit
             } else {
                 commandBody
             }
-        }.cyGroupedSurface().cyPageTitle(verbatim: editorTitle)
+        }.scrollContentBackground(.hidden).cyLiquidCanvas().cyPageTitle(verbatim: editorTitle)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("playx.cancel") { dismiss() }.accessibilityIdentifier("playx.director.cancelEditor") } }
             .cyModalOverlay(isPresented: confirm) {
                 CYModal(

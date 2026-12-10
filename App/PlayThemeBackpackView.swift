@@ -458,8 +458,9 @@ import SwiftUI
     }
     private func actionReview(_ choice: ActionSelection) -> some View {
         NavigationStack {
-            Form {
-                Section {
+            ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                LiquidFormSection {
                     if model.actions?.isCurrent == true {
                         Text(verbatim: choice.name)
                         Text(verbatim: operationName(choice.operation))
@@ -477,10 +478,10 @@ import SwiftUI
                        let bag = actions.facts?.backpack {
                         // G8 tools_popups #37 (MP theme-backpack.wxml:88-89): 领取待领奖励 sheet copy.
                         Text("playx.backpack.claim.ended")
-                        Section {
+                        LiquidFormSection {
                             Text("playx.backpack.claim.recheck").cyText(.meta).foregroundStyle(.secondary)
                         }
-                        Section("playx.backpack.claim.discardSection") {
+                        LiquidFormSection("playx.backpack.claim.discardSection") {
                             ForEach(bag.items) { item in
                                 if let quantity = item.quantity, quantity > 0 {
                                     Stepper(value: Binding(get: { discardQuantities[item.id] ?? 0 }, set: { discardQuantities[item.id] = $0 }), in: 0...quantity) {
@@ -513,10 +514,15 @@ import SwiftUI
                             Task { await actions.confirm() }
                         } catch { actionError = copy("状态已变化，请关闭后重新确认。", "The state changed. Close this review and confirm again.") }
                     }
+                    .buttonStyle(CYDSButtonStyle(kind: choice.operation == .discard ? .destructive : .primary, isLoading: actions.phase == .sending))
                     .disabled(!reviewIsCurrent(choice, actions: actions))
                     .accessibilityIdentifier("playx.backpack.action.confirm")
                 }
-            }.cyGroupedSurface()
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
+            }
+            .cyLiquidCanvas()
             .navigationTitle(isPendingClaim(choice) ? appLocalized("playx.backpack.claim.title", locale: locale) : copy("确认操作", "Confirm action"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -659,3 +665,49 @@ import SwiftUI
 #Preview("Backpack · dark (player)") { PlayThemeBackpackFixtureHost().preferredColorScheme(.dark) }
 #Preview("Backpack · light sanity") { PlayThemeBackpackFixtureHost().preferredColorScheme(.light) }
 #endif
+
+/// Liquid Dark stand-in for a `Form` `Section`: optional 13 pt text2 header, one `CYGroupedCard`, optional meta footer (std-refs §6).
+private struct LiquidFormSection<Header: View, Content: View, Footer: View>: View {
+    private let header: Header
+    private let content: Content
+    private let footer: Footer
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer) {
+        self.header = header(); self.content = content(); self.footer = footer()
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            header.cyText(.label).foregroundStyle(CYDS.Tone.text2)
+            CYGroupedCard {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) { content }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            footer.cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+        }
+    }
+}
+
+extension LiquidFormSection where Header == EmptyView, Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content) { self.init(content: content, header: { EmptyView() }, footer: { EmptyView() }) }
+}
+
+extension LiquidFormSection where Header == Text, Footer == EmptyView {
+    init(_ titleKey: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { Text(titleKey) }, footer: { EmptyView() })
+    }
+    @_disfavoredOverload
+    init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { Text(title) }, footer: { EmptyView() })
+    }
+}
+
+extension LiquidFormSection where Header == EmptyView {
+    init(@ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
+        self.init(content: content, header: { EmptyView() }, footer: footer)
+    }
+}
+
+extension LiquidFormSection where Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) {
+        self.init(content: content, header: header, footer: { EmptyView() })
+    }
+}

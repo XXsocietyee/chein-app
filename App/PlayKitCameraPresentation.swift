@@ -31,6 +31,7 @@ import PhotosUI
 
 @MainActor struct PlayKitCameraOverlayButton: View {
     let overlay: PlayKitScanOverlay; let identity: String
+    @Environment(\.locale) private var locale
     let cameraEnabled: Bool; let active: Bool
     /// MP scan 显形: once the code is confirmed the overlay comes up by itself. Only when the camera is already
     /// allowed (no purpose dialog or system prompt is skipped); otherwise the button below stays the way in.
@@ -59,10 +60,20 @@ import PhotosUI
             }
             if authorizing { ProgressView("playkitCamera.authorizing") }
         }
-        .confirmationDialog("playkitCamera.purpose", isPresented: $purpose, titleVisibility: .visible) {
-            Button("playkitCamera.openOverlay") { authorize() }
-            Button("playkit.cancel", role: .cancel) {}
-        } message: { Text("playkitCamera.overlayPurpose") }
+        // Liquid Dark: the camera permission explainer is the full-screen prompt (std-refs, ref 1688).
+        .cyRevolutFullScreenPrompt(
+            isPresented: $purpose,
+            systemImage: "camera.viewfinder",
+            title: appLocalized("playkitCamera.purpose", locale: locale),
+            subtitle: appLocalized("playkitCamera.overlayPurpose", locale: locale),
+            primaryTitle: appLocalized("playkitCamera.openOverlay", locale: locale),
+            secondaryTitle: appLocalized("playkit.cancel", locale: locale),
+            onPrimary: {
+                purpose = false
+                authorize()
+            },
+            onSecondary: { purpose = false }
+        )
         .cySheet(isPresented: $showing) {
             ZStack(alignment: .topTrailing) {
                 PlayKitCameraOverlaySurface(overlay: overlay).ignoresSafeArea()

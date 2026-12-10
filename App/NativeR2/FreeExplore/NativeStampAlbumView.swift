@@ -89,7 +89,7 @@ import SwiftUI
                     header
                     content(read: read)
                 } else {
-                    ContentUnavailableView("nativeR2.freeExplore.album.scopeExpired", systemImage: "clock.arrow.circlepath")
+                    CYEmptyState(systemImage: "clock.arrow.circlepath", "nativeR2.freeExplore.album.scopeExpired")
                         .accessibilityIdentifier("roam.experience.album.scopeExpired")
                         .background {
                             RoamHostedAccessibilityGroup(items: [
@@ -133,7 +133,7 @@ import SwiftUI
         if let error = pager.error {
             switch StampAlbumErrorPresentation.resolve(error: error, hasStamps: !pager.stamps.isEmpty) {
             case .denied:
-                ContentUnavailableView("stampAlbum.denied", systemImage: "lock")
+                CYEmptyState(systemImage: "lock", "stampAlbum.denied")
                     .accessibilityIdentifier("roam.experience.album.denied")
             case .signIn:
                 ContentUnavailableView {

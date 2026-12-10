@@ -34,7 +34,7 @@ extension PlayKitScreen {
                 .id(childReset)
             wrongReply
         } else {
-            TextField("playkit.qa.answer", text: textBinding(), axis: .vertical).cyField().disabled(!enabled)
+            TextField("playkit.qa.answer", text: textBinding(), axis: .vertical).playLiquidField(multiline: true).disabled(!enabled)
             wrongReply
             if let howTo = raw["howTo"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !howTo.isEmpty {
                 PlayKitHowToButton(text: howTo, identifier: "playkit.qa.howTo")
@@ -53,7 +53,7 @@ extension PlayKitScreen {
         if let title = raw["currentStep"]["title"].text { Text(verbatim: title).cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader) }
         if let body = raw["currentStep"]["body"].text { Text(verbatim: body).cyText(.body).foregroundStyle(CYColor.textSecondary) }
         if projection.options.isEmpty, !projection.complete {
-            ContentUnavailableView("playkit.branch.waiting", systemImage: "arrow.triangle.branch")
+            CYEmptyState(systemImage: "arrow.triangle.branch", "playkit.branch.waiting")
                 .accessibilityIdentifier("playkit.branch.waiting")
         }
         ForEach(projection.options) { option in

@@ -76,7 +76,7 @@ extension PlayKitScreen {
         }
         // N-KIT-CHOICE (r10): a plain system field (MP pages/playkit/components playkit-diy-name input).
         TextField("playkitLegacy.name.placeholder", text: textBinding(limit: maxLength), axis: .vertical)
-            .textFieldStyle(.roundedBorder)
+            .playLiquidField(multiline: true)
             .disabled(!enabled)
             .accessibilityIdentifier("playkit.diyName.field")
         LabeledContent("playkit.characters") { Text(verbatim: "\(text.utf16.count) / \(maxLength)").monospacedDigit().accessibilityLabel(Text("a11y.value.characters \(Int(text.utf16.count)) \(Int(maxLength))")) }

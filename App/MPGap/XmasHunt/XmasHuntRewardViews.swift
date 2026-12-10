@@ -406,7 +406,7 @@ struct XmasMyCardsView: View {
     var body: some View {
         Group {
             if cards.isEmpty {
-                ContentUnavailableView("xmasHunt.cards.empty", systemImage: "gift")
+                CYEmptyState(systemImage: "gift", "xmasHunt.cards.empty")
             } else {
                 ScrollView {
                     LazyVStack(spacing: CYDS.Space.x4) {

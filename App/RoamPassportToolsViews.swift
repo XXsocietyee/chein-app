@@ -293,7 +293,7 @@ struct RoamAnniversaryReadIntent {
                 }
             }
             if unavailableError == nil && state.page != nil && !state.isLoading && state.rows.isEmpty && state.error == nil {
-                Section { ContentUnavailableView("roam.tools.anniversary.empty", systemImage: "calendar") }
+                Section { CYEmptyState(systemImage: "calendar", "roam.tools.anniversary.empty") }
                     .accessibilityIdentifier("roam.tools.anniversary.empty")
             }
             if unavailableError == nil, let page = state.page, page.hasMore, !state.isLoading, state.error == nil {
@@ -816,7 +816,7 @@ struct RoamAnniversaryReadIntent {
             }
             if let page {
                 if page.items.isEmpty && !loading && error == nil {
-                    Section { ContentUnavailableView("roam.tools.recap.empty", systemImage: "chart.bar") }
+                    Section { CYEmptyState(systemImage: "chart.bar", "roam.tools.recap.empty") }
                         .accessibilityIdentifier("roam.tools.recap.empty")
                 } else {
                     Section {
