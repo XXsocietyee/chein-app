@@ -153,8 +153,9 @@ import QuestifyCore
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                CYPopCloseButton { model.path.removeAll() }
-                .accessibilityIdentifier("roam.mapHome.card.close")
+                // v3 §7: a text Close in the sheet's nav bar, no ✕.
+                Button("action.close") { model.path.removeAll() }
+                    .accessibilityIdentifier("roam.mapHome.card.close")
             }
         }
         .confirmationDialog("nativeR2.mapHome.card.navigate.confirm", isPresented: $confirmingDirections, titleVisibility: .visible) {

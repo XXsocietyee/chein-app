@@ -266,7 +266,12 @@ struct XmasHuntHomeView: View {
                                 onChoose: { route in route.topicId.map { XmasResumeStore(account: account).note(topicID: $0) } })
         }
         .sheet(isPresented: $showsCards) {
-            NavigationStack { XmasMyCardsView(cards: XmasCardStore(account: account).all()) }
+            // v3 §7 tier 2: native sheet with grabber + toolbar Done (no ✕).
+            NavigationStack {
+                XmasMyCardsView(cards: XmasCardStore(account: account).all())
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.done") { showsCards = false } } }
+            }
+            .cySheet()
         }
         .task {
             if let remote = await XmasHuntCatalogSource.load(), remote != catalog { catalog = remote }

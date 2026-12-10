@@ -25,7 +25,7 @@ import QuestifyCore
                                                                         event: dependencies.eventDestination, team: dependencies.nearbyTeamDestination))
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
-                                Button { model.showsLive = false } label: { Label("action.close", systemImage: "xmark") }
+                                Button("action.close") { model.showsLive = false }
                                     .accessibilityIdentifier("roam.mapHome.live.close")
                             }
                         }
@@ -37,7 +37,7 @@ import QuestifyCore
                 board()
                     .overlay(alignment: .topTrailing) {
                         Button { model.showsCityBoard = false } label: {
-                            Label("action.close", systemImage: "xmark").labelStyle(.iconOnly)
+                            Text("action.close")
                         }
                         .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                         .padding()
@@ -430,8 +430,10 @@ import QuestifyCore
                 // 走到哪，雾散到哪 (round11-g2 F9, `introCards[0].sub: ''`).
                 let resumes = recoveryBanner == .recovered
                 LabeledContent {
+                    // v3 §5: one solid white primary per screen — while the location / area card above is shown
+                    // (area == nil) its button is the primary and 开始漫游 steps down to secondary.
                     Button("nativeR2.mapHome.start.action", action: startRoam)
-                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                        .buttonStyle(.cy(area == nil ? .secondary : .primary, .l, fullWidth: false))
                         .accessibilityIdentifier("roam.go")
                 } label: {
                     Label {

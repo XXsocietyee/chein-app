@@ -61,7 +61,7 @@ struct CityCopy {
         guard let metres, metres.isFinite else { return nil }
         guard chinese else { return LocaleDisplay.distance(meters: metres, locale: locale) }
         if metres < 1000 { return "\(Int(metres.rounded())) m" }
-        return String(format: "%.1f 公里", metres / 1000)
+        return String(format: appLocalized("cityMono.distance.km", locale: locale), locale: locale, metres / 1000)
     }
 
     func title(_ place: CityPlace) -> String {

@@ -863,8 +863,8 @@ private struct RoamBrowserHeader: ViewModifier {
                 .appNavigationTitle("roam.passportSheet.title").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(action: onClose) { Label("action.close", systemImage: "xmark") }
-                            .labelStyle(.iconOnly).accessibilityIdentifier("roam.passportSheet.close")
+                        Button("action.close", action: onClose)
+                            .accessibilityIdentifier("roam.passportSheet.close")
                     }
                 }
         } else {

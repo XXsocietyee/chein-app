@@ -69,7 +69,7 @@ import SwiftUI
                                 // MP theme-plans.js:29: 还缺线索：A、B before the met / unmet line.
                                 Group {
                                     if !row.missingClues.isEmpty {
-                                        Text("sharedPlan.missingClues \(row.missingClues.joined(separator: "、"))")
+                                        Text("sharedPlan.missingClues \(LocaleDisplay.list(row.missingClues, locale: locale))")
                                     } else {
                                         Text(row.conditionsMet ? "sharedPlan.conditions.met" : "sharedPlan.conditions.unmet")
                                     }
@@ -216,7 +216,7 @@ import SwiftUI
     }
     private func acceptanceText(_ p: PlaySharedPlanProjection) -> String {
         let keys = (p.ownAcceptance["planKeys"].array ?? []).compactMap(\.text)
-        return keys.isEmpty ? appLocalized("sharedPlan.acceptNone", locale: locale) : ListFormatter.localizedString(byJoining: keys.map { planName($0, p) })
+        return keys.isEmpty ? appLocalized("sharedPlan.acceptNone", locale: locale) : LocaleDisplay.list(keys.map { planName($0, p) }, locale: locale)
     }
     private func intentStatusKey(_ row: PlaySharedPlanRow) -> LocalizedStringKey {
         if row.ownConfirmed { return "sharedPlan.intent.locked" }
