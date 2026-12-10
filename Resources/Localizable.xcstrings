@@ -104132,6 +104132,23 @@
         }
       }
     },
+    "freeBundle.catalog.unitsUnknownPerPerson" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uses per person to be confirmed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每人次数待确认"
+          }
+        }
+      }
+    },
     "freeBundle.order.statusLine %@ %@" : {
       "extractionState" : "manual",
       "localizations" : {
