@@ -33,8 +33,8 @@ public struct ContextualReviewStarAndPhotoComposerView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            CYSheetHeader(title: Text("reviewComposer.title"), style: .player, onClose: onClose)
+        // v3 §7 tier 2 + Liquid Dark: grabber and a bar 关闭 (no drawn ✕), rows on the black canvas, 提交 pinned at the bottom.
+        NavigationStack {
             Form {
                 Section("reviewComposer.rating") {
                     HStack(spacing: CYSpacing.sm) {
@@ -83,15 +83,23 @@ public struct ContextualReviewStarAndPhotoComposerView: View {
                     }
                 }
 
-                Section {
-                    Button("common.submit", action: onSubmit)
-                        .buttonStyle(.cy(.primary, fullWidth: false))
-                        .frame(maxWidth: .infinity)
-                        .disabled(isSubmitting || content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            .scrollContentBackground(.hidden)
+            .cyLiquidCanvas()
+            .cyBottomCTA {
+                Button("common.submit", action: onSubmit)
+                    .buttonStyle(.cy(.primary, isLoading: isSubmitting))
+                    .disabled(isSubmitting || content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            .navigationTitle(Text("reviewComposer.title"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("action.close", action: onClose)
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .cySheet()
     }
 }
 
@@ -227,13 +235,9 @@ public struct ActivityCancelledStateView: View {
         } actions: { CYStateActions {
             // R9-PC-C1-1: one CTA, as the MP cy-empty (scene-play-activity-detail/index.wxml:5-6):
             // 查看我的订单 with an own order, otherwise 返回活动列表.
-            if canViewOwnOrders {
-                Button("activity.cancelled.viewOrders", action: onViewOrders)
-                    .buttonStyle(.cy(.primary, fullWidth: false))
-            } else {
-                Button("activity.cancelled.backToList", action: onBack)
-                    .buttonStyle(.cy(.primary, fullWidth: false))
-            }
+            Button(canViewOwnOrders ? LocalizedStringKey("activity.cancelled.viewOrders") : LocalizedStringKey("activity.cancelled.backToList"),
+                   action: canViewOwnOrders ? onViewOrders : onBack)
+                .buttonStyle(.cy(.primary, fullWidth: false))
         } }
     }
 }

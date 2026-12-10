@@ -106,10 +106,9 @@ private struct RewardCouponURLSessionTransport: HTTPTransport {
         .buttonStyle(.plain)
         .accessibilityIdentifier("rewardCoupon.field")
         .task(id: couponID) { await resolveName() }
-        .cySheet(isPresented: $presented) {
+        // v3 §10.1: the 优惠券 / 体验卡 switch lives in a floating card (drag down or tap outside to close).
+        .cyCardSheet(isPresented: $presented) {
             RewardCouponSelectorSheet(source: source, selectedID: selectedID, choose: choose)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
         }
     }
 
@@ -157,10 +156,9 @@ private struct RewardCouponURLSessionTransport: HTTPTransport {
     private enum Phase: Equatable { case loading, failed, loaded([RewardCouponOption]) }
     @State private var phase: Phase = .loading
     @State private var kind: RewardCouponKind = .coupon
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
+        CYFloatingCard("rewardCoupon.title") {
             List {
                 Section {
                     Picker("rewardCoupon.kind", selection: $kind) {
@@ -177,15 +175,13 @@ private struct RewardCouponURLSessionTransport: HTTPTransport {
                 }
                 Section { content }
             }
-            .navigationTitle("rewardCoupon.title")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("rewardCoupon.close") { dismiss() }
-                }
-            }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .frame(minHeight: 360)
             .task { await load() }
             .refreshable { await load() }
+        } footer: {
+            EmptyView()
         }
         .sensoryFeedback(.selection, trigger: kind)
     }

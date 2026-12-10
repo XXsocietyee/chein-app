@@ -150,8 +150,7 @@ struct VideoBountyView: View {
                         .accessibilityIdentifier("videoBounty.signedOut")
                 } actions: { CYStateActions {
                     if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
-                        Button("mp.common.signIn", action: signIn)
-                            .buttonStyle(.cy(.primary))
+                        primaryButton(action: signIn) { Text("mp.common.signIn") }
                             .accessibilityIdentifier("videoBounty.signIn")
                     }
                 } }
@@ -179,6 +178,9 @@ struct VideoBountyView: View {
             }
         }
         .listStyle(.insetGrouped)
+        // Liquid Dark: grouped rows float on the black canvas with its warm glow.
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .refreshable { onLoad() }
         .navigationTitle("mp.vb.title")
         .navigationBarTitleDisplayMode(.inline) // PC-D-7-2: pushed page, inline title
@@ -235,6 +237,12 @@ struct VideoBountyView: View {
 
     // MARK: Form (ops link only)
 
+    /// v3 §5: the page's one white primary — 登录 while signed out, otherwise 提交投稿 (never both on screen).
+    private func primaryButton<Title: View>(action: @escaping () -> Void, @ViewBuilder label: () -> Title) -> some View {
+        Button(action: action, label: label)
+            .buttonStyle(.cy(.primary))
+    }
+
     @ViewBuilder private func form(_ campaign: (String, String)) -> some View {
         Section {
             // Platform chips paint only TikTok / Instagram Reels / YouTube. 请选择平台 appears after a submit with none chosen.
@@ -278,7 +286,7 @@ struct VideoBountyView: View {
             }
         }
         Section {
-            Button {
+            primaryButton {
                 hideFieldError = false
                 hideSubmitError = false
                 let link = sourceURL.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -291,7 +299,6 @@ struct VideoBountyView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.primary))
             .disabled(state.submitting)
             .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
             .accessibilityIdentifier("videoBounty.form.submit")
@@ -477,6 +484,8 @@ private struct VideoBountyAppealSheet: View {
                     if showsRequired { Text("mp.vb.appeal.required").foregroundStyle(CYColor.dangerText) }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .cyLiquidCanvas()
             .navigationTitle(Text("mp.vb.appeal.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -492,6 +501,6 @@ private struct VideoBountyAppealSheet: View {
             }
             .onAppear { focused = true }
         }
-        .presentationDetents([.medium, .large])
+        .cySheet()
     }
 }

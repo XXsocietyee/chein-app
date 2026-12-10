@@ -76,13 +76,13 @@ import UIKit
                     Text(verbatim: review.scope.realm)
                     Text("image.retained.byteCount \(review.selection.jpeg.count)").cyText(.meta)
                         .accessibilityIdentifier("image.retained.byteCount")
-                    CYPillButton("image.retained.confirmUpload") { Task { await model.context.uploads.confirm(review) } }
+                    stepPrimary("image.retained.confirmUpload") { Task { await model.context.uploads.confirm(review) } }
                         .accessibilityIdentifier("image.retained.confirmUpload")
                     CYPillButton("image.retained.cancel", style: .tertiary) { model.context.uploads.clear() }
                 case .uploading: CYSkeleton()
                 case .uploaded(let image):
                     CYStatusChip("image.retained.uploaded", tone: .success, systemImage: "checkmark.circle")
-                    CYPillButton("image.retained.use") {
+                    stepPrimary("image.retained.use") {
                         guard model.current, image.scope == model.context.scope else { return }
                         model.context.uploads.applyLocally(image, consume: apply)
                     }.accessibilityIdentifier("image.retained.use")
@@ -100,5 +100,10 @@ import UIKit
         .onDisappear { model.leave() }
         .onChange(of: model.current) { _, current in if !current { model.leave() } }
         .onChange(of: scenePhase) { _, phase in if phase != .active { model.leave() } }
+    }
+
+    /// v3 §5: the upload state shows one white primary at a time (确认上传, then 使用这张图).
+    private func stepPrimary(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        CYPillButton(title, action: action)
     }
 }

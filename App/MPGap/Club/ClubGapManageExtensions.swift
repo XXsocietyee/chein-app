@@ -53,6 +53,8 @@ public struct ClubGapCoopPoolSection: View {
                             .lineLimit(3...6)
                     }
                 }
+                .scrollContentBackground(.hidden)
+                .cyLiquidCanvas()
                 .cyPageTitle(verbatim: ClubCoopPoolCopy.applyModalTitle(topicName: item.name))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -68,6 +70,7 @@ public struct ClubGapCoopPoolSection: View {
                     }
                 }
             }
+            .cySheet(detents: [.medium, .large])
         }
     }
 

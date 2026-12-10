@@ -191,7 +191,7 @@ struct QuestifyDensityMap: View {
             } label: {
                 Label("mapCamera.focusSelected", systemImage: "scope")
                     .fixedSize(horizontal: false, vertical: true)
-            }.buttonStyle(.bordered).frame(minHeight: 44)
+            }.buttonStyle(.cy(.secondary, fullWidth: false)).frame(minHeight: 44)
                 .disabled(request == nil)
                 .accessibilityHint(Text("mapCamera.focusHint"))
                 .accessibilityIdentifier("mapCamera.focusSelected")
@@ -323,7 +323,7 @@ struct QuestifyMapAlternativeList: View {
             } label: {
                 Label(isExpanded ? LocalizedStringKey("mapList.hide") : LocalizedStringKey("mapList.show"), systemImage: "list.bullet")
                     .fixedSize(horizontal: false, vertical: true)
-            }.buttonStyle(.bordered).frame(minHeight: 44)
+            }.buttonStyle(.cy(.secondary, fullWidth: false)).frame(minHeight: 44)
                 .disabled(toggleRequest == nil)
                 .accessibilityValue(Text(isExpanded ? LocalizedStringKey("mapList.expanded") : LocalizedStringKey("mapList.collapsed")))
                 .accessibilityIdentifier("mapList.toggle")

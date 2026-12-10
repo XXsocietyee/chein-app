@@ -172,6 +172,8 @@ struct WorkshopUnavailableBackAction: View {
             }
         }
         }
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .modifier(WorkshopOwnedNavigationTitle(key: "detail"))
         .privacySensitive()
         // Only a real navigation visit changes identity; manual permit retirement does not.

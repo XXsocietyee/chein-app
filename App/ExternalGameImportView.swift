@@ -121,7 +121,7 @@ import WebKit
         .sensoryFeedback(.success, trigger: store.installedGames.count, condition: CYHapticTransition.increased)
         .onAppear { undoCenter.attach(undoManager) }
         .onDisappear { for id in Array(pendingRemoval.keys) { commitRemoval(id, token: pendingRemoval[id]) } }
-        .cySheet(isPresented: $showingImportSheet) {
+        .cyCardSheet(isPresented: $showingImportSheet) {
             ExternalGameImportInputSheet(store: store, initialMode: importMode, onError: { importError = $0 })
         }
         .cySheet(item: $store.pendingConfirmation) { confirmation in
@@ -251,7 +251,7 @@ import WebKit
                     store.activeLaunchingGame = game
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cy(.secondary, fullWidth: false))
             .accessibilityIdentifier("externalGame.run.\(game.manifest.id)")
             Menu { rowActions(game) } label: {
                 Image(systemName: "ellipsis")
@@ -315,8 +315,6 @@ import WebKit
 @available(macOS 14.0, *)
 @MainActor private struct ExternalGameImportInputSheet: View {
     @Environment(\.locale) private var locale
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.cyPalette) private var palette
     let store: ExternalGameStore
     let onError: (String) -> Void
     @State private var mode: String
@@ -330,59 +328,51 @@ import WebKit
     @State private var check: ExternalGameLinkCheck?
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Picker(String(localized: LocalizedStringResource("playx.externalGame.importMethod", defaultValue: "Import method", locale: locale)), selection: $mode) {
-                    Text(String(localized: LocalizedStringResource("playx.externalGame.byUrl", defaultValue: "HTTPS link", locale: locale))).tag("url")
-                    Text(String(localized: LocalizedStringResource("playx.externalGame.byQr", defaultValue: "QR code content", locale: locale))).tag("qr")
-                }
-                .cyAdaptiveSegmented()
+        // v3 §10.1 / std-refs: the link ↔ QR switch lives in a floating card (`cyCardSheet`); the card follows
+        // its content height and 验证 stays pinned at the bottom. Close by dragging down or tapping the backdrop.
+        CYFloatingCard("playx.externalGame.importTitle") {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                CYSegmented([
+                    CYSegment("url", "playx.externalGame.byUrl"),
+                    CYSegment("qr", "playx.externalGame.byQr")
+                ], selection: $mode)
 
-                Section(mode == "url"
-                    ? String(localized: LocalizedStringResource("playx.externalGame.urlSection", defaultValue: "Package HTTPS address", locale: locale))
-                    : String(localized: LocalizedStringResource("playx.externalGame.qrSection", defaultValue: "Secure link found in QR code", locale: locale))) {
-                    TextField("https://example.com/game.json", text: $linkInput)
-                        .cyText(.body)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .frame(minHeight: CYSpacing.minTouchTarget)
-                }
+                CYField(
+                    label: mode == "url"
+                        ? String(localized: LocalizedStringResource("playx.externalGame.urlSection", defaultValue: "Package HTTPS address", locale: locale))
+                        : String(localized: LocalizedStringResource("playx.externalGame.qrSection", defaultValue: "Secure link found in QR code", locale: locale)),
+                    placeholder: "https://example.com/game.json",
+                    text: $linkInput
+                )
+                .keyboardType(.URL)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
 
                 if let check {
-                    Section {
-                        Label(ExternalGameLibraryPresentation.message(for: check),
-                              systemImage: check == .validButNotDownloadable ? "info.circle" : "exclamationmark.triangle.fill")
-                            .cyText(.bodyCompact)
-                            .foregroundStyle(check == .validButNotDownloadable ? CYColor.infoText : CYColor.dangerText)
-                            .accessibilityIdentifier("externalGameLinkResult")
-                    }
-                }
-
-                Section {
-                    Button(String(localized: LocalizedStringResource("playx.externalGame.verifyManifest", defaultValue: "Verify signed manifest and preview permissions", locale: locale))) {
-                        // Honest: a link is only checked for shape. No package is fetched or staged from it.
-                        check = ExternalGameLibraryPresentation.checkLink(linkInput)
-                        if let check, check != .validButNotDownloadable {
-                            onError(ExternalGameLibraryPresentation.message(for: check))
-                        }
-                    }
-                    .frame(minHeight: CYSpacing.minTouchTarget)
-                    .accessibilityIdentifier("externalGameLinkCheck")
+                    Label(ExternalGameLibraryPresentation.message(for: check),
+                          systemImage: check == .validButNotDownloadable ? "info.circle" : "exclamationmark.triangle.fill")
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(check == .validButNotDownloadable ? CYColor.infoText : CYColor.dangerText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("externalGameLinkResult")
                 }
             }
-            .navigationTitle(String(localized: LocalizedStringResource("playx.externalGame.importTitle", defaultValue: "Import external game", locale: locale)))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: LocalizedStringResource("common.cancel", defaultValue: "Cancel", locale: locale))) { dismiss() }
+            .padding(.horizontal, CYDS.Space.pageX)
+        } footer: {
+            Button {
+                // Honest: a link is only checked for shape. No package is fetched or staged from it.
+                check = ExternalGameLibraryPresentation.checkLink(linkInput)
+                if let check, check != .validButNotDownloadable {
+                    onError(ExternalGameLibraryPresentation.message(for: check))
                 }
+            } label: {
+                Text("playx.externalGame.verifyManifest")
             }
+            .buttonStyle(.cy(.primary))
+            .accessibilityIdentifier("externalGameLinkCheck")
         }
-        // CF-62: the app's own neutral tint (white on dark), not the stock blue.
-        .tint(palette.textPrimary)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .scrollDismissesKeyboard(.interactively)
+        .themeDomain(.player)
     }
 }
 
@@ -456,6 +446,8 @@ import WebKit
                         .foregroundStyle(CYColor.textTertiary)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .cyLiquidCanvas()
             .navigationTitle(confirmation.isUpdate
                 ? String(localized: LocalizedStringResource("playx.externalGame.confirmUpdateTitle", defaultValue: "Update this external game?", locale: locale))
                 : String(localized: LocalizedStringResource("playx.externalGame.confirmInstallTitle", defaultValue: "Import this external game?", locale: locale))).navigationBarTitleDisplayMode(.inline)
@@ -465,23 +457,19 @@ import WebKit
                     Button(String(localized: LocalizedStringResource("common.cancel", defaultValue: "Cancel", locale: locale)), action: onCancel)
                 }
             }
-            // CF-62: the confirm is the one white pill, pinned at the bottom; 取消 stays in the bar in the neutral tint.
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                CYFooterBar {
-                    Button(action: onConfirm) {
-                        Text(verbatim: confirmation.isUpdate
-                            ? String(localized: LocalizedStringResource("playx.externalGame.confirmUpdate", defaultValue: "Confirm update", locale: locale))
-                            : String(localized: LocalizedStringResource("playx.externalGame.confirmInstall", defaultValue: "Confirm install", locale: locale)))
-                        .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .accessibilityIdentifier("externalGame.confirmInstall")
+            // CF-62 / std-refs: the confirm is the one white capsule, pinned above the safe area; 取消 stays in the bar.
+            .cyBottomCTA {
+                Button(action: onConfirm) {
+                    Text(verbatim: confirmation.isUpdate
+                        ? String(localized: LocalizedStringResource("playx.externalGame.confirmUpdate", defaultValue: "Confirm update", locale: locale))
+                        : String(localized: LocalizedStringResource("playx.externalGame.confirmInstall", defaultValue: "Confirm install", locale: locale)))
                 }
+                .buttonStyle(.cy(.primary))
+                .accessibilityIdentifier("externalGame.confirmInstall")
             }
         }
         .tint(palette.textPrimary)
-        .presentationDetents([.large])
+        .cySheet(detents: [.large])
     }
 
     static func symbol(_ permission: ExternalGamePermission) -> String {

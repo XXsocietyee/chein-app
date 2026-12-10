@@ -73,7 +73,7 @@ import SwiftUI
                 } label: {
                     Self.label("mapPublicLayers.load")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .frame(minHeight: 44)
                 .disabled(coordinator.isLoading)
                 .accessibilityIdentifier("mapPublicLayers.load")
@@ -95,9 +95,14 @@ import SwiftUI
                             Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                         }
                         .cyText(.meta)
+                        .foregroundStyle(isSelected ? CYDS.Tone.bg : CYDS.Tone.text)
+                        .padding(.horizontal, CYDS.Space.x3)
+                        .frame(minHeight: 36)
+                        .background(isSelected ? CYDS.Tone.text : CYDS.Tone.raised, in: Capsule(style: .continuous))
+                        .contentShape(Capsule(style: .continuous))
                     }
-                    .buttonStyle(.bordered)
-                    .tint(isSelected ? CYColor.brand : .secondary)
+                    // v3 §5: a filter chip is a capsule with the one press feel, not a system bordered button.
+                    .buttonStyle(.cyPressable)
                     .frame(minHeight: CYSpacing.minTouchTarget)
                     .accessibilityIdentifier("mapPublicLayers.toggle.\(source)")
                 }
@@ -141,8 +146,7 @@ import SwiftUI
                 } label: {
                     Self.label("mapPublicLayers.retry")
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .accessibilityIdentifier("mapPublicLayers.layer.\(page.source).retry")
             }
         }
@@ -209,7 +213,7 @@ import SwiftUI
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(.background, in: RoundedRectangle(cornerRadius: CYRadius.card))
             }
-            .buttonStyle(QuestifyCardButtonStyle())
+            .buttonStyle(.cyPressable)
             .accessibilityIdentifier("mapPublicLayers.item.\(item.key.type.rawValue).\(item.key.id)")
 
             HStack(spacing: 12) {
@@ -277,7 +281,7 @@ import SwiftUI
             } label: {
                 Self.label("mapPublicLayers.nextPage")
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cy(.secondary, fullWidth: false))
             .frame(minHeight: 44)
             .accessibilityIdentifier("mapPublicLayers.nextPage")
         } else if coordinator.isComplete {

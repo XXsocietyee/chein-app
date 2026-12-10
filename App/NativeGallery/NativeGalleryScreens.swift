@@ -589,6 +589,8 @@ struct NativeGallerySettings: View {
                 NativeGalleryBorderedButton(title: "退出账号")
             }
         }
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .navigationTitle("设置")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -600,6 +602,8 @@ struct NativeGallerySettings: View {
                     .font(.body)
             }
         }
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
     }

@@ -109,7 +109,7 @@ import SwiftUI
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("clubNotificationDefault.loading")
             }
-        }
+        }.scrollContentBackground(.hidden).cyLiquidCanvas()
         .navigationTitle(Text(verbatim: copy("俱乐部共同通知默认", "Club Shared Notification Default")))
         .navigationBarTitleDisplayMode(.inline)
         .privacySensitive()
@@ -134,7 +134,7 @@ import SwiftUI
                     } footer: {
                         Text(verbatim: copy("基于原版本 \(item.version)，不修改成员自己的偏好。", "Based on version \(item.version); does not modify members' personal preferences."))
                     }
-                }
+                }.scrollContentBackground(.hidden).cyLiquidCanvas()
                 .navigationTitle(Text(verbatim: copy("修改所有继承此政策的俱乐部频道默认通知", "Update default notifications for all club channels inheriting this policy")))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

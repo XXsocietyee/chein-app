@@ -201,7 +201,7 @@ import Observation
             } label: {
                 Label(LocalizedStringKey(key), systemImage: action == .route ? "point.topleft.down.to.point.bottomright.curvepath" : "scope")
                     .fixedSize(horizontal: false, vertical: true)
-            }.buttonStyle(.bordered).frame(minHeight: 44)
+            }.buttonStyle(.cy(.secondary, fullWidth: false)).frame(minHeight: 44)
                 .disabled(request == nil)
                 .accessibilityHint(Text("walkingCamera.focusHint"))
                 .accessibilityIdentifier(key)
@@ -218,18 +218,18 @@ import Observation
             CYPillButton("walking.steps", style: .secondary) { showsSteps = true }
                 .accessibilityIdentifier("walking.steps.open").accessibilityFocused($stepsFocused)
         }
-        if model.phase == .nearDestination, let onOpenVerification {
-            CYPillButton("walking.openVerification", action: onOpenVerification)
-        }
-        if model.phase.mayStart {
-            CYPillButton(LocalizedStringKey(model.phase == .ready ? "walking.start" : "walking.resume")) {
+        // v3 §5: one white primary — 去核销 near the destination, otherwise 开始 / 继续 (the phases never overlap).
+        let verifies = model.phase == .nearDestination && onOpenVerification != nil
+        if verifies || model.phase.mayStart {
+            CYPillButton(LocalizedStringKey(verifies ? "walking.openVerification" : (model.phase == .ready ? "walking.start" : "walking.resume"))) {
+                if verifies { onOpenVerification?(); return }
                 Task {
                     await model.start()
                     guard !offline, model.phase == .navigating || model.phase == .nearDestination else { return }
                     do { savedDestination = try factory.saveDestination(from: model); checkpointFailed = false }
                     catch { checkpointFailed = true }
                 }
-            }.accessibilityIdentifier("walking.start")
+            }.accessibilityIdentifier(verifies ? "walking.openVerification" : "walking.start")
         }
         if model.phase.mayPause {
             CYPillButton("walking.pause", style: .secondary) { model.pause() }

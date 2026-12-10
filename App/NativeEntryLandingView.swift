@@ -18,6 +18,19 @@ import SwiftUI
     }
 }
 
+/// A guest opening a team invitation: the state view's one white primary is 登录.
+@MainActor private struct NativeEntryTeamSignInPrompt: View {
+    let onSignIn: () -> Void
+    var body: some View {
+        ContentUnavailableView {
+            Label { Text("nativeNav.team.signInDetail") } icon: { Image(systemName: "person.crop.circle.badge.questionmark") }
+        } actions: {
+            Button(action: onSignIn) { Text("team.signIn") }
+                .buttonStyle(.cy(.primary, fullWidth: false)).controlSize(.large)
+        }
+    }
+}
+
 /// Lives outside account-keyed tabs so a guest invitation survives the existing login overlay.
 @MainActor struct NativeEntryLandingView: View {
     let entry: NativeEntryPresentation
@@ -44,12 +57,7 @@ import SwiftUI
                             glbHosts: session.playKitArtworkHosts)
                     case .teamInvitation(let route):
                         if session.account == nil {
-                            ContentUnavailableView {
-                                Label { Text("nativeNav.team.signInDetail") } icon: { Image(systemName: "person.crop.circle.badge.questionmark") }
-                            } actions: {
-                                Button { showsLogin = true } label: { Text("team.signIn") }
-                                    .buttonStyle(.borderedProminent).controlSize(.large)
-                            }
+                            NativeEntryTeamSignInPrompt { showsLogin = true }
                         } else {
                             SessionTeamDetailView(lookup: .invitation(route.code)).id(session.teamViewIdentity)
                         }
@@ -145,15 +153,14 @@ import SwiftUI
                     else { Text(verbatim: failure) }
                 }
             } actions: {
-                if failure == "door.signInDetail" {
+                // v3 §5: one white primary — 登录 when signing in is the way on, otherwise 首页.
+                let signsIn = failure == "door.signInDetail"
+                if signsIn {
                     Button { showsLogin = true } label: { Text("door.signIn") }
-                        .buttonStyle(.borderedProminent).controlSize(.large)
-                    Button { session.dismissNativeEntry(); goHome() } label: { Text("homeFeed.title") }
-                        .buttonStyle(.bordered).controlSize(.large)
-                } else {
-                    Button { session.dismissNativeEntry(); goHome() } label: { Text("homeFeed.title") }
-                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .buttonStyle(.cy(.primary, fullWidth: false)).controlSize(.large)
                 }
+                Button { session.dismissNativeEntry(); goHome() } label: { Text("homeFeed.title") }
+                    .buttonStyle(.cy(signsIn ? CYButtonVariant.secondary : .primary, fullWidth: false)).controlSize(.large)
             }
         case nil:
             CYSkeleton(variant: .detail, label: "door.resolving").frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

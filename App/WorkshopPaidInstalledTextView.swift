@@ -24,15 +24,25 @@ typealias WorkshopPaidInstalledTextControllerFactory = @MainActor (WorkshopPaidI
         } label: { Label { paidText("entry") } icon: { Image(systemName: "doc.text.magnifyingglass") } }
         .accessibilityIdentifier("workshopPaidInstalledText.entry")
         if presentation.unavailable { paidText("notConfigured").font(.footnote).fixedSize(horizontal: false, vertical: true) }
+        // v3 §10.1: the 原文 / 已安装 comparison switches inside this pop-up, so it is a floating card
+        // (drag down, tap outside, or the bar's Close); drag up grows it into a full page.
         Color.clear.frame(height: 0)
-            .sheet(item: presented) { captured in
-                Group {
-                    WorkshopPaidInstalledTextView(controller: captured.controller, appearance: captured.appearance) {
-                        presentation.dismiss(captured)
-                    }.id(captured.id)
+            .cyCardSheet(isPresented: presentedFlag, expandable: true) {
+                if let captured = presented.wrappedValue {
+                    CYFloatingCard {
+                        WorkshopPaidInstalledTextView(controller: captured.controller, appearance: captured.appearance) {
+                            presentation.dismiss(captured)
+                        }.id(captured.id)
+                        .frame(minHeight: 480)
+                    } footer: {
+                        EmptyView()
+                    }
                 }
-                .presentationDetents([.large]).presentationDragIndicator(.visible)
             }
+    }
+    private var presentedFlag: Binding<Bool> {
+        let item = presented
+        return Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } })
     }
 }
 @MainActor struct WorkshopPaidInstalledTextView: View {
@@ -100,6 +110,8 @@ typealias WorkshopPaidInstalledTextControllerFactory = @MainActor (WorkshopPaidI
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .cyLiquidCanvas()
             .privacySensitive()
             .navigationTitle(String(localized: LocalizedStringResource("workshopPaidInstalledText.title", table: "WorkshopPaidInstalledText", locale: locale))).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) {

@@ -379,7 +379,7 @@ import QuestifyCore
                 .frame(minHeight: CurA11y.hit)
                 .accessibilityHint(Text("curA11y.external.block.hint", tableName: "CurA11y"))
                 .accessibilityAddTraits(blocked ? .isSelected : [])
-            }
+            }.scrollContentBackground(.hidden).cyGroupedBackground()
             .navigationTitle(Text(verbatim: W8Text.t("举报", "Report"))).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -541,7 +541,7 @@ import QuestifyCore
                             .accessibilityIdentifier("externalGame.monetization.notice")
                     }
                 }
-            }
+            }.scrollContentBackground(.hidden).cyGroupedBackground()
             .navigationTitle(W8Text.t("创作者变现与绑定", "Creator Monetization")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
