@@ -307,6 +307,8 @@ enum DesignFixtureRegistry {
             if name.hasPrefix("ugc-"), let ugc = UGCSafetyFixtures.make(name) { return ugc }
             if name.hasPrefix("premerge-"), let premerge = PremergeChineseFixtures.make(name) { return premerge }
             if name.hasPrefix("hfeat-"), let hfeat = NewFeatureFixtures.make(name) { return hfeat }
+            // Plan A8 snapshots: player pages that had no fixture (SnapshotGapFixtures): snap-<page>[-<state>]
+            if name.hasPrefix("snap-"), let snap = SnapshotGapFixtures.make(name) { return snap }
             return AnyView(Text(verbatim: "Unknown design fixture: \(name)").padding())
         }
     }

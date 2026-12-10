@@ -33,6 +33,7 @@ enum E5Fixtures {
         case "e5-invoice-detail-rejected": return wrap(E5InvoiceHost(screen: .detail(2003), scenario: .rows))
         case "e5-invoice-titles": return wrap(E5InvoiceHost(screen: .titles, scenario: .rows))
         case "e5-invoice-apply": return wrap(E5InvoiceHost(screen: .apply, scenario: .rows))
+        case "e5-invoice-title-edit": return wrap(E5InvoiceHost(screen: .titleEdit, scenario: .rows))
         case "e5-free-explore": return wrap(E5FreeExploreHost())
         case "e5-creator-projects":
             return wrap(NavigationStack { CreatorContentProjectsView(reader: CreatorContentFixtureReader(), onOpen: { _ in }) })
@@ -164,7 +165,7 @@ enum E5Fixtures {
 }
 
 @MainActor private struct E5InvoiceHost: View {
-    enum Screen { case history, detail(Int64), titles, apply }
+    enum Screen { case history, detail(Int64), titles, apply, titleEdit }
     let screen: Screen
     @StateObject private var holder: E5InvoiceHolder
     init(screen: Screen, scenario: E5InvoiceHolder.Scenario) {
@@ -178,6 +179,7 @@ enum E5Fixtures {
             case .detail(let id): InvoiceLaunchDetailView(model: holder.model, applicationID: id)
             case .titles: InvoiceLaunchTitlesView(model: holder.model)
             case .apply: InvoiceLaunchApplyView(model: holder.model)
+            case .titleEdit: InvoiceLaunchTitleEditor(model: holder.model, title: nil)
             }
         }
     }
