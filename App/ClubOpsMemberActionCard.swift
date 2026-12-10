@@ -114,6 +114,7 @@ import SwiftUI
             }
         }
         .navigationTitle(Text("club.rolePicker.member"))
+        .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("clubOpsGov.card.transferList")
     }
     private struct TaskKey: Equatable {
