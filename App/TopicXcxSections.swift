@@ -165,6 +165,10 @@ struct TopicXcxCinematicHero: View {
         if !topic.categoryNames.isEmpty {
             categoryChipsRow
         }
+        // pp7 (MP index.wxml:89-92, 102): publisher (avatar + name + 发布) over the title; the owner sees the review state.
+        if topic.publisher != nil || topic.ownerReviewLabel != nil {
+            publisherRow
+        }
         Text(verbatim: topic.name)
             .cyText(.display)
             .fixedSize(horizontal: false, vertical: true)
@@ -180,6 +184,36 @@ struct TopicXcxCinematicHero: View {
         if let club = topic.clubName?.trimmingCharacters(in: .whitespacesAndNewlines), !club.isEmpty {
             clubAttributionPill(club)
         }
+    }
+
+    private var publisherRow: some View {
+        (typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x1))
+            : AnyLayout(HStackLayout(spacing: CYDS.Space.x2))) {
+            if let publisher = topic.publisher {
+                HStack(spacing: CYDS.Space.x2) {
+                    CYAvatarView(url: publisher.avatar.flatMap(URL.init(string:)), name: publisher.name, size: .xs)
+                        .accessibilityHidden(true)
+                    Text(verbatim: publisher.name)
+                        .cyText(.caption, weight: .semibold)
+                        .lineLimit(1)
+                    Text("topicXcx.publisher.posted")
+                        .cyText(.caption)
+                        .opacity(0.85)
+                        .fixedSize()
+                }
+            }
+            if let review = topic.ownerReviewLabel {
+                Text(LocalizedStringKey(TopicXcxHero.reviewKey(review)))
+                    .cyText(.caption, weight: .semibold)
+                    .padding(.horizontal, CYDS.Space.x2)
+                    .padding(.vertical, CYDS.Space.x1)
+                    .cyGlass(in: Capsule())
+                    .accessibilityIdentifier("topic.ownerReviewState")
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("topic.publisher")
     }
 
     private var categoryChipsRow: some View {

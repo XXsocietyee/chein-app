@@ -73,7 +73,6 @@ import SwiftUI
     @ScaledMetric(relativeTo: .headline) private var verifiedSize: CGFloat = 13
     @ScaledMetric(relativeTo: .body) private var actionIconSize: CGFloat = 18
     @ScaledMetric(relativeTo: .footnote) private var commentLikeIconSize: CGFloat = 15
-    @State private var repostPulse = false
     private static let disclosures: Set<String> = ["SPONSORED", "GIFTED", "MERCHANT_OWNER", "MERCHANT_EMPLOYEE"]
     var body: some View {
         ScrollView {
@@ -493,6 +492,22 @@ import SwiftUI
             }
             if let actions, actions.identity.accountID != nil {
                 postMenu(post, actions: actions)
+            } else if let signIn = signedOutSignIn {
+                // MP square/detail wxml:46-50 (A-09): the ⋯ overflow is there for everyone; signed out, it asks for sign-in first.
+                Button {
+                    CYHaptics.selection.play()
+                    signIn()
+                } label: {
+                    Label("social.actions", systemImage: "ellipsis")
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .frame(minWidth: 28, minHeight: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("social.actions"))
+                .accessibilityHint(Text("mp.common.signIn"))
+                .accessibilityIdentifier("social.post.actions.signIn")
             }
         }
     }
@@ -586,9 +601,8 @@ import SwiftUI
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
             } else if comments.items.isEmpty && commentIssue == nil {
-                Text(LocalizedStringKey(SquareDetailPageModel.emptyCommentsTitleKey))
-                    .cyText(.bodyCompact)
-                    .foregroundStyle(CYDS.Tone.text3)
+                // MP square/detail wxml:122 `cy-empty kind="empty" title="还没有评论"`: the Liquid Dark empty state.
+                CYEmptyState(systemImage: "bubble.left", LocalizedStringKey(SquareDetailPageModel.emptyCommentsTitleKey))
                     .padding(.horizontal, CYDS.Space.pageX)
                     .padding(.vertical, CYDS.Space.x4)
                     .accessibilityIdentifier("square.noComments")
@@ -653,15 +667,6 @@ import SwiftUI
                 CYHaptics.selection.play()
                 signIn()
             } label: {
-                SquareThreadsActionIcon(systemName: "arrow.2.squarepath", tint: CYDS.Tone.text2)
-            }
-            .accessibilityLabel(Text("social.editor.createPost"))
-            .accessibilityHint(Text("mp.common.signIn"))
-
-            Button {
-                CYHaptics.selection.play()
-                signIn()
-            } label: {
                 Image(systemName: post.isBookmarked == 1 ? "star.fill" : "star")
                     .resizable()
                     .scaledToFit()
@@ -692,9 +697,9 @@ import SwiftUI
         .buttonStyle(.plain)
     }
 
-    /// Threads minimal action bar: ♡ count · 💬 count · ↻ · 收藏 · ✈. The star is on every post.
+    /// Threads minimal action bar: ♡ count · 💬 count · 收藏 · ✈. The star is on every post.
     private func postActions(_ post: SquarePost, actions: SocialActionCoordinator) -> some View {
-        let canRepost = SquareShareCard.build(id: post.id, audience: post.audience, lifecycle: post.lifecycle, contents: post.contents, images: post.images).includesPost
+        // MP square/detail wxml:101-117: ♡ · 评论 · 收藏 · 转发(分享) — the detail row has no repost (the feed card keeps it).
         return postActionLayout {
             Button {
                 CYHaptics.selection.play()
@@ -751,21 +756,6 @@ import SwiftUI
                     tint: CYDS.Tone.text3
                 )
                 .accessibilityLabel(post.commentCount.map { Text("square.xcx.commentsA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
-            }
-
-            if canRepost {
-                Button {
-                    CYHaptics.selection.play()
-                    CYMotion.animate(.snappy, reduceMotion: reduceMotion) { repostPulse.toggle() }
-                    detailCloudFeed.onRepost?(post)
-                } label: {
-                    SquareThreadsActionIcon(
-                        systemName: "arrow.2.squarepath",
-                        tint: CYDS.Tone.text2,
-                        bounceTrigger: repostPulse
-                    )
-                }
-                .accessibilityLabel(Text("social.editor.createPost"))
             }
 
             Button {

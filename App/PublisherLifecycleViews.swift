@@ -103,9 +103,6 @@ import SwiftUI
                         }
                     }
                 }
-                if let review, review.session == client.session, review.action == currentAction {
-                    reviewCard(review)
-                }
                 if !message.isEmpty, resultSession == client.session, !loadFailed {
                     CYGroupedSectionCard {
                         Text(verbatim: message)
@@ -120,6 +117,20 @@ import SwiftUI
         .scrollDismissesKeyboard(.interactively)
         .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyToast(verbatimMessage: $successToast, tone: .success)
+        // pp7 (Liquid Dark tier 1): the reviewed final price is confirmed in a floating dialog, not an inline card.
+        .cyFloatingDialog(isPresented: reviewPresented, dismissible: !busy) {
+            if let review {
+                CYRevolutConfirmModal(
+                    title: text("publisherPricing.review"),
+                    message: text("publisherPricing.salesOpenAtThisPriceAnd") + "\n" + shown(PricingPageMoney.amount(Decimal(string: price) ?? 0)),
+                    primaryTitle: text("publisherPricing.confirmOpeningSales"),
+                    secondaryTitle: text("action.cancel"),
+                    isBusy: busy,
+                    onPrimary: { beginConfirm(review) },
+                    onSecondary: { if !busy { invalidate(keepPreview: true) } })
+                .accessibilityIdentifier("publisher.confirmPrice")
+            }
+        }
         .cyToast(verbatimMessage: $noticeToast, tone: .warning)
         // Liquid Dark (std-refs 12-10): the price-confirmed note is the compact inset explainer ("Got it"), not a bare alert.
         .cyRevolutBottomInfoCard(
@@ -166,29 +177,20 @@ import SwiftUI
         switch screen {
         case .empty:
             // MP cy-empty kind missing-param: title 链接已失效, no subtitle, cta 返回 (index.wxml empty branch).
-            CYGroupedSectionCard {
-                ContentUnavailableView {
-                    Label("mp.common.linkExpired", systemImage: "link")
-                } actions: { CYStateActions {
-                    Button { dismiss() } label: { Text("common.back") }
-                        .buttonStyle(.cy(.secondary, fullWidth: false))
-                        .accessibilityIdentifier("publisher.pricing.empty.back")
-                } }
+            CYEmptyState(systemImage: "link", "mp.common.linkExpired",
+                         actionTitle: "common.back", actionIdentifier: "publisher.pricing.empty.back",
+                         action: { dismiss() })
+                .padding(.horizontal, CYDS.Space.pageX)
                 .accessibilityIdentifier("publisher.pricing.empty")
-            }
         case .error(let failure):
-            CYGroupedSectionCard {
-                ContentUnavailableView {
-                    Label(LocalizedStringKey(failure == .incomplete ? "publisherPricing.incomplete" : "publisherPricing.loadFailed"), systemImage: "exclamationmark.triangle")
-                        .accessibilityIdentifier("publisher.pricing.error")
-                } description: {
-                    if !message.isEmpty { Text(verbatim: message) }
-                } actions: { CYStateActions {
-                    Button { beginLoad() } label: { Text("topic.retry") }
-                        .buttonStyle(.cy(.secondary, fullWidth: false))
-                        .accessibilityIdentifier("publisher.pricing.retry")
-                } }
-            }
+            // MP cy-error 定价信息加载失败, sub is the read error, retry 重试 (index.wxml).
+            CYEmptyState(systemImage: "exclamationmark.triangle",
+                         LocalizedStringKey(failure == .incomplete ? "publisherPricing.incomplete" : "publisherPricing.loadFailed"),
+                         detailVerbatim: message.isEmpty ? nil : message,
+                         messageIdentifier: "publisher.pricing.error",
+                         actionTitle: "topic.retry", actionIdentifier: "publisher.pricing.retry",
+                         action: { beginLoad() })
+                .padding(.horizontal, CYDS.Space.pageX)
         case .ready(let ready) where ready.refreshFailed:
             // MP cy-inline-error 最新定价暂未取回, sub is the read error (index.wxml).
             CYGroupedSectionCard {
@@ -296,7 +298,7 @@ import SwiftUI
                 HStack {
                     Text(verbatim: text("publisherPricing.floorShort") + " " + shown(PricingPageMoney.amount(preview.minimum)))
                     Spacer()
-                    Text(verbatim: locale.pick("最高", "Highest") + " " + shown(PricingPageMoney.amount(Decimal(maximum))))
+                    Text(verbatim: appLocalized("pp7.pricing.highest \(shown(PricingPageMoney.amount(Decimal(maximum))))", locale: locale))
                 }
                 .cyText(.meta)
                 .foregroundStyle(CYDS.Tone.text2)
@@ -317,30 +319,13 @@ import SwiftUI
     private func perTicketCard(_ preview: PublisherPricingPreview) -> some View {
         CYGroupedSectionCard("publisherPricing.yourFinalPrice") {
             ForEach(Array(ticketFields.enumerated()), id: \.element.id) { index, field in
-                if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
                 let issue = ticketPriceIssue(field.priceText, floor: preview.minimum)
                 VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                    HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x1) {
-                        Text(verbatim: ticketTitle(field, index: index))
-                            .cyText(.bodyCompact)
-                            .foregroundStyle(CYDS.Tone.text)
-                        Text(verbatim: "*")
-                            .cyText(.bodyCompact)
-                            .foregroundStyle(CYDS.Tone.danger)
-                            .accessibilityHidden(true)
-                        Spacer()
-                    }
-                    TextField(text("publisherPricing.finalPrice"), text: ticketPriceBinding(field.id))
+                    // MP pg-ticket: standing label + required star, the price input, and its red line under the field.
+                    CYField(label: ticketTitle(field, index: index), placeholder: "0", text: ticketPriceBinding(field.id),
+                            isRequired: true, errorText: issue)
                         .keyboardType(.numberPad)
-                        .cyText(.numericBody, monospacedDigit: true)
-                        .foregroundStyle(CYDS.Tone.text)
-                        .accessibilityLabel(Text(verbatim: ticketTitle(field, index: index)))
-                    if let issue {
-                        Text(verbatim: issue)
-                            .cyText(.meta)
-                            .foregroundStyle(CYDS.Tone.danger)
-                            .accessibilityIdentifier("publisher.ticketError.\(field.id)")
-                    }
+                        .accessibilityIdentifier("publisher.ticketError.\(field.id)")
                     if let value = Decimal(string: field.priceText.trimmingCharacters(in: .whitespacesAndNewlines), locale: Locale(identifier: "en_US_POSIX")),
                        value > 0 {
                         feeBlock(price: value, rate: preview.platformRate)
@@ -386,7 +371,6 @@ import SwiftUI
     @ViewBuilder
     private func feeBlock(price: Decimal, rate: Decimal?) -> some View {
         if let texts = feeLine(price: price, rate: rate) {
-            Divider().overlay(CYDS.Tone.hairline)
             LabeledContent("topicPricing.platformFee") {
                 Text(verbatim: texts.fee)
                     .cyText(.numericBody, monospacedDigit: true)
@@ -431,8 +415,7 @@ import SwiftUI
     private func lineupCard(_ preview: PublisherPricingPreview) -> some View {
         CYGroupedSectionCard("publisherPricing.partnerLineup") {
                 ForEach(Array(preview.lineup.enumerated()), id: \.element.id) { index, row in
-                    if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
-                    NavigationLink {
+                        NavigationLink {
                         // R7-PC-B4-7: a chapter-supply row (`chapterId`) opens the merchant 承接 page, like MP.
                         if PlayerLaunch.merchantCenterEnabled, TopicPricingXcx.opensChapterProject(row), let chapterProject = pricingChapterProjectDestination {
                             chapterProject(topicID)
@@ -462,7 +445,7 @@ import SwiftUI
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(Text(verbatim: locale.pick("查看\(lineupName(row))的结算条款", "Settlement terms for \(lineupName(row))")))
+                    .accessibilityLabel(Text(verbatim: appLocalized("pp7.pricing.lineupTerms \(lineupName(row))", locale: locale)))
                 }
         }
     }
@@ -534,20 +517,14 @@ import SwiftUI
         }
     }
 
-    private func reviewCard(_ review: PublisherLifecycleReview) -> some View {
-        CYGroupedSectionCard("publisherPricing.review") {
-            Text(text("publisherPricing.salesOpenAtThisPriceAnd"))
-                .cyText(.bodyCompact)
-                .foregroundStyle(CYDS.Tone.text2)
-            Text(price)
-                .cyText(.numericBody, monospacedDigit: true)
-                .foregroundStyle(CYDS.Tone.text)
-                .accessibilityIdentifier("publisher.reviewedPrice")
-            Button(text("publisherPricing.confirmOpeningSales"), role: .destructive) { beginConfirm(review) }
-                .buttonStyle(.cy(.destructive, fullWidth: true))
-                .disabled(busy)
-                .accessibilityIdentifier("publisher.confirmPrice")
-        }
+    /// The prepared review is shown only while it still matches this session and the form (was the inline review card).
+    private var reviewPresented: Binding<Bool> {
+        Binding(get: {
+            guard let review else { return false }
+            return review.session == client.session && review.action == currentAction
+        }, set: { shown in
+            if !shown, !busy, review != nil { invalidate(keepPreview: true) }
+        })
     }
     private func loadPartnerNames() async {
         guard let lineup = preview?.lineup else { return }
@@ -684,14 +661,14 @@ import SwiftUI
                 let sale = data["message"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 pricingExtra = TopicPricingExtraStatus(saleStatusText: sale.isEmpty ? nil : sale)
             } else {
-                noticeToast = reply.message ?? locale.pick("开售状态加载失败，请重试", "Couldn't load the sale status. Try again.")
+                noticeToast = reply.message ?? text("pp7.pricing.saleStatusFailed")
             }
         }
         guard value.productType == 2 else { return }
         let reply = await service.fetchTopicPricingSettlementPending(topicID: topicID, scope: pricingScope)
         guard generation == stamp, !Task.isCancelled else { return }
         guard let rows = reply.data?.array else {
-            noticeToast = reply.message ?? locale.pick("待处理结算加载失败，请重试", "Couldn't load pending settlements. Try again.")
+            noticeToast = reply.message ?? text("pp7.pricing.pendingFailed")
             return
         }
         pendingRows = rows.enumerated().compactMap { index, row in
@@ -699,7 +676,7 @@ import SwiftUI
             let name = row["activityName"].text?.trimmingCharacters(in: .whitespacesAndNewlines)
             let reason = row["reason"].text ?? ""
             return PricingPendingRow(id: row["activityId"].tolerantInteger.map(String.init) ?? "row-\(index)",
-                                     name: (name?.isEmpty == false ? name! : locale.pick("场次", "Session")),
+                                     name: (name?.isEmpty == false ? name! : text("parityB.shared.session")),
                                      money: pendingMoney(row["money"]),
                                      reason: reason)
         }
@@ -764,10 +741,10 @@ import SwiftUI
             if visible { dismiss() }
         }
     }
-    private var checkingLatestPricing: String { locale.pick("正在确认最新定价…", "Checking the latest pricing…") }
+    private var checkingLatestPricing: String { text("pp7.pricing.refreshing") }
     private var teamSizeError: String? {
         guard teamTouched, subtype == .guided, preview?.productType != 2, (Int(team) ?? 0) <= 0 else { return nil }
-        return locale.pick("请填写大于 0 的成团人数", "Enter a group size greater than 0")
+        return text("pp7.pricing.teamSizeError")
     }
     private func shown(_ yuan: String) -> String { LocaleDisplay.yuanAmounts(in: yuan, locale: locale) }
     private func feeLine(price: Decimal, rate: Decimal?) -> (fee: String, takeHome: String)? {
@@ -781,7 +758,7 @@ import SwiftUI
     }
     private func ticketTitle(_ field: TopicPricingPerTicketField, index: Int) -> String {
         let trimmed = field.ticketName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty || trimmed == "#\(field.id)" { return locale.pick("票种 \(index + 1)", "Ticket \(index + 1)") }
+        if trimmed.isEmpty || trimmed == "#\(field.id)" { return appLocalized("pp7.pricing.ticketNumber \(index + 1)", locale: locale) }
         return trimmed
     }
     private func ticketPriceBinding(_ id: Int) -> Binding<String> {
@@ -794,12 +771,12 @@ import SwiftUI
     /// MP ticketPriceError: empty, not a price, not whole yuan, then below the floor.
     private func ticketPriceIssue(_ raw: String, floor: Decimal) -> String? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty { return locale.pick("请填写终价", "Enter a final price") }
+        if trimmed.isEmpty { return text("pp7.pricing.ticket.empty") }
         guard let value = Decimal(string: trimmed, locale: Locale(identifier: "en_US_POSIX")), !value.isNaN, value >= 0 else {
-            return locale.pick("请填写正确的价格", "Enter a valid price")
+            return text("pp7.pricing.ticket.invalid")
         }
         if trimmed.range(of: #"^\d+(\.0{1,2})?$"#, options: .regularExpression) == nil {
-            return locale.pick("须为整数元，不能有小数", "Whole yuan only, no decimals")
+            return text("pp7.pricing.ticket.wholeYuan")
         }
         if value < floor {
             return String(format: text("topicPricing.belowFloor.amount %@"), locale: locale, arguments: [shown(PricingPageMoney.amount(floor))])
@@ -819,7 +796,7 @@ import SwiftUI
             submitError = text("publisherPricing.priceConfirmed"); return
         }
         if floorStale {
-            noticeToast = locale.pick("正在按新成本重算最低价", "Recalculating the minimum from the new cost"); return
+            noticeToast = text("pp7.pricing.recalculating"); return
         }
         if selfPriceErrorText(preview) != nil { submitError = ""; return }
         if preview.productType != 2, subtype == .guided, (Int(team) ?? 0) <= 0 {

@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// pages/shezhi/about/index. Settings archetype: hero, fact cards, one copy action. No player-code card.
+/// pages/shezhi/about/index. MP order: logo · 城瘾 · 版本 · filing, one menu card (协议 · 隐私保护指引 · 联系我们), then 素材署名. No player-code card.
 /// Reads the same bundle facts and CN contact. Missing facts stay an em dash. No ICP, address, or legal body.
 /// The generative-AI filing number (`aigcFilingNo`) shows under the version only when the features read supplies it.
 @MainActor struct SettingsAboutView: View {
@@ -33,79 +33,46 @@ import UIKit
                         .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
                         .accessibilityHidden(true)
                     appName // MP about.wxml: logo + 城瘾 only, no tagline
+                    // pp7: MP about.wxml:12-13 — 「版本 {{version}}」 and the AIGC filing number sit under the name, not in a card.
+                    VStack(spacing: CYDS.Space.x1) {
+                        versionLine
+                        AIGCFilingNumberText()
+                            .cyText(.label)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .multilineTextAlignment(.center)
+                    }
                 }
                 .frame(maxWidth: .infinity)
+                // pp7: MP about.wxml:17-21 — one menu card: 用户服务协议 → 隐私保护指引 → 联系我们.
                 VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                    CYGroupedSectionCard("settingsNative.about.appSection") {
-                        SettingsFactRow(title: "settingsNative.about.version", value: appInformation.version == nil ? nil : model.version.text + " (" + model.build.text + ")",
-                                        identifier: "settingsNative.about.version", systemImage: "number")
-                        marketRow
-                        if FirstLaunchOnboarding.isEnabled {
-                            Button { showsOnboardingReplay = true } label: {
-                                aboutRowChrome(Label("onboarding.replay", systemImage: "play.circle").environment(\.settingsTileTint, SettingsTint.gray))
+                    CYGroupedSectionCard {
+                        ForEach([SettingsLegalType.userAgreement, .privacyPolicy]) { type in
+                            NavigationLink {
+                                SettingsLegalDocumentView(type: type, market: UserMarketMemory.legalDocumentMarket(deployment: market), reader: legalReader)
+                            } label: {
+                                // MP about/index.wxml:19 names the second row 隐私保护指引; the pushed document keeps its own title.
+                                aboutRowChrome(Label { Text(type == .privacyPolicy ? LocalizedStringKey("settingsNative.about.privacyGuide") : LocalizedStringKey(type.titleKey)) } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconAgreement) } // MP about: icon_agreement on both
+                                    .environment(\.settingsTileTint, type == .privacyPolicy ? SettingsTint.blue : SettingsTint.gray), chevron: true)
                             }
-                            .accessibilityIdentifier("settingsNative.about.replayOnboarding")
+                            .accessibilityIdentifier("settingsNative.about.openLegal.\(type.rawValue)")
                         }
+                        contactRow
                     }
-                    AIGCFilingNumberText()
-                        .cyText(.label)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .padding(.horizontal, CYDS.Space.pageX + CYDS.Space.x1)
-                }
-                CYGroupedSectionCard("settingsNative.about.linksSection") {
-                    ForEach([SettingsLegalType.userAgreement, .privacyPolicy]) { type in
-                        NavigationLink {
-                            SettingsLegalDocumentView(type: type, market: UserMarketMemory.legalDocumentMarket(deployment: market), reader: legalReader)
-                        } label: {
-                            // MP about/index.wxml:19 names the second row 隐私保护指引; the pushed document keeps its own title.
-                            aboutRowChrome(Label { Text(type == .privacyPolicy ? LocalizedStringKey("settingsNative.about.privacyGuide") : LocalizedStringKey(type.titleKey)) } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconAgreement) } // MP about: icon_agreement on both
-                                .environment(\.settingsTileTint, type == .privacyPolicy ? SettingsTint.blue : SettingsTint.gray), chevron: true)
-                        }
-                        .accessibilityIdentifier("settingsNative.about.openLegal.\(type.rawValue)")
-                    }
-                }
-                if let phone = model.contactPhone {
-                    // B-AB-05: the MP about page has no footer bar; copying the number is the contact row's own action.
-                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                        CYGroupedSectionCard("settingsNative.about.contact") {
-                            HStack {
-                                AccountPublishMPGlyph(MPAsset.FeatureIcon.iconHeadset) // MP about 联系我们 = icon_headset
-                                    .foregroundStyle(CYDS.Tone.text2)
-                                Text(verbatim: phone)
-                                    .monospacedDigit()
-                                    .foregroundStyle(CYDS.Tone.text)
-                                    .textSelection(.enabled)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .accessibilityIdentifier("settingsNative.about.contactPhone")
-                                Button { copy(phone) } label: {
-                                    Image(systemName: "doc.on.doc")
-                                        .foregroundStyle(CYDS.Tone.text2)
-                                        .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(Text("settingsNative.about.copyPhone"))
-                                .accessibilityIdentifier("settingsNative.about.copyPhone")
-                            }
-                            if let copyStatus {
-                                Text(LocalizedStringKey(copyStatus == .copied ? "localCopy.copied" : "localCopy.failed"))
-                                    .cyText(.meta)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                                    .accessibilityIdentifier("settingsNative.about.copyPhone." + (copyStatus == .copied ? "copied" : "failed"))
-                            }
-                        }
+                    if model.contactPhone != nil {
                         Text("settingsNative.about.contactSource")
                             .cyText(.label)
                             .foregroundStyle(CYDS.Tone.text2)
                             .padding(.horizontal, CYDS.Space.pageX + CYDS.Space.x1)
                     }
-                } else {
-                    // B-AB-03: the MP always offers 联系我们; without a phone the support contact page is the way in.
-                    CYGroupedSectionCard {
-                        NavigationLink { WithdrawalSupportContactView() } label: {
-                            aboutRowChrome(Label { Text("settingsNative.about.contact") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconHeadset) }, chevron: true)
+                }
+                // App-only facts (no MP row): storefront market and the onboarding replay follow the MP menu.
+                CYGroupedSectionCard {
+                    marketRow
+                    if FirstLaunchOnboarding.isEnabled {
+                        Button { showsOnboardingReplay = true } label: {
+                            aboutRowChrome(Label("onboarding.replay", systemImage: "play.circle").environment(\.settingsTileTint, SettingsTint.gray))
                         }
-                        .accessibilityIdentifier("settingsNative.about.contactFallback")
+                        .accessibilityIdentifier("settingsNative.about.replayOnboarding")
                     }
                 }
                 CYGroupedSectionCard {
@@ -129,6 +96,61 @@ import UIKit
                 .themeDomain(.player)
         }
         .cyToast(message: $toastMessage, tone: copyStatus == .failed ? .warning : .info)
+    }
+
+    /// MP about.wxml:12 `版本 {{version}}`; the build rides along. A missing bundle version stays an em dash and drops the identifier.
+    @ViewBuilder private var versionLine: some View {
+        if appInformation.version != nil {
+            Text("pp7.about.versionLine \(model.version.text + " (" + model.build.text + ")")")
+                .monospacedDigit()
+                .cyText(.label)
+                .foregroundStyle(CYDS.Tone.text2)
+                .accessibilityIdentifier("settingsNative.about.version")
+        } else {
+            Text("pp7.about.versionLine \(SettingsAboutMetadataPhase.unknownText)")
+                .cyText(.label)
+                .foregroundStyle(CYDS.Tone.text2)
+                .accessibilityLabel(Text("settingsNative.about.metadataMissing"))
+        }
+    }
+
+    /// MP about.wxml:20 联系我们 (open-type=contact). With a CN service number the row shows it with a copy action;
+    /// without one it opens the support contact page (B-AB-03).
+    @ViewBuilder private var contactRow: some View {
+        if let phone = model.contactPhone {
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                HStack(spacing: CYDS.Space.x2) {
+                    Label { Text("settingsNative.about.contact") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconHeadset) } // MP about 联系我们 = icon_headset
+                    Spacer(minLength: 0)
+                    Text(verbatim: phone)
+                        .monospacedDigit()
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("settingsNative.about.contactPhone")
+                    Button { copy(phone) } label: {
+                        Image(systemName: "doc.on.doc")
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("settingsNative.about.copyPhone"))
+                    .accessibilityIdentifier("settingsNative.about.copyPhone")
+                }
+                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                if let copyStatus {
+                    Text(LocalizedStringKey(copyStatus == .copied ? "localCopy.copied" : "localCopy.failed"))
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("settingsNative.about.copyPhone." + (copyStatus == .copied ? "copied" : "failed"))
+                }
+            }
+        } else {
+            NavigationLink { WithdrawalSupportContactView() } label: {
+                aboutRowChrome(Label { Text("settingsNative.about.contact") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconHeadset) }, chevron: true)
+            }
+            .accessibilityIdentifier("settingsNative.about.contactFallback")
+        }
     }
 
     private var appName: some View {
@@ -177,39 +199,6 @@ import UIKit
         let key: String.LocalizationValue = copyStatus == .copied ? "localCopy.copied" : "localCopy.failed"
         toastMessage = copyStatus == .copied ? "localCopy.copied" : "localCopy.failed"
         UIAccessibility.post(notification: .announcement, argument: appLocalized(key, locale: locale))
-    }
-}
-
-/// Version and build. The value text keeps the existing identifier only when the bundle provided one.
-private struct SettingsFactRow: View {
-    let title: LocalizedStringKey
-    let value: String?
-    let identifier: String
-    let systemImage: String
-    @Environment(\.cyPalette) private var palette
-    private var shown: String { value ?? "—" }
-
-    var body: some View {
-        LabeledContent {
-            labeledValue
-        } label: {
-            Label(title, systemImage: systemImage).environment(\.settingsTileTint, SettingsTint.blue)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder private var labeledValue: some View {
-        let text = Text(verbatim: shown)
-            .monospacedDigit()
-            .foregroundStyle(.secondary)
-        if let value {
-            text
-                .accessibilityLabel(Text(title))
-                .accessibilityValue(Text(verbatim: value))
-                .accessibilityIdentifier(identifier)
-        } else {
-            text.accessibilityLabel(Text("settingsNative.about.metadataMissing"))
-        }
     }
 }
 

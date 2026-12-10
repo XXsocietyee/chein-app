@@ -51,15 +51,14 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
     @State private var adoptedAIPlanTitle: String? = nil
     @State private var pendingAICreateOpen = false
     @State private var aiCreateVisit: ClubProfileDraftVisit? = nil
+    /// MP talent/list has ONE 站内消息 bell. On the session tab root that bell is the shared PL-11 toolbar entry
+    /// (`SessionMessagingToolbarEntry`), so this view adds its own only when a host hands it an inbox destination.
     private var resolvedIMUnreadReader: (any IMUnreadTotalReading)? {
-        imUnreadReader ?? (reader as? AppSession)?.imUnreadTotalReader
+        guard inboxDestination != nil else { return nil }
+        return imUnreadReader ?? (reader as? AppSession)?.imUnreadTotalReader
     }
     private var resolvedInboxDestination: AnyView? {
-        if let inboxDestination { return inboxDestination() }
-        if let session = reader as? AppSession, session.account != nil {
-            return AnyView(SessionMessagingHome(session: session))
-        }
-        return nil
+        inboxDestination?()
     }
     var body: some View {
         VStack(spacing: 0) {
@@ -225,7 +224,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                         destination.cyPushedChrome()
                     } label: {
                         ZStack(alignment: .topTrailing) {
-                            Image(systemName: "bubble.left.and.bubble.right")
+                            Image(systemName: "bell")
                             if imUnreadCount > 0 {
                                 Text(verbatim: imUnreadCount > 99 ? "99+" : "\(imUnreadCount)")
                                     .cyText(.caption, weight: .semibold)
