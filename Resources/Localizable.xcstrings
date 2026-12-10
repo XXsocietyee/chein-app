@@ -272027,6 +272027,23 @@
         }
       }
     },
+    "profile.case.uploadRoutePhoto" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upload route photos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上传路线照片"
+          }
+        }
+      }
+    },
     "profile.case.uploaded" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -273755,6 +273772,23 @@
         }
       }
     },
+    "profile.contactQR.uploadTile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upload contact QR code"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上传联系二维码"
+          }
+        }
+      }
+    },
     "profile.contactQR.uploaded" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -273908,6 +273942,40 @@
         }
       }
     },
+    "profile.edit.avatarRejectedHidden" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last submitted avatar didn't pass image safety review and was removed. Choose another."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次提交的头像未通过图片安全复核，已撤下，请换一张"
+          }
+        }
+      }
+    },
+    "profile.edit.avatarRejectedLive" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This avatar didn't pass image safety review and is being removed. Choose another."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "头像未通过图片安全复核，正在撤下，请换一张"
+          }
+        }
+      }
+    },
     "profile.edit.cancel" : {
       "localizations" : {
         "en" : {
@@ -273920,6 +273988,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消"
+          }
+        }
+      }
+    },
+    "profile.edit.changeBackground" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change background"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更换背景"
           }
         }
       }
@@ -273988,6 +274073,23 @@
         }
       }
     },
+    "profile.edit.confirming" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirming your profile…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在确认个人资料…"
+          }
+        }
+      }
+    },
     "profile.edit.details" : {
       "localizations" : {
         "en" : {
@@ -274016,6 +274118,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "个人介绍"
+          }
+        }
+      }
+    },
+    "profile.edit.introductionPlaceholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introduce yourself"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "介绍一下你自己"
           }
         }
       }
@@ -274103,6 +274222,23 @@
         }
       }
     },
+    "profile.edit.namePlaceholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a nickname"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入昵称"
+          }
+        }
+      }
+    },
     "profile.edit.nameRequired" : {
       "localizations" : {
         "en" : {
@@ -274115,6 +274251,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请输入昵称。"
+          }
+        }
+      }
+    },
+    "profile.edit.nicknameAnotherBatch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another batch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "换一批"
+          }
+        }
+      }
+    },
+    "profile.edit.nicknameCanUse" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can use these nicknames"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以用这些昵称"
+          }
+        }
+      }
+    },
+    "profile.edit.nicknameFinding" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finding available nicknames…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在找可用的昵称…"
           }
         }
       }
@@ -274136,6 +274323,40 @@
         }
       }
     },
+    "profile.edit.nicknameNoSuggestions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No suggestions came back"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没拿到推荐"
+          }
+        }
+      }
+    },
+    "profile.edit.nicknameRecommending" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recommending…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在推荐…"
+          }
+        }
+      }
+    },
     "profile.edit.nicknameTaken" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -274149,6 +274370,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这个昵称已被占用，换一个试试"
+          }
+        }
+      }
+    },
+    "profile.edit.nicknameTryAgain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再试一次"
           }
         }
       }
@@ -274293,7 +274531,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "资料已保存。"
+            "value" : "资料已保存"
           }
         }
       }
@@ -274332,6 +274570,23 @@
         }
       }
     },
+    "profile.edit.savingButton" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存中…"
+          }
+        }
+      }
+    },
     "profile.edit.scope" : {
       "localizations" : {
         "en" : {
@@ -274360,6 +274615,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登录后编辑资料。"
+          }
+        }
+      }
+    },
+    "profile.edit.stayOnPage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stay on this page"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请勿离开本页"
           }
         }
       }

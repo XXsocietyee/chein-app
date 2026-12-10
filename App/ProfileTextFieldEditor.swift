@@ -60,7 +60,11 @@ struct ProfileTextFieldEditor: View {
     }
 
     private var introductionPlaceholder: String {
-        String(localized: LocalizedStringResource("member.profile.introductionPrompt", table: "MemberProfile", locale: locale))
+        String(localized: LocalizedStringResource("profile.edit.introductionPlaceholder", locale: locale))
+    }
+
+    private var namePlaceholder: String {
+        String(localized: LocalizedStringResource("profile.edit.namePlaceholder", locale: locale))
     }
 
     private func limitError(limit: Int) -> String? {
@@ -106,6 +110,7 @@ struct ProfileTextFieldEditor: View {
             CYRevolutField(
                 label: fieldTitle,
                 text: $text,
+                placeholder: namePlaceholder,
                 errorMessage: limitError(limit: ProfileFieldLimit.nicknameMaxUTF16),
                 maxLength: ProfileFieldLimit.nicknameMaxUTF16
             )
@@ -122,6 +127,8 @@ struct ProfileTextFieldEditor: View {
                 maxLength: ProfileFieldLimit.maxUTF16
             )
             .accessibilityIdentifier("profile.edit.introduction")
+            // gerenziliao.wxml:105 paints the count, including 0, as N/140.
+            ProfileFieldLimitCounter(text: text)
         } else if edit.field == .caseIntroduction, edit.snapshot.caseIntroduction == nil {
             noticeCard("profile.case.descriptionUnavailable", identifier: "profile.case.descriptionUnavailable")
         } else {
