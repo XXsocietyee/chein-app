@@ -40,10 +40,11 @@ import UIKit
     private var scale: Double { session.scale }
     private var offset: CGSize { CGSize(width: session.offsetX, height: session.offsetY) }
     /// pages/crop page model: phase, batch position (`—` when unknown, never 0/0) and action gates.
-    private var page: CropPageFacts { CropPageModel.facts(session: session) }
+    /// `exportFailed` turns 选取 into 重试裁剪, as the MP bar does after 裁剪没有完成.
+    private var page: CropPageFacts { CropPageModel.facts(session: session, exportFailed: exportFailed) }
 
     var body: some View {
-        // Mini `pages/crop`: bar / near-black stage with a fixed frame / bottom bar (取消 text left, 选取 solid right).
+        // Mini `pages/crop`: bar / near-black stage with a fixed frame / bottom bar (取消 · 还原 capsules, 选取 solid right).
         VStack(spacing: 0) {
             // A7-04: no hero header. Standalone, the inline nav title reads 裁剪 (i/n); embedded in a host form, one
             // compact 裁剪 i/n line stands in, so the host page keeps its own navigation title.
@@ -66,22 +67,20 @@ import UIKit
                 // The canvas measures the frame, so it stays mounted while the page model is still loading.
                 if images.indices.contains(index), page.phase != .error, page.phase != .unknown { canvas(images[index]) }
                 else if images.isEmpty {
-                    ContentUnavailableView(LocalizedStringKey(CropPageModel.Copy.empty), systemImage: "info.circle")
-                        .accessibilityIdentifier("miniCrop.empty")
+                    // MP crop__missing: cy-empty 没有可裁剪的图片; the bar's one action is 返回上一页.
+                    CYEmptyState(systemImage: "photo.on.rectangle", LocalizedStringKey(CropPageModel.Copy.empty),
+                                 messageIdentifier: "miniCrop.empty")
                 } else if page.phase == .unknown {
-                    ContentUnavailableView(LocalizedStringKey(CropPageModel.Copy.unknown), systemImage: "questionmark.square.dashed")
-                        .accessibilityIdentifier("miniCrop.unknown")
+                    // MP layout(): an unreadable size is the same 图片没能打开 state with the size reason as its sub.
+                    CYEmptyState(systemImage: "questionmark.square.dashed", "pages.crop.openFailed",
+                                 detail: LocalizedStringKey(CropPageModel.Copy.unknown), messageIdentifier: "miniCrop.unknown")
                 } else {
-                    // pages/crop/index.wxml error: title 图片没能打开, retry re-opens this image.
-                    // The source-error subtitle is not a catalog key; 使用原图 / 取消 stay in the bar.
-                    ContentUnavailableView {
-                        Label("pages.crop.openFailed", systemImage: "photo.badge.exclamationmark")
-                            .accessibilityIdentifier("miniCrop.failed")
-                    } actions: { CYStateActions {
-                        Button("common.retry", action: retrySource)
-                            .buttonStyle(.cy(.secondary, fullWidth: false))
-                            .accessibilityIdentifier("miniCrop.retry")
-                    } }
+                    // pages/crop/index.wxml error: cy-error 图片没能打开 · sub · 重试 (re-opens this image).
+                    // 使用原图 / 取消 stay in the bar.
+                    CYEmptyState(systemImage: "photo.badge.exclamationmark", "pages.crop.openFailed",
+                                 detail: LocalizedStringKey(CropPageModel.Copy.error), messageIdentifier: "miniCrop.failed",
+                                 actionTitle: "common.retry", actionIdentifier: "miniCrop.retry", kind: .failure,
+                                 action: retrySource)
                 }
             }
             .overlay {
@@ -167,8 +166,9 @@ import UIKit
     }
 
     @ViewBuilder private var controlButtons: some View {
+        // MP bar (M-09 final): three small capsules 取消 · 还原 · 选取.
         Button("publishParity.crop.cancel", role: .cancel, action: onCancel)
-            .buttonStyle(.borderless)
+            .buttonStyle(.cy(.secondary, fullWidth: false))
             .accessibilityIdentifier("miniCrop.cancel")
         // pages/crop/index.wxml bar: waiting is 取消 only; ready is 取消 · 还原 · 选取;
         // a source error replaces 还原 and 选取 with 使用原图.

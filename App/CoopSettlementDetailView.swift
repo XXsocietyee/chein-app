@@ -74,7 +74,12 @@ import SwiftUI
         List {
             CYHeroHeader("cooperation.settlement.title").listRowBackground(Color.clear).listRowSeparator(.hidden)
             if id <= 0 { missingParameter }
-            else if reader.session == nil { CYStatusChip("merchantCoop.nearby.signIn", tone: .neutral, systemImage: "person.crop.circle.badge.questionmark").accessibilityIdentifier("cooperation.settlement.login") }
+            else if reader.session == nil {
+                Section {
+                    CYEmptyState(systemImage: "person.crop.circle.badge.questionmark", "merchantCoop.nearby.signIn",
+                                 messageIdentifier: "cooperation.settlement.login")
+                }
+            }
             else if let detail {
                 if loading { notice("cooperation.settlement.refreshing", "cooperation.settlement.refreshing.detail", id: "refreshing") }
                 if case .failed(let message)? = issue {
@@ -153,23 +158,38 @@ import SwiftUI
         Section { CoopFlowSafetyNotice() }
     }
 
+    /// MP settlement-detail wxml:29-30: cy-empty kind=missing-param, cta 返回 (one state, the action inside it).
     private var missingParameter: some View {
         Section {
-            notice("cooperation.settlement.missingParam", "cooperation.settlement.missingParam.detail", id: "missingParam")
-            CYPillButton("cooperation.settlement.back", style: .secondary) { dismiss() }
+            CYEmptyState(systemImage: "questionmark.folder", "cooperation.settlement.missingParam",
+                         detail: "cooperation.settlement.missingParam.detail",
+                         messageIdentifier: "cooperation.settlement.state.missingParam",
+                         actionTitle: "cooperation.settlement.back") { dismiss() }
         }
     }
+    /// MP settlement-detail wxml:31-35: 结算记录不可见 + 返回结算列表, and cy-error 结算详情加载失败 · sub · 重试
+    /// (the MP error state offers 重试 for a refused read too).
     @ViewBuilder private func failure(_ issue: Issue) -> some View {
         Section {
             switch issue {
             case .missingRecord:
-                notice("cooperation.settlement.missingRecord", "cooperation.settlement.missingRecord.detail", id: "missingRecord")
-                CYPillButton("cooperation.settlement.backToList", style: .secondary) { dismiss() }.accessibilityIdentifier("cooperation.settlement.backToList")
+                CYEmptyState(systemImage: "doc.text.magnifyingglass", "cooperation.settlement.missingRecord",
+                             detail: "cooperation.settlement.missingRecord.detail",
+                             messageIdentifier: "cooperation.settlement.state.missingRecord",
+                             actionTitle: "cooperation.settlement.backToList",
+                             actionIdentifier: "cooperation.settlement.backToList") { dismiss() }
             case .permission(let message):
-                notice("cooperation.settlement.failed", message == nil ? "cooperation.settlement.reload" : nil, verbatim: message, id: "permission")
+                CYEmptyState(systemImage: "lock", "cooperation.settlement.failed",
+                             detail: message == nil ? LocalizedStringKey("cooperation.settlement.reload") : nil, detailVerbatim: message,
+                             messageIdentifier: "cooperation.settlement.state.permission",
+                             actionTitle: "action.retry", actionIdentifier: "cooperation.settlement.retry",
+                             kind: .failure) { refresh = UUID() }
             case .failed(let message):
-                notice("cooperation.settlement.failed", message == nil ? "cooperation.settlement.failed.detail" : nil, verbatim: message, id: "failed")
-                CYPillButton("action.retry", style: .secondary) { refresh = UUID() }.accessibilityIdentifier("cooperation.settlement.retry")
+                CYEmptyState(systemImage: "exclamationmark.triangle", "cooperation.settlement.failed",
+                             detail: message == nil ? LocalizedStringKey("cooperation.settlement.failed.detail") : nil, detailVerbatim: message,
+                             messageIdentifier: "cooperation.settlement.state.failed",
+                             actionTitle: "action.retry", actionIdentifier: "cooperation.settlement.retry",
+                             kind: .failure) { refresh = UUID() }
             }
         }
     }

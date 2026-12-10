@@ -97,29 +97,24 @@ extension EnvironmentValues {
                 }
                     .accessibilityIdentifier("cooperation.finance.stat.\(stat.key.rawValue)")
             }
-            if let reason = profit.adjustReason { Text(verbatim: reason).cyText(.meta).foregroundStyle(CYColor.textTertiary) }
         }
+        // MP scene-merchant-profit order: stat card → owner funds stages → adjust reason → withdraw entry.
         if profit.isOwner, let walletReader { CoopFinanceFundsStagesSection(reader: walletReader) }
         Section {
+            if let reason = profit.adjustReason { Text(verbatim: reason).cyText(.meta).foregroundStyle(CYColor.textTertiary) }
             // HANDOFF-R1 MR-38 / MR-07 (owner Q-A): the support hand-off is named, with the next steps.
             MerchantR1WithdrawalHandOff()
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
-            // Parity coop/finance P1 (RevenueShareView 186:6257): 提现 is a row. It only opens support; it does not pay out.
+            // MP withdraw-entry: one capsule `cy-btn` 联系平台客服提现 — primary when there is credited profit share,
+            // secondary (and disabled) otherwise. It only opens support; it does not pay out.
             Button {
                 if profit.canWithdraw, loadedSession == reader.session { showsSupport = true }
             } label: {
-                HStack(spacing: CYSpacing.md) {
-                    Label { Text("cooperation.finance.withdraw").cyText(.bodyMedium) } icon: { Image(systemName: "arrow.up.circle") }
-                        .foregroundStyle(profit.canWithdraw ? CYColor.textPrimary : CYColor.textTertiary)
-                    Spacer(minLength: CYSpacing.sm)
-                    Image(systemName: "chevron.forward").imageScale(.small).foregroundStyle(CYColor.textTertiary)
-                        .accessibilityHidden(true)
-                }
-                .frame(minHeight: CYSpacing.minTouchTarget)
-                .contentShape(Rectangle())
+                Text("cooperation.finance.withdraw").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CYDSButtonStyle(kind: profit.canWithdraw ? .primary : .secondary))
+            .listRowBackground(Color.clear)
             .disabled(!profit.canWithdraw)
             .accessibilityLabel(Text(LocalizedStringKey(withdrawAccessibilityKey(profit.withdrawState))))
             .accessibilityIdentifier("cooperation.finance.withdraw")

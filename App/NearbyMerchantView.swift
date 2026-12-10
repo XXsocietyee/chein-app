@@ -54,6 +54,26 @@ extension EnvironmentValues {
         let page = NearbyMerchantPage.resolve(phase: model.phase, rows: model.rows)
         List {
             if let topicScope { Section { NearbyMerchantTopicHeader(topic: topicScope.topic) } }
+            if callOpened != nil {
+                // MP coop/nearby wxml:16-18: the action receipt / 操作未完成 line sits under the title, above every list state.
+                Section {
+                    if callOpened == true {
+                        Text("mpr3.coop.nearby.callOpened").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                            .accessibilityIdentifier("nearbyMerchant.callOpened")
+                    }
+                    if callOpened == false {
+                        // MP wxml:17-18 cy-inline-error title 操作未完成 over the action error.
+                        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                            Label("mpr3.coop.nearby.actionFailed", systemImage: "exclamationmark.circle")
+                                .cyText(.bodyMedium).foregroundStyle(CYColor.dangerText)
+                            Text("mpr3.coop.nearby.callFailed").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("nearbyMerchant.callFailed")
+                    }
+                }
+            }
             Section {
                 // Mini opens with the privacy gate, then the result cards: purpose + consent stay one quiet block.
                 Text("nearbyMerchant.purpose").cyText(.meta).foregroundStyle(CYColor.textSecondary)
@@ -72,7 +92,6 @@ extension EnvironmentValues {
                             .accessibilityIdentifier("nearbyMerchant.refreshing")
                     }
                 }
-                if model.phase == .locationFailed { Text("nearbyMerchant.locationFailed").cyText(.meta).foregroundStyle(CYColor.warningText) }
                 if model.phase == .failed && !model.rows.isEmpty {
                     // MP coop/nearby wxml:22-24 refreshErrorText: results already on screen keep their cards under one inline line + 重试.
                     CYInlineError("cooperation.nearby.failed", retryTitle: "nearbyMerchant.retry") {
@@ -91,9 +110,19 @@ extension EnvironmentValues {
                     .disabled(!purposeAccepted || !model.available || model.isBusy)
                     .accessibilityIdentifier("cooperation.nearby.failed")
                 }
-                if model.phase == .locationFailed {
-                    // Source `cy-error` retry: re-run the same explicit, consented search.
-                    CYPillButton("nearbyMerchant.retry", style: .secondary) {
+                if model.phase == .locationFailed && model.rows.isEmpty {
+                    // MP coop/nearby locate() fail → cy-error 附近商家加载失败 · 定位原因 · 重试 (one state, the retry inside it).
+                    CYEmptyState(systemImage: "location.slash", "cooperation.nearby.failed",
+                                 detail: "nearbyMerchant.locationFailed", actionTitle: "nearbyMerchant.retry",
+                                 actionIdentifier: "nearbyMerchant.retry", kind: .failure) {
+                        operation = Task { await model.search(purposeAccepted: purposeAccepted) }
+                    }
+                    .disabled(!purposeAccepted || !model.available || model.isBusy)
+                    .accessibilityIdentifier("nearbyMerchant.locationFailed")
+                }
+                if model.phase == .locationFailed && !model.rows.isEmpty {
+                    // MP hadSnapshot: results stay on screen under one inline location line + 重试.
+                    CYInlineError("nearbyMerchant.locationFailed", retryTitle: "nearbyMerchant.retry") {
                         operation = Task { await model.search(purposeAccepted: purposeAccepted) }
                     }
                     .disabled(!purposeAccepted || !model.available || model.isBusy)
@@ -103,7 +132,7 @@ extension EnvironmentValues {
                     // MP coop/nearby cy-empty kind=permission 当前无法查看附近商家 · sub · 去设置 (one state).
                     CYEmptyState(systemImage: "location.slash", "nearbyMerchant.locationDenied.title",
                                  detail: "nearbyMerchant.locationDenied.detail", actionTitle: "nearbyMerchant.openSettings",
-                                 actionIdentifier: "nearbyMerchant.openSettings", actionStyle: .primary) {
+                                 actionIdentifier: "nearbyMerchant.openSettings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }
                     .accessibilityIdentifier("nearbyMerchant.locationDenied")
@@ -116,21 +145,6 @@ extension EnvironmentValues {
             }
             if page.phase == .ready || page.phase == .empty {
                 Section {
-                    if callOpened == true {
-                        Text("mpr3.coop.nearby.callOpened").cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                            .accessibilityIdentifier("nearbyMerchant.callOpened")
-                    }
-                    if callOpened == false {
-                        // MP wxml:17-18 cy-inline-error title 操作未完成 over the action error.
-                        VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                            Label("mpr3.coop.nearby.actionFailed", systemImage: "exclamationmark.circle")
-                                .cyText(.bodyMedium).foregroundStyle(CYColor.dangerText)
-                            Text("mpr3.coop.nearby.callFailed").cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("nearbyMerchant.callFailed")
-                    }
                     if invitableFailed {
                         Text("merchantCoop.nearby.topic.failed").cyText(.meta).foregroundStyle(CYColor.warningText)
                             .accessibilityIdentifier("nearbyMerchant.topic.failed")
@@ -160,7 +174,7 @@ extension EnvironmentValues {
                         } else {
                             VStack(alignment: .leading) {
                                 Button {
-                                    toastMessage = MerchantCloseCopy.text("这家还没在平台建档，先电话联系", "Not registered yet — call directly", locale)
+                                    toastMessage = appLocalized("nearbyMerchant.unlisted.toast", locale: locale)
                                 } label: {
                                     card(row)
                                 }
