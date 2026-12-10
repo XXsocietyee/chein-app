@@ -18,57 +18,21 @@ import SwiftUI
                            load: { try await reader.partyInbox() }) { rows in
             // pages/activity/official-inbox/index: a path this repo does not mark live stays hidden.
             if let page = OfficialInboxPageModel.state(loading: false, failed: false, rows: rows) {
-            List {
-                // PC-C-5-3: the current MP inbox has only the page title (drawn by the bar); the stale oi-hero preamble is gone.
+            // pp1 (MP official-inbox/index.wxml top to bottom): cy-page-title 官方活动邀约 (the Liquid large title,
+            // collapsing into the bar), then cy-empty fill size="lg" or one oi-card per invite with its buttons inside.
+            CYLargeTitleScroll(title: Text("official.inbox.title")) {
                 if page == .empty {
-                    ContentUnavailableView("official.inbox.empty", systemImage: "tray")
-                        .accessibilityIdentifier("official.inbox" + ".empty").listRowBackground(Color.clear)
+                    CYLiquidEmptyState(systemImage: "tray", title: "official.inbox.empty")
+                        .accessibilityIdentifier("official.inbox" + ".empty")
                 }
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                    // R7-PC-C5-3 (MP official-inbox/index.wxml:14-32): one card per invite, its buttons inside it;
-                    // the invite title is plain text, not a tappable-looking row.
-                    Section {
-                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                        // pages/activity/official-inbox/index.wxml: title + city · role, status on the right.
-                        ViewThatFits(in: .horizontal) {
-                            HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    inviteTitle(row)
-                                    inviteCityRole(row)
-                                }
-                                Spacer(minLength: CYDS.Space.x2)
-                                inviteStatus(row)
-                            }
-                            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                                inviteTitle(row)
-                                inviteCityRole(row)
-                                inviteStatus(row)
-                            }
-                        }
-                        inviteRoleNote(row)
-                        inviteScopeLine(row)
-                        if row.isPaused {
-                            Text("official.inbox.paused")
-                                .cyText(.caption)
-                                .foregroundStyle(CYColor.warningText)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        if let summary = row.responsibilitySummary, !summary.isEmpty {
-                            Text(verbatim: summary)
-                                .cyText(.caption)
-                                .foregroundStyle(CYDS.Tone.text3)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityElement(children: .combine).accessibilityIdentifier("official.invite.\(row.id)")
-                    if let actions { OfficialInviteResponseActions(coordinator: actions, invite: row, publisher: publisher, embedded: true) }
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                        inviteCard(row)
                     }
                 }
-                Section { OfficialReadOnlyNotice(offline: reader.isOfflineExample) }
-            }.listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .background(CYDS.Tone.bg)
+                OfficialReadOnlyNotice(offline: reader.isOfflineExample)
+            }
+            .cyLiquidCanvas()
             .themeDomain(.player)
             .accessibilityIdentifier("official.inbox.content")
             }
@@ -76,6 +40,52 @@ import SwiftUI
         .appNavigationTitle("official.inbox.title")
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
+    }
+    /// R7-PC-C5-3 (MP official-inbox/index.wxml:14-32): one oi-card per invite, its buttons inside it; the invite
+    /// title is plain text, not a tappable-looking row. Liquid Dark: a big-radius card, rows separated by spacing.
+    private func inviteCard(_ row: OfficialPartyInvite) -> some View {
+        CYGroupedCard {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    // pages/activity/official-inbox/index.wxml: title + city · role, status on the right.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                inviteTitle(row)
+                                inviteCityRole(row)
+                            }
+                            Spacer(minLength: CYDS.Space.x2)
+                            inviteStatus(row)
+                        }
+                        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                            inviteTitle(row)
+                            inviteCityRole(row)
+                            inviteStatus(row)
+                        }
+                    }
+                    inviteRoleNote(row)
+                    inviteScopeLine(row)
+                    if row.isPaused {
+                        Text("official.inbox.paused")
+                            .cyText(.caption)
+                            .foregroundStyle(CYColor.warningText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let summary = row.responsibilitySummary, !summary.isEmpty {
+                        Text(verbatim: summary)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine).accessibilityIdentifier("official.invite.\(row.id)")
+                // MP oi-actions: 拒绝 / 接受职责, or 退出本场职责 (the organizer's 先邀请对方接受 line) inside the card.
+                if let actions { OfficialInviteResponseActions(coordinator: actions, invite: row, publisher: publisher, embedded: true) }
+            }
+            .padding(.horizontal, CYDS.Liquid.cardPadding)
+            .padding(.vertical, CYDS.Space.x2)
+        }
     }
     /// Event title (未命名官方活动 when blank).
     private func inviteTitle(_ row: OfficialPartyInvite) -> some View {
@@ -96,7 +106,7 @@ import SwiftUI
         }
         .cyText(.meta)
         .foregroundStyle(CYDS.Tone.text2)
-        .lineLimit(1)
+        .fixedSize(horizontal: false, vertical: true)
     }
     /// `{role}：{note}` when invite-card.js has a note for this role.
     @ViewBuilder private func inviteRoleNote(_ row: OfficialPartyInvite) -> some View {
@@ -147,45 +157,40 @@ import SwiftUI
     let reader: any OfficialEventReading
     var actions: OfficialActionCoordinator? = nil
     var onLogin: (() -> Void)? = nil
+    /// pp1: the 安全恢复原投递 confirm a broadcast card asked for; the tier-1 dialog sits at the page root.
+    @State private var recoverPrompt: OfficialRecoverPrompt?
+    /// MP recoverBroadcast `app.tips(message)` when the restore is refused.
+    @State private var recoverToast: String?
     var body: some View {
         OfficialReadScreen(reader: reader, isPrivate: true, requestID: "published", onLogin: onLogin,
                            issueLabel: { $0 == .failed ? "official.published.loadFailed" : nil },
                            refreshingLabel: "mpr3.official.published.refreshing",
                            load: { try await reader.myPublished() }) { value in
-            List {
-                // R7-PC-C6-1 MP-first: the MP has no 发起 / 官方通知 editor here (pages/activity/list/index.wxml:77-80,
-                // ruling 2026-09-03: official events are uploaded from the Web admin), so 我发布的 is read-only.
-                // Source official-mine always shows both sections with counts and per-section empty copy.
-                let events = OfficialEventFilter.visible(value.events, bucket: .mine)
-                let broadcasts = value.broadcasts.filter { $0.id > 0 }
-                Section {
-                    if events.isEmpty { emptyRow("official.published.eventsEmpty") }
+            // R7-PC-C6-1 MP-first: the MP has no 发起 / 官方通知 editor here (pages/activity/list/index.wxml:77-80,
+            // ruling 2026-09-03: official events are uploaded from the Web admin), so 我发布的 is read-only.
+            // Source official-mine always shows both sections with counts and per-section empty copy.
+            let events = OfficialEventFilter.visible(value.events, bucket: .mine)
+            let broadcasts = value.broadcasts.filter { $0.id > 0 }
+            // pp1 (MP official-mine/index.wxml top to bottom): cy-page-title 我发布的, 我发起的活动 · N (cy-empty or
+            // om-cards), 我发的通知 · N (cy-empty or om-cards). Liquid Dark: large title, one card per row.
+            CYLargeTitleScroll(title: Text("official.published.title")) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    sectionHeader(Text("official.published.eventsHeader \(events.count)"))
+                    if events.isEmpty { emptyRow("official.published.eventsEmpty", systemImage: "calendar") }
                     ForEach(events) { event in
-                        // pages/activity/official-mine/index.wxml: title + owner status, then city · category.
-                        NavigationLink { OfficialEventDetailView(id: event.id, reader: reader, actions: actions, onLogin: onLogin) } label: { publishedEventRow(event) }
-                            .accessibilityIdentifier("official.published.event.\(event.id)")
-                        // MP om-organizer: every v2 row offers 主办控制台 · 发布 / 暂停 / 恢复; the console's own
-                        // publish-check decides whether this account may manage it.
-                        if event.isV2, let access = actions?.organizer, access.enabled {
-                            NavigationLink {
-                                OfficialOrganizerConsoleView(eventID: event.id, access: access)
-                            } label: {
-                                Label("activityR3.official.mine.organizerEntry", systemImage: "slider.horizontal.3")
-                                    .cyText(.meta)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                                    .frame(minHeight: 44)
-                            }
-                            .accessibilityIdentifier("official.published.organizer.\(event.id)")
-                        }
+                        publishedEventCard(event)
                     }
-                } header: { Text("official.published.eventsHeader \(events.count)") }
-                Section {
+                }
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    sectionHeader(Text("official.published.broadcastsHeader \(broadcasts.count)"))
                     // R9-PC-C6-1: MP cy-empty title only (pages/activity/official-mine/index.wxml:23).
-                    if broadcasts.isEmpty { emptyRow("official.published.broadcastsEmpty") }
-                        ForEach(Array(broadcasts.enumerated()), id: \.offset) { _, broadcast in
-                            if broadcast.id > 0 {
+                    if broadcasts.isEmpty { emptyRow("official.published.broadcastsEmpty", systemImage: "megaphone") }
+                    ForEach(Array(broadcasts.enumerated()), id: \.offset) { _, broadcast in
+                        if broadcast.id > 0 {
+                            CYGroupedCard {
                                 // R7-PC-C6-3 (MP official-mine/index.wxml:25-29): tapping the card reads its 复盘 in place.
-                                OfficialBroadcastInlineStatsRow(id: broadcast.id, reader: reader) {
+                                OfficialBroadcastInlineStatsRow(id: broadcast.id, reader: reader,
+                                                                recoverPrompt: $recoverPrompt, toast: $recoverToast) {
                                     // pages/activity/official-mine: title + status, then mode · 发给 audience · city.
                                     VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                                         titleWithStatus {
@@ -198,7 +203,7 @@ import SwiftUI
                                             OfficialPrivateFactsText.broadcastLine(facts)
                                                 .cyText(.meta)
                                                 .foregroundStyle(CYDS.Tone.text2)
-                                                .lineLimit(1)
+                                                .fixedSize(horizontal: false, vertical: true)
                                         }
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -208,21 +213,80 @@ import SwiftUI
                                         .cyText(.caption)
                                         .foregroundStyle(CYDS.Tone.text3)
                                         .monospacedDigit()
-                                        .lineLimit(1)
-                                }.accessibilityIdentifier("official.broadcast.\(broadcast.id)")
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                .padding(.horizontal, CYDS.Liquid.cardPadding)
+                                .padding(.vertical, CYDS.Space.x2)
                             }
+                            .accessibilityIdentifier("official.broadcast.\(broadcast.id)")
                         }
-                } header: { Text("official.published.broadcastsHeader \(broadcasts.count)") }
-                Section { OfficialReadOnlyNotice(offline: reader.isOfflineExample) }
-            }.listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .background(CYDS.Tone.bg)
+                    }
+                }
+                OfficialReadOnlyNotice(offline: reader.isOfflineExample)
+            }
+            .cyLiquidCanvas()
             .themeDomain(.player)
             .accessibilityIdentifier("official.published.content")
         }
         .appNavigationTitle("official.published.title")
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
+        // MP recoverBroadcast modal.show (cy-modal-host: 确定 / 取消): the tier-1 floating dialog over the whole page.
+        .cyFloatingDialog(isPresented: Binding(get: { recoverPrompt != nil }, set: { if !$0 { recoverPrompt = nil } })) {
+            CYFloatingDialog(
+                title: "official.broadcast.recover",
+                message: "official.broadcast.recover.message",
+                primaryTitle: "pp1.official.recover.confirm",
+                secondaryTitle: "action.cancel",
+                onPrimary: {
+                    let prompt = recoverPrompt
+                    recoverPrompt = nil
+                    prompt?.confirm()
+                },
+                onSecondary: { recoverPrompt = nil }
+            )
+        }
+        .cyToast(verbatimMessage: $recoverToast)
+    }
+    /// MP om-card for an event: the card opens the detail; v2 rows add 主办控制台 · 发布 / 暂停 / 恢复 inside it.
+    private func publishedEventCard(_ event: OfficialEvent) -> some View {
+        CYGroupedCard {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                // pages/activity/official-mine/index.wxml: title + owner status, then city · category.
+                NavigationLink { OfficialEventDetailView(id: event.id, reader: reader, actions: actions, onLogin: onLogin) } label: {
+                    publishedEventRow(event).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("official.published.event.\(event.id)")
+                // MP om-organizer: every v2 row offers 主办控制台 · 发布 / 暂停 / 恢复; the console's own
+                // publish-check decides whether this account may manage it.
+                if event.isV2, let access = actions?.organizer, access.enabled {
+                    NavigationLink {
+                        OfficialOrganizerConsoleView(eventID: event.id, access: access)
+                    } label: {
+                        Label("activityR3.official.mine.organizerEntry", systemImage: "slider.horizontal.3")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.link)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("official.published.organizer.\(event.id)")
+                }
+            }
+            .padding(.horizontal, CYDS.Liquid.cardPadding)
+            .padding(.vertical, CYDS.Space.x2)
+        }
+    }
+    /// MP om-sec: the section title with its count, above its cards.
+    private func sectionHeader(_ title: Text) -> some View {
+        title
+            .cyText(.label)
+            .foregroundStyle(CYDS.Tone.text2)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, CYDS.Space.x1)
+            .accessibilityAddTraits(.isHeader)
     }
     private func publishedEventRow(_ event: OfficialEvent) -> some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x1) {
@@ -247,7 +311,7 @@ import SwiftUI
             }
             .cyText(.meta)
             .foregroundStyle(CYDS.Tone.text2)
-            .lineLimit(1)
+            .fixedSize(horizontal: false, vertical: true)
             .accessibilityLabel(publishedEventSourceSpoken(event))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -278,13 +342,9 @@ import SwiftUI
             }
         }
     }
-    /// Mini-program `cy-empty` with a title only.
-    private func emptyRow(_ title: LocalizedStringKey, _ detail: LocalizedStringKey? = nil) -> some View {
-        // Mini-program `cy-empty` (title, optional sub): a plain secondary row, as Settings shows an empty list.
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).cyText(.body).foregroundStyle(CYDS.Tone.text2)
-            if let detail { Text(detail).cyText(.meta).foregroundStyle(CYDS.Tone.text3) }
-        }.accessibilityElement(children: .combine)
+    /// Mini-program `cy-empty` with a title only: the Liquid empty state (symbol in a circle + title).
+    private func emptyRow(_ title: LocalizedStringKey, systemImage: String) -> some View {
+        CYLiquidEmptyState(systemImage: systemImage, title: title)
     }
 }
 @MainActor struct OfficialBroadcastStatsView: View {
@@ -352,19 +412,27 @@ private extension Decimal {
     }
 }
 
+/// A 安全恢复原投递 waiting for the owner's 确定 (MP recoverBroadcast modal.show); `confirm` sends the restore.
+struct OfficialRecoverPrompt: Identifiable {
+    let id: Int
+    let confirm: @MainActor () -> Void
+}
+
 /// One 我发的通知 card. A tap reads `GET /api/official/broadcast/{id}/stats` and replaces the reach line
 /// (`_statsText || _reach`). A failure says so with 点一下重试 and the next tap reads again.
 @MainActor struct OfficialBroadcastInlineStatsRow<Content: View, Idle: View>: View {
     let id: Int
     let reader: any OfficialEventReading
+    /// The page presents the 安全恢复原投递 confirm at its root (a tier-1 dialog must cover the whole page).
+    @Binding var recoverPrompt: OfficialRecoverPrompt?
+    /// The page's island toast (MP `app.tips(message)` on a refused restore).
+    @Binding var toast: String?
     @ViewBuilder let label: () -> Content
     @ViewBuilder let idle: () -> Idle
     private enum Phase: Equatable { case idle, loading, loaded(OfficialBroadcastStats), failed(String?) }
     @State private var phase: Phase = .idle
-    @State private var confirmsRecover = false
     @State private var recovering = false
     @State private var recoverError: String?
-    @State private var recoverToast: String?
     @Environment(\.locale) private var locale
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -403,7 +471,9 @@ private extension Decimal {
             .accessibilityHint(Text("official.published.statsHint"))
             // pages/activity/official-mine/index.wxml: 安全恢复原投递 when the stats say canRecoverInapp.
             if case .loaded(let stats) = phase, stats.canRecoverInapp {
-                Button("official.broadcast.recover") { confirmsRecover = true }
+                Button("official.broadcast.recover") {
+                    recoverPrompt = OfficialRecoverPrompt(id: id, confirm: { recover() })
+                }
                     .buttonStyle(.cy(.secondary))
                     .disabled(recovering)
                     .accessibilityIdentifier("official.broadcast.recover")
@@ -419,13 +489,6 @@ private extension Decimal {
                 .accessibilityIdentifier("official.broadcast." + "recoverError")
             }
         }
-        .confirmationDialog(Text("official.broadcast.recover"), isPresented: $confirmsRecover, titleVisibility: .visible) {
-            // cy-modal-host default confirmText is 确定. The page does not pass its own.
-            Button(locale.pick("确定", "OK")) { recover() }
-        } message: {
-            Text("official.broadcast.recover.message")
-        }
-        .cyToast(verbatimMessage: $recoverToast)
     }
     /// pages/activity/official-mine/index.js recoverBroadcast: one POST `/api/official/broadcast/{id}/recover`
     /// at a time (PlayerContentOfficialReader.recoverBroadcast). A refusal toasts the reason, shows it inline, then re-reads stats.
@@ -443,7 +506,7 @@ private extension Decimal {
                 guard reader.scope == scope else { return }
                 recoverError = OfficialBroadcastStats.serverNote(error)
                     ?? OfficialReadCopy.text("网络连接失败", "Network connection failed", locale: locale)
-                recoverToast = recoverError
+                toast = recoverError
             }
             guard reader.scope == scope else { return }
             phase = .idle

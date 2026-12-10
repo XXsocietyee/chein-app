@@ -307,21 +307,14 @@ struct ParticipantFormView: View {
                     .accessibilityHint(Text("participant.form.required"))
 
                     if let boundPhone, !ownPhone {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("profile.participants.phone")
-                                .cyText(.caption)
-                                .foregroundStyle(CYDS.Tone.text3)
-                            Text(verbatim: boundPhone.text)
-                                .cyText(.body)
-                                .monospacedDigit()
-                                .foregroundStyle(CYDS.Tone.text2)
-                                .accessibilityIdentifier("participant.form.phone.bound")
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, CYDS.Space.x4)
-                        .padding(.vertical, CYDS.Space.x3)
-                        .frame(minHeight: 58)
-                        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                        // MP `<input type="number" disabled value="{{boundPhone}}">`: the same capsule, read-only
+                        // (floating label 手机号 over the bound number, dimmed like every disabled Liquid field).
+                        CYRevolutField(
+                            label: appLocalized("profile.participants.phone", locale: locale),
+                            text: .constant(boundPhone.text)
+                        )
+                        .disabled(true)
+                        .accessibilityIdentifier("participant.form.phone.bound")
                     } else {
                         // US launch r1: +86 / +1 picker; the draft keeps the server value (China bare digits, US E.164).
                         PhoneCountryField(
@@ -355,7 +348,7 @@ struct ParticipantFormView: View {
                         .cyText(.bodyCompact)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(CYDS.Space.x4)
-                        .background(CYDS.Tone.danger.opacity(0.16), in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                        .background(CYDS.Liquid.fieldError, in: RoundedRectangle(cornerRadius: CYLiquid.cardRadius, style: .continuous))
                 }
                 if model.operation == .submitting || savedTick > 0 {
                     // addressinfo.wxml progress: title 正在保存参与人信息 / 参与人信息已保存, sub 请勿离开本页.
@@ -376,8 +369,10 @@ struct ParticipantFormView: View {
             .padding(.bottom, CYDS.Space.x8)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(CYDS.Tone.bg.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom) {
+        // MP addressinfo: cy-page-title 参与人信息 (subtitle="") — the Liquid large left title.
+        .cyLargeTitle("profile.participants.title")
+        // MP cy-footer-bar: one white primary pinned 16 pt above the safe area / keyboard; spinner while saving.
+        .cyBottomCTA {
             Button {
                 focusedField = model.reviewForSave()
                 // r9 A6-02: MP addressinfo.wxml:49 saves on tap (progress → success), no confirm.
@@ -387,11 +382,9 @@ struct ParticipantFormView: View {
                 Text(LocalizedStringKey(model.draft.validation == nil ? "participant.form.save" : "profile.participantValidation.check"))
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.primary, fullWidth: true))
+            .buttonStyle(.cy(.primary, fullWidth: true, isLoading: model.operation == .submitting))
             .disabled(!model.canReviewForSave)
             .accessibilityIdentifier("participant.form.save")
-            .padding(.horizontal, CYDS.Space.pageX)
-            .padding(.bottom, CYDS.Space.x3)
         }
     }
 
@@ -435,7 +428,6 @@ struct ParticipantFormView: View {
                     .padding(.top, CYDS.Space.x4)
                     .padding(.bottom, CYDS.Space.x8)
                 }
-                .background(CYDS.Tone.bg.ignoresSafeArea())
             } else if !model.reader.isConfigured || !model.coordinator.isConfigured {
                 ContentUnavailableView {
                     Label("profile.unavailable", systemImage: "network.slash")
@@ -450,7 +442,6 @@ struct ParticipantFormView: View {
                     .padding(.horizontal, CYDS.Space.pageX)
                     .padding(.top, CYDS.Space.x4)
                 }
-                .background(CYDS.Tone.bg.ignoresSafeArea())
             } else if model.loading || (model.loaded && !model.hasCurrentProjection) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: CYDS.Space.x4) {
@@ -459,7 +450,6 @@ struct ParticipantFormView: View {
                     .padding(.horizontal, CYDS.Space.pageX)
                     .padding(.top, CYDS.Space.x4)
                 }
-                .background(CYDS.Tone.bg.ignoresSafeArea())
                 .accessibilityIdentifier("participant.form.loading")
             } else if !model.loaded {
                 if let failure = model.openFailure {
@@ -471,14 +461,16 @@ struct ParticipantFormView: View {
                 editForm
             }
         }
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .cyLiquidCanvas()
         .cyPushedChrome(domain: .player)
         .appNavigationTitle(key: "profile.participants.title") // MP addressinfo.json: 参与人信息 for add and edit alike
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("action.cancel") { model.disappear(); dismiss() }
-                    .disabled(model.busy).accessibilityIdentifier("participant.form.cancel")
+                Button { model.disappear(); dismiss() } label: {
+                    Image(systemName: "xmark").accessibilityLabel(Text("action.cancel"))
+                }
+                .disabled(model.busy).accessibilityIdentifier("participant.form.cancel")
             }
         }
         .interactiveDismissDisabled(model.busy)
@@ -715,7 +707,7 @@ private struct ParticipantSaveStatus: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(CYDS.Space.x4)
-        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYLiquid.cardRadius, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("participant.form." + (succeeded ? "saved" : "savingStatus"))
     }
