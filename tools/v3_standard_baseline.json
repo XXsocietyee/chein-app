@@ -13,14 +13,30 @@
     "App/ClubManagementView.swift": {
       "extra primary": "one primary per surface: the pushed request detail's 通过 opens the confirmation sheet, whose 确认 is that sheet's primary; list rows use secondary capsules"
     },
+    "App/ClubPostImageGallery.swift": {
+      "switch popup": "large layered photo viewer: TabView pages the post photos, it is not a tab / step pop-up"
+    },
     "App/ClubTerminalSessionView.swift": {
       "switch popup": "full-page governance browsers (NavigationStack with pushes, toolbar Close) presented as large sheets; the segmented control is the page's list filter, not pop-up steps"
+    },
+    "App/CommunityMemberReportSheet.swift": {
+      "bare form": "socialLiquidCanvas() hides the Form background and lays the Liquid canvas (the checker does not follow the helper)",
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): one per report stage (loadFailed / ok / failed / unknown)"
+    },
+    "App/IMConversationReadAllView.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 登录 only when signed out, 全部已读 only in the signed-in review"
     },
     "App/JourneyNarrativeView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
     "App/MPGap/AccountPublish/ProjectEditThemeRulesSection.swift": {
       "switch popup": "cloud-1209 liquid-rest1: creator d20 editor; the segmented control picks a difficulty value (form field), it does not switch pages; sheet holds navigation pushes + Cancel/Done."
+    },
+    "App/NativeChannelCheckinView.swift": {
+      "bare form": "nativeChannelScreen() hides the Form background and lays cyLiquidCanvas() (the checker does not follow the helper)"
+    },
+    "App/NativeChannelOnboardingView.swift": {
+      "bare form": "nativeChannelFlowPage() hides the Form background and lays cyLiquidCanvas() (the checker does not follow the helper)"
     },
     "App/NativeChannelReportSheet.swift": {
       "extra primary": "single primary; the secondary next to it is .secondary (checker counts the unknown-state branch with the other states)"
@@ -32,11 +48,18 @@
     "App/NativeR2/Games/CameraKits.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 去设置 (denied) · 使用 / 上传 (captured, if/else)"
     },
+    "App/NativeR2/Games/ChanceKits.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 摇骰 before a receipt, 判定 after it"
+    },
     "App/NativeR2/Games/NativeGameShell.swift": {
       "extra primary": "the result sheet owns one primary (继续 or 完成, exclusive branches) over the game page's submit bar"
     },
     "App/OrderCenterEntryView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
+    },
+    "App/PlayAdvancedView.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 开始 only without a state, 继续 only when ready for base (随机卡 draw steps back to secondary then)",
+      "switch popup": "kit host sheet: the step state belongs to one kit inside PlayKitScreen, and the sheet keeps interactiveDismissDisabled(kitDirty), which .cyCardSheet cannot"
     },
     "App/PlayAudioClipView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
@@ -44,11 +67,24 @@
     "App/PlayKitPersonalForms.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 完成 (final step) vs 下一步"
     },
+    "App/PlayPrefabRuntimeView.swift": {
+      "extra primary": "one primary per mutually exclusive scene (switch cases never render together); while the dice check card is open the scene buttons are secondary (sceneStyle)"
+    },
     "App/PlayPreferenceViews.swift": {
       "extra primary": "one primary per mutually exclusive state (下一步/生成 only while answering, 完成 only after completion)"
     },
     "App/ProjectNodeTemplateCreationField.swift": {
       "switch popup": "hosts the full-height TemplateAuthoringView editor in a NavigationStack; its intro/name/edit steps are page states, not a switching pop-up card"
+    },
+    "App/RoamStampCameraView.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 存入集邮册 only while a photo is pending, 兑换 only after the stamp is created",
+      "raw cover": "live camera viewfinder (UIViewControllerRepresentable) needs a plain full-screen cover; a glass backdrop and grabber over the camera would break capture"
+    },
+    "App/SquareComponents.swift": {
+      "switch popup": "full-screen photo viewer (tier 3 glass cover): TabView pages the post photos, it is not a tab / step pop-up"
+    },
+    "App/TeamHomeView.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): the invitation bar is one if / else-if chain (open team / joined / buy ticket / join)"
     },
     "App/TemplateAuthoringView.swift": {
       "extra primary": "one primary per mutually exclusive state (sign-in when signed out; 继续 on the name step; 发布 on the edit step) — merchant/creator screen",
