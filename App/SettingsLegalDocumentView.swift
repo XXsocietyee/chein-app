@@ -15,17 +15,13 @@ import SwiftUI
 @MainActor struct SettingsLegalDocumentView: View {
     let type: SettingsLegalType
     let market: RegionalMarket?
-    private let reader: any SettingsLegalReading
     @StateObject private var model: SettingsLegalViewModel
     @Environment(\.locale) private var locale
     init(type: SettingsLegalType, market: RegionalMarket?, reader: any SettingsLegalReading) {
-        self.type = type; self.market = market; self.reader = reader
+        self.type = type; self.market = market
         _model = StateObject(wrappedValue: SettingsLegalViewModel(reader: reader))
     }
     private var loadID: String { type.rawValue + ":" + (market?.rawValue ?? "missing") }
-    private var relatedLegalTypes: [SettingsLegalType] {
-        SettingsLegalType.allCases.filter { $0 != type }
-    }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CYDS.Space.section) {
@@ -65,9 +61,6 @@ import SwiftUI
                         } }
                     }
                 }
-                if !relatedLegalTypes.isEmpty {
-                    relatedLegalLinksCard
-                }
             }
             .frame(maxWidth: 720, alignment: .leading)
             .padding(.horizontal, CYDS.Space.pageX)
@@ -83,30 +76,19 @@ import SwiftUI
     }
 
     @ViewBuilder private func readyBody(_ document: SettingsLegalDocument, page: SettingsLegalAgreementPage.Facts) -> some View {
-        // Revolut OLED dark unfilled header: icon + bold heading + gray clauses directly on pure black.
-        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            Image(systemName: legalSymbol(for: type))
-                .cyText(.display)
-                .foregroundStyle(CYDS.Tone.text)
-                .accessibilityHidden(true)
-            Text(LocalizedStringKey(type.titleKey))
-                .cyText(.pageTitle, weight: .bold)
-                .foregroundStyle(CYDS.Tone.text)
+        // pages/agreement/index.wxml: cy-page-title is the only title. The card starts at the intro
+        // (the in-card title was removed). The Chinese-only note is for other UI languages.
+        if locale.language.languageCode != .chinese {
+            Label("settingsNative.legal.sourceNotice", systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
+                .accessibilityIdentifier("settingsNative.legal.sourceNotice")
+        }
+        // B-AG-01: the inline bar carries the document title; version and date live in one footer.
+        if !document.intro.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            Text(verbatim: document.intro)
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text2)
                 .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            // The mini-program page opens straight on the title; the Chinese-only note is for other UI languages.
-            if locale.language.languageCode != .chinese {
-                Label("settingsNative.legal.sourceNotice", systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("settingsNative.legal.sourceNotice")
-            }
-            // B-AG-01: the inline bar carries the document title; version and date live in one footer (MP agreement wxml:23).
-            if !document.intro.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text(verbatim: document.intro)
-                    .cyText(.body)
-                    .foregroundStyle(CYDS.Tone.text2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
-            }
+                .textSelection(.enabled)
         }
         ForEach(Array(document.sections.enumerated()), id: \.offset) { index, section in
             VStack(alignment: .leading, spacing: CYDS.Space.x2) {
@@ -148,56 +130,6 @@ import SwiftUI
                 .cyText(.meta)
                 .foregroundStyle(CYDS.Tone.text2)
                 .accessibilityIdentifier("settingsNative.legal.noAcceptance")
-        }
-    }
-
-    private var relatedLegalLinksCard: some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            Text("settingsNative.legal.title")
-                .cyText(.meta, weight: .semibold)
-                .foregroundStyle(CYDS.Tone.text2)
-                .padding(.horizontal, CYDS.Space.x1)
-            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                ForEach(Array(relatedLegalTypes.enumerated()), id: \.element.id) { index, relatedType in
-                    if index > 0 {
-                        Divider().overlay(CYDS.Tone.hairline)
-                    }
-                    NavigationLink {
-                        SettingsLegalDocumentView(type: relatedType, market: market, reader: reader)
-                    } label: {
-                        HStack(spacing: CYDS.Space.x3) {
-                            Image(systemName: legalSymbol(for: relatedType))
-                                .cyText(.bodyMedium)
-                                .foregroundStyle(CYDS.Tone.text)
-                                .frame(width: 22)
-                                .accessibilityHidden(true)
-                            Text(LocalizedStringKey(relatedType.titleKey))
-                                .cyText(.body)
-                                .foregroundStyle(CYDS.Tone.text)
-                            Spacer(minLength: 0)
-                            Image(systemName: "chevron.right")
-                                .cyText(.meta, weight: .semibold)
-                                .foregroundStyle(CYDS.Tone.text3)
-                                .accessibilityHidden(true)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("settingsNative.legal.related.\(relatedType.rawValue)")
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(CYDS.Space.x4)
-            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-        }
-    }
-
-    private func legalSymbol(for legalType: SettingsLegalType) -> String {
-        switch legalType {
-        case .userAgreement: return "doc.text"
-        case .privacyPolicy: return "hand.raised"
-        case .cancellationNotice: return "person.crop.circle.badge.minus"
         }
     }
 
