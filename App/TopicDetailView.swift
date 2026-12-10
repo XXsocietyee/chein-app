@@ -1262,7 +1262,7 @@ struct TopicDetailView: View {
             }
 
             if !merchants.isEmpty {
-                TopicMerchantCardsBlock(cards: merchants, owned: value.isSignUp, counted: false, headingID: "topic.route.merchants", onSelect: openMerchant)
+                TopicMerchantCardsBlock(cards: merchants, owned: value.isSignUp, counted: false, onSelect: openMerchant)
             }
 
             if !value.chapters.isEmpty {

@@ -1529,7 +1529,6 @@ struct TopicMerchantCardsBlock: View {
     var owned = false
     /// Details uses 参与商家 · N 家. The route tab's heading is 参与商家.
     var counted = true
-    var headingID = "topic.detail.merchants"
     var onSelect: ((TopicFreeExploreMerchantCard) -> Void)? = nil
 
     var body: some View {
@@ -1537,15 +1536,16 @@ struct TopicMerchantCardsBlock: View {
             Group {
                 if counted {
                     Text("topic.merchant.count \(cards.count)")
+                        .accessibilityIdentifier("topic.detail.merchants")
                 } else {
                     Text("topicRoute.merchants.title")
+                        .accessibilityIdentifier("topic.route.merchants")
                 }
             }
                 .cyText(.meta, weight: .semibold)
                 .foregroundStyle(CYDS.Tone.text2)
                 .padding(.horizontal, CYDS.Space.pageX)
                 .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier(headingID)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: CYDS.Space.x3) {
                     ForEach(cards) { card in
