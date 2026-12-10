@@ -224,7 +224,7 @@ struct ClubNotificationAudienceOption: Identifiable, Equatable {
                     .cyText(.caption, monospacedDigit: true)
                     .foregroundStyle(CYColor.textTertiary)
             }
-            Text(verbatim: locale.pick(selected ? "已选" : "选择", selected ? "Selected" : "Choose"))
+            Text(verbatim: selected ? locale.pick("已选", "Selected") : locale.pick("选择", "Choose"))
                 .cyText(.label, weight: selected ? .bold : .regular)
                 .foregroundStyle(selected ? CYColor.brand : CYColor.textTertiary)
         }
