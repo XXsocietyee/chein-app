@@ -108,10 +108,14 @@ struct RegistrationSheetView: View {
     @State private var activityInfoAttempt = 0
     /// Set only after this sheet's `api/activity/info` read fails. The subtitle is that read's `loadErrorMsg`.
     @State private var activityInfoFailure: RegistrationActivityInfoSubtitle?
+    /// pq-social: the 优惠码 input (MP `promoCodeDraft`), upper-cased by the flow when it is used.
+    @State private var promoDraft = ""
     var body: some View {
         // Observe the controller notification even though its fields live in a reference type.
         let _ = model.revision
-        Form {
+        // pq-social: no default iOS Form (std-refs). Every section — this sheet's and the ones embedded from the
+        // pay / promotion / readiness / offline-write views — draws as a Liquid Dark grouped card on the canvas.
+        RegistrationLiquidSections {
             if flow.creationPolicy.isOfflineFixture && !hidesFixtureNotice {
                 Section { Label("registration.form.fixtureNotice", systemImage: "testtube.2").cyText(.body) }
             }
@@ -179,6 +183,8 @@ struct RegistrationSheetView: View {
                         refundTiersSection
                         hostReservationSection
                         waitlistSection
+                        // MP baoming.wxml:287-323: 优惠码 is the last block of the list (paid tickets only).
+                        promoCodeSection
                         RegistrationPaymentReadinessSection(price: readinessProbePrice,
                                                             onResult: { paymentReadiness = $0 })
                         confirmationSection
@@ -510,6 +516,7 @@ struct RegistrationSheetView: View {
             .listRowInsets(EdgeInsets(top: CYDS.Space.x2, leading: 0, bottom: CYDS.Space.x1, trailing: 0))
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
+            .registrationBareRow()
         }
     }
 
@@ -978,6 +985,7 @@ struct RegistrationSheetView: View {
                 inlineParticipantFields
                     .listRowInsets(EdgeInsets(top: CYDS.Space.x2, leading: 0, bottom: CYDS.Space.x2, trailing: 0))
                     .listRowBackground(Color.clear)
+                    .registrationBareRow()
             }
         } header: { E1IconHeader(systemImage: "person.crop.circle", title: appLocalized("registration.sheet.participantHeader", locale: locale)) }
         .disabled(!flow.canEdit)
@@ -1276,11 +1284,18 @@ struct RegistrationSheetView: View {
     /// MP baoming.wxml:155-161 儿童年龄 (亲子票): a row inside 费用明细 under the ticket, ages only from the ticket's range.
     @ViewBuilder private var childAgeRow: some View {
         if let range = flow.selectedTicket?.childAgeRange {
-            Picker("registration.childAge.title", selection: childAgeBinding) {
-                Text("registration.childAge.placeholder").tag(Int?.none)
-                ForEach(range.options, id: \.self) { age in
-                    Text("\(age) 岁").tag(Optional(age))
+            // pq-social: label + menu as one row, the same in the Liquid card as in a grouped Form.
+            LabeledContent {
+                Picker("registration.childAge.title", selection: childAgeBinding) {
+                    Text("registration.childAge.placeholder").tag(Int?.none)
+                    ForEach(range.options, id: \.self) { age in
+                        Text("\(age) 岁").tag(Optional(age))
+                    }
                 }
+                .labelsHidden()
+                .pickerStyle(.menu)
+            } label: {
+                Text("registration.childAge.title")
             }
             .disabled(!flow.canEdit)
         }
@@ -1564,6 +1579,104 @@ struct RegistrationSheetView: View {
             } header: {
                 E1IconHeader(systemImage: "arrow.uturn.backward.circle", title: String(localized: LocalizedStringResource("mpfresh.registration.refund.title", table: "MpFresh", locale: locale)))
             }
+        }
+    }
+    /// pq-social, MP baoming.wxml:287-323 优惠码 (paid tickets only): 输入优惠码 + 使用 re-reads the quote with
+    /// `promoCode`; an applied code becomes the 「CODE 已生效」 row with its saving and a clear button; a refused code
+    /// shows the server's reason under the field. The amounts come from the quote only.
+    @ViewBuilder private var promoCodeSection: some View {
+        if let price = flow.selectedTicket?.price, price > .zero {
+            Section {
+                if let applied = appliedPromoCode {
+                    HStack(alignment: .center, spacing: CYDS.Space.x3) {
+                        Image(systemName: "checkmark.seal.fill")
+                            .font(.title3)
+                            .foregroundStyle(CYColor.successText)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                            Text("pqsocial.registration.promo.applied \(applied)")
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .fixedSize(horizontal: false, vertical: true)
+                            promoSavingText
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: CYDS.Space.x2)
+                        Button {
+                            promoDraft = ""
+                            Task { await flow.clearPromoCode() }
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.title3)
+                                .foregroundStyle(CYDS.Tone.text3)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.cyPressable)
+                        .disabled(!flow.canEdit)
+                        .accessibilityLabel(Text("pqsocial.registration.promo.clear"))
+                        .accessibilityIdentifier("registration.promo.clear")
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("registration.promo.applied")
+                } else {
+                    CYField(label: appLocalized("topicPurchase.promo", locale: locale),
+                            placeholder: appLocalized("topicPurchase.promoPlaceholder", locale: locale),
+                            text: $promoDraft,
+                            maxLength: 32,
+                            errorText: promoErrorText,
+                            isDisabled: !flow.canEdit || flow.isApplyingPromoCode)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .submitLabel(.done)
+                        .onSubmit { Task { await flow.applyPromoCode(promoDraft) } }
+                        .onChange(of: promoDraft) { _, _ in flow.clearPromoIssue() }
+                        .accessibilityIdentifier("registration.promo.field")
+                    Button {
+                        focusedField = nil
+                        Task { await flow.applyPromoCode(promoDraft) }
+                    } label: {
+                        Text(LocalizedStringKey(flow.isApplyingPromoCode ? "topicPurchase.promoBusy" : "topicPurchase.promoApply"))
+                    }
+                    .buttonStyle(CYDSButtonStyle(kind: .secondary, isLoading: flow.isApplyingPromoCode))
+                    .disabled(!flow.canEdit || flow.isApplyingPromoCode)
+                    .accessibilityIdentifier("registration.promo.apply")
+                }
+            } header: {
+                E1IconHeader(systemImage: "ticket", title: appLocalized("topicPurchase.promo", locale: locale))
+            }
+        }
+    }
+    /// The code the server applied to the current quote (`promoCodeApplied` + echoed `promoCode`); nil while trying.
+    private var appliedPromoCode: String? {
+        guard !flow.isApplyingPromoCode, let code = flow.promoCode,
+              let quote = flow.quoteState.quoteValue, quote.promoCodeApplied else { return nil }
+        return quote.promoCode ?? code
+    }
+    /// MP `promoSuccessText`: 已减免 ¥X when the code deducts, 一口价 ¥X for a fixed-price code, else 优惠已生效.
+    private var promoSavingText: Text {
+        let quote = flow.quoteState.quoteValue
+        if let off = quote?.promoDiscountYuan, off > .zero,
+           let amount = RegistrationUIMoney.display(off, locale: locale, currencyCode: RegistrationUIMoney.yuanCurrencyCode) {
+            return Text("pqsocial.registration.promo.deducted \(amount)")
+        }
+        if let pay = quote?.payAmount,
+           let amount = RegistrationUIMoney.display(pay, locale: locale,
+                                                    currencyCode: RegistrationUIMoney.quoteDisplayCode(quote?.currency) ?? RegistrationUIMoney.yuanCurrencyCode) {
+            return Text("pqsocial.registration.promo.fixedPrice \(amount)")
+        }
+        return Text("topicPurchase.promoApplied")
+    }
+    /// MP `promoCodeError`: 请输入优惠码 / the server's reason (else 优惠码无效或已使用) / 网络异常，请重试.
+    private var promoErrorText: String? {
+        switch flow.promoIssue {
+        case .none: return nil
+        case .empty?: return appLocalized("topicPurchase.promoRequired", locale: locale)
+        case .notApplied(let message)?:
+            return TopicPurchaseCheckout.playerRefusal(message) ?? appLocalized("topicPurchase.promoInvalid", locale: locale)
+        case .network?: return appLocalized("pqsocial.registration.promo.network", locale: locale)
         }
     }
     private var confirmationSection: some View {
@@ -2234,5 +2347,92 @@ enum RegistrationWaitlistCardCopy {
     /// MP shows 重新加入候补 for CANCELLED / EXPIRED.
     static func isRejoin(_ state: RegistrationWaitlistState?) -> Bool {
         state == .cancelled || state == .expired
+    }
+}
+
+// MARK: - pq-social Liquid sections
+
+@available(iOS 18.0, *)
+private struct RegistrationBareRowKey: ContainerValueKey {
+    static let defaultValue = false
+}
+
+@available(iOS 18.0, *)
+extension ContainerValues {
+    /// A checkout row that draws its own surface (activity card, inline participant fields): no grouped card around it.
+    fileprivate var registrationBareRow: Bool {
+        get { self[RegistrationBareRowKey.self] }
+        set { self[RegistrationBareRowKey.self] = newValue }
+    }
+}
+
+private extension View {
+    @ViewBuilder func registrationBareRow() -> some View {
+        if #available(iOS 18.0, *) {
+            containerValue(\.registrationBareRow, true)
+        } else {
+            self
+        }
+    }
+}
+
+/// pq-social (std-refs "Liquid Dark", MP baoming.wxml `sec-title` + `setly` cards): the checkout's sections as
+/// Liquid grouped cards — 13 pt header above, rows spaced inside one 26 pt card without dividers, footer below,
+/// 24 pt between sections, 16 pt page margins. iOS 17 has no section resolution, so it keeps the grouped Form.
+private struct RegistrationLiquidSections<Content: View>: View {
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        if #available(iOS 18.0, *) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                    ForEach(sections: content) { section in
+                        let bareOnly = !section.content.isEmpty
+                            && section.content.allSatisfy { $0.containerValues.registrationBareRow }
+                        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                            if !section.header.isEmpty {
+                                section.header
+                                    .font(.footnote.weight(.medium))
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .textCase(nil)
+                                    .padding(.horizontal, CYDS.Space.x1)
+                                    .accessibilityAddTraits(.isHeader)
+                            }
+                            if bareOnly {
+                                ForEach(section.content) { row in
+                                    row.frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            } else if !section.content.isEmpty {
+                                CYGroupedCard {
+                                    ForEach(section.content) { row in
+                                        let bare = row.containerValues.registrationBareRow
+                                        row
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .padding(.horizontal, bare ? 0 : CYDS.Space.x4)
+                                            .padding(.vertical, bare ? CYDS.Space.x1 : CYDS.Space.x3)
+                                    }
+                                }
+                            }
+                            if !section.footer.isEmpty {
+                                section.footer
+                                    .font(.footnote)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .padding(.horizontal, CYDS.Space.x1)
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.top, CYDS.Space.x2)
+                .padding(.bottom, CYDS.Space.x6)
+            }
+        } else {
+            Form { content }
+                .scrollContentBackground(.hidden)
+        }
     }
 }

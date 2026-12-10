@@ -64,14 +64,20 @@ struct RegistrationPayMethodSection: View {
 
     @ViewBuilder private var listSection: some View {
         Section {
-            Picker(selection: binding) {
-                ForEach(options, id: \.self) { channel in
-                    Text(verbatim: name(channel)).tag(channel)
+            // pq-social: label + menu as one row in a grouped Form and in the registration sheet's Liquid card alike.
+            LabeledContent {
+                Picker(selection: binding) {
+                    ForEach(options, id: \.self) { channel in
+                        Text(verbatim: name(channel)).tag(channel)
+                    }
+                } label: {
+                    Text("registration.payWith.label")
                 }
+                .pickerStyle(.menu)
+                .labelsHidden()
             } label: {
                 Text("registration.payWith.label")
             }
-            .pickerStyle(.menu)
             .disabled(!enabled)
             .accessibilityIdentifier("registration.form.payChannel")
             #if DEBUG

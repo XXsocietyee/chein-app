@@ -51,8 +51,12 @@ extension EnvironmentValues {
                     if let row = RequestReferenceRow(pathFragment: "/api/registration/payment-readiness") { row }
                     CYPillButton("paymentReadiness.recheck", style: .secondary, tableName: "PayoutReceiver") { Task { await check() } }
                 }
-            } header: { Text("paymentReadiness.title", tableName: "PayoutReceiver") }
-            .task(id: price) { await check() }
+            } header: {
+                // pq-social: the check hangs on the one stable header view, so it runs once per price whether the
+                // section is a Form section or a Liquid grouped card (section modifiers reach every row there).
+                Text("paymentReadiness.title", tableName: "PayoutReceiver")
+                    .task(id: price) { await check() }
+            }
         }
     }
 

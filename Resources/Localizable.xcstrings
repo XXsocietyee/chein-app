@@ -118228,13 +118228,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View review result"
+            "value": "View record at creation"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看处理结果"
+            "value": "查看生成时记录"
           }
         }
       }
@@ -182259,6 +182259,150 @@
           "stringUnit": {
             "state": "translated",
             "value": "城瘾小助手"
+          }
+        }
+      }
+    },
+    "pqsocial.registration.promo.applied %@": {
+      "comment": "Checkout (baoming) 优惠码: applied-code row title; %@ is the promo code (MP pm-applied__t)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ applied"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已生效"
+          }
+        }
+      }
+    },
+    "pqsocial.registration.promo.deducted %@": {
+      "comment": "Checkout (baoming) 优惠码: applied-code saving line; %@ is the deducted amount with currency (MP promoSuccessText)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ off"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已减免 %@"
+          }
+        }
+      }
+    },
+    "pqsocial.registration.promo.fixedPrice %@": {
+      "comment": "Checkout (baoming) 优惠码: applied fixed-price code line; %@ is the amount to pay with currency (MP promoSuccessText)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixed price %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一口价 %@"
+          }
+        }
+      }
+    },
+    "pqsocial.registration.promo.clear": {
+      "comment": "Checkout (baoming) 优惠码: VoiceOver label of the clear button on the applied-code row (MP pm-applied__x aria-label)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove promo code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除优惠码"
+          }
+        }
+      }
+    },
+    "pqsocial.registration.promo.network": {
+      "comment": "Checkout (baoming) 优惠码: error under the field when the quote request failed (MP promoCodeError)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network error. Please try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网络异常，请重试"
+          }
+        }
+      }
+    },
+    "pqsocial.chat.record.title": {
+      "comment": "Chat: title of the sheet showing what a system review notice recorded when it was generated (MP cy-sheet title)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record at creation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生成时记录"
+          }
+        }
+      }
+    },
+    "pqsocial.chat.notice.expandHint": {
+      "comment": "Chat (城瘾小助手): VoiceOver hint on a notice clamped to three lines",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to read the full notice"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻点展开全文"
+          }
+        }
+      }
+    },
+    "pqsocial.chat.notice.collapseHint": {
+      "comment": "Chat (城瘾小助手): VoiceOver hint on an expanded notice",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to collapse"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻点收起"
           }
         }
       }

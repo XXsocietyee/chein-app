@@ -14,7 +14,7 @@ enum MessagingCardRoute: Hashable {
     case squarePost(Int)
     /// MP `genericActionInfo`: a system card action `/subpackageMember/coupon-wallet/index` opens 我的优惠券.
     case couponWallet
-    /// System review cards (MP 「查看生成时记录」) open the message detail, which owns the review sheet.
+    /// Kept for callers that push the message detail; pq-social opens 生成时记录 in place from the chat instead.
     case detail(messageID: Int)
     /// A group poll message opens the poll itself (vote / results) in one tap.
     case poll(messageID: Int)
@@ -34,6 +34,21 @@ enum MessagingCardTap {
     }
     /// True when a transcript tap on this card opens Maps (the MP 导航过去 foot).
     static func opensMaps(_ message: MessagingMessage) -> Bool { mapItem(message) != nil }
+    /// pq-social (MP im/chat `systemCard.recordOf`, index.js:485 / 1205): a system (`senderId == 0`) card that carries
+    /// what was recorded when it was generated. Tapping it opens 生成时记录 in place.
+    static func generatedRecord(_ message: MessagingMessage) -> MessagingCardResult? {
+        guard message.isPayloadVisible, message.senderID == 0, let result = message.card?.result, !result.isEmpty else { return nil }
+        return result
+    }
+    /// pq-social (MP im/chat/index.wxml:47-58): a plain text notice in the 城瘾小助手 card style (not a card, no
+    /// action) clamps to three lines and toggles open on tap (`onNoticeToggle`) instead of opening a detail page.
+    static func togglesNotice(_ message: MessagingMessage, conversation: MessagingConversation?, accountID: Int) -> Bool {
+        let isOwn = message.senderID == accountID && accountID > 0
+        guard !isOwn, conversation?.kind == .system || message.senderID == 0,
+              message.isPayloadVisible, message.type == 1, message.card == nil,
+              let text = message.content, !text.isEmpty else { return false }
+        return IMCardAction.displayed(for: message).isEmpty
+    }
     static func mapItem(_ message: MessagingMessage) -> MKMapItem? {
         guard let card = message.card, card.kind == .location,
               let latitude = card.latitude, let longitude = card.longitude else { return nil }

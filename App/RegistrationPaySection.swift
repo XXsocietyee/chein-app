@@ -237,14 +237,16 @@ extension EnvironmentValues {
                     }
                 }
             } header: {
+                // pq-social: the readiness read hangs on the one stable header view (runs once per order in a Form
+                // section and in the registration sheet's Liquid grouped card alike).
                 Text(verbatim: s("registration.pay.r3.header"))
+                    .task(id: registrationID) {
+                        if readiness == nil, !isUSDOrder, let readinessReader {
+                            readiness = await readinessReader()
+                        }
+                    }
             } footer: {
                 Text(verbatim: s("registration.pay.r3.footer"))
-            }
-            .task(id: registrationID) {
-                if readiness == nil, !isUSDOrder, let readinessReader {
-                    readiness = await readinessReader()
-                }
             }
         }
     }

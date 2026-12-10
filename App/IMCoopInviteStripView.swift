@@ -31,10 +31,17 @@ import SwiftUI
                 content
             }
             .padding(.vertical, 8)
+            .preference(key: IMCoopPendingInviteKey.self, value: pendingReceived)
             .task(id: direction) { await load() }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("im.coopStrip")
         }
+    }
+
+    /// pq-social (MP im/list `pendingIn`): received cards waiting for my answer, once the received list is read.
+    private var pendingReceived: Int? {
+        guard direction == .received, case .ready(let cards) = phase else { return nil }
+        return cards.filter(\.awaitsMyAnswer).count
     }
 
     private var header: some View {
