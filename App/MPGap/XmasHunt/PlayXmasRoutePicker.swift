@@ -13,11 +13,12 @@ struct XmasCityListView: View {
     var cardCount: Int = 0
     var onMyCards: (() -> Void)?
     let onCity: (XmasCity) -> Void
+    @Environment(\.locale) private var locale
 
     var body: some View {
         List {
             Section {
-                ForEach(catalog.cities) { city in
+                ForEach(catalog.localized(for: locale).cities) { city in
                     Button { onCity(city) } label: {
                         VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                             Text(verbatim: city.name).cyText(.cardTitle)
@@ -51,11 +52,18 @@ struct XmasCityListView: View {
 
 /// One city's route map with the route list / route detail card over it.
 struct PlayXmasRoutePicker: View {
-    let city: XmasCity
+    /// The city as stored (Chinese with its `en` overlays); `city` is it in the app's language.
+    private let source: XmasCity
     /// Opens the route's topic detail. Nil (or a route without a topic yet) disables 选择这条路线.
     var topicDestination: ((Int) -> AnyView)?
     /// Called when 选择这条路线 opens the topic (the 继续 row remembers it).
     var onChoose: ((XmasRoute) -> Void)? = nil
+
+    init(city: XmasCity, topicDestination: ((Int) -> AnyView)? = nil, onChoose: ((XmasRoute) -> Void)? = nil) {
+        self.source = city
+        self.topicDestination = topicDestination
+        self.onChoose = onChoose
+    }
 
     @State private var selected: Int?
     @State private var camera: MapCameraPosition = .automatic
@@ -63,6 +71,7 @@ struct PlayXmasRoutePicker: View {
     @State private var tappedTree: XmasTree?
     @QuestifyReduceMotion private var reduceMotion
     @Environment(\.locale) private var locale
+    private var city: XmasCity { source.localized(for: locale) }
 
     var body: some View {
         ZStack(alignment: .bottom) {

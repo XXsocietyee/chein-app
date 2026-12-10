@@ -11,7 +11,8 @@ enum XmasHuntFixtures {
     static var city: XmasCity {
         func tree(_ n: Int, _ lat: Double, _ lng: Double, kind: String, free: Bool = true) -> XmasTree {
             XmasTree(id: "demo-\(n)", name: "示例树 \(n) · 示例地点", lat: lat, lng: lng, kind: kind, free: free,
-                     fee: free ? nil : "¥30", image: imageBase + "tree-\(n).jpg", address: "示例路 \(n) 号")
+                     fee: free ? nil : "¥30", image: imageBase + "tree-\(n).jpg", address: "示例路 \(n) 号",
+                     en: XmasLocalizedText(name: "Sample tree \(n) · Sample place", address: "\(n) Sample Road"))
         }
         let trees = [
             tree(1, 31.2290, 121.4560, kind: "mall"), tree(2, 31.2312, 121.4572, kind: "street"),
@@ -21,29 +22,47 @@ enum XmasHuntFixtures {
         ]
         let routes = [
             XmasRoute(id: "demo-a", name: "示例路线 · 大树一条线", km: 4.0, mins: 99,
-                      start: .init(name: "示例起点", lat: 31.2283, lng: 121.4555, how: "地铁示例站 2 号口"),
-                      stops: ["demo-1", "demo-2", "demo-3", "demo-4", "demo-5"], path: nil, topicId: 9_990_001),
+                      start: .init(name: "示例起点", lat: 31.2283, lng: 121.4555, how: "地铁示例站 2 号口",
+                                   en: XmasLocalizedText(name: "Sample start", how: "Sample Station, Exit 2")),
+                      stops: ["demo-1", "demo-2", "demo-3", "demo-4", "demo-5"], path: nil, topicId: 9_990_001,
+                      en: XmasLocalizedText(name: "Sample route · A line of big trees")),
             XmasRoute(id: "demo-b", name: "示例路线 · 江边慢慢走", km: 2.6, mins: 70,
-                      start: .init(name: "示例广场", lat: 31.2300, lng: 121.4600, how: nil),
-                      stops: ["demo-7", "demo-8"], path: nil, topicId: nil),
+                      start: .init(name: "示例广场", lat: 31.2300, lng: 121.4600, how: nil,
+                                   en: XmasLocalizedText(name: "Sample Square")),
+                      stops: ["demo-7", "demo-8"], path: nil, topicId: nil,
+                      en: XmasLocalizedText(name: "Sample route · A slow riverside walk")),
             XmasRoute(id: "demo-c", name: "示例路线 · 市集小店", km: 3.1, mins: 85,
-                      start: .init(name: "示例市集", lat: 31.2260, lng: 121.4470, how: nil),
-                      stops: ["demo-5", "demo-6", "demo-4"], path: nil, topicId: 9_990_003),
+                      start: .init(name: "示例市集", lat: 31.2260, lng: 121.4470, how: nil,
+                                   en: XmasLocalizedText(name: "Sample Market")),
+                      stops: ["demo-5", "demo-6", "demo-4"], path: nil, topicId: 9_990_003,
+                      en: XmasLocalizedText(name: "Sample route · Market stalls")),
         ]
         return XmasCity(id: "demo", name: "示例城", blurb: "梧桐小马路到江边，大树小店一路收集", bestTime: "16:00 出发，蓝调时刻亮灯",
-                        trees: trees, routes: routes)
+                        trees: trees, routes: routes,
+                        en: XmasLocalizedText(name: "Sample City", blurb: "From plane-tree lanes to the river, collecting big trees and little shops",
+                                              bestTime: "Set off at 4 PM; the lights come on at blue hour"))
+    }
+
+    /// The fixture's language (the app's chosen one), for the card and finale that store plain text.
+    static var locale: Locale { AppLanguageRuntime.active?.locale ?? .current }
+    static var shownCity: XmasCity { city.localized(for: locale) }
+    static var ending: String { LocaleDisplay.isChinese(locale) ? "示例结局" : "Sample ending" }
+    static var badges: [String] {
+        LocaleDisplay.isChinese(locale) ? ["点灯人", "暖手", "守夜"] : ["Lamplighter", "Warm hands", "Night watch"]
     }
 
     static var tiles: [XmasCardTile] {
-        city.trees(of: city.routes[0]).enumerated().map { index, tree in
+        let city = shownCity
+        return city.trees(of: city.routes[0]).enumerated().map { index, tree in
             XmasCardTile(treeID: tree.id, name: tree.shortName, imageURL: tree.image, own: index.isMultiple(of: 2),
-                         badge: index < 3 ? ["点灯人", "暖手", "守夜"][index] : nil, earned: index < 2)
+                         badge: index < 3 ? badges[index] : nil, earned: index < 2)
         }
     }
 
     static var card: XmasCardRecord {
-        XmasCardRecord(serial: XmasCardSerial(number: "No.42817", code: "K7QD-3MZP"), city: city.name, route: city.routes[0].name,
-                       date: "2026.12.24", ending: "示例结局", tiles: tiles, prize: XmasPrize.standard(locale: Locale(identifier: "zh-Hans")).title)
+        XmasCardRecord(serial: XmasCardSerial(number: "No.42817", code: "K7QD-3MZP"), city: shownCity.name,
+                       route: shownCity.routes[0].name, date: "2026.12.24", ending: ending, tiles: tiles,
+                       prize: XmasPrize.standard(locale: locale).title)
     }
 
     static var store: XmasCardStore {
@@ -65,14 +84,14 @@ enum XmasHuntFixtures {
                 PlayXmasRoutePicker(city: city, topicDestination: { id in AnyView(Text(verbatim: "topic \(id)")) })
             })
         case "xmas-finale":
-            return AnyView(XmasFinaleFlow(tiles: tiles, cityName: city.name, routeName: city.routes[0].name, ending: "示例结局",
+            return AnyView(XmasFinaleFlow(tiles: tiles, cityName: shownCity.name, routeName: shownCity.routes[0].name, ending: ending,
                                           store: store, onAnotherRoute: {}, onHome: {}))
         case "xmas-card":
             return AnyView(ZStack { CYKnitTexture(yoke: true).ignoresSafeArea(); XmasCardView(record: card) {} }.cyThemePlay(look))
         case "xmas-done":
             return AnyView(ZStack {
                 CYKnitTexture().ignoresSafeArea()
-                XmasDoneSheet(cardCount: 3, ending: "示例结局", onMyCards: {}, onAnotherRoute: {}, onHome: {})
+                XmasDoneSheet(cardCount: 3, ending: ending, onMyCards: {}, onAnotherRoute: {}, onHome: {})
             }.cyThemePlay(look))
         case "xmas-gate":
             return AnyView(CYChapterGate(number: 2, total: 5, title: "第二节", subtitle: "示例副标题。", autoAdvanceAfter: nil,
