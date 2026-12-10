@@ -33,6 +33,8 @@ extension View {
     /// nil shows the translated default line.
     var subtitle: String? = nil
     var autoDismiss: Bool = false
+    private var cityTitle: Text { cityName.map { Text(verbatim: $0) } ?? Text("roam.opening.cityFallback") }
+    private var subtitleText: Text { subtitle.map { Text(verbatim: $0) } ?? Text("roam.opening.subtitle") }
     let onDismiss: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -114,11 +116,11 @@ extension View {
             Text(verbatim: coordinateText)
                 .cyText(.caption, monospacedDigit: true)
                 .foregroundStyle(CYNight.lantern)
-            (cityName.map { Text(verbatim: $0) } ?? Text("roam.opening.cityFallback"))
+            cityTitle
                 .cyText(.display)
                 .foregroundStyle(CYDS.Tone.text)
                 .multilineTextAlignment(.center)
-            (subtitle.map { Text(verbatim: $0) } ?? Text("roam.opening.subtitle"))
+            subtitleText
                 .cyText(.bodyCompact)
                 .foregroundStyle(CYDS.Tone.text2)
                 .multilineTextAlignment(.center)

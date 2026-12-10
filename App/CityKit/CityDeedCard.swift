@@ -439,7 +439,7 @@ struct CityDeedCard: View {
         var parts = [copy.title(place)]
         if let district = copy.district(place) { parts.append(district) }
         if !unlit, place.ownership != .open { parts.append(copy.level(place.level)) }
-        if let rent = place.rentPerVisit, !unlit { parts.append(appLocalized("city.deed.rentPerVisit.a11y \(rent)", locale: locale)) }
+        if let rent = place.rentPerVisit, !unlit { parts.append(appLocalized("city.deed.rentPerVisit.a11y \(Int(rent))", locale: locale)) }
         switch place.ownership {
         case .mine: parts.append(copy("你持有", "yours"))
         case .other: parts.append(copy("\(place.holderName ?? "玩家") 持有", "held by \(place.holderName ?? "a player")"))

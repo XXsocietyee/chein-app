@@ -148,7 +148,7 @@ enum ClubCreateCityCatalog {
         ("西安", "create.city.name.xian"),
         ("重庆", "create.city.name.chongqing"),
     ]
-    static let hot = table.map(\.name)
+    static let hot = table.map { $0.name }
 
     /// Name shown to the player: the localized name for a hot city, otherwise the stored text as typed.
     /// The stored value stays the Chinese name the backend expects.
