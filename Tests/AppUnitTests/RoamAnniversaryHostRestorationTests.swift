@@ -28,7 +28,12 @@ import UIKit
         try await tap("roam.experience.open", in: window)
         try await reveal("roam.experience.hub", in: window)
         XCTAssertTrue(r.wire.requests.isEmpty)
-        try await tap("roam.tools.anniversary.open", in: window)
+        // 77bb2cd1d (PR #213) moved 那年今日 / 月度回顾 / 导出 off the hub into its 漫游记录 page; the hub forwards the
+        // same tools reader and destination there, so the original tool is reached through that page.
+        try await tap("roam.experience.history.open", in: window)
+        try await reveal("roam.experience.history", in: window)
+        XCTAssertTrue(r.wire.requests.isEmpty)
+        try await tap("roamSub.w208.history.tool.anniversary", in: window)
         try await reveal("roam.tools.anniversary.row", in: window)
         try await openRouteAndReturn(in: window, rig: r, initialRequests: 1)
     }
@@ -91,7 +96,9 @@ import UIKit
         if let owned { ownedScenes.append(owned) }
         hostedMount(window, root: RoamBrowserView(reader: r.map, experienceReader: r.history,
             toolsReader: r.tools, passportToolsReader: r.tools, anniversaryRouteDestination: destination)
-            .environment(\.locale, Locale(identifier: "en_US")))
+            // A hosting controller outside the app's SwiftUI scene does not report `.active`; the tools pages only read in
+            // the foreground. Same injection as RoamAnniversaryHistoryRecoveryTests and RoamMonthlyRecapNaturalEntryTests.
+            .environment(\.locale, Locale(identifier: "en_US")).environment(\.scenePhase, .active))
         return window
     }
     private func close(_ window: UIWindow) {

@@ -193,7 +193,9 @@ import UIKit
     @ObservedObject var state: EnrolledLifetimeHostState
     var body: some View {
         let _ = state.revision
-        NavigationStack { RoamEnrolledChaptersView(roam: state.roam, tickets: state.tickets) }
+        // The app remounts this page per session revision (`SessionRoamEnrolledChaptersDestination` `.id(session.sessionRevision)`).
+        // Without it SwiftUI sees the same reader references, skips the page body and never re-derives the signed-out owner.
+        NavigationStack { RoamEnrolledChaptersView(roam: state.roam, tickets: state.tickets).id(state.revision) }
             .environment(\.scenePhase, state.phase).environment(\.locale, Locale(identifier: "en_US"))
     }
 }

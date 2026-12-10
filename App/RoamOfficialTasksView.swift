@@ -258,13 +258,16 @@ import SwiftUI
                             CYEmptyState(
                                 systemImage: "exclamationmark.triangle",
                                 "roam.tasks.failed",
-                                messageIdentifier: "roam.tasks.error",
                                 actionTitle: "official.retry",
                                 actionIdentifier: "official.retry",
                                 kind: .failure,
                                 action: retry
                             )
                         }
+                        // A container keeps the retry's own identifier: an identifier on a plain stack (or on the
+                        // ContentUnavailableView via messageIdentifier) is pushed onto every child, so `official.retry`
+                        // was replaced by `roam.tasks.error` since CYEmptyState lost CYStateLayout's container (87ee71b9d).
+                        .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("roam.tasks.error")
                     }
                     if showsFirstSkeleton {

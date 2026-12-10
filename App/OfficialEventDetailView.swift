@@ -593,12 +593,16 @@ extension OfficialEventDetailView {
                 }
             }
             .padding(.bottom, hasCTABar(event: event, presentation: presentation) ? 112 : CYDS.Space.x8)
+            // The screen identifier sits on the stack, not the ScrollView: an identifier on a platform-backed scroll/list
+            // container is not exposed on iOS 27 even with `.contain` (the hub List's `roam.experience.hub` is absent while
+            // its rows are found); a contained SwiftUI stack is (`roam.home.peek`).
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("official.detail.content")
         }
         .background(CYDS.Tone.bg)
         .ignoresSafeArea(edges: .top)
         .cyTracksHeroScroll($heroScrolledAway)
         .themeDomain(viewerDomain)
-        .accessibilityIdentifier("official.detail.content")
         // R7-PC-C4-2 (MP official-detail/index.wxml:199-207 `od-cta-bar`): floating 52pt primary CTA, no backing bar.
         .cyFloatingPrimary {
             if hasCTABar(event: event, presentation: presentation) {

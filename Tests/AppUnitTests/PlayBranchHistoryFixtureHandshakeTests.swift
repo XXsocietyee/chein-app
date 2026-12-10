@@ -230,16 +230,24 @@ import UIKit
             XCTAssertTrue(current.model === original.model)
             XCTAssertTrue(current.handshake === original.handshake)
             XCTAssertEqual(current.session, original.session)
-            let oldCount = original.recorder.requests.count
+            // 0883d48eb (mp-journey r3, MP `loadData` → `loadTeamProgress`): the hosted PlayExperienceView probes
+            // GET api/club/lead/team-progress once after every nodes read, from a view task that can land while the
+            // next refresh is suspended. Count the history reads exactly; the only other request allowed is that probe.
+            let teamProgressPath = "/fixture/api/club/lead/team-progress"
+            func historyReads() -> [URLRequest] { original.recorder.requests.filter { $0.url?.path != teamProgressPath } }
+            let oldCount = historyReads().count
             // Same method invoked by the immediate toolbar action, after actual Host reconstruction.
             await current.replaceHistory()
             let snapshot = try XCTUnwrap(original.model.snapshot)
             XCTAssertEqual(PlayBranchHistoryPresentation(snapshot: snapshot).state, .empty)
             XCTAssertEqual(snapshot.route?.sessionID, 502); XCTAssertEqual(snapshot.route?.version, 0)
             XCTAssertNil(selection.presentation(snapshot: original.model.snapshot))
-            XCTAssertEqual(original.recorder.requests.count, oldCount + 2)
-            XCTAssertEqual(Array(original.recorder.requests.suffix(2)).compactMap { $0.url?.path },
+            XCTAssertEqual(historyReads().count, oldCount + 2)
+            XCTAssertEqual(Array(historyReads().suffix(2)).compactMap { $0.url?.path },
                            ["/fixture/api/play/nodes", "/fixture/api/play/route-state"])
+            XCTAssertTrue(original.recorder.requests.allSatisfy {
+                ["/fixture/api/play/nodes", "/fixture/api/play/route-state", teamProgressPath].contains($0.url?.path ?? "")
+            })
             XCTAssertTrue(original.recorder.requests.allSatisfy { $0.httpMethod == "GET" })
             XCTAssertFalse(original.model.canWrite); XCTAssertNil(original.model.reward); XCTAssertNil(original.model.ending)
         }

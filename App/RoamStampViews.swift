@@ -277,6 +277,8 @@ struct RoamAlbumReadOwner: Hashable {
             .onChange(of: scenePhase) { _, phase in presentation.setForeground(phase == .active) }
             .refreshable { await refresh() }
             .onDisappear { presentation.disappear() }
+            // Same hosted probe as NativeStampAlbumView: iOS 27.2 does not surface the container identifier below.
+            .background { RoamHostedAccessibilityGroup(items: [RoamHostedAccessibilityItem(identifier: "roam.experience.album")]) }
             .accessibilityIdentifier("roam.experience.album")
     }
 
