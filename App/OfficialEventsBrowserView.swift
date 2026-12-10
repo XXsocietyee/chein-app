@@ -211,12 +211,10 @@ import SwiftUI
         .padding(.horizontal, CYDS.Space.pageX)
     }
     /// pages/activity/list/index.js EMPTY_COPY: the empty state is a title, plus the search hint when a keyword is set.
+    /// pp1: the shared Liquid Dark empty state (glyph + title + hint, no action — MP cy-empty has no cta here).
     private func emptyState(_ title: LocalizedStringKey, systemImage: String, detail: LocalizedStringKey?) -> some View {
-        ContentUnavailableView {
-            Label(title, systemImage: systemImage)
-        } description: {
-            if let detail { Text(detail) }
-        }
+        CYEmptyState(systemImage: systemImage, title, detail: detail)
+            .accessibilityIdentifier("official.list.empty")
     }
     private func checkPublisherPermission() async {
         let captured = reader.scope
@@ -249,7 +247,6 @@ private struct OfficialEventsSearchModifier: ViewModifier {
 private struct OfficialEventPhotoCard: View {
     let event: OfficialEvent
     var offline: Bool = false
-    @Environment(\.locale) private var locale
 
     var body: some View {
         CYPhotoCard(aspectRatio: 4.0 / 3.0) {
@@ -280,7 +277,7 @@ private struct OfficialEventPhotoCard: View {
             E1CoverArt(seed: event.title, imageURL: nil, debugLabel: false, symbolPoint: nil,
                        fallbackImage: MPAsset.BannerCover.coverRoute, fallbackFills: false)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: locale.pick("\(event.title) 暂无封面", "\(event.title), no cover")))
+                .accessibilityLabel(Text("pp1.official.card.noCover \(event.title)"))
         }
     }
 

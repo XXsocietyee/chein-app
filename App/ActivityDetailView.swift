@@ -268,12 +268,12 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                     )
                     .accessibilityIdentifier("activity.safety.menu")
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showsShare = true
-                        MiniProgramAnalytics.track(analytics, "content_share", bizType: "activity", bizID: MiniProgramAnalytics.bizID(id), pagePath: "/pages/activity/detail/index")
-                    } label: { Label("activity.share", systemImage: "square.and.arrow.up") }
-                        .accessibilityIdentifier("activity.share")
+                // pp1: MP activity-action puts 分享 beside the main button; the toolbar keeps it only when no footer shows.
+                if !footerCarriesShare(detail) {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { openShare() } label: { Label("activity.share", systemImage: "square.and.arrow.up") }
+                            .accessibilityIdentifier("activity.share")
+                    }
                 }
             }
         }
@@ -329,10 +329,10 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 RouteUnavailableState(identifier: "activity.people.changed", title: Text("social.changed"))
             }
         }
-        .cySheet(isPresented: $showsReview) {
+        // v3 §7 tier 2: the MP 评价场次 form (stars, text, photos) rides the layered sheet with a grabber.
+        .cyLayeredSheet(isPresented: $showsReview, detents: [.large]) {
             NavigationStack { ContextualReviewComposer(target: .activity(id), owner: (reader as? AppSession)?.contextualReviews?.coordinator(.activity(id))) { loads.start { await load() } } }
                 .themeDomain(.player)
-                .cySheet()
         }
         // G11 mp-2: Registration/checkout is a full pushed Navigation page, not a modal sheet.
         // Popping back re-reads the detail so the footer and counts follow the new ticket.
@@ -371,6 +371,16 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                     .cyPushedChrome()
             }
         }
+    }
+    /// MP `trackShare` + `open-type="share"`: one share action for the toolbar and the footer.
+    private func openShare() {
+        showsShare = true
+        MiniProgramAnalytics.track(analytics, "content_share", bizType: "activity", bizID: MiniProgramAnalytics.bizID(id), pagePath: "/pages/activity/detail/index")
+    }
+    /// pp1: the classic detail's footer (MP activity-action) holds 分享 + the main button; the city list keeps its own bar.
+    private func footerCarriesShare(_ detail: ActivityDetail) -> Bool {
+        if NativeR2Flags.cityOrientation, detail.summary.linkedTopicID != nil { return false }
+        return showsFooter(detail)
     }
     /// Share card content: name, date, price / spots / category, and the place name only behind the composer's toggle.
     private func shareContent(_ detail: ActivityDetail) -> CYShareCardContent {
@@ -512,8 +522,8 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                             .cyText(.bodyCompact)
                             .foregroundStyle(CYDS.Tone.text2)
                     }
-                    ForEach(Array(detail.tickets.enumerated()), id: \.element.id) { idx, ticket in
-                        if idx > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                    // Liquid Dark: spacing, not hairlines, separates the ticket rows inside the card.
+                    ForEach(detail.tickets, id: \.id) { ticket in
                         ActivityTicketRow(ticket: ticket, startsExpanded: Self.onlySelectableTicketID(detail.tickets) == ticket.id)
                     }
                 }
@@ -521,9 +531,11 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 CYGroupedSectionCard {
                     ActivityReviewsSection(reviews: detail.reviews) {
                         if canReview(detail) {
+                            // MP activity-review-head: 写评价 is a small secondary capsule beside the score.
                             Button { showsReview = true } label: {
                                 Label("context.review.title", systemImage: "square.and.pencil")
                             }
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("activity.openReview")
                         }
                     } footer: {
@@ -586,8 +598,18 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         .refreshable { await loads.run { await load() } }
         .accessibilityIdentifier("activity.detail.content")
         .cyPushedChrome(domain: viewerDomain)
-        .cyFloatingPrimary {
-            if showsFooter(detail) { registrationAction(detail).cyArrivalGroup(2, gate: arrivalGate) }
+        // Liquid Dark bottom CTA (std-refs §5), MP activity-action: 分享 circle + the one main button.
+        .cyBottomCTA {
+            if showsFooter(detail) {
+                HStack(alignment: .center, spacing: CYDS.Space.x3) {
+                    if footerCarriesShare(detail) {
+                        CYGlassIconButton(systemImage: "square.and.arrow.up", label: "activity.share") { openShare() }
+                            .accessibilityIdentifier("activity.share")
+                    }
+                    registrationAction(detail)
+                }
+                .cyArrivalGroup(2, gate: arrivalGate)
+            }
         }
     }
 
@@ -675,13 +697,12 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 }
             }
         }
-        .cySheet(isPresented: $showsHostCancelFromFooter) {
+        .cyLayeredSheet(isPresented: $showsHostCancelFromFooter) {
             if let access = hostCancelAccess {
                 ActivityHostCancelSheet(detail: detail, access: access) {
                     showsHostCancelFromFooter = false
                     await load()
                 }
-                .cySheet()
             }
         }
     }
@@ -880,13 +901,12 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 .buttonStyle(.cy(.secondary))
                 .disabled(!access.enabled)
                 .accessibilityIdentifier("activity.hostCancel.footer")
-                .cySheet(isPresented: $showsHostCancelFromFooter) {
+                // v3 §7 tier 2: MP activity-form--danger (reason + 确认取消并退款) on the layered sheet.
+                .cyLayeredSheet(isPresented: $showsHostCancelFromFooter) {
                     ActivityHostCancelSheet(detail: detail, access: access) {
                         showsHostCancelFromFooter = false
                         await load()
                     }
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
                 }
             } else if hostCancelAccess == nil, !detail.isCancelled,
                       ActivityHostCancelRules.isHost(hostMemberID: detail.hostMemberID, accountID: viewerAccountID) {
@@ -1002,69 +1022,73 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         return nil
     }
 
+    /// pp1 (MP scene-play-activity-detail activity-meta): key / value rows in one card — 分类, 集合点, 已报名, 主题路线 —
+    /// with no dividers (Liquid Dark spacing). The static map snippet follows the card when there are coordinates.
     var body: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: CYDS.Space.x2) {
-                    if let categoryText = facts.categoryText {
-                        factChip(systemImage: "tag", tint: CYDS.Tone.text2) {
-                            Text(verbatim: categoryText)
-                                .foregroundStyle(CYDS.Tone.text)
-                        }
-                        .accessibilityIdentifier("activity.detail.category")
-                    }
-                    factChip(systemImage: "person.2", tint: CYDS.Tone.text2) {
-                        let count = facts.registrationCount ?? 0
-                        Text("activityParity.header.registeredCount \(count)")
-                            .monospacedDigit()
+            CYGroupedSectionCard {
+                if let categoryText = facts.categoryText {
+                    metaRow("activityParity.header.category") {
+                        Text(verbatim: categoryText)
                             .foregroundStyle(CYDS.Tone.text)
                     }
-                    .accessibilityIdentifier("activity.detail.registeredCount")
-                    meetingPointChip
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("activity.detail.category")
                 }
-                .padding(.horizontal, CYDS.Space.pageX)
+                meetingPointRow
+                metaRow("activityParity.header.registered") {
+                    let count = facts.registrationCount ?? 0
+                    Text("activityParity.header.registeredCount \(count)")
+                        .monospacedDigit()
+                        .foregroundStyle(CYDS.Tone.text)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("activity.detail.registeredCount")
+                if let topicRoute {
+                    NavigationLink { topicRoute() } label: {
+                        metaRow("activity.viewTopic") {
+                            HStack(spacing: CYDS.Space.x1) {
+                                Text("activity.topicRoute.view")
+                                    .foregroundStyle(CYDS.Tone.link)
+                                Image(systemName: "chevron.right")
+                                    .cyText(.caption, weight: .semibold)
+                                    .foregroundStyle(CYDS.Tone.text3)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("activity.openTopic")
+                }
             }
 
             if let mapPoint {
                 standaloneMapCard(mapPoint)
                     .padding(.horizontal, CYDS.Space.pageX)
             }
-
-            if let topicRoute {
-                CYGroupedSectionCard {
-                    NavigationLink { topicRoute() } label: {
-                        HStack(spacing: CYDS.Space.x2) {
-                            Label {
-                                Text("activity.viewTopic")
-                                    .cyText(.bodyMedium)
-                                    .foregroundStyle(CYDS.Tone.text)
-                            } icon: {
-                                Image(systemName: "map")
-                                    .foregroundStyle(CYDS.Tone.text2)
-                                    .accessibilityHidden(true)
-                            }
-                            Spacer(minLength: CYDS.Space.x2)
-                            Text("activity.topicRoute.view")
-                                .cyText(.meta, weight: .semibold)
-                                .foregroundStyle(CYDS.Tone.link)
-                            Image(systemName: "chevron.right")
-                                .cyText(.caption, weight: .semibold)
-                                .foregroundStyle(CYDS.Tone.text3)
-                                .accessibilityHidden(true)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("activity.openTopic")
-                }
-            }
         }
     }
 
-    @ViewBuilder private var meetingPointChip: some View {
+    /// MP `activity-row`: the key in secondary ink on the left, the value on the right; wraps rather than truncates.
+    private func metaRow<Value: View>(_ key: LocalizedStringKey, @ViewBuilder value: () -> Value) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x3) {
+            Text(key)
+                .foregroundStyle(CYDS.Tone.text2)
+            Spacer(minLength: CYDS.Space.x3)
+            value()
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .cyText(.body)
+        .frame(minHeight: CYSpacing.minTouchTarget)
+        .contentShape(Rectangle())
+    }
+
+    /// MP 集合点 row: tappable (`openLocation`, 导航到集合点) only when the activity has coordinates.
+    @ViewBuilder private var meetingPointRow: some View {
         if let onOpenLocation {
             Button(action: onOpenLocation) {
-                factChip(systemImage: "mappin.and.ellipse", tint: CYDS.Tone.link) {
+                metaRow("activityParity.header.meetingPoint") {
                     meetingPointValue
                         .foregroundStyle(CYDS.Tone.link)
                 }
@@ -1073,10 +1097,11 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
             .accessibilityHint(Text("activity.meetingPoint.openMaps"))
             .accessibilityIdentifier("activity.detail.meetingPoint")
         } else {
-            factChip(systemImage: "mappin.and.ellipse", tint: CYDS.Tone.text2) {
+            metaRow("activityParity.header.meetingPoint") {
                 meetingPointValue
                     .foregroundStyle(CYDS.Tone.text2)
             }
+            .accessibilityElement(children: .combine)
             .accessibilityIdentifier("activity.detail.meetingPoint")
         }
     }
@@ -1108,21 +1133,6 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         }
         .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
         .accessibilityIdentifier("activity.detail.meetingPointMap")
-    }
-
-    private func factChip<LabelContent: View>(systemImage: String, tint: Color, @ViewBuilder content: () -> LabelContent) -> some View {
-        HStack(spacing: CYDS.Space.x1) {
-            Image(systemName: systemImage)
-                .cyText(.caption)
-                .foregroundStyle(tint)
-                .accessibilityHidden(true)
-            content()
-                .cyText(.meta, weight: .medium)
-                .lineLimit(1)
-        }
-        .padding(.horizontal, CYDS.Space.x3)
-        .padding(.vertical, CYDS.Space.x2)
-        .background(CYDS.Tone.card, in: Capsule())
     }
 
     @ViewBuilder private var meetingPointValue: some View {
