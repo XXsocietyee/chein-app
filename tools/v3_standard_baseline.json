@@ -1,14 +1,24 @@
 {
   "_doc": "Ratchet for tools/check_v3_standard.py (design system v3 owner standard). Counts only go down: run `python3 tools/check_v3_standard.py --update` after fixing hits.",
   "allowed": {
+    "App/ActiveSessionMiniBar.swift": {
+      "raw cover": "cloud-1209 liquid-rest1: expanded live roam map from the mini bar; a glass cover drag-to-dismiss would fight map panning and drop the zoom transition from the bar."
+    },
     "App/ChannelRedeemSheet.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
     "App/JourneyNarrativeView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
+    "App/MPGap/AccountPublish/ProjectEditThemeRulesSection.swift": {
+      "switch popup": "cloud-1209 liquid-rest1: creator d20 editor; the segmented control picks a difficulty value (form field), it does not switch pages; sheet holds navigation pushes + Cancel/Done."
+    },
     "App/NativeChannelReportSheet.swift": {
       "extra primary": "single primary; the secondary next to it is .secondary (checker counts the unknown-state branch with the other states)"
+    },
+    "App/NativeMediaGallery.swift": {
+      "raw cover": "cloud-1209 liquid-rest1: full-screen pinch-zoom photo pager; check_media_destinations.py requires cyFullScreenCover(item:) and a glass-cover drag would fight pan/zoom.",
+      "switch popup": "cloud-1209 liquid-rest1: photo paging inside a full-screen viewer is not a floating-card switch; same viewer as raw cover."
     },
     "App/OrderCenterEntryView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
@@ -413,7 +423,7 @@
       "bare form": 1
     },
     "App/MPGap/Member/ReportAppealAndCouponSummaryViews.swift": {
-      "bare form": 2,
+      "bare form": 1,
       "extra primary": 4,
       "hand close": 1
     },

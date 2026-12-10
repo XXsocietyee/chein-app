@@ -216,10 +216,14 @@ enum OfficialDetailID {
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
         .cyPushedChrome(domain: viewerDomain)
-        .cySheet(item: $shareEvent) { event in
-            CatalogShareCardView(content: shareContent(event), tint: .sunset, link: PublicContentShareLink.officialEvent(id: event.id))
-                .themeDomain(.player)
-                .cySheet()
+        // v3 §10.1: the share composer switches templates, so it rides the floating card (drag up for a full page).
+        .cyCardSheet(isPresented: Binding(get: { shareEvent != nil }, set: { if !$0 { shareEvent = nil } }), expandable: true) {
+            if let event = shareEvent {
+                CYFloatingCard {
+                    CatalogShareCardView(content: shareContent(event), tint: .sunset, link: PublicContentShareLink.officialEvent(id: event.id))
+                        .themeDomain(.player)
+                } footer: { EmptyView() }
+            }
         }
         .task(id: signupFlowKey) { makeSignupFlow() }
         .cyToast(message: $signupNotice)
@@ -847,11 +851,7 @@ extension OfficialEventDetailView {
     /// A label that cannot act here is not drawn as a button: waiting and ended states stay plain status text.
     @ViewBuilder private func ctaBar(event: OfficialEvent, presentation: OfficialEventDetailPresentation) -> some View {
         if let topicLinks, let topic = OfficialDetailTopicLinks.ctaTopic(event, cta: presentation.cta) {
-            NavigationLink { topicLinks.destination(topic) } label: {
-                Text(LocalizedStringKey(presentation.cta.key)).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.cy(.primary))
-            .accessibilityIdentifier(OfficialDetailID.ctaTopic)
+            OfficialDetailTopicCTA(titleKey: presentation.cta.key) { topicLinks.destination(topic) }
         } else if presentation.cta == .signup, pinsFreeSignup(event) {
             pinnedSignupButton(event: event)
         } else if !presentation.cta.isSourceAction {
@@ -864,6 +864,20 @@ extension OfficialEventDetailView {
         } else {
             OfficialDetailRoamJumpSection(event: event, cta: presentation.cta, onOpenRoam: onOpenRoam)
         }
+    }
+}
+
+/// v3 §5: the bar's one white primary when the CTA opens the bound topic (the free sign-up is the other, exclusive state).
+private struct OfficialDetailTopicCTA: View {
+    let titleKey: String
+    let destination: () -> AnyView
+
+    var body: some View {
+        NavigationLink { destination() } label: {
+            Text(LocalizedStringKey(titleKey)).frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.cy(.primary))
+        .accessibilityIdentifier(OfficialDetailID.ctaTopic)
     }
 }
 

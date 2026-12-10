@@ -89,18 +89,9 @@ import SwiftUI
             // The opened deed has been released: say so in a fit sheet with the place and one way back in.
             if decay == .released, let id = model.card?.propertyId { releasedPropertyID = id }
         }
-        .cyResizableSheet(
-            isPresented: Binding(get: { releasedPropertyID != nil }, set: { if !$0 { releasedPropertyID = nil } }),
-            kind: .released,
-            title: Text("released.title", tableName: "DesignR1"),
-            primary: CYSheetPrimary("released.reclaim", tableName: "DesignR1", isEnabled: !model.busy) {
-                guard let propertyId = releasedPropertyID else { return }
-                releasedPropertyID = nil
-                Task { await quote(.claim, propertyId: propertyId) }
-            }
-        ) {
-            releasedSheetBody
-        }
+        .modifier(CityReleasedDeedSheet(releasedPropertyID: $releasedPropertyID, busy: model.busy, sheetBody: releasedSheetBody) { propertyId in
+            _ = Task { await quote(.claim, propertyId: propertyId) }
+        })
     }
 
     /// N51 as a sheet: the place card with its 可圈 tag, one line on why, and 完成 as the text action.
@@ -225,7 +216,7 @@ import SwiftUI
     @ViewBuilder private func actionButtons(propertyId: String, isMine: Bool, claimed: Bool) -> some View {
         HStack(spacing: CYSpacing.sm) {
             if isMine {
-                CYPillButton(verbatim: copy("升级报价", "Upgrade quote"), style: .primary, fullWidth: false) {
+                CYPillButton(verbatim: copy("升级报价", "Upgrade quote"), style: .secondary, fullWidth: false) {
                     Task { await quote(.upgrade, propertyId: propertyId) }
                 }
                 .disabled(model.busy)
@@ -234,7 +225,7 @@ import SwiftUI
                 }
                 .disabled(model.busy)
             } else if claimed {
-                CYPillButton(verbatim: copy("挑战报价", "Challenge quote"), style: .primary, fullWidth: false) {
+                CYPillButton(verbatim: copy("挑战报价", "Challenge quote"), style: .secondary, fullWidth: false) {
                     Task { await quote(.challenge, propertyId: propertyId) }
                 }
                 .disabled(model.busy)
@@ -461,5 +452,28 @@ import SwiftUI
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .cyDomainCard(radius: CYRadius.md, padding: CYSpacing.md)
+    }
+}
+
+/// N51 released-deed sheet. Its 重新圈地 is the sheet's own one primary (v3 §5), apart from the page's 确认.
+private struct CityReleasedDeedSheet<SheetBody: View>: ViewModifier {
+    @Binding var releasedPropertyID: String?
+    let busy: Bool
+    let sheetBody: SheetBody
+    let reclaim: (String) -> Void
+
+    func body(content: Content) -> some View {
+        content.cyResizableSheet(
+            isPresented: Binding(get: { releasedPropertyID != nil }, set: { if !$0 { releasedPropertyID = nil } }),
+            kind: .released,
+            title: Text("released.title", tableName: "DesignR1"),
+            primary: CYSheetPrimary("released.reclaim", tableName: "DesignR1", isEnabled: !busy) {
+                guard let propertyId = releasedPropertyID else { return }
+                releasedPropertyID = nil
+                reclaim(propertyId)
+            }
+        ) {
+            sheetBody
+        }
     }
 }

@@ -51,9 +51,7 @@ public struct ReportAppealSheetView: View {
                         }
                     }
                     Section {
-                        Button("reportAppeal.next", action: onToConfirm)
-                            .buttonStyle(.cyPrimary)
-                            .frame(maxWidth: .infinity)
+                        primaryButton("reportAppeal.next", action: onToConfirm)
                             .disabled(!ReportAppealValidator.isValid(reason))
                     }
 
@@ -65,10 +63,9 @@ public struct ReportAppealSheetView: View {
                             .cyText(.body)
                     }
                     Section {
-                        Button("reportAppeal.confirmSubmit", action: onSubmit)
-                            .buttonStyle(.cyPrimary)
-                            .frame(maxWidth: .infinity)
+                        primaryButton("reportAppeal.confirmSubmit", action: onSubmit)
                         Button("reportAppeal.backToEdit", action: onBackToForm)
+                            .buttonStyle(.cy(.secondary))
                             .frame(maxWidth: .infinity)
                     }
 
@@ -88,9 +85,7 @@ public struct ReportAppealSheetView: View {
                         }
                         Text("reportAppeal.okDetail")
                             .cyText(.body)
-                        Button("reportAppeal.gotIt", action: onClose) // MP report-detail/index.wxml:81,85 知道了
-                            .buttonStyle(.cyPrimary)
-                            .frame(maxWidth: .infinity)
+                        primaryButton("reportAppeal.gotIt", action: onClose) // MP report-detail/index.wxml:81,85 知道了
                     }
 
                 case .fail(let message):
@@ -98,19 +93,16 @@ public struct ReportAppealSheetView: View {
                     Section {
                         Text(message)
                             .cyText(.body)
-                        Button("reportAppeal.gotIt", action: onClose)
-                            .buttonStyle(.cyPrimary)
-                            .frame(maxWidth: .infinity)
+                        primaryButton("reportAppeal.gotIt", action: onClose)
                     }
 
                 case .unknown:
                     Section {
                         Text("reportAppeal.unknownNotice")
                             .cyText(.body)
-                        Button("reportAppeal.retry", action: onSubmit)
-                            .buttonStyle(.cyPrimary)
-                            .frame(maxWidth: .infinity)
+                        primaryButton("reportAppeal.retry", action: onSubmit)
                         Button("reportAppeal.checkLater", action: onClose)
+                            .buttonStyle(.cy(.secondary))
                             .frame(maxWidth: .infinity)
                     }
                 }
@@ -124,7 +116,14 @@ public struct ReportAppealSheetView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .cySheet()
+    }
+
+    /// v3 §5: each phase shows exactly one white primary.
+    private func primaryButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.cy(.primary))
+            .frame(maxWidth: .infinity)
     }
 
     private var sheetTitle: LocalizedStringKey {
@@ -190,8 +189,7 @@ public struct PlatformPassOrderCancelRefundSheetView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            CYSheetHeader(title: Text(verbatim: kind.title), style: .player, onClose: onClose)
+        NavigationStack {
             Form {
                 if kind == .refundApply {
                     Section {
@@ -225,7 +223,17 @@ public struct PlatformPassOrderCancelRefundSheetView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .cyLiquidCanvas()
+            .navigationTitle(Text(verbatim: kind.title))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                // v3 §7: the bar's Close, not a hand-drawn ✕.
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("action.close", action: onClose)
+                }
+            }
         }
-        .presentationDetents([.medium])
+        .cySheet(detents: [.medium])
     }
 }

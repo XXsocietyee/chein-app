@@ -172,16 +172,11 @@ import SwiftUI
                     Text(verbatim: owner.rejection)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if owner.draft == nil && owner.review == nil {
-                    Button { Task { await owner.load() } } label: { label("load") }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(!owner.readable || cover.isOpen)
-                        .accessibilityIdentifier("activityEdit.load")
-                } else {
-                    Button { Task { await owner.load() } } label: { label("load") }
-                        .disabled(!owner.readable || cover.isOpen)
-                        .accessibilityIdentifier("activityEdit.load")
-                }
+                // v3 §5: 读取 is the white primary only until a draft is loaded; then it steps down to a text link.
+                Button { Task { await owner.load() } } label: { label("load") }
+                    .buttonStyle(.cy(owner.draft == nil && owner.review == nil ? CYButtonVariant.primary : .text))
+                    .disabled(!owner.readable || cover.isOpen)
+                    .accessibilityIdentifier("activityEdit.load")
                 if let request = owner.pending {
                     Text(verbatim: request.operationID.uuidString).textSelection(.enabled)
                         .font(.body.monospacedDigit())
@@ -205,16 +200,10 @@ import SwiftUI
                 Section {
                     Button { owner.saveLocal() } label: { label("saveLocal") }.disabled(!owner.editable || cover.isOpen)
                         .accessibilityIdentifier("activityEdit.saveLocal")
-                    if owner.review == nil {
-                        Button { Task { await owner.prepare() } } label: { label("reviewAction") }
-                            .buttonStyle(.borderedProminent)
-                            .disabled(!owner.reviewable || cover.isOpen)
-                            .accessibilityIdentifier("activityEdit.review")
-                    } else {
-                        Button { Task { await owner.prepare() } } label: { label("reviewAction") }
-                            .disabled(!owner.reviewable || cover.isOpen)
-                            .accessibilityIdentifier("activityEdit.review")
-                    }
+                    Button { Task { await owner.prepare() } } label: { label("reviewAction") }
+                        .buttonStyle(.cy(owner.review == nil ? CYButtonVariant.primary : .text))
+                        .disabled(!owner.reviewable || cover.isOpen)
+                        .accessibilityIdentifier("activityEdit.review")
                 }
             }
             if let current = owner.review {
@@ -228,7 +217,7 @@ import SwiftUI
                         .accessibilityIdentifier("activityEdit.reviewID")
                     Button { owner.cancel(current) } label: { label("cancel") }.disabled(owner.busy)
                     Button { Task { await owner.confirm(current) } } label: { label("confirm") }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy(.primary))
                         .disabled(owner.busy || !owner.current)
                         .accessibilityIdentifier("activityEdit.confirm")
                 }

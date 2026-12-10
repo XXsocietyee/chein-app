@@ -235,7 +235,7 @@ struct CoopFlowTemplateEditor: View {
             }
             else { Text("coopflow.template.required").foregroundStyle(.secondary) }
             CoopFlowSafetyNotice()
-        }.navigationTitle("coopflow.template.new").navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).cyGroupedBackground().navigationTitle("coopflow.template.new").navigationBarTitleDisplayMode(.inline)
             .modifier(MerchantPerkValidityStablePresentation(value: $validEnd, session: $calendarSession,
                 appliedValue: $calendarAppliedValue, appliedContext: $calendarAppliedContext, context: {
                     guard let session = currentCalendarSession?() else { return nil }
@@ -261,7 +261,7 @@ struct CoopFlowReasonEditor: View {
                 NavigationLink("coopflow.reviewAction") { CoopFlowRequestPreview(operation: .complaint(topicID: topicID, reason: reason)) }
             }
             CoopFlowSafetyNotice()
-        }.navigationTitle("coopflow.complaint.prepare").navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).cyGroupedBackground().navigationTitle("coopflow.complaint.prepare").navigationBarTitleDisplayMode(.inline)
     }
 }
 struct CoopFlowHandleEditor: View {
@@ -337,7 +337,7 @@ struct CoopFlowHandleEditor: View {
             }
             Text("coopflow.contract.notice")
             CoopFlowSafetyNotice()
-        }
+        }.scrollContentBackground(.hidden).cyGroupedBackground()
         .navigationTitle("coopflow.reviewAction").navigationBarTitleDisplayMode(.inline)
         .cyModalConfirm(
             isPresented: confirmHandle,
@@ -510,7 +510,7 @@ struct CoopFlowOfferEditor: View {
             if circleMode && circle.profile == nil { Text("coopflow.circle.complete") }
             Text("coopflow.offer.rules")
             CoopFlowSafetyNotice()
-        }.disabled(!sourceIsCurrent()).navigationTitle("coopflow.offer.title").navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).cyGroupedBackground().disabled(!sourceIsCurrent()).navigationTitle("coopflow.offer.title").navigationBarTitleDisplayMode(.inline)
     }
     @ViewBuilder private var circleFields: some View {
         Section("coopflow.circle.title") {
@@ -626,7 +626,7 @@ struct CoopFlowReviewEditor: View {
                 CoopFlowRequestPreview(operation: .review(topicID: topicID, memberID: memberID, rating: rating, comment: comment))
             }
             CoopFlowSafetyNotice()
-        }.navigationTitle("coopflow.reviews").navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).cyGroupedBackground().navigationTitle("coopflow.reviews").navigationBarTitleDisplayMode(.inline)
     }
 }
 

@@ -86,6 +86,8 @@ typealias WorkshopPaidProfessionalControllerFactory = @MainActor (WorkshopPaidIn
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .cyLiquidCanvas()
             .privacySensitive()
             .navigationTitle(String(localized: LocalizedStringResource("workshopPaidProfessional.title", table: "WorkshopPaidProfessional", locale: locale))).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) {
@@ -147,7 +149,7 @@ typealias WorkshopPaidProfessionalControllerFactory = @MainActor (WorkshopPaidIn
         } header: { professionalText("history") }
         Section {
             Button { schedule(controller.offerNewReview(displayed)) } label: { professionalText("startReview") }
-                .buttonStyle(.cy(.primary))
+                .modifier(WorkshopLibraryPrimaryAction()) // v3 §5: one primary per phase
                 .accessibilityIdentifier("workshopPaidProfessional.startReview")
         } footer: { professionalText("reviewRequirements") }
     }
@@ -199,7 +201,7 @@ typealias WorkshopPaidProfessionalControllerFactory = @MainActor (WorkshopPaidIn
                 professionalText("creationLimits")
                 Toggle(isOn: $modeConfirmed) { professionalText("confirmMode") }
                 Button { schedule(controller.offerSubmit(displayed, confirmedMode: target.mode)) } label: { professionalText("confirmCreate") }
-                    .buttonStyle(.cy(.primary))
+                    .modifier(WorkshopLibraryPrimaryAction()) // v3 §5: one primary per phase
                     .disabled(!modeConfirmed)
                     .accessibilityIdentifier("workshopPaidProfessional.confirmCreate")
                 Button { schedule(controller.offerRecovery(displayed)) } label: { professionalText("cancelReview") }

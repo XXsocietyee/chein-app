@@ -121,7 +121,7 @@ extension EnvironmentValues {
 
             Section {
                 if showsNext {
-                    reviewButton(style: .secondary)
+                    reviewButton(secondary: true)
                 }
                 CYPillButton("merchant.cityRedeem.scan", style: .secondary, systemImage: "qrcode.viewfinder") { showsScanner = true }
                     .disabled(!model.isAvailable || model.blocksAllTargets || busy || model.coordinator.review != nil)
@@ -277,31 +277,26 @@ extension EnvironmentValues {
 
     private var primaryBar: some View {
         Group {
-            if showsNext { nextButton } else { reviewButton(style: .primary) }
+            if showsNext { nextButton } else { reviewButton(secondary: false) }
         }
         .padding(.horizontal, CYSpacing.pageHorizontal)
         .padding(.vertical, CYSpacing.md)
         .background(palette.bgPage)
     }
 
-    private func reviewButton(style: CYPillStyle) -> some View {
-        CYPillButton("merchant.cityRedeem.review", style: style, systemImage: "checkmark.circle") { prepare(raw) }
+    /// v3 §5: 核对 is the bar's one solid action until a result shows; then 下一个 takes over and 核对 steps down.
+    private func reviewButton(secondary: Bool) -> some View {
+        CYPillButton("merchant.cityRedeem.review", style: secondary ? .secondary : .primary, systemImage: "checkmark.circle") { prepare(raw) }
             .disabled(!model.isAvailable || model.blocksAllTargets || raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy || model.coordinator.review != nil)
             .accessibilityLabel(Text("merchant.cityRedeem.review"))
             .accessibilityIdentifier("merchant.cityRedeem.review")
     }
 
     private var nextButton: some View {
-        Group {
-            if model.coordinator.pendingScope != nil {
-                CYPillButton("g6a11y.cityRedeem.nextOther", systemImage: "arrow.right") { raw = ""; model.next() }
-                    .accessibilityLabel(Text("g6a11y.cityRedeem.nextOther"))
-            } else {
-                CYPillButton("merchant.cityRedeem.next", systemImage: "arrow.right") { raw = ""; model.next() }
-                    .accessibilityLabel(Text("merchant.cityRedeem.next"))
-            }
-        }
-        .accessibilityIdentifier("merchant.cityRedeem.next")
+        let title: LocalizedStringKey = model.coordinator.pendingScope != nil ? "g6a11y.cityRedeem.nextOther" : "merchant.cityRedeem.next"
+        return CYPillButton(title, systemImage: "arrow.right") { raw = ""; model.next() }
+            .accessibilityLabel(Text(title))
+            .accessibilityIdentifier("merchant.cityRedeem.next")
     }
 
     /// Blank server copy is unknown. A real message, including a literal zero, stays as sent.

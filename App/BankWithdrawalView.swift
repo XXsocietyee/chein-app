@@ -47,7 +47,7 @@ import SwiftUI
                 }
                 withdrawalsSection
             }
-        }
+        }.scrollContentBackground(.hidden).cyLiquidCanvas()
         .navigationTitle(Text("bank.withdrawal.title"))
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
@@ -291,7 +291,7 @@ import SwiftUI
                         }
                     }
                 }
-            }
+            }.scrollContentBackground(.hidden).cyLiquidCanvas()
             .navigationTitle(Text("bank.withdrawal.checkDetails"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) {
@@ -302,7 +302,7 @@ import SwiftUI
         }
         .themeDomain(.player)
         .interactiveDismissDisabled(true)
-        .presentationDetents([.large])
+        .cySheet(detents: [.large])
     }
 
     private func statusLine(_ symbol: String, _ key: LocalizedStringKey, tint: Color) -> some View {

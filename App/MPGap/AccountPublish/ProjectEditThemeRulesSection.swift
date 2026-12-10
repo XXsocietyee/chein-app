@@ -334,6 +334,8 @@ import SwiftUI
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .cyGroupedBackground()
             .navigationTitle(Text("mpPublish.rules.card"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
