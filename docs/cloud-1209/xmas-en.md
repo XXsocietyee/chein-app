@@ -1,0 +1,7 @@
+# Lane xmas-en (cloud-1209, wave 5)
+`Resources/XmasHuntCatalog.json` (the bundled 圣诞寻树 catalogue; the OSS copy has the same schema, built by `tools/xfer_xmas_catalog.py`) is Chinese only, so the English app shows Chinese city names, blurbs, best times, tree names, route names, route summaries and stop names (seen on fixture `xmas-route`).
+1. Add an `en` overlay per object, e.g. `"en": {"name": "...", "blurb": "...", "bestTime": "..."}` on cities, trees, routes and stops (whatever text fields the app shows — read App/MPGap/XmasHunt/*.swift to list them). Translate every one with TRANSLATION.md (warm, short; place and shop names: pinyin or the shop's official English name when it has one, e.g. "IFC Mall", "Xintiandi"; keep tree/shop facts exact).
+2. Teach the models (XmasHuntModels.swift) to decode the overlay and pick by the app's language (the same locale source the app uses elsewhere — LocaleDisplay / app locale), falling back to Chinese.
+3. Update `tools/xfer_xmas_catalog.py` so regenerating the catalogue keeps the overlays (read them from a sidecar `prototype/web/src/data/xmas/en.json`-style file you add in this repo under `Resources/` or `tools/`), and fix the fixture sample data (示例城 etc.) to have English too.
+4. Unit test: decode with and without `en`; English picked under an en locale.
+Gates must pass. Base: current `origin/parity/g11-integrated`. Branch `cloud/1209-xmas-en`, draft PR. Never merge.
