@@ -23,5 +23,7 @@ struct ParticipationSupportView: View {
             }
         }.cyHeroScreen()
             .modifier(G01JourneyFormStyle())
+            .scrollContentBackground(.hidden)
+            .cyLiquidCanvas()
     }
 }

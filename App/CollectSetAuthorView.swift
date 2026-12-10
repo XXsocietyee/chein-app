@@ -135,7 +135,8 @@ import SwiftUI
                             .foregroundStyle(CYColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    CYPillButton("重新读取当前草稿") { read(token) }
+                    // The save branch owns this screen's one primary (保存到原草稿); recovery actions stay secondary.
+                    CYPillButton("重新读取当前草稿", style: .secondary) { read(token) }
                         .disabled(!canRead)
                         .accessibilityIdentifier("collectSet.author.reread")
                         .listRowBackground(Color.clear)

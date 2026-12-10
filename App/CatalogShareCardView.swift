@@ -318,7 +318,11 @@ import UIKit
         }
         .task { await render() }
         .sheet(isPresented: $shareImage) {
-            if let image { JourneyActivityShareSheet(items: [image]) }
+            if let image {
+                JourneyActivityShareSheet(items: [image])
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
         }
         .cyDialogSheet(Text("g5j.settle.photosTitle", tableName: G5J.table), isPresented: $saver.permissionPrompt) {
             Button { saver.openSettings() } label: { G5J.text("g5j.settle.openSettings") }

@@ -230,8 +230,10 @@ import UIKit
                         .disabled(owner.busy).accessibilityIdentifier("activityCover.upload")
                 }
                 if let receipt = owner.receipt, owner.current {
+                    // One primary: while a newer image waits for upload, 上传 leads and 应用 steps back.
                     Button(action: owner.applyAction(receipt)) { label("apply") }
-                        .buttonStyle(.cy(.primary, .l)).accessibilityIdentifier("activityCover.apply")
+                        .buttonStyle(.cy(owner.review == nil ? CYButtonVariant.primary : .secondary, .l))
+                        .accessibilityIdentifier("activityCover.apply")
                 }
                 Button(action: owner.closeAction()) { label("cancel") }
                     .buttonStyle(.cy(.text, fullWidth: false)).disabled(owner.busy).accessibilityIdentifier("activityCover.cancel")

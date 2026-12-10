@@ -216,6 +216,8 @@ enum ApprovedReleaseOriginalRecoveryText: String, CaseIterable {
                     records
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(CYDS.Tone.bg.ignoresSafeArea())
             .navigationTitle(text(.title)).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) {
                 Button(text(.close), action: close).accessibilityIdentifier("approvedRelease.recovery.close")
