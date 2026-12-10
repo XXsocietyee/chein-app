@@ -422,6 +422,7 @@ struct SquareThreadsActionIcon: View {
 
     @ScaledMetric(relativeTo: .headline) private var verifiedSize: CGFloat = 13
     @ScaledMetric(relativeTo: .body) private var actionIconSize: CGFloat = 18
+    @Environment(\.locale) private var locale
     @State private var likePulse = false
     @State private var repostPulse = false
     @QuestifyReduceMotion private var reduceMotion
@@ -445,7 +446,7 @@ struct SquareThreadsActionIcon: View {
                         SquareAuthorAvatar(source: post.avatar, size: 36)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(Text(verbatim: post.nickname?.isEmpty == false ? (post.nickname ?? "") : String(localized: "square.xcx.defaultName")))
+                    .accessibilityLabel(Text(verbatim: post.nickname?.isEmpty == false ? (post.nickname ?? "") : appLocalized("square.xcx.defaultName", locale: locale)))
                 } else {
                     SquareAuthorAvatar(source: post.avatar, size: 36)
                 }
@@ -457,7 +458,7 @@ struct SquareThreadsActionIcon: View {
 
             VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                 if let repostedByName = post.repostedByName {
-                    Text("club.community.repostedBy \(repostedByName.isEmpty ? String(localized: "square.xcx.defaultName") : repostedByName)")
+                    Text("club.community.repostedBy \(repostedByName.isEmpty ? appLocalized("square.xcx.defaultName", locale: locale) : repostedByName)")
                         .cyText(.caption)
                         .foregroundStyle(CYDS.Tone.text3)
                 }
@@ -470,7 +471,7 @@ struct SquareThreadsActionIcon: View {
                                 .foregroundStyle(CYDS.Tone.warning)
                                 .accessibilityIdentifier("square.card.lifecycle")
                         } else if facts.selfOnlyRejection {
-                            Text(verbatim: "未通过审核 · 仅自己可见")
+                            (Text("square.post.rejected") + Text(verbatim: " · ") + Text("square.post.onlyYou"))
                                 .cyText(.caption)
                                 .foregroundStyle(CYDS.Tone.warning)
                                 .accessibilityIdentifier("square.card.lifecycle")
@@ -624,13 +625,13 @@ struct SquareThreadsActionIcon: View {
                         Text("gap.square.viewTemplate")
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(Text(verbatim: post.isTopicTemplate ? "看看模板，改编这个模板" : "看看模板，查看主题详情"))
+                    .accessibilityLabel(Text(post.isTopicTemplate ? LocalizedStringKey("square.post.viewTemplate.adapt.a11y") : LocalizedStringKey("square.post.viewTemplate.topic.a11y")))
                     .accessibilityIdentifier("square.card.viewTemplate")
                     Button(action: { onTryPlay?() }) {
                         Text("square.play.try")
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(Text(verbatim: "试玩，开始漫游这个主题"))
+                    .accessibilityLabel(Text("square.post.tryPlay.a11y"))
                     .accessibilityIdentifier("square.card.tryPlay")
                 }
                 .cyText(.label)
@@ -650,7 +651,7 @@ struct SquareThreadsActionIcon: View {
     @ViewBuilder private var referenceKind: some View {
         if facts.isCompletionShare {
             if post.dataType == 3 { Text("roam.title").cyText(.caption).foregroundStyle(CYDS.Tone.text2) }
-            else { Text(verbatim: "通关").cyText(.caption).foregroundStyle(CYDS.Tone.text2) }
+            else { Text("square.post.cleared").cyText(.caption).foregroundStyle(CYDS.Tone.text2) }
         } else if facts.hasPlayCover {
             Text(post.isTopicTemplate ? "searchMap.kind.topicTemplate" : "club.postRef.kind.topic")
                 .cyText(.caption)

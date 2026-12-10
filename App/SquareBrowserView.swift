@@ -361,7 +361,7 @@ import SwiftUI
             } icon: { Image(systemName: offline ? "wifi.slash" : "exclamationmark.triangle") }
         } description: {
             if feedLogin { EmptyView() }
-            else if generic { Text(verbatim: message ?? "动态加载失败，请重试") }
+            else if generic { if let message { Text(verbatim: message) } else { Text("square.feed.failedRetry") } }
             else if let message { Text(verbatim: message) }
         } actions: { CYStateActions {
             if feedLogin, rootSignIn.isAvailable {

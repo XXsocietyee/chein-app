@@ -10,13 +10,14 @@ struct SquareXcxPostCard: View {
     /// List rows place the tappable gallery outside their NavigationLink, so the card omits it there.
     var showsMedia = true
     @ScaledMetric(relativeTo: .headline) private var verifiedSize: CGFloat = 12
+    @Environment(\.locale) private var locale
     /// MP post-card: 44 pt head avatar on text/image posts, 40 pt on compact (roam/template) posts.
     @ScaledMetric(relativeTo: .headline) private var avatarSide: CGFloat = 44
     private var facts: SquarePostCardFacts { SquarePostCardFacts(post) }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let repostedByName = post.repostedByName {
-                Text("club.community.repostedBy \(repostedByName.isEmpty ? String(localized: "square.xcx.defaultName") : repostedByName)")
+                Text("club.community.repostedBy \(repostedByName.isEmpty ? appLocalized("square.xcx.defaultName", locale: locale) : repostedByName)")
                     .font(.caption).foregroundStyle(.secondary)
             }
             head
@@ -24,7 +25,7 @@ struct SquareXcxPostCard: View {
                 Text(LocalizedStringKey("square.xcx.lifecycle." + lifecycle.rawValue)).font(.caption).foregroundStyle(CYColor.warningText)
                     .accessibilityIdentifier("square.card.lifecycle")
             } else if facts.selfOnlyRejection {
-                Text(verbatim: "未通过审核 · 仅自己可见").font(.caption).foregroundStyle(CYColor.warningText)
+                (Text("square.post.rejected") + Text(verbatim: " · ") + Text("square.post.onlyYou")).font(.caption).foregroundStyle(CYColor.warningText)
                     .accessibilityIdentifier("square.card.lifecycle")
             }
             if !(post.contents ?? "").isEmpty || post.linkText != nil {
@@ -113,7 +114,7 @@ struct SquareXcxPostCard: View {
     @ViewBuilder private var referenceKind: some View {
         if facts.isCompletionShare {
             if post.dataType == 3 { Text("roam.title").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
-            else { Text(verbatim: "通关").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
+            else { Text("square.post.cleared").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
         } else if facts.hasPlayCover {
             Text(post.isTopicTemplate ? "searchMap.kind.topicTemplate" : "club.postRef.kind.topic")
                 .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
