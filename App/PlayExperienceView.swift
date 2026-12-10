@@ -1758,6 +1758,8 @@ struct PlayThemeMusicKey: Equatable {
     @State private var nodeToastMessage: String?
     /// This screen's own submission settled as done (the button shows 已完成 in place).
     @State private var justSubmitted = false
+    /// MP 扫码到达 fallback: location could not be read, so this stop's device section scans the station code.
+    @State private var scanArrival = false
     /// Native r2: the stage result shown in place as a medium sheet after this screen's own submission.
     @State private var nr2Result: NR2StageResultTarget?
     /// The server's reason when this screen's answer was not accepted, shown above the button.
@@ -2081,7 +2083,7 @@ struct PlayThemeMusicKey: Equatable {
         nodeHelpAndHintSections(node: node, context: context)
         nodeSensorAndDeviceSections(node: node, context: context)
         if let arrival, arrival.offer(for: node.id) != nil {
-            Section { PlayArrivalControl(arrival: arrival, nodeID: node.id, context: context) }
+            Section { PlayArrivalControl(arrival: arrival, nodeID: node.id, context: context, onScan: model.snapshot?.result.mode == 2 ? nil : { scanArrival = true }) }
         }
         if let card = model.aiScores[node.id] { PlayAIScoreSection(card: card) }
     }
@@ -2216,8 +2218,8 @@ struct PlayThemeMusicKey: Equatable {
             }
         }
         let resolvedTask = PlayNodeTask.resolve(mode: model.snapshot?.result.mode, node: node)
-        let arrivalReplacesDevice = arrival?.offer(for: node.id) != nil && (resolvedTask == .arrive || resolvedTask == .merchantScan)
-        if let device, !arrivalReplacesDevice { PlayDeviceTaskSection(model: device, task: resolvedTask,
+        let arrivalReplacesDevice = !scanArrival && arrival?.offer(for: node.id) != nil && (resolvedTask == .arrive || resolvedTask == .merchantScan)
+        if let device, !arrivalReplacesDevice { PlayDeviceTaskSection(model: device, task: scanArrival && resolvedTask == .arrive ? .scan : resolvedTask,
             photoFilter: node.sensorType == "filter_shot" ? PlayPhotoFilter(rawValue: model.extras[nodeID]?.sensorConfig["filterStyle"].text ?? "") : nil,
             unsupportedPhotoSubtype: node.validationMethod == 2 && node.sensorType?.isEmpty == false && (node.sensorType != "filter_shot" || PlayPhotoFilter(rawValue: model.extras[nodeID]?.sensorConfig["filterStyle"].text ?? "") == nil), interaction: .init(context: context, current: { model.interactionContext }), onEvidence: { prepare($0, context: $1) }) }
         else if !arrivalReplacesDevice, resolvedTask != .answer { Text("playx.device.disabled") }

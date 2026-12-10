@@ -2114,6 +2114,8 @@ struct FreeExplorationStoreName: View {
     @AppStorage("play.freeVisit.purposeShown") private var purposeShown = false
     /// The author's configured visit radius; shown clamped to 300–500 m (MP arrival-radius.js `visitRadius`).
     var visitRadius: Int? = nil
+    /// MP 扫码到达 (`onScanArrive`, mode != 2): replaces the main button when location can't be read; nil hides it.
+    var onScan: (() -> Void)? = nil
     var body: some View {
         if let kind = arrival.offer(for: nodeID) {
             VStack(alignment: .leading, spacing: 8) {
@@ -2137,9 +2139,20 @@ struct FreeExplorationStoreName: View {
                     Text("playArrival.unknown").font(.subheadline)
                     Button("playArrival.reread") { Task { await arrival.reread() } }
                 case .unavailable: Text("playArrival.unavailable").font(.subheadline)
-                case .locationUnavailable: Text("playArrival.location.unavailable").font(.subheadline)
+                case .locationUnavailable:
+                    // MP play-location-once.js GUIDE (打开定位 · 去设置 / 扫站点码); native: the app's own Settings page.
+                    Text("playArrival.location.unavailable").font(.subheadline)
+                    Button("playArrival.location.settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    }
+                    .accessibilityIdentifier("playArrival.settings")
                 case .idle: EmptyView()
                 }
+                if arrival.phase == .locationUnavailable, let onScan {
+                    // MP index.wxml: with location off the main button becomes 扫码到达.
+                    CYPillButton("play.tools.scanArrive", systemImage: "qrcode.viewfinder", action: onScan)
+                        .accessibilityIdentifier("playArrival.scan")
+                } else {
                 CYPillButton("playArrival.action", systemImage: "location.fill") {
                     if kind == .freeVisit, !purposeShown { askingPurpose = true; return }
                     Task { await arrival.arrive(nodeID: nodeID, context: context) }
@@ -2162,6 +2175,7 @@ struct FreeExplorationStoreName: View {
                 }
                 .disabled(arrival.isBusy || arrival.phase == .unknown || arrival.phase == .succeeded)
                 .accessibilityIdentifier("playArrival.action")
+                }
             }
         }
     }

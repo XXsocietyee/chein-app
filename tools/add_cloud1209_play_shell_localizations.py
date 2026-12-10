@@ -22,6 +22,8 @@ S = {
     # 游玩工具 人物表 / 各站奖励 subtitles (MP pages/play/index.wxml:406, :414)
     'playTools.cast.subtitle': ('Everyone on this route', '这条线上的人'),
     'playTools.rewards.subtitle %lld': ({'one': '%lld stop done', 'other': '%lld stops done'}, '已完成 %lld 站'),
+    # play-location-once.js GUIDE confirmText
+    'playArrival.location.settings': ('Open Settings', '去设置'),
 }
 
 IND = '  '
