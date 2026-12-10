@@ -178,7 +178,7 @@ import SwiftUI
                         tagChip(tag)
                     }
                     if let minutes = result.minutes, minutes > 0 {
-                        tagChip(t("约 \(minutes) 分钟", minutes == 1 ? "About 1 minute" : "About \(minutes) minutes"))
+                        tagChip(appLocalized("clubAIDesign.minutes \(minutes)", locale: locale))
                     }
                 }
             }
@@ -194,10 +194,7 @@ import SwiftUI
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !result.nodes.isEmpty {
-                Text(verbatim: t(
-                    "路线节点 · \(result.nodes.count)",
-                    result.nodes.count == 1 ? "Route stop · 1" : "Route stops · \(result.nodes.count)"
-                ))
+                Text(verbatim: appLocalized("clubAIDesign.routeStops \(result.nodes.count)", locale: locale))
                 .font(.subheadline.weight(.semibold))
                 ForEach(Array(result.nodes.enumerated()), id: \.offset) { index, node in
                     nodeRow(node, index: index)
