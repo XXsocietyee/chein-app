@@ -363,7 +363,8 @@ extension PlayKitScreen {
     /// Tactile 3D coin flip form wired to `FLIP_COIN` action and server-authoritative side.
     @ViewBuilder var tactileCoinFlipForm: some View {
         let side = (raw["side"].text ?? "").uppercased()
-        let key = ["H", "HEADS", "正面"].contains(side) ? "heads" : ["T", "TAILS", "反面"].contains(side) ? "tails" : ""
+        // Server side tokens (data): 正面 heads, 反面 tails.
+        let key = ["HEADS", "H", "\u{6B63}\u{9762}"].contains(side) ? "heads" : ["TAILS", "T", "\u{53CD}\u{9762}"].contains(side) ? "tails" : ""
         CYPlayKitCoinFlipView(
             eyebrow: raw["eyebrow"].text ?? PlayKitFallbackCopy.text("playkit.coin.kicker"),
             headsLabel: raw["heads"]["label"].text ?? PlayKitFallbackCopy.text("playkit.coin.heads"),
