@@ -43,10 +43,10 @@ class MerchantAftercareProgressContracts(unittest.TestCase):
             self.assertIn('accessibilityIdentifier("merchant.aftercareProgress.' + key + '")', view)
         self.assertIn('if progress.amount.raw != nil', view)
         self.assertIn('Text("merchant.aftercareProgress.amountUnknown")', view)
-        # The old static "opinion only" note became per-decision consequence copy that never reads as a refund.
-        self.assertIn('// A merchant opinion never reads as a refund', view)
-        self.assertIn('MerchantAftercareResponseGuide.consequenceKey(decision)', view)
-        self.assertIn('.accessibilityIdentifier("merchantOps.aftercare.opinionConsequence")', view)
+        # pq-merchant 12-10: the MP detail page has no consequence card under the status card (RESPONSE_FLOW copy is
+        # only on the respond confirm step); the separate 款项结果 row keeps an opinion from reading as a refund.
+        self.assertIn('A merchant opinion still never reads as a', view)
+        self.assertNotIn('merchantOps.aftercare.opinionConsequence', view)
 
     def test_history_has_only_recorded_events_and_no_effects(self):
         core = self.read('Core/MerchantAftercareProgress.swift')

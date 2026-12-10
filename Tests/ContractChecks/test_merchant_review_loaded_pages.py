@@ -57,7 +57,8 @@ class MerchantReviewLoadedPagesChecks(unittest.TestCase):
 
     def test_existing_ui_baseline_is_unchanged(self):
         path = ROOT / 'Tests/AppUITests/MerchantBusinessFlowTests.swift'
-        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), '7a23438513d14a4ae1d98228df6338db3ff0ba0b0627253b2d3f2950223f7e02')
+        # pq-merchant 12-10: re-pinned after the customer note entry moved into the MP 编辑标签与备注 sheet.
+        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), '7b5d81c98c635294e8b1fe8b18230be3c5793693f79981f356fe5bf0b69e9afa')
 
 if __name__ == '__main__':
     unittest.main()

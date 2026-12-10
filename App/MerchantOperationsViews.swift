@@ -58,8 +58,16 @@ struct MerchantOperationsHomeView: View {
                 if !reader.canSave && access.identity.active {
                     CloseW5dGatedNotice(message: "merchant.decor.save.gated")
                 }
-                // pp4 12-10: MP decor home opens on the store card (营业中 / 已打烊 switch, then 看公开主页) above the entry cards.
-                if access.allows(.businessStatus) {
+                // pq-merchant 12-10: MP decor home opens on the identity header (logo + name), then the store card
+                // (cover image, 营业中 / 已打烊 switch, then 看公开主页) above the entry cards. Logo / cover edits open
+                // the existing profile / decor editors (profile writers only); no new write.
+                if case .content = blocked {
+                    MerchantDecorIdentityHeader(reader: reader, fallbackName: access.identity.merchantName,
+                                                canEdit: access.profileWrite,
+                                                profileEditor: { destinationView(.profile, access: access) },
+                                                coverEditor: { destinationView(.decor, access: access) },
+                                                statusRow: { if access.allows(.businessStatus) { entry(.businessStatus, access: access) } })
+                } else if access.allows(.businessStatus) {
                     Section { entry(.businessStatus, access: access) }
                 }
                 // MC8-19-1: MP 看公开主页 under the store header.
@@ -93,6 +101,11 @@ struct MerchantOperationsHomeView: View {
                             ForEach(trailing) { destination in entry(destination, access: access) }
                         }
                     }
+                }
+                // pq-merchant 12-10: MP M-31 / B-1 — 入驻资料 (执照 · 品牌材料) only while the identity is not active,
+                // and only for a profile writer (MP `canWriteProfile && !merchantAccess.active`).
+                if access.profileWrite && !access.identity.active {
+                    MerchantDecorQualificationRow()
                 }
             } else if let issue, loadedScope == reader.scope {
                 VStack(spacing: CYSpacing.md) {
@@ -132,9 +145,7 @@ struct MerchantOperationsHomeView: View {
             MerchantDecorBusinessStatusToggle(reader: reader, merchantID: merchantID) { toast = $0 }
         } else {
             NavigationLink {
-                if destination == .cityNodes, let cityNodeHub { cityNodeHub() }
-                else if let destinationFactory { destinationFactory(destination, access) }
-                else { MerchantOperationsDocumentView(reader: reader, destination: destination) }
+                destinationView(destination, access: access)
             } label: {
                 if destination == .gallery {
                     // MC8-19-8: MP 门店相册 · N 张照片.
@@ -149,6 +160,12 @@ struct MerchantOperationsHomeView: View {
             }
             .accessibilityIdentifier("merchant.operations.entry." + destination.id)
         }
+    }
+    /// The pushed page for a hub destination (shared by the entry rows and the identity header).
+    @ViewBuilder private func destinationView(_ destination: MerchantOperationsDestination, access: MerchantOperationsAccess) -> some View {
+        if destination == .cityNodes, let cityNodeHub { cityNodeHub() }
+        else if let destinationFactory { destinationFactory(destination, access) }
+        else { MerchantOperationsDocumentView(reader: reader, destination: destination) }
     }
     private func symbol(_ destination: MerchantOperationsDestination) -> String {
         switch destination { case .profile, .decor, .businessStatus: return "storefront"; case .gallery: return "photo.on.rectangle"
@@ -351,7 +368,9 @@ struct MerchantOperationsDocumentView: View {
         }
         .cyDomainPageBackground()
         .themeDomain(.merchant)
-        .appNavigationTitle(key: destination.titleKey).navigationBarTitleDisplayMode(.inline)
+        // pq-merchant 12-10: MP gallery nav title is 门店相册; MP coop-setting opens on the big left 承接设置 title.
+        .appNavigationTitle(key: destination == .gallery ? "merchant.decor.section.gallery" : destination.titleKey)
+        .navigationBarTitleDisplayMode(destination == .cooperation ? .large : .inline)
         .safeAreaInset(edge: .bottom) {
             if let templateReturn { MerchantCityTemplateReturnFooter(coordinator: coordinator, action: templateReturn) }
         }
@@ -390,7 +409,10 @@ struct MerchantOperationsDocumentView: View {
         .cyModalConfirm(
             isPresented: confirmDiscard,
             title: appLocalized("merchant.operations.discardTitle", locale: locale),
-            message: appLocalized("merchant.operations.discardBody", locale: locale),
+            // pq-merchant 12-10: MP gallery discard sheet says 离开后，本次相册修改不会保留。
+            message: destination == .gallery
+                ? appLocalized("pqm.gallery.discardBody", locale: locale)
+                : appLocalized("merchant.operations.discardBody", locale: locale),
             cancelTitle: appLocalized("merchant.operations.keepEditing", locale: locale),
             confirmTitle: appLocalized("merchant.operations.discard", locale: locale),
             isDestructive: true,
@@ -597,5 +619,207 @@ enum MerchantDecorEditorTarget: String, CaseIterable {
         await load()
         if !failed && status == next { onResult(appLocalized("merchantCoop.decor.businessStatus.saved", locale: locale)) }
         else { onResult(appLocalized("merchantCoop.decor.businessStatus.failed", locale: locale)) }
+    }
+}
+
+// MARK: - pq-merchant 12-10: MP decor identity header and 入驻资料 card
+
+/// MP decor home `dc-identity` + first `dc-card` (index.wxml:61-92): logo avatar with an edit badge and the store
+/// name, then the card holding the 5:3 cover image and the 营业状态 row. Logo / name come from the existing profile
+/// document read and the cover from the decor document read (profile writers only; others see the access name).
+/// A profile writer taps the avatar or the cover to open the existing native profile / decor editor, where the
+/// reviewed save and the retained image picker already live (MP opens its own image editor there). Nothing is
+/// written from here.
+@MainActor fileprivate struct MerchantDecorIdentityHeader<ProfileEditor: View, CoverEditor: View, StatusRow: View>: View {
+    let reader: any MerchantOperationsReading
+    let fallbackName: String?
+    let canEdit: Bool
+    let profileEditor: () -> ProfileEditor
+    let coverEditor: () -> CoverEditor
+    let statusRow: () -> StatusRow
+    @State private var logo: String?
+    @State private var name: String?
+    @State private var cover: String?
+
+    init(reader: any MerchantOperationsReading, fallbackName: String?, canEdit: Bool,
+         @ViewBuilder profileEditor: @escaping () -> ProfileEditor,
+         @ViewBuilder coverEditor: @escaping () -> CoverEditor,
+         @ViewBuilder statusRow: @escaping () -> StatusRow) {
+        self.reader = reader
+        self.fallbackName = fallbackName
+        self.canEdit = canEdit
+        self.profileEditor = profileEditor
+        self.coverEditor = coverEditor
+        self.statusRow = statusRow
+    }
+
+    var body: some View {
+        Group {
+            Section {
+                identityRow
+                    .task(id: reader.scope) { await load() }
+            }
+            .listRowBackground(Color.clear)
+            Section {
+                coverRow
+                statusRow()
+            }
+        }
+    }
+
+    private var displayName: String? {
+        let value = (name ?? fallbackName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? nil : value
+    }
+    private var coverURL: URL? { QuestifyCardArtwork.safeURL(cover) }
+
+    @ViewBuilder private var identityRow: some View {
+        if canEdit {
+            NavigationLink { profileEditor() } label: { identityLabel }
+                .accessibilityHint(Text("pqm.decor.editLogo"))
+                .accessibilityIdentifier("merchant.operations.identity.logo")
+        } else {
+            identityLabel
+                .accessibilityIdentifier("merchant.operations.identity")
+        }
+    }
+
+    private var identityLabel: some View {
+        HStack(spacing: CYSpacing.md) {
+            avatar
+            if let displayName {
+                Text(verbatim: displayName)
+                    .cyText(.sectionTitle)
+                    .foregroundStyle(CYColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("pqm.decor.namePlaceholder")
+                    .cyText(.sectionTitle)
+                    .foregroundStyle(CYColor.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, CYSpacing.sm)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var avatar: some View {
+        ZStack(alignment: .bottomTrailing) {
+            Group {
+                if let url = QuestifyCardArtwork.safeURL(logo) {
+                    CYAsyncImage(url: url) { phase in
+                        if let image = phase.image { image.resizable().scaledToFill() } else { avatarFallback }
+                    }
+                } else {
+                    avatarFallback
+                }
+            }
+            .frame(width: 64, height: 64)
+            .clipShape(Circle())
+            if canEdit { editBadge }
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// MP shows the name's first character; the app uses the store symbol so no text is invented.
+    private var avatarFallback: some View {
+        Circle()
+            .fill(CYColor.bgSurfaceSubtle)
+            .overlay { Image(systemName: "storefront").foregroundStyle(CYColor.textSecondary) }
+    }
+
+    private var editBadge: some View {
+        Image(systemName: "pencil")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(CYColor.textPrimary)
+            .frame(width: 24, height: 24)
+            .background(Circle().fill(CYColor.bgSurface))
+            .accessibilityHidden(true)
+    }
+
+    /// MP `dc-cover-wrap`: writers always see the tile (添加店铺封面 placeholder when empty); others only a set cover.
+    @ViewBuilder private var coverRow: some View {
+        if canEdit {
+            NavigationLink { coverEditor() } label: { coverArt }
+                .accessibilityLabel(Text("pqm.decor.editCover"))
+                .accessibilityIdentifier("merchant.operations.identity.cover")
+        } else if coverURL != nil {
+            coverArt
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("pqm.decor.coverLabel"))
+                .accessibilityAddTraits(.isImage)
+        }
+    }
+
+    private var coverArt: some View {
+        Color.clear
+            .aspectRatio(5.0 / 3.0, contentMode: .fit)
+            .frame(maxWidth: .infinity)
+            .overlay { coverFill }
+            .clipShape(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
+            .overlay(alignment: .topTrailing) {
+                if canEdit { editBadge.padding(CYSpacing.sm) }
+            }
+            .padding(.vertical, CYSpacing.xs)
+    }
+
+    @ViewBuilder private var coverFill: some View {
+        if let url = coverURL {
+            CYAsyncImage(url: url) { phase in
+                if let image = phase.image { image.resizable().scaledToFill() } else { CYColor.bgSurfaceSubtle }
+            }
+        } else {
+            ZStack {
+                CYColor.bgSurfaceSubtle
+                Label("pqm.decor.addCover", systemImage: "photo.badge.plus")
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(CYSpacing.md)
+            }
+        }
+    }
+
+    private func load() async {
+        guard canEdit else { return }
+        let scope = reader.scope
+        if let document = try? await reader.document(.profile), !Task.isCancelled, scope == reader.scope,
+           case .draft(.profile(let value)) = document {
+            logo = value.logo; name = value.name
+        }
+        guard !Task.isCancelled, scope == reader.scope else { return }
+        if let document = try? await reader.document(.decor), !Task.isCancelled, scope == reader.scope,
+           case .draft(.decor(let value)) = document {
+            cover = value.coverImage
+        }
+    }
+}
+
+/// MP decor home 入驻资料 · 执照 · 品牌材料 (index.wxml:107-111, `goSection` view=qualification): the materials sent
+/// with the merchant application. The app keeps them on the application page, so the row opens it the same way the
+/// inactive-identity 去商家入驻 action does (injected workbench hook, else the reviewed apply page). Read-only here.
+@MainActor fileprivate struct MerchantDecorQualificationRow: View {
+    @Environment(\.merchantOpenApplication) private var openApplication
+    var body: some View {
+        Section {
+            if let openApplication {
+                Button(action: openApplication) { label }
+                    .accessibilityIdentifier("merchant.operations.entry.qualification")
+            } else {
+                NavigationLink {
+                    MPReviewedPageScreen(page: "pages/merchant/apply/index", query: [:])
+                } label: { label }
+                    .accessibilityIdentifier("merchant.operations.entry.qualification")
+            }
+        }
+    }
+    private var label: some View {
+        LabeledContent {
+            Text("pqm.decor.qualification.value").foregroundStyle(CYColor.textSecondary)
+        } label: {
+            Label("pqm.decor.qualification", systemImage: "doc.text")
+        }
+        .frame(minHeight: CYSpacing.minTouchTarget)
     }
 }

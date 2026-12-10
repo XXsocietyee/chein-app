@@ -121,14 +121,16 @@ final class MerchantOnboardingFlowTests: XCTestCase {
     func testUSIdentityGatePreventsPhotoAccessUploadAndSubmit() {
         launch("identity-required")
         beginReapply()
-        let gate = element("merchant.onboarding.identityGate")
-        XCTAssertTrue(gate.waitForExistence(timeout: 5), app.debugDescription)
         let choose = app.buttons["merchant.onboarding.chooseLicense"]
         reveal(choose)
         // Parity apply P0: the license step no longer waits for identity; identity is registered at submit.
         XCTAssertTrue(choose.exists); XCTAssertTrue(choose.isEnabled)
         assertCount("merchant.onboarding.fixture.uploadCount", 0)
         tap(app.buttons["merchant.onboarding.next"])
+        // pq-merchant 12-10: the MP has four steps and asks for 经营者实名 on 预览确认 (step 4), not on step 3.
+        let gate = element("merchant.onboarding.identityGate")
+        reveal(gate)
+        XCTAssertTrue(gate.waitForExistence(timeout: 5), app.debugDescription)
         let submit = app.buttons["merchant.onboarding.submit"]
         reveal(submit)
         XCTAssertTrue(submit.exists); XCTAssertFalse(submit.isEnabled)

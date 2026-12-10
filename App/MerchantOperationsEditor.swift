@@ -186,7 +186,8 @@ struct MerchantOperationsEditor: View {
                 MerchantStoreFieldEntry(document: model, presentation: storeFieldPresentation, field: .description)
             }
         case .cooperation(let value):
-            Section("merchant.operations.cooperation") {
+            // pq-merchant 12-10: MP coop-setting first card has no heading; the page title (承接设置) carries it.
+            Section {
                 coopField("merchant.operations.capacity", \.capacity, "capacity", number: true)
                 if value.clearsCapacity { Text("merchant.coopCapacityClear.draftHint").font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("merchant.coopCapacityClear.draftHint") }
                 coopField("merchant.operations.availableTime", \.availableTime, "availableTime")

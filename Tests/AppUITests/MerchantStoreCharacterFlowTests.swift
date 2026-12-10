@@ -20,7 +20,14 @@ final class MerchantStoreCharacterFlowTests: XCTestCase {
         reveal(toggle)
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
     }
+    /// MP M-28: the home rows are read-only until the bottom 编辑 toggle (`aiNPC.edit`) is on.
+    private func startEditing(file: StaticString = #filePath, line: UInt = #line) {
+        let toggle = app.buttons["aiNPC.edit"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), file: file, line: line)
+        toggle.tap()
+    }
     private func editName(_ text: String) {
+        startEditing()
         app.buttons["aiNPC.row.name"].tap()
         let input = app.textFields["aiNPC.field.input"]
         XCTAssertTrue(input.waitForExistence(timeout: 5)); input.tap(); input.typeText(text)
@@ -36,6 +43,10 @@ final class MerchantStoreCharacterFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Voice ready"].exists)
         XCTAssertTrue(app.staticTexts["Sample address, Example District"].exists)
         XCTAssertFalse(app.staticTexts["Scene scopes (unavailable)"].exists)
+        // MP M-28: rows start read-only behind the bottom 编辑 toggle; once on, it reads 完成编辑.
+        XCTAssertEqual(app.buttons["aiNPC.edit"].label, "Edit")
+        startEditing()
+        XCTAssertEqual(app.buttons["aiNPC.edit"].label, "Done editing")
     }
     func testChineseRejectedBadgeAndReason() {
         launch("rejected", chinese: true)
@@ -49,9 +60,11 @@ final class MerchantStoreCharacterFlowTests: XCTestCase {
         launch("empty", chinese: true)
         XCTAssertTrue(app.staticTexts["给角色起个名字"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["审核中"].exists)
+        // MP read-only row fallback (G-7): 菜单与招牌.
+        XCTAssertTrue(app.staticTexts["菜单与招牌"].exists)
+        startEditing()
         app.buttons["aiNPC.row.voice"].tap()
         XCTAssertTrue(app.staticTexts["请先保存角色形象"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["填写菜单、招牌与营业信息"].exists)
     }
     func testDeniedRoleUsesSourceCopy() {
         launch("denied")
@@ -98,7 +111,7 @@ final class MerchantStoreCharacterFlowTests: XCTestCase {
     }
     func testPresetSelectionThenDiscardSheet() {
         launch("normal")
-        XCTAssertTrue(app.buttons["aiNPC.row.avatar"].waitForExistence(timeout: 10)); app.buttons["aiNPC.row.avatar"].tap()
+        XCTAssertTrue(app.buttons["aiNPC.row.avatar"].waitForExistence(timeout: 10)); startEditing(); app.buttons["aiNPC.row.avatar"].tap()
         XCTAssertTrue(app.navigationBars["Upload Character Look"].waitForExistence(timeout: 5))
         app.buttons["aiNPC.avatar.presets"].tap()
         XCTAssertTrue(app.buttons["aiNPC.preset.p23"].waitForExistence(timeout: 5)); app.buttons["aiNPC.preset.p23"].tap()
@@ -110,13 +123,13 @@ final class MerchantStoreCharacterFlowTests: XCTestCase {
     }
     func testPhotoUploadIsMarkedUnavailable() {
         launch("normal", chinese: true)
-        XCTAssertTrue(app.buttons["aiNPC.row.avatar"].waitForExistence(timeout: 10)); app.buttons["aiNPC.row.avatar"].tap()
+        XCTAssertTrue(app.buttons["aiNPC.row.avatar"].waitForExistence(timeout: 10)); startEditing(); app.buttons["aiNPC.row.avatar"].tap()
         app.buttons["aiNPC.avatar.photo"].tap()
         XCTAssertTrue(app.staticTexts["照片形象暂不可用。"].waitForExistence(timeout: 5))
     }
     func testVoiceEnrollRecordsSeparateConsentFirst() {
         launch("voiceEnroll")
-        XCTAssertTrue(app.buttons["aiNPC.row.voice"].waitForExistence(timeout: 10)); app.buttons["aiNPC.row.voice"].tap()
+        XCTAssertTrue(app.buttons["aiNPC.row.voice"].waitForExistence(timeout: 10)); startEditing(); app.buttons["aiNPC.row.voice"].tap()
         XCTAssertTrue(app.navigationBars["Record character voice"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["aiNPC.voice.hold"].isEnabled)
         tapSwitch("aiNPC.voice.consent")
@@ -130,7 +143,7 @@ final class MerchantStoreCharacterFlowTests: XCTestCase {
     }
     func testVoiceConsentDeclineStopsOnlyThisFeature() {
         launch("voiceEnroll", chinese: true)
-        XCTAssertTrue(app.buttons["aiNPC.row.voice"].waitForExistence(timeout: 10)); app.buttons["aiNPC.row.voice"].tap()
+        XCTAssertTrue(app.buttons["aiNPC.row.voice"].waitForExistence(timeout: 10)); startEditing(); app.buttons["aiNPC.row.voice"].tap()
         tapSwitch("aiNPC.voice.consent")
         let sample = app.buttons["aiNPC.voice.useSample"]; reveal(sample); sample.tap()
         let enroll = app.buttons["aiNPC.voice.enroll"]; reveal(enroll); enroll.tap()
@@ -139,7 +152,7 @@ final class MerchantStoreCharacterFlowTests: XCTestCase {
     }
     func testUncertainEnrollChecksStatus() {
         launch("voiceUnknown")
-        XCTAssertTrue(app.buttons["aiNPC.row.voice"].waitForExistence(timeout: 10)); app.buttons["aiNPC.row.voice"].tap()
+        XCTAssertTrue(app.buttons["aiNPC.row.voice"].waitForExistence(timeout: 10)); startEditing(); app.buttons["aiNPC.row.voice"].tap()
         tapSwitch("aiNPC.voice.consent")
         let sample = app.buttons["aiNPC.voice.useSample"]; reveal(sample); sample.tap()
         let enroll = app.buttons["aiNPC.voice.enroll"]; reveal(enroll); enroll.tap()
@@ -157,6 +170,7 @@ final class MerchantStoreCharacterFlowTests: XCTestCase {
         let row = app.buttons["aiNPC.row.mapPoint"]
         reveal(row)
         XCTAssertTrue(app.staticTexts["No map location selected yet"].exists)
+        startEditing()
         row.tap()
         XCTAssertTrue(app.staticTexts["Save roaming map point?"].waitForExistence(timeout: 5))
         app.buttons["Confirm and save"].tap()

@@ -36,6 +36,8 @@ public struct CityNodeRedemptionReview: Equatable, Identifiable {
     public private(set) var pendingScope: PendingScope?
     public private(set) var busy = false
     public var isAvailable: Bool { service?.canExecuteVerificationMutation == true }
+    /// Catalog key for the MP toast 非据点核销码 (a scanned/typed code that is not a city-node code).
+    public static let notCityNodeKey = "pqm.citynode.notCityNodeCode"
     public var scope: MerchantBusinessScope? {
         guard let service, let session = currentSession() else { return nil }
         return .init(realm: service.realm, accountID: session.accountID, epoch: session.epoch)
@@ -56,6 +58,9 @@ public struct CityNodeRedemptionReview: Equatable, Identifiable {
             let code = try CityNodeRedemptionCode(raw)
             guard let service, service.canExecuteVerificationMutation else { throw MerchantBusinessFailure.disabled }
             guard service.canExecuteSyntheticMutation || journal.isDurable else { throw MerchantBusinessFailure.journal }
+            // MP submitCityNodeRedeem: a code without the v1.{poiId}.citynode_{memberId} target is refused on the
+            // device (非据点核销码) and never sent, so no untargeted (coarse) redemption lock is created.
+            guard code.correlationTarget != nil else { failure = Self.notCityNodeKey; return }
             guard isCurrent() else { throw MerchantBusinessFailure.stale }
             guard let session = currentSession() else { throw APIError.unauthorized }
             capturedSession = session

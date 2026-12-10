@@ -24,21 +24,22 @@ final class MerchantBusinessFlowTests: XCTestCase {
         tap("merchant.business.row.customer.61001", app: app)
     }
     func testCRMCustomerAndTimelineAreReachable() {
-        let app = launch(); openCustomer(app)
+        // pq-merchant 12-10: as in the MP, 跟进与触达 and the note entry live in the 编辑标签与备注 sheet.
+        let app = launch(); openCustomer(app); tap("pqm.customerDetail.edit", app: app)
         let timeline = app.staticTexts["Example follow-up"]; reveal(timeline, app: app)
         XCTAssertTrue(timeline.waitForExistence(timeout: 5))
         let addNote = app.buttons["merchant.business.addNote"]; reveal(addNote, app: app)
         XCTAssertTrue(addNote.exists)
     }
     func testLocalNoteReviewCanBeCancelledWithoutSuccess() {
-        let app = launch(); openCustomer(app); tap("merchant.business.addNote", app: app)
+        let app = launch(); openCustomer(app); tap("pqm.customerDetail.edit", app: app); tap("merchant.business.addNote", app: app)
         let field = app.descendants(matching: .any)["merchant.business.editor.content"]; XCTAssertTrue(field.waitForExistence(timeout: 5)); field.tap(); field.typeText("Example note")
         app.buttons["merchant.business.editor.review"].tap()
         let cancel = app.buttons["merchant.business.cancelReview"]; XCTAssertTrue(cancel.waitForExistence(timeout: 5)); cancel.tap()
         XCTAssertFalse(app.staticTexts["Example submitted"].exists)
     }
     func testProductionDisabledPreviewHasNoDispatchButton() {
-        let app = launch("disabled"); openCustomer(app); tap("merchant.business.addNote", app: app)
+        let app = launch("disabled"); openCustomer(app); tap("pqm.customerDetail.edit", app: app); tap("merchant.business.addNote", app: app)
         let field = app.descendants(matching: .any)["merchant.business.editor.content"]; XCTAssertTrue(field.waitForExistence(timeout: 5)); field.tap(); field.typeText("Example note")
         app.buttons["merchant.business.editor.review"].tap()
         XCTAssertTrue(app.staticTexts["merchant.business.dispatchDisabled"].waitForExistence(timeout: 5)); XCTAssertFalse(app.buttons["merchant.business.confirm"].exists)

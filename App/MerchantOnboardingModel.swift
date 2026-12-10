@@ -84,7 +84,7 @@ final class MerchantOnboardingModel: ObservableObject {
         if step == 3, selectedImage != nil { errorKey = "merchant.onboarding.uploadSelectedFirst"; return }
         errorKey = draft.blocker(step: step)
         guard errorKey == nil else { return }
-        // Owner 2026-11-16: five steps — 1 店铺, 2 营业, 3 资质, 4 身份, 5 预览确认.
+        // MP apply/index.js STEP_TITLES: four steps — 1 基础信息, 2 经营信息, 3 资质信息, 4 预览确认 (with 经营者实名).
         step = min(MerchantOnboardingSteps.review, step + 1)
     }
     func select(_ item: PhotosPickerItem) async {
@@ -290,9 +290,10 @@ private enum MerchantOnboardingPhotoAdapter {
 }
 
 
-/// The onboarding wizard's step numbers (owner 2026-11-16 added 身份信息 before the review).
+/// The onboarding wizard's step numbers. pq-merchant 12-10: the MP has four steps (STEP_TITLES 基础信息 / 经营信息 /
+/// 资质信息 / 预览确认) and asks for 经营者实名 on the 预览确认 step, so the identity fields live on the review step.
 enum MerchantOnboardingSteps {
     static let identity = 4
-    static let review = 5
-    static let count = 5
+    static let review = 4
+    static let count = 4
 }

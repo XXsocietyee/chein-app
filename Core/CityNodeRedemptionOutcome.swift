@@ -93,9 +93,10 @@ public struct CityNodeRedemptionResult: Equatable {
             // The original endpoint permits couponId == 0 and reports !couponSkipped.
             // Do not invent a coupon/history ID or stronger issuance claim than its exact message.
             self.init(outcome: .redeemed(couponGranted: granted), message: message, unverifiedServerMessage: nil)
-        } else if code == 500, let message, Self.notRedeemed.contains(message),
+        } else if code == 500, let message, Self.notRedeemed.contains(message) || Self.codeRejected.contains(message),
                   body["data"] == nil || body["data"] == .null {
-            self.init(outcome: .failed, message: message, unverifiedServerMessage: nil)
+            // MP citynode-redeem-outcome.js: a code-check refusal (before any write) shows the next step, not the raw text.
+            self.init(outcome: .failed, message: Self.codeRejected.contains(message) ? Self.codeRejectedMessage : message, unverifiedServerMessage: nil)
         } else {
             // Even a decodable 400/401/403/500 business envelope is NOT a generic rollback receipt.
             self = Self.unknown(serverMessage: message)
@@ -107,12 +108,21 @@ public struct CityNodeRedemptionResult: Equatable {
     static func unknown(serverMessage: String? = nil) -> Self {
         .init(outcome: .unknown, message: unknownMessage, unverifiedServerMessage: serverMessage)
     }
-    /// Exact fixed58 pre-write/verification refusals and the explicitly transactional stock rollback.
+    /// Exact fixed58 pre-write refusals and the explicitly transactional stock rollback (MP `NOT_REDEEMED`,
+    /// which spells the two comma lines with a full-width comma; both spellings are kept).
     /// Preserve the original text; a new or slightly different message stays UNKNOWN.
     private static let notRedeemed: Set<String> = [
         "请先登录", "据点不存在", "无权核销该据点", "玩家未到店打卡,或该券已核销", "券库存不足,核销失败",
+        "玩家未到店打卡，或该券已核销", "券库存不足，核销失败"
+    ]
+    /// MP `codeRejected`: VerifyDynCodeUtil refusals before any database read. Failed (nothing redeemed), shown as
+    /// the MP's next-step line instead of the raw server word.
+    private static let codeRejected: Set<String> = [
         "核销码无效", "空码", "格式错误", "签名不匹配", "参数错误", "已过期", "非据点核销码", "核销码格式错误"
     ]
+    static var codeRejectedMessage: String {
+        W8Text.t("核销码无效或已过期，请让玩家刷新后重扫", "This code is invalid or expired. Ask the player to refresh it and scan again.")
+    }
     /// These are transport HTTP rejections from the existing service, not business body codes.
     /// The exact mini-app classifier treats only this finite set as a pre-dispatch refusal.
     static func transportRejection(_ error: Error) -> Self? {

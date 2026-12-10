@@ -215991,6 +215991,564 @@
         }
       }
     },
+    "pqm.apply.requiredLegend": {
+      "comment": "Merchant apply wizard head, under the step headline on steps 1-3",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fields marked * are required"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标 * 的是必填"
+          }
+        }
+      }
+    },
+    "pqm.apply.identityDone": {
+      "comment": "Merchant apply review step, 经营者实名 once the account is registered",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registered. To change your real-name details, contact Chein support."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已登记。如需变更实名信息，请联系平台客服。"
+          }
+        }
+      }
+    },
+    "pqm.citynode.notCityNodeCode": {
+      "comment": "City node redeem page: the scanned or typed code is not a city-node code, so nothing was sent (MP toast).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This isn't a city node code. Ask the player to show their city node code."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "非据点核销码"
+          }
+        }
+      }
+    },
+    "pqm.aiNpc.edit": {
+      "comment": "AI store character home: floating bottom toggle that makes the rows editable.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑"
+          }
+        }
+      }
+    },
+    "pqm.aiNpc.doneEditing": {
+      "comment": "AI store character home: floating bottom toggle that makes the rows read-only again.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done editing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成编辑"
+          }
+        }
+      }
+    },
+    "pqm.aiNpc.avatarSet": {
+      "comment": "AI store character home: read-only value of the character look row when a profile exists.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已设置"
+          }
+        }
+      }
+    },
+    "pqm.aiNpc.avatarUnset": {
+      "comment": "AI store character home: read-only value of the character look row when no profile exists.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not set"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未设置"
+          }
+        }
+      }
+    },
+    "pqm.aiNpc.personaEmpty": {
+      "comment": "AI store character home: personality row value when nothing is set.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a personality"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择性格"
+          }
+        }
+      }
+    },
+    "pqm.aiNpc.knowledgeEmpty": {
+      "comment": "AI store character home: store knowledge row value when nothing is set.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu & signatures"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "菜单与招牌"
+          }
+        }
+      }
+    },
+    "pqm.decor.namePlaceholder": {
+      "comment": "comment: Merchant brand center identity header, shown when the store has no name yet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add your store name"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "填写店铺名称"
+          }
+        }
+      }
+    },
+    "pqm.decor.editLogo": {
+      "comment": "comment: Merchant brand center identity header, VoiceOver hint on the logo/name row that opens the profile editor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change store logo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改店铺 Logo"
+          }
+        }
+      }
+    },
+    "pqm.decor.editCover": {
+      "comment": "comment: Merchant brand center, VoiceOver label on the cover image tile that opens the decor editor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change cover image"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改封面图"
+          }
+        }
+      }
+    },
+    "pqm.decor.coverLabel": {
+      "comment": "comment: Merchant brand center, VoiceOver label on the read-only cover image",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Store cover"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "店铺封面"
+          }
+        }
+      }
+    },
+    "pqm.decor.addCover": {
+      "comment": "comment: Merchant brand center, placeholder inside the empty cover image tile",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a store cover"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加店铺封面"
+          }
+        }
+      }
+    },
+    "pqm.decor.qualification": {
+      "comment": "comment: Merchant brand center row shown only before the merchant identity is active",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Application materials"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "入驻资料"
+          }
+        }
+      }
+    },
+    "pqm.decor.qualification.value": {
+      "comment": "comment: Merchant brand center, trailing value of the 入驻资料 row",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "License · brand materials"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "执照 · 品牌材料"
+          }
+        }
+      }
+    },
+    "pqm.coop.capacityValue %@": {
+      "comment": "comment: Merchant hosting settings, 接待人数 row value; %@ is the number entered",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ guests"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 人"
+          }
+        }
+      }
+    },
+    "pqm.coop.capacityPlaceholder": {
+      "comment": "comment: Merchant hosting settings, empty 接待人数 row value",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a number"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "填写人数"
+          }
+        }
+      }
+    },
+    "pqm.coop.availableTimePlaceholder": {
+      "comment": "comment: Merchant hosting settings, empty 可承接时间 row value",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add time slots"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "填写时段"
+          }
+        }
+      }
+    },
+    "pqm.coop.demandPlaceholder": {
+      "comment": "comment: Merchant hosting settings, empty 合作诉求 card text",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What kind of partnership do you want?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "想要什么样的合作"
+          }
+        }
+      }
+    },
+    "pqm.gallery.discardBody": {
+      "comment": "comment: Merchant store gallery, body of the 还没有保存 discard confirm",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you leave, these gallery changes won't be kept."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "离开后，本次相册修改不会保留。"
+          }
+        }
+      }
+    },
+    "pqm.predict.bets %lld": {
+      "comment": "Merchant prediction inbox card, how many players picked this round",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld picked this round"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个人选了这一轮"
+          }
+        }
+      }
+    },
+    "pqm.predict.noBets": {
+      "comment": "Merchant prediction inbox card, nobody picked this round",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nobody has picked this round yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这一轮还没有人选"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.timeline.requested": {
+      "comment": "Merchant aftercare detail, 处理记录 timeline first node",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Player requested a refund"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "玩家提交退款申请"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.timeline.takeover": {
+      "comment": "Merchant aftercare detail, 处理记录 timeline node when the platform took over",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No merchant reply in time, handed to platform support"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商家超时未表态，已转平台客服"
+          }
+        }
+      }
+    },
+    "pqm.customers.export": {
+      "comment": "Merchant customers 管理 menu row: export masked customer data (opens the engagement workspace)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出"
+          }
+        }
+      }
+    },
+    "pqm.customerDetail.edit": {
+      "comment": "Merchant customer detail, 标签与备注 card footer button that opens the tags & notes sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑"
+          }
+        }
+      }
+    },
+    "pqm.customerDetail.editorTitle": {
+      "comment": "Merchant customer detail: title of the tags / notes / history sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit tags & notes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑标签与备注"
+          }
+        }
+      }
+    },
+    "pqm.customerDetail.tagsLabel": {
+      "comment": "Merchant customer tags & notes sheet: shop tags section header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Customer tags"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "客户标签"
+          }
+        }
+      }
+    },
+    "pqm.customerDetail.noShopTags": {
+      "comment": "Merchant customer tags & notes sheet: empty shop tags line",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No shop tags yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有店内标签"
+          }
+        }
+      }
+    },
+    "pqm.customerDetail.notesLabel": {
+      "comment": "Merchant customer tags & notes sheet: note section header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Customer notes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "客户备注"
+          }
+        }
+      }
+    },
     "npcQuick.publicRules.title": {
       "extractionState": "manual",
       "localizations": {

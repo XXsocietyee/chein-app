@@ -136,8 +136,9 @@ public struct MerchantBusinessSection: Equatable, Identifiable {
 }
 /// Presentation-only predicates over an already validated, currently loaded page.
 /// They never change server queries, totals, capabilities or mutation baselines.
+/// Case order is the MP manage tab order (reviews/view-model.js MANAGE_REVIEW_FILTERS): 全部 · 待回复 · 低分 · 有图 · 平台复审中.
 public enum MerchantReviewFilter: String, CaseIterable, Hashable {
-    case all, pending, low, photos
+    case all, pending, low, photos, platform
     public func matches(_ row: MerchantBusinessRecord) -> Bool {
         guard row.kind == .review else { return false }
         switch self {
@@ -145,6 +146,9 @@ public enum MerchantReviewFilter: String, CaseIterable, Hashable {
         case .pending: return row.fields["canReply"]?.bool == true && row.fields.mbText("merchantReply") == nil
         case .low: return (row.fields["rating"]?.integer).map { $0 <= 3 } ?? false
         case .photos: return !(row.fields["imageUrls"]?.array ?? []).isEmpty
+        // Server `filter=platform` (MerchantReviewMapper manageUnderPlatformReview): awaiting platform review,
+        // or a report whose platform audit task is still open (`underPlatformReview`).
+        case .platform: return row.fields.mbText("status") == "PENDING_REVIEW" || row.fields["underPlatformReview"]?.bool == true
         }
     }
 }

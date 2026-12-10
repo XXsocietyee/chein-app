@@ -290,6 +290,14 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
                     .foregroundStyle(CYColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
+                // pq-merchant 12-10 (apply/index.wxml:18): 标 * 的是必填 under the headline on steps 1-3.
+                if model.step < MerchantOnboardingSteps.review {
+                    Text("pqm.apply.requiredLegend")
+                        .cyText(.meta)
+                        .foregroundStyle(CYColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("merchant.onboarding.requiredLegend")
+                }
             }
             .listRowInsets(EdgeInsets(top: CYSpacing.md, leading: CYSpacing.pageHorizontal, bottom: CYSpacing.sm, trailing: CYSpacing.pageHorizontal))
             .listRowBackground(Color.clear)
@@ -297,11 +305,10 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
     }
     private var heroSubtitle: LocalizedStringKey {
         switch model.step {
-        // pp4: the source STEP_HEADLINES (apply/index.js:13); the native identity step uses the 经营者实名 label.
+        // The source STEP_HEADLINES (apply/index.js:13); 经营者实名 sits inside 确认这份入驻信息 (step 4), as in the MP.
         case 1: return "merchant.onboarding.headline.1"
         case 2: return "merchant.onboarding.headline.2"
         case 3: return "merchant.onboarding.headline.3"
-        case MerchantOnboardingSteps.identity: return "merchant.onboarding.headline.identity"
         default: return "merchant.onboarding.headline.review"
         }
     }
@@ -344,11 +351,10 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
             case 1: basicSection
             case 2: businessSection
             case 3: licenseSection
-            case MerchantOnboardingSteps.identity: MerchantOnboardingIdentitySection(model: model)
             default: reviewSection
             }
-            // The identity step shows its field errors under the fields; the page-level line would repeat them.
-            if let error = model.errorKey, !(model.step == MerchantOnboardingSteps.identity && error.hasPrefix("merchant.onboarding.identity.")) {
+            // The review step shows identity field errors under the 经营者实名 fields; the page-level line would repeat them.
+            if let error = model.errorKey, !(model.step == MerchantOnboardingSteps.review && error.hasPrefix("merchant.onboarding.identity.")) {
                 Section { Text(LocalizedStringKey(error)).foregroundStyle(CYColor.dangerText).accessibilityIdentifier("merchant.onboarding.error") }
             }
             if model.isBusy {
@@ -363,27 +369,25 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
         .questifyBottomAction {
             Group {
                 if model.step < MerchantOnboardingSteps.review {
-                    // Figma 182:7628: on the identity step 继续 waits for the consent box, with the reason above it.
-                    let needsConsent = model.step == MerchantOnboardingSteps.identity && !model.draft.identityConsent
+                    // Code r3: 上一步 is the secondary beside 下一步 in the one bottom bar (not alone in a white card).
+                    onboardingButtonRow {
+                        CYPillButton("merchant.onboarding.next") { model.next() }
+                            .accessibilityIdentifier("merchant.onboarding.next")
+                    }
+                } else {
+                    // MP apply/index.js validate(): on 预览确认 the only gate is 经营者实名 (registered, or both fields
+                    // plus the consent box); 提交申请 stays disabled until then, with the reason above it (Figma 182:7628).
+                    // Missing answers from steps 1-3 still jump back to that step (HANDOFF-R1 MR-01 / MR-11).
+                    let identityHint = reviewIdentityBlocker
                     VStack(spacing: CYSpacing.sm) {
-                        if needsConsent {
-                            Text("merchant.onboarding.identity.required.consent")
+                        if let identityHint {
+                            Text(LocalizedStringKey(identityHint))
                                 .cyText(.meta)
                                 .foregroundStyle(CYColor.textSecondary)
                                 .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("merchant.onboarding.identity.consentHint")
                         }
-                        // Code r3: 上一步 is the secondary beside 下一步 in the one bottom bar (not alone in a white card).
-                        onboardingButtonRow {
-                            CYPillButton("merchant.onboarding.next") { model.next() }
-                                .disabled(needsConsent)
-                                .accessibilityHint(needsConsent ? Text("merchant.onboarding.identity.required.consent") : Text(verbatim: ""))
-                                .accessibilityIdentifier("merchant.onboarding.next")
-                        }
-                    }
-                } else {
-                    // HANDOFF-R1 MR-01 / MR-11: the primary stays enabled and jumps to what is missing.
-                    VStack(spacing: CYSpacing.sm) {
                         Text("r1merchant.onboarding.consent", tableName: "DesignR1Merchant")
                             .cyText(.meta)
                             .foregroundStyle(CYColor.textSecondary)
@@ -391,7 +395,7 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
                             .fixedSize(horizontal: false, vertical: true)
                         onboardingButtonRow {
                         CYPillButton("r1merchant.onboarding.submit", tableName: "DesignR1Merchant") {
-                            if model.draft.blocker() != nil || model.draft.identityBlocker() != nil || model.draft.consentBlocker() != nil {
+                            if model.draft.blocker() != nil {
                                 let step = firstIncompleteStep
                                 model.step = step
                                 model.errorKey = model.draft.blocker(step: step)
@@ -401,6 +405,8 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
                                 model.prepare(); showSubmitConfirmation = model.confirmation != nil
                             }
                         }
+                        .disabled(identityHint != nil)
+                        .accessibilityHint(identityHint.map { Text(LocalizedStringKey($0)) } ?? Text(verbatim: ""))
                         .accessibilityIdentifier("merchant.onboarding.submit")
                         }
                     }
@@ -480,8 +486,9 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
         }
     }
     private var licenseSection: some View {
+        // pq-merchant 12-10: the MP asks for the identity status only on step 4 (apply/index.js ensureIdentityStatus),
+        // so step 3 is 营业执照 + 品牌形象图（选填） only.
         Group {
-            identitySection
             Section("merchant.onboarding.step.3") {
                 if model.draft.license != nil {
                     Label("merchant.onboarding.licenseUploaded", systemImage: "checkmark.circle")
@@ -506,7 +513,6 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
             MerchantOnboardingBrandImagesEditor(model: model, pickerPresented: $showBrandPhotos,
                 uploadConfirmationPresented: $showBrandUploadConfirmation)
         }
-        .task { if model.coordinator.identityGate == .unchecked { await model.checkIdentity() } }
     }
     private var reviewSection: some View {
         Group {
@@ -536,11 +542,8 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
             if model.draft.brandImages?.urls.isEmpty == false {
                 Section("merchant.onboardingBrand.title") { MerchantOnboardingBrandImageRows(images: model.draft.brandImages) }
             }
-            // Owner 2026-11-16: the identity group, with the ID number masked (110***********1234).
-            Section {
-                reviewRow("merchant.onboarding.identity.realName", model.draft.realName)
-                reviewRow("merchant.onboarding.identity.idCard", model.draft.idCardNumber.masked)
-            } header: { reviewHeader(group: MerchantOnboardingSteps.identity) }
+            // pq-merchant 12-10 (apply/index.wxml:220-245): 经营者实名 closes the review — the two fields and the consent
+            // box while unregistered, or only the 已登记 line once the account is registered.
             identitySection
         }
         .task { if model.coordinator.identityGate == .unchecked { await model.checkIdentity() } }
@@ -569,27 +572,45 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
         }
         .accessibilityIdentifier("merchant.onboarding.review.edit.\(group)")
     }
-    /// The first step with a missing answer; 4 when the draft is complete.
+    /// The first of steps 1-3 with a missing answer; the review step when they are complete.
     private var firstIncompleteStep: Int {
-        (1...MerchantOnboardingSteps.identity).first { model.draft.blocker(step: $0) != nil } ?? MerchantOnboardingSteps.review
+        (1..<MerchantOnboardingSteps.review).first { model.draft.blocker(step: $0) != nil } ?? MerchantOnboardingSteps.review
+    }
+    /// MP publisherIdentity.identitySatisfied: a registered account passes; otherwise name, ID number and consent.
+    private var reviewIdentityBlocker: String? {
+        if model.coordinator.identityGate == .registered { return nil }
+        return model.draft.identityBlocker() ?? model.draft.consentBlocker()
     }
     private func reviewRow(_ key: String, _ value: String) -> some View {
         // polish-d-r1: plain rows inside the grouped section — one card with dividers, not a card per row.
         CYListRow(LocalizedStringKey(key), trailing: .value(value.isEmpty ? "—" : value))
     }
-    private var identitySection: some View {
-        Section("merchant.onboarding.identity.title") {
-            switch model.coordinator.identityGate {
-            case .registered: CYStatusChip("merchant.onboarding.identity.registered", tone: .success, systemImage: "checkmark")
-            case .checking: CYSkeleton(label: "merchant.onboarding.identity.checking")
-            case .required:
-                // Parity apply P0: not a blocker any more; the identity entered in step 4 is registered on submit.
-                Text("merchant.onboarding.identity.registerOnSubmit").accessibilityIdentifier("merchant.onboarding.identityGate")
-                Text("merchant.onboarding.identity.regionalGate").font(.footnote).foregroundStyle(.secondary)
-                Button("merchant.onboarding.identity.recheck") { Task { await model.checkIdentity() } }
-            case .unchecked, .unavailable:
-                Text("merchant.onboarding.identity.unavailable")
-                Button("merchant.onboarding.identity.recheck") { Task { await model.checkIdentity() } }
+    @ViewBuilder private var identitySection: some View {
+        switch model.coordinator.identityGate {
+        case .registered:
+            // MP identityDoneHint: 已登记。如需变更实名信息，请联系平台客服。
+            Section("merchant.onboarding.headline.identity") {
+                CYStatusChip("merchant.onboarding.identity.registered", tone: .success, systemImage: "checkmark")
+                Text("pqm.apply.identityDone")
+                    .cyText(.meta)
+                    .foregroundStyle(CYColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("merchant.onboarding.identity.done")
+            }
+        case .checking:
+            Section("merchant.onboarding.headline.identity") { CYSkeleton(label: "merchant.onboarding.identity.checking") }
+        case .required, .unchecked, .unavailable:
+            // MP loadIdentityStatus treats a failed read as unregistered: the fields stay on screen either way.
+            MerchantOnboardingIdentitySection(model: model)
+            Section {
+                if model.coordinator.identityGate == .required {
+                    // Parity apply P0: the identity entered here is registered first when the application is submitted.
+                    Text("merchant.onboarding.identity.registerOnSubmit").accessibilityIdentifier("merchant.onboarding.identityGate")
+                    Text("merchant.onboarding.identity.regionalGate").font(.footnote).foregroundStyle(.secondary)
+                } else {
+                    Text("merchant.onboarding.identity.unavailable")
+                    Button("merchant.onboarding.identity.recheck") { Task { await model.checkIdentity() } }
+                }
             }
         }
     }
@@ -739,7 +760,8 @@ struct MerchantOnboardingIdentitySection: View {
                 fieldError(idError, id: "idCard")
             }
         } header: {
-            Text("merchant.onboarding.identity.title")
+            // MP sec-label 经营者实名 (apply/index.wxml:220).
+            Text("merchant.onboarding.headline.identity")
         } footer: {
             Label { Text("merchant.onboarding.identity.privacy") } icon: { Image(systemName: "lock.fill") }
                 .cyText(.meta)
@@ -840,7 +862,7 @@ struct MerchantOnboardingIdentitySection: View {
     }
 }
 
-/// Figma 182:7693: N equal segments, filled up to the current step. Announced as "第 4 步，共 5 步".
+/// Figma 182:7693: N equal segments, filled up to the current step. Announced as "第 3 步，共 4 步".
 struct MerchantOnboardingProgressBar: View {
     let step: Int
     let count: Int
