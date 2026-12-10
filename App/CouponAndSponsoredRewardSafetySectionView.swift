@@ -82,34 +82,39 @@ public struct CouponAndSponsoredRewardSafetySnapshot: Equatable, Sendable {
         rows: [
             CouponSponsoredSafetyRow(
                 kind: .w205CouponRuntimeJourney,
-                title: "w2-05 卡券运行态只读核验链路",
-                summary: "卡券列表、详情、核销码展示与状态回读严格遵循服务端事实，不伪造本地核销成功",
-                evidenceText: "couponRuntime.readOnlyConfirm 已挂载 · 禁止本地自造核销回执",
+                title: couponSafetyCopy("coupon.safety.row.journey.title", "w2-05 coupon runtime read-only check"),
+                summary: couponSafetyCopy("coupon.safety.row.journey.summary", "Coupon lists, details, redeem codes and status readback follow the server exactly; no local redemption is ever faked"),
+                evidenceText: couponSafetyCopy("coupon.safety.row.journey.evidence", "couponRuntime.readOnlyConfirm mounted · no locally made redemption receipts"),
                 isCompliant: true
             ),
             CouponSponsoredSafetyRow(
                 kind: .gW07PoolDisclosure,
-                title: "G-W07 赞助奖池透明披露",
-                summary: "完整展示赞助商主体、奖池余量、使用门槛、有效期与非现金兑换声明",
-                evidenceText: "赞助方与有效期齐备 · 非现金声明已固定展示",
+                title: couponSafetyCopy("coupon.safety.row.pool.title", "G-W07 sponsored pool disclosure"),
+                summary: couponSafetyCopy("coupon.safety.row.pool.summary", "Shows the sponsor, pool balance, usage threshold, validity and the non-cash notice in full"),
+                evidenceText: couponSafetyCopy("coupon.safety.row.pool.evidence", "Sponsor and validity present · non-cash notice always shown"),
                 isCompliant: true
             ),
             CouponSponsoredSafetyRow(
                 kind: .frozenVoucherReadbackProtection,
-                title: "冻结券与未知结果回读保护",
-                summary: "处于 FROZEN 或网络结果未知的券码立即锁定操作按钮，仅允许服务端只读刷新核对",
-                evidenceText: "FROZEN 状态禁止重复提交 · 仅提供重新回读",
+                title: couponSafetyCopy("coupon.safety.row.frozen.title", "Frozen and unknown-result coupon protection"),
+                summary: couponSafetyCopy("coupon.safety.row.frozen.summary", "Coupons that are FROZEN or have an unknown network result lock their actions at once; only a read-only server refresh is allowed"),
+                evidenceText: couponSafetyCopy("coupon.safety.row.frozen.evidence", "No resubmits while FROZEN · readback only"),
                 isCompliant: true
             ),
             CouponSponsoredSafetyRow(
                 kind: .sponsoredRewardCapabilitiesGate,
-                title: "SponsoredRewardCapabilities 默认关闭围栏",
-                summary: "未审阅的赞助奖池申领与核销写接口默认全部关闭，不触发任何网络写请求",
+                title: couponSafetyCopy("coupon.safety.row.capabilities.title", "SponsoredRewardCapabilities off by default"),
+                summary: couponSafetyCopy("coupon.safety.row.capabilities.summary", "Unreviewed sponsored pool claim and redeem writes stay off by default and never send a network write"),
                 evidenceText: "SponsoredRewardCapabilities.disabled = true",
                 isCompliant: true
             )
         ]
     )
+}
+
+/// Copy for the String-typed safety texts; follows the in-app language choice, falling back to the system.
+fileprivate func couponSafetyCopy(_ key: StaticString, _ english: String.LocalizationValue) -> String {
+    String(localized: LocalizedStringResource(key, defaultValue: english, locale: AppLanguageRuntime.active?.locale ?? .current))
 }
 
 @MainActor
@@ -123,13 +128,13 @@ public struct CouponAndSponsoredRewardSafetySectionView: View {
     public var body: some View {
         Section {
             VStack(alignment: .leading, spacing: 8) {
-                Text(verbatim: "卡券运行态与赞助奖池安全审计")
+                Text("coupon.safety.title")
                     .cyText(.cardTitle)
                     .accessibilityIdentifier("couponSponsoredSafety.title")
 
                 Text(verbatim: Self.overallStatusText(for: snapshot))
-                    .font(.subheadline)
-                    .foregroundStyle(snapshot.isAllCompliant ? .green : .red)
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(snapshot.isAllCompliant ? CYColor.successText : CYColor.dangerText)
                     .accessibilityIdentifier("couponSponsoredSafety.overallStatus")
 
                 Text(verbatim: Self.couponJourneyStatusText(for: snapshot))
@@ -151,7 +156,7 @@ public struct CouponAndSponsoredRewardSafetySectionView: View {
             .padding(.vertical, 4)
 
             if snapshot.rows.isEmpty {
-                Text(verbatim: "暂无卡券与赞助奖池安全检查项")
+                Text("coupon.safety.empty")
                     .cyText(.bodyCompact)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("couponSponsoredSafety.empty")
@@ -166,32 +171,32 @@ public struct CouponAndSponsoredRewardSafetySectionView: View {
 
     public static func overallStatusText(for snapshot: CouponAndSponsoredRewardSafetySnapshot) -> String {
         snapshot.isAllCompliant
-            ? "整体状态：卡券与赞助奖池四大安全围栏全部生效（\(snapshot.compliantRowCount)/\(snapshot.rows.count)）"
-            : "整体状态：存在未生效的卡券或赞助奖池安全围栏（\(snapshot.compliantRowCount)/\(snapshot.rows.count)）"
+            ? couponSafetyCopy("coupon.safety.overall.ok", "Overall: all four coupon and sponsored pool safeguards are on (\(snapshot.compliantRowCount)/\(snapshot.rows.count))")
+            : couponSafetyCopy("coupon.safety.overall.fail", "Overall: some coupon or sponsored pool safeguards are not on (\(snapshot.compliantRowCount)/\(snapshot.rows.count))")
     }
 
     public static func couponJourneyStatusText(for snapshot: CouponAndSponsoredRewardSafetySnapshot) -> String {
         snapshot.couponRuntimeReadOnlyJourneyVerified
-            ? "w2-05 卡券运行态：只读回读与核销状态核验已就绪"
-            : "w2-05 卡券运行态：只读回读或核销状态核验未就绪"
+            ? couponSafetyCopy("coupon.safety.journey.ok", "w2-05 coupon runtime: read-only readback and redeem status check ready")
+            : couponSafetyCopy("coupon.safety.journey.fail", "w2-05 coupon runtime: read-only readback or redeem status check not ready")
     }
 
     public static func poolDisclosureStatusText(for snapshot: CouponAndSponsoredRewardSafetySnapshot) -> String {
         snapshot.sponsoredPoolDisclosureComplete
-            ? "G-W07 奖池披露：赞助主体、有效期与非现金声明已齐备"
-            : "G-W07 奖池披露：赞助主体或非现金声明缺失"
+            ? couponSafetyCopy("coupon.safety.pool.ok", "G-W07 pool disclosure: sponsor, validity and non-cash notice all present")
+            : couponSafetyCopy("coupon.safety.pool.fail", "G-W07 pool disclosure: sponsor or non-cash notice missing")
     }
 
     public static func frozenVoucherStatusText(for snapshot: CouponAndSponsoredRewardSafetySnapshot) -> String {
         snapshot.frozenVoucherReadbackProtected
-            ? "冻结券回读保护：FROZEN 锁定与防重放回读已启用"
-            : "冻结券回读保护：FROZEN 锁定或防重放回读未启用"
+            ? couponSafetyCopy("coupon.safety.frozen.ok", "Frozen coupon protection: FROZEN lock and replay-safe readback on")
+            : couponSafetyCopy("coupon.safety.frozen.fail", "Frozen coupon protection: FROZEN lock or replay-safe readback off")
     }
 
     public static func capabilitiesGateStatusText(for snapshot: CouponAndSponsoredRewardSafetySnapshot) -> String {
         snapshot.sponsoredRewardCapabilitiesFailClosed
-            ? "SponsoredRewardCapabilities：默认关闭（Fail-Closed）已核验"
-            : "SponsoredRewardCapabilities：存在未授权开启项"
+            ? couponSafetyCopy("coupon.safety.capabilities.ok", "SponsoredRewardCapabilities: off by default (fail-closed) verified")
+            : couponSafetyCopy("coupon.safety.capabilities.fail", "SponsoredRewardCapabilities: something is on without approval")
     }
 }
 
@@ -205,16 +210,18 @@ private struct CouponSponsoredSafetyRowView: View {
                 Text(verbatim: row.title)
                     .cyText(.bodyMedium)
                 Spacer()
-                Text(verbatim: row.isCompliant ? "已生效" : "待修复")
-                    .cyText(.meta)
-                    .foregroundStyle(row.isCompliant ? .green : .red)
+                if row.isCompliant {
+                    CYStatusChip("coupon.safety.row.active", tone: .success)
+                } else {
+                    CYStatusChip("coupon.safety.row.needsFix", tone: .danger)
+                }
             }
 
             Text(verbatim: row.summary)
                 .cyText(.meta)
                 .foregroundStyle(.secondary)
 
-            Text(verbatim: "核验凭据：\(row.evidenceText)")
+            Text("coupon.safety.row.evidence \(row.evidenceText)")
                 .cyText(.caption)
                 .foregroundStyle(.secondary)
         }

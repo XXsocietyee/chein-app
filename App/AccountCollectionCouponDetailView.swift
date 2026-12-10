@@ -45,7 +45,7 @@ import UIKit
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .appNavigationTitle(showsLiveCode ? "couponCode.show" : "accountCollection.coupon.detail")
         .navigationBarTitleDisplayMode(.inline)
         .cyDomainScreen(.player)
@@ -99,37 +99,40 @@ import UIKit
         let appearance = viewPresentation
         let presentation = appearance.permit
         let offeredRequest = request
-        return List {
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
             if model.isLoading || model.loadedRequest != offeredRequest {
                 CYSkeleton(variant: .detail, label: "accountCollection.loading")
-                    .listRowBackground(Color.clear)
                     .accessibilityIdentifier("accountCollection.coupon.detail.loading")
             }
             else if let issue = model.issue(for: offeredRequest) {
                 AccountCollectionIssueView(issue: issue, retry: { model.schedule(request: offeredRequest, reader: reader, presentation: presentation) })
             } else if let coupon = model.detail(for: offeredRequest), coupon.id == id {
-                Section {
+                CYGroupedCard {
                     AccountCollectionCouponRow(coupon: coupon)
-                        .questifyCardListRow()
                         .accessibilityIdentifier("accountCollection.coupon.detail.header")
                 }
-                .listRowBackground(CYDS.Tone.card)
                 if coupon.status == .unused, let makeCode {
-                    Section {
+                    CYGroupedCard {
                         let destination = OwnedCouponCodeDestination(selection: selection)
+                        let startsLater = coupon.futureStartDay(relativeTo: Date()) != nil
                         NavigationLink {
                             OwnedCouponCodeDestinationView(destination: destination, reader: reader, factory: makeCode).id(destination.id)
                         } label: {
-                            if coupon.futureStartDay(relativeTo: Date()) != nil {
-                                Label("accountCollection.coupon.viewAvailability", systemImage: "calendar")
-                            } else {
-                                Label("couponCode.show", systemImage: "qrcode")
-                            }
-                        }.accessibilityIdentifier("couponCode.open")
+                            CYCardRow(systemImage: startsLater ? "calendar" : "qrcode",
+                                      title: startsLater ? "accountCollection.coupon.viewAvailability" : "couponCode.show",
+                                      trailing: {
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(CYDS.Tone.text3)
+                                    .accessibilityHidden(true)
+                            })
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("couponCode.open")
                     }
-                    .listRowBackground(CYDS.Tone.card)
                 }
-                Section("accountCollection.coupon.validity") {
+                metadataSection("accountCollection.coupon.validity") {
                     AccountCollectionCouponDate(label: "accountCollection.coupon.validFrom", value: coupon.startTime)
                     AccountCollectionCouponDate(label: "accountCollection.coupon.validUntil", value: coupon.endTime)
                     if AccountCollectionCoupon.calendarDay(coupon.startTime) == nil,
@@ -137,27 +140,22 @@ import UIKit
                         Text("accountCollection.coupon.validityUnknown")
                     }
                 }
-                .listRowBackground(CYDS.Tone.card)
                 if let destination = shopDestination(coupon) {
-                    Section {
-                        Button {
-                            Task { _ = await NativePlatformMapOpener().open(destination) }
-                        } label: {
-                            Label("accountCollection.coupon.navigate", systemImage: "arrow.triangle.turn.up.right.diamond")
-                        }
-                        .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
-                        .accessibilityIdentifier("accountCollection.coupon.navigate")
+                    CYGroupedCard {
+                        CYCardRow(systemImage: "arrow.triangle.turn.up.right.diamond",
+                                  title: "accountCollection.coupon.navigate",
+                                  action: { Task { _ = await NativePlatformMapOpener().open(destination) } })
+                            .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
+                            .accessibilityIdentifier("accountCollection.coupon.navigate")
                     }
-                    .listRowBackground(CYDS.Tone.card)
                 }
                 if AccountCollectionCoupon.calendarDay(coupon.receivedTime) != nil || AccountCollectionCoupon.calendarDay(coupon.usedTime) != nil {
-                    Section("accountCollection.coupon.history") {
+                    metadataSection("accountCollection.coupon.history") {
                         AccountCollectionCouponDate(label: "accountCollection.coupon.received", value: coupon.receivedTime)
                         AccountCollectionCouponDate(label: "accountCollection.coupon.used", value: coupon.usedTime)
                     }
-                    .listRowBackground(CYDS.Tone.card)
                 }
-                Section {
+                CYGroupedCard {
                     Label {
                         if coupon.status == .unused, makeCode != nil {
                             Text("couponCode.authority")
@@ -168,14 +166,13 @@ import UIKit
                         }
                     } icon: { Image(systemName:"info.circle").accessibilityHidden(true) }
                     .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .listRowBackground(CYDS.Tone.card)
             }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .background(CYDS.Tone.bg)
-        .contentMargins(.horizontal, CYDS.Space.pageX, for: .scrollContent)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { model.schedule(request: offeredRequest, reader: reader, presentation: presentation) } label: { Label("accountCollection.refresh", systemImage: "arrow.clockwise") }
@@ -198,6 +195,22 @@ import UIKit
         .onDisappear {
             appearance.end(model: model)
             if viewPresentation === appearance { viewPresentation = OwnedCouponReadViewPresentation() }
+        }
+    }
+
+    /// Liquid Dark grouped section: a small header over one card, rows separated by spacing (no dividers).
+    private func metadataSection<Rows: View>(_ title: LocalizedStringKey, @ViewBuilder rows: () -> Rows) -> some View {
+        let content = rows()
+        return VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text(title)
+                .cyText(.label)
+                .foregroundStyle(CYDS.Tone.text2)
+                .padding(.horizontal, CYDS.Space.x4)
+                .accessibilityAddTraits(.isHeader)
+            CYGroupedCard {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) { content }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 

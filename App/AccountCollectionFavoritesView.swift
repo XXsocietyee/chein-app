@@ -55,8 +55,11 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
             if showsCityNodesTab && selectedTab == .cityNodes {
                 // mylike.wxml nodes tab: signed out is 登录后查看收藏 + 登录, same as the other tabs.
                 if !reader.isAuthenticated {
-                    List { AccountCollectionIssueView(issue: .login, favorites: true) }
-                        .listStyle(.insetGrouped)
+                    ScrollView {
+                        AccountCollectionIssueView(issue: .login, favorites: true)
+                            .padding(.horizontal, CYDS.Space.pageX)
+                            .padding(.top, CYDS.Space.x8)
+                    }
                 } else {
                     AccountCollectionFavoriteNodesView()
                 }
@@ -76,6 +79,7 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
                 })
             }
         }
+        .cyLiquidCanvas()
         .cyPageTitle("accountCollection.favorites.title")
         .cyHideTabBar()
         .task(id: gateKey) { await gateModel.load(reader: { reader }, gate: { communityGate }) }
@@ -103,7 +107,8 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
     @State private var skeletonShown = false
     private var isLoadingNow: Bool { (model.state.isLoading && model.state.visibleRows(scope: key.scope).isEmpty) || model.state.loadedScope != key.scope }
     var body: some View {
-        List {
+        ScrollView {
+            LazyVStack(spacing: CYDS.Space.x3) {
             if reader.isOfflineExample { Label("accountCollection.offlineExample", systemImage: "testtube.2").font(.footnote).foregroundStyle(.secondary) }
             if !reader.isAuthenticated { AccountCollectionIssueView(issue: .login, favorites: true) }
             else if !reader.isConfigured { AccountCollectionIssueView(issue: .notConfigured) }
@@ -130,11 +135,13 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
                     .accessibilityIdentifier("accountCollection.favorites.recommendNote")
                 }
                 if model.state.visibleRows(scope: key.scope).filter({ !unliked.contains($0.id) }).isEmpty {
-                    ContentUnavailableView("accountCollection.favorites.empty", systemImage: "tray")
+                    CYEmptyState(systemImage: "tray", "accountCollection.favorites.empty")
                         .accessibilityIdentifier("accountCollection.favorites.empty").listRowBackground(Color.clear)
                 }
                 ForEach(Array(model.state.visibleRows(scope: key.scope).filter { !unliked.contains($0.id) }.enumerated()), id: \.element.id) { _, topic in
+                    CYGroupedCard {
                     Button { onOpenTopic(topic.id) } label: { AccountCollectionFavoriteCard(topic: topic) }
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("accountCollection.favorite.\(topic.id)")
                         .overlay(alignment: .topTrailing) {
                             HStack(spacing: 0) {
@@ -160,6 +167,7 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
                                   model.state.moreIssue == nil else { return }
                             Task { await loadMore() }
                         }
+                    }
                 }
                 if let issue = model.state.moreIssue {
                     AccountCollectionIssueView(issue: issue, retry: { Task { await loadMore() } })
@@ -171,8 +179,10 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
                         .frame(maxWidth: .infinity).accessibilityIdentifier("accountCollection.favorites.end")
                 }
             }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x3)
         }
-        .listStyle(.insetGrouped)
         .cySkeletonTiming(isLoading: isLoadingNow && reader.isAuthenticated && reader.isConfigured, visible: $skeletonShown)
         // mylike.js onPullDownRefresh parity. Native restyle r1 (spec §3.1): pull to refresh is the one refresh.
         .refreshable { await refresh() }
@@ -318,7 +328,8 @@ private struct AccountCollectionFavoriteCard: View {
     private var isLoadingNow: Bool { (model.state.isLoading && model.state.visibleRows(scope: key.scope).isEmpty) || model.state.loadedScope != key.scope }
     var body: some View {
         let renderedScope = key.scope
-        List {
+        return ScrollView {
+            LazyVStack(spacing: CYDS.Space.x3) {
             if let favoriteRemoval, reader.isAuthenticated, reader.isConfigured {
                 ProfileFavoriteRecoverySection(scope: renderedScope, controller: favoriteRemoval,
                     isCurrent: { reader.isAuthenticated && reader.isConfigured && reader.scope == renderedScope },
@@ -337,13 +348,10 @@ private struct AccountCollectionFavoriteCard: View {
                 AccountCollectionIssueView(issue: issue, retry: { Task { await refresh() } }, favorites: true)
             } else if case .unknown? = model.pagePhase {
                 // A missing or UNKNOWN list is not an empty collection.
-                ContentUnavailableView {
-                    Label("accountCollection.favorites.unknown", systemImage: "questionmark.circle")
-                } actions: { CYStateActions {
-                    Button("accountCollection.retry") { Task { await refresh() } }
-                        .buttonStyle(.cy(.secondary))
-                        .accessibilityIdentifier("accountCollection.retry")
-                } }
+                CYEmptyState(systemImage: "questionmark.circle", "accountCollection.favorites.unknown",
+                             actionTitle: "accountCollection.retry",
+                             actionIdentifier: "accountCollection.retry",
+                             action: { Task { await refresh() } })
                 .accessibilityIdentifier("accountCollection.posts.unknown").listRowBackground(Color.clear)
             } else {
                 // MP wave2 6bb7318d (mylike.wxml:18): a failed refresh keeps the saved posts and says so inline.
@@ -353,12 +361,12 @@ private struct AccountCollectionFavoriteCard: View {
                         .accessibilityIdentifier("accountCollection.posts.refreshFailed")
                 }
                 if model.state.visibleRows(scope: key.scope).isEmpty {
-                    ContentUnavailableView {
-                        Label { Text("member.favorites.postsEmpty", tableName: "MemberProfile") } icon: { Image(systemName: "tray") }
-                    }
+                    CYEmptyState(systemImage: "tray", "member.favorites.postsEmpty", tableName: "MemberProfile")
                     .accessibilityIdentifier("accountCollection.posts.empty").listRowBackground(Color.clear)
                 }
                 ForEach(model.state.visibleRows(scope: key.scope)) { post in
+                    CYGroupedCard {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                     Button {
                         guard reader.isAuthenticated, reader.isConfigured,
                               model.state.loadedScope == reader.scope, post.generation == .legacySquare else { return }
@@ -369,6 +377,7 @@ private struct AccountCollectionFavoriteCard: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .foregroundStyle(.primary)
                     }
+                    .buttonStyle(.plain)
                     .disabled(onOpenPost == nil)
                     .accessibilityIdentifier("accountCollection.post.\(post.id)")
                     // A4-06: the last post loads the next page (MP onReachBottom); 加载更多 stays as the fallback.
@@ -398,6 +407,8 @@ private struct AccountCollectionFavoriteCard: View {
                         }
                     }
                     NativeMediaGalleryEntry(sources: post.images, scope: reader.scope, titleKey: "media.destination.squareImages")
+                    }
+                    }
                 }
                 if let issue = model.state.moreIssue {
                     AccountCollectionIssueView(issue: issue, retry: { Task { await loadMore() } })
@@ -409,8 +420,10 @@ private struct AccountCollectionFavoriteCard: View {
                         .frame(maxWidth: .infinity).accessibilityIdentifier("accountCollection.posts.end")
                 }
             }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x3)
         }
-        .listStyle(.insetGrouped)
         .cySkeletonTiming(isLoading: isLoadingNow && reader.isAuthenticated && reader.isConfigured, visible: $skeletonShown)
         .refreshable { await refresh() }
         .modifier(AccountCollectionReadLifecycle(key: key, refresh: refresh, cancel: model.cancelPending))
@@ -493,7 +506,8 @@ private enum AccountCollectionFavoriteRefreshCopy {
     private var showsSkeleton: Bool { reader.isAuthenticated && reader.isConfigured && !loaded && issue == nil }
 
     var body: some View {
-        List {
+        ScrollView {
+            LazyVStack(spacing: CYDS.Space.x3) {
             if !reader.isAuthenticated { AccountCollectionIssueView(issue: .login, favorites: true) }
             else if !reader.isConfigured { AccountCollectionIssueView(issue: .notConfigured) }
             else if showsSkeleton {
@@ -509,17 +523,16 @@ private enum AccountCollectionFavoriteRefreshCopy {
                         .accessibilityIdentifier("accountCollection.posts.refreshFailed")
                 }
                 if items.isEmpty {
-                    ContentUnavailableView {
-                        Label { Text("member.favorites.postsEmpty", tableName: "MemberProfile") } icon: { Image(systemName: "tray") }
-                    }
+                    CYEmptyState(systemImage: "tray", "member.favorites.postsEmpty", tableName: "MemberProfile")
                     .accessibilityIdentifier("accountCollection.posts.empty").listRowBackground(Color.clear)
                 }
                 ForEach(items) { post in
-                    Group {
+                    CYGroupedCard {
                         if let detailReader {
                             NavigationLink {
                                 SquareDetailView(id: post.id, contentGeneration: post.generation, reader: detailReader, actions: detailActions)
                             } label: { row(post) }
+                            .buttonStyle(.plain)
                         } else {
                             row(post)
                         }
@@ -538,8 +551,10 @@ private enum AccountCollectionFavoriteRefreshCopy {
                         .frame(maxWidth: .infinity).accessibilityIdentifier("accountCollection.posts.end")
                 }
             }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x3)
         }
-        .listStyle(.insetGrouped)
         .cyDomainScreen(.player)
         .cySkeletonTiming(isLoading: showsSkeleton, visible: $skeletonShown)
         .refreshable { await load(reset: true) }
@@ -617,7 +632,7 @@ private enum AccountCollectionFavoriteRefreshCopy {
                         .accessibilityIdentifier("playerGap.cityFavorites.failed")
                 }
                 if nodes.isEmpty {
-                    ContentUnavailableView("playerGap.cityFavorites.empty", systemImage: "mappin.slash")
+                    CYEmptyState(systemImage: "mappin.slash", "playerGap.cityFavorites.empty")
                         .accessibilityIdentifier("playerGap.cityFavorites.empty").listRowBackground(Color.clear)
                 }
                 ForEach(nodes) { node in
@@ -656,6 +671,7 @@ private enum AccountCollectionFavoriteRefreshCopy {
             }
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
         .task { await load() }
         .refreshable { await load() }
         .cyDialogSheet(Text("member.unlike.confirmTitle", tableName: "MemberProfile"),

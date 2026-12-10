@@ -78,7 +78,7 @@ import SwiftUI
             .padding(.bottom, CYDS.Space.x6)
         }
         .scrollContentBackground(.hidden)
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .cyLiquidCanvas()
         .cyDomainScreen(.player)
         .cyPageTitle("accountCollection.coupons.title")
         .cyHideTabBar()
@@ -155,15 +155,10 @@ import SwiftUI
     @ViewBuilder
     private func emptyStateView(isUnfiltered: Bool) -> some View {
         // cy-empty title only: 这里还没有优惠券 / 当前筛选暂无优惠券. No subtitle.
-        VStack(spacing: CYDS.Space.x2) {
-            Text(isUnfiltered ? "accountCollection.coupons.empty" : "accountCollection.coupons.filteredEmpty")
-                .cyText(.sectionTitle)
-                .foregroundStyle(CYDS.Tone.text)
-                .multilineTextAlignment(.center)
-        }
+        CYEmptyState(systemImage: "ticket",
+                     isUnfiltered ? "accountCollection.coupons.empty" : "accountCollection.coupons.filteredEmpty")
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, CYDS.Space.x4)
-        .padding(.vertical, CYDS.Space.x8 * 2)
+        .padding(.vertical, CYDS.Space.x8)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(isUnfiltered ? "accountCollection.coupons.empty" : "accountCollection.coupons.filteredEmpty")
     }
