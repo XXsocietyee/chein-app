@@ -133,11 +133,11 @@ import Combine
         }
             .navigationTitle("templateSamples.open")
             .navigationBarTitleDisplayMode(.inline)
-            .cySheet(item: controller.presentationBinding) { item in
-                Group {
-                    NavigationStack { TemplateSamplePresentationView(controller: controller, presentationID: item.id) }
+            // The rehearsal steps switch inside one floating card (§10.1), dragged up to a full page.
+            .cyCardSheet(isPresented: samplePresented, expandable: true) {
+                if let item = controller.presentationBinding.wrappedValue {
+                    TemplateSamplePresentationCard(controller: controller, presentationID: item.id)
                 }
-                .presentationDetents([.large]).presentationDragIndicator(.visible)
             }
             .onAppear { controller.viewAppeared(sceneIsActive: scenePhase == .active) }
             .onDisappear { controller.viewDisappeared() }
@@ -145,6 +145,23 @@ import Combine
                 controller.mediaChanged(sceneIsActive: scenePhase == .active)
             }
             .onChange(of: scenePhase) { _, phase in controller.sceneChanged(isActive: phase == .active) }
+    }
+    private var samplePresented: Binding<Bool> {
+        let binding = controller.presentationBinding
+        return Binding(get: { binding.wrappedValue != nil }, set: { shown in if !shown { binding.wrappedValue = nil } })
+    }
+}
+
+/// The sample preview in a `CYFloatingCard`, presented with `.cyCardSheet`.
+@MainActor private struct TemplateSamplePresentationCard: View {
+    @ObservedObject var controller: TemplateSampleBrowserController
+    let presentationID: UUID
+    var body: some View {
+        CYFloatingCard {
+            NavigationStack { TemplateSamplePresentationView(controller: controller, presentationID: presentationID) }
+        } footer: {
+            EmptyView()
+        }
     }
 }
 

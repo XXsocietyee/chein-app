@@ -104,7 +104,7 @@ import SwiftUI
                         if node.task["inputType"].text == "TEXT" {
                             TextField("playx.answer.placeholder", text: Binding(get: { sameModel ? actionReview.text(nodeID: node.id) : "" }, set: { actionReview.setText($0, nodeID: node.id, ticket: ticket) }), axis: .vertical)
                                 .accessibilityIdentifier("playx.player.text.\(node.id)").disabled(!canAct).focused($focusedNode, equals: node.id)
-                            CYPillButton("playx.review") {
+                            CYPillButton("playx.review", style: .secondary) {
                                 actionReview.prepare(.text(nodeID: node.id, answer: actionReview.text(nodeID: node.id)), ticket: ticket)
                             }.listRowBackground(Color.clear).disabled(!canAct)
                         } else if node.task["inputType"].text == "PHOTO" || node.task["inputType"].text == "SCAN" {

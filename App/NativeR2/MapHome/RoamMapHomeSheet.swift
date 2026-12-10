@@ -16,7 +16,7 @@ import QuestifyCore
                     destination(route)
                 }
         }
-        .cyFullScreenCover(isPresented: $model.showsLive) {
+        .cyFullScreenGlassCover(isPresented: $model.showsLive) {
             NavigationStack {
                 if let live = dependencies.liveDestination {
                     // MP P-32 live strip: the same entry read (activity cards + nearby teams) rides into the live map.
@@ -32,7 +32,7 @@ import QuestifyCore
                 }
             }
         }
-        .cyFullScreenCover(isPresented: $model.showsCityBoard) {
+        .cyFullScreenGlassCover(isPresented: $model.showsCityBoard) {
             if let board = dependencies.cityBoardDestination {
                 board()
                     .overlay(alignment: .topTrailing) {
@@ -45,9 +45,8 @@ import QuestifyCore
                     }
             }
         }
-        .cySheet(isPresented: $model.showsPassport) {
+        .cyLayeredSheet(isPresented: $model.showsPassport) {
             dependencies.passportDestination?()
-                .presentationDragIndicator(.visible)
         }
     }
 

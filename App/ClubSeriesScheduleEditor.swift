@@ -41,83 +41,103 @@ import SwiftUI
     }
     var body: some View {
         TimelineView(.periodic(from: Date(), by: 30)) { clock in
-            Form {
-                Section {
-                    Text("club.schedule.shanghai")
-                    if session.operation == .updateSeries {
-                        Text("club.schedule.editTime", tableName: "ClubSeriesSchedule")
-                        Text("club.schedule.futureOnly", tableName: "ClubSeriesSchedule")
-                    }
-                }
-                Section("club.gov.field.recurrenceType") {
-                    Picker("club.gov.field.recurrenceType", selection: $schedule.recurrence) {
-                        ForEach(ClubSeriesScheduleDraft.Recurrence.allCases, id: \.rawValue) { kind in
-                            Text(LocalizedStringKey("club.gov.choice." + kind.rawValue)).tag(kind.rawValue)
+            // Liquid Dark (std-refs): grouped dark cards with spacing between rows, no default Form.
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Liquid.groupGap) {
+                    ClubScheduleCard {
+                        Text("club.schedule.shanghai")
+                        if session.operation == .updateSeries {
+                            Text("club.schedule.editTime", tableName: "ClubSeriesSchedule")
+                            Text("club.schedule.futureOnly", tableName: "ClubSeriesSchedule")
                         }
-                    }.accessibilityIdentifier("club.schedule.recurrence")
-                    if schedule.recurrence != ClubSeriesScheduleDraft.Recurrence.custom.rawValue {
-                        DatePicker(selection: dayBinding(now: clock.date), in: minimumDay(clock.date)..., displayedComponents: .date) {
-                            Text("clubOpsEvent.field.firstDate", tableName: "ClubOpsEvent")
-                        }
-                            .accessibilityIdentifier("club.schedule.startDate")
                     }
-                    if schedule.recurrence == ClubSeriesScheduleDraft.Recurrence.weekly.rawValue {
-                        Stepper(value: $schedule.occurrenceCount, in: 1...64) {
-                            LabeledContent("club.gov.field.occurrenceCount", value: String(schedule.occurrenceCount))
-                        }.accessibilityIdentifier("club.schedule.count")
-                    }
-                    if schedule.recurrence == ClubSeriesScheduleDraft.Recurrence.custom.rawValue {
-                        ForEach(Array(schedule.customDates.enumerated()), id: \.element.id) { index, item in
-                            HStack {
-                                DatePicker(selection: customBinding(item.id, now: clock.date), in: minimumDay(clock.date)..., displayedComponents: .date) {
-                                    Text("clubOpsEvent.field.date", tableName: "ClubOpsEvent")
+                    ClubScheduleCard("club.gov.field.recurrenceType") {
+                        LabeledContent("club.gov.field.recurrenceType") {
+                            Picker("club.gov.field.recurrenceType", selection: $schedule.recurrence) {
+                                ForEach(ClubSeriesScheduleDraft.Recurrence.allCases, id: \.rawValue) { kind in
+                                    Text(LocalizedStringKey("club.gov.choice." + kind.rawValue)).tag(kind.rawValue)
                                 }
-                                    .accessibilityIdentifier("club.schedule.customDate." + item.id.uuidString)
-                                Button(role: .destructive) { pendingRemoval = item } label: { Image(systemName: "minus.circle"); Text("club.schedule.remove") }
-                                    .disabled(schedule.customDates.count <= 1).buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger)
-                                    .accessibilityLabel(ClubSeriesScheduleRemovalCopy.rowLabel(position: index + 1, day: item.day, locale: locale))
                             }
+                            .labelsHidden()
+                            .accessibilityIdentifier("club.schedule.recurrence")
                         }
-                        Button("club.schedule.add") { schedule.addDate(now: clock.date) }
-                            .disabled(schedule.customDates.count >= 64).accessibilityIdentifier("club.schedule.add")
-                    }
-                    if ClubSeriesScheduleDraft.parseTime(schedule.startTime) == nil {
-                        // No saved common time: require explicit input, including an intentional 09:00.
-                        VStack(alignment: .leading) {
-                            Text("club.gov.field.startTime")
-                            TextField("HH:mm", text: $schedule.startTime)
-                                .keyboardType(.numbersAndPunctuation)
-                                .accessibilityLabel(Text("club.gov.field.startTime"))
-                                .accessibilityIdentifier("club.schedule.startTime.unknown")
+                        if schedule.recurrence != ClubSeriesScheduleDraft.Recurrence.custom.rawValue {
+                            DatePicker(selection: dayBinding(now: clock.date), in: minimumDay(clock.date)..., displayedComponents: .date) {
+                                Text("clubOpsEvent.field.firstDate", tableName: "ClubOpsEvent")
+                            }
+                                .accessibilityIdentifier("club.schedule.startDate")
                         }
-                    } else {
-                        DatePicker("club.gov.field.startTime", selection: timeBinding, displayedComponents: .hourAndMinute)
-                            .accessibilityIdentifier("club.schedule.startTime")
+                        if schedule.recurrence == ClubSeriesScheduleDraft.Recurrence.weekly.rawValue {
+                            Stepper(value: $schedule.occurrenceCount, in: 1...64) {
+                                LabeledContent("club.gov.field.occurrenceCount", value: String(schedule.occurrenceCount))
+                            }.accessibilityIdentifier("club.schedule.count")
+                        }
+                        if schedule.recurrence == ClubSeriesScheduleDraft.Recurrence.custom.rawValue {
+                            ForEach(Array(schedule.customDates.enumerated()), id: \.element.id) { index, item in
+                                HStack {
+                                    DatePicker(selection: customBinding(item.id, now: clock.date), in: minimumDay(clock.date)..., displayedComponents: .date) {
+                                        Text("clubOpsEvent.field.date", tableName: "ClubOpsEvent")
+                                    }
+                                        .accessibilityIdentifier("club.schedule.customDate." + item.id.uuidString)
+                                    Button(role: .destructive) { pendingRemoval = item } label: { Image(systemName: "minus.circle"); Text("club.schedule.remove") }
+                                        .disabled(schedule.customDates.count <= 1).buttonStyle(.plain).foregroundStyle(CYDS.Tone.danger)
+                                        .frame(minHeight: 44)
+                                        .accessibilityLabel(ClubSeriesScheduleRemovalCopy.rowLabel(position: index + 1, day: item.day, locale: locale))
+                                }
+                            }
+                            Button("club.schedule.add") { schedule.addDate(now: clock.date) }
+                                .buttonStyle(.cy(.text, fullWidth: false))
+                                .disabled(schedule.customDates.count >= 64).accessibilityIdentifier("club.schedule.add")
+                        }
+                        if ClubSeriesScheduleDraft.parseTime(schedule.startTime) == nil {
+                            // No saved common time: require explicit input, including an intentional 09:00.
+                            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                                Text("club.gov.field.startTime").cyText(.meta, weight: .medium).foregroundStyle(CYDS.Tone.text2)
+                                TextField("HH:mm", text: $schedule.startTime)
+                                    .keyboardType(.numbersAndPunctuation)
+                                    .padding(.horizontal, CYDS.Liquid.cardPadding)
+                                    .frame(minHeight: CYDS.Liquid.fieldHeight)
+                                    .background(CYDS.Liquid.fieldFocused, in: Capsule(style: .continuous))
+                                    .accessibilityLabel(Text("club.gov.field.startTime"))
+                                    .accessibilityIdentifier("club.schedule.startTime.unknown")
+                            }
+                        } else {
+                            DatePicker("club.gov.field.startTime", selection: timeBinding, displayedComponents: .hourAndMinute)
+                                .accessibilityIdentifier("club.schedule.startTime")
+                        }
                     }
-                }
-                Section("club.schedule.preview") {
-                    Text("club.schedule.previewNote")
-                    if session.initial.preservesReadbackAsCustomDates && schedule.recurrence == ClubSeriesScheduleDraft.Recurrence.custom.rawValue {
-                        Text("club.schedule.preserveRemaining", tableName: "ClubSeriesSchedule")
-                            .accessibilityIdentifier("club.schedule.preserveRemaining")
+                    ClubScheduleCard("club.schedule.preview") {
+                        Text("club.schedule.previewNote").foregroundStyle(CYDS.Tone.text2)
+                        if session.initial.preservesReadbackAsCustomDates && schedule.recurrence == ClubSeriesScheduleDraft.Recurrence.custom.rawValue {
+                            Text("club.schedule.preserveRemaining", tableName: "ClubSeriesSchedule")
+                                .accessibilityIdentifier("club.schedule.preserveRemaining")
+                        }
+                        if session.operation == .updateSeries && schedule.recurrence == ClubSeriesScheduleDraft.Recurrence.custom.rawValue {
+                            Text("club.schedule.customConversion", tableName: "ClubSeriesSchedule")
+                                .accessibilityIdentifier("club.schedule.customConversion")
+                        }
+                        ForEach(Array(schedule.requestedDates.enumerated()), id: \.offset) { _, day in
+                            Text(verbatim: day + " " + schedule.startTime).monospacedDigit().accessibilityIdentifier("club.schedule.requestedDate")
+                        }
                     }
-                    if session.operation == .updateSeries && schedule.recurrence == ClubSeriesScheduleDraft.Recurrence.custom.rawValue {
-                        Text("club.schedule.customConversion", tableName: "ClubSeriesSchedule")
-                            .accessibilityIdentifier("club.schedule.customConversion")
+                    if let issue = schedule.issue(now: clock.date) {
+                        ClubScheduleCard {
+                            ClubSeriesScheduleIssueLabel(issue: issue, weeklyHorizon: schedule.weeklyHorizonMessage(now: clock.date))
+                                .foregroundStyle(CYDS.Liquid.errorInk)
+                                .accessibilityIdentifier("club.schedule.error")
+                        }
                     }
-                    ForEach(Array(schedule.requestedDates.enumerated()), id: \.offset) { _, day in
-                        Text(verbatim: day + " " + schedule.startTime).accessibilityIdentifier("club.schedule.requestedDate")
+                    if stale || !canApply() {
+                        ClubScheduleCard { Text("club.schedule.expired").foregroundStyle(CYColor.warningText).accessibilityIdentifier("club.schedule.expired") }
                     }
-                }
-                if let issue = schedule.issue(now: clock.date) {
-                    Section { ClubSeriesScheduleIssueLabel(issue: issue, weeklyHorizon: schedule.weeklyHorizonMessage(now: clock.date)).accessibilityIdentifier("club.schedule.error") }
-                }
-                if stale || !canApply() { Section { Text("club.schedule.expired").accessibilityIdentifier("club.schedule.expired") } }
-                Section {
                     Button("club.schedule.reset") { schedule = session.initial; stale = false }
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("club.schedule.reset")
                 }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x4)
             }
+            .scrollDismissesKeyboard(.interactively)
             .interactiveDismissDisabled(schedule != session.initial)
             .cyDialogSheet("club.schedule.discardTitle", isPresented: $confirmLeave, titleVisibility: .visible) {
                 Button("club.schedule.discard", role: .destructive) { confirmLeave = false; dismiss() }
@@ -168,6 +188,35 @@ import SwiftUI
     }
     private var timeBinding: Binding<Date> {
         .init(get: { ClubSeriesScheduleDraft.parseTime(schedule.startTime) ?? ClubSeriesScheduleDraft.parseTime("09:00")! }, set: { schedule.startTime = ClubSeriesScheduleDraft.time($0) })
+    }
+}
+
+/// One Liquid Dark grouped card of the schedule editor: optional 13 pt header above, rows separated by spacing.
+private struct ClubScheduleCard<Content: View>: View {
+    private let title: LocalizedStringKey?
+    private let content: Content
+
+    init(_ title: LocalizedStringKey? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            if let title {
+                Text(title)
+                    .cyText(.meta, weight: .medium)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .padding(.horizontal, CYDS.Liquid.cardPadding)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            CYGroupedCard {
+                VStack(alignment: .leading, spacing: CYDS.Space.x4) { content }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, CYDS.Liquid.cardPadding)
+                    .padding(.vertical, CYDS.Space.x2)
+            }
+        }
     }
 }
 

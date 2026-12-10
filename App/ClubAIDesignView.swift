@@ -127,38 +127,43 @@ import SwiftUI
         }
     }
 
+    /// 生成 / 换一版 / 重试 / 生成中…: one button that changes label, never two primaries (§5).
+    private var generateTitle: Text {
+        if generating { return Text(verbatim: t("生成中…", "Generating…")) }
+        if showsRetry { return Text("action.retry") }
+        return showsPlan ? Text(verbatim: t("换一版", "Another version")) : Text("context.ai.generate")
+    }
+
+    private var generateButton: some View {
+        Button {
+            guard !generating else { return }
+            startGenerate()
+        } label: {
+            generateTitle
+        }
+        // v3 §5: once a plan shows, 用这个方案去发布 is the one white primary; 换一版 steps down to secondary.
+        // While generating the label becomes the in-place spinner (Liquid loading state, 1689).
+        .buttonStyle(.cy(showsPlan && !showsRetry ? CYButtonVariant.secondary : .primary, isLoading: generating))
+        .disabled(generating)
+        .accessibilityLabel(generateTitle)
+    }
+
     @ViewBuilder private var actions: some View {
-        if generating {
+        if generating || showsRetry || errorDetail == nil {
             HStack(spacing: CYSpacing.sm) {
-                Button {} label: {
-                    Text(verbatim: t("生成中…", "Generating…"))
-                }
-                .buttonStyle(.cy(.primary))
-                .disabled(true)
-                .accessibilityIdentifier("club.context.ai.generating")
-                Button(action: cancelGenerate) {
-                    Text("action.cancel")
-                }
-                .buttonStyle(.cy(.secondary, fullWidth: false))
-                .accessibilityIdentifier("club.context.ai.cancel")
-            }
-        } else if showsRetry {
-            Button(action: startGenerate) {
-                Text("action.retry")
-            }
-            .buttonStyle(.cy(.primary))
-            .accessibilityIdentifier("club.context.ai.generate")
-        } else if errorDetail == nil {
-            Button(action: startGenerate) {
-                if showsPlan {
-                    Text(verbatim: t("换一版", "Another version"))
+                if generating {
+                    generateButton.accessibilityIdentifier("club.context.ai.generating")
                 } else {
-                    Text("context.ai.generate")
+                    generateButton.accessibilityIdentifier("club.context.ai.generate")
+                }
+                if generating {
+                    Button(action: cancelGenerate) {
+                        Text("action.cancel")
+                    }
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
+                    .accessibilityIdentifier("club.context.ai.cancel")
                 }
             }
-            // v3 §5: once a plan shows, 用这个方案去发布 is the one white primary; 换一版 steps down to secondary.
-            .buttonStyle(.cy(showsPlan ? CYButtonVariant.secondary : .primary))
-            .accessibilityIdentifier("club.context.ai.generate")
         }
     }
 

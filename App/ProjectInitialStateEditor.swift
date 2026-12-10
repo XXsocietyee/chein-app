@@ -156,15 +156,14 @@ import SwiftUI
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .cySheet(isPresented: $pickingCarry) {
+            // The picker switches clue / tag: one floating card (§10.1), dragged up to a full page.
+            .cyCardSheet(isPresented: $pickingCarry, expandable: true) {
                 if let carryStore {
-                    ProjectInitialStateCarryPicker(store: carryStore, taken: Set(buffer.carry.map { $0.key })) { picks in
+                    ProjectInitialStateCarryCard(store: carryStore, taken: Set(buffer.carry.map { $0.key })) { picks in
                         let added = buffer.addCarry(picks)
                         if added { invalid = false }
                         return added
                     }
-                    .presentationDetents([.large])
-                    .presentationDragIndicator(.visible)
                 }
             }
         }
@@ -176,6 +175,21 @@ import SwiftUI
         guard !buffer.carryLocked, let topicID = model.coordinator.publicationTopicID, topicID > 0,
               let source, let service = source.make() else { return nil }
         return { ProjectEditTopicKeysStore(service: service, topicID: Int64(topicID)) }
+    }
+}
+
+/// The 开局带着 picker inside a `CYFloatingCard` (grab bar, body), presented with `.cyCardSheet`.
+private struct ProjectInitialStateCarryCard: View {
+    let store: () -> ProjectEditTopicKeysStore
+    let taken: Set<String>
+    let confirm: ([(key: String, label: String)]) -> Bool
+
+    var body: some View {
+        CYFloatingCard {
+            ProjectInitialStateCarryPicker(store: store, taken: taken, confirm: confirm)
+        } footer: {
+            EmptyView()
+        }
     }
 }
 

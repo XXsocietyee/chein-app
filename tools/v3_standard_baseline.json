@@ -4,11 +4,20 @@
     "App/ChannelRedeemSheet.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
+    "App/CityKit/CityPropertySheet.swift": {
+      "dimmed overlay": "no scrim: owner continuity pass item 4 pin→deed drawer over the same live map (matched-geometry flight from the pin); .isModal is the VoiceOver trait of that drawer, a system sheet cannot carry the pin"
+    },
+    "App/ClubHomeView.swift": {
+      "extra primary": "one primary per mutually exclusive state: the inline 创建俱乐部 card shows only with a non-empty list, the empty-state 创建俱乐部 only with an empty list"
+    },
     "App/JourneyNarrativeView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
     "App/NativeChannelReportSheet.swift": {
       "extra primary": "single primary; the secondary next to it is .secondary (checker counts the unknown-state branch with the other states)"
+    },
+    "App/NativeR2/MapHome/RoamMapHomeSheet.swift": {
+      "extra primary": "one primary per mutually exclusive state: `if locationDenied { locationSection } else { areaSection }` (去设置 vs 开启定位)"
     },
     "App/OrderCenterEntryView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
@@ -16,8 +25,14 @@
     "App/PlayAudioClipView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
+    "App/PlayKitQuestoViews.swift": {
+      "extra primary": "one primary per mutually exclusive state: the accusation bar (指认) and the ending (继续) are `if projection.showsEnding … else …` branches"
+    },
     "App/TicketPassPresentView.swift": {
       "hand close": "full-height cover: the 48 pt glass ✕ is the std-refs §1 chrome for covers"
+    },
+    "App/TopicXcxSections.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): the bottom bar renders one case of `TopicXcxFacts.action` (去票夹 / 确认票价 / 去设置票价 / 自玩 / 报名)"
     }
   },
   "baseline": {
@@ -138,10 +153,6 @@
       "raw button": 2,
       "toggle tint": 2
     },
-    "App/CityKit/CityPropertySheet.swift": {
-      "dimmed overlay": 1,
-      "extra primary": 4
-    },
     "App/CityKit/CityRoamRootView.swift": {
       "raw cover": 2,
       "raw sheet": 1
@@ -164,9 +175,6 @@
     "App/CityPlayerValuePanel.swift": {
       "raw button": 1
     },
-    "App/ClubAIDesignView.swift": {
-      "extra primary": 2
-    },
     "App/ClubActionPanel.swift": {
       "bare form": 1,
       "extra primary": 3,
@@ -178,9 +186,6 @@
     "App/ClubBadgeManagementView.swift": {
       "bare form": 1,
       "raw sheet": 1
-    },
-    "App/ClubContextualViews.swift": {
-      "bare form": 1
     },
     "App/ClubCustomerInlineEditor.swift": {
       "extra primary": 1
@@ -198,10 +203,6 @@
       "extra primary": 4,
       "raw cover": 1,
       "switch popup": 4
-    },
-    "App/ClubHomeView.swift": {
-      "extra primary": 2,
-      "switch popup": 1
     },
     "App/ClubManagedProjectsSection.swift": {
       "raw sheet": 1
@@ -241,9 +242,6 @@
     },
     "App/ClubSeriesOccurrenceBrowser.swift": {
       "switch popup": 1
-    },
-    "App/ClubSeriesScheduleEditor.swift": {
-      "bare form": 1
     },
     "App/ClubTerminalSessionView.swift": {
       "switch popup": 2
@@ -357,13 +355,6 @@
     },
     "App/JourneyFeedbackSheet.swift": {
       "extra primary": 3
-    },
-    "App/JourneyLandingViews.swift": {
-      "raw sheet": 2
-    },
-    "App/JourneyNarrativeView.swift": {
-      "extra primary": 1,
-      "raw sheet": 1
     },
     "App/JourneyReportViews.swift": {
       "extra primary": 2,
@@ -530,9 +521,6 @@
     "App/NativeChannelMessageConversationHost.swift": {
       "bare form": 1
     },
-    "App/NativeChannelMessageEntry.swift": {
-      "raw sheet": 1
-    },
     "App/NativeChannelMessageHostDestination.swift": {
       "raw sheet": 1
     },
@@ -589,9 +577,6 @@
     "App/NativeFriendChannelInviteEntry.swift": {
       "bare form": 1,
       "raw sheet": 1
-    },
-    "App/NativeFriendChannelSourceEntry.swift": {
-      "bare form": 1
     },
     "App/NativeFriendHomeView.swift": {
       "bare form": 2,
@@ -692,11 +677,6 @@
     "App/NativeR2/MapHome/RoamMapFootprintEdge.swift": {
       "hand close": 1
     },
-    "App/NativeR2/MapHome/RoamMapHomeSheet.swift": {
-      "extra primary": 1,
-      "raw cover": 2,
-      "raw sheet": 1
-    },
     "App/NativeR2/Motion/MotionR2Flows.swift": {
       "raw button": 3,
       "switch popup": 1
@@ -725,11 +705,6 @@
     },
     "App/NativeWebhookSubscriptionEditor.swift": {
       "bare form": 1
-    },
-    "App/NearbyTeamViews.swift": {
-      "bare form": 1,
-      "extra primary": 2,
-      "raw sheet": 1
     },
     "App/NonCashRewardViews.swift": {
       "raw button": 1
@@ -789,9 +764,6 @@
     "App/PersonalLocationShareView.swift": {
       "bare form": 1
     },
-    "App/PlayAdvancedTeamViews.swift": {
-      "extra primary": 1
-    },
     "App/PlayAdvancedView.swift": {
       "extra primary": 2,
       "switch popup": 1
@@ -846,9 +818,6 @@
     "App/PlayKitPersonalForms.swift": {
       "extra primary": 1
     },
-    "App/PlayKitQuestoViews.swift": {
-      "extra primary": 3
-    },
     "App/PlayKitScreen.swift": {
       "extra primary": 2
     },
@@ -869,9 +838,6 @@
       "raw sheet": 1
     },
     "App/PlayOpeningCompletionSection.swift": {
-      "extra primary": 1
-    },
-    "App/PlayPlayerAndCircleViews.swift": {
       "extra primary": 1
     },
     "App/PlayPrefabRuntimeView.swift": {
@@ -935,9 +901,6 @@
     "App/ProfileParticipantsView.swift": {
       "link hue": 1
     },
-    "App/ProfilePreferenceRemovalEditor.swift": {
-      "bare form": 1
-    },
     "App/ProjectAlbumPhotoRemovalButton.swift": {
       "bare form": 1
     },
@@ -984,10 +947,6 @@
     },
     "App/ProjectInitialAttributesEditor.swift": {
       "bare form": 1
-    },
-    "App/ProjectInitialStateEditor.swift": {
-      "bare form": 1,
-      "switch popup": 2
     },
     "App/ProjectNodeBusinessHoursField.swift": {
       "bare form": 1
@@ -1139,9 +1098,6 @@
     "App/RoamReceivedStampSectionView.swift": {
       "raw button": 1
     },
-    "App/RoamRecoveryView.swift": {
-      "extra primary": 1
-    },
     "App/RoamStampCameraView.swift": {
       "bare form": 1,
       "extra primary": 1,
@@ -1289,11 +1245,6 @@
     "App/TemplateRootRehearsalView.swift": {
       "bare form": 2
     },
-    "App/TemplateSampleBrowserView.swift": {
-      "bare form": 1,
-      "raw button": 1,
-      "switch popup": 1
-    },
     "App/TemplateScanResponseEditor.swift": {
       "bare form": 1
     },
@@ -1329,10 +1280,6 @@
     },
     "App/TopicSessionSelectionView.swift": {
       "extra primary": 1
-    },
-    "App/TopicXcxSections.swift": {
-      "extra primary": 4,
-      "raw sheet": 1
     },
     "App/UGCSafetyComponents.swift": {
       "extra primary": 1,

@@ -59,6 +59,7 @@ import SwiftUI
                             Text("journey.record.askImpact").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CYDS.Liquid.cardPadding)
                     }
                     .padding(.horizontal, CYDS.Space.pageX)
                     .padding(.vertical, CYDS.Space.x4)
@@ -72,6 +73,7 @@ import SwiftUI
                 }.navigationTitle("journey.record.questions").navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("journey.cancel") { model.cancelReview() }.disabled(model.busy) } }
             }.interactiveDismissDisabled(model.busy)
+            .cySheet()
         }
         .cyDomainScreen(.player)
     }

@@ -86,9 +86,9 @@ class TemplateSampleBrowserSourceTests(unittest.TestCase):
                       'controller.sceneChanged(isActive: phase == .active)']:
             self.assertIn(token, self.app)
         self.assertNotIn('self.model = model; reload()', self.app)
-        self.assertEqual(self.app.count('.cySheet(item: controller.presentationBinding)'), 1)
+        self.assertEqual(self.app.count('.cyCardSheet(isPresented: samplePresented, expandable: true)'), 1)
         self.assertIn('controller.close(expected: presentationID)', self.app)
-        self.assertLess(self.app.index('.navigationTitle("templateSamples.open")'), self.app.index('.cySheet(item: controller.presentationBinding)'))
+        self.assertLess(self.app.index('.navigationTitle("templateSamples.open")'), self.app.index('.cyCardSheet(isPresented: samplePresented, expandable: true)'))
 
     def test_presentation_binding_getter_is_same_captured_visible_identity(self):
         binding = self.app.split('var presentationBinding:')[1].split('\n}')[0]
