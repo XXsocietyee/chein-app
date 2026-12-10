@@ -22,6 +22,7 @@ struct DiscoveryTemplateDetailView: View {
     @State private var capabilityPreview: TemplateNodePreviewState?
     @State private var toastMessage: String?
     @State private var rulesExpanded = false
+    @State private var reportPresented: UGCReportPresentationTarget?
     /// Caller override. Nil uses `PublicContentShareLink.discoveryTemplate` when that path is already parsed.
     var shareURL: URL? = nil
     /// R8-PC-A6-1, MP templatedetail.js:202,465: a `readonly=1` link keeps 应用 visible but answers 当前身份不能编辑模板.
@@ -67,11 +68,7 @@ struct DiscoveryTemplateDetailView: View {
     var body: some View {
         Group {
             if !reader.isConfigured {
-                ContentUnavailableView {
-                    Label("discovery.unavailable", systemImage: "network.slash")
-                } description: {
-                    Text("auth.notConfigured")
-                }
+                CYEmptyState(systemImage: "network.slash", "discovery.unavailable", detail: "auth.notConfigured")
             } else if detail.isLoading || loadedKey != requestKey {
                 CYSkeleton(variant: .detail, label: "discovery.loading")
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -107,6 +104,10 @@ struct DiscoveryTemplateDetailView: View {
                                 playCapabilitiesSections(item: item, parity: parity)
                                     .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
                             }
+                            // MP templatedetail.wxml:262-271 (CU-M-130): the 不能直接开团 notice and the 举报 link sit
+                            // after both tabs, so they show on 详情 and 能力 alike.
+                            playNoticeCard
+                            playReportLink(item: item)
                         }
                         .padding(.top, CYDS.Space.x2)
                         .padding(.bottom, CYDS.Space.x8)
@@ -134,16 +135,9 @@ struct DiscoveryTemplateDetailView: View {
                     .cySheet(detents: [.large])
             }
         }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                UGCSafetyMenuButton(
-                    presentation: UGCReportPresentationTarget(
-                        target: .template(id: id, personal: false),
-                        subjectTitle: detail.value?.template.title
-                    )
-                )
-                .accessibilityIdentifier("discovery.template.safetyMenu")
-            }
+        .cySheet(item: $reportPresented) { item in
+            UGCReportSheet(presentation: item)
+                .cySheet(detents: [.large])
         }
         .cyPushedChrome(domain: .player)
         .task(id: requestKey) { if reader.isConfigured { await reload() } }
@@ -265,30 +259,9 @@ struct DiscoveryTemplateDetailView: View {
             } else {
                 Spacer(minLength: 0)
             }
-            playMoreMenuButton(shareURL: resolvedShareURL, nodePreview: parity?.nodePreview)
-        }
-    }
-
-    @ViewBuilder private func playMoreMenuButton(shareURL: URL?, nodePreview: DiscoveryPlayTemplateDetailPresentation.NodePreview?) -> some View {
-        if shareURL != nil || nodePreview != nil {
-            Menu {
-                if let shareURL {
-                    ShareLink(item: shareURL) {
-                        Label("u10.template.share", systemImage: "square.and.arrow.up")
-                    }
-                }
-                if let nodePreview {
-                    Button {
-                        capabilityPreview = TemplateNodePreviewState(preview: nodePreview)
-                    } label: {
-                        Label("u10.template.cap.preview", systemImage: "play.circle")
-                    }
-                }
-            } label: {
-                CYGlassIconLabel(systemImage: "ellipsis")
-            }
-            .accessibilityLabel(Text("u10.template.share"))
-            .accessibilityIdentifier("template.xb.share")
+            // MP P-42 (templatedetail.wxml:53-55): the round key beside 应用 shares directly (no ⋯ menu);
+            // 节点预览 opens only from the 能力 tab's chip.
+            TemplateXbShareButton(url: resolvedShareURL, label: "u10.template.share")
         }
     }
 
@@ -305,7 +278,6 @@ struct DiscoveryTemplateDetailView: View {
             playContentsCard(item: item, parity: parity)
             playCreatorCard(item: item, parity: parity)
             playReviewsCard(parity)
-            playNoticeCard
         } else {
             textSection("discovery.rules", text: item.ruleInstructions)
             if let verification = item.verification {
@@ -331,9 +303,6 @@ struct DiscoveryTemplateDetailView: View {
                     capabilityPreview = TemplateNodePreviewState(preview: node)
                 }
             }
-        }
-        if parity != nil {
-            playNoticeCard
         }
     }
 
@@ -454,7 +423,6 @@ struct DiscoveryTemplateDetailView: View {
                         .cyText(.bodyCompact)
                 }
                 if let question = parity.questionText {
-                    if parity.verificationMethodText != nil { Divider() }
                     LabeledContent("discovery.templateDetail.nodeQuestion", value: question)
                         .cyText(.bodyCompact)
                 }
@@ -488,11 +456,20 @@ struct DiscoveryTemplateDetailView: View {
 
     @ViewBuilder private func playMaterialsCard(item: DiscoveryPlayTemplate, chips: [String]) -> some View {
         if !chips.isEmpty {
+            // MP templatedetail.wxml:165-167 `xb-chiprow--inblock`: one chip per material.
             CYGroupedSectionCard("discovery.templateDetail.materials") {
-                Text(verbatim: chips.joined(separator: " · "))
-                    .cyText(.bodyCompact)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .accessibilityIdentifier("discovery.templateDetail.materials")
+                TemplateChipFlow(spacing: CYDS.Space.x2) {
+                    ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
+                        Text(verbatim: chip)
+                            .cyText(.label, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .padding(.horizontal, CYDS.Space.x3)
+                            .padding(.vertical, CYDS.Space.x2)
+                            .background(CYDS.Tone.raised, in: Capsule())
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("discovery.templateDetail.materials")
             }
         } else {
             textSection("discovery.materials", text: item.requiredMaterials)
@@ -505,6 +482,13 @@ struct DiscoveryTemplateDetailView: View {
         let contentsTitle = item.title.isEmpty ? appLocalized("discovery.templateDetail.untitled", locale: locale) : item.title
         let contentsCaption = parity.verificationMethodText ?? item.publisher
         CYGroupedSectionCard(titleKey) {
+            // MP templatedetail.wxml:175 `xb-section-note`: 「N 个预览」 beside 节点 on a topic template.
+            if parity.isTopicTemplate, !presentation.gallerySources.isEmpty {
+                Text("discovery.template.previewCount \(presentation.gallerySources.count)")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .accessibilityIdentifier("discovery.template.previewCount")
+            }
             if presentation.gallerySources.count > 1 {
                 NativeMediaGalleryEntry(sources: presentation.gallerySources, scope: galleryScope,
                                         titleKey: "discovery.template.contents", reader: imageReader)
@@ -633,6 +617,21 @@ struct DiscoveryTemplateDetailView: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("discovery.templateDetail.notice")
         }
+    }
+
+    /// MP `ugc-report--block` (templatedetail.wxml:269): a centred 举报 text link at the foot of a library template;
+    /// it opens the shared report sheet (`/api/template/report`) instead of a toolbar menu.
+    private func playReportLink(item: DiscoveryPlayTemplate) -> some View {
+        Button {
+            reportPresented = UGCReportPresentationTarget(target: .template(id: id, personal: false), subjectTitle: item.title)
+        } label: {
+            Text("pp7.templateDetail.report")
+                .frame(minHeight: CYSpacing.minTouchTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.cy(.text, fullWidth: false))
+        .frame(maxWidth: .infinity)
+        .accessibilityIdentifier("discovery.template.report")
     }
 
     @ViewBuilder private func textSection(_ title: LocalizedStringKey, text: String?, art _: Image? = nil) -> some View {
