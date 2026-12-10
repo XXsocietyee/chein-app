@@ -69,6 +69,10 @@ S = {
     'playPlace.distance': ('Away', '距离'),
     'playPlace.walk': ('Min walk', '分钟步行'),
     'playPlace.hours': ('Open', '开放'),
+    # .rolecard fallback line (MP index.js roleCard.desc) and 勋章颁发 woo__coupon
+    'playx.player.role.fallback': ("This is your role tonight. Watch for your role's clues and move the round forward with your team.",
+                                   '这是你今晚的身份。留意角色线索，和队友一起推进本局。'),
+    'playx.reward.couponWithMedal': ('A coupon came with it · show it in store', '同时到账一张券 · 到店出示核销'),
 }
 
 IND = '  '

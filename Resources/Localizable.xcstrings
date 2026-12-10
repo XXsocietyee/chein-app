@@ -424534,6 +424534,40 @@
           }
         }
       }
+    },
+    "playx.player.role.fallback" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is your role tonight. Watch for your role's clues and move the round forward with your team."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是你今晚的身份。留意角色线索，和队友一起推进本局。"
+          }
+        }
+      }
+    },
+    "playx.reward.couponWithMedal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A coupon came with it · show it in store"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同时到账一张券 · 到店出示核销"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

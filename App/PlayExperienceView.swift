@@ -848,7 +848,10 @@ struct PlayThemeMusicKey: Equatable {
                     PlayCompletedHistorySection(routeSessionID: snapshot.route?.sessionID,
                                                 liveChapterIDs: Set(snapshot.result.chapters.map(\.id)))
                 }
-                if let reward = model.reward { PlayRewardSection(reward: reward, collectionDestination: rewardCollectionDestination) }
+                if let reward = model.reward {
+                    PlayRewardSection(reward: reward, collectionDestination: rewardCollectionDestination,
+                                      stopHasCoupon: PlayCouponToast.shows(receipt: reward, snapshot: model.snapshot))
+                }
                 if let ending = model.ending {
                     Section("playx.ending") {
                         if ending.hasStory {
@@ -2558,6 +2561,8 @@ struct PlayExperienceIssueView: View {
 @MainActor struct PlayRewardSection: View {
     let reward: PlayWireValue
     var collectionDestination: ((PlayRewardBadgeTarget) -> AnyView)? = nil
+    /// MP 勋章颁发 `medal.coupon`: the finished city stop also carries a coupon (`node.couponId`).
+    var stopHasCoupon = false
     @Environment(\.locale) private var locale
     var body: some View {
         Section("playx.reward") {
@@ -2597,6 +2602,10 @@ struct PlayExperienceIssueView: View {
                 .accessibilityIdentifier("playx.reward.dispatchedTask")
             }
             if let medal = reward["medalName"].text { Text(verbatim: medal) }
+            if reward["medalName"].text != nil, stopHasCoupon {
+                // MP woo__coupon (勋章颁发): 同时到账一张券 · 到店出示核销.
+                Label("playx.reward.couponWithMedal", systemImage: "ticket").accessibilityIdentifier("playx.reward.coupon")
+            }
             // MP index.js:8010-8011 (g20): the completing station goes straight to the finish card, which carries the medals.
             if reward["completed"].bool != true {
                 PlayRewardBadgeRows(targets: PlayRewardBadgeTarget.targets(in: reward), destination: collectionDestination)
