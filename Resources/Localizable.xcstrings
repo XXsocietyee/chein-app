@@ -32049,6 +32049,1134 @@
         }
       }
     },
+    "pp7.about.versionLine %@": {
+      "comment": "About page: version line under the app name (MP about.wxml 「版本 {{version}}」); argument is “1.2.0 (45)” or an em dash",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "版本 %@"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.dates.range %@ %@": {
+      "comment": "Merchant apply: chosen 可配合日期 range (start, end)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ – %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 至 %2$@"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.dates.sheetTitle": {
+      "comment": "Merchant apply: date-range sheet title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick the dates you can host"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择可配合日期"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.dates.title": {
+      "comment": "Merchant apply: date range row label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dates you can host"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可配合日期"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.discard.confirm": {
+      "comment": "Merchant apply: discard dialog confirm",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放弃"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.discard.message": {
+      "comment": "Merchant apply: discard dialog body",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The place, dates and other details you filled in won't be saved."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已填写的承接地点、时间等信息不会保存"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.discard.title": {
+      "comment": "Merchant apply: discard dialog title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Give up this application?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放弃这次报名？"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.error.address": {
+      "comment": "Merchant apply: field error under location",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a hosting location"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择承接地点"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.error.dates": {
+      "comment": "Merchant apply: field error under dates",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the dates you can host"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择可配合日期"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.error.description": {
+      "comment": "Merchant apply: field error under hosting details",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add your hosting details"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入承接说明"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.error.hours": {
+      "comment": "Merchant apply: field error under daily hours",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick a full time slot. The end must be later than the start."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择完整时段，结束时间必须晚于开始时间"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.error.photos": {
+      "comment": "Merchant apply: field error under photos",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upload a site photo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请上传承接图片"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.hours.end": {
+      "comment": "Merchant apply: hours sheet end column",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End time"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结束时间"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.hours.placeholder": {
+      "comment": "Merchant apply: daily hours placeholder",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to pick hours"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点击选择时段"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.hours.title": {
+      "comment": "Merchant apply: daily hours row label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily hosting hours"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每日可接待时段"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.hours.to": {
+      "comment": "Merchant apply: between start and end time wheels",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "to"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "至"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.identityBlocked": {
+      "comment": "Merchant apply: permission empty-state title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This account can't apply as a shop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前身份不能提交商家报名"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.limit.placeholder": {
+      "comment": "Merchant apply: guest limit placeholder",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave blank for no limit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不填则不限"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.limit.title": {
+      "comment": "Merchant apply: guest limit field label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guest limit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "限定人数"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.loadFailed": {
+      "comment": "Merchant apply: load-failed empty-state title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load your application"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "报名信息加载失败"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.pic.add": {
+      "comment": "Merchant apply: add more site photos",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add photos"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加照片"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.pic.upload": {
+      "comment": "Merchant apply: first site photo upload",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upload site photos"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上传现场照片"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.signInTitle": {
+      "comment": "Merchant apply: signed-out empty-state title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to fill in your application"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录后填写报名"
+          }
+        }
+      }
+    },
+    "pp7.merchantApply.stateBlocked": {
+      "comment": "Merchant apply: permission empty-state body fallback",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This can't be changed right now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前状态不能修改"
+          }
+        }
+      }
+    },
+    "pp7.merchantInfo.circleReview.note": {
+      "comment": "Merchant project host: 30-day supply review explainer",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We'll recheck 3–4 current suppliers. It won't refresh if there are fewer than 3, details are out of date, or a shop repeats."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统会重新校验3—4家当前供给；少于3家、资料过期或商家重复时不会刷新。"
+          }
+        }
+      }
+    },
+    "pp7.merchantInfo.sales": {
+      "comment": "Merchant project host: sales section header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sales"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "售卖"
+          }
+        }
+      }
+    },
+    "pp7.merchantInfo.schedule %@ %@": {
+      "comment": "Merchant project host: open dates (start, end)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ – %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ - %2$@"
+          }
+        }
+      }
+    },
+    "pp7.merchantInfo.scheduleTBD": {
+      "comment": "Merchant project host: no open dates yet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dates to be announced"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开放时间待定"
+          }
+        }
+      }
+    },
+    "pp7.merchantInfo.sold": {
+      "comment": "Merchant project host: sold metric label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tickets sold"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已售份数"
+          }
+        }
+      }
+    },
+    "pp7.merchantInfo.soldCount %lld": {
+      "comment": "Merchant project host: head chip with sold count",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ticket sold"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld tickets sold"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "已售 %lld 份"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "已售 %lld 份"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "pp7.merchantInfo.status.full": {
+      "comment": "Merchant project host status",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All stops filled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已招满"
+          }
+        }
+      }
+    },
+    "pp7.merchantInfo.status.lifecycle0": {
+      "comment": "Merchant project host status (lifecycle 0)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draft"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "草稿"
+          }
+        }
+      }
+    },
+    "pp7.merchantInfo.status.lifecycle1": {
+      "comment": "Merchant project host status (lifecycle 1)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recruiting"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "招募中"
+          }
+        }
+      }
+    },
+    "pp7.merchantInfo.status.lifecycle2": {
+      "comment": "Merchant project host status (lifecycle 2)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Awaiting pricing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待定价"
+          }
+        }
+      }
+    },
+    "pp7.merchantInfo.status.lifecycle3": {
+      "comment": "Merchant project host status (lifecycle 3)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On sale"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "售票中"
+          }
+        }
+      }
+    },
+    "pp7.merchantInfo.status.lifecycle4": {
+      "comment": "Merchant project host status (lifecycle 4)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In progress"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "进行中"
+          }
+        }
+      }
+    },
+    "pp7.merchantInfo.status.lifecycle5": {
+      "comment": "Merchant project host status (lifecycle 5)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settling"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结算中"
+          }
+        }
+      }
+    },
+    "pp7.merchantInfo.status.lifecycle6": {
+      "comment": "Merchant project host status (lifecycle 6)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Closed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已关闭"
+          }
+        }
+      }
+    },
+    "pp7.merchantInfo.status.lifecycle7": {
+      "comment": "Merchant project host status (lifecycle 7)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proposal under review"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立项待审"
+          }
+        }
+      }
+    },
+    "pp7.merchantInfo.status.pending": {
+      "comment": "Merchant project host status",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pending review"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待审核"
+          }
+        }
+      }
+    },
+    "pp7.merchantInfo.status.rejected": {
+      "comment": "Merchant project host status",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not approved"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审核未通过"
+          }
+        }
+      }
+    },
+    "pp7.merchantInfo.status.unknown": {
+      "comment": "Merchant project host status",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status to be confirmed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "状态待确认"
+          }
+        }
+      }
+    },
+    "pp7.merchantInfo.unnamedRoute": {
+      "comment": "Merchant project host: topic without a name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untitled route"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未命名路线"
+          }
+        }
+      }
+    },
+    "pp7.merchantInfo.verify": {
+      "comment": "Merchant project host: redemption section header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redemptions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核销"
+          }
+        }
+      }
+    },
+    "pp7.merchantInfo.verify.done": {
+      "comment": "Merchant project host: redeemed metric",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redeemed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已核销"
+          }
+        }
+      }
+    },
+    "pp7.merchantInfo.verify.pending": {
+      "comment": "Merchant project host: pending redemption metric",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To redeem"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待核销"
+          }
+        }
+      }
+    },
+    "pp7.pricing.highest %@": {
+      "comment": "Topic pricing: slider maximum label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Max %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最高 %@"
+          }
+        }
+      }
+    },
+    "pp7.pricing.lineupTerms %@": {
+      "comment": "Topic pricing: VoiceOver label on a partner lineup row",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settlement terms for %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看%@的结算条款"
+          }
+        }
+      }
+    },
+    "pp7.pricing.pendingFailed": {
+      "comment": "Topic pricing: toast",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load pending settlements. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待处理结算加载失败，请重试"
+          }
+        }
+      }
+    },
+    "pp7.pricing.recalculating": {
+      "comment": "Topic pricing: toast on disabled confirm",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recalculating the minimum from your new costs"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在按新成本重算最低价"
+          }
+        }
+      }
+    },
+    "pp7.pricing.refreshing": {
+      "comment": "Topic pricing: refreshing line",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking the latest pricing…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在确认最新定价…"
+          }
+        }
+      }
+    },
+    "pp7.pricing.saleStatusFailed": {
+      "comment": "Topic pricing: toast",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load the sale status. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开售状态加载失败，请重试"
+          }
+        }
+      }
+    },
+    "pp7.pricing.teamSizeError": {
+      "comment": "Topic pricing: group size field error",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a group size above 0"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请填写大于 0 的成团人数"
+          }
+        }
+      }
+    },
+    "pp7.pricing.ticket.empty": {
+      "comment": "Topic pricing: per-ticket field error",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a final price"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请填写终价"
+          }
+        }
+      }
+    },
+    "pp7.pricing.ticket.invalid": {
+      "comment": "Topic pricing: per-ticket field error",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a valid price"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请填写正确的价格"
+          }
+        }
+      }
+    },
+    "pp7.pricing.ticket.wholeYuan": {
+      "comment": "Topic pricing: per-ticket field error",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whole yuan only, no decimals"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "须为整数元，不能有小数"
+          }
+        }
+      }
+    },
+    "pp7.pricing.ticketNumber %lld": {
+      "comment": "Topic pricing: fallback name of the Nth ticket type",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ticket %lld"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ticket %lld"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "票种 %lld"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "票种 %lld"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "pp7.templateDetail.report": {
+      "comment": "Template detail: centred text link at the foot of a library play template that opens the report sheet (MP templatedetail.wxml ugc-report)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "举报"
+          }
+        }
+      }
+    },
+    "pp7.topicDetail.tab.story": {
+      "comment": "Topic detail: second tab (story fan, characters, chapter cards), MP topicTabs 详情 / 剧情 / 路线",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Story"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剧情"
+          }
+        }
+      }
+    },
+    "pp7.topicDetail.transfer.pickClub": {
+      "comment": "Topic detail (owner): title of the single-choice sheet listing clubs that can take over the topic",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick a host club"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择承接俱乐部"
+          }
+        }
+      }
+    },
     "club.gov.changed": {
       "extractionState": "manual",
       "localizations": {
