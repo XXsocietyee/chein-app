@@ -677,15 +677,9 @@ public struct ClubChannelMessagingView: View {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: CYSpacing.xl) {
                             if viewportState.hasMoreOlderPages {
-                                Button {
+                                CYLoadMoreRow("messaging.earlier") {
                                     viewportState.prependOlderPage([], hasMore: false, currentTopVisibleMessageID: viewportState.oldestCursorID)
-                                } label: {
-                                    Text("messaging.earlier")
-                                        .cyText(.bodyCompact)
-                                        .frame(maxWidth: .infinity)
-                                        .frame(minHeight: CYSpacing.minTouchTarget)
                                 }
-                                .buttonStyle(.plain)
                             }
 
                             if burstGroups.isEmpty {
