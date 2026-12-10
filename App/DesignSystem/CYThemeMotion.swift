@@ -111,8 +111,8 @@ enum CYThemeMotion {
         }
     }
 
-    /// look.js `GLYPH`: the stand-in glyphs of `decode`.
-    static let glyphs: [Character] = Array("ｱｲｳｴｵｶｷｸｹｺ01#%&*<>/=+")
+    /// look.js `GLYPH`: the stand-in glyphs of `decode` (half-width katakana ｱ…ｺ, decoration, not copy).
+    static let glyphs: [Character] = Array("\u{FF71}\u{FF72}\u{FF73}\u{FF74}\u{FF75}\u{FF76}\u{FF77}\u{FF78}\u{FF79}\u{FF7A}01#%&*<>/=+")
 
     /// The `decode` text at `progress` 0…1: characters settle from the start; the rest are stand-in glyphs.
     /// Whitespace and line breaks are kept so the layout does not jump.
