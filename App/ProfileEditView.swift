@@ -717,7 +717,7 @@ struct ProfileEditView: View {
     }
 
     private var citySignatureTitle: Text {
-        locale.language.languageCode?.identifier == "zh" ? Text(verbatim: "城市签名") : Text("profile.edit.introduction")
+        Text("profile.edit.citySignature")
     }
 
     private var rowDivider: some View {

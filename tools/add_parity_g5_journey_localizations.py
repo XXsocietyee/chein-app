@@ -22,7 +22,7 @@ S = {
     'g5j.settle.dim.play': ('Gameplay', '互动玩法'),
     'g5j.settle.dim.route': ('Route & places', '路线实景'),
     'g5j.settle.dimScore %@ %lld': ('%1$@ %2$lld points', '%1$@ %2$lld 分'),
-    'g5j.settle.spoiler': ('Contains spoilers (tagged [剧透] and folded)', '含剧透内容（标记 [剧透] 折叠防误看）'),
+    'g5j.settle.spoiler': ('Contains spoilers (marked as a spoiler and folded)', '含剧透内容（标记 [剧透] 折叠防误看）'),
     'g5j.settle.spoilerA11y': ('Contains spoilers, folded automatically to protect others', '包含剧透，自动折叠保护他人'),
     # settle saveSharePoster / _savePosterPath
     'g5j.settle.savePoster': ('Save memorial poster', '保存纪念海报'),

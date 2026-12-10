@@ -81,7 +81,7 @@ public struct TopicRouteMapAndTeamsSection: View {
                 .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                 .overlay(alignment: .bottomLeading) {
                     if !isFreeExplore && pins.count >= 2 {
-                        Text(verbatim: "直连预览 · 道路路线待生成")
+                        Text("topicRoute.map.straightLineBadge")
                             .cyText(.caption, weight: .medium)
                             .foregroundStyle(CYDS.Tone.text)
                             .padding(.horizontal, CYDS.Space.x3)

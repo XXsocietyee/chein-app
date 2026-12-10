@@ -262,7 +262,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contains spoilers (tagged [剧透] and folded)"
+            "value": "Contains spoilers (marked as a spoiler and folded)"
           }
         },
         "zh-Hans": {

@@ -44,8 +44,8 @@ struct ActivityAssociatedPlayRow: View {
     }
     private var meta: Text? {
         var parts: [Text] = []
-        if let players = play.players {
-            parts.append(players.hasSuffix("人") ? Text(verbatim: players) : Text("activityAssociated.meta.players \(players)"))
+        if let players = play.playersValue, !players.isEmpty {
+            parts.append(Text("activityAssociated.meta.players \(players)"))
         }
         if let minutes = play.durationMinutes, minutes > 0 {
             parts.append(Text("activityAssociated.meta.minutes \(minutes.formatted(.number))"))

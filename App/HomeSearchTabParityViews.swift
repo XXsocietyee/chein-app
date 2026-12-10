@@ -275,9 +275,9 @@ enum HomeHeroCityNames {
     /// Chinese → English for the menu and the row in the English UI (also accepts the 市 spelling).
     static let english: [String: String] = {
         var map: [String: String] = [:]
-        for (en, zh) in chinese where zh != "全国" && zh != "选择城市" {
+        for (en, zh) in chinese where zh != HomeIndexParityPresentation.nationwideCityLabel && zh != HomeIndexParityPresentation.defaultCityFallback {
             map[zh] = en
-            map[zh + "市"] = en
+            map[zh + HomeIndexParityPresentation.citySuffix] = en
         }
         return map
     }()

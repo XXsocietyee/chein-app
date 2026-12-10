@@ -160,7 +160,7 @@ private enum ActivityBrowserFilter: String, CaseIterable, Identifiable {
                     } label: {
                         HStack(spacing: CYDS.Space.x1) {
                             Image(systemName: "book.pages.fill")
-                            Text(verbatim: "玩法指南")
+                            Text("playGuide.entry")
                         }
                         .cyText(.label)
                         .foregroundStyle(CYDS.Tone.text)
@@ -432,6 +432,11 @@ struct CYPlayGuideArticle: Identifiable, Hashable {
     let sections: [SectionBlock]
     let tip: String
 
+    /// Text fields hold catalog keys (`playGuide.*`); this reads one in the reader's language.
+    static func text(_ key: String, locale: Locale) -> String {
+        appLocalized(String.LocalizationValue(stringLiteral: key), locale: locale)
+    }
+
     enum CoverKind: Hashable {
         case routeCity, feCoffee, branchStory, flavorStamp, feNight, anomaly
         var image: Image {
@@ -455,10 +460,10 @@ struct CYPlayGuideArticle: Identifiable, Hashable {
     static let coreModes: [CYPlayGuideArticle] = [
         CYPlayGuideArticle(
             id: "mode-orienteering",
-            category: "核心玩法",
-            tag: "组队 · 按顺序",
-            title: "城市定向",
-            subtitle: "按顺序打卡通关，到点了大家一起出发。适合约人、适合有剧情与竞速节奏的路线。",
+            category: "playGuide.category.coreModes",
+            tag: "playGuide.orienteering.tag",
+            title: "playGuide.orienteering.title",
+            subtitle: "playGuide.orienteering.subtitle",
             readMinutes: 3,
             publishDate: "2026-11-28",
             systemImage: "flag.fill",
@@ -466,28 +471,28 @@ struct CYPlayGuideArticle: Identifiable, Hashable {
             sections: [
                 SectionBlock(
                     id: "o1",
-                    heading: "出发前如何组队",
-                    body: "报名场次后可创建或加入小队。开赛倒计时结束时，全队同步解锁第一个任务坐标，队内成员的打卡进度会实时同步。"
+                    heading: "playGuide.orienteering.s1.heading",
+                    body: "playGuide.orienteering.s1.body"
                 ),
                 SectionBlock(
                     id: "o2",
-                    heading: "按站点顺序推进",
-                    body: "每抵达一个真实城市点位，系统通过定位与现场线索验证解锁下一站。遇到岔路时可查看队友位置与路线提示，不必担心掉队。"
+                    heading: "playGuide.orienteering.s2.heading",
+                    body: "playGuide.orienteering.s2.body"
                 ),
                 SectionBlock(
                     id: "o3",
-                    heading: "完赛结算与勋章",
-                    body: "完成终点打卡后立即生成队伍耗时、排名与专属电子勋章，支持一键生成完赛轨迹分享到广场。"
+                    heading: "playGuide.orienteering.s3.heading",
+                    body: "playGuide.orienteering.s3.body"
                 )
             ],
-            tip: "建议穿着舒适步行鞋，提前 15 分钟在起点附近完成小队集结与定位校准。"
+            tip: "playGuide.orienteering.tip"
         ),
         CYPlayGuideArticle(
             id: "mode-free-explore",
-            category: "核心玩法",
-            tag: "随时 · 自己走",
-            title: "自由探索",
-            subtitle: "点位全开，想从哪个开始都行。买张通行证随时开玩，不用等人凑齐。",
+            category: "playGuide.category.coreModes",
+            tag: "playGuide.freeExplore.tag",
+            title: "playGuide.freeExplore.title",
+            subtitle: "playGuide.freeExplore.subtitle",
             readMinutes: 2,
             publishDate: "2026-11-26",
             systemImage: "figure.walk",
@@ -495,23 +500,23 @@ struct CYPlayGuideArticle: Identifiable, Hashable {
             sections: [
                 SectionBlock(
                     id: "f1",
-                    heading: "无固定顺序，随心规划",
-                    body: "自由探索路线的全部点位在地图上同时开放。你可以就近从咖啡馆、书店或街角地标开始，今天走一半、周末再接着走完。"
+                    heading: "playGuide.freeExplore.s1.heading",
+                    body: "playGuide.freeExplore.s1.body"
                 ),
                 SectionBlock(
                     id: "f2",
-                    heading: "通行证即买即用",
-                    body: "领取或购买自由探索通行证后，在有效期内随时从票夹继续上次进度。支持单人轻装出行，也欢迎拉上朋友边逛边拍。"
+                    heading: "playGuide.freeExplore.s2.heading",
+                    body: "playGuide.freeExplore.s2.body"
                 )
             ],
-            tip: "在活动页或票夹中点击「继续探索」，可随时恢复未打卡的剩余点位。"
+            tip: "playGuide.freeExplore.tip"
         ),
         CYPlayGuideArticle(
             id: "mode-mystery",
-            category: "核心玩法",
-            tag: "实景 · 分支叙事",
-            title: "剧情解谜",
-            subtitle: "把整座街区变成沉浸式舞台，结合建筑细节、现场线索与分支选择推动故事结局。",
+            category: "playGuide.category.coreModes",
+            tag: "playGuide.mystery.tag",
+            title: "playGuide.mystery.title",
+            subtitle: "playGuide.mystery.subtitle",
             readMinutes: 4,
             publishDate: "2026-11-24",
             systemImage: "sparkles",
@@ -519,23 +524,23 @@ struct CYPlayGuideArticle: Identifiable, Hashable {
             sections: [
                 SectionBlock(
                     id: "m1",
-                    heading: "读懂环境里的线索",
-                    body: "谜题答案藏在真实街道的门牌、铭文、雕塑与店招里。仔细观察现场并结合手头证据，输入密码或触发互动机关即可推进章节。"
+                    heading: "playGuide.mystery.s1.heading",
+                    body: "playGuide.mystery.s1.body"
                 ),
                 SectionBlock(
                     id: "m2",
-                    heading: "多结局与内置提示",
-                    body: "关键节点的选择会影响后续剧情走向。如果卡关超过 3 分钟，可随时打开分级提示，在不剧透的前提下获得方向指引。"
+                    heading: "playGuide.mystery.s2.heading",
+                    body: "playGuide.mystery.s2.body"
                 )
             ],
-            tip: "夜间或雨天游玩剧情路线时，优先留意安全照明区域，蓝牙耳机可获得更好的语音沉浸感。"
+            tip: "playGuide.mystery.tip"
         ),
         CYPlayGuideArticle(
             id: "mode-roam-stamp",
-            category: "核心玩法",
-            tag: "无终点 · 散步集章",
-            title: "漫游集章",
-            subtitle: "边走边点亮城市迷雾，没有任务也没有终点。顺路散个步、顺手盖枚街区印章都算数。",
+            category: "playGuide.category.coreModes",
+            tag: "playGuide.roam.tag",
+            title: "playGuide.roam.title",
+            subtitle: "playGuide.roam.subtitle",
             readMinutes: 2,
             publishDate: "2026-11-20",
             systemImage: "map.fill",
@@ -543,26 +548,26 @@ struct CYPlayGuideArticle: Identifiable, Hashable {
             sections: [
                 SectionBlock(
                     id: "r1",
-                    heading: "走过即点亮迷雾",
-                    body: "开启漫游模式后，你的步行轨迹会自动擦除地图迷雾，累计探索面积与跨城足迹，生成专属城市热力图。"
+                    heading: "playGuide.roam.s1.heading",
+                    body: "playGuide.roam.s1.body"
                 ),
                 SectionBlock(
                     id: "r2",
-                    heading: "收集街区限定印章",
-                    body: "路过合作独立店铺或城市地标时，靠近即可触发电子集章。集齐同系列印章可解锁限定称号与 3D 徽章。"
+                    heading: "playGuide.roam.s2.heading",
+                    body: "playGuide.roam.s2.body"
                 )
             ],
-            tip: "开启后台定位权限后锁屏散步同样记录轨迹，结束漫游即可查看本次点亮战报。"
+            tip: "playGuide.roam.tip"
         )
     ]
 
     static let officialDocs: [CYPlayGuideArticle] = [
         CYPlayGuideArticle(
             id: "doc-starter-checklist",
-            category: "玩法文档",
-            tag: "新手必看",
-            title: "第一次参加城瘾：出发前 3 分钟清单",
-            subtitle: "电量、定位权限、小队集结与现场签到一文看懂。",
+            category: "playGuide.category.docs",
+            tag: "playGuide.starter.tag",
+            title: "playGuide.starter.title",
+            subtitle: "playGuide.starter.subtitle",
             readMinutes: 3,
             publishDate: "2026-11-18",
             systemImage: "checklist",
@@ -570,23 +575,23 @@ struct CYPlayGuideArticle: Identifiable, Hashable {
             sections: [
                 SectionBlock(
                     id: "d1",
-                    heading: "确认定位与通知权限",
-                    body: "进入路线前请允许「使用 App 期间定位」与精确位置，确保抵达街区打卡点时能秒级识别。"
+                    heading: "playGuide.starter.s1.heading",
+                    body: "playGuide.starter.s1.body"
                 ),
                 SectionBlock(
                     id: "d2",
-                    heading: "查看票夹核销码与路线简报",
-                    body: "报名成功后，电子通行证会自动收纳在底部「票夹」中。开赛前可先预览集合点、预计步行里程与补给建议。"
+                    heading: "playGuide.starter.s2.heading",
+                    body: "playGuide.starter.s2.body"
                 )
             ],
-            tip: "若现场信号较弱，App 会自动缓存已解锁章节内容，恢复网络后同步打卡记录。"
+            tip: "playGuide.starter.tip"
         ),
         CYPlayGuideArticle(
             id: "doc-team-rules",
-            category: "玩法文档",
-            tag: "规则说明",
-            title: "小队计时、补时与排行榜判定规则",
-            subtitle: "了解城市定向冲榜成绩如何计算，以及同分时的排序方式。",
+            category: "playGuide.category.docs",
+            tag: "playGuide.teamRules.tag",
+            title: "playGuide.teamRules.title",
+            subtitle: "playGuide.teamRules.subtitle",
             readMinutes: 3,
             publishDate: "2026-11-15",
             systemImage: "timer",
@@ -594,16 +599,16 @@ struct CYPlayGuideArticle: Identifiable, Hashable {
             sections: [
                 SectionBlock(
                     id: "t1",
-                    heading: "统一发令与终点停表",
-                    body: "城市定向以队长触发起点签到为计时开始，全部必达点位完成并在终点核销时停止计时。"
+                    heading: "playGuide.teamRules.s1.heading",
+                    body: "playGuide.teamRules.s1.body"
                 ),
                 SectionBlock(
                     id: "t2",
-                    heading: "公平竞赛与提示扣时",
-                    body: "部分竞速主题在使用终极答案提示时会附带固定加时，具体以路线开篇规则卡为准。"
+                    heading: "playGuide.teamRules.s2.heading",
+                    body: "playGuide.teamRules.s2.body"
                 )
             ],
-            tip: "路线途中请严格遵守交通规则，禁止翻越围栏或进入未开放区域。"
+            tip: "playGuide.teamRules.tip"
         )
     ]
 }
@@ -614,12 +619,15 @@ struct CYPlayGuideArticle: Identifiable, Hashable {
     }
 
     @State private var selectedPace: PlayPaceOption = .casual
+    @Environment(\.locale) private var locale
+
+    private func t(_ key: String) -> String { CYPlayGuideArticle.text(key, locale: locale) }
 
     private var paceOptions: [CYFluidSelectOption<PlayPaceOption>] {
         [
-            CYFluidSelectOption(id: .casual, title: "轻松慢走 · 1–2 小时", subtitle: "适合初次体验，随走随停", systemImage: "figure.walk"),
-            CYFluidSelectOption(id: .story, title: "沉浸剧情 · 2–3 小时", subtitle: "含音频线索与章节推理", systemImage: "book.pages"),
-            CYFluidSelectOption(id: .team, title: "多人组队 · 约 3 小时", subtitle: "双人或好友协作解锁", systemImage: "person.2")
+            CYFluidSelectOption(id: .casual, title: t("playGuide.pace.casual.title"), subtitle: t("playGuide.pace.casual.subtitle"), systemImage: "figure.walk"),
+            CYFluidSelectOption(id: .story, title: t("playGuide.pace.story.title"), subtitle: t("playGuide.pace.story.subtitle"), systemImage: "book.pages"),
+            CYFluidSelectOption(id: .team, title: t("playGuide.pace.team.title"), subtitle: t("playGuide.pace.team.subtitle"), systemImage: "person.2")
         ]
     }
 
@@ -627,9 +635,9 @@ struct CYPlayGuideArticle: Identifiable, Hashable {
         CYPlayGuideArticle.coreModes.map { mode in
             CYFluidBubbleItem(
                 id: mode.id,
-                title: mode.title,
-                subtitle: mode.tag,
-                detail: "\(mode.subtitle)\n\(mode.tip)",
+                title: t(mode.title),
+                subtitle: t(mode.tag),
+                detail: "\(t(mode.subtitle))\n\(t(mode.tip))",
                 systemImage: mode.systemImage
             )
         }
@@ -639,26 +647,26 @@ struct CYPlayGuideArticle: Identifiable, Hashable {
         [
             CYFluidTileItem(
                 id: "faq-solo",
-                title: "一个人可以玩吗？需要提前组队吗？",
-                answer: "随时可以独自出发。自游主题与探索打卡模式均支持 1 人即开即玩，不需要凑齐人数，也不受固定开场时间限制。",
+                title: t("playGuide.faq.solo.q"),
+                answer: t("playGuide.faq.solo.a"),
                 systemImage: "person.fill"
             ),
             CYFluidTileItem(
                 id: "faq-pause",
-                title: "中途有事可以暂停，改天继续吗？",
-                answer: "支持。你的章节进度、已解锁线索与打卡记录会自动保存在当前账号下，下次回到对应点位即可无缝接着玩。",
+                title: t("playGuide.faq.pause.q"),
+                answer: t("playGuide.faq.pause.a"),
                 systemImage: "pause.circle"
             ),
             CYFluidTileItem(
                 id: "faq-location",
-                title: "必须到达现场才能解锁下一站吗？",
-                answer: "大部分站点需在真实街区附近触发定位或扫码核销，确保沉浸感；部分主题的第一章支持在家预览或远程开篇。",
+                title: t("playGuide.faq.location.q"),
+                answer: t("playGuide.faq.location.a"),
                 systemImage: "location.circle"
             ),
             CYFluidTileItem(
                 id: "faq-refund",
-                title: "买错场次或临时去不了怎么办？",
-                answer: "未核销的自游通行证与活动票据可在票夹中查看退改规则；若遇天气等特殊情况，也可联系主办俱乐部协调改期。",
+                title: t("playGuide.faq.refund.q"),
+                answer: t("playGuide.faq.refund.a"),
                 systemImage: "ticket"
             )
         ]
@@ -679,7 +687,7 @@ struct CYPlayGuideArticle: Identifiable, Hashable {
         }
         .scrollIndicators(.hidden)
         .background(CYDS.Tone.bg.ignoresSafeArea())
-        .navigationTitle(Text(verbatim: "城瘾玩法"))
+        .navigationTitle(Text("城瘾玩法"))
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
         .cyDomainScreen(.player)
@@ -691,7 +699,7 @@ struct CYPlayGuideArticle: Identifiable, Hashable {
 
     private var quickPaceSelector: some View {
         CYFluidSelect(
-            label: "出发节奏",
+            label: t("playGuide.paceLabel"),
             selection: $selectedPace,
             options: paceOptions,
             accessibilityID: "playGuide.paceSelect"
@@ -702,11 +710,11 @@ struct CYPlayGuideArticle: Identifiable, Hashable {
     private var quickModeBubblesSection: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: "一分钟看懂四种玩法")
+                Text("playGuide.bubbles.title")
                     .cyText(.sectionTitle)
                     .foregroundStyle(CYDS.Tone.text)
                 Spacer()
-                Text(verbatim: "轻点展开")
+                Text("playGuide.bubbles.hint")
                     .cyText(.meta)
                     .foregroundStyle(CYDS.Tone.text3)
             }
@@ -718,11 +726,11 @@ struct CYPlayGuideArticle: Identifiable, Hashable {
     private var faqSection: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: "常见问题")
+                Text("playGuide.faq.title")
                     .cyText(.sectionTitle)
                     .foregroundStyle(CYDS.Tone.text)
                 Spacer()
-                Text(verbatim: "行前必看")
+                Text("playGuide.faq.hint")
                     .cyText(.meta)
                     .foregroundStyle(CYDS.Tone.text3)
             }
@@ -734,10 +742,10 @@ struct CYPlayGuideArticle: Identifiable, Hashable {
 
     private var heroManifesto: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            Text(verbatim: "四种玩法，即开即玩")
+            Text("playGuide.hero.title")
                 .cyText(.pageTitle)
                 .foregroundStyle(CYDS.Tone.text)
-            Text(verbatim: "不用先学规则。挑一种出发方式，城市自己会讲下去。")
+            Text("playGuide.hero.subtitle")
                 .cyText(.bodyCompact)
                 .foregroundStyle(CYDS.Tone.text2)
         }
@@ -760,11 +768,11 @@ struct CYPlayGuideArticle: Identifiable, Hashable {
     private var officialDocsSection: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: "玩法文档")
+                Text("playGuide.docs.title")
                     .cyText(.sectionTitle)
                     .foregroundStyle(CYDS.Tone.text)
                 Spacer()
-                Text(verbatim: "规则与玩法细节")
+                Text("playGuide.docs.subtitle")
                     .cyText(.meta)
                     .foregroundStyle(CYDS.Tone.text3)
             }
@@ -786,6 +794,7 @@ struct CYPlayGuideArticle: Identifiable, Hashable {
 
 private struct CYPlayGuideModeCard: View {
     let article: CYPlayGuideArticle
+    @Environment(\.locale) private var locale
 
     var body: some View {
         CYPhotoCard(aspectRatio: 16.0 / 9.5) {
@@ -796,16 +805,16 @@ private struct CYPlayGuideModeCard: View {
             HStack(spacing: CYDS.Space.x2) {
                 Image(systemName: article.systemImage)
                     .cyText(.label)
-                Text(verbatim: article.title)
+                Text(LocalizedStringKey(article.title))
                     .cyText(.cardTitle)
                 Text(verbatim: "·")
                     .cyText(.meta)
                     .foregroundStyle(Color.white.opacity(0.65))
-                Text(verbatim: article.tag)
+                Text(LocalizedStringKey(article.tag))
                     .cyText(.meta)
                     .foregroundStyle(Color.white.opacity(0.82))
             }
-            Text(verbatim: article.subtitle)
+            Text(LocalizedStringKey(article.subtitle))
                 .cyText(.meta)
                 .foregroundStyle(Color.white.opacity(0.85))
                 .lineLimit(2)
@@ -815,6 +824,7 @@ private struct CYPlayGuideModeCard: View {
 
 private struct CYPlayGuideDocRow: View {
     let article: CYPlayGuideArticle
+    @Environment(\.locale) private var locale
 
     var body: some View {
         HStack(alignment: .center, spacing: CYDS.Space.x3) {
@@ -824,11 +834,11 @@ private struct CYPlayGuideDocRow: View {
                 .frame(width: 40, height: 40)
                 .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                Text(verbatim: article.title)
+                Text(LocalizedStringKey(article.title))
                     .cyText(.cardTitle)
                     .foregroundStyle(CYDS.Tone.text)
                     .multilineTextAlignment(.leading)
-                Text(verbatim: "\(article.tag) · 约 \(article.readMinutes) 分钟阅读")
+                Text("playGuide.readTime \(CYPlayGuideArticle.text(article.tag, locale: locale)) \(article.readMinutes)")
                     .cyText(.meta)
                     .foregroundStyle(CYDS.Tone.text2)
             }
@@ -851,6 +861,9 @@ private struct CYPlayGuideDocRow: View {
     @State private var isBookmarked = false
     @State private var showsResetDialog = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
+
+    private func t(_ key: String) -> String { CYPlayGuideArticle.text(key, locale: locale) }
 
     var body: some View {
         ScrollView {
@@ -860,18 +873,18 @@ private struct CYPlayGuideDocRow: View {
                         .resizable()
                         .scaledToFill()
                 } caption: {
-                    Text(verbatim: "\(article.category) · \(article.tag)")
+                    Text(verbatim: "\(t(article.category)) · \(t(article.tag))")
                         .cyText(.caption)
                         .foregroundStyle(Color.white.opacity(0.8))
-                    Text(verbatim: article.title)
+                    Text(LocalizedStringKey(article.title))
                         .cyText(.pageTitle)
-                    Text(verbatim: "\(article.publishDate) · 约 \(article.readMinutes) 分钟阅读")
+                    Text("playGuide.readTime \(LocaleDisplay.civil(article.publishDate, locale: locale)) \(article.readMinutes)")
                         .cyText(.meta)
                         .foregroundStyle(Color.white.opacity(0.75))
                 }
 
                 VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                    Text(verbatim: article.subtitle)
+                    Text(LocalizedStringKey(article.subtitle))
                         .cyText(.bodyMedium)
                         .foregroundStyle(CYDS.Tone.text)
 
@@ -881,11 +894,11 @@ private struct CYPlayGuideDocRow: View {
                                 Text(verbatim: "0\(idx + 1)")
                                     .cyText(.numericBody)
                                     .foregroundStyle(CYDS.Tone.text3)
-                                Text(verbatim: block.heading)
+                                Text(LocalizedStringKey(block.heading))
                                     .cyText(.cardTitle)
                                     .foregroundStyle(CYDS.Tone.text)
                             }
-                            Text(verbatim: block.body)
+                            Text(LocalizedStringKey(block.body))
                                 .cyText(.body)
                                 .foregroundStyle(CYDS.Tone.text2)
                         }
@@ -903,10 +916,10 @@ private struct CYPlayGuideDocRow: View {
                             .cyText(.cardTitle)
                             .foregroundStyle(CYDS.Tone.accent)
                         VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                            Text(verbatim: "出发小贴士")
+                            Text("playGuide.tipHeader")
                                 .cyText(.label)
                                 .foregroundStyle(CYDS.Tone.text)
-                            Text(verbatim: article.tip)
+                            Text(LocalizedStringKey(article.tip))
                                 .cyText(.bodyCompact)
                                 .foregroundStyle(CYDS.Tone.text2)
                         }
@@ -918,12 +931,12 @@ private struct CYPlayGuideDocRow: View {
                     HStack {
                         Spacer()
                         CYFluidMenu(
-                            title: "更多操作",
+                            title: t("playGuide.menu.more"),
                             systemImage: "ellipsis",
                             items: [
                                 CYFluidMenuItem(
                                     id: "bookmark",
-                                    title: isBookmarked ? "取消收藏指南" : "收藏这份指南",
+                                    title: t(isBookmarked ? "playGuide.menu.unbookmark" : "playGuide.menu.bookmark"),
                                     systemImage: isBookmarked ? "bookmark.slash" : "bookmark"
                                 ) {
                                     isBookmarked.toggle()
@@ -931,7 +944,7 @@ private struct CYPlayGuideDocRow: View {
                                 },
                                 CYFluidMenuItem(
                                     id: "reset",
-                                    title: "重置阅读记录",
+                                    title: t("playGuide.menu.reset"),
                                     systemImage: "arrow.counterclockwise",
                                     role: .destructive
                                 ) {
@@ -954,10 +967,10 @@ private struct CYPlayGuideDocRow: View {
         .cyDomainScreen(.player)
         .cyFluidDialog(
             isPresented: $showsResetDialog,
-            title: "重置阅读记录？",
-            subtitle: "将清除这篇玩法指南的本地收藏标记，不影响已购买的主题进度。",
-            cancelTitle: "再看看",
-            confirmTitle: "确认重置",
+            title: t("playGuide.reset.title"),
+            subtitle: t("playGuide.reset.subtitle"),
+            cancelTitle: t("playGuide.reset.cancel"),
+            confirmTitle: t("playGuide.reset.confirm"),
             confirmRole: .destructive,
             onConfirm: {
                 isBookmarked = false

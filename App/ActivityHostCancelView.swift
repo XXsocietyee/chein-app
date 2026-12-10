@@ -247,13 +247,10 @@ import SwiftUI
 
     /// Same copy as the MP danger-action dialog (`PlayAreaHostCancelModal`).
     private var confirmMessage: String {
-        let count = model.paidPlayers.map(String.init) ?? "—"
-        return PlayAreaPopupCopy.text(
-            count == "—" ? "已付款人数未知，暂不能确认退款。" : "将给 \(count) 位已付款玩家全额退款，不可撤销。活动同时下架。",
-            count == "—"
-                ? "The paid attendee count is unknown. A refund is not confirmed."
-                : "\(count) paid players get a full refund. This can't be undone, and the event is unlisted.",
-            locale: locale)
+        guard let count = model.paidPlayers else {
+            return appLocalized("activity.hostCancel.countUnknownMessage", locale: locale)
+        }
+        return appLocalized("activity.hostCancel.refundAll \(count)", locale: locale)
     }
 
     @ViewBuilder
@@ -264,7 +261,7 @@ import SwiftUI
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(verbatim: ActivityHostCancelRefundGate.open
-                    ? c.tr("将给 \(paidCount) 位已付款玩家全额退款，不可撤销。活动同时下架。")
+                    ? appLocalized("activity.hostCancel.refundAll \(paidCount)", locale: locale)
                     : s("activity.hostCancel.summaryUnpaid"))
                     .foregroundStyle(ActivityHostCancelRefundGate.open ? CYColor.dangerText : Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)

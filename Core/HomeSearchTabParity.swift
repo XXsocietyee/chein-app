@@ -101,6 +101,10 @@ public enum HomeIndexParityPresentation {
 
     public static let defaultCityFallback = "选择城市"
     public static let nationwideCityLabel = "全国"
+    /// Administrative suffix on server city names (`上海市`); city matching strips or appends it.
+    public static let citySuffix = "市"
+    /// Server status words meaning a featured topic is running or open for sign-up (MP status text).
+    public static let liveStatusTokens = ["进行", "报名", "开放"]
     public static let defaultTravelerNickname = "旅人"
 
     public static let recommendedTopicsTitle = "推荐主题"

@@ -5,6 +5,14 @@ public enum AppLanguage: String, CaseIterable, Identifiable {
     /// What `W8Text` must follow so Core copy matches the in-app language: `nil` follows the system.
     public var w8Override: String? { self == .system ? nil : rawValue }
     public var id: String { rawValue }
+    /// The language's own name for language pickers, shown the same in every UI language; empty for `.system`.
+    public var endonym: String {
+        switch self {
+        case .system: return ""
+        case .english: return "English"
+        case .simplifiedChinese: return "简体中文"
+        }
+    }
     public init(storedValue: String) { self = Self(rawValue: storedValue) ?? .system }
     /// One-app (owner 2026-11-27): the language used when the user has stored no choice. It follows the
     /// phone (`Locale.preferredLanguages`): any zh* → Simplified Chinese, everything else → English.

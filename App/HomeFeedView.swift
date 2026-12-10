@@ -277,7 +277,7 @@ import UIKit
                     HStack(spacing: CYDS.Space.x1) {
                         Image(systemName: "square.stack.3d.up.fill")
                             .cyText(.caption)
-                        Text(verbatim: "主题展台")
+                        Text("homeFeed.themeDeck.trigger")
                             .cyText(.label)
                     }
                     .foregroundStyle(CYDS.Tone.text)
@@ -286,7 +286,7 @@ import UIKit
                     .cyGlass(in: Capsule())
                 }
                 .buttonStyle(CYPressableStyle(scale: CYMotion.Scale.press))
-                .accessibilityLabel(Text(verbatim: "主题展台"))
+                .accessibilityLabel(Text("homeFeed.themeDeck.trigger"))
                 .accessibilityIdentifier("homeFeed.themeEntryDeck.trigger")
             }
         case .nearby:
@@ -633,11 +633,11 @@ import UIKit
             let topics = model.pagination.items.filter { if case .topic = $0 { return true }; return false }
             source = Array(topics.prefix(5))
         }
-        guard !source.isEmpty else { return CYThemeEntryDeckItem.curatedFallback }
+        guard !source.isEmpty else { return CYThemeEntryDeckItem.curatedFallback(locale: locale) }
         let fallbacks: [CYCarouselFallback] = [.recoHero, .routeCityCover, .homeRouteCityPlaceholder]
         return source.enumerated().map { index, item in
             let meta = railMeta(item, section: HomeFeedSection.recommended.rawValue)
-            return CYThemeEntryDeckItem.from(item, meta: meta, fallback: fallbacks[index % fallbacks.count])
+            return CYThemeEntryDeckItem.from(item, meta: meta, fallback: fallbacks[index % fallbacks.count], locale: locale)
         }
     }
     private func submitFeedSearch() {
@@ -1061,7 +1061,7 @@ private struct HomeFeedEditorialPortraitCard: View {
     @Environment(\.locale) private var locale
 
     private var clubLabel: String {
-        item.featuredClubText ?? "城瘾编辑部"
+        item.featuredClubText ?? appLocalized("homeFeed.featured.editorialClub", locale: locale)
     }
 
     private var categoryPills: [String] {
@@ -1215,7 +1215,7 @@ private struct HomeFeedEditorialPortraitCard: View {
     }
 
     private func statusDotColor(for status: String) -> Color {
-        if status.contains("进行") || status.contains("报名") || status.contains("开放")
+        if HomeIndexParityPresentation.liveStatusTokens.contains(where: { status.contains($0) })
             || status.localizedCaseInsensitiveContains("live") || status.localizedCaseInsensitiveContains("open") {
             return CYDS.Tone.success
         }
@@ -2007,7 +2007,7 @@ private struct HomeResumeContinuationBanner: View {
             .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                Text(verbatim: "继续上次游玩 · \(card.kind.badgeTitle(locale: locale))")
+                Text("homeFeed.continue.badge \(card.kind.badgeTitle(locale: locale))")
                     .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.text2)
                     .lineLimit(1)
@@ -2026,7 +2026,7 @@ private struct HomeResumeContinuationBanner: View {
             Spacer(minLength: 0)
 
             HStack(spacing: CYDS.Space.x1) {
-                Text(verbatim: "继续")
+                Text("homeFeed.continue.action")
                     .cyText(.label)
                 Image(systemName: "play.fill")
                     .cyText(.caption)
@@ -2044,12 +2044,12 @@ private struct HomeResumeContinuationBanner: View {
     }
 
     private func accessibilityText(for card: HomeIndexParityPresentation.ContinuationCard) -> Text {
-        var label = Text(verbatim: "继续上次游玩，") + Text(verbatim: card.kind.badgeTitle(locale: locale))
-            + Text(verbatim: "，") + Text(verbatim: card.localizedTitle(locale: locale))
-        if let subtitle = card.localizedSubtitle(locale: locale) {
-            label = label + Text(verbatim: "，") + Text(verbatim: subtitle)
-        }
-        return label
+        Text(verbatim: appJoinedList([
+            appLocalized("homeFeed.continue.a11y", locale: locale),
+            card.kind.badgeTitle(locale: locale),
+            card.localizedTitle(locale: locale),
+            card.localizedSubtitle(locale: locale) ?? "",
+        ], locale: locale))
     }
 }
 
@@ -2067,10 +2067,10 @@ struct CYThemeEntryDeckItem: Identifiable, Equatable {
     let imageURL: URL?
     let fallback: CYCarouselFallback
 
-    static func from(_ item: HomeFeedItem, meta: String?, fallback: CYCarouselFallback) -> CYThemeEntryDeckItem {
+    static func from(_ item: HomeFeedItem, meta: String?, fallback: CYCarouselFallback, locale: Locale) -> CYThemeEntryDeckItem {
         let rawIntro = item.introduction?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let summary = rawIntro.isEmpty ? "走进真实街区与同伴协作，开启今晚的沉浸式城市剧本探索。" : rawIntro
-        let category = item.featuredCategoryTags.first ?? item.categoryNames.first ?? "城市主题"
+        let summary = rawIntro.isEmpty ? appLocalized("themeDeck.fallback.summary", locale: locale) : rawIntro
+        let category = item.featuredCategoryTags.first ?? item.categoryNames.first ?? appLocalized("themeDeck.fallback.category", locale: locale)
         let subtitle = item.featuredClubText ?? item.place ?? "CITY PLAY"
         let trimmedMeta = meta?.trimmingCharacters(in: .whitespacesAndNewlines)
         return CYThemeEntryDeckItem(
@@ -2086,41 +2086,41 @@ struct CYThemeEntryDeckItem: Identifiable, Equatable {
         )
     }
 
-    static let curatedFallback: [CYThemeEntryDeckItem] = [
+    static func curatedFallback(locale: Locale) -> [CYThemeEntryDeckItem] { [
         CYThemeEntryDeckItem(
             id: "curated-night-archive",
             destination: nil,
-            title: "暗夜档案馆",
+            title: appLocalized("themeDeck.curated.nightArchive.title", locale: locale),
             subtitle: "NIGHT ARCHIVE",
-            category: "都市悬疑",
-            summary: "循着街角霓虹与旧信封线索，在城市夜色中拼出失落的最后章节。",
-            meta: "沉浸探索 · 2 小时",
+            category: appLocalized("themeDeck.curated.nightArchive.category", locale: locale),
+            summary: appLocalized("themeDeck.curated.nightArchive.summary", locale: locale),
+            meta: appLocalized("themeDeck.curated.nightArchive.meta", locale: locale),
             imageURL: nil,
             fallback: .recoHero
         ),
         CYThemeEntryDeckItem(
             id: "curated-harbor-signal",
             destination: nil,
-            title: "港口回声",
+            title: appLocalized("themeDeck.curated.harborSignal.title", locale: locale),
             subtitle: "HARBOR SIGNAL",
-            category: "实景推理",
-            summary: "码头雾气未散，三段匿名无线电指引你与同伴穿越老城街区。",
-            meta: "团队协作 · 90 分钟",
+            category: appLocalized("themeDeck.curated.harborSignal.category", locale: locale),
+            summary: appLocalized("themeDeck.curated.harborSignal.summary", locale: locale),
+            meta: appLocalized("themeDeck.curated.harborSignal.meta", locale: locale),
             imageURL: nil,
             fallback: .routeCityCover
         ),
         CYThemeEntryDeckItem(
             id: "curated-alley-chronicle",
             destination: nil,
-            title: "旧巷拾光",
+            title: appLocalized("themeDeck.curated.alleyChronicle.title", locale: locale),
             subtitle: "ALLEY CHRONICLE",
-            category: "城市漫游",
-            summary: "放慢脚步走进老街与独立书店，收集只属于今晚的街头故事与印章。",
-            meta: "自由漫游 · 随时出发",
+            category: appLocalized("themeDeck.curated.alleyChronicle.category", locale: locale),
+            summary: appLocalized("themeDeck.curated.alleyChronicle.summary", locale: locale),
+            meta: appLocalized("themeDeck.curated.alleyChronicle.meta", locale: locale),
             imageURL: nil,
             fallback: .homeRouteCityPlaceholder
         )
-    ]
+    ] }
 }
 
 /// 1:1 `03_uiuxjosh_theme_entry.mp4` ("Welcome to saudi mobile app") in OLED Dark:
@@ -2134,6 +2134,7 @@ struct CYThemeEntryDeckView: View {
 
     @QuestifyReduceMotion private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.locale) private var locale
     @Namespace private var deckNamespace
 
     @State private var focusedIndex: Int = 0
@@ -2141,7 +2142,7 @@ struct CYThemeEntryDeckView: View {
     @State private var dragOffsetY: CGFloat = 0
 
     private var safeItems: [CYThemeEntryDeckItem] {
-        items.isEmpty ? CYThemeEntryDeckItem.curatedFallback : items
+        items.isEmpty ? CYThemeEntryDeckItem.curatedFallback(locale: locale) : items
     }
 
     private var clampedFocusIndex: Int {
@@ -2220,13 +2221,13 @@ struct CYThemeEntryDeckView: View {
 
     private var editorialHeader: some View {
         VStack(spacing: CYDS.Space.x2) {
-            Text(verbatim: "探索城市主题")
+            Text("themeDeck.headline")
                 .cyText(.display)
                 .foregroundStyle(CYDS.Tone.text)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("themeEntryDeck.headline")
-            Text(verbatim: "选一场今晚的城市剧本")
+            Text("themeDeck.subheadline")
                 .cyText(.bodyCompact)
                 .foregroundStyle(CYDS.Tone.text2)
                 .multilineTextAlignment(.center)
@@ -2347,6 +2348,7 @@ struct CYThemeEntryDeckView: View {
 
 /// One stacked cover card inside `CYThemeEntryDeckView` with progressive blur, glass category tag, and bold title.
 private struct CYThemeEntryDeckCard: View {
+    @Environment(\.locale) private var locale
     let item: CYThemeEntryDeckItem
     let isFront: Bool
     let height: CGFloat
@@ -2380,7 +2382,7 @@ private struct CYThemeEntryDeckCard: View {
             .matchedGeometryEffect(id: "card-\(item.id)", in: namespace)
         }
         .buttonStyle(CYPressableStyle(scale: CYMotion.Scale.press))
-        .accessibilityLabel(Text(verbatim: "\(item.title)，\(item.category)"))
+        .accessibilityLabel(Text(verbatim: appJoinedPair(item.title, item.category, locale: locale)))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("themeEntryDeck.card.\(item.id)")
     }
@@ -2456,7 +2458,7 @@ private struct CYThemeEntryHeroExpandedView: View {
                     CYHaptic.primaryPress()
                     onEnter()
                 } label: {
-                    Text(verbatim: "进入主题")
+                    Text("themeDeck.enter")
                 }
                 .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("themeEntryDeck.enterButton")
@@ -2482,7 +2484,7 @@ private struct CYThemeEntryHeroExpandedView: View {
                 HStack(spacing: CYDS.Space.x1) {
                     Image(systemName: "chevron.down")
                         .cyText(.caption)
-                    Text(verbatim: "返回展台")
+                    Text("themeDeck.back")
                         .cyText(.label)
                 }
                 .foregroundStyle(CYDS.Tone.text)
@@ -2491,7 +2493,7 @@ private struct CYThemeEntryHeroExpandedView: View {
                 .cyGlass(in: Capsule())
             }
             .buttonStyle(CYPressableStyle(scale: CYMotion.Scale.press))
-            .accessibilityLabel(Text(verbatim: "返回展台"))
+            .accessibilityLabel(Text("themeDeck.back"))
             .accessibilityIdentifier("themeEntryDeck.backButton")
             Spacer(minLength: 0)
         }

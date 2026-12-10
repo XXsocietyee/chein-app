@@ -393,7 +393,7 @@ struct SettingsView: View {
                         }
                     } label: {
                         HStack(spacing: CYDS.Space.x2) {
-                            Label { Text(verbatim: "投诉与建议") } icon: { Image(systemName: "exclamationmark.bubble") }
+                            Label { Text("feedback.title") } icon: { Image(systemName: "exclamationmark.bubble") }
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.right").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
                         }
@@ -511,7 +511,7 @@ struct SettingsView: View {
                 Picker("settings.language", selection: language) {
                     Text("language.system").tag(AppLanguage.system)
                     Text(verbatim: "English").tag(AppLanguage.english)
-                    Text(verbatim: "简体中文").tag(AppLanguage.simplifiedChinese)
+                    Text(verbatim: AppLanguage.simplifiedChinese.endonym).tag(AppLanguage.simplifiedChinese)
                 }
                 .pickerStyle(.menu)
                 .tint(CYDS.Tone.text2)
@@ -696,21 +696,26 @@ private struct SettingsSearchResults: View {
     @State private var sheetDestination: ComplianceDestination?
     private struct Entry: Identifiable {
         let id: String; let key: String; let symbol: String; let tint: Color; let words: String
+        /// Extra search words in the app's language (`settings.search.words.<id>`), e.g. 声音 for sound.
+        var wordsKey: String { "settings.search.words." + id }
     }
     private let entries = [
-        Entry(id: "sound", key: "settingsNative.sound.title", symbol: "speaker.wave.2.fill", tint: SettingsTint.pink, words: "sound haptics vibration audio 声音 触感 震动"),
-        Entry(id: "agreement", key: "settingsNative.legal.user_agreement", symbol: "doc.text.fill", tint: SettingsTint.gray, words: "terms user agreement legal 协议 条款"),
-        Entry(id: "privacy", key: "settingsNative.legal.privacy_policy", symbol: "hand.raised.fill", tint: SettingsTint.blue, words: "privacy policy data 隐私 政策"),
-        Entry(id: "about", key: "settingsNative.about.title", symbol: "info.circle.fill", tint: SettingsTint.gray, words: "about version build 关于 版本"),
-        Entry(id: "marketing", key: "compliance.marketing", symbol: "megaphone.fill", tint: SettingsTint.orange, words: "marketing consent promotions coupons 营销 偏好 授权"),
-        Entry(id: "roam", key: "compliance.roam", symbol: "location.fill", tint: SettingsTint.green, words: "roam location consent tracking 漫游 定位 授权"),
-        Entry(id: "close", key: "compliance.cancellation", symbol: "person.crop.circle.badge.minus", tint: SettingsTint.red, words: "close delete deregister account 注销 删除 账号"),
-        Entry(id: "language", key: "settings.language", symbol: "globe", tint: SettingsTint.blue, words: "language english chinese 语言 中文"),
+        Entry(id: "sound", key: "settingsNative.sound.title", symbol: "speaker.wave.2.fill", tint: SettingsTint.pink, words: "sound haptics vibration audio"),
+        Entry(id: "agreement", key: "settingsNative.legal.user_agreement", symbol: "doc.text.fill", tint: SettingsTint.gray, words: "terms user agreement legal"),
+        Entry(id: "privacy", key: "settingsNative.legal.privacy_policy", symbol: "hand.raised.fill", tint: SettingsTint.blue, words: "privacy policy data"),
+        Entry(id: "about", key: "settingsNative.about.title", symbol: "info.circle.fill", tint: SettingsTint.gray, words: "about version build"),
+        Entry(id: "marketing", key: "compliance.marketing", symbol: "megaphone.fill", tint: SettingsTint.orange, words: "marketing consent promotions coupons"),
+        Entry(id: "roam", key: "compliance.roam", symbol: "location.fill", tint: SettingsTint.green, words: "roam location consent tracking"),
+        Entry(id: "close", key: "compliance.cancellation", symbol: "person.crop.circle.badge.minus", tint: SettingsTint.red, words: "close delete deregister account"),
+        Entry(id: "language", key: "settings.language", symbol: "globe", tint: SettingsTint.blue, words: "language english chinese"),
     ]
     private func title(_ e: Entry) -> String { appLocalized(String.LocalizationValue(stringLiteral: e.key), locale: locale) }
     private var matches: [Entry] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
-        return entries.filter { title($0).lowercased().contains(q) || $0.words.lowercased().contains(q) }
+        return entries.filter {
+            title($0).lowercased().contains(q) || $0.words.lowercased().contains(q)
+                || appLocalized(String.LocalizationValue(stringLiteral: $0.wordsKey), locale: locale).lowercased().contains(q)
+        }
     }
     var body: some View {
         ScrollView {
@@ -780,7 +785,7 @@ private struct SettingsSearchResults: View {
                 Picker(selection: language) {
                     Text("language.system").tag(AppLanguage.system)
                     Text(verbatim: "English").tag(AppLanguage.english)
-                    Text(verbatim: "简体中文").tag(AppLanguage.simplifiedChinese)
+                    Text(verbatim: AppLanguage.simplifiedChinese.endonym).tag(AppLanguage.simplifiedChinese)
                 } label: { EmptyView() }
                 .pickerStyle(.menu)
                 .tint(CYDS.Tone.text2)
@@ -826,13 +831,13 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var title: String {
+    var title: LocalizedStringKey {
         switch self {
-        case .activityExperience: return "活动体验"
-        case .merchantFulfillment: return "商家履约"
-        case .orderTicketing: return "订单票务"
-        case .contentReport: return "内容举报"
-        case .featureSuggestion: return "功能建议"
+        case .activityExperience: return "feedback.category.activityExperience"
+        case .merchantFulfillment: return "feedback.category.merchantFulfillment"
+        case .orderTicketing: return "feedback.category.orderTicketing"
+        case .contentReport: return "feedback.category.contentReport"
+        case .featureSuggestion: return "feedback.category.featureSuggestion"
         }
     }
 
@@ -849,6 +854,7 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
 
 @MainActor struct CYComplaintSubmitView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedCategory: CYComplaintCategory = .activityExperience
     @State private var descriptionText = ""
@@ -869,7 +875,7 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
 
     private var descriptionError: String? {
         if let validationError { return validationError }
-        if trimmedDescription.count > 500 { return "详细描述请控制在 500 字以内" }
+        if trimmedDescription.count > 500 { return appLocalized("feedback.description.tooLong", locale: locale) }
         return nil
     }
 
@@ -894,7 +900,7 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(CYDS.Tone.bg)
-        .cyLargePageTitle(verbatim: "投诉与建议")
+        .cyLargePageTitle("feedback.title")
         .cyTransparentEdgeNav()
         .cyPushedChrome(domain: .player)
         .cyFloatingPrimary {
@@ -902,7 +908,7 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
                 Button {
                     submitComplaint()
                 } label: {
-                    Text(verbatim: "提交反馈")
+                    Text("feedback.submit")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.cy(.primary, busy: isSubmitting))
@@ -912,8 +918,8 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
         }
         .cyRevolutFloatingConfirmCard(
             isPresented: $showsSubmittedCard,
-            headline: "已收到你的反馈",
-            subtitle: submittedReference.map { "受理编号 \($0)" }
+            headline: appLocalized("feedback.received", locale: locale),
+            subtitle: submittedReference.map { appLocalized("feedback.reference \($0)", locale: locale) }
         )
         .onChange(of: descriptionText) { _, _ in
             if validationError != nil { validationError = nil }
@@ -922,13 +928,13 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
 
     private var formSection: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.section) {
-            Text(verbatim: "平台会认真核查每一条反馈，并在 1–3 个工作日内介入处理。")
+            Text("feedback.intro")
                 .cyText(.meta)
                 .foregroundStyle(CYDS.Tone.text2)
                 .padding(.horizontal, CYDS.Space.pageX)
 
             VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                Text(verbatim: "反馈类型")
+                Text("feedback.category.header")
                     .cyText(.meta, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text2)
                     .padding(.horizontal, CYDS.Space.pageX + CYDS.Space.x1)
@@ -942,10 +948,10 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
             }
 
             CYRevolutTextArea(
-                label: "详细描述 *",
+                label: appLocalized("feedback.description.label", locale: locale),
                 text: $descriptionText,
-                placeholder: "请详细描述遇到的问题或建议（至少 5 字）…",
-                helper: "至少 5 字，最多 500 字",
+                placeholder: appLocalized("feedback.description.placeholder", locale: locale),
+                helper: appLocalized("feedback.description.helper", locale: locale),
                 errorMessage: descriptionError,
                 maxLength: 500,
                 minHeight: 132
@@ -954,10 +960,10 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
             .accessibilityIdentifier("complaint.submit.description")
 
             CYRevolutField(
-                label: "联系方式（选填）",
+                label: appLocalized("feedback.contact.label", locale: locale),
                 text: $contactText,
-                placeholder: "手机号或微信号，便于客服联系",
-                helper: "便于客服跟进处理结果",
+                placeholder: appLocalized("feedback.contact.placeholder", locale: locale),
+                helper: appLocalized("feedback.contact.helper", locale: locale),
                 maxLength: 50
             )
             .padding(.horizontal, CYDS.Space.pageX)
@@ -976,9 +982,9 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
                 Image(systemName: category.systemImage)
                     .cyText(.label)
                     .accessibilityHidden(true)
-                Text(verbatim: category.title)
+                Text(category.title)
                     .cyText(.label, weight: selected ? .semibold : .medium)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(selected ? CYDS.Tone.onAccent : CYDS.Tone.text)
@@ -1006,27 +1012,27 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
                             .cyText(.sectionTitle)
                             .foregroundStyle(CYDS.Tone.success)
                             .accessibilityHidden(true)
-                        Text(verbatim: "已收到你的反馈")
+                        Text("feedback.received")
                             .cyText(.cardTitle, weight: .bold)
                             .foregroundStyle(CYDS.Tone.text)
                         Spacer(minLength: 0)
-                        CYSemanticStatusBadge(.completed, title: "已受理")
+                        CYSemanticStatusBadge(.completed, title: appLocalized("feedback.accepted", locale: locale))
                     }
-                    Text(verbatim: "平台已登记你的反馈，将在 1–3 个工作日内通过预留联系方式或站内消息与你沟通。")
+                    Text("feedback.received.detail")
                         .cyText(.body)
                         .foregroundStyle(CYDS.Tone.text2)
                     Divider().overlay(CYDS.Tone.hairline)
                     HStack {
-                        Text(verbatim: "反馈类型")
+                        Text("feedback.category.header")
                             .cyText(.meta)
                             .foregroundStyle(CYDS.Tone.text2)
                         Spacer(minLength: 0)
-                        Text(verbatim: selectedCategory.title)
+                        Text(selectedCategory.title)
                             .cyText(.meta, weight: .semibold)
                             .foregroundStyle(CYDS.Tone.text)
                     }
                     HStack {
-                        Text(verbatim: "受理编号")
+                        Text("feedback.reference.label")
                             .cyText(.meta)
                             .foregroundStyle(CYDS.Tone.text2)
                         Spacer(minLength: 0)
@@ -1044,7 +1050,7 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
                     CYHaptics.selection.play()
                     dismiss()
                 } label: {
-                    Text(verbatim: "返回设置")
+                    Text("feedback.backToSettings")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.cy(.primary))
@@ -1054,7 +1060,7 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
                     CYHaptics.selection.play()
                     resetForm()
                 } label: {
-                    Text(verbatim: "继续提交其他反馈")
+                    Text("feedback.sendAnother")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.cy(.secondary))
@@ -1067,12 +1073,12 @@ private enum CYComplaintCategory: String, CaseIterable, Identifiable {
     private func submitComplaint() {
         guard !isSubmitting else { return }
         if trimmedDescription.count < 5 {
-            validationError = "请填写至少 5 字的详细描述"
+            validationError = appLocalized("feedback.description.tooShort", locale: locale)
             CYHaptics.warning.play()
             return
         }
         if trimmedDescription.count > 500 {
-            validationError = "详细描述请控制在 500 字以内"
+            validationError = appLocalized("feedback.description.tooLong", locale: locale)
             CYHaptics.warning.play()
             return
         }
