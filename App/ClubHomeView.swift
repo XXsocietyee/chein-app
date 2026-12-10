@@ -6,14 +6,6 @@ import UIKit
 /// Place inside the root's existing NavigationStack. This view never uses entry role as access.
 @MainActor
 struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
-    /// The server said how many clubs this account owns and the limit, and there is no room left.
-    static func atCreationLimit(_ page: ClubTabPageModel?) -> Bool {
-        guard let page, page.leader != .hidden else { return false }
-        switch page.leader.quota {
-        case .full, .over: return true
-        case .within, .unknown: return false
-        }
-    }
     @ObservedObject var reader: Reader
     var onSignIn: (() -> Void)? = nil
     var actionCoordinator: ClubActionCoordinator? = nil
@@ -142,8 +134,10 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                         }
                         .accessibilityIdentifier("clubTab.adoptedAIPlan")
                     }
-                    // Mini-program talent/list: 「创建你自己的俱乐部」 stays pinned above the list; merchants never see it.
-                    if !discoveryScope.isMerchantViewer, let operations = management?.operations, !Self.atCreationLimit(page) {
+                    // Mini-program talent/list: the create row stays above a non-empty list and is hidden when the
+                    // list is empty (the empty state owns 创建俱乐部). Merchants never see it.
+                    let playerListEmpty = !discoveryScope.isMerchantViewer && ClubTabPresentation.isEmpty(home, nearby: nearby, merchant: false)
+                    if !discoveryScope.isMerchantViewer, let operations = management?.operations, !playerListEmpty {
                         CYGroupedSectionCard {
                             let prompt = Text("club.tab.createPrompt")
                                 .cyText(.cardTitle)
@@ -151,21 +145,10 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                                 .fixedSize(horizontal: false, vertical: true)
                             let create = ClubOperationsEntryButton(target: .create, identity: reader.clubIdentity, access: operations.access, coordinator: operations.coordinator, hostApplication: management?.governance)
                                 .buttonStyle(.cy(.primary, fullWidth: typeSize.isAccessibilitySize))
-                            let aiDesign = Button {
-                                CYHaptics.selection.play()
-                                showingAIDesignSheet = true
-                            } label: {
-                                Label("AI 策划", systemImage: "sparkles")
-                            }
-                            .buttonStyle(.cy(.secondary, fullWidth: typeSize.isAccessibilitySize))
-                            .accessibilityIdentifier("clubTab.openAIDesign")
                             if typeSize.isAccessibilitySize {
-                                VStack(alignment: .leading, spacing: CYDS.Space.x3) { prompt; create; aiDesign }
+                                VStack(alignment: .leading, spacing: CYDS.Space.x3) { prompt; create }
                             } else {
-                                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                                    HStack(spacing: CYDS.Space.x3) { prompt; Spacer(minLength: CYDS.Space.x2); create.fixedSize().layoutPriority(1) }
-                                    aiDesign
-                                }
+                                HStack(spacing: CYDS.Space.x3) { prompt; Spacer(minLength: CYDS.Space.x2); create.fixedSize().layoutPriority(1) }
                             }
                         }
                     }
@@ -221,8 +204,8 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             if community != nil { topTab = tab }
             requestedTopTab?.wrappedValue = nil
         }
-        // MP pages/talent/list/index.wxml:12: centered top title 「俱乐部」.
-        .cyRootHeader(.club, titleKey: "club.title")
+        // MP pages/talent/list/index.wxml:19: the page title is 发现. The tab label stays 俱乐部.
+        .cyRootHeader(.club, titleKey: "club.tab.title")
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
         .toolbar {
@@ -328,6 +311,14 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         let keys = ClubTabPresentation.emptyKeys(merchant: false)
         return ContentUnavailableView {
             Label { Text(LocalizedStringKey(keys.title)).accessibilityIdentifier("clubTab.empty") } icon: { Image(systemName: "person.3") }
+        } actions: {
+            // MP talent/list wxml:88: an empty player list is 还没有俱乐部 with the 创建俱乐部 button, not a second banner.
+            if keys.offersCreate, let operations = management?.operations {
+                CYStateActions {
+                    ClubOperationsEntryButton(target: .create, identity: reader.clubIdentity, access: operations.access, coordinator: operations.coordinator, hostApplication: management?.governance)
+                        .buttonStyle(.cy(.primary, fullWidth: false))
+                }
+            }
         }
         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
     }

@@ -165,7 +165,13 @@ struct ClubReadScreen<Reader: ClubReading & ObservableObject, Value, Content: Vi
                     .accessibilityIdentifier(accessibilityPrefix + ".error")
             } icon: { Image(systemName: symbol) }
         } description: {
-            if !signInPage && !(usesClubTabStates && issue.needsSignIn) && !membersGate {
+            if usesClubTabStates && issue.needsSignIn {
+                // MP talent/list wxml:68 sub when the home read is 401: 登录后可查看我的俱乐部.
+                Text("club.tab.state.signIn.detail")
+            } else if usesClubTabStates, issue.message == nil, !issue.needsSignIn, issue.titleKey != "club.accessDenied" {
+                // MP talent/list index.js:535 fallback under 俱乐部列表加载失败.
+                Text("club.tab.state.loadFailed.detail")
+            } else if !signInPage && !membersGate {
                 if let message = issue.message { Text(verbatim: message) }
                 else { Text(LocalizedStringKey(issue.hintKey)) }
             }
