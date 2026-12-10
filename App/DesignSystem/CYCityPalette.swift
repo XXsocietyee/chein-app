@@ -25,6 +25,47 @@ enum CYCityPalette {
     /// The lost die (grey, sinks).
     static let lostTop = Color(white: 0.55)
     static let lostBottom = Color(white: 0.32)
+
+    // MARK: City Monopoly game screen (approved prototype, city-monopoly-plan.md §2.2)
+
+    /// Store-type colours: colour means store type only. Keys are `CityMonoType` raw values.
+    static func monoType(_ key: String) -> Color {
+        switch key {
+        case "restaurant": return Color(red: 1.000, green: 0.624, blue: 0.039)  // 餐厅 #FF9F0A
+        case "coffee": return Color(red: 0.675, green: 0.557, blue: 0.408)      // 咖啡 #AC8E68
+        case "bakery": return Color(red: 1.000, green: 0.561, blue: 0.639)      // 烘焙 #FF8FA3
+        case "bar": return Color(red: 0.749, green: 0.353, blue: 0.949)         // 酒吧 #BF5AF2
+        case "books": return Color(red: 0.039, green: 0.518, blue: 1.000)       // 书店 #0A84FF
+        case "shop": return Color(red: 0.392, green: 0.824, blue: 1.000)        // 小店 #64D2FF
+        case "landmark": return Color(red: 0.369, green: 0.361, blue: 0.902)    // 地标 #5E5CE6
+        case "park": return Color(red: 0.188, green: 0.820, blue: 0.345)        // 公园 #30D158
+        case "lane": return Color(red: 1.000, green: 0.271, blue: 0.227)        // 里弄 #FF453A
+        case "chance": return Color(red: 1.000, green: 0.839, blue: 0.039)      // 机会格 #FFD60A
+        default: return Color(red: 0.557, green: 0.557, blue: 0.576)            // #8E8E93
+        }
+    }
+    /// Ink on a type colour (the prototype's `catInk`: black on light colours, white on dark).
+    static func monoInk(_ key: String) -> Color {
+        switch key {
+        case "restaurant", "bakery", "shop", "chance": return Color.black
+        default: return Color.white
+        }
+    }
+    /// Opaque graphite pop-up: #2A2A2D → #1C1C1E → #161618, inner surfaces #2C2C2E.
+    static let monoPopTop = Color(red: 0.165, green: 0.165, blue: 0.176)
+    static let monoPopMid = Color(red: 0.110, green: 0.110, blue: 0.118)
+    static let monoPopBottom = Color(red: 0.086, green: 0.086, blue: 0.094)
+    static let monoInner = Color(red: 0.173, green: 0.173, blue: 0.180)
+    /// Secondary pill #3A3A3C; other owners on the map, neutral grey #636366.
+    static let monoSecondary = Color(red: 0.227, green: 0.227, blue: 0.235)
+    static let monoOther = Color(red: 0.388, green: 0.388, blue: 0.400)
+    /// Text #F5F5F7 and rgba(235,235,245,.62).
+    static let monoText = Color(red: 0.961, green: 0.961, blue: 0.969)
+    static let monoTextSecondary = Color(red: 0.922, green: 0.922, blue: 0.961).opacity(0.62)
+    /// Gold is money only (coins, rent bubbles, income numbers).
+    static let monoGold = Color(red: 1.000, green: 0.839, blue: 0.039)
+    static let monoPositive = Color(red: 0.188, green: 0.820, blue: 0.345)
+    static let monoNegative = Color(red: 1.000, green: 0.271, blue: 0.227)
 }
 
 #if DEBUG && canImport(UIKit)
