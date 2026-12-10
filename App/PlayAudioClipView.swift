@@ -113,63 +113,69 @@ import SwiftUI
     }
 
     var body: some View {
-        Form {
-            Section("playx.audioClip.title") {
-                LabeledContent("playx.audioClip.minimum") {
-                    Text(verbatim: "\(model.configuration.minDurationSeconds) s")
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                Text("playx.audioClip.title").cyText(.label).foregroundStyle(CYDS.Tone.text2)
+                CYGroupedCard {
+                    LabeledContent("playx.audioClip.minimum") {
+                        Text(verbatim: "\(model.configuration.minDurationSeconds) s")
+                    }
+                    .accessibilityIdentifier("playx.audioClip.minimum")
+                    LabeledContent("playx.audioClip.elapsed") {
+                        Text(verbatim: "\(model.elapsedSeconds) s")
+                    }
+                    .accessibilityIdentifier("playx.audioClip.elapsed")
+                    CYStatusChip(
+                        LocalizedStringKey(phaseKey),
+                        tone: statusTone,
+                        systemImage: statusIcon
+                    )
+                    .accessibilityIdentifier("playx.audioClip.phase")
                 }
-                .accessibilityIdentifier("playx.audioClip.minimum")
-                LabeledContent("playx.audioClip.elapsed") {
-                    Text(verbatim: "\(model.elapsedSeconds) s")
+                if model.phase == .failed {
+                    Text("playx.audioClip.retryHint")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("playx.audioClip.retryHint")
                 }
-                .accessibilityIdentifier("playx.audioClip.elapsed")
-                CYStatusChip(
-                    LocalizedStringKey(phaseKey),
-                    tone: statusTone,
-                    systemImage: statusIcon
-                )
-                .accessibilityIdentifier("playx.audioClip.phase")
             }
-
-            Section {
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
+        }
+        .cyLiquidCanvas()
+        .cyBottomCTA {
+            VStack(spacing: CYDS.Space.x3) {
                 switch model.phase {
                 case .idle, .failed:
-                    if model.phase == .failed {
-                        Text("playx.audioClip.retryHint")
-                            .cyText(.meta)
-                            .accessibilityIdentifier("playx.audioClip.retryHint")
-                    }
-                    CYPillButton("playx.audioClip.start") {
-                        Task { await model.start() }
-                    }
-                    .disabled(!canWrite)
-                    .accessibilityLabel(Text("playx.audioClip.start"))
-                    .accessibilityHint(Text("playx.audioClip.start.hint"))
-                    .accessibilityIdentifier("playx.audioClip.start")
+                    Button { Task { await model.start() } } label: { Text("playx.audioClip.start") }
+                        .buttonStyle(CYDSButtonStyle(kind: .primary))
+                        .disabled(!canWrite)
+                        .accessibilityLabel(Text("playx.audioClip.start"))
+                        .accessibilityHint(Text("playx.audioClip.start.hint"))
+                        .accessibilityIdentifier("playx.audioClip.start")
                 case .recording:
-                    CYPillButton("playx.audioClip.stopAndUpload") {
-                        Task { await model.stopAndUpload(using: uploadAudio) }
-                    }
-                    .disabled(!canWrite || !model.meetsMinimumDuration)
-                    .accessibilityLabel(Text("playx.audioClip.stopAndUpload"))
-                    .accessibilityHint(Text("playx.audioClip.stop.hint"))
-                    .accessibilityIdentifier("playx.audioClip.stop")
-                    Button("playx.audioClip.cancel", role: .cancel) {
-                        model.reset()
-                    }
-                    .accessibilityLabel(Text("playx.audioClip.cancel"))
-                    .accessibilityIdentifier("playx.audioClip.cancel")
+                    Button { Task { await model.stopAndUpload(using: uploadAudio) } } label: { Text("playx.audioClip.stopAndUpload") }
+                        .buttonStyle(CYDSButtonStyle(kind: .primary))
+                        .disabled(!canWrite || !model.meetsMinimumDuration)
+                        .accessibilityLabel(Text("playx.audioClip.stopAndUpload"))
+                        .accessibilityHint(Text("playx.audioClip.stop.hint"))
+                        .accessibilityIdentifier("playx.audioClip.stop")
+                    Button(role: .cancel) { model.reset() } label: { Text("playx.audioClip.cancel") }
+                        .buttonStyle(CYDSButtonStyle(kind: .secondary))
+                        .accessibilityLabel(Text("playx.audioClip.cancel"))
+                        .accessibilityIdentifier("playx.audioClip.cancel")
                 case .uploading:
-                    CYSkeleton(label: "playx.loading")
+                    Button {} label: { Text("playx.loading") }
+                        .buttonStyle(CYDSButtonStyle(kind: .primary, isLoading: true))
+                        .disabled(true)
                         .accessibilityIdentifier("playx.audioClip.uploading")
                 case .completed:
                     if let payload = model.sourcePayload {
-                        CYPillButton("playx.review") {
-                            onSubmit(payload)
-                        }
-                        .disabled(!canWrite)
-                        .accessibilityLabel(Text("playx.review"))
-                        .accessibilityIdentifier("playx.audioClip.review")
+                        Button { onSubmit(payload) } label: { Text("playx.review") }
+                            .buttonStyle(CYDSButtonStyle(kind: .primary))
+                            .disabled(!canWrite)
+                            .accessibilityLabel(Text("playx.review"))
+                            .accessibilityIdentifier("playx.audioClip.review")
                     }
                 }
             }

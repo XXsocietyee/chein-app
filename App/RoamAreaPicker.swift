@@ -26,43 +26,65 @@ struct RoamAreaPicker: View {
     }
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    Text("roam.area.explanation")
-                    Text("roam.area.searchDisclosure").foregroundStyle(.secondary)
-                }
-                Section("roam.area.coordinates") {
-                    VStack(alignment: .leading, spacing: 6) {
-                        TextField("roam.area.latitude", text: $latitude)
-                            .keyboardType(.numbersAndPunctuation)
-                            .autocorrectionDisabled().textInputAutocapitalization(.never)
-                            .accessibilityIdentifier("roam.area.latitude.input")
-                        Text("roam.area.latitudeHint").cyText(.meta).foregroundStyle(.secondary)
-                        if latitudeIsInvalid {
-                            Label("roam.area.invalidLatitude", systemImage: "exclamationmark.circle")
-                                .cyText(.meta).foregroundStyle(CYColor.dangerText)
-                                .accessibilityIdentifier("roam.area.latitude.error")
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                    CYGroupedCard {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                            Text("roam.area.explanation")
+                            Text("roam.area.searchDisclosure").foregroundStyle(CYDS.Tone.text2)
                         }
                     }
-                    VStack(alignment: .leading, spacing: 6) {
-                        TextField("roam.area.longitude", text: $longitude)
-                            .keyboardType(.numbersAndPunctuation)
-                            .autocorrectionDisabled().textInputAutocapitalization(.never)
-                            .accessibilityIdentifier("roam.area.longitude.input")
-                        Text("roam.area.longitudeHint").cyText(.meta).foregroundStyle(.secondary)
-                        if longitudeIsInvalid {
-                            Label("roam.area.invalidLongitude", systemImage: "exclamationmark.circle")
-                                .cyText(.meta).foregroundStyle(CYColor.dangerText)
-                                .accessibilityIdentifier("roam.area.longitude.error")
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                        Text("roam.area.coordinates").cyText(.label).foregroundStyle(CYDS.Tone.text2)
+                        CYGroupedCard {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    // UI tests type into `app.textFields["roam.area.latitude.input"]`, so this stays a bare TextField
+                                    // (CYField wraps its input in an accessibility container) with the Liquid fill style.
+                                    Text("roam.area.latitude").cyText(.label).foregroundStyle(CYDS.Tone.text2)
+                                    TextField("roam.area.latitude", text: $latitude)
+                                        .playLiquidField()
+                                        .keyboardType(.numbersAndPunctuation)
+                                        .autocorrectionDisabled().textInputAutocapitalization(.never)
+                                        .accessibilityIdentifier("roam.area.latitude.input")
+                                    Text("roam.area.latitudeHint").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                                    if latitudeIsInvalid {
+                                        Label("roam.area.invalidLatitude", systemImage: "exclamationmark.circle")
+                                            .cyText(.meta).foregroundStyle(CYColor.dangerText)
+                                            .accessibilityIdentifier("roam.area.latitude.error")
+                                    }
+                                }
+                                VStack(alignment: .leading, spacing: 6) {
+                                    // UI tests type into `app.textFields["roam.area.longitude.input"]`, so this stays a bare TextField
+                                    // (CYField wraps its input in an accessibility container) with the Liquid fill style.
+                                    Text("roam.area.longitude").cyText(.label).foregroundStyle(CYDS.Tone.text2)
+                                    TextField("roam.area.longitude", text: $longitude)
+                                        .playLiquidField()
+                                        .keyboardType(.numbersAndPunctuation)
+                                        .autocorrectionDisabled().textInputAutocapitalization(.never)
+                                        .accessibilityIdentifier("roam.area.longitude.input")
+                                    Text("roam.area.longitudeHint").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                                    if longitudeIsInvalid {
+                                        Label("roam.area.invalidLongitude", systemImage: "exclamationmark.circle")
+                                            .cyText(.meta).foregroundStyle(CYColor.dangerText)
+                                            .accessibilityIdentifier("roam.area.longitude.error")
+                                    }
+                                }
+                                // UI tests type into `app.textFields["roam.area.name.input"]`: bare TextField, Liquid fill style.
+                                Text("roam.area.name").cyText(.label).foregroundStyle(CYDS.Tone.text2)
+                                TextField("roam.area.name", text: $name)
+                                    .playLiquidField()
+                                    .accessibilityIdentifier("roam.area.name.input")
+                            }
                         }
+                        Text("roam.area.coordinateSystem").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                     }
-                    TextField("roam.area.name", text: $name)
-                        .accessibilityIdentifier("roam.area.name.input")
                 }
-                Section {
-                    Text("roam.area.coordinateSystem").cyText(.bodyCompact).foregroundStyle(.secondary)
-                }
-            }.cyGroupedSurface()
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x4)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .cyLiquidCanvas()
             .appNavigationTitle("roam.area.title")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

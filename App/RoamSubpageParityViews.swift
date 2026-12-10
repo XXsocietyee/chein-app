@@ -175,9 +175,7 @@ enum RoamHistoryToolDestination: Hashable {
 
 struct RoamExportUnavailableView: View {
     var body: some View {
-        ContentUnavailableView {
-            Label("roamSub.w208.history.tool.exportLabel", systemImage: "arrow.down.doc")
-        } description: { Text("roamSub.w208.history.exportUnavailable") }
+        CYEmptyState(systemImage: "arrow.down.doc", "roamSub.w208.history.tool.exportLabel", detail: "roamSub.w208.history.exportUnavailable")
             .accessibilityIdentifier("roamSub.w208.history.exportUnavailable")
     }
 }
@@ -646,7 +644,7 @@ struct RoamPOIMissingView: View {
                     .accessibilityIdentifier("roamSub.w208.stamp.takePhoto")
             }
             TextField("roamSub.w208.stamp.placeholder", text: $note, axis: .vertical)
-                .lineLimit(2...4).textFieldStyle(.roundedBorder)
+                .lineLimit(2...4).playLiquidField(multiline: true)
                 .onChange(of: note) { _, value in if value.count > RoamStampSlip.captionLimit { note = String(value.prefix(RoamStampSlip.captionLimit)) } }
                 .accessibilityLabel(G8JS.text("g8js.stamp.noteLabel")) // MP citystamp wxml:45 aria-label
                 .accessibilityIdentifier("roamSub.w208.stamp.note")

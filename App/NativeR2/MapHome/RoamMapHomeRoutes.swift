@@ -35,7 +35,7 @@ import QuestifyCore
                 }
             case .empty:
                 // MP official-routes cy-empty: title only (还没有上架的官方线路). No subtitle and no action.
-                ContentUnavailableView("nativeR2.mapHome.routes.empty", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                CYEmptyState(systemImage: "point.topleft.down.to.point.bottomright.curvepath", "nativeR2.mapHome.routes.empty")
                     .accessibilityIdentifier("officialRoute.list.empty").listRowBackground(Color.clear)
             case .failed, .offline:
                 ContentUnavailableView {
@@ -135,7 +135,7 @@ import QuestifyCore
                 }
                 Section {
                     if detail.nodes.isEmpty {
-                        ContentUnavailableView("nativeR2.mapHome.route.noStops", systemImage: "mappin.slash")
+                        CYEmptyState(systemImage: "mappin.slash", "nativeR2.mapHome.route.noStops")
                             .accessibilityIdentifier("officialRoute.detail.noStops")
                     } else {
                         ForEach(RoamMapHomePin.make(officialRoute: detail)) { pin in
@@ -146,7 +146,7 @@ import QuestifyCore
                     Text("officialRoute.detail.nodes \(detail.nodes.count)")
                 }
             case .notFound:
-                ContentUnavailableView("nativeR2.mapHome.route.notFound", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                CYEmptyState(systemImage: "point.topleft.down.to.point.bottomright.curvepath", "nativeR2.mapHome.route.notFound")
                     .accessibilityIdentifier("officialRoute.detail.notFound").listRowBackground(Color.clear)
             case .failed:
                 ContentUnavailableView {

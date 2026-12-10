@@ -61,18 +61,20 @@ import SwiftUI
                     Button("nativeGames.done", action: close).accessibilityIdentifier("playHelp.close")
                 }
             }
-            .confirmationDialog(confirmTitle, isPresented: confirmLevelShown, titleVisibility: .visible) {
-                Button("playHelp.view") {
+            // Liquid Dark: the hint-cost confirm is the tier-1 floating dialog (std-refs §7).
+            .cyRevolutConfirmModal(
+                isPresented: confirmLevelShown,
+                title: confirmTitle,
+                message: confirmMessage,
+                primaryTitle: appLocalized("playHelp.view", locale: locale),
+                secondaryTitle: appLocalized("playHelp.cancel", locale: locale),
+                onPrimary: {
                     let level = confirmLevel
                     confirmLevel = nil
                     if let level { use(level) }
-                }
-                .accessibilityIdentifier("playHelp.confirm")
-                Button("playHelp.cancel", role: .cancel) { confirmLevel = nil }
-                    .accessibilityIdentifier("playHelp.cancel")
-            } message: {
-                Text(verbatim: confirmMessage)
-            }
+                },
+                onSecondary: { confirmLevel = nil }
+            )
             .confirmationDialog(Text("playHelp.skip.title"), isPresented: $confirmSkip, titleVisibility: .visible) {
                 Button("playHelp.skip.confirm", role: .destructive) {
                     confirmSkip = false
@@ -99,9 +101,9 @@ import SwiftUI
         Binding(get: { confirmLevel != nil }, set: { if !$0 { confirmLevel = nil } })
     }
 
-    private var confirmTitle: Text {
-        guard let level = confirmLevel, let row = model.row(level) else { return Text("nativeGames.hint") }
-        return Text(LocalizedStringKey(row.typeLabelKey))
+    private var confirmTitle: String {
+        guard let level = confirmLevel, let row = model.row(level) else { return appLocalized("nativeGames.hint", locale: locale) }
+        return appLocalized(String.LocalizationValue(row.typeLabelKey), locale: locale)
     }
 
     private var confirmMessage: String {

@@ -168,22 +168,29 @@ private func tailText(_ key: String) -> String { String(localized: String.Locali
 
     private var compose: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField(tailText("guard.compose.placeholder"), text: $reason, axis: .vertical)
-                        .lineLimit(4...10)
-                        .accessibilityIdentifier("play.guard.reason")
-                } footer: { Text("guard.compose.footer", tableName: tailTable) }
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    CYGroupedCard {
+                        TextField(tailText("guard.compose.placeholder"), text: $reason, axis: .vertical)
+                            .lineLimit(4...10)
+                            .accessibilityIdentifier("play.guard.reason")
+                    }
+                    Text("guard.compose.footer", tableName: tailTable).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x4)
             }
+            .scrollDismissesKeyboard(.interactively)
+            .cyLiquidCanvas()
             .navigationTitle(Text("guard.compose.title", tableName: tailTable))
             .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .bottom) {
-                CYPillButton("guard.compose.submit", tableName: tailTable) {
+            .cyBottomCTA {
+                Button {
                     let text = reason; composing = false
                     Task { await flow?.submit(reason: text) }
-                }
+                } label: { Text("guard.compose.submit", tableName: tailTable) }
+                .buttonStyle(CYDSButtonStyle(kind: .primary))
                 .disabled(!CreatorAuditTimeline.reasonValid(reason) || flow?.canSubmit != true)
-                .padding(CYSpacing.lg)
                 .accessibilityIdentifier("play.guard.submit")
             }
         }
@@ -342,22 +349,29 @@ func tailSpokenText(_ value: String) -> Text {
 
     private var compose: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField(tailText("audit.compose.placeholder"), text: $reason, axis: .vertical)
-                        .lineLimit(4...12)
-                        .accessibilityIdentifier("myProject.audit.reason")
-                } footer: { Text("audit.compose.footer", tableName: tailTable) }
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    CYGroupedCard {
+                        TextField(tailText("audit.compose.placeholder"), text: $reason, axis: .vertical)
+                            .lineLimit(4...12)
+                            .accessibilityIdentifier("myProject.audit.reason")
+                    }
+                    Text("audit.compose.footer", tableName: tailTable).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x4)
             }
+            .scrollDismissesKeyboard(.interactively)
+            .cyLiquidCanvas()
             .navigationTitle(Text("audit.appeal", tableName: tailTable))
             .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .bottom) {
-                CYPillButton("audit.compose.submit", tableName: tailTable) {
+            .cyBottomCTA {
+                Button {
                     let text = reason; composing = false
                     Task { await flow?.submit(reason: text) }
-                }
+                } label: { Text("audit.compose.submit", tableName: tailTable) }
+                .buttonStyle(CYDSButtonStyle(kind: .primary))
                 .disabled(!CreatorAuditTimeline.reasonValid(reason) || flow?.offersAppeal != true)
-                .padding(CYSpacing.lg)
                 .accessibilityIdentifier("myProject.audit.submit")
             }
         }

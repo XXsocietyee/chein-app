@@ -103,9 +103,10 @@ import UIKit
     // MARK: Form
 
     private var form: some View {
-        Form {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
             if !cameraEnabled || cameraIssue {
-                Section {
+                LiquidFormSection {
                     if !cameraEnabled { Label("media.stamp.disabled", systemImage: "camera") }
                     if cameraIssue {
                         Label("media.stamp.cameraIssue", systemImage: "exclamationmark.triangle")
@@ -116,7 +117,7 @@ import UIKit
                 }
             }
             if let coordinator {
-                Section {
+                LiquidFormSection {
                     if let bytes = coordinator.selection?.jpeg, let image = UIImage(data: bytes) {
                         Image(uiImage: image)
                             .resizable()
@@ -157,12 +158,12 @@ import UIKit
             if showsCaption { captionSection }
             if let coordinator {
                 if coordinator.pending != nil, pageContract.showsCreate {
-                    Section {
+                    LiquidFormSection {
                         Button("media.stamp.create") { create(coordinator) }
                             .disabled(!coordinator.canCreate)
                     }
                 }
-                Section {
+                LiquidFormSection {
                     CYScreenOfflineWriteBanner(routes: ["/api/roam/stamp/create"], session: offlineWriteSession.session)
                 }
                 // MP subpackageP3 stamp-camera: 存入集邮册 → 已入册 → album, no exchange; 投一张换一张 is the citystamp route only.
@@ -170,7 +171,7 @@ import UIKit
                     exchangeSection(stampID: stampID, exchange: exchange)
                 }
                 if case .created = coordinator.phase, let album {
-                    Section {
+                    LiquidFormSection {
                         Button {
                             guard createdStampTarget == nil else { return }
                             createdStampTarget = RoamCreatedStampTarget(phase: coordinator.phase, origin: coordinator.scope, reader: album.reader)
@@ -182,13 +183,18 @@ import UIKit
                     }
                 }
             }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .cyLiquidCanvas()
     }
 
     private var captionText: String { coordinator?.caption ?? localDraft.caption }
 
     private var captionSection: some View {
-        Section {
+        LiquidFormSection {
             TextField("roam.experience.caption", text: Binding(get: { captionText }, set: { value in
                 if let coordinator { coordinator.updateCaption(value) } else { localDraft.caption = value }
             }), axis: .vertical)
@@ -224,11 +230,11 @@ import UIKit
             let slip = RoamStampSlip(receipt)
             if slip.got, NativeR2Flags.motion2 {
                 // Motion r2 R6: a stamp received in exchange arrives as a gift box with stickers.
-                Section { MotionR2GiftBox(label: "motion2.gift.stamp") }
+                LiquidFormSection { MotionR2GiftBox(label: "motion2.gift.stamp") }
             }
             if slip.got {
                 if let picture = slip.pictureURL, let url = NativeStampAlbumTile.safeURL(picture) {
-                    Section {
+                    LiquidFormSection {
                         CYAsyncImage(url: url) { phase in
                             if let image = phase.image {
                                 image.resizable().scaledToFit()
@@ -246,7 +252,7 @@ import UIKit
                         .accessibilityLabel(Text("roam.experience.stampImage"))
                     }
                 }
-                Section {
+                LiquidFormSection {
                     LabeledContent("roamSub.w208.stamp.departure") { Text("roamSub.w208.stamp.defaultPlace") }
                     LabeledContent("roamSub.w208.stamp.serialLabel") { Text(verbatim: slip.serial).monospacedDigit() }
                     LabeledContent("roamSub.w208.stamp.leftBy") { Text("roamSub.w208.stamp.someone") }
@@ -258,11 +264,11 @@ import UIKit
                         }
                     }
                 }
-                Section("roamSub.w208.stamp.forYou") {
+                LiquidFormSection("roamSub.w208.stamp.forYou") {
                     if let caption = slip.caption { Text(verbatim: caption) } else { Text("roamSub.w208.stamp.noCaption") }
                 }
             } else {
-                Section {
+                LiquidFormSection {
                     ContentUnavailableView {
                         if let reason = slip.reason {
                             Label { Text(verbatim: reason) } icon: { Image(systemName: "envelope") }
@@ -275,15 +281,15 @@ import UIKit
                     .accessibilityIdentifier("roamSub.w208.stamp.noExchange")
                 }
             }
-            Section {
-                Button { dismiss() } label: { Text("roamSub.w208.stamp.done").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.primary))
+            LiquidFormSection {
+                Button { dismiss() } label: { Text("roamSub.w208.stamp.done") }
+                    .buttonStyle(CYDSButtonStyle(kind: .primary))
                     .accessibilityIdentifier("roamSub.w208.stamp.done")
             }
         case .working:
-            Section { ProgressView("roam.stamp.exchange.working") }
+            LiquidFormSection { ProgressView("roam.stamp.exchange.working") }
         case .idle, .failed:
-            Section {
+            LiquidFormSection {
                 if exchangePhase == .failed {
                     Label("roam.stamp.exchange.failed", systemImage: "exclamationmark.triangle")
                 }
@@ -460,5 +466,51 @@ import UIKit
             }
         }
         return "media.stamp.phase." + suffix
+    }
+}
+
+/// Liquid Dark stand-in for a `Form` `Section`: optional 13 pt text2 header, one `CYGroupedCard`, optional meta footer (std-refs §6).
+private struct LiquidFormSection<Header: View, Content: View, Footer: View>: View {
+    private let header: Header
+    private let content: Content
+    private let footer: Footer
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer) {
+        self.header = header(); self.content = content(); self.footer = footer()
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            header.cyText(.label).foregroundStyle(CYDS.Tone.text2)
+            CYGroupedCard {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) { content }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            footer.cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+        }
+    }
+}
+
+extension LiquidFormSection where Header == EmptyView, Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content) { self.init(content: content, header: { EmptyView() }, footer: { EmptyView() }) }
+}
+
+extension LiquidFormSection where Header == Text, Footer == EmptyView {
+    init(_ titleKey: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { Text(titleKey) }, footer: { EmptyView() })
+    }
+    @_disfavoredOverload
+    init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { Text(title) }, footer: { EmptyView() })
+    }
+}
+
+extension LiquidFormSection where Header == EmptyView {
+    init(@ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
+        self.init(content: content, header: { EmptyView() }, footer: footer)
+    }
+}
+
+extension LiquidFormSection where Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) {
+        self.init(content: content, header: header, footer: { EmptyView() })
     }
 }

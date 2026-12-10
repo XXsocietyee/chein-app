@@ -113,48 +113,51 @@ enum PlayDirectorIncidents {
     }
 
     var body: some View {
-        Form {
-            Section {
-                ForEach(rows) { row in
-                    incidentRow(row)
-                }
-            }
-            if !modes.isEmpty {
-                Section("playx.director.incident.modeTitle") {
-                    Picker("playx.director.incident.modeTitle", selection: $mode) {
-                        ForEach(modes) { item in
-                            Text(modeKey(item)).tag(Optional(item))
-                        }
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                CYGroupedCard {
+                    ForEach(rows) { row in
+                        incidentRow(row)
                     }
-                    .labelsHidden()
-                    .cyAdaptiveSegmented()
-                    .accessibilityIdentifier("playx.director.incident.modePicker")
                 }
-            }
-            if mode == .pause || mode == .reject {
-                Section {
-                    TextField(reasonKey, text: $reason, axis: .vertical)
-                        .lineLimit(2...5)
-                        .accessibilityIdentifier("playx.director.incident.reason")
-                        .onChange(of: reason) { _, newValue in
-                            if newValue.count > 200 { reason = String(newValue.prefix(200)) }
+                if !modes.isEmpty {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                        Text("playx.director.incident.modeTitle").cyText(.label).foregroundStyle(CYDS.Tone.text2)
+                        Picker("playx.director.incident.modeTitle", selection: $mode) {
+                            ForEach(modes) { item in
+                                Text(modeKey(item)).tag(Optional(item))
+                            }
                         }
+                        .labelsHidden()
+                        .cyAdaptiveSegmented()
+                        .accessibilityIdentifier("playx.director.incident.modePicker")
+                    }
                 }
-            }
-            Section {
-                Button { prepare() } label: {
-                    Text("playx.director.incident.confirm")
+                if mode == .pause || mode == .reject {
+                    CYGroupedCard {
+                        TextField(reasonKey, text: $reason, axis: .vertical)
+                            .lineLimit(2...5)
+                            .accessibilityIdentifier("playx.director.incident.reason")
+                            .onChange(of: reason) { _, newValue in
+                                if newValue.count > 200 { reason = String(newValue.prefix(200)) }
+                            }
+                    }
                 }
-                .buttonStyle(.cy(.primary, fullWidth: true))
-                .disabled(!ready)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-                .accessibilityIdentifier("playx.director.incident.submit")
-            } footer: {
-                captionText
+                captionText.cyText(.meta).foregroundStyle(CYDS.Tone.text2)
             }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
         }
-        .cyGroupedSurface()
+        .scrollDismissesKeyboard(.interactively)
+        .cyLiquidCanvas()
+        .cyBottomCTA {
+            Button { prepare() } label: {
+                Text("playx.director.incident.confirm")
+            }
+            .buttonStyle(CYDSButtonStyle(kind: .primary))
+            .disabled(!ready)
+            .accessibilityIdentifier("playx.director.incident.submit")
+        }
         .cyPageTitle("playx.director.incident.title")
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("playx.cancel") { dismiss() }.accessibilityIdentifier("playx.director.incident.cancel") } }
         .onChange(of: selectedID) { _, _ in

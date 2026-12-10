@@ -432,22 +432,26 @@ struct TeamTrailSection: View {
     /// MP `team-consent`: title 同场路线 · 让同场队伍看到我的路线 switch · 开始. Dragging it away decides nothing.
     private func consentSheet(_ model: TeamTrailModel) -> some View {
         NavigationStack {
-            Form {
-                Toggle("playerGap.trail.share", isOn: $share)
-                    .accessibilityIdentifier("gap.trail.share")
+            ScrollView {
+                CYGroupedCard {
+                    Toggle("playerGap.trail.share", isOn: $share)
+                        .accessibilityIdentifier("gap.trail.share")
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x4)
             }
+            .cyLiquidCanvas()
             .navigationTitle(Text("playerGap.trail.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .bottom) {
+            .cyBottomCTA {
                 Button {
                     consentDecided = true
                     consentShown = false
                     Task { await model.consent(share) }
                 } label: {
-                    Text("playerGap.trail.confirm").frame(maxWidth: .infinity)
+                    Text("playerGap.trail.confirm")
                 }
-                .buttonStyle(.cy(.primary))
-                .padding()
+                .buttonStyle(CYDSButtonStyle(kind: .primary))
                 .accessibilityIdentifier("gap.trail.confirm")
             }
         }
@@ -551,7 +555,7 @@ struct PlayerCodeAndJoinSection: View {
             }
         } else {
             // mp-states r3: MP scene-share-invite cy-empty 二维码暂时不可用 when no code source exists.
-            ContentUnavailableView("playerGap.playerCode.unavailable", systemImage: "qrcode")
+            CYEmptyState(systemImage: "qrcode", "playerGap.playerCode.unavailable")
                 .accessibilityIdentifier("gap.playerCode.unavailable")
         }
     }
@@ -704,7 +708,7 @@ struct CityFavoriteNodesSection: View {
                 if let nodes {
                     // mp-settings r3: MP mylike.wxml 据点 — cy-empty 暂无收藏的据点 (system empty view), list, then 已加载全部据点.
                     if nodes.isEmpty {
-                        ContentUnavailableView("playerGap.cityFavorites.empty", systemImage: "mappin.slash")
+                        CYEmptyState(systemImage: "mappin.slash", "playerGap.cityFavorites.empty")
                             .accessibilityIdentifier("playerGap.cityFavorites.empty")
                     }
                     ForEach(nodes) { node in

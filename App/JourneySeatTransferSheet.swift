@@ -40,6 +40,7 @@ struct JourneySeatTransferSheet: View {
     let submit: (String, String, String) async -> JourneySeatTransferOutcome
     let onDone: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @State private var name = ""
     @State private var phone = ""
     @State private var nameError: LocalizedStringKey?
@@ -50,35 +51,41 @@ struct JourneySeatTransferSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField("mp.seats.transfer.name", text: $name)
-                        .textContentType(.name)
-                        .onChange(of: name) { _, value in
-                            if value.count > 20 { name = String(value.prefix(20)) }
-                            requestID = nil; nameError = nil; failure = nil
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                    CYGroupedCard {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                            CYField(label: String(localized: LocalizedStringResource("mp.seats.transfer.name", locale: locale)), text: $name, maxLength: 20)
+                                .textContentType(.name)
+                                .onChange(of: name) { _, value in
+                                    if value.count > 20 { name = String(value.prefix(20)) }
+                                    requestID = nil; nameError = nil; failure = nil
+                                }
+                                .accessibilityIdentifier("journeySeats.transfer.name")
+                            if let nameError { Text(nameError).cyText(.meta).foregroundStyle(CYColor.dangerText) }
+                            CYField(label: String(localized: LocalizedStringResource("mp.seats.transfer.phone", locale: locale)), text: $phone)
+                                .keyboardType(.phonePad).textContentType(.telephoneNumber)
+                                .onChange(of: phone) { _, _ in requestID = nil; phoneError = nil; failure = nil }
+                                .accessibilityIdentifier("journeySeats.transfer.phone")
+                            if let phoneError { Text(phoneError).cyText(.meta).foregroundStyle(CYColor.dangerText) }
                         }
-                        .accessibilityIdentifier("journeySeats.transfer.name")
-                    if let nameError { Text(nameError).cyText(.meta).foregroundStyle(CYColor.dangerText) }
-                    TextField("mp.seats.transfer.phone", text: $phone)
-                        .keyboardType(.phonePad).textContentType(.telephoneNumber)
-                        .onChange(of: phone) { _, _ in requestID = nil; phoneError = nil; failure = nil }
-                        .accessibilityIdentifier("journeySeats.transfer.phone")
-                    if let phoneError { Text(phoneError).cyText(.meta).foregroundStyle(CYColor.dangerText) }
-                }
-                if let failure {
-                    Section { failure.cyText(.meta).foregroundStyle(CYColor.dangerText) }
-                }
-                Section {
-                    Button(action: confirm) {
-                        HStack { Spacer(); CYBusyLabel(busy: busy) { Text("mp.seats.transfer.confirm") }; Spacer() }
-                            .frame(minHeight: 44)
                     }
-                    .buttonStyle(.cy(.primary))
-                    .disabled(busy)
-                    .accessibilityIdentifier("journeySeats.transfer.confirm")
+                    if let failure {
+                        failure.cyText(.meta).foregroundStyle(CYColor.dangerText)
+                    }
                 }
-                .listRowBackground(Color.clear)
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x4)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .cyLiquidCanvas()
+            .cyBottomCTA {
+                Button(action: confirm) {
+                    Text("mp.seats.transfer.confirm")
+                }
+                .buttonStyle(CYDSButtonStyle(kind: .primary, isLoading: busy))
+                .disabled(busy)
+                .accessibilityIdentifier("journeySeats.transfer.confirm")
             }
             .navigationTitle(Text("mp.seats.transfer.title \(seatNo)"))
             .navigationBarTitleDisplayMode(.inline)

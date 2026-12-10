@@ -1458,7 +1458,7 @@ struct JourneySettleView: View {
                 VStack(alignment: .trailing, spacing: CYSpacing.xs) {
                     TextField(text: $review, axis: .vertical) { Text("mp.settle.rate.placeholder") }
                         .lineLimit(3...6)
-                        .textFieldStyle(.roundedBorder)  // N-JOURNEY-3 (r10): system field, no drawn box
+                        .playLiquidField(multiline: true)  // Liquid Dark (std-refs §3): fill-only field, no border
                         .onChange(of: review) { _, value in
                             if value.count > Self.reviewMax { review = String(value.prefix(Self.reviewMax)) }
                             localError = nil

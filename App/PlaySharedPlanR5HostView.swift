@@ -31,32 +31,46 @@ import SwiftUI
     @Bindable var host: PlaySharedPlanR5Host
     @State private var startConfirmation = false
     var body: some View {
-        Form {
-            if host.approvalMissing {
-                Section { Label("等待原始回执合同与写权限批准", systemImage: "lock") }
-            }
-            if let recovery = host.recovery { PlaySharedPlanR5CheckSection(model: recovery) }
-            else {
-                Section {
-                    if host.busy, host.phase == "idle" {
-                        CYSkeleton(variant: .row, label: "sharedPlan.loading")
-                            .listRowBackground(Color.clear)
-                            .accessibilityIdentifier("sharedPlan.r5.loading")
-                    } else {
-                        if host.busy { ProgressView() }
-                        switch host.phase {
-                        case "unknownStart": Text("原启动结果尚未确认。保留原日志，不会重新启动或猜测场次。")
-                        case "otherOriginalPending": Text("此节点另有原请求待确认，请返回原入口恢复。")
-                        case "awaitingOriginalContract": Text("已保留真实场次，原始身份与回执合同尚未确认。")
-                        case "blocked", "stale": Text("账号、方案或授权已变化，请返回后重新核对。")
-                        default: Text("开始当前方案的原高级题组")
-                        }
-                        Button("开始原题组") { startConfirmation = true }.disabled(!host.canStart)
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                if host.approvalMissing {
+                    CYGroupedCard { Label("等待原始回执合同与写权限批准", systemImage: "lock") }
+                }
+                if let recovery = host.recovery {
+                    CYGroupedCard {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x3) { PlaySharedPlanR5CheckSection(model: recovery) }
                     }
                 }
+                else {
+                    CYGroupedCard {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                            if host.busy, host.phase == "idle" {
+                                CYSkeleton(variant: .row, label: "sharedPlan.loading")
+                                    .accessibilityIdentifier("sharedPlan.r5.loading")
+                            } else {
+                                if host.busy { ProgressView() }
+                                switch host.phase {
+                                case "unknownStart": Text("原启动结果尚未确认。保留原日志，不会重新启动或猜测场次。")
+                                case "otherOriginalPending": Text("此节点另有原请求待确认，请返回原入口恢复。")
+                                case "awaitingOriginalContract": Text("已保留真实场次，原始身份与回执合同尚未确认。")
+                                case "blocked", "stale": Text("账号、方案或授权已变化，请返回后重新核对。")
+                                default: Text("开始当前方案的原高级题组")
+                                }
+                                Button("开始原题组") { startConfirmation = true }
+                                    .buttonStyle(CYDSButtonStyle(kind: .primary))
+                                    .disabled(!host.canStart)
+                            }
+                        }
+                    }
+                }
+                Button("核对原记录") { Task { await host.load() } }
+                    .buttonStyle(CYDSButtonStyle(kind: .secondary))
+                    .disabled(host.busy)
             }
-            Button("核对原记录") { Task { await host.load() } }.disabled(host.busy)
-        }.cyGroupedSurface()
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
+        }
+        .cyLiquidCanvas()
         .cyPageTitle("原题组")
         .task { await host.load() }
         .cyModalConfirm(

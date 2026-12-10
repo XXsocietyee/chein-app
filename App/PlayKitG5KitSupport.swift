@@ -87,32 +87,98 @@ struct PlayKitConfirmSheet: ViewModifier {
     let confirmIdentifier: String
     let confirm: () -> Void
 
+    /// Liquid Dark (std-refs §7): a non-destructive confirm is a floating dialog card over the whole screen
+    /// (`.cyCardSheet` hosts it full-screen, so it works from any kit sub-view); a destructive one stays a system
+    /// alert (v3 §7 keeps system alerts for destructive confirmations).
+    @ViewBuilder
     func body(content: Content) -> some View {
-        content.cySheet(isPresented: $isPresented) { sheet }
+        if destructive {
+            content.alert(Text(title), isPresented: $isPresented) {
+                Button(confirmTitle, role: .destructive) {
+                    isPresented = false
+                    confirm()
+                }
+                .accessibilityIdentifier(confirmIdentifier)
+                Button(cancelTitle, role: .cancel) { isPresented = false }
+                    .accessibilityIdentifier(confirmIdentifier + ".cancel")
+            } message: {
+                if let message { Text(message) }
+            }
+        } else {
+            content.cyCardSheet(isPresented: $isPresented) { card }
+        }
     }
 
     @ViewBuilder private var messageText: some View {
         if let message {
             Text(message)
                 .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text2)
+                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, CYDS.Space.x5)
         }
     }
 
-    private var sheet: some View {
-        CYSheet(title) {
+    private var card: some View {
+        CYFloatingCard(title) {
             messageText
         } footer: {
-            VStack(spacing: CYDS.Space.x2) {
-                CYButton(confirmTitle, variant: destructive ? .destructive : .primary) {
+            VStack(spacing: CYDS.Space.x3) {
+                Button {
                     isPresented = false
                     confirm()
+                } label: {
+                    Text(confirmTitle)
                 }
+                .buttonStyle(CYDSButtonStyle(kind: .primary))
                 .accessibilityIdentifier(confirmIdentifier)
-                CYButton(cancelTitle, variant: .secondary) { isPresented = false }
-                    .accessibilityIdentifier(confirmIdentifier + ".cancel")
+                Button {
+                    isPresented = false
+                } label: {
+                    Text(cancelTitle)
+                }
+                .buttonStyle(CYDSButtonStyle(kind: .secondary))
+                .accessibilityIdentifier(confirmIdentifier + ".cancel")
             }
         }
+    }
+}
+
+/// Liquid Dark text field for play / roam inputs that cannot be `CYField` (multi-line `axis: .vertical`, kit
+/// bindings with limits): a #1C1C1E capsule (single line) or 24 pt card (multi-line) whose fill brightens on focus —
+/// focus is shown by fill, never by a border (std-refs §3). Replaces the system rounded-border style.
+struct PlayLiquidField: ViewModifier {
+    var multiline = false
+    @FocusState private var focused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .textFieldStyle(.plain)
+            .focused($focused)
+            .foregroundStyle(CYDS.Tone.text)
+            .tint(CYDS.Tone.link)
+            .padding(.horizontal, CYDS.Space.x5)
+            .padding(.vertical, multiline ? CYDS.Space.x4 : CYDS.Space.x2)
+            .frame(maxWidth: .infinity, minHeight: CYDS.Size.button, alignment: .leading)
+            .background {
+                if multiline {
+                    RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous)
+                        .fill(focused ? CYDS.Tone.raised : CYDS.Tone.card)
+                } else {
+                    Capsule(style: .continuous)
+                        .fill(focused ? CYDS.Tone.raised : CYDS.Tone.card)
+                }
+            }
+            .animation(CYMotion.Token.snappy.resolved(reduceMotion: reduceMotion), value: focused)
+    }
+}
+
+extension View {
+    /// See `PlayLiquidField`.
+    func playLiquidField(multiline: Bool = false) -> some View {
+        modifier(PlayLiquidField(multiline: multiline))
     }
 }

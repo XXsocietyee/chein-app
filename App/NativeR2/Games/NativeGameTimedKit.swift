@@ -295,7 +295,7 @@ import SwiftUI
             .sensoryFeedback(.impact(weight: .medium), trigger: timing.phase == .running, condition: CYHapticTransition.isOn)
             .sensoryFeedback(trigger: timing.phase == .measured, measuredFeedback)
             if !validConfiguration {
-                ContentUnavailableView("playkit.configurationInvalid", systemImage: "exclamationmark.triangle")
+                CYEmptyState(systemImage: "exclamationmark.triangle", "playkit.configurationInvalid")
             }
         }
         if kind == .stopwatch, stopwatchReadoutMs != nil { stopwatchResultSection }
