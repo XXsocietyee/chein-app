@@ -77,12 +77,12 @@ enum MyProjectAddressLink {
         if let shelf {
             CYGroupedCard {
                 NavigationLink { shelf.make(nil) } label: {
-                    CYCardRow(systemImage: "square.stack.3d.up", title: "myProject.template.open") {
+                    CYCardRow(systemImage: "square.stack.3d.up", title: "myProject.template.open", trailing: {
                         Image(systemName: "chevron.right")
                             .cyText(.meta, weight: .semibold)
                             .foregroundStyle(CYDS.Tone.text3)
                             .accessibilityHidden(true)
-                    }
+                    })
                 }
                 .buttonStyle(CYGroupedRowPressStyle())
                 .accessibilityIdentifier("myProject.template.open")

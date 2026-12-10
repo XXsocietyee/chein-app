@@ -139,11 +139,19 @@ enum SocialGuideTemplateRows {
             else if scenePhase == .active, let snapshot = model.visibleSnapshot(reader: reader) {
                 if snapshot.rows.isEmpty {
                     // Mini-program empty: 还没有上架的现成玩法 with 去发布广场 (the template square).
-                    CYLiquidEmptyState(systemImage: "tray", title: "social.guideTemplates.empty",
-                                       actionTitle: "social.guideTemplates.toSquare", showsOr: false,
-                                       titleIdentifier: "social.guideTemplates.empty") {
-                        guard scenePhase == .active else { return }
-                        openSquare(catalogPermit)
+                    // Section-level state in the section's own card, like the failure below.
+                    CYGroupedCard {
+                        ContentUnavailableView {
+                            Label { Text("social.guideTemplates.empty").accessibilityIdentifier("social.guideTemplates.empty") } icon: {
+                                Image(systemName: "tray")
+                            }
+                        } actions: { CYStateActions {
+                            Button("social.guideTemplates.toSquare") {
+                                guard scenePhase == .active else { return }
+                                openSquare(catalogPermit)
+                            }
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
+                        } }
                     }
                 } else {
                     CYGroupedCard {
@@ -208,14 +216,9 @@ enum SocialGuideTemplateRows {
             }
             // 更多玩法 follows the rows only (MP infomation.wxml wx:else block `gl-more`); not while loading, failed or empty.
             if scenePhase == .active, let rows = model.visibleSnapshot(reader: reader)?.rows, !rows.isEmpty {
-                Button {
+                Button("social.guideTemplates.browse") {
                     guard scenePhase == .active else { return }
                     openSquare(catalogPermit)
-                } label: {
-                    HStack(spacing: CYDS.Space.x1) {
-                        Text("social.guideTemplates.browse")
-                        Image(systemName: "arrow.right").accessibilityHidden(true)
-                    }
                 }
                     .buttonStyle(.cy(.text, fullWidth: true))
                     .disabled(!reader.isConfigured || scenePhase != .active)

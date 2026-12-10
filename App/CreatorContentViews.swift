@@ -203,9 +203,9 @@ private struct CreatorContentIssueView: View {
                 }
             }
         }
-        // MP myproject: `theme-dark` for the personal entry, `theme-merchant` (light) for scope=MERCHANT.
+        // Liquid canvas under the creator (topicEditor) domain: the grouped page colour while that domain stays light.
         .socialLiquidCanvas()
-        .cyDomainScreen(entryScope == "MERCHANT" ? .topicEditor : .player)
+        .cyDomainScreen(.topicEditor)
         .cyHideTabBar(true)
         .environment(\.myProjectMerchantScopeAccess, loadedAccess)
         .environment(\.myProjectMutation, loadedAccess.isBrowseOnly ? nil : mutation)

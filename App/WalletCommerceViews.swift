@@ -310,7 +310,7 @@ enum WalletPayoutCapability {
             quickActionLayout {
                 // MP ae-action__ic--primary: only 提现 is the filled circle; with withdrawal off no circle is primary.
                 ForEach(items) { item in
-                    item.primary(item.id == "wallet.withdrawalSupport.open")
+                    item.primary(item.id.hasSuffix("withdrawalSupport.open"))
                 }
                 WalletQuickAction(title: appLocalized("wallet.more", locale: locale), icon: "ellipsis", id: "wallet.more.open") { showsMore = true }
             }.frame(maxWidth: .infinity)
@@ -487,7 +487,7 @@ enum WalletPayoutCapability {
         if clubSettlement != nil, ReleaseMoneyWriteSwitch.payoutEnabled { out.append(.clubSettlement) }
         if personalPayout != nil, ReleaseMoneyWriteSwitch.payoutEnabled { out.append(.personalPayout) }
         if visibility.withdrawalRecords { out.append(.withdrawals) }
-        if visibility.income, invitationHistory != nil { out.append(.invitations) }
+        if visibility.income, invitationHistory != nil { out.append(.inviteHistory) }
         // FIN-18-1: one 积分明细 contract on every entry, the MP points-history read (`api/points/list`).
         if visibility.points { out.append(.points) }
         if visibility.mall { out.append(.mall) }
@@ -497,15 +497,23 @@ enum WalletPayoutCapability {
     private var moreSheet: some View {
         ScrollView {
             CYGroupedCard {
-                ForEach(moreItems) { item in
-                    CYCardRow(systemImage: item.icon, title: item.titleKey, action: { chooseMore(item) })
-                        .accessibilityIdentifier(item.identifier)
-                }
+                // The same accessibility identifiers the pushed rows had.
+                let items = moreItems
+                if items.contains(.clubSettlement) { moreRow(.clubSettlement, identifier: "wallet.clubSettlement.open") }
+                if items.contains(.personalPayout) { moreRow(.personalPayout, identifier: "wallet.personalPayout.open") }
+                if items.contains(.withdrawals) { moreRow(.withdrawals, identifier: "wallet.withdrawals.open") }
+                if items.contains(.inviteHistory) { moreRow(.inviteHistory, identifier: "wallet.inviteHistory") }
+                if items.contains(.points) { moreRow(.points, identifier: "wallet.points.open") }
+                if items.contains(.mall) { moreRow(.mall, identifier: "wallet.mall.open") }
             }
             .padding(.horizontal, CYDS.Space.pageX)
             .padding(.vertical, 16)
         }
         .accessibilityIdentifier("wallet.more.menu")
+    }
+    private func moreRow(_ item: WalletEarningsMoreItem, identifier: String) -> some View {
+        CYCardRow(systemImage: item.icon, title: item.titleKey, action: { chooseMore(item) })
+            .accessibilityIdentifier(identifier)
     }
     private func chooseMore(_ item: WalletEarningsMoreItem) {
         morePending = item
@@ -524,7 +532,7 @@ enum WalletPayoutCapability {
             if let personalPayout { personalPayout() }
         case .withdrawals:
             WithdrawalHistoryView(reader: reader)
-        case .invitations:
+        case .inviteHistory:
             if let invitationHistory {
                 SocialInviteHistoryView(reader: invitationHistory.reader,
                     squareReader: invitationHistory.squareReader, actions: invitationHistory.actions)
@@ -1657,14 +1665,14 @@ private struct WalletLinkRow: View {
 
 /// pp8: the 更多 menu rows (MP scene-asset-earnings 更多), with the identifiers the pushed rows used before.
 private enum WalletEarningsMoreItem: String, Hashable, Identifiable {
-    case clubSettlement, personalPayout, withdrawals, invitations, points, mall
+    case clubSettlement, personalPayout, withdrawals, inviteHistory, points, mall
     var id: String { rawValue }
     var titleKey: LocalizedStringKey {
         switch self {
         case .clubSettlement: return "wallet.more.clubSettlement"
         case .personalPayout: return "wallet.more.personalPayout"
         case .withdrawals: return "wallet.withdrawals"
-        case .invitations: return "social.invites.title"
+        case .inviteHistory: return "social.invites.title"
         case .points: return "wallet.points"
         case .mall: return "wallet.mall"
         }
@@ -1674,19 +1682,9 @@ private enum WalletEarningsMoreItem: String, Hashable, Identifiable {
         case .clubSettlement: return "list.bullet"
         case .personalPayout: return "creditcard"
         case .withdrawals: return "clock"
-        case .invitations: return "gift"
+        case .inviteHistory: return "gift"
         case .points: return "star.circle"
         case .mall: return "bag"
-        }
-    }
-    var identifier: String {
-        switch self {
-        case .clubSettlement: return "wallet.clubSettlement.open"
-        case .personalPayout: return "wallet.personalPayout.open"
-        case .withdrawals: return "wallet.withdrawals.open"
-        case .invitations: return "wallet.inviteHistory"
-        case .points: return "wallet.points.open"
-        case .mall: return "wallet.mall.open"
         }
     }
 }
