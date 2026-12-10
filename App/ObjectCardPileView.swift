@@ -440,7 +440,6 @@ private struct PileFrameKey: PreferenceKey {
                     }
                     .frame(width: flySize, height: flySize)
                     .clipShape(RoundedRectangle(cornerRadius: item.cutout ? 0 : CYRadius.md, style: .continuous))
-                    .shadow(color: .black.opacity(0.45), radius: 25, y: 15)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -458,7 +457,6 @@ private struct PileFrameKey: PreferenceKey {
         }
         .ignoresSafeArea()
         .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape, onClose)
     }
 
