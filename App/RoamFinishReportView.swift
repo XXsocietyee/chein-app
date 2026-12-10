@@ -155,7 +155,7 @@ private struct RoamFinishReportHaptic: ViewModifier {
             Group { NavigationStack { RoamMedalShareView(selection: medal, reader: history) } }
                 .cySheet(detents: [.large])
         }
-        .sheet(isPresented: $showStampPrinter) {
+        .cySheet(isPresented: $showStampPrinter) {
             RoamFinishStampPrinterSheet(
                 photos: report.record?.photos ?? [],
                 zone: report.zone,

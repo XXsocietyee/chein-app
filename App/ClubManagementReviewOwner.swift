@@ -106,7 +106,7 @@ import Combine
         Color.clear.frame(width: 0, height: 0)
             .cySheet(isPresented: owner.binding(item, context: context, active: active, cancelled: cancelled),
                    onDismiss: { owner.dismissed(item) }) {
-                content()
+                content().cySheet()
             }
     }
 }

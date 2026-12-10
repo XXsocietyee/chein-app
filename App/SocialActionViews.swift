@@ -142,6 +142,7 @@ public enum SocialEditorPurpose: String, Identifiable {
             NavigationStack {
                 SocialActionReviewView(review: item, coordinator: coordinator, onClose: { review = nil; revision += 1 })
             }
+            .cySheet()
         }
         .accessibilityIdentifier("social.editor")
         .cyDomainScreen(.player)

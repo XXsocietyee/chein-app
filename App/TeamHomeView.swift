@@ -829,6 +829,7 @@ private struct TeamWriteResultHaptics: ViewModifier {
                 backKey: "action.done",
                 showsCopy: true
             )
+            .cySheet()
         }
         .task(id: copyTick) {
             guard copyTick > 0 else { return }

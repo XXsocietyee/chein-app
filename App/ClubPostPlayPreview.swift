@@ -134,7 +134,7 @@ extension EnvironmentValues {
             }
         }
         .privacySensitive()
-        .cySheet(isPresented: $showingLogin) { LoginView(intent: .player) }
+        .cySheet(isPresented: $showingLogin) { LoginView(intent: .player).cySheet(detents: [.large]) }
         .onChange(of: current) { _, valid in
             if !valid { showingLogin = false; dismiss() }
         }
