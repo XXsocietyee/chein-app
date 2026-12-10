@@ -17,10 +17,25 @@ CLASS_PATTERN = re.compile(
 SHARDS = ('Shard01', 'Shard02', 'Shard03', 'Shard04')
 
 
+SUBCLASS_PATTERN = re.compile(
+    r'(?m)^(?:@\w+(?:\([^)\n]*\))?\s+)*(?:(?:public|internal|fileprivate|private|final|open|nonisolated)\s+)*class\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([A-Za-z_][A-Za-z0-9_]*)'
+)
+
+
 def classes():
     found = []
+    derived = []
     for path in sorted(ROOT.glob('Tests/AppUnitTests/**/*.swift')):
-        found.extend(CLASS_PATTERN.findall(path.read_text()))
+        text = path.read_text()
+        found.extend(CLASS_PATTERN.findall(text))
+        derived.extend(SUBCLASS_PATTERN.findall(text))
+    grew = True
+    while grew:
+        grew = False
+        for name, base in derived:
+            if base in found and name not in found:
+                found.append(name)
+                grew = True
     return found
 
 
@@ -28,6 +43,7 @@ class XcodeCloudPlanTests(unittest.TestCase):
     def test_generator_pattern_matches_this_contract(self):
         source = (ROOT / 'tools/generate_project.py').read_text()
         self.assertIn(CLASS_PATTERN.pattern, source)
+        self.assertIn(SUBCLASS_PATTERN.pattern, source)
         self.assertIn('APP_UNIT_SHARDS=4', source)
 
     def test_committed_project_matches_generator_and_shards_cover_every_class_once(self):

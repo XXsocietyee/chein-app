@@ -129,3 +129,5 @@ The outcomes below are the owner-confirmed facts. This change did not open App S
 ## GitHub-hosted runners
 
 [GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) lists a standard macOS label `xcode-27` (3-core Apple silicon, 7 GB RAM) for public and private repositories. The image readme [xcode-27-arm64-Readme.md](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md), image version `20261104.0337.1`, includes Xcode 27.1 (default) and the iOS 27.0 simulator SDK, with an iPhone 18 Pro simulator on iOS 27.0. No GitHub-hosted macOS workflow was added. Existing workflows were not edited. Xcode Cloud remains the primary path; private macOS minutes are a paid fallback, not a second workflow in this change.
+
+Update (cloud-1209 ci-config): a manual-only GitHub-hosted workflow now exists, `.github/workflows/ios-tests-hosted.yml`, together with the Xcode Cloud "PR tests" workflow steps; see `docs/ci/xcode-cloud-setup.md`.
