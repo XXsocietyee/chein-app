@@ -8,6 +8,7 @@ import SwiftUI
 private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play; var id: Self { self } }
 @MainActor struct TopicSelfPlaySheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @StateObject private var model: TopicSelfPlayModel
     var orders: (() -> AnyView)? = nil
     var tickets: (() -> AnyView)? = nil
@@ -100,8 +101,8 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
                     if model.flow.pending == nil {
                         Section("contextSelfPlay.participant") {
                             if model.flow.realName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                CYRevolutField(label: String(localized: "topicPurchase.name"), text: Binding(get: { model.flow.realName }, set: { model.flow.realName = $0; model.flow.changed() }),
-                                               placeholder: String(localized: "topicPurchase.namePlaceholder"))
+                                CYRevolutField(label: appLocalized("topicPurchase.name", locale: locale), text: Binding(get: { model.flow.realName }, set: { model.flow.realName = $0; model.flow.changed() }),
+                                               placeholder: appLocalized("topicPurchase.namePlaceholder", locale: locale))
                                     .accessibilityIdentifier("contextSelfPlay.name")
                             } else {
                                 LabeledContent("topicPurchase.name") { Text(verbatim: model.flow.realName) }

@@ -45,6 +45,7 @@ struct TopicPurchaseFlowHost: View {
     @State private var participantLoaded = false
     @State private var hasAccountName = false
     @State private var bindNote = false
+    @Environment(\.locale) private var locale
 
     private var selected: TopicPurchaseTicketOption? { options.first { $0.id == selectionID } }
 
@@ -234,8 +235,8 @@ struct TopicPurchaseFlowHost: View {
                 LabeledContent("topicPurchase.name") { Text(verbatim: name) }
                     .accessibilityIdentifier("contextSelfPlay.name")
             } else {
-                CYRevolutField(label: String(localized: "topicPurchase.name"), text: $name,
-                               placeholder: String(localized: "topicPurchase.namePlaceholder"))
+                CYRevolutField(label: appLocalized("topicPurchase.name", locale: locale), text: $name,
+                               placeholder: appLocalized("topicPurchase.namePlaceholder", locale: locale))
                     .accessibilityIdentifier("contextSelfPlay.name")
                     .onChange(of: name) { _, _ in reportIdentity() }
             }
@@ -258,7 +259,7 @@ struct TopicPurchaseFlowHost: View {
     private var maskedPhone: String {
         guard let boundPhone else { return "" }
         if case .masked(let text) = ProfileBoundPhoneDisplay.masking(boundPhone) { return text }
-        return String(localized: "topicPurchase.phoneBound")
+        return appLocalized("topicPurchase.phoneBound", locale: locale)
     }
 
     private var billCard: some View {
@@ -329,8 +330,8 @@ struct TopicPurchaseFlowHost: View {
 
     private var promoCard: some View {
         CYGroupedSectionCard("topicPurchase.promo") {
-            CYRevolutField(label: String(localized: "topicPurchase.promo"), text: $promoDraft,
-                           placeholder: String(localized: "topicPurchase.promoPlaceholder"), maxLength: 32)
+            CYRevolutField(label: appLocalized("topicPurchase.promo", locale: locale), text: $promoDraft,
+                           placeholder: appLocalized("topicPurchase.promoPlaceholder", locale: locale), maxLength: 32)
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("topicPurchase.promo")
@@ -457,7 +458,7 @@ struct TopicPurchaseFlowHost: View {
     private func applyPromo() async {
         let code = promoDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !code.isEmpty else {
-            promoNote = String(localized: "topicPurchase.promoRequired")
+            promoNote = appLocalized("topicPurchase.promoRequired", locale: locale)
             return
         }
         guard let loadQuote, selected?.kind == .standard else { return }
@@ -469,11 +470,11 @@ struct TopicPurchaseFlowHost: View {
             if quote.payAmount != nil { phase = .ready(quote) } else { phase = previous }
             promoApplied = quote.promoCodeApplied && quote.payAmount != nil
             promoNote = promoApplied
-                ? String(localized: "topicPurchase.promoApplied")
-                : (TopicPurchaseCheckout.playerRefusal(quote.promoErrorMessage) ?? String(localized: "topicPurchase.promoInvalid"))
+                ? appLocalized("topicPurchase.promoApplied", locale: locale)
+                : (TopicPurchaseCheckout.playerRefusal(quote.promoErrorMessage) ?? appLocalized("topicPurchase.promoInvalid", locale: locale))
         } catch {
             phase = previous
-            promoNote = String(localized: "topicPurchase.promoInvalid")
+            promoNote = appLocalized("topicPurchase.promoInvalid", locale: locale)
         }
     }
 
