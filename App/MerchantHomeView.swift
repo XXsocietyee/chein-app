@@ -299,6 +299,10 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
     @State private var toastMessage: String?
     @State private var confirmsPause = false
     @State private var statusBusy = false
+    /// MP scene merchant-more-menu: the 更多 half sheet, and the row picked in it (opened once the sheet is gone).
+    @State private var showsMore = false
+    @State private var pendingMoreItem: MerchantWorkbenchMoreItem?
+    @State private var moreDestination: MerchantWorkbenchMoreItem?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var quickShortcuts: [MerchantWorkbenchBusinessShortcut] {
@@ -308,6 +312,79 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
         }
     }
     private var showsScanAction: Bool { access.allows(.verify) && nativeVerificationDestination != nil }
+
+    /// MP index.wxml:279-318 更多 rows, in source order, each behind the same grant as the source and a wired destination.
+    private var moreItems: [MerchantWorkbenchMoreItem] {
+        var items: [MerchantWorkbenchMoreItem] = []
+        if access.allows(.coopManage), coopInboxDestination != nil { items.append(.coopInvites) }
+        if aftercareRoute != nil { items.append(.aftercare) }
+        let hasBusiness = businessReader != nil && businessJournal != nil
+        if hasBusiness, access.allows(.verify) || access.allows(.verifyRecordRead) { items.append(.verifyRecords) }
+        if showsScanAction { items.append(.manualCode) }
+        if hasBusiness, access.allows(.verify) { items.append(.bundleReservations) }
+        if access.allows(.finance) { items.append(.payoutAccount) }
+        if access.allows(.couponManage), couponManagementDestination != nil { items.append(.coupons) }
+        if access.allows(.profileWrite), operationsReader != nil { items.append(.brand) }
+        return items
+    }
+
+    /// Native-only tools section (below 我的消息) has at least one row.
+    private var showsOtherTools: Bool {
+        if showsRecordLinks && (access.allows(.orders) || access.allows(.projects)) { return true }
+        if businessReader != nil || marketingModel != nil || engagementReader != nil { return true }
+        if merchantAuthoringDestination != nil || coopCenterDestination != nil { return true }
+        return contentService != nil || cooperationFlowReader != nil
+    }
+
+    /// Source onMoreItem: the sheet closes first, then the row's page opens (手输码 opens the verification screen,
+    /// which holds the typed-code field; 退款售后 reuses the aftercare business route).
+    private func openPendingMoreItem() {
+        guard let item = pendingMoreItem else { return }
+        pendingMoreItem = nil
+        switch item {
+        case .manualCode: showsScan = true
+        case .aftercare: quickRoute = aftercareRoute
+        default: moreDestination = item
+        }
+    }
+
+    @ViewBuilder private func moreDestinationView(_ item: MerchantWorkbenchMoreItem) -> some View {
+        switch item {
+        case .coopInvites:
+            if let coopInboxDestination {
+                coopInboxDestination()
+                    .onDisappear(perform: onChildReturn)
+                    .cyPushedChrome(domain: .merchant)
+            }
+        case .verifyRecords:
+            if let businessReader, let businessJournal {
+                MerchantBusinessPage(reader: businessReader, journal: businessJournal, query: .verificationRecords)
+                    .onDisappear(perform: onChildReturn)
+                    .cyPushedChrome(domain: .merchant)
+            }
+        case .bundleReservations:
+            if let businessReader {
+                MerchantBundleReservationsView(reader: businessReader)
+                    .onDisappear(perform: onChildReturn)
+                    .cyPushedChrome(domain: .merchant)
+            }
+        case .payoutAccount:
+            MerchantPayoutAccountView()
+                .cyPushedChrome(domain: .merchant)
+        case .coupons:
+            if let couponManagementDestination {
+                couponManagementDestination()
+                    .onDisappear(perform: onChildReturn)
+                    .cyPushedChrome(domain: .merchant)
+            }
+        case .brand:
+            if let operationsReader {
+                operationsHome(operationsReader)
+            }
+        case .aftercare, .manualCode:
+            Text("merchant.business.stale")
+        }
+    }
 
     /// 品牌中心 (MerchantOperationsHomeView), shared by the header avatar and the 更多 row.
     @ViewBuilder private func operationsHome(_ operationsReader: any MerchantOperationsReading) -> some View {
@@ -328,18 +405,16 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
     }
 
     var body: some View {
-        // Source pages/merchant/index order: hero (name, revenue), quick actions (scan, customers,
-        // finance), due reminders, projects, then the remaining tools ("更多") and recent activity.
-        ScrollViewReader { scrollProxy in
+        // Source pages/merchant/index order (pp5): hero (Hi，name, status pill, avatar, 累计收入), quick actions (扫码 /
+        // 客户 / 财务 / 更多 → 更多 sheet), aftercare + predict reminders, 项目, 我的消息; native-only tools trail below.
+        ScrollViewReader { _ in
         List {
             Section {
                 VStack(spacing: CYSpacing.md) {
                     let displayName = access.merchantName.flatMap { $0.isEmpty ? nil : $0 } ?? appLocalized("merchant.store", locale: locale)
-                    let isZh = locale.language.languageCode?.identifier == "zh"
-                    let greetingTitle = isZh ? "Hi，\(displayName)" : "Hi, \(displayName)"
-                    let greetingSub = isZh ? "欢迎回来，今天也加油吧" : "Welcome back"
-                    // MP pages/merchant/index/index.wxml:50-66: greeting + status pill + welcome line + right circular store avatar.
-                    MerchantRootHeader(Text(verbatim: greetingTitle), id: "merchant.store.name") {
+                    // MP pages/merchant/index/index.wxml:45-70: Hi，name + business status pill + right circular store avatar
+                    // (pp5: no welcome line — the mini-program has none).
+                    MerchantRootHeader(Text("merchant.home.greeting \(displayName)"), id: "merchant.store.name") {
                         VStack(alignment: .leading, spacing: CYSpacing.xxs) {
                             if let businessStatus {
                                 let chip = CYStatusChip(
@@ -375,9 +450,6 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
                                         .accessibilityIdentifier("merchant.store.businessStatus")
                                 }
                             }
-                            Text(verbatim: greetingSub)
-                                .cyText(.meta)
-                                .foregroundStyle(CYColor.textSecondary)
                         }
                     } trailing: {
                         // MC7-01-5: MP header store avatar (index.wxml:62) opens 品牌中心 for roles that can write the profile.
@@ -398,18 +470,16 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
                         }
                     }
                     if access.canReadDashboard {
-                        // MP index.wxml:70-85 累计收入 + 收入没更新成功 + 重新加载此部分.
-                        MerchantSectionState(model: dashboard, retry: { Task { await loadDashboard() } },
-                                             failureTitle: "merchant.home.dashboardFailed", retryTitle: "merchant.home.reloadPart") { value in
-                            MerchantR1TodayCard(today: .make(revenue7d: value.revenue7d, pendingOrders: value.pendingOrders, cumulativeRevenue: value.revenue))
-                                .accessibilityIdentifier("merchant.dashboard.revenue")
-                        }
+                        // MP index.wxml:72-87 累计收入 (always in place, ¥0.00 until the read lands) + 收入没更新成功 + 重新加载此部分.
+                        MerchantWorkbenchRevenueZone(revenue: dashboard.value?.revenue, errorKey: dashboard.errorKey,
+                                                     retry: { Task { await loadDashboard() } })
+                            .accessibilityIdentifier("merchant.dashboard.revenue")
                     }
                 }
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: CYSpacing.xs, leading: CYSpacing.xs, bottom: CYSpacing.md, trailing: CYSpacing.xs))
             }
-            if showsScanAction || !quickShortcuts.isEmpty {
+            if showsScanAction || !quickShortcuts.isEmpty || !moreItems.isEmpty {
                 Section {
                     // At accessibility sizes the four circles wrap to two columns instead of clipping.
                     (dynamicTypeSize.isAccessibilitySize ? AnyLayout(GridFlowLayout()) : AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Space.s2))) {
@@ -425,11 +495,11 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
                             }
                             .accessibilityIdentifier("merchant.workbench.direct." + shortcut.rawValue)
                         }
-                        // Source 更多: jumps to the remaining tools group below.
-                        MerchantQuickCircleAction(title: "merchant.workbench.more", systemImage: "ellipsis") {
-                            withAnimation(reduceMotion ? nil : CYMotion.smooth) { scrollProxy.scrollTo("merchant.workbench.moreSection", anchor: .top) }
+                        // MP index.wxml:110-115 + 276-321: 更多 opens the half-height 更多 sheet (scene merchant-more-menu).
+                        if !moreItems.isEmpty {
+                            MerchantQuickCircleAction(title: "merchant.workbench.more", systemImage: "ellipsis") { showsMore = true }
+                                .accessibilityIdentifier("merchant.workbench.more.action")
                         }
-                        .accessibilityIdentifier("merchant.workbench.more.action")
                     }
                     .padding(.vertical, CYSpacing.xs)
                 }
@@ -445,205 +515,6 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
                     .onDisappear(perform: onChildReturn)
                     .cyPushedChrome(domain: .merchant))
             }
-            if access.isOwner || access.canReadAftercare {
-                Section("merchant.todo") {
-                    MerchantSectionState(model: todo, retry: { Task { await loadTodo() } },
-                                         failureTitle: "merchant.home.projectsFailed") { value in
-                        if !value.hasPendingWork {
-                            CYEmptyState(systemImage: "checkmark.circle", "merchant.todo.empty")
-                        }
-                        if access.isOwner, value.pendingVerify > 0 { MerchantCountRow("merchant.todo.verify", value: value.pendingVerify) }
-                        if access.isOwner, value.pendingScanConfirm > 0 { MerchantCountRow("merchant.todo.scan", value: value.pendingScanConfirm) }
-                        if access.isOwner, value.pendingOrders > 0 { MerchantCountRow("merchant.todo.orders", value: value.pendingOrders) }
-                        // Parity merchant/index P1: refunds and predictions are said once, by MerchantWorkbenchReminders above.
-                        if access.isOwner, value.verifiedCount > 0 { MerchantCountRow("merchant.todo.verified", value: value.verifiedCount) }
-                    }
-                }
-            }
-            if showsRecordLinks && (access.allows(.orders) || access.allows(.projects)) {
-                Section("merchant.records") {
-                    if access.allows(.orders) {
-                        NavigationLink {
-                            MerchantOrdersView(reader: reader)
-                                .onDisappear(perform: onChildReturn)
-                                .cyPushedChrome(domain: .merchant)
-                        } label: { Label("merchant.orders", systemImage: "receipt") }
-                            .accessibilityIdentifier("merchant.orders.entry")
-                    }
-                    if access.allows(.projects) {
-                        NavigationLink {
-                            MerchantProjectsView(reader: reader, contentService: contentService)
-                                .onDisappear(perform: onChildReturn)
-                                .cyPushedChrome(domain: .merchant)
-                        } label: { Label("merchant.projects", systemImage: "calendar") }
-                            .accessibilityIdentifier("merchant.projects.entry")
-                    }
-                }
-            } else if !access.isOwner && !access.canReadAftercare {
-                Text("merchant.access.noReadSurfaces").foregroundStyle(.secondary)
-            }
-            // Source "更多" sheet plus the remaining tools, as one native group. A section with no visible rows renders nothing.
-            if access.allows(.finance) {
-                Section {
-                    NavigationLink {
-                        MerchantPayoutAccountView()
-                            .cyPushedChrome(domain: .merchant)
-                    } label: {
-                        Label {
-                            Text("payoutAccount.title", tableName: "PayoutReceiver")
-                        } icon: { Image(systemName: "building.columns") }
-                    }.accessibilityIdentifier("merchant.payoutAccount.open")
-                }
-            }
-            Section("merchant.workbench.more") {
-                Color.clear.frame(height: 0).id("merchant.workbench.moreSection").accessibilityHidden(true)
-                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
-                if let aftercareRoute {
-                    NavigationLink(value: aftercareRoute) {
-                        Label(LocalizedStringKey(MerchantWorkbenchBusinessShortcut.aftercare.query.titleKey), systemImage: MerchantWorkbenchBusinessShortcut.aftercare.symbol)
-                    }.accessibilityIdentifier("merchant.workbench.direct.aftercare")
-                }
-                // MP merchant/index/index.js:1495 更多 › 手输核销码 (canVerify): the native verification screen holds the
-                // typed-code field, the review step and the same redeem path as a scan.
-                if showsScanAction {
-                    Button { showsScan = true } label: { Label("merchant.workbench.manualCode", systemImage: "keyboard") }
-                        .accessibilityIdentifier("merchant.workbench.manualCode")
-                }
-                if let businessReader, let businessJournal, access.allows(.verify) || access.allows(.verifyRecordRead) {
-                    // Parity verify-records P1 / bundle-reservations P0: MP 更多 › 核销记录 and 套票到店 are one tap away.
-                    NavigationLink {
-                        MerchantBusinessPage(reader: businessReader, journal: businessJournal, query: .verificationRecords)
-                            .onDisappear(perform: onChildReturn)
-                            .cyPushedChrome(domain: .merchant)
-                    } label: { Label { Text("merchant.business.verifications") } icon: { MerchantMPIcon(image: MPAsset.FeatureIcon.iconCalendar) } }
-                        .accessibilityIdentifier("merchant.workbench.verifyRecords")
-                    if access.allows(.verify) {
-                        NavigationLink {
-                            MerchantBundleReservationsView(reader: businessReader)
-                                .onDisappear(perform: onChildReturn)
-                                .cyPushedChrome(domain: .merchant)
-                        } label: { Label("merchant.bundleReservations.entry", systemImage: "calendar.badge.clock") }
-                            .accessibilityIdentifier("merchant.workbench.bundleReservations")
-                    }
-                }
-                // MC7-01-4: MP 更多 › 管理优惠券 (index.wxml:308) for roles holding merchant:coupon:manage.
-                if access.allows(.couponManage), let couponManagementDestination {
-                    NavigationLink {
-                        couponManagementDestination()
-                            .onDisappear(perform: onChildReturn)
-                            .cyPushedChrome(domain: .merchant)
-                    } label: { Label("merchant.workbench.coupons", systemImage: "ticket") }
-                        .accessibilityIdentifier("merchant.workbench.coupons")
-                }
-                if let businessReader, let businessJournal {
-                    NavigationLink {
-                        MerchantBusinessHomeView(reader: businessReader, journal: businessJournal)
-                            .environment(\.merchantAftercareEvidenceDependencies, aftercareEvidenceDependencies(journal: businessJournal))
-                            .environment(\.merchantCustomerQueryDestination, customerQueryDestination(source: businessReader, journal: businessJournal))
-                            .id(businessReader.scope)
-                            .onDisappear(perform: onChildReturn)
-                            .cyPushedChrome(domain: .merchant)
-                    } label: { Label("merchant.business.title", systemImage: "building.2.crop.circle") }
-                        .accessibilityIdentifier("merchant.business.open")
-                }
-                if let marketingModel {
-                    // Source merchant tools expose this entry. Visibility is separate from service/AI/settlement grants.
-                    MerchantMarketingEntry(model: marketingModel, isSourceVisible: true, suggestionDestination: marketingDestination,
-                        recommendationOrigin: .init(merchantID: access.merchantID, readerScope: operationsReader?.scope))
-                }
-                if let merchantAuthoringDestination {
-                    // Store AI drafts. Hidden until composition supplies an adopted authoring coordinator.
-                    NavigationLink {
-                        merchantAuthoringDestination()
-                            .onDisappear(perform: onChildReturn)
-                            .cyPushedChrome(domain: .merchant)
-                    } label: { Label { Text("orphanMount.merchantAuthoring.entry", tableName: "OrphanMounts") } icon: { Image(systemName: "sparkles.rectangle.stack") } }
-                    .accessibilityIdentifier("merchant.authoring.open")
-                }
-                if let operationsReader {
-                    NavigationLink {
-                        operationsHome(operationsReader)
-                    } label: { Label { Text("merchant.operations.title") } icon: { MerchantMPIcon(image: MPAsset.FeatureIcon.iconShop) } }
-                    .accessibilityIdentifier("merchant.operations.open")
-                }
-                if let engagementReader, let businessJournal, let exportRecovery {
-                    NavigationLink {
-                        MerchantEngagementHomeView(reader: engagementReader, journal: businessJournal,
-                            exportRecovery: exportRecovery, businessReader: businessReader)
-                            .id(engagementReader.scope)
-                            .onDisappear(perform: onChildReturn)
-                            .cyPushedChrome(domain: .merchant)
-                    } label: { Label("merchant.engagement.title", systemImage: "person.2.crop.square.stack") }
-                    .accessibilityIdentifier("merchant.engagement.open")
-                }
-                // MC7-12-2: 触达记录 (pages/merchant/crm-campaigns) as its own read-only page.
-                if let engagementReader, let businessJournal, let exportRecovery, access.allows(.crmRead) {
-                    NavigationLink {
-                        MerchantCampaignHistoryHost(reader: engagementReader, journal: businessJournal, exports: exportRecovery)
-                            .id(engagementReader.scope)
-                            .onDisappear(perform: onChildReturn)
-                            .cyPushedChrome(domain: .merchant)
-                    } label: { Label("merchant.campaigns.title", systemImage: "paperplane") }
-                    .accessibilityIdentifier("merchant.campaigns.open")
-                }
-                if let contentService {
-                    NavigationLink { MerchantContentHomeView(service: contentService)
-                        .environment(\.merchantContentSupplyDestination, cooperationFlowReader.map { flowReader in
-                            { source in AnyView(MerchantCooperationSupplyView(source: source, reader: flowReader)) }
-                        })
-                        .environment(\.merchantOfferWithdrawalDestination, cooperationFlowReader.map { flowReader in
-                            let executor = (reader as? AppSession)?.offerWithdrawalExecutor
-                            return { source in AnyView(MerchantOfferWithdrawalHostView(source: source, reader: flowReader, contentService: contentService, executor: executor)) }
-                        })
-                        .environment(\.merchantChapterReplacementContext, chapterReplacementContext(access: access))
-                        .id(contentService.scope)
-                        .onDisappear(perform: onChildReturn)
-                        .cyPushedChrome(domain: .merchant)
-                    } label: { Label("merchant.content.title", systemImage: "map") }
-                        .accessibilityIdentifier("merchant.content.open")
-                }
-                if let coopCenterDestination {
-                    NavigationLink {
-                        coopCenterDestination(.plaza, nil)
-                            .onDisappear(perform: onChildReturn)
-                            .cyPushedChrome(domain: .merchant)
-                    } label: { Label(mcc("merchantCoopCenter.title", locale), systemImage: "person.2.wave.2") }
-                        .accessibilityIdentifier("merchant.coopCenter.open")
-                }
-                // Parity coop/list P1: 协作邀请 opens the invitation list (MP pages/coop/list), not the tools workbench.
-                if let coopInboxDestination {
-                    NavigationLink {
-                        coopInboxDestination()
-                            .onDisappear(perform: onChildReturn)
-                            .cyPushedChrome(domain: .merchant)
-                    } label: { Label { Text("merchant.workbench.coopInvites") } icon: { MerchantMPIcon(image: MPAsset.Other.navMsg) } }
-                        .accessibilityIdentifier("merchant.coopInbox.open")
-                }
-                if let cooperationFlowReader {
-                    NavigationLink {
-                        CooperationFlowWorkbench(reader: cooperationFlowReader, operationScope: "MERCHANT")
-                            .onDisappear(perform: onChildReturn)
-                            .cyPushedChrome(domain: .merchant)
-                    } label: { Label("cooprelation.tools", systemImage: "square.grid.2x2") }
-                        .accessibilityIdentifier("merchant.cooperationFlows.open")
-                }
-            }
-            if access.canReadDashboard, let value = dashboard.value, !value.revenue7d.isEmpty {
-                Section("merchant.revenue7d") {
-                    ForEach(Array(value.revenue7d.enumerated()), id: \.offset) { _, point in
-                        LabeledContent {
-                            Text(MerchantMoney.display(point.amount))
-                                .cyText(.bodyMedium)
-                                .monospacedDigit()
-                                .foregroundStyle(CYColor.textPrimary)
-                        } label: {
-                            Text(point.date)
-                                .cyText(.body)
-                                .foregroundStyle(CYColor.textSecondary)
-                        }
-                    }
-                }
-            }
             // Parity merchant/index P1 (我的消息): conversations + received coop invites + business events, newest three.
             // Replaces the owner-only 实时动态 list; the bottom 重新检查经营身份 button is gone (pull to refresh reloads).
             MerchantInboxPreviewSection(
@@ -654,6 +525,107 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
                 canManageCoop: access.allows(.coopManage),
                 reloadToken: childReturnRevision,
                 eventDestination: inboxEventDestination)
+            // pp5: native-only tools the mini-program workbench does not carry (its 更多 sheet holds only the eight MP rows);
+            // they stay reachable here, below 我的消息, so the MP sections keep their order above.
+            if showsOtherTools {
+                Section("merchant.workbench.otherTools") {
+                    if showsRecordLinks && access.allows(.orders) {
+                        NavigationLink {
+                            MerchantOrdersView(reader: reader)
+                                .onDisappear(perform: onChildReturn)
+                                .cyPushedChrome(domain: .merchant)
+                        } label: { Label("merchant.orders", systemImage: "receipt") }
+                            .accessibilityIdentifier("merchant.orders.entry")
+                    }
+                    if showsRecordLinks && access.allows(.projects) {
+                        NavigationLink {
+                            MerchantProjectsView(reader: reader, contentService: contentService)
+                                .onDisappear(perform: onChildReturn)
+                                .cyPushedChrome(domain: .merchant)
+                        } label: { Label("merchant.projects", systemImage: "calendar") }
+                            .accessibilityIdentifier("merchant.projects.entry")
+                    }
+                    if let businessReader, let businessJournal {
+                        NavigationLink {
+                            MerchantBusinessHomeView(reader: businessReader, journal: businessJournal)
+                                .environment(\.merchantAftercareEvidenceDependencies, aftercareEvidenceDependencies(journal: businessJournal))
+                                .environment(\.merchantCustomerQueryDestination, customerQueryDestination(source: businessReader, journal: businessJournal))
+                                .id(businessReader.scope)
+                                .onDisappear(perform: onChildReturn)
+                                .cyPushedChrome(domain: .merchant)
+                        } label: { Label("merchant.business.title", systemImage: "building.2.crop.circle") }
+                            .accessibilityIdentifier("merchant.business.open")
+                    }
+                    if let marketingModel {
+                        // Source merchant tools expose this entry. Visibility is separate from service/AI/settlement grants.
+                        MerchantMarketingEntry(model: marketingModel, isSourceVisible: true, suggestionDestination: marketingDestination,
+                            recommendationOrigin: .init(merchantID: access.merchantID, readerScope: operationsReader?.scope))
+                    }
+                    if let merchantAuthoringDestination {
+                        // Store AI drafts. Hidden until composition supplies an adopted authoring coordinator.
+                        NavigationLink {
+                            merchantAuthoringDestination()
+                                .onDisappear(perform: onChildReturn)
+                                .cyPushedChrome(domain: .merchant)
+                        } label: { Label { Text("orphanMount.merchantAuthoring.entry", tableName: "OrphanMounts") } icon: { Image(systemName: "sparkles.rectangle.stack") } }
+                        .accessibilityIdentifier("merchant.authoring.open")
+                    }
+                    if let engagementReader, let businessJournal, let exportRecovery {
+                        NavigationLink {
+                            MerchantEngagementHomeView(reader: engagementReader, journal: businessJournal,
+                                exportRecovery: exportRecovery, businessReader: businessReader)
+                                .id(engagementReader.scope)
+                                .onDisappear(perform: onChildReturn)
+                                .cyPushedChrome(domain: .merchant)
+                        } label: { Label("merchant.engagement.title", systemImage: "person.2.crop.square.stack") }
+                        .accessibilityIdentifier("merchant.engagement.open")
+                    }
+                    // MC7-12-2: 触达记录 (pages/merchant/crm-campaigns) as its own read-only page.
+                    if let engagementReader, let businessJournal, let exportRecovery, access.allows(.crmRead) {
+                        NavigationLink {
+                            MerchantCampaignHistoryHost(reader: engagementReader, journal: businessJournal, exports: exportRecovery)
+                                .id(engagementReader.scope)
+                                .onDisappear(perform: onChildReturn)
+                                .cyPushedChrome(domain: .merchant)
+                        } label: { Label("merchant.campaigns.title", systemImage: "paperplane") }
+                        .accessibilityIdentifier("merchant.campaigns.open")
+                    }
+                    if let contentService {
+                        NavigationLink { MerchantContentHomeView(service: contentService)
+                            .environment(\.merchantContentSupplyDestination, cooperationFlowReader.map { flowReader in
+                                { source in AnyView(MerchantCooperationSupplyView(source: source, reader: flowReader)) }
+                            })
+                            .environment(\.merchantOfferWithdrawalDestination, cooperationFlowReader.map { flowReader in
+                                let executor = (reader as? AppSession)?.offerWithdrawalExecutor
+                                return { source in AnyView(MerchantOfferWithdrawalHostView(source: source, reader: flowReader, contentService: contentService, executor: executor)) }
+                            })
+                            .environment(\.merchantChapterReplacementContext, chapterReplacementContext(access: access))
+                            .id(contentService.scope)
+                            .onDisappear(perform: onChildReturn)
+                            .cyPushedChrome(domain: .merchant)
+                        } label: { Label("merchant.content.title", systemImage: "map") }
+                            .accessibilityIdentifier("merchant.content.open")
+                    }
+                    if let coopCenterDestination {
+                        NavigationLink {
+                            coopCenterDestination(.plaza, nil)
+                                .onDisappear(perform: onChildReturn)
+                                .cyPushedChrome(domain: .merchant)
+                        } label: { Label(mcc("merchantCoopCenter.title", locale), systemImage: "person.2.wave.2") }
+                            .accessibilityIdentifier("merchant.coopCenter.open")
+                    }
+                    if let cooperationFlowReader {
+                        NavigationLink {
+                            CooperationFlowWorkbench(reader: cooperationFlowReader, operationScope: "MERCHANT")
+                                .onDisappear(perform: onChildReturn)
+                                .cyPushedChrome(domain: .merchant)
+                        } label: { Label("cooprelation.tools", systemImage: "square.grid.2x2") }
+                            .accessibilityIdentifier("merchant.cooperationFlows.open")
+                    }
+                }
+            } else if !access.isOwner && !access.canReadAftercare && moreItems.isEmpty {
+                Text("merchant.access.noReadSurfaces").foregroundStyle(.secondary)
+            }
         }
         .scrollContentBackground(.hidden)
         .background(CYColor.bgPage)
@@ -708,6 +680,16 @@ private struct MerchantWorkbench<Reader: MerchantReading>: View {
             onConfirm: { confirmsPause = false; Task { await setBusinessStatus(.closed) } }
         )
         .cyToast(verbatimMessage: $toastMessage)
+        // MP cy-scene-sheet variant half, title 更多 (tier 2 layered sheet, grabber, no ✕).
+        .cyLayeredSheet(isPresented: $showsMore, detents: [.medium, .large], onDismiss: { openPendingMoreItem() }) {
+            MerchantWorkbenchMoreMenu(items: moreItems) { item in
+                pendingMoreItem = item
+                showsMore = false
+            }
+        }
+        .navigationDestination(item: $moreDestination) { item in
+            moreDestinationView(item)
+        }
         .navigationDestination(for: MerchantWorkbenchBusinessRoute.self) { route in
             Group {
                 if let businessReader, let businessJournal,
@@ -1097,5 +1079,115 @@ private struct MerchantHomeHiddenNavigationTitle: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+
+/// MP pages/merchant/index 更多 sheet rows (index.wxml:279-318), in source order.
+private enum MerchantWorkbenchMoreItem: String, Hashable, Identifiable, CaseIterable {
+    case coopInvites, aftercare, verifyRecords, manualCode, bundleReservations, payoutAccount, coupons, brand
+    var id: String { rawValue }
+    var titleKey: LocalizedStringKey {
+        switch self {
+        case .coopInvites: return "merchant.workbench.coopInvites"
+        case .aftercare: return "merchant.business.aftercare"
+        case .verifyRecords: return "merchant.business.verifications"
+        case .manualCode: return "merchant.workbench.manualCodeShort"
+        case .bundleReservations: return "merchant.bundleReservations.entry"
+        case .payoutAccount: return "merchant.workbench.payoutAccount"
+        case .coupons: return "merchant.workbench.coupons"
+        case .brand: return "merchant.workbench.brandProfile"
+        }
+    }
+    var systemImage: String {
+        switch self {
+        case .coopInvites: return "envelope"
+        case .aftercare: return "arrow.uturn.backward.circle"
+        case .verifyRecords: return "calendar"
+        case .manualCode: return "keyboard"
+        case .bundleReservations: return "clock"
+        case .payoutAccount: return "building.columns"
+        case .coupons: return "ticket"
+        case .brand: return "storefront"
+        }
+    }
+    /// Keeps the identifiers the rows had when they sat in the workbench list.
+    var accessibilityID: String {
+        switch self {
+        case .coopInvites: return "merchant.coopInbox.open"
+        case .aftercare: return "merchant.workbench.direct.aftercare"
+        case .verifyRecords: return "merchant.workbench.verifyRecords"
+        case .manualCode: return "merchant.workbench.manualCode"
+        case .bundleReservations: return "merchant.workbench.bundleReservations"
+        case .payoutAccount: return "merchant.payoutAccount.open"
+        case .coupons: return "merchant.workbench.coupons"
+        case .brand: return "merchant.operations.open"
+        }
+    }
+}
+
+/// The 更多 half sheet: a title and one grouped card of rows. A tap hands the row back; the host closes the sheet.
+private struct MerchantWorkbenchMoreMenu: View {
+    let items: [MerchantWorkbenchMoreItem]
+    let onSelect: (MerchantWorkbenchMoreItem) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYSpacing.md) {
+                Text("merchant.workbench.more")
+                    .cyText(.sectionTitle)
+                    .foregroundStyle(CYColor.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .accessibilityAddTraits(.isHeader)
+                CYGroupedCard {
+                    ForEach(items) { item in
+                        CYCardRow(systemImage: item.systemImage, title: item.titleKey, action: { onSelect(item) })
+                            .accessibilityIdentifier(item.accessibilityID)
+                    }
+                }
+            }
+            .padding(.horizontal, CYSpacing.pageHorizontal)
+            .padding(.vertical, CYSpacing.lg)
+        }
+        .accessibilityIdentifier("merchant.workbench.moreSheet")
+    }
+}
+
+/// MP index.wxml:74-87: 累计收入 is always in place (¥0.00 until the read lands, never a skeleton);
+/// a failed read keeps the amount and adds 收入没更新成功 + 重新加载此部分.
+private struct MerchantWorkbenchRevenueZone: View {
+    let revenue: String?
+    let errorKey: String?
+    let retry: () -> Void
+    @Environment(\.cyPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var amount: String {
+        let shown = MerchantMoney.display(revenue)
+        return shown == "—" ? MerchantMoney.display("0") : shown
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            VStack(alignment: .leading, spacing: CYSpacing.xxs) {
+                Text("merchant.revenue")
+                    .cyText(.label)
+                    .foregroundStyle(palette.textSecondary)
+                Text(verbatim: amount)
+                    .cyText(.data2XL)
+                    .foregroundStyle(palette.textPrimary)
+                    .contentTransition(.numericText())
+                    .monospacedDigit()
+                    .animation(reduceMotion ? nil : CYMotion.smooth, value: amount)
+            }
+            .accessibilityElement(children: .combine)
+            if let errorKey {
+                MerchantInlineFailure(errorKey: errorKey, retry: retry,
+                                      title: "merchant.home.dashboardFailed", retryTitle: "merchant.home.reloadPart")
+            }
+        }
+        .padding(CYSpacing.lg)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous).fill(palette.bgSurface))
     }
 }
