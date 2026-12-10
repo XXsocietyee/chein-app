@@ -130,7 +130,10 @@ enum MerchantGameNodeCopy {
             VStack(alignment: .leading, spacing: 16) {
                 if c.writeState == .unknown { unknownBanner }
                 switch c.viewState {
-                case .loading: ProgressView().frame(maxWidth: .infinity, minHeight: 240).accessibilityIdentifier("gameNode.loading")
+                // pp5: MP game-node/index.wxml:20 `cy-skeleton type="card" count="3"`.
+                case .loading:
+                    VStack(spacing: CYSpacing.md) { ForEach(0..<3, id: \.self) { _ in CYSkeleton(variant: .card) } }
+                        .accessibilityElement(children: .combine).accessibilityIdentifier("gameNode.loading")
                 case .empty:
                     stateView(icon: "tray", title: "merchantGameNode.empty.title", message: .key("merchantGameNode.empty.sub"), retry: false)
                         .accessibilityIdentifier("gameNode.empty")
@@ -253,10 +256,9 @@ enum MerchantGameNodeCopy {
     }
     private func card<Content: View>(_ title: String, _ subtitle: String, id: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                MerchantGameNodeCopy.text(title).cyText(.cardTitle).accessibilityAddTraits(.isHeader)
-                MerchantGameNodeCopy.text(subtitle).cyText(.meta).foregroundStyle(.secondary)
-            }
+            // pp5: MP section heads carry the title only (game-node/index.wxml `gn-section-head`); `subtitle` is kept
+            // in the signature for call-site stability and not drawn.
+            MerchantGameNodeCopy.text(title).cyText(.cardTitle).accessibilityAddTraits(.isHeader)
             content()
         }
         .padding().frame(maxWidth: .infinity, alignment: .leading)
@@ -275,9 +277,8 @@ enum MerchantGameNodeCopy {
     private func hero(_ station: MerchantGameNodeStation) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
+                // pp5: MP hero head is the station name and the status pill only (index.wxml:40-45).
                 VStack(alignment: .leading, spacing: 4) {
-                    if station.stationCode.isEmpty { MerchantGameNodeCopy.text("merchantGameNode.hero.eyebrow").cyText(.meta).foregroundStyle(.secondary) }
-                    else { Text(verbatim: station.stationCode).cyText(.meta).foregroundStyle(.secondary) }
                     if station.nodeName.isEmpty { MerchantGameNodeCopy.text("merchantGameNode.hero.untitled").cyText(.sheetTitle) }
                     else { Text(verbatim: station.nodeName).cyText(.sheetTitle) }
                 }
@@ -749,12 +750,8 @@ struct MerchantGameNodeCivilDateField: View {
     var body: some View {
         let c = model.coordinator
         VStack(spacing: 18) {
-            HStack { Spacer(); Button { c.closeCheckin() } label: {
-                    MerchantGameNodeCopy.text("merchantGameNode.checkin.close")
-                        .cyText(.bodyCompact, weight: .semibold)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
-                }
+            // pp5: MP cy-qr-voucher's only exit is its ✕ (index.wxml:262-275); tier-3 cover → the glass circle ✕.
+            HStack { Spacer(); CYGlassIconButton.close { c.closeCheckin() }
                 .accessibilityIdentifier("gameNode.checkin.close") }
             MerchantGameNodeCopy.text("merchantGameNode.checkin.title").cyText(.sheetTitle).accessibilityAddTraits(.isHeader)
             MerchantGameNodeCopy.text("merchantGameNode.checkin.desc").font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
