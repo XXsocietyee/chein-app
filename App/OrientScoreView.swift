@@ -263,6 +263,11 @@ enum OrientScoreReadIssue: Equatable {
     @State private var rowAppeal: Int?
     /// True while that sheet is submitting or waiting for confirm.
     @State private var reviewBusy = false
+    /// pq-member: 申诉漏记任务 / 提出成绩争议 tapped in their MP cards; the review section opens the sheet.
+    @State private var requestedForm: OrientReviewSheetKind?
+    /// pq-member: the review write's state, mirrored from the review section so the page can report it.
+    @State private var reviewState: OrientScoreReviewModel.State = .idle
+    @Environment(\.offlineWriteSession) private var offlineWriteSession
 
     private var reviewSubmitter: (submitter: OrientScoreReviewModel.Submitter, makeKey: () -> String)? {
         guard let score, let session else { return nil }
@@ -280,12 +285,14 @@ enum OrientScoreReadIssue: Equatable {
             reviewsCard(title: "orientScore.appeals", emptyText: "orientScore.appeals.empty", rows: summary.appeals)
             // MP orient-score/index.wxml:87-89: 成绩争议 opens with 争议提交截止时间 when the round has one.
             reviewsCard(title: "orientScore.disputes", emptyText: "orientScore.disputes.empty", rows: summary.disputes,
-                        deadline: summary.disputeDeadline)
-            // 申诉漏记任务 stays under the list, and only when a submitter exists.
-            // Without one, the same section still hosts the row-appeal sheet (no extra list row).
-            if let score, let session, reviewSubmitter != nil {
-                OrientScoreReviewSection(session: session, score: score, entries: summary.timeline,
-                                         requestedEntry: $rowAppeal, reviewBusy: $reviewBusy)
+                        deadline: summary.disputeDeadline, offersDispute: reviewSubmitter != nil && score?.canDispute == true)
+            // pq-member: MP orient-score/index.wxml:76 / 91 put 申诉漏记任务 at the end of 计分时间线 and 提出成绩争议 at the
+            // end of 成绩争议; those cards draw the buttons, the timeline card hosts the sheets, and the write status is
+            // reported here. Without a submitter the writes stay hidden, as before.
+            if reviewSubmitter != nil, reviewStatusVisible {
+                Section {
+                    OrientScoreReviewStatusLine(state: reviewState)
+                }
             }
             // MP orient-score/index.wxml:97 ends the page with a text button 「刷新计分」.
             if let settlement {
@@ -369,6 +376,13 @@ enum OrientScoreReadIssue: Equatable {
         guard let raw = score?.settlement?.settledAt else { return nil }
         let text = OrientScoreClock.display(raw, locale: locale)
         return text.isEmpty ? nil : text
+    }
+
+    private var reviewStatusVisible: Bool {
+        switch reviewState {
+        case .idle, .awaitingConfirmation: return false
+        default: return true
+        }
     }
 
     /// MP `disabled="{{busy || !!pending || item.appealPending}}"`. Busy is an in-flight write.
@@ -482,10 +496,12 @@ enum OrientScoreReadIssue: Equatable {
     private var timelineCard: some View {
         timelineSection
             .overlay {
-                // The list section owns the sheet when a submitter exists. Otherwise this host does, so the row still opens 申诉这一条计分.
-                if reviewSubmitter == nil, let score, let session {
+                // pq-member: the one host for every review sheet (row 申诉这一条, 申诉漏记任务, 提出成绩争议). The buttons sit in
+                // the MP cards; without a submitter the row still opens 申诉这一条计分 and reports the gate, as before.
+                if let score, let session {
                     OrientScoreReviewSection(session: session, score: score, entries: summary.timeline,
-                                             showsActions: false, requestedEntry: $rowAppeal, reviewBusy: $reviewBusy)
+                                             showsActions: false, requestedEntry: $rowAppeal, reviewBusy: $reviewBusy,
+                                             requestedForm: $requestedForm, reviewState: $reviewState)
                         .allowsHitTesting(false)
                 }
             }
@@ -523,6 +539,19 @@ enum OrientScoreReadIssue: Equatable {
                     .accessibilityIdentifier("orientScore.timeline.appeal.\(row.entryID)")
                 }
             }
+            // MP orient-score/index.wxml:76: 申诉漏记任务 closes the 计分时间线 card (only when appeal writes are offered).
+            if reviewSubmitter != nil {
+                Button { requestedForm = .appeal } label: {
+                    Text("orientScore.review.appealMissing").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                }
+                .buttonStyle(.cy(.secondary))
+                .disabled(appealWritesLocked)
+                .accessibilityIdentifier("orientScore.review.missing")
+                CYScreenOfflineWriteBanner(
+                    routes: ["/api/orient/scoring/appeal", "/api/orient/scoring/dispute"],
+                    session: offlineWriteSession.session
+                )
+            }
         }
     }
 
@@ -550,7 +579,7 @@ enum OrientScoreReadIssue: Equatable {
     }
 
     private func reviewsCard(title: LocalizedStringKey, emptyText: LocalizedStringKey, rows: [OrientScoreReviewRow],
-                             deadline: String? = nil) -> some View {
+                             deadline: String? = nil, offersDispute: Bool = false) -> some View {
         Section {
             if let deadline, !deadline.isEmpty {
                 Text("orientScore.disputeDeadline \(LocaleDisplay.civil(deadline, locale: locale))")
@@ -569,6 +598,15 @@ enum OrientScoreReadIssue: Equatable {
                     }
                 }
                 .accessibilityElement(children: .combine)
+            }
+            // MP orient-score/index.wxml:91: 提出成绩争议 closes the 成绩争议 card (`score.canDispute`).
+            if offersDispute {
+                Button { requestedForm = .dispute } label: {
+                    Text("orientScore.review.disputeEntry").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                }
+                .buttonStyle(.cy(.secondary))
+                .disabled(appealWritesLocked)
+                .accessibilityIdentifier("orientScore.review.dispute")
             }
         } header: {
             Text(title)

@@ -48,17 +48,25 @@ struct OrientScoreReviewSheetTarget: Identifiable, Equatable {
     /// 申诉漏记任务 and 提出成绩争议. The timeline button still opens the sheet when this is false.
     private let showsActions: Bool
     private var requestedEntry: Binding<Int?>
+    /// pq-member: the host draws 申诉漏记任务 inside 计分时间线 and 提出成绩争议 inside 成绩争议 (MP card order) and asks
+    /// this section to open the matching sheet; `reviewState` mirrors the write so the host can report it.
+    private var requestedForm: Binding<OrientReviewSheetKind?>
+    private var reviewState: Binding<OrientScoreReviewModel.State>
     private var reviewBusy: Binding<Bool>
     @State private var sheet: OrientScoreReviewSheetTarget?
     /// Filled by the sheet's 提交; validated into the confirm step once the sheet is gone.
     @State private var pendingReview: (kind: OrientScoreReviewModel.Kind, reason: String)?
 
     init(session: AppSession, score: OrientSessionScore, entries: [OrientScoreTimelineRow],
-         showsActions: Bool = true, requestedEntry: Binding<Int?> = .constant(nil), reviewBusy: Binding<Bool> = .constant(false)) {
+         showsActions: Bool = true, requestedEntry: Binding<Int?> = .constant(nil), reviewBusy: Binding<Bool> = .constant(false),
+         requestedForm: Binding<OrientReviewSheetKind?> = .constant(nil),
+         reviewState: Binding<OrientScoreReviewModel.State> = .constant(.idle)) {
         let selection = OrientScoreReviewEntrySelection()
         self.entries = entries
         self.showsActions = showsActions
         self.requestedEntry = requestedEntry
+        self.requestedForm = requestedForm
+        self.reviewState = reviewState
         self.reviewBusy = reviewBusy
         // PLY-25-5: status 1 or 2, a deadline, and no dispute still in status 0. Sync and settle stay off.
         canDispute = score.canDispute
@@ -117,6 +125,7 @@ struct OrientScoreReviewSheetTarget: Identifiable, Equatable {
         }
         .onChange(of: model.state) { _, _ in publishBusy() }
         .onChange(of: requestedEntry.wrappedValue) { _, id in openRequested(id) }
+        .onChange(of: requestedForm.wrappedValue) { _, kind in openRequestedForm(kind) }
         .cySheet(item: $sheet, onDismiss: {
             guard let pending = pendingReview else { return }
             pendingReview = nil
@@ -152,6 +161,15 @@ struct OrientScoreReviewSheetTarget: Identifiable, Equatable {
 
     private func publishBusy() {
         reviewBusy.wrappedValue = busy
+        reviewState.wrappedValue = model.state
+    }
+
+    /// 申诉漏记任务 (appeal, no entry) or 提出成绩争议 (dispute) tapped in the host's card.
+    private func openRequestedForm(_ kind: OrientReviewSheetKind?) {
+        guard let kind else { return }
+        requestedForm.wrappedValue = nil
+        guard !busy, kind != .dispute || canDispute else { return }
+        sheet = OrientScoreReviewSheetTarget(kind: kind, entryID: nil)
     }
 
     /// Timeline row: open the appeal sheet for that entry. A pending appeal on the row does not open.
@@ -162,8 +180,15 @@ struct OrientScoreReviewSheetTarget: Identifiable, Equatable {
         sheet = OrientScoreReviewSheetTarget(kind: .appeal, entryID: id)
     }
 
-    @ViewBuilder private var statusView: some View {
-        switch model.state {
+    private var statusView: some View { OrientScoreReviewStatusLine(state: model.state) }
+}
+
+/// The appeal / dispute write status (submitting · submitted · failed · unavailable). Shared by the review section and
+/// the orient-score page, which reports it under 成绩争议 when the buttons live in the MP cards (pq-member).
+@MainActor struct OrientScoreReviewStatusLine: View {
+    let state: OrientScoreReviewModel.State
+    var body: some View {
+        switch state {
         case .submitting:
             // PLY-25-9: the spinner names what it waits for.
             ProgressView { Text("orientScore.review.submittingLabel") }

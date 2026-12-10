@@ -23,13 +23,12 @@ import QuestifyCore
 
             // PLY-24-4: the MP lists attributes under the header card with no group title
             // (本局特质 is only the aspect tag there).
-            if !card.attributes.isEmpty {
+            // pq-member: MP character/index.wxml:19-38 wraps EACH attribute in its own cy-card, so each is its own Section.
+            ForEach(card.attributes) { attribute in
                 Section {
-                    ForEach(card.attributes) { attribute in
-                        CharacterAttributeRow(
-                            attribute: attribute,
-                            levels: attributeLevels[attribute.stateKey] ?? [])
-                    }
+                    CharacterAttributeRow(
+                        attribute: attribute,
+                        levels: attributeLevels[attribute.stateKey] ?? [])
                 }
             }
 
@@ -42,8 +41,11 @@ import QuestifyCore
 
             if let refreshAction {
                 Section {
+                    // MP character/index.wxml:61 `cy-btn variant="secondary"` under the last card.
                     Button { Task { await refreshAction() } } label: { Text("characterCard.refresh") }
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("characterCard.refresh.ready")
+                        .listRowBackground(Color.clear)
                 }
             }
         }
@@ -60,10 +62,8 @@ import QuestifyCore
                     .font(.headline)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
-                // Native r2: the state is secondary text (green while running), not a capsule.
-                Text(card.statusText)
-                    .font(.subheadline)
-                    .foregroundStyle(card.running ? CYColor.successText : Color.secondary)
+                // pq-member: MP character/index.wxml:15 `cy-tag` (本局进行中 / 已建立 / 尚未建卡) → the CYStatusKind status chip.
+                CYStatusChip(verbatim: card.statusText, tone: card.running ? .success : .neutral)
                     .accessibilityLabel(Text(verbatim: card.heading))
                     .accessibilityValue(Text(verbatim: card.statusText.isEmpty ? "—" : card.statusText))
                     .accessibilityHint(Text(verbatim: card.definitionNote(for: definitionSource)))
