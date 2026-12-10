@@ -90,7 +90,7 @@ extension EnvironmentValues {
         .onChange(of: scenePhase) { _, phase in appPhaseChanged(phase) }
         .sensoryFeedback(.success, trigger: stage, condition: Self.becamePaid)
         .sensoryFeedback(.warning, trigger: stage, condition: Self.becameCancelled)
-        .cySheet(isPresented: $showsWallet) { walletSheet }
+        .cySheet(isPresented: $showsWallet) { walletSheet.cySheet(detents: [.large]) }
     }
 
     private static func becamePaid(_ old: RegistrationAlipayStage, _ new: RegistrationAlipayStage) -> Bool {
@@ -110,15 +110,21 @@ extension EnvironmentValues {
     }
 
     private var payButton: some View {
+        payActionButton(identifier: "registration.pay.alipay.submit") {
+            Text(verbatim: payTitle)
+        }
+    }
+
+    /// v3 §5: the one white primary of these rows (pay, or pay again after a cancel — never both at once).
+    private func payActionButton<Title: View>(identifier: String, @ViewBuilder label: () -> Title) -> some View {
         Button {
             Task { await pay() }
         } label: {
-            Text(verbatim: payTitle).frame(maxWidth: .infinity)
+            label().frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
+        .buttonStyle(.cy(.primary, isLoading: working))
         .disabled(working)
-        .accessibilityIdentifier("registration.pay.alipay.submit")
+        .accessibilityIdentifier(identifier)
     }
 
     private func progressRow(_ key: LocalizedStringKey) -> some View {
@@ -144,15 +150,9 @@ extension EnvironmentValues {
     @ViewBuilder private var cancelledRows: some View {
         RegistrationPayCancelledLine(message: Text("alipay.pay.cancelled"))
             .accessibilityIdentifier("registration.pay.alipay.cancelled")
-        Button {
-            Task { await pay() }
-        } label: {
-            Text("alipay.pay.again").frame(maxWidth: .infinity)
+        payActionButton(identifier: "registration.pay.alipay.again") {
+            Text("alipay.pay.again")
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
-        .disabled(working)
-        .accessibilityIdentifier("registration.pay.alipay.again")
     }
 
     @ViewBuilder private var checkingRows: some View {
@@ -167,7 +167,7 @@ extension EnvironmentValues {
         } label: {
             Text("alipay.pay.refresh")
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.cy(.secondary, fullWidth: false))
         .disabled(working)
         .accessibilityIdentifier("registration.pay.alipay.refresh")
     }
@@ -201,7 +201,7 @@ extension EnvironmentValues {
         .accessibilityIdentifier("registration.pay.alipay.expired")
         if let onExpiredRebuild {
             Button("alipay.pay.rebuild") { onExpiredRebuild() }
-                .buttonStyle(.bordered)
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .accessibilityIdentifier("registration.pay.alipay.rebuild")
         }
     }

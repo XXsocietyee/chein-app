@@ -188,6 +188,8 @@ import SwiftUI
                 if let receipt = flow.receipt { receiptSection(flow, receipt) }
                 statusSection(flow)
             }
+            .scrollContentBackground(.hidden)
+            .cyGroupedBackground()
             .navigationTitle(Text("mpPublish.themeAudio.title")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) {
                 Button("projectStoryAudio.close") { model.close(); close() }
@@ -228,8 +230,9 @@ import SwiftUI
         Section {
             Text(verbatim: receipt.filename)
             if !flow.referenceFitsTarget { Text("mpPublish.themeAudio.tooLong").font(.footnote).foregroundStyle(.secondary) }
+            // v3 §5: one white primary at a time — 上传 leads while a file awaits review, then 应用.
             Button { model.apply() } label: { Text("mpPublish.themeAudio.apply") }
-                .buttonStyle(.cy(.primary, .l))
+                .buttonStyle(.cy(flow.review == nil ? CYButtonVariant.primary : .secondary, .l))
                 .disabled(!flow.canApply).accessibilityIdentifier("projectThemeAudio.apply")
         }
     }
@@ -242,7 +245,7 @@ import SwiftUI
                 Text("projectStoryAudio.unauthorized")
                 if rootSignIn.isAvailable {
                     Button { signInFromSheet() } label: { Text("mp.common.signIn") }
-                        .buttonStyle(.cy(.primary, .l))
+                        .buttonStyle(.cy(flow.review == nil && flow.receipt == nil ? CYButtonVariant.primary : .secondary, .l))
                         .accessibilityIdentifier("projectThemeAudio.signIn")
                 }
             }

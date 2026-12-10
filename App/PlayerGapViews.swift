@@ -634,7 +634,7 @@ struct PlayerCodeAndJoinSection: View {
             }
             .buttonStyle(.cy(.secondary))
             .accessibilityIdentifier("gap.playerCode.share")
-            .cySheet(isPresented: $showInviteCard) {
+            .cyLayeredSheet(isPresented: $showInviteCard, detents: [.large]) {
                 PlayerShareCardSheet(
                     content: inviteCard(scan),
                     titleKey: "playerGap.invite.title",
@@ -907,7 +907,7 @@ struct ObjectCardRenameButton: View {
                 .contentShape(Rectangle())
                 .accessibilityLabel(Text("playerGap.card.rename"))
                 // OCARDS-4 (MP object-cards wxml:91 改名 sheet): 64-char field with count, inline server error, 保存.
-                .cySheet(isPresented: $editing) {
+                .cyLayeredSheet(isPresented: $editing) {
                     ObjectCardRenameSheetView(initialName: draft, errorMessage: error, isSaving: busy,
                                               onSave: { save($0) }, onClose: { editing = false })
                 }
@@ -924,7 +924,7 @@ struct ObjectCardRenameButton: View {
             switch await service.renameObjectCard(id: cardID, title: text) {
             case .renamed(let saved): renamed(saved); editing = false
             case .dropped:
-                error = locale.language.languageCode?.identifier == "zh" ? "网络异常，请重试" : "Network error. Try again."
+                error = appLocalized("playerGap.card.renameNetwork", locale: locale)
             case .failed(let message):
                 let sentence = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 error = sentence.isEmpty ? appLocalized("playerGap.card.renameFailed", locale: locale) : sentence

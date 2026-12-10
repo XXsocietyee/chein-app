@@ -81,6 +81,9 @@ import CryptoKit
             }
         }
         .formStyle(.grouped)
+        // Liquid Dark: black canvas + one ambient glow behind the grouped rows.
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .navigationTitle(Text("nativeEnrollment.title"))
         .navigationBarTitleDisplayMode(.inline)
         .privacySensitive()
@@ -123,6 +126,7 @@ import CryptoKit
                     }
                 }
                 .formStyle(.grouped)
+                .scrollContentBackground(.hidden)
                 .navigationTitle(Text("nativeEnrollment.reviewTitle"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("nativePlatform.cancel") { review = nil } } }

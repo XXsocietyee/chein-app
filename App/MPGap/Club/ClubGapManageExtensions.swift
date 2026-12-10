@@ -69,6 +69,7 @@ public struct ClubGapCoopPoolSection: View {
                     }
                 }
             }
+            .cySheet(detents: [.medium, .large])
         }
     }
 

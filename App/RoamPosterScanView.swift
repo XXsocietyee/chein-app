@@ -58,7 +58,8 @@ import SwiftUI
                 CYGroupedCard {
                     VStack(alignment: .leading, spacing: CYDS.Space.x4) {
                         Toggle("media.poster.consent", isOn: $purposeAccepted).disabled(isBusy || showingScanner)
-                        CYPillButton("media.poster.scan") { scanGeneration += 1; showingScanner = true }
+                        // One white primary per screen: 确认 owns it during review; 扫描 steps back to secondary.
+                        CYPillButton("media.poster.scan", style: coordinator?.phase == .review ? .secondary : .primary) { scanGeneration += 1; showingScanner = true }
                             .disabled(!purposeAccepted || !cameraEnabled || coordinator?.available != true || availability != .available || !canScan)
                             .accessibilityIdentifier("media.poster.scan")
                             .accessibilityFocused($focusedControl, equals: .scan)
@@ -68,7 +69,7 @@ import SwiftUI
             .padding(.horizontal, CYDS.Space.pageX)
             .padding(.vertical, CYDS.Space.x4)
         }.cyLiquidCanvas().navigationTitle("media.poster.title").navigationBarTitleDisplayMode(.inline)
-            .cyFullScreenCover(isPresented: $showingScanner, onDismiss: {
+            .cyFullScreenGlassCover(isPresented: $showingScanner, onDismiss: {
                 guard scenePhase == .active, cameraEnabled else { return }
                 focusedControl = canScan ? .scan : .status
             }) {

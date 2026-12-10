@@ -295,7 +295,7 @@ struct CreatorTicketStageChip: View {
                 }
                 if let issue = model.writeIssue { Section { CreatorStudioWriteIssueText(failure: issue).foregroundStyle(CYColor.dangerText) } }
                 Section {} footer: { Text("creatorStudio.ticket.baselineNote") }
-            }
+            }.scrollContentBackground(.hidden).cyGroupedBackground()
             .navigationTitle("creatorStudio.ticket.open").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("creatorStudio.cancel") { dismiss() } }
@@ -451,7 +451,7 @@ struct CreatorTicketCloseChoice: Identifiable {
                 }
                 if unknown { Section { Label("creatorStudio.write.unknown", systemImage: "questionmark.circle").foregroundStyle(CYColor.warningText) } }
                 if let issue { Section { CreatorStudioWriteIssueText(failure: issue).foregroundStyle(CYColor.dangerText) } }
-            }
+            }.scrollContentBackground(.hidden).cyGroupedBackground()
             .navigationTitle(resolution == .fixed ? "creatorStudio.close.fixed" : "creatorStudio.close.noChange").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("creatorStudio.cancel") { dismiss() } }

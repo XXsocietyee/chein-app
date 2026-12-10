@@ -207,7 +207,7 @@ extension EnvironmentValues {
         .modifier(NativeGameFeedback(wrongReply: wrongReply, verdict: verdict, celebrate: celebrate))
         .onChange(of: wrongReply) { _, next in flashWrong(next) }
         .cySheet(isPresented: $resultPresented) { resultSheet }
-        .cySheet(isPresented: $hintShown) { hintSheet }
+        .cyLayeredSheet(isPresented: $hintShown) { hintSheet }
         // Native r2 M4: a revealed hint level pops the hint island; "下一条提示" reopens this ladder.
         .islandHints(help?.model) { hintShown = true }
         .accessibilityIdentifier(identifier)

@@ -153,6 +153,8 @@ typealias WorkshopPaidInstallControllerFactory = @MainActor (WorkshopPurchasedIt
                     } header: { installText("history") }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .cyLiquidCanvas()
             .privacySensitive()
             .navigationTitle(installText("title")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) {

@@ -257,6 +257,7 @@ struct CastRememberedLines: View {
                 }
                 }
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle(Text(verbatim: member.name))
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -290,7 +291,8 @@ struct CastRememberedLines: View {
         }
         .padding(28)
         .frame(maxWidth: 560).frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black.ignoresSafeArea())
+        // Liquid Dark: black canvas with one ambient glow under the one-question step.
+        .cyLiquidCanvas()
         .environment(\.colorScheme, .dark)
         .cyMotion(.smooth, value: askingIdentity)
         .onAppear { if name.isEmpty { name = suggestedName } }
@@ -307,9 +309,7 @@ struct CastRememberedLines: View {
                 .accessibilityIdentifier("cast.start.name")
             Divider()
             // MP cast-play.wxml:16: 「下一步」 when an identity step follows, else 「出发」.
-            Button(action: advance) { Text(LocalizedStringKey(config.asksIdentity ? "cast.start.next" : "cast.start.go")).frame(maxWidth: .infinity) }
-                .buttonStyle(.cy(.primary))
-                .accessibilityIdentifier("cast.start.go")
+            stepPrimary(LocalizedStringKey(config.asksIdentity ? "cast.start.next" : "cast.start.go"), identifier: "cast.start.go", action: advance)
         }
     }
     private var identityStep: some View {
@@ -338,15 +338,19 @@ struct CastRememberedLines: View {
                 .accessibilityAddTraits(identityKey == identity.key ? .isSelected : [])
                 .accessibilityIdentifier("cast.start.identity." + identity.key)
             }
-            Button {
+            // MP cast-play.js:399-404: the identity is optional; 出发 works with nothing picked.
+            stepPrimary("cast.start.go", identifier: "cast.start.confirmIdentity") {
                 CYHaptic.primaryPress()
                 finish(name, identityKey)
-            } label: { Text("cast.start.go").frame(maxWidth: .infinity) }
-                // MP cast-play.js:399-404: the identity is optional; 出发 works with nothing picked.
-                .buttonStyle(.cy(.primary))
-                .accessibilityIdentifier("cast.start.confirmIdentity")
+            }
         }
         .cyHaptic(.selection, trigger: identityKey)
+    }
+    /// Each step's one white primary (v3 §5): the name and identity steps never show together.
+    private func stepPrimary(_ title: LocalizedStringKey, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text(title).frame(maxWidth: .infinity) }
+            .buttonStyle(.cy(.primary))
+            .accessibilityIdentifier(identifier)
     }
     private func advance() {
         if config.asksIdentity { askingIdentity = true; nameFocused = false }

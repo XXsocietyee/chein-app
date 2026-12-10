@@ -74,9 +74,9 @@ struct MerchantCorrectionSheet: View {
                     .accessibilityIdentifier("merchant.correction.next")
                 }
             default:
+                // v3 §7 tier 2: the grabber closes the sheet (no drawn ✕); 取消 / 关闭 stay in the content.
                 CYSheetContainer(
-                    title: PlayerCapabilityCopy.text("信息纠错", "Correct merchant info", locale),
-                    onClose: { if stage != .busy { dismiss() } }
+                    title: PlayerCapabilityCopy.text("信息纠错", "Correct merchant info", locale)
                 ) {
                     switch stage {
                     case .loading:
@@ -278,12 +278,18 @@ struct MerchantSafetyRatingSheet: View {
                                 Text(verbatim: error).foregroundStyle(CYColor.textSecondary)
                             }
                         }
-                        Section {
-                            Button(PlayerCapabilityCopy.text("提交评价", "Submit", locale)) { Task { await submit() } }
-                                .disabled(!canSubmit)
-                                .accessibilityIdentifier("merchant.safety.submit")
-                        }
                     }
+                }
+            }
+            // Liquid Dark: rows on the black canvas, 提交评价 pinned as the one white capsule above the keyboard.
+            .scrollContentBackground(.hidden)
+            .cyLiquidCanvas()
+            .cyBottomCTA {
+                if receipt == nil, !levels.isEmpty {
+                    Button(PlayerCapabilityCopy.text("提交评价", "Submit", locale)) { Task { await submit() } }
+                        .buttonStyle(.cy(.primary, isLoading: submitting))
+                        .disabled(!canSubmit)
+                        .accessibilityIdentifier("merchant.safety.submit")
                 }
             }
             .navigationTitle(PlayerCapabilityCopy.text("评价安全感受", "Rate how safe it felt", locale))
@@ -386,6 +392,7 @@ struct ReportAppealSection: View {
                 })
             .interactiveDismissDisabled(draft.wrappedValue.phase == .busy)
             .accessibilityIdentifier("report.appeal.sheet")
+            .cySheet()
         }
     }
 

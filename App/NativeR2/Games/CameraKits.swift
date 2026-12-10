@@ -96,7 +96,8 @@ import VisionKit
                     Button {} label: {
                         Label("playkit.photo.locked", systemImage: "checkmark.seal")
                     }
-                    .buttonStyle(.cy())
+                    // A settled, disabled state is not the screen's action: secondary, not a second white primary.
+                    .buttonStyle(.cy(.secondary))
                     .disabled(true)
                     .accessibilityIdentifier("playkit.photo.locked")
                 } else if !denied {
@@ -302,11 +303,8 @@ import VisionKit
         // One row carries the cover, dialog and lifecycle (see `CameraPhotoInput`).
         Section {
             VStack(alignment: .leading, spacing: 12) {
-                if code == nil {
-                    scanButton.buttonStyle(.cy())
-                } else {
-                    scanButton.buttonStyle(.cy(.secondary))
-                }
+                // One white primary at a time: 扫码 until a code is captured, then 提交 below.
+                scanButton.buttonStyle(.cy(code == nil ? .primary : .secondary))
                 if !liveScannerAvailable, !model.supports(.scan) { Label("playkit.camera.gated", systemImage: "camera") }
                 if model.busy { ProgressView("playkit.scan.working") }
                 if let code {
@@ -334,7 +332,7 @@ import VisionKit
             .sensoryFeedback(.success, trigger: code, condition: CYHapticTransition.isSet)
             // MP `onScan`: the scanned code goes straight to SUBMIT_SCAN; the button below stays for a second try.
             .onChange(of: code) { _, next in if let next, mounted, enabled { onCode(next) } }
-            .cyFullScreenCover(isPresented: $scanning) {
+            .cyFullScreenGlassCover(isPresented: $scanning) {
                 NativeQRScanner { scanned in
                     guard mounted, enabled else { return }
                     liveCode = (identity, scanned)
@@ -482,15 +480,9 @@ import VisionKit
                 }
             }
             // MP `album__back`: the dark capsule; `album__back--ghost` (ink outline) while 完成相册 is the main action.
-            if projection.completionEnabled && !projection.done {
-                Button(action: close) { Text("playkit.album.close") }
-                    .buttonStyle(.cy(.secondary))
-                    .accessibilityIdentifier("playkit.album.close")
-            } else {
-                Button(action: close) { Text("playkit.album.close") }
-                    .buttonStyle(.cy())
-                    .accessibilityIdentifier("playkit.album.close")
-            }
+            Button(action: close) { Text("playkit.album.close") }
+                .buttonStyle(.cy(projection.completionEnabled && !projection.done ? .secondary : .primary))
+                .accessibilityIdentifier("playkit.album.close")
         }
         .padding()
         .frame(maxWidth: .infinity)
@@ -857,6 +849,7 @@ private struct CameraPhotoPlaceholder: View {
                     Image(systemName: "camera.fill")
                         .cyText(.sectionTitle)
                         .foregroundStyle(CYDS.Tone.text.opacity(0.92))
+                        .accessibilityHidden(true)
                 }
         }
     }

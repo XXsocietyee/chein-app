@@ -298,7 +298,7 @@ import SwiftUI
             Form {
                 MerchantCoopSignInState(title: "merchantCoop.invite.signIn", identifier: "cooperation.invite.signIn")
                     .listRowBackground(Color.clear)
-            }
+            }.scrollContentBackground(.hidden).cyGroupedBackground()
             .cyMiniListScreen().navigationTitle("context.coop.new").navigationBarTitleDisplayMode(.inline)
         } else {
             CoopInvitationReadContent(reader: reader, operationScope: operationScope, initialType: lockedTarget?.type ?? initialType,
@@ -780,7 +780,7 @@ import SwiftUI
                 CYListRow("coopflow.reviewAction", trailing: .value("—"))
             }
             CoopFlowSafetyNotice()
-        }.cyMiniListScreen().navigationTitle("mpr3.coop.invite.editorTitle").navigationBarTitleDisplayMode(.inline).scrollDismissesKeyboard(.interactively)
+        }.scrollContentBackground(.hidden).cyGroupedBackground().cyMiniListScreen().navigationTitle("mpr3.coop.invite.editorTitle").navigationBarTitleDisplayMode(.inline).scrollDismissesKeyboard(.interactively)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("action.cancel") { if dirty { discard = true } else { dismiss() } } }
                 ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("action.done") { typing = false } }

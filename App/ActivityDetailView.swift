@@ -209,8 +209,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                     } actions: { CYStateActions {
                         if let onRequestSignIn {
                             // mp-states r3: one primary action — 登录 is prominent, 重新读取 stays secondary.
-                            Button(action: onRequestSignIn) { Text("auth.signIn") }
-                                .buttonStyle(.cy(.primary, fullWidth: false))
+                            ActivityStatePrimaryButton(action: onRequestSignIn) { Text("auth.signIn") }
                                 .accessibilityIdentifier("activity.detail.signIn")
                         }
                         Button { loads.start { await load() } } label: { Text("parityB.alt.reload") }
@@ -280,11 +279,13 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         }
         .environment(\.ugcSafetySubjectID, id)
         .cyToast(message: $signUpToast)
-        .cySheet(isPresented: $showsShare) {
+        // v3 §10.1: the share composer switches templates, so it rides the floating card (drag up for a full page).
+        .cyCardSheet(isPresented: $showsShare, expandable: true) {
             if let access, case .allowed(let detail) = access {
-                CatalogShareCardView(content: shareContent(detail), tint: .sunset, link: CatalogShareCardView.activityURL(detail.summary.id))
-                    .themeDomain(.player)
-                    .cySheet()
+                CYFloatingCard {
+                    CatalogShareCardView(content: shareContent(detail), tint: .sunset, link: CatalogShareCardView.activityURL(detail.summary.id))
+                        .themeDomain(.player)
+                } footer: { EmptyView() }
             }
         }
         .task(id:id) { await loads.run { await load() } }
@@ -426,7 +427,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
             return nil
         }()
         if let clubID, clubID > 0 {
-            Button {
+            ActivityStatePrimaryButton {
                 guard gateIsVisible, requiredClubSelection == nil, requiredClubDestination != nil,
                       let selection = ActivityRequiredClubSelection(access: renderedAccess, currentAccess: access,
                           rendered: renderedScope, current: gateScope) else { return }
@@ -435,7 +436,6 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 Label("activity.requiredClub.open", systemImage: "person.3")
                     .fixedSize(horizontal: false, vertical: true)
             }
-                .buttonStyle(.cy(.primary, fullWidth: false))
                 .disabled(requiredClubDestination == nil || renderedScope == nil || !gateIsVisible || requiredClubSelection != nil)
                 .accessibilityIdentifier("activity.requiredClub.open")
                 .accessibilityLabel(Text("activity.requiredClub.open"))
@@ -681,7 +681,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                     showsHostCancelFromFooter = false
                     await load()
                 }
-                .presentationDetents([.medium, .large])
+                .cySheet()
             }
         }
     }
@@ -904,38 +904,46 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                         .cyText(.meta)
                         .foregroundStyle(.secondary)
                 }
-            } else if primaryAction == .signUp, let block = detail.signUpBlock(now: Date()) {
-                // PC-C-1-3: nothing can be bought; the pill is disabled and names the reason (MP noTicketText).
-                CYPillButton(LocalizedStringKey(block.titleKey)) {}
-                    .disabled(true)
-                    .accessibilityIdentifier("activity.openRegistration.blocked")
-            } else if primaryAction == .signUp {
-                CYPillButton(LocalizedStringKey(primaryAction.titleKey)) {
-                    if let guestSignIn { guestSignIn() }
-                    // MP scene-play-activity-detail/index.js:400-401: a merchant account (userType 2) cannot register;
-                    // the backend also refuses merchants on club activities (ClubWaitlistServiceImpl:44).
-                    else if isMerchantViewer { signUpToast = "activity.signUp.merchantBlocked" }
-                    else { showsRegistration = true }
-                }
-                    .accessibilityIdentifier("activity.openRegistration")
-                    .accessibilityLabel(Text(LocalizedStringKey(primaryAction.titleKey)))
-            } else if primaryAction == .unavailable {
-                CYPillButton(LocalizedStringKey(primaryAction.titleKey)) {}
-                    .disabled(true)
-                    .accessibilityIdentifier("activity.primaryAction")
-                    .accessibilityLabel(Text(LocalizedStringKey(primaryAction.titleKey)))
             } else {
-                // A registered or cancelled activity never reopens the registration sheet.
-                let action = primaryAction
-                let walletAvailable = reader is AppSession
-                CYPillButton(LocalizedStringKey(action.titleKey)) {
-                    if action == .continueExploring, playReaderForActivity != nil { showsPlay = true }
-                    else if action != .cancelled, walletAvailable { showsTicketWallet = true }
-                }
-                .disabled(action == .cancelled || (!walletAvailable && !(action == .continueExploring && playReaderForActivity != nil)))
-                .accessibilityIdentifier("activity.primaryAction")
-                .accessibilityLabel(Text(LocalizedStringKey(action.titleKey)))
+                // v3 §5: the footer's one white primary; its title, action and state follow `primaryAction`.
+                let pill = footerPill(detail)
+                CYPillButton(LocalizedStringKey(pill.titleKey), action: pill.action)
+                    .disabled(pill.isDisabled)
+                    .accessibilityIdentifier(pill.identifier)
+                    .accessibilityLabel(Text(LocalizedStringKey(pill.titleKey)))
             }
+        }
+    }
+    /// The footer pill per `primaryAction` (one call site keeps one white primary on the page).
+    private func footerPill(_ detail: ActivityDetail) -> ActivityFooterPill {
+        if primaryAction == .signUp, let block = detail.signUpBlock(now: Date()) {
+            // PC-C-1-3: nothing can be bought; the pill is disabled and names the reason (MP noTicketText).
+            return ActivityFooterPill(titleKey: block.titleKey, isDisabled: true,
+                                      identifier: "activity.openRegistration.blocked", action: {})
+        }
+        if primaryAction == .signUp {
+            return ActivityFooterPill(titleKey: primaryAction.titleKey, isDisabled: false,
+                                      identifier: "activity.openRegistration") {
+                if let guestSignIn { guestSignIn() }
+                // MP scene-play-activity-detail/index.js:400-401: a merchant account (userType 2) cannot register;
+                // the backend also refuses merchants on club activities (ClubWaitlistServiceImpl:44).
+                else if isMerchantViewer { signUpToast = "activity.signUp.merchantBlocked" }
+                else { showsRegistration = true }
+            }
+        }
+        if primaryAction == .unavailable {
+            return ActivityFooterPill(titleKey: primaryAction.titleKey, isDisabled: true,
+                                      identifier: "activity.primaryAction", action: {})
+        }
+        // A registered or cancelled activity never reopens the registration sheet.
+        let action = primaryAction
+        let walletAvailable = reader is AppSession
+        let canPlay = action == .continueExploring && playReaderForActivity != nil
+        return ActivityFooterPill(titleKey: action.titleKey,
+                                  isDisabled: action == .cancelled || (!walletAvailable && !canPlay),
+                                  identifier: "activity.primaryAction") {
+            if canPlay { showsPlay = true }
+            else if action != .cancelled, walletAvailable { showsTicketWallet = true }
         }
     }
     /// fix-1128b-social #27: the editor's server-acknowledged save re-reads this activity.
@@ -1127,6 +1135,25 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
 }
 
 /// VoiceOver value for the embedded location map: venue name plus the address lines that add information.
+/// One footer pill: title key, state and action (`ActivityDetailView.footerPill`).
+private struct ActivityFooterPill {
+    let titleKey: String
+    let isDisabled: Bool
+    let identifier: String
+    let action: () -> Void
+}
+
+/// v3 §5: a state screen's (sign-in, club gate) own white primary — each state is its own screen.
+private struct ActivityStatePrimaryButton<ButtonLabel: View>: View {
+    let action: () -> Void
+    @ViewBuilder let label: () -> ButtonLabel
+
+    var body: some View {
+        Button(action: action, label: label)
+            .buttonStyle(.cy(.primary, fullWidth: false))
+    }
+}
+
 enum ActivityLocationAccessibility {
     static func value(name: String, addressName: String?, address: String?) -> String {
         var parts: [String] = []

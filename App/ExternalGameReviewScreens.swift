@@ -82,9 +82,11 @@ import QuestifyCore
 
     private var indexNotice: String {
         let bridge = ExternalGameReviewClient.bridgeActions.joined(separator: ", ")
-        return W8Text.t(
-            "仅 HTML / JavaScript，不下载原生代码。桥接 \(ExternalGameReviewClient.bridgeVersion) 只开放 \(bridge)。收费为 NONE。仍在待审核的提交会在服务器审核窗口后升级（默认 3 天，原因 REVIEW_TIMEOUT）。已从已通过目录下架的游戏会在下次启动时从本机删除。举报保持未处理，直到服务器标为已解决。",
-            "HTML and JavaScript only. No native code is downloaded. Bridge \(ExternalGameReviewClient.bridgeVersion) allows only \(bridge). Monetization is NONE. A submission still pending is escalated after the server review window (default 3 days, reason REVIEW_TIMEOUT). A game that leaves the approved catalog is removed from this device on the next launch. A report stays open until the server marks it resolved.")
+        // Bridge version and allowed actions are protocol identifiers, not copy.
+        return String(
+            localized: "externalGame.index.notice \(ExternalGameReviewClient.bridgeVersion) \(bridge)",
+            comment: "External HTML games index footer: sandbox rules; %1$@ bridge version, %2$@ allowed bridge actions"
+        )
     }
 
     private func catalogRow(_ row: ExternalGameCatalogFact) -> some View {
@@ -379,7 +381,7 @@ import QuestifyCore
                 .frame(minHeight: CurA11y.hit)
                 .accessibilityHint(Text("curA11y.external.block.hint", tableName: "CurA11y"))
                 .accessibilityAddTraits(blocked ? .isSelected : [])
-            }
+            }.scrollContentBackground(.hidden).cyGroupedBackground()
             .navigationTitle(Text(verbatim: W8Text.t("举报", "Report"))).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -541,7 +543,7 @@ import QuestifyCore
                             .accessibilityIdentifier("externalGame.monetization.notice")
                     }
                 }
-            }
+            }.scrollContentBackground(.hidden).cyGroupedBackground()
             .navigationTitle(W8Text.t("创作者变现与绑定", "Creator Monetization")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
