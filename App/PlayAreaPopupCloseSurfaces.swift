@@ -781,11 +781,7 @@ struct PlayCloseResultSheet: View {
     }
 
     private func beijingStamp(_ ms: Double) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 8 * 3600)
-        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm"
-        return formatter.string(from: Date(timeIntervalSince1970: ms / 1000))
+        OfficialAttendancePlayerView.beijingStamp(ms)
     }
 
     private func callDuty(backup: Bool) {
@@ -823,11 +819,7 @@ struct PlayCloseResultSheet: View {
                 guard value.range(of: #"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$"#, options: .regularExpression) != nil else {
                     return .failure(PlayCloseCopy.text("时段请填写完整北京时间", "Enter the full Beijing time.", locale))
                 }
-                let parser = DateFormatter()
-                parser.locale = Locale(identifier: "en_US_POSIX")
-                parser.timeZone = TimeZone(secondsFromGMT: 8 * 3600)
-                parser.dateFormat = "yyyy-MM-dd'T'HH:mm"
-                guard let date = parser.date(from: value), beijingStamp(date.timeIntervalSince1970 * 1000) == value else {
+                guard let date = OfficialAttendancePlayerView.beijingStampDate(value) else {
                     return .failure(PlayCloseCopy.text("时间无效", "That time is not valid.", locale))
                 }
                 object[field.key] = date.timeIntervalSince1970 * 1000

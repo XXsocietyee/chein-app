@@ -170,6 +170,26 @@ public struct OfficialAttendancePlayerView: Equatable {
         return ""
     }
 
+    /// Organizer form wire text (MP `datetime-local`): epoch ms as Beijing `yyyy-MM-ddTHH:mm`.
+    public static func beijingStamp(_ ms: Double) -> String {
+        beijingStampFormatter().string(from: Date(timeIntervalSince1970: ms / 1000))
+    }
+
+    /// Reads organizer form text back; nil unless it is exactly a Beijing `yyyy-MM-ddTHH:mm` stamp.
+    public static func beijingStampDate(_ text: String) -> Date? {
+        guard let date = beijingStampFormatter().date(from: text),
+              beijingStamp(date.timeIntervalSince1970 * 1000) == text else { return nil }
+        return date
+    }
+
+    private static func beijingStampFormatter() -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 8 * 3600)
+        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        return formatter
+    }
+
     static func beijingParts(_ ms: Double) -> (month: Int, day: Int, time: String)? {
         guard ms.isFinite else { return nil }
         var calendar = Calendar(identifier: .gregorian)
