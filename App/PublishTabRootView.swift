@@ -21,6 +21,8 @@ import SwiftUI
     @State private var publishNotice: LocalizedStringKey?
     /// P2-6 (MP `components/tabBar/index.js:88-93` `ensureLoginFor('publish', …)`): signed out, “+” opens sign-in.
     @State private var showsSignIn = false
+    /// pq-publish (MP `cy-publish-sheet`): the “+” opens the full-screen glass publish sheet, not a system menu.
+    @State private var showsPublishSheet = false
 
     var body: some View {
         DiscoveryTemplateBrowserView(
@@ -75,6 +77,12 @@ import SwiftUI
             await loadPublishHome()
         }
         .cyToast(message: $publishNotice)
+        .cyFullScreenGlassCover(isPresented: $showsPublishSheet) {
+            PublishTabQuickSheet(locale: locale, onChoose: { route in
+                showsPublishSheet = false
+                choose(route)
+            }, onClose: { showsPublishSheet = false })
+        }
         .cySheet(isPresented: $showsSignIn) {
             Group { LoginView(intent: .player).environmentObject(session) }
                 .presentationDetents([.large])
@@ -121,32 +129,12 @@ import SwiftUI
         publishRoute = route
     }
 
-    /// MP `cy-publish-sheet`: 自由探索, 城市定向, 互动 (in that order); dismissing the menu is 返回.
-    /// VoiceOver uses the sheet aria-labels; the short visible titles stay as they are.
+    /// MP `cy-publish-sheet`: 自由探索, 城市定向, 互动 (in that order), then 返回. pq-publish: the “+” opens the
+    /// sheet itself (`PublishTabQuickSheet`, a full-screen glass cover like the MP's blurred full-screen mask) instead
+    /// of a system menu; each choice runs the same `choose(.freeExplore)` / `choose(.city)` / `choose(.interaction)`.
     private var publishMenu: some View {
-        Menu {
-            // V3-44 (owner 2026-11-09): no quick-AI row. Choosing a type opens the professional editor.
-            Button {
-                choose(.freeExplore)
-            } label: {
-                Label("projectEdit.freeExplore", systemImage: "location.magnifyingglass")
-            }
-            .accessibilityLabel(Text(verbatim: locale.pick("发布自由探索", "Publish free exploration")))
-            .accessibilityIdentifier("publishTab.publish.freeExplore")
-            Button {
-                choose(.city)
-            } label: {
-                Label("projectEdit.city", systemImage: "map")
-            }
-            .accessibilityLabel(Text(verbatim: locale.pick("发布城市定向", "Publish city orienteering")))
-            .accessibilityIdentifier("publishTab.publish.city")
-            Button {
-                choose(.interaction)
-            } label: {
-                Label("publishTab.publish.interaction", systemImage: "puzzlepiece.extension")
-            }
-            .accessibilityLabel(Text(verbatim: locale.pick("发布互动", "Publish interactive")))
-            .accessibilityIdentifier("publishTab.publish.interaction")
+        Button {
+            showsPublishSheet = true
         } label: {
             Label("discovery.templateTab.publish", systemImage: "plus")
                 .labelStyle(.iconOnly)
@@ -222,4 +210,68 @@ enum PublishTabRoute: String, Hashable, Identifiable {
     /// fix/1128c-ai-showcase: Create with AI (theme draft, template fill, club design).
     case aiCreation
     var id: String { rawValue }
+}
+
+/// MP `components/cy/publish-sheet` (V3-44, owner 2026-10-22): no card base and no ✕ — a right-aligned column of
+/// text + icon rows rising from the bottom-right “+”: 自由探索, 城市定向, 互动, then 返回 (which only closes).
+/// Tapping the mask (here: dragging the glass cover down) also closes. VoiceOver keeps the MP aria-labels.
+@MainActor private struct PublishTabQuickSheet: View {
+    let locale: Locale
+    let onChoose: (PublishTabRoute) -> Void
+    let onClose: () -> Void
+    @QuestifyReduceMotion private var reduceMotion
+    @State private var shown = false
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: CYDS.Space.x2) {
+            Spacer(minLength: 0)
+            row(0, "projectEdit.freeExplore", systemImage: "location.magnifyingglass",
+                voice: locale.pick("发布自由探索", "Publish free exploration"), id: "publishTab.publish.freeExplore") { onChoose(.freeExplore) }
+            row(1, "projectEdit.city", systemImage: "map",
+                voice: locale.pick("发布城市定向", "Publish city orienteering"), id: "publishTab.publish.city") { onChoose(.city) }
+            row(2, "publishTab.publish.interaction", systemImage: "puzzlepiece.extension",
+                voice: locale.pick("发布互动", "Publish interactive"), id: "publishTab.publish.interaction") { onChoose(.interaction) }
+            row(3, "pqPublish.publishSheet.back", systemImage: "arrow.uturn.backward",
+                voice: nil, id: "publishTab.publish.back", action: onClose)
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.bottom, CYDS.Space.x6)
+        .onAppear { shown = true }
+    }
+
+    /// MP stagger: 返回 rises first, then 互动, 城市定向, 自由探索. Reduce Motion: no movement.
+    private func row(_ index: Int, _ title: LocalizedStringKey, systemImage: String, voice: String?, id: String,
+                     action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: CYDS.Space.x3) {
+                Text(title)
+                    .cyText(.cardTitle, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .multilineTextAlignment(.trailing)
+                Image(systemName: systemImage)
+                    .cyText(.cardTitle, weight: .medium)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .frame(width: CYDS.Liquid.circleButton, height: CYDS.Liquid.circleButton)
+                    .background(CYDS.Liquid.iconCircle, in: Circle())
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: CYDS.Size.touch)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CYLiquidPressStyle())
+        .modifier(PublishTabQuickSheetVoice(voice: voice))
+        .accessibilityIdentifier(id)
+        .opacity(shown || reduceMotion ? 1 : 0)
+        .offset(y: shown || reduceMotion ? 0 : CYDS.Space.x5)
+        .animation(reduceMotion ? nil : CYMotion.Token.smooth.resolved(reduceMotion: false).delay(Double(3 - index) * 0.04), value: shown)
+    }
+}
+
+/// The MP aria-labels (发布自由探索 …) where the short visible title would be ambiguous; 返回 keeps its title.
+private struct PublishTabQuickSheetVoice: ViewModifier {
+    let voice: String?
+    @ViewBuilder func body(content: Content) -> some View {
+        if let voice { content.accessibilityLabel(Text(verbatim: voice)) } else { content }
+    }
 }

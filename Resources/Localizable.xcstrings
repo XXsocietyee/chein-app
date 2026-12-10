@@ -277377,6 +277377,186 @@
         }
       }
     },
+    "pqPublish.story.leave.row": {
+      "comment": "Story page ⋯ menu row that asks before leaving the story (MP play tools-sheet tsh-row--leave)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to the topic list"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回到主题列表"
+          }
+        }
+      }
+    },
+    "pqPublish.story.leave.title": {
+      "comment": "Story page leave confirm title (MP pages/play leavePop)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to the topic list?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回到主题列表？"
+          }
+        }
+      }
+    },
+    "pqPublish.story.leave.body": {
+      "comment": "Story page leave confirm body (MP pages/play leavePop)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your progress is saved at this stop. Come back and pick up right here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "进度会保存在这一站，回来时从这里继续。"
+          }
+        }
+      }
+    },
+    "pqPublish.story.leave.confirm": {
+      "comment": "Story page leave confirm primary button (MP leavePop 回到主题)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to topic"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回到主题"
+          }
+        }
+      }
+    },
+    "pqPublish.story.leave.stay": {
+      "comment": "Story page leave confirm secondary button (MP leavePop 留在故事里)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stay in the story"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "留在故事里"
+          }
+        }
+      }
+    },
+    "pqPublish.myProject.saveAs": {
+      "comment": "My projects card ··· menu row, and the title / primary of its confirm (MP myproject 另存为模板)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save as template"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另存为模板"
+          }
+        }
+      }
+    },
+    "pqPublish.myProject.saveAs.cancel": {
+      "comment": "My projects save-as-template confirm: secondary button (MP modal 取消)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消"
+          }
+        }
+      }
+    },
+    "pqPublish.myProject.saveAs.done": {
+      "comment": "Toast after 另存为模板 succeeds (MP myproject _postSaveAsTemplate)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved as a topic template"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已另存为主题模板"
+          }
+        }
+      }
+    },
+    "pqPublish.myProject.saveAs.failed": {
+      "comment": "Toast when 另存为模板 fails without a server message (MP myproject _postSaveAsTemplate)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save as a template"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另存为模板失败"
+          }
+        }
+      }
+    },
+    "pqPublish.publishSheet.back": {
+      "comment": "Publish sheet last row: closes the sheet (MP cy-publish-sheet ps__quick-action--return)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回"
+          }
+        }
+      }
+    },
     "playx.phase.paused": {
       "localizations": {
         "en": {

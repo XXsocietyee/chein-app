@@ -475,6 +475,7 @@ import UIKit
                                     }
                                     .id("project-issue-anchor-pending")
                                 }
+                                mainPageLocationTodos
                                 chapterStructure(opening: opening).id("project-issue-anchor-chapters")
                             }
                             overviewStatusAndAuxiliaryModules(issueRows: issueRows)
@@ -743,6 +744,27 @@ import UIKit
     private func statusLoader(_ receipt: PublishingSubmissionHandoff) -> (@MainActor () async throws -> TopicPublicationStatus)? {
         guard let topicID = receipt.bundleAcknowledgment?.topicID, model.coordinator.supportsPublicationStatus else { return nil }
         return { [model] in try await model.coordinator.readPublicationStatus(topicID: topicID) }
+    }
+
+    /// pq-publish (MP fabu/index.wxml:186-188): 地点待办 (`location-todos`) leads 第 1 页 · 创作, right above 章节, for a
+    /// saved topic with a place contract. It was a row inside the 主题详情 sheet; each entry renders nothing without to-dos.
+    @ViewBuilder private var mainPageLocationTodos: some View {
+        if let topicID = model.coordinator.snapshot?.topicID, TopicTemplateAdoptionFactory.bindingIsLive {
+            TopicLocationTodosSection(
+                topicID: topicID,
+                scope: model.draft.owner == .merchant ? "MERCHANT" : nil,
+                nodes: model.draft.chapters.flatMap(\.nodes).compactMap {
+                    TopicLocationEditorNode(id: $0.id, name: $0.name, address: $0.address, hasCoordinates: $0.hasUsableCoordinates)
+                },
+                replace: { nodeID in
+                    topicDetailRequest = nil
+                    replacingPlace = model.placeTarget(nodeID: nodeID)
+                }
+            )
+            .id(topicID)
+        } else if let topicID = model.coordinator.snapshot?.topicID {
+            TemplateLocationTodosEntry(topicID: topicID, scope: model.draft.owner.rawValue, nodes: model.draft.chapters.flatMap(\.nodes))
+        }
     }
 
     private func creatorCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -1979,27 +2001,6 @@ import UIKit
                 )
                 .accessibilityIdentifier("projectEdit.module.cast")
                 .id("project-issue-anchor-cast")
-            }
-        }
-
-        if let topicID = model.coordinator.snapshot?.topicID, TopicTemplateAdoptionFactory.bindingIsLive {
-            Section {
-                TopicLocationTodosSection(
-                    topicID: topicID,
-                    scope: model.draft.owner == .merchant ? "MERCHANT" : nil,
-                    nodes: model.draft.chapters.flatMap(\.nodes).compactMap {
-                        TopicLocationEditorNode(id: $0.id, name: $0.name, address: $0.address, hasCoordinates: $0.hasUsableCoordinates)
-                    },
-                    replace: { nodeID in
-                        topicDetailRequest = nil
-                        replacingPlace = model.placeTarget(nodeID: nodeID)
-                    }
-                )
-                .id(topicID)
-            }
-        } else if let topicID = model.coordinator.snapshot?.topicID {
-            Section {
-                TemplateLocationTodosEntry(topicID: topicID, scope: model.draft.owner.rawValue, nodes: model.draft.chapters.flatMap(\.nodes))
             }
         }
 

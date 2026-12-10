@@ -22,6 +22,8 @@ import UIKit
     @State private var advancedVariables: [String: PlayWireValue] = [:]
     @State private var dirtyNodes = Set<Int>()
     @State private var confirmLeave = false
+    /// MP pages/play `leavePop` (原型 core.js leaveConfirm): the story page's back asks 回到主题列表？ before leaving.
+    @State private var confirmTopicReturn = false
     @State private var activeInlineNodeID: Int?
     @State private var audioURL: String?
     @State private var audioMounted = false
@@ -388,6 +390,12 @@ import UIKit
                                        message: "chapterStory.discardBody", confirmTitle: "chapterStory.discard",
                                        cancelTitle: "chapterStory.keepEditing", identifier: "chapterStory.discard",
                                        onConfirm: { dirtyNodes = []; dismiss() }))
+            .cyRevolutConfirmModal(isPresented: $confirmTopicReturn,
+                                   title: String(localized: "pqPublish.story.leave.title", defaultValue: "Back to the topic list?", comment: "Story page leave confirm title (MP pages/play leavePop)"),
+                                   message: String(localized: "pqPublish.story.leave.body", defaultValue: "Your progress is saved at this stop. Come back and pick up right here.", comment: "Story page leave confirm body (MP leavePop)"),
+                                   primaryTitle: String(localized: "pqPublish.story.leave.confirm", defaultValue: "Back to topic", comment: "Story page leave confirm primary (MP leavePop confirm)"),
+                                   secondaryTitle: String(localized: "pqPublish.story.leave.stay", defaultValue: "Stay in the story", comment: "Story page leave confirm secondary (MP leavePop cancel)"),
+                                   onPrimary: { confirmTopicReturn = false; dismiss() })
             .task(id: thoughtReadTaskKey) {
                 guard !Task.isCancelled, scenePhase == .active, visible else { return }
                 await model.claimVisibleThoughts(chapterID: chapterID)
@@ -406,7 +414,9 @@ import UIKit
             } // G8 map_hud + G11 mp-5 top-left radar below HUD (no overlap with chapter opener)
             .cyPageTitle(verbatim: readerTitle)
             // Unsaved answers: the one exit guard (system-look back + confirm), swipe back blocked while dirty.
-            .cyGuardedBack(when: !dirtyNodes.isEmpty, onBack: leave)
+            // pq-publish: MP AU-06 — the story back (button and swipe) always asks 回到主题列表？ first; unsaved answers
+            // still get the discard confirm instead.
+            .cyGuardedBack(when: visible && !showGate, onBack: askTopicReturn)
             .overlay { chapterGateOverlay }
             .cyFullScreenGlassCover(isPresented: $showStartState) { chapterStartState }
             .overlay {
@@ -426,6 +436,11 @@ import UIKit
                                 Label("platform.audio.autoplay", systemImage: narrationAutoplay ? "speaker.wave.2.fill" : "speaker.slash")
                             }
                             .accessibilityIdentifier("platform.audio.autoplay")
+                            // MP tools-sheet `tsh-row--leave`: 回到主题列表 · 进度会保存在这一站.
+                            Button(action: askTopicReturn) {
+                                Label("pqPublish.story.leave.row", systemImage: "rectangle.portrait.and.arrow.right")
+                            }
+                            .accessibilityIdentifier("chapterStory.leaveToTopic")
                         } label: {
                             Image(systemName: "ellipsis.circle")
                                 .accessibilityLabel(Text("platform.audio.autoplay"))
@@ -1295,6 +1310,8 @@ import UIKit
         audioURL = url
     }
     private func leave() { if dirtyNodes.isEmpty { dismiss() } else { confirmLeave = true } }
+    /// MP `openLeaveConfirm`: unsaved answers keep the discard confirm; otherwise ask 回到主题列表？.
+    private func askTopicReturn() { if dirtyNodes.isEmpty { confirmTopicReturn = true } else { confirmLeave = true } }
     private var reachedChapters: Set<Int> {
         guard let snapshot = model.snapshot else { return [] }
         return Set(snapshot.visibleNodes.compactMap { snapshot.isDone($0) ? $0.chapterID : nil })
