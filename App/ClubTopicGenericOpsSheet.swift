@@ -56,16 +56,30 @@ struct ClubTopicGenericOpsSelection: Identifiable, Equatable {
         }
     }
 
+    /// Liquid Dark (std-refs §6): the fields sit in one grouped card on the canvas (spacing, no dividers), the notes
+    /// and errors under it, instead of a default Form.
     private var form: some View {
-        Form {
-            Section {
-                ForEach(fields) { field in
-                    fieldRow(field)
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                CYGroupedCard {
+                    VStack(alignment: .leading, spacing: CYDS.Liquid.fieldGap) {
+                        ForEach(fields) { field in
+                            fieldRow(field)
+                        }
+                    }
+                    .padding(.horizontal, CYDS.Liquid.cardPadding)
+                    .padding(.vertical, CYDS.Space.x3)
                 }
-            } footer: {
                 footer
+                    .font(.footnote)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CYDS.Space.x4)
             }
+            .padding(.horizontal, CYDS.Liquid.margin)
+            .padding(.vertical, CYDS.Space.x4)
         }
+        .scrollDismissesKeyboard(.interactively)
         .disabled(writeLocked || busy)
     }
 
@@ -99,32 +113,57 @@ struct ClubTopicGenericOpsSelection: Identifiable, Equatable {
 
     @ViewBuilder private func fieldRow(_ field: PlaySharedRunOps.Field) -> some View {
         if !field.options.isEmpty {
-            Picker(selection: binding(field.key)) {
-                Text("club.topic.genericOps.choose").tag("")
-                ForEach(Array(field.options.enumerated()), id: \.offset) { index, option in
-                    optionText(field, index: index, option: option).tag(option)
-                }
-            } label: {
+            // Outside a Form a menu picker shows only its value, so the label sits on the row's leading edge.
+            HStack(spacing: CYDS.Space.x3) {
                 Self.label(field)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityHidden(true)
+                Spacer(minLength: CYDS.Space.x2)
+                Picker(selection: binding(field.key)) {
+                    Text("club.topic.genericOps.choose").tag("")
+                    ForEach(Array(field.options.enumerated()), id: \.offset) { index, option in
+                        optionText(field, index: index, option: option).tag(option)
+                    }
+                } label: {
+                    Self.label(field)
+                }
+                .labelsHidden()
+                .accessibilityIdentifier("club.topic.genericOps.field." + field.key)
             }
-            .accessibilityIdentifier("club.topic.genericOps.field." + field.key)
+            .frame(minHeight: 44)
         } else if field.boolean {
             Toggle(isOn: boolBinding(field.key)) { Self.label(field) }
+                .frame(minHeight: 44)
                 .accessibilityIdentifier("club.topic.genericOps.field." + field.key)
         } else if field.timestamp {
             DatePicker(selection: dateBinding(field.key), displayedComponents: [.date, .hourAndMinute]) {
                 Text(Self.fieldKey(field.key))
             }
             .environment(\.timeZone, Self.beijing)
+            .frame(minHeight: 44)
             .accessibilityIdentifier("club.topic.genericOps.field." + field.key)
         } else {
-            TextField(text: limitedBinding(field.key, max: field.maxLength), axis: field.multiline ? .vertical : .horizontal) {
+            // Liquid field: 13 pt label on top, a raised capsule (a rounded card when multi-line) under it.
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                 Self.label(field)
+                    .cyText(.label)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .accessibilityHidden(true)
+                TextField(text: limitedBinding(field.key, max: field.maxLength), axis: field.multiline ? .vertical : .horizontal) {
+                    Self.label(field)
+                }
+                .lineLimit(field.multiline ? 3 : 1, reservesSpace: false)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .padding(.horizontal, CYDS.Space.x4)
+                .padding(.vertical, CYDS.Space.x3)
+                .frame(minHeight: 48)
+                .background(
+                    CYDS.Liquid.iconCircle,
+                    in: RoundedRectangle(cornerRadius: field.multiline ? CYDS.Liquid.codeCellRadius : 24, style: .continuous)
+                )
+                .accessibilityIdentifier("club.topic.genericOps.field." + field.key)
             }
-            .lineLimit(field.multiline ? 3 : 1, reservesSpace: false)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .accessibilityIdentifier("club.topic.genericOps.field." + field.key)
         }
     }
 

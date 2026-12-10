@@ -605,7 +605,7 @@ struct MemberMerchantNPCChatSheet<Content: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
-                CYGlassIconButton(systemImage: "xmark", label: "action.close", action: onClose)
+                CYCircleButton.close(action: onClose)
             }
             .padding(.horizontal, 16)
             .padding(.top, 16)

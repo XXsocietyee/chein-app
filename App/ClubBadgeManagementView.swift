@@ -369,19 +369,25 @@ import SwiftUI
 
     private var createForm: some View {
         NavigationStack {
-            Form {
-                // CLB-badges-02 (fix-r3-club-b): MP cy-field placeholders, 说明（选填）, inline errors.
-                labeledField(
-                    label: Text("name", tableName: "ClubBadge"),
-                    prompt: Text("clubR3b.badges.namePrompt"), text: $draft.name,
-                    error: draft.name.isEmpty ? nil : nameIssue
-                )
-                labeledField(
-                    label: Text("clubR3b.badges.descriptionOptional"),
-                    prompt: Text("clubR3b.badges.descriptionPrompt"), text: $draft.description,
-                    error: descriptionIssue, axis: .vertical
-                )
+            // Liquid Dark (std-refs §3/§6): stacked fields on the canvas instead of a default Form.
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Liquid.fieldGap) {
+                    // CLB-badges-02 (fix-r3-club-b): MP cy-field placeholders, 说明（选填）, inline errors.
+                    labeledField(
+                        label: Text("name", tableName: "ClubBadge"),
+                        prompt: Text("clubR3b.badges.namePrompt"), text: $draft.name,
+                        error: draft.name.isEmpty ? nil : nameIssue
+                    )
+                    labeledField(
+                        label: Text("clubR3b.badges.descriptionOptional"),
+                        prompt: Text("clubR3b.badges.descriptionPrompt"), text: $draft.description,
+                        error: descriptionIssue, axis: .vertical
+                    )
+                }
+                .padding(.horizontal, CYDS.Liquid.margin)
+                .padding(.vertical, CYDS.Space.x4)
             }
+            .scrollDismissesKeyboard(.interactively)
             .socialLiquidCanvas()
             .navigationTitle(Text("create", tableName: "ClubBadge"))
             .navigationBarTitleDisplayMode(.inline)
@@ -398,7 +404,7 @@ import SwiftUI
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .cySheet()
     }
 
     @ViewBuilder private func badgeName(_ badge: ClubBadgeRecord) -> some View {
@@ -425,15 +431,29 @@ import SwiftUI
         label: Text, prompt: Text, text: Binding<String>,
         error: String?, axis: Axis = .horizontal
     ) -> some View {
-        Section {
+        // Liquid field (std-refs §3): 13 pt label on top, a raised field (capsule; a 28-radius card when multi-line),
+        // red-tinted fill and a red helper with `exclamationmark.circle` on error.
+        let shape = RoundedRectangle(cornerRadius: axis == .vertical ? CYDS.Liquid.actionCardRadius : CYDS.Liquid.fieldHeight / 2, style: .continuous)
+        return VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            label
+                .cyText(.label)
+                .foregroundStyle(CYDS.Tone.text2)
+                .accessibilityHidden(true)
             TextField(text: text, prompt: prompt, axis: axis) { label }
                 .lineLimit(axis == .vertical ? 3...6 : 1...1)
-        } header: {
-            label
-        } footer: {
+                .padding(.horizontal, CYDS.Liquid.cardPadding)
+                .padding(.vertical, CYDS.Space.x4)
+                .frame(minHeight: CYDS.Liquid.fieldHeight)
+                .background(error == nil ? CYDS.Liquid.field : CYDS.Liquid.fieldError, in: shape)
             if let error {
-                Text(verbatim: ClubBadgeValidationCopy.localized(error, locale: locale))
-                    .foregroundStyle(CYColor.dangerText)
+                Label {
+                    Text(verbatim: ClubBadgeValidationCopy.localized(error, locale: locale))
+                } icon: {
+                    Image(systemName: "exclamationmark.circle").accessibilityHidden(true)
+                }
+                .font(.footnote)
+                .foregroundStyle(CYDS.Liquid.errorInk)
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

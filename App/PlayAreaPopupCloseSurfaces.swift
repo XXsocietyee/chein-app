@@ -380,8 +380,8 @@ struct PlayCloseResultSheet: View {
             formSeeded = false
             await load()
         }
-        .sheet(isPresented: $showingMyCode) { myCodeSheet }
-        .sheet(isPresented: $showingScan, onDismiss: {
+        .cyLayeredSheet(isPresented: $showingMyCode) { myCodeSheet }
+        .cyLayeredSheet(isPresented: $showingScan, detents: [.large], onDismiss: {
             if !scanFilled {
                 notice = PlayCloseCopy.text("未取得签到码，可手动输入后核验", "No code was read. Type it, then verify.", locale)
             }
