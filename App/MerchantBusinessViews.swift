@@ -122,6 +122,7 @@ import SwiftUI
         case .pending: return "pending"
         case .low: return "low"
         case .photos: return "photo"
+        case .platform: return "platform"
         }
     }
     private func load(_ requested: MerchantBusinessQuery, appendAftercare: Bool, appendReviews: Bool = false, expectedTeamResult: UUID? = nil, expectedTeamRecovery: UUID? = nil, expectedTeamMerchantID: Int? = nil) async {
@@ -440,6 +441,10 @@ import SwiftUI
     /// pp4 12-10: MP 管理 → 批量标签 picking mode; the per-row checkboxes show only while it is on.
     @State private var customerSelecting = false
     @State private var customerContactFlow: MerchantCustomerContactFlow?
+    /// pq-merchant 12-10: MP 编辑标签与备注 sheet (customer/detail/index.wxml:100-152), and the write it handed back.
+    /// Sheet actions close it first; the reviewed editor / confirmation opens from `onDismiss`, never over it.
+    @State private var customerEditorOpen = false
+    @State private var customerEditorDeferred: MerchantCustomerDeferredEdit?
     @State private var sourceType = 0
     @State private var sourceStart = ""
     @State private var sourceEnd = ""
@@ -754,6 +759,11 @@ import SwiftUI
         .cyDomainScreen(.merchant)
         .appNavigationTitle(key: query.titleKey).navigationBarTitleDisplayMode(.inline)
         .modifier(MerchantCustomerContactStablePresentation(owner: model, flow: $customerContactFlow))
+        .cySheet(isPresented: $customerEditorOpen, onDismiss: runDeferredCustomerEdit) {
+            customerEditorSheet
+                .cyDomainSheet(detents: [.half, .full])
+                .themeDomain(.merchant)
+        }
         .modifier(MerchantTeamDangerConfirmModifier(pending: $pendingTeamDanger) { mutation in
             guard editor == nil, pendingMutation == nil, sourcePageCanPrepare(mutation) else { return }
             model.prepare(mutation)
@@ -887,8 +897,8 @@ import SwiftUI
             if phase == .active { draftReturn.activate(); noteDrafts.activate() }
             else if let retired = draftReturn.retire(), editor?.id == retired { editor = nil }
         }
-        .onChange(of: reader.scope) { _, _ in recordBusinessLifecycle("page.scopeChanged"); aftercareReturn.retire(); customerFilterDisclosure.ownerChanged(); teamAccessDetailsExpanded = false; noteDrafts.discard(); draftReturn.retire(); if scenePhase == .active { draftReturn.activate() }; editor = nil; pendingMutation = nil; pendingMutationEditorID = nil; reviewSourceDestination = nil; selection = []; model.invalidate() }
-        .onChange(of: reader.authorizationGeneration) { _, _ in recordBusinessLifecycle("page.authorizationChanged"); aftercareReturn.retire(); customerFilterDisclosure.ownerChanged(); teamAccessDetailsExpanded = false; noteDrafts.discard(); draftReturn.retire(); if scenePhase == .active { draftReturn.activate() }; editor = nil; pendingMutation = nil; pendingMutationEditorID = nil; reviewSourceDestination = nil; selection = []; model.invalidate() }
+        .onChange(of: reader.scope) { _, _ in recordBusinessLifecycle("page.scopeChanged"); customerEditorOpen = false; customerEditorDeferred = nil; aftercareReturn.retire(); customerFilterDisclosure.ownerChanged(); teamAccessDetailsExpanded = false; noteDrafts.discard(); draftReturn.retire(); if scenePhase == .active { draftReturn.activate() }; editor = nil; pendingMutation = nil; pendingMutationEditorID = nil; reviewSourceDestination = nil; selection = []; model.invalidate() }
+        .onChange(of: reader.authorizationGeneration) { _, _ in recordBusinessLifecycle("page.authorizationChanged"); customerEditorOpen = false; customerEditorDeferred = nil; aftercareReturn.retire(); customerFilterDisclosure.ownerChanged(); teamAccessDetailsExpanded = false; noteDrafts.discard(); draftReturn.retire(); if scenePhase == .active { draftReturn.activate() }; editor = nil; pendingMutation = nil; pendingMutationEditorID = nil; reviewSourceDestination = nil; selection = []; model.invalidate() }
         .onDisappear { recordBusinessLifecycle("page.disappeared"); model.teamPageDisappeared(); model.ledgerPreviewDisappeared(); aftercareReturn.disappear(); customerFilterDisclosure.viewDisappeared(); teamAccessDetailsExpanded = false; noteDrafts.retire(); draftReturn.retire(); editor = nil; pendingMutation = nil; pendingMutationEditorID = nil; model.invalidate() }
     }
     private func recordBusinessLifecycle(_ event: String, presentedID: UUID? = nil, scene: ScenePhase? = nil) {
@@ -1001,11 +1011,27 @@ import SwiftUI
                         }
                         if let expected = manageExpected {
                             let expectedRevision = model.revision
-                            Button("merchant.business.customers.manageFilter") {
+                            let workspaceBlocked = !appliedExactly || !state.isCurrent || state.isBusy || state.isLocked || state.failureKey != nil
+                            let openWorkspace: () -> Void = {
                                 guard scenePhase == .active else { return }
                                 customerQueryRoute = model.customerEngagementSelection(query: query, draft: customerFilterDraft,
                                     expected: expected, revision: expectedRevision)
-                            }.disabled(!appliedExactly || !state.isCurrent || state.isBusy || state.isLocked || state.failureKey != nil)
+                            }
+                            // pq-merchant 12-10 (customer/index.wxml:104-115): 导出 and 触达记录 rows of the MP 管理 menu, in
+                            // source order, each behind its own grant. Both open the existing engagement workspace for the
+                            // applied filter, where the reviewed export / campaign-history flows already live.
+                            if expected.access.allows("merchant:crm:export") {
+                                Button(action: openWorkspace) { Label("pqm.customers.export", systemImage: "square.and.arrow.down") }
+                                    .disabled(workspaceBlocked)
+                                    .accessibilityIdentifier("merchant.business.customers.export")
+                            }
+                            if expected.access.allows("merchant:marketing:read") {
+                                Button(action: openWorkspace) { Label("merchant.campaigns.title", systemImage: "clock") }
+                                    .disabled(workspaceBlocked)
+                                    .accessibilityIdentifier("merchant.business.customers.campaigns")
+                            }
+                            Button("merchant.business.customers.manageFilter", action: openWorkspace)
+                                .disabled(workspaceBlocked)
                                 .accessibilityIdentifier("merchant.business.customers.manageAppliedFilter")
                         }
                     } label: {
@@ -1151,7 +1177,9 @@ import SwiftUI
         }
     }
     private func reviewFilterLabel(_ filter: MerchantReviewFilter) -> String {
-        let title = appLocalized(String.LocalizationValue("merchant.business.reviews.filter." + filter.rawValue), locale: locale)
+        // pq-merchant 12-10: 平台复审中 reuses the catalog's existing 平台复审中 chip key.
+        let titleKey = filter == .platform ? "merchant.review.underPlatformReview" : "merchant.business.reviews.filter." + filter.rawValue
+        let title = appLocalized(String.LocalizationValue(titleKey), locale: locale)
         let key = filter == .photos ? "photo" : filter.rawValue
         guard let count = state.snapshot?.document.reviewFilterCounts?[key] else {
             // reviews/index.wxml:89 待回复 falls back to the header's pendingReplyCount when the server sent no filter counts.
@@ -1355,12 +1383,12 @@ import SwiftUI
         }
         if case .customer(let customer) = query, access.allows("merchant:crm:segment") {
             if row.kind == .tag, let id = Int(row.id) {
-                Button("merchant.business.removeTag", role: .destructive) { model.prepare(.removeTag(customer: customer, tagID: id)) }
+                Button("merchant.business.removeTag", role: .destructive) { customerEdit { model.prepare(.removeTag(customer: customer, tagID: id)) } }
             }
             if row.kind == .timeline, ["NOTE", "NOTE_CORRECTION"].contains(row.fields.mbText("type") ?? ""),
                let note = row.fields["noteId"]?.integer, let version = row.fields["noteVersion"]?.integer {
-                Button(noteDrafts.hasDraft(corrects: note) ? "merchant.noteDraft.continueCorrection" : "merchant.business.correctNote") { editor = noteDrafts.open(customer: customer, corrects: note) }
-                Button("merchant.business.hideNote") { model.prepare(.hideNote(customer: customer, noteID: note, expectedVersion: version)) }
+                Button(noteDrafts.hasDraft(corrects: note) ? "merchant.noteDraft.continueCorrection" : "merchant.business.correctNote") { customerEdit { editor = noteDrafts.open(customer: customer, corrects: note) } }
+                Button("merchant.business.hideNote") { customerEdit { model.prepare(.hideNote(customer: customer, noteID: note, expectedVersion: version)) } }
             }
         }
         if access.canManageOperators {
@@ -1381,17 +1409,66 @@ import SwiftUI
             }
         }
     }
-    /// pp4 12-10 (customer/detail/index.wxml:88-93): the note / tag entry points live in the 标签与备注 card footer.
+    /// pp4 12-10 / pq-merchant 12-10 (customer/detail/index.wxml:88-93): the 标签与备注 card footer is the single 编辑
+    /// entry (canEdit = crm segment grant); it opens the 编辑标签与备注 sheet.
     @ViewBuilder private func customerEditActions(_ snapshot: MerchantBusinessSnapshot) -> some View {
-        if case .customer(let id) = query, snapshot.access.allows("merchant:crm:segment") {
-            Button(noteDrafts.hasDraft(corrects: nil) ? "merchant.noteDraft.continueNew" : "merchant.business.addNote") { editor = noteDrafts.open(customer: id, corrects: nil) }.accessibilityIdentifier("merchant.business.addNote")
-            Button("merchant.business.assignTag") { editor = .init(kind: .tag([id])) }
+        if case .customer = query, snapshot.access.allows("merchant:crm:segment") {
+            Button { customerEditorOpen = true } label: {
+                Label("pqm.customerDetail.edit", systemImage: "square.and.pencil")
+                    .frame(minHeight: CYSpacing.minTouchTarget)
+            }
+            .disabled(state.isBusy || state.isLocked || editor != nil || pendingMutation != nil)
+            .accessibilityLabel(Text("pqm.customerDetail.editorTitle"))
+            .accessibilityIdentifier("pqm.customerDetail.edit")
             if noteDrafts.hasDrafts {
                 Text("merchant.noteDraft.saved").font(.footnote).foregroundStyle(.secondary)
-                Button("merchant.noteDraft.discard", role: .destructive) { discardNoteDraftGeneration = noteDrafts.generation }
+            }
+        }
+    }
+    /// Sheet 客户标签 footer: 添加标签 opens the existing reviewed tag editor once the sheet is gone.
+    @ViewBuilder private func customerTagActions(_ snapshot: MerchantBusinessSnapshot) -> some View {
+        if case .customer(let id) = query, snapshot.access.allows("merchant:crm:segment") {
+            Button("merchant.business.assignTag") { customerEdit { editor = .init(kind: .tag([id])) } }
+                .accessibilityIdentifier("pqm.customerDetail.assignTag")
+        }
+    }
+    /// Sheet 客户备注: the note composer entry (new note or the saved draft) and the draft discard.
+    @ViewBuilder private func customerNoteActions(_ snapshot: MerchantBusinessSnapshot) -> some View {
+        if case .customer(let id) = query, snapshot.access.allows("merchant:crm:segment") {
+            Button(noteDrafts.hasDraft(corrects: nil) ? "merchant.noteDraft.continueNew" : "merchant.business.addNote") { customerEdit { editor = noteDrafts.open(customer: id, corrects: nil) } }.accessibilityIdentifier("merchant.business.addNote")
+            if noteDrafts.hasDrafts {
+                Text("merchant.noteDraft.saved").font(.footnote).foregroundStyle(.secondary)
+                Button("merchant.noteDraft.discard", role: .destructive) { customerEdit { discardNoteDraftGeneration = noteDrafts.generation } }
                     .accessibilityIdentifier("merchant.noteDraft.discard")
             }
         }
+    }
+    /// Content of the 编辑标签与备注 sheet, bound to the current customer snapshot only.
+    @ViewBuilder private var customerEditorSheet: some View {
+        if let snapshot = state.snapshot, state.isCurrent, case .customer = query, snapshot.document.query == query,
+           let detail = snapshot.document.customerDetail, snapshot.access.allows("merchant:crm:segment") {
+            MerchantCustomerEditorSheet(detail: detail) { row in
+                rowActions(row, access: snapshot.access)
+            } tagActions: {
+                customerTagActions(snapshot)
+            } noteActions: {
+                customerNoteActions(snapshot)
+            }
+        } else {
+            Text("merchant.business.stale").padding()
+        }
+    }
+    /// Runs a write entry now, or — while the 编辑标签与备注 sheet is up — closes the sheet and runs it on dismissal.
+    private func customerEdit(_ action: @escaping () -> Void) {
+        guard customerEditorOpen else { action(); return }
+        customerEditorDeferred = MerchantCustomerDeferredEdit(run: action)
+        customerEditorOpen = false
+    }
+    private func runDeferredCustomerEdit() {
+        let deferred = customerEditorDeferred
+        customerEditorDeferred = nil
+        guard let deferred, scenePhase == .active, state.isCurrent, case .customer = query else { return }
+        deferred.run()
     }
     @ViewBuilder private func pageActions(_ snapshot: MerchantBusinessSnapshot) -> some View {
         if case .customers = query, !snapshot.document.hasMore, let total = snapshot.document.summary["all"]?.integer, total > 0 {
@@ -1507,6 +1584,11 @@ struct MerchantCustomerAppliedQuery: Identifiable, Hashable {
                      authorization: coordinator.reader.authorizationGeneration,
                      merchantID: expected.access.merchantID, filter: filter)
     }
+}
+
+/// A write entry handed back by the 编辑标签与备注 sheet, run once the sheet has been dismissed.
+private struct MerchantCustomerDeferredEdit {
+    let run: () -> Void
 }
 
 private struct MerchantCustomerQueryDestinationKey: EnvironmentKey {

@@ -103,7 +103,7 @@ class MerchantCustomerDetailContracts(unittest.TestCase):
         app = self.read(APP)
         for token in ['.fixedSize(horizontal: false, vertical: true)', '.accessibilityElement(children: .combine)',
                       '.accessibilityElement(children: .contain)', '.frame(minHeight: 44)',
-                      'merchant.customerDetail.participationEmpty', 'merchant.customerDetail.historyEmpty']:
+                      'merchant.customerDetail.participationEmpty']:
             self.assertIn(token, app)
 
     def test_authored_swift_tests_cover_source_projection_and_lifetime(self):

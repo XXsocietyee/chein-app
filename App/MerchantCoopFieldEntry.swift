@@ -5,6 +5,8 @@ import SwiftUI
     @ObservedObject var document: MerchantOperationsViewModel
     @Binding var route: MerchantCoopFieldSession?
     let fieldID: String
+    /// pq-merchant 12-10: MP coop-setting rows are read-only (no arrow, no tap) until 编辑.
+    var readOnly: Bool = false
     @Environment(\.scenePhase) private var scenePhase
     private var editable: Bool { MerchantCoopFieldSession.canOpen(document) }
     var body: some View {
@@ -19,14 +21,23 @@ import SwiftUI
                         Spacer()
                         if editable, case .cooperation(let settings) = document.coordinator.draft {
                             let value = field.value(in: settings)
-                            if value.isEmpty { Text("merchant.coopField.empty").foregroundStyle(.secondary) }
+                            // pq-merchant 12-10: MP coop-setting row values — 「N 人」 and the per-field 填写… placeholders.
+                            if value.isEmpty { Text(LocalizedStringKey(Self.placeholderKey(field))).foregroundStyle(.secondary) }
+                            else if field == .capacity { Text("pqm.coop.capacityValue \(value)").foregroundStyle(.secondary) }
                             else { Text(verbatim: value).lineLimit(2).foregroundStyle(.secondary) }
                         }
-                        Image(systemName: "chevron.right").accessibilityHidden(true)
+                        if !readOnly { Image(systemName: "chevron.right").accessibilityHidden(true) }
                     }.frame(minHeight: 44).contentShape(Rectangle())
-                }.buttonStyle(.plain).disabled(!editable)
+                }.buttonStyle(.plain).disabled(!editable || readOnly)
                     .accessibilityIdentifier("merchant.coopField.open." + field.rawValue)
             }
+        }
+    }
+    static func placeholderKey(_ field: MerchantCoopField) -> String {
+        switch field {
+        case .capacity: return "pqm.coop.capacityPlaceholder"
+        case .availableTime: return "pqm.coop.availableTimePlaceholder"
+        case .demand: return "pqm.coop.demandPlaceholder"
         }
     }
 }
@@ -86,7 +97,8 @@ import SwiftUI
                     }
                 }
                 Section {
-                    Button("merchant.coopField.apply") { if session.apply() { close() } }
+                    // pq-merchant 12-10: MP field sheet button 完成 (applies to the page form, not saved yet).
+                    Button("merchant.done") { if session.apply() { close() } }
                         .disabled(!session.canApply).accessibilityIdentifier("merchant.coopField.apply")
                 }
             }.disabled(!session.isCurrent || session.asksDiscard)

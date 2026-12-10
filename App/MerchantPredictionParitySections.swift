@@ -7,6 +7,8 @@ import SwiftUI
 @MainActor struct PP5PredictRoundCard: View {
     let round: MerchantPredictionInboxRound
     let unconfirmed: Bool
+    /// pq-merchant 12-10: an opened card (MP `openId`) swaps the foot for the in-card pick block.
+    var showsFoot: Bool = true
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -29,7 +31,9 @@ import SwiftUI
                 .foregroundStyle(CYColor.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             bets(facts)
-            if unconfirmed {
+            if !showsFoot {
+                EmptyView()
+            } else if unconfirmed {
                 Text("merchant.predict.unconfirmed.hint")
                     .cyText(.meta, weight: .semibold)
                     .foregroundStyle(CYColor.dangerText)
@@ -58,12 +62,13 @@ import SwiftUI
     @ViewBuilder private func bets(_ facts: MerchantPredictionInboxPresentation) -> some View {
         switch facts.bets {
         case .count(let count):
-            Text(verbatim: MerchantOpsCopy.text("merchantOps.predict.bets %lld", count))
+            // pq-merchant 12-10: MP shapeRound betText 「N 个人选了这一轮」/「这一轮还没有人选」.
+            Text("pqm.predict.bets \(count)")
                 .cyText(.meta)
                 .monospacedDigit()
                 .foregroundStyle(CYColor.textSecondary)
         case .none:
-            Text(verbatim: MerchantOpsCopy.text("merchantOps.predict.noBets"))
+            Text("pqm.predict.noBets")
                 .cyText(.meta)
                 .foregroundStyle(CYColor.textSecondary)
         }

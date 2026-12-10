@@ -5,12 +5,16 @@ import UIKit
     @ObservedObject var batch: MerchantGalleryBatchModel
     let binding: MerchantGalleryBatchBinding
     let available: Bool
+    /// pq-merchant 12-10: the album editor starts selection from the grid's add tile (MP `dg-add`).
+    var showsSelect: Bool = true
     @Environment(\.scenePhase) private var scenePhase
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Button("image.galleryBatch.select") { Task { await batch.select(binding: binding) } }
-                .disabled(!available || batch.selecting || batch.blocked || batch.active)
-                .accessibilityIdentifier("image.galleryBatch.select")
+            if showsSelect {
+                Button("image.galleryBatch.select") { Task { await batch.select(binding: binding) } }
+                    .disabled(!available || batch.selecting || batch.blocked || batch.active)
+                    .accessibilityIdentifier("image.galleryBatch.select")
+            }
             if batch.selecting { ProgressView("image.retained.loading") }
             if batch.active && batch.current {
                 Text("image.galleryBatch.remaining \(batch.remainingCount)").cyText(.meta)

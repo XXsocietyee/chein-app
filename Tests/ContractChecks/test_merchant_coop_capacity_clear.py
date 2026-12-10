@@ -36,7 +36,10 @@ class MerchantCoopCapacityClearContracts(unittest.TestCase):
         self.assertIn('if value.clearsCapacity { Text("merchant.coopCapacityClear.draftHint")', source)
         self.assertIn('if case .cooperation(let value) = confirmation.draft, value.clearsCapacity', source)
         self.assertIn('merchant.coopCapacityClear.review', source)
-        self.assertIn('Button("merchant.operations.reviewDraft") { model.prepare() }', source)
+        # pq-merchant 12-10: the review button keeps model.prepare() but takes the MP label per page
+        # (pages/merchant/decor/coop-setting/index.wxml 保存, gallery/index.wxml 保存相册) via reviewTitleKey.
+        self.assertIn('Button(LocalizedStringKey(reviewTitleKey)) { model.prepare() }', source)
+        self.assertIn('case .cooperation: return "merchant.operations.confirmLive"', source)
 
     def test_bilingual_fragment_is_absent_or_exactly_merged(self):
         fragment = json.loads(self.read('Resources/MerchantCoopCapacityClearLocalizations.fragment.json')); self.assertEqual(len(fragment), 2)

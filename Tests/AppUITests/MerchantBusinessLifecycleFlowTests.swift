@@ -30,7 +30,8 @@ final class MerchantBusinessLifecycleFlowTests: XCTestCase {
     }
     private func openNote() {
         tap("merchant.business.open.customers"); tap("merchant.business.row.customer.61001")
-        tap("merchant.business.addNote")
+        // pq-merchant 12-10: the note entry sits in the MP 编辑标签与备注 sheet, opened by the card's 编辑.
+        tap("pqm.customerDetail.edit"); tap("merchant.business.addNote")
         let field = app.descendants(matching: .any)["merchant.business.editor.content"]
         XCTAssertTrue(field.waitForExistence(timeout: 5), app.debugDescription)
         field.tap(); field.typeText("Synthetic lifecycle note"); preserve("editor with local draft")
@@ -44,7 +45,7 @@ final class MerchantBusinessLifecycleFlowTests: XCTestCase {
     func testRealNoteEditorReachesReviewAndCancelWithoutSubmission() {
         launch(); openNote(); requestReview()
         app.buttons["merchant.business.cancelReview"].tap()
-        XCTAssertTrue(app.buttons["merchant.business.addNote"].waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.buttons["pqm.customerDetail.edit"].waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertFalse(app.buttons["merchant.business.confirm"].exists)
         XCTAssertFalse(app.staticTexts["Example submitted"].exists)
     }
@@ -57,7 +58,7 @@ final class MerchantBusinessLifecycleFlowTests: XCTestCase {
     }
     func testBackgroundRetiresLocalEditorWithoutOpeningReview() {
         launch(); openNote(); XCUIDevice.shared.press(.home); app.activate(); preserve("after foreground")
-        XCTAssertTrue(app.buttons["merchant.business.addNote"].waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.buttons["pqm.customerDetail.edit"].waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertFalse(app.descendants(matching: .any)["merchant.business.editor.content"].exists)
         XCTAssertFalse(app.buttons["merchant.business.confirm"].exists)
         XCTAssertFalse(app.buttons["merchant.business.cancelReview"].exists)

@@ -26,6 +26,10 @@ struct MerchantOperationsEditor: View {
     @State private var didRecoverHeldKnowledgeReview = false
     /// MC7-22-2: 承接设置已保存 toast, then back to 品牌中心 (MP coop-setting auto-back).
     @State private var savedToast: LocalizedStringKey?
+    /// pq-merchant 12-10: MP coop-setting (pages/merchant/decor/coop-setting/index.wxml, M-30) opens read-only;
+    /// the bottom 编辑 turns the rows on and becomes 保存. A dirty draft always counts as editing.
+    @State private var coopEditing = false
+    private var coopReadOnly: Bool { coordinator.destination == .cooperation && !coopEditing && !coordinator.isDirty }
     @Environment(\.dismiss) private var dismiss
     private var coordinator: MerchantOperationsCoordinator { model.coordinator }
     private var isExample: Bool { coordinator.reader.isOfflineExample }
@@ -41,9 +45,18 @@ struct MerchantOperationsEditor: View {
             if let issue = coordinator.issue { Section { MerchantOperationsIssueView(issue: issue) } }
             if coordinator.isLocked { Section { Text("merchant.operations.unknownOutcome") } }
             Section {
-                Button("merchant.operations.reviewDraft") { model.prepare() }
-                    .buttonStyle(CYPillButtonStyle(style: .primary))
-                    .disabled(!coordinator.canReview).accessibilityIdentifier("merchant.operations.review")
+                if coopReadOnly {
+                    // MP coop-setting `startEditing`: 编辑 first; nothing is sent.
+                    Button("pqm.coop.edit") { coopEditing = true }
+                        .buttonStyle(CYPillButtonStyle(style: .primary))
+                        .disabled(!coordinator.isCurrent || coordinator.isBusy || coordinator.isLocked)
+                        .accessibilityIdentifier("merchant.operations.cooperation.edit")
+                } else {
+                    // pq-merchant 12-10: MP labels — coop-setting 保存, gallery 保存相册; still the existing gated review.
+                    Button(LocalizedStringKey(reviewTitleKey)) { model.prepare() }
+                        .buttonStyle(CYPillButtonStyle(style: .primary))
+                        .disabled(!coordinator.canReview).accessibilityIdentifier("merchant.operations.review")
+                }
                 if coordinator.isBusy { CYSkeleton(variant: .row, label: "merchant.loading") }
             }
             .listRowBackground(Color.clear)
@@ -168,17 +181,13 @@ struct MerchantOperationsEditor: View {
             }
         case .gallery(let value):
             Section("merchant.operations.gallery") {
-                MerchantGalleryGrid(gallery: value.gallery, isExample: isExample) { index in
+                // pq-merchant 12-10: MP gallery/index.wxml `dg-add` — the add tile sits in the grid while under 9.
+                MerchantGalleryGrid(gallery: value.gallery, isExample: isExample, remove: { index in
                     guard case .gallery(var value) = coordinator.draft,
                           MerchantGalleryGridLayout.canRemove(index: index, in: value.gallery) else { return }
                     value.gallery.remove(at: index); model.edit(.gallery(value))
-                }
-                if isExample {
-                    Button("merchant.operations.addExampleImage") {
-                        guard case .gallery(var value) = coordinator.draft, value.gallery.count < 9 else { return }
-                        value.gallery.append("synthetic-gallery-" + UUID().uuidString); model.edit(.gallery(value))
-                    }.frame(minWidth: 44, minHeight: 44).disabled(value.gallery.count >= 9).accessibilityIdentifier("merchant.operations.gallery.add")
-                }
+                }, onAdd: { addGalleryImage() },
+                   addEnabled: isExample ? value.gallery.count < 9 : gallerySelectionAvailable)
                 imageControls(.gallery)
             }
         case .story:
@@ -186,7 +195,8 @@ struct MerchantOperationsEditor: View {
                 MerchantStoreFieldEntry(document: model, presentation: storeFieldPresentation, field: .description)
             }
         case .cooperation(let value):
-            Section("merchant.operations.cooperation") {
+            // pq-merchant 12-10: MP coop-setting first card has no heading; the page title (承接设置) carries it.
+            Section {
                 coopField("merchant.operations.capacity", \.capacity, "capacity", number: true)
                 if value.clearsCapacity { Text("merchant.coopCapacityClear.draftHint").font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("merchant.coopCapacityClear.draftHint") }
                 coopField("merchant.operations.availableTime", \.availableTime, "availableTime")
@@ -195,11 +205,12 @@ struct MerchantOperationsEditor: View {
                 }, set: { selected in
                     guard case .cooperation(var value) = coordinator.draft else { return }; value.chargeType = selected; model.edit(.cooperation(value))
                 })) {
-                    Text("merchant.operations.unspecified").tag(Int?.none)
+                    // pq-merchant 12-10: MP coop-setting 收费方式 placeholder 请选择.
+                    Text("pqm.coop.chargeChoose").tag(Int?.none)
                     Text("merchant.operations.charge.free").tag(Int?.some(0))
                     Text("merchant.operations.charge.paid").tag(Int?.some(1))
                     if let raw = value.chargeType, ![0, 1].contains(raw) { Text("merchant.operations.review.unknown").tag(Int?.some(raw)) }
-                }
+                }.disabled(coopReadOnly).accessibilityIdentifier("merchant.operations.chargeType")
             }
             // pp4 12-10: MP coop-setting keeps 合作诉求 in its own card under 接待人数 / 可承接时间 / 收费方式.
             Section("merchant.operations.demand") {
@@ -316,6 +327,23 @@ struct MerchantOperationsEditor: View {
             mediaSection("merchant.operations.cover", field: .imgUrl)
         }
     }
+    private var reviewTitleKey: String {
+        switch coordinator.destination {
+        case .cooperation: return "merchant.operations.confirmLive"
+        case .gallery: return "pqm.gallery.save"
+        default: return "merchant.operations.reviewDraft"
+        }
+    }
+    /// MP gallery `addGallery`: the example account appends a synthetic slot; a live account starts the existing
+    /// gated batch picker (upload stays behind the same retained-image context).
+    private func addGalleryImage() {
+        if isExample {
+            guard case .gallery(var value) = coordinator.draft, value.gallery.count < 9 else { return }
+            value.gallery.append("synthetic-gallery-" + UUID().uuidString); model.edit(.gallery(value))
+        } else {
+            Task { await model.galleryBatch.select(binding: model.galleryBatchBinding) }
+        }
+    }
     private var currentDecor: MerchantStoreDecor? { if case .decor(let value) = coordinator.draft { return value }; return nil }
     private var currentTemplate: MerchantNodeTemplate? { if case .template(let value) = coordinator.draft { return value }; return nil }
     /// Hidden when this host offers no image picker, instead of a section that only says upload is unavailable.
@@ -327,7 +355,7 @@ struct MerchantOperationsEditor: View {
     @ViewBuilder private func imageControls(_ field: MerchantImageField) -> some View {
         if field == .gallery {
             MerchantGalleryBatchView(batch: model.galleryBatch, binding: model.galleryBatchBinding,
-                available: gallerySelectionAvailable)
+                available: gallerySelectionAvailable, showsSelect: false)
         } else if let context = imageContext?(field) {
             RetainedImageSelectionView(context: context) { image in
                 guard coordinator.isCurrent, !coordinator.isBusy, !coordinator.isLocked,
@@ -374,7 +402,7 @@ struct MerchantOperationsEditor: View {
         }
     }
     private func coopField(_ title: LocalizedStringKey, _ key: WritableKeyPath<MerchantCoopSettings, String>, _ id: String, number: Bool = false) -> some View {
-        MerchantCoopFieldEntry(document: model, route: $coopFieldRoute, fieldID: id)
+        MerchantCoopFieldEntry(document: model, route: $coopFieldRoute, fieldID: id, readOnly: coopReadOnly)
     }
     @ViewBuilder private func characterField(_ title: LocalizedStringKey, _ key: WritableKeyPath<MerchantStoreCharacter, String>, _ id: String) -> some View {
         if let field = MerchantNPCTextField(rawValue: id == "characterName" ? "name" : id) {

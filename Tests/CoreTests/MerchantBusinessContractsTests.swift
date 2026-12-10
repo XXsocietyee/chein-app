@@ -145,6 +145,13 @@ final class MerchantBusinessContractsTests: XCTestCase {
         XCTAssertEqual(rows.filter(MerchantReviewFilter.pending.matches).map(\.id), ["63001"])
         XCTAssertEqual(rows.filter(MerchantReviewFilter.low.matches).map(\.id), ["63002"])
         XCTAssertEqual(rows.filter(MerchantReviewFilter.photos.matches).map(\.id), ["63003"])
+        XCTAssertTrue(rows.filter(MerchantReviewFilter.platform.matches).isEmpty)
+        fields["id"] = .int(63005); fields["status"] = .string("PENDING_REVIEW"); fields["underPlatformReview"] = .bool(false)
+        let awaitingPlatform = try MerchantBusinessRecord(kind: .review, fields: fields)
+        fields["id"] = .int(63006); fields["status"] = .string("VISIBLE"); fields["underPlatformReview"] = .bool(true)
+        let reportedUnderReview = try MerchantBusinessRecord(kind: .review, fields: fields)
+        XCTAssertEqual((rows + [awaitingPlatform, reportedUnderReview]).filter(MerchantReviewFilter.platform.matches).map(\.id), ["63005", "63006"])
+        XCTAssertEqual(MerchantReviewFilter.allCases.map(\.rawValue), ["all", "pending", "low", "photos", "platform"])
         XCTAssertFalse(MerchantReviewFilter.all.matches(try document(.refund(.init(62001))).rows[0]))
     }
     func testAftercareSearchMatchesOnlySourceFieldsAndTrimsCaseInsensitively() throws {

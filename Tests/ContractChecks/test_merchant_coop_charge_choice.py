@@ -16,7 +16,9 @@ class MerchantCoopChargeChoiceContracts(unittest.TestCase):
         self.assertIn('draft?.blocker == nil', self.read('Core/MerchantOperationsReading.swift'))
         self.assertIn('if blocker != nil { throw APIError.invalidRequest }', self.read('Core/MerchantOperationsDraft.swift'))
         editor = self.read('App/MerchantOperationsEditor.swift')
-        self.assertIn('Text("merchant.operations.unspecified").tag(Int?.none)', editor)
+        # pq-merchant 12-10: still no default choice; the nil tag reads 请选择 as in
+        # pages/merchant/decor/coop-setting/index.wxml (`form.chargeType === null ? '请选择'`).
+        self.assertIn('Text("pqm.coop.chargeChoose").tag(Int?.none)', editor)
         self.assertIn('.disabled(!coordinator.canReview)', editor)
         self.assertIn('if let blocker = draft.blocker', editor)
         fixture = self.read('Tests/CoreTests/MerchantOperationsTests.swift').split('func testCooperationCapacityIsOptionalNonnegativeInteger()', 1)[1].split('func testUnknownCooperationCharge', 1)[0]

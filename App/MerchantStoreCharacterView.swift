@@ -32,6 +32,9 @@ private func t(_ key: LocalizedStringKey) -> Text { Text(key, tableName: "StoreC
     /// MP `cy_ai_npc_intro_seen`: the four-step intro shows once; ✕ / 跳过 / 知道了 all count as seen.
     @AppStorage(StoreCharacterIntroSheet.seenKey) private var introSeen = false
     @State private var introPresented = false
+    /// MP M-28 (ai-npc index.wxml `editing`): the home rows are read-only until the bottom 编辑 toggle is on;
+    /// 完成编辑 turns them read-only again. The coordinator's write gates are unchanged.
+    @State private var editing = false
     init(coordinator: StoreCharacterCoordinator, reform: StoreCharacterReformContext? = nil, authorFlow: MerchantNPCKnowledgeAuthorFlow? = nil) {
         _model = StateObject(wrappedValue: .init(coordinator, reform: reform, authorFlow: authorFlow))
     }
@@ -230,6 +233,9 @@ private func t(_ key: LocalizedStringKey) -> Text { Text(key, tableName: "StoreC
             .scrollContentBackground(.hidden)
             .cyDomainScreen(.merchant)
             .accessibilityIdentifier("aiNPC.list")
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if c.screen == .home { editBar }
+            }
         }
     }
 
@@ -293,16 +299,32 @@ private func t(_ key: LocalizedStringKey) -> Text { Text(key, tableName: "StoreC
 
     @ViewBuilder private var homeRows: some View {
         Section {
-            StoreCharacterRow(title: t("storeCharacter.row.avatar"), value: t("storeCharacter.row.avatarValue"), id: "aiNPC.row.avatar") { c.openAvatar() }
-            StoreCharacterRow(title: t("storeCharacter.row.voice"), value: voiceValue, id: "aiNPC.row.voice") { Task { await c.openVoice() } }
+            StoreCharacterRow(title: t("storeCharacter.row.avatar"), value: avatarValue, id: "aiNPC.row.avatar", editing: editing) { c.openAvatar() }
+            StoreCharacterRow(title: t("storeCharacter.row.voice"), value: voiceValue, id: "aiNPC.row.voice", editing: editing) { Task { await c.openVoice() } }
         }
         Section {
-            StoreCharacterRow(title: t("storeCharacter.row.name"), required: true, value: fieldValue(.name), id: "aiNPC.row.name") { c.editField(.name) }
-            StoreCharacterRow(title: t("storeCharacter.row.greeting"), value: fieldValue(.greeting), id: "aiNPC.row.greeting") { c.editField(.greeting) }
-            StoreCharacterRow(title: t("storeCharacter.row.persona"), value: fieldValue(.persona), id: "aiNPC.row.persona") { c.editField(.persona) }
-            StoreCharacterRow(title: t("storeCharacter.row.knowledge"), value: fieldValue(.knowledge), id: "aiNPC.row.knowledge") { c.editField(.knowledge) }
-            StoreCharacterRow(title: t("storeCharacter.row.mapPoint"), value: mapPointValue, id: "aiNPC.row.mapPoint") { c.chooseStorePoint() }
+            StoreCharacterRow(title: t("storeCharacter.row.name"), required: true, value: fieldValue(.name), id: "aiNPC.row.name", editing: editing) { c.editField(.name) }
+            StoreCharacterRow(title: t("storeCharacter.row.greeting"), value: fieldValue(.greeting), id: "aiNPC.row.greeting", editing: editing) { c.editField(.greeting) }
+            StoreCharacterRow(title: t("storeCharacter.row.persona"), value: fieldValue(.persona), id: "aiNPC.row.persona", editing: editing) { c.editField(.persona) }
+            StoreCharacterRow(title: t("storeCharacter.row.knowledge"), value: fieldValue(.knowledge), id: "aiNPC.row.knowledge", editing: editing) { c.editField(.knowledge) }
+            StoreCharacterRow(title: t("storeCharacter.row.mapPoint"), value: mapPointValue, id: "aiNPC.row.mapPoint", editing: editing) { c.chooseStorePoint() }
         }
+    }
+    /// MP `toggleEditing`: one floating bottom button, 编辑 (secondary) / 完成编辑 (primary); off while saving.
+    private var editBar: some View {
+        CYPillButton(editing ? "pqm.aiNpc.doneEditing" : "pqm.aiNpc.edit", style: editing ? .primary : .secondary) {
+            guard !c.saving else { return }
+            editing.toggle()
+        }
+        .disabled(c.saving)
+        .accessibilityIdentifier("aiNPC.edit")
+        .padding(.horizontal, CYSpacing.pageHorizontal)
+        .padding(.vertical, CYSpacing.md)
+    }
+    /// MP: 已设置 / 未设置 while read-only, 上传 / 更换 while editing.
+    private var avatarValue: Text {
+        if editing { return t("storeCharacter.row.avatarValue") }
+        return Text(LocalizedStringKey(c.saved.hasProfile ? "pqm.aiNpc.avatarSet" : "pqm.aiNpc.avatarUnset"))
     }
     private var voiceValue: Text {
         switch c.homeVoiceStatus {
@@ -316,11 +338,11 @@ private func t(_ key: LocalizedStringKey) -> Text { Text(key, tableName: "StoreC
     private func fieldValue(_ field: StoreCharacterField) -> Text {
         let value = c.home[field]
         if !value.isEmpty { return Text(verbatim: value) }
+        // MP home row fallbacks: 未填写 / 选择性格 / 菜单与招牌.
         switch field {
-        case .name: return t("storeCharacter.placeholder.name")
-        case .greeting: return t("storeCharacter.placeholder.greeting")
-        case .persona: return t("storeCharacter.placeholder.persona")
-        case .knowledge: return t("storeCharacter.placeholder.knowledge")
+        case .name, .greeting: return Text("merchant.npcField.empty")
+        case .persona: return Text("pqm.aiNpc.personaEmpty")
+        case .knowledge: return Text("pqm.aiNpc.knowledgeEmpty")
         }
     }
     private var mapPointValue: Text {
@@ -365,10 +387,12 @@ private struct StoreCharacterRow: View {
     var required = false
     let value: Text
     let id: String
+    /// MP M-28: read-only rows show no chevron and ignore taps until 编辑 is on.
+    var editing = true
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var body: some View {
-        Button(action: action) {
+        Button { if editing { action() } } label: {
             HStack(spacing: 8) {
                 if dynamicTypeSize.isAccessibilitySize {
                     // Accessibility sizes: the value goes under the title instead of being cut to one line beside it.
@@ -382,7 +406,9 @@ private struct StoreCharacterRow: View {
                     Spacer(minLength: 12)
                     value.foregroundStyle(.secondary).lineLimit(1)
                 }
-                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary).accessibilityHidden(true)
+                if editing {
+                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary).accessibilityHidden(true)
+                }
             }
             .frame(minHeight: 44).contentShape(Rectangle())
         }
@@ -552,6 +578,7 @@ private struct StoreCharacterFieldSheet: View {
                 } else if let edit = c.field {
                     Section {
                         TextField(text: Binding(get: { c.field?.value ?? "" }, set: { c.updateField($0) }),
+                                  prompt: prompt(edit.field),
                                   axis: edit.field.multiline ? .vertical : .horizontal) { label(edit.field) }
                             .lineLimit(edit.field.multiline ? 6...14 : 1...1)
                             .disabled(c.saving).accessibilityIdentifier("aiNPC.field.input")
@@ -588,6 +615,15 @@ private struct StoreCharacterFieldSheet: View {
         [("gentle", "温柔", "merchantCoop.npc.persona.gentle"),
          ("cute", "可爱", "merchantCoop.npc.persona.cute"),
          ("savage", "毒舌", "merchantCoop.npc.persona.savage")]
+    }
+    /// Input prompt (the home rows now carry the MP fallbacks 未填写 / 选择性格 / 菜单与招牌).
+    private func prompt(_ field: StoreCharacterField) -> Text {
+        switch field {
+        case .name: return t("storeCharacter.placeholder.name")
+        case .greeting: return t("storeCharacter.placeholder.greeting")
+        case .persona: return t("storeCharacter.placeholder.persona")
+        case .knowledge: return t("storeCharacter.placeholder.knowledge")
+        }
     }
     private func label(_ field: StoreCharacterField) -> Text {
         switch field {

@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Rendered only inside the current authorized MerchantBusinessPage snapshot.
 /// No separate fetch, cached destination, evidence download or mutation is introduced.
-/// Order follows pages/merchant/aftercare/detail: hero, status card (平台处理, 商家意见, 款项结果,
-/// 退款单号, 申请时间, 已转平台客服, 可退截止, 退款政策), 申请原因, 客户, 处理记录.
+/// Order follows pages/merchant/aftercare/detail: hero, decision actions, status card (平台处理, 商家意见, 款项结果,
+/// 退款单号, 申请时间, 已转平台客服, 可退截止, 退款政策), 申请原因, 客户, 处理记录 (one timeline), 联系平台客服.
 struct MerchantAftercareProgressView<Actions: View>: View {
     let progress: MerchantAftercareProgress
     /// pp4 12-10: the decision pills (or the read-only line) sit right under the hero, as in detail/index.wxml:12-33.
@@ -46,14 +46,16 @@ struct MerchantAftercareProgressView<Actions: View>: View {
         }
         actions
         Section {
+            // pq-merchant 12-10 (detail/index.wxml:36-48): the three parallel facts are status badges (cy-badge
+            // processingVariant / merchantOpinionVariant / refundedVariant), one row each, not a step bar.
             LabeledContent("merchant.aftercareProgress.platform") {
-                Text(LocalizedStringKey("merchant.business.state." + progress.processing.rawValue))
+                CYStatusChip(LocalizedStringKey("merchant.business.state." + progress.processing.rawValue), tone: Self.processingTone(progress.processing))
             }.accessibilityIdentifier("merchant.aftercareProgress.platform")
             LabeledContent("merchant.aftercareProgress.opinion") {
-                Text(LocalizedStringKey("merchant.aftercareProgress.opinion." + progress.opinion.rawValue))
+                CYStatusChip(LocalizedStringKey("merchant.aftercareProgress.opinion." + progress.opinion.rawValue), tone: Self.opinionTone(progress.opinion))
             }.accessibilityIdentifier("merchant.aftercareProgress.opinion")
             LabeledContent("merchant.aftercareProgress.funds") {
-                Text(LocalizedStringKey("merchant.aftercareProgress.funds." + progress.funds.rawValue))
+                CYStatusChip(LocalizedStringKey("merchant.aftercareProgress.funds." + progress.funds.rawValue), tone: progress.funds == .confirmed ? .success : .neutral)
             }.accessibilityIdentifier("merchant.aftercareProgress.funds")
             // Source status card: an unknown amount is a muted 退款金额 row here instead of the hero title.
             if progress.amount.raw == nil {
@@ -100,14 +102,9 @@ struct MerchantAftercareProgressView<Actions: View>: View {
                 }
             }
         }
-        // A merchant opinion never reads as a refund; the consequence copy follows the source RESPONSE_FLOW.
-        if let decision = MerchantAftercareDecision(rawValue: progress.opinion.rawValue) {
-            Section {
-                Text(verbatim: MerchantOpsCopy.text(MerchantAftercareResponseGuide.consequenceKey(decision)))
-                    .cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                    .accessibilityIdentifier("merchantOps.aftercare.opinionConsequence")
-            }
-        }
+        // pq-merchant 12-10: the MP detail page goes straight from the status card to 申请原因; the RESPONSE_FLOW
+        // consequence copy is shown only on the respond confirm step. A merchant opinion still never reads as a
+        // refund: 款项结果 above is its own row.
         if let reason = progress.reason {
             Section("merchant.business.field.reason") { Text(verbatim: reason).cyText(.body) }
         }
@@ -117,25 +114,34 @@ struct MerchantAftercareProgressView<Actions: View>: View {
             }
         }
         Section("merchant.aftercareProgress.history") {
+            // pq-merchant 12-10 (view-model.js buildAftercareTimeline): one cy-timeline — every recorded fact is a done
+            // node (玩家提交退款申请, merchant responses with actor + note, 商家超时未表态，已转平台客服), then the
+            // platform's future nodes below.
             ForEach(progress.events) { event in
-                VStack(alignment: .leading, spacing: CYSpacing.s1_5) {
-                    switch event.kind {
-                    case .requested:
-                        Label("merchant.aftercareProgress.requested", systemImage: "doc.text")
-                    case .platformTakeover:
-                        Label("merchant.aftercareProgress.takeover", systemImage: "person.crop.circle.badge.clock")
-                    case .response(let response):
-                        Label(LocalizedStringKey("merchant.aftercareProgress.decision." + response.decision.rawValue), systemImage: "text.bubble")
-                        Text(LocalizedStringKey(response.actorKey)).cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                        if let content = response.content { Text(verbatim: content).cyText(.body) }
-                        if response.evidence != .none && response.evidence != .notProvided {
-                            Text(LocalizedStringKey("merchant.aftercareProgress.evidence." + response.evidence.rawValue))
-                                .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                HStack(alignment: .firstTextBaseline, spacing: CYSpacing.md) {
+                    Image(systemName: Self.stepSymbol(.done))
+                        .foregroundStyle(Self.stepColor(.done))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                        switch event.kind {
+                        case .requested:
+                            Text("pqm.aftercare.timeline.requested").cyText(.body).foregroundStyle(CYColor.textPrimary)
+                        case .platformTakeover:
+                            Text("pqm.aftercare.timeline.takeover").cyText(.body).foregroundStyle(CYColor.textPrimary)
+                        case .response(let response):
+                            Text(LocalizedStringKey("merchant.aftercareProgress.decision." + response.decision.rawValue))
+                                .cyText(.body).foregroundStyle(CYColor.textPrimary)
+                            Text(LocalizedStringKey(response.actorKey)).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                            if let content = response.content { Text(verbatim: content).cyText(.body).foregroundStyle(CYColor.textSecondary) }
+                            if response.evidence != .none && response.evidence != .notProvided {
+                                Text(LocalizedStringKey("merchant.aftercareProgress.evidence." + response.evidence.rawValue))
+                                    .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                            }
                         }
-                    }
-                    if let time = event.occurredAt {
-                        Text(verbatim: MerchantAftercareTime.event(time, phoneTimeZone: phoneTimeZone))
-                            .cyText(.meta).monospacedDigit().foregroundStyle(CYColor.textSecondary)
+                        if let time = event.occurredAt {
+                            Text(verbatim: MerchantAftercareTime.event(time, phoneTimeZone: phoneTimeZone))
+                                .cyText(.meta).monospacedDigit().foregroundStyle(CYColor.textTertiary)
+                        }
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -168,6 +174,23 @@ struct MerchantAftercareProgressView<Actions: View>: View {
         .onAppear { phoneTimeZone = .current }
         .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
             phoneTimeZone = .current
+        }
+    }
+    /// MP PROCESSING[...].variant.
+    private static func processingTone(_ processing: MerchantAftercareProgress.Processing) -> CYStatusTone {
+        switch processing {
+        case .waiting, .refunding, .manualPending, .manualReview: return .warning
+        case .rejected: return .danger
+        case .refunded: return .success
+        case .unknown: return .neutral
+        }
+    }
+    /// MP OPINIONS[...].variant.
+    private static func opinionTone(_ opinion: MerchantAftercareProgress.Opinion) -> CYStatusTone {
+        switch opinion {
+        case .pending: return .neutral
+        case .agree: return .success
+        case .reject: return .danger
         }
     }
     private static func stepSymbol(_ state: MerchantAftercareParity.PlatformStep.State) -> String {

@@ -102,7 +102,7 @@ import SwiftUI
                             else { Text("merchant.customerDetail.untitledActivity").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary) }
                             if let latest = group.latest {
                                 Text(LocalizedStringKey(latest.kind.titleKey))
-                                LabeledContent("merchant.customerDetail.recordTime") { timestamp(latest.occurredAt) }
+                                LabeledContent("merchant.customerDetail.recordTime") { MerchantCustomerEventTime(date: latest.occurredAt, phoneTimeZone: phoneTimeZone) }
                                 if latest.kind == .refunded {
                                     Text("merchant.customerDetail.refundTimeBoundary").cyText(.meta).foregroundStyle(CYColor.textSecondary)
                                 }
@@ -121,15 +121,21 @@ import SwiftUI
                     }
                 }
                 Section("merchant.customerDetail.tagsAndNotes") {
-                    ForEach(detail.systemTags) { tag in
-                        // Source cd-chip: system tags read as chips in the 标签与备注 card.
-                        CYStatusChip(verbatim: tag.label, tone: .neutral).accessibilityIdentifier("merchant.customerDetail.systemTag." + tag.id)
-                    }
-                    ForEach(detail.merchantTags) { tag in
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(verbatim: tag.title)
-                            actions(tag)
-                        }.accessibilityIdentifier("merchant.business.row.tag." + tag.id)
+                    // Source 标签与备注 card (customer/detail/index.wxml:77-95): system + shop tag chips, 备注：latest,
+                    // 暂无标签与备注 when both are empty, and the 编辑 footer. Tag removal, the note composer and the
+                    // 跟进与触达 history live in the 编辑标签与备注 sheet (MerchantCustomerEditorSheet below).
+                    if !detail.systemTags.isEmpty || !detail.merchantTags.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: CYSpacing.xs) {
+                                ForEach(detail.systemTags) { tag in
+                                    CYStatusChip(verbatim: tag.label, tone: .neutral).accessibilityIdentifier("merchant.customerDetail.systemTag." + tag.id)
+                                }
+                                ForEach(detail.merchantTags) { tag in
+                                    CYStatusChip(verbatim: tag.title, tone: .neutral).accessibilityIdentifier("pqm.customerDetail.merchantTag." + tag.id)
+                                }
+                            }
+                            .padding(.vertical, CYSpacing.xs)
+                        }
                     }
                     if let note = detail.latestNote {
                         LabeledContent("merchant.customerDetail.latestNote") {
@@ -143,37 +149,25 @@ import SwiftUI
                     }
                     editActions
                 }
-                Section("merchant.customerDetail.history") {
-                    if detail.history.isEmpty {
-                        Text("merchant.customerDetail.historyEmpty").foregroundStyle(CYColor.textTertiary)
-                    }
-                    ForEach(detail.history) { event in
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(verbatim: event.record.title).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
-                            eventFacts(event)
-                            actions(event.record)
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("merchant.business.row.timeline." + event.record.id)
-                    }
-                }
             } else { Text("merchant.business.denied") }
         }
         .onAppear { phoneTimeZone = .current }
         .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in phoneTimeZone = .current }
     }
-    @ViewBuilder private func timestamp(_ date: Date?) -> some View {
-        if let date {
-            Text(verbatim: MerchantCustomerDetailTime.display(date, phoneTimeZone: phoneTimeZone))
-                .cyText(.meta).monospacedDigit().foregroundStyle(CYColor.textSecondary)
-        } else { Text("merchant.customerDetail.timeUnknown").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
-    }
     private func eventFacts(_ event: MerchantCustomerDetailPresentation.Event) -> some View {
+        MerchantCustomerEventFacts(event: event, phoneTimeZone: phoneTimeZone)
+    }
+}
+
+/// One history / participation fact block: kind, description, time, refund boundary and the corrected note.
+@MainActor struct MerchantCustomerEventFacts: View {
+    let event: MerchantCustomerDetailPresentation.Event
+    let phoneTimeZone: TimeZone
+    var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.s1_5) {
             Text(LocalizedStringKey(event.kind.titleKey)).cyText(.body)
             if let description = event.description { Text(verbatim: description).cyText(.body) }
-            LabeledContent("merchant.customerDetail.recordTime") { timestamp(event.occurredAt) }
+            LabeledContent("merchant.customerDetail.recordTime") { MerchantCustomerEventTime(date: event.occurredAt, phoneTimeZone: phoneTimeZone) }
             if event.kind == .refunded {
                 Text("merchant.customerDetail.refundTimeBoundary").cyText(.meta).foregroundStyle(CYColor.textSecondary)
             }
@@ -181,6 +175,88 @@ import SwiftUI
                 LabeledContent("merchant.business.field.correctsNoteId", value: "#\(corrects)")
             }
         }.accessibilityElement(children: .combine)
+    }
+}
+
+@MainActor struct MerchantCustomerEventTime: View {
+    let date: Date?
+    let phoneTimeZone: TimeZone
+    var body: some View {
+        if let date {
+            Text(verbatim: MerchantCustomerDetailTime.display(date, phoneTimeZone: phoneTimeZone))
+                .cyText(.meta).monospacedDigit().foregroundStyle(CYColor.textSecondary)
+        } else { Text("merchant.customerDetail.timeUnknown").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+    }
+}
+
+/// pq-merchant 12-10 (customer/detail/index.wxml:100-152): the MP 编辑标签与备注 half sheet, top to bottom —
+/// 客户标签 (shop tags, each with its remove action, then 添加标签), 客户备注 (the note composer entry and saved
+/// drafts), and 跟进与触达 (notes and outreach records with 更正 / 隐藏), shown only when there is history.
+/// Detented half sheet with the grabber (MP cy-sheet handle), no close button. Every write still goes through the page's reviewed editor / confirmation flow; the page closes this sheet first.
+@MainActor struct MerchantCustomerEditorSheet<Actions: View, TagActions: View, NoteActions: View>: View {
+    let detail: MerchantCustomerDetailPresentation
+    let actions: (MerchantBusinessRecord) -> Actions
+    let tagActions: TagActions
+    let noteActions: NoteActions
+    @State private var phoneTimeZone = TimeZone.current
+
+    init(detail: MerchantCustomerDetailPresentation,
+         @ViewBuilder actions: @escaping (MerchantBusinessRecord) -> Actions,
+         @ViewBuilder tagActions: () -> TagActions,
+         @ViewBuilder noteActions: () -> NoteActions) {
+        self.detail = detail; self.actions = actions
+        self.tagActions = tagActions(); self.noteActions = noteActions()
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                tagsSection
+                notesSection
+                if !detail.history.isEmpty { historySection }
+            }
+            .navigationTitle(Text("pqm.customerDetail.editorTitle"))
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .accessibilityIdentifier("pqm.customerDetail.editor")
+        .onAppear { phoneTimeZone = .current }
+        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in phoneTimeZone = .current }
+    }
+
+    private var tagsSection: some View {
+        Section("pqm.customerDetail.tagsLabel") {
+            if detail.merchantTags.isEmpty {
+                Text("pqm.customerDetail.noShopTags").foregroundStyle(CYColor.textTertiary)
+            }
+            ForEach(detail.merchantTags) { tag in
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(verbatim: tag.title)
+                    actions(tag)
+                }.accessibilityIdentifier("merchant.business.row.tag." + tag.id)
+            }
+            tagActions
+        }
+    }
+
+    private var notesSection: some View {
+        Section("pqm.customerDetail.notesLabel") {
+            noteActions
+        }
+    }
+
+    private var historySection: some View {
+        Section("merchant.customerDetail.history") {
+            ForEach(detail.history) { event in
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(verbatim: event.record.title).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                    MerchantCustomerEventFacts(event: event, phoneTimeZone: phoneTimeZone)
+                    actions(event.record)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("merchant.business.row.timeline." + event.record.id)
+            }
+        }
     }
 }
 

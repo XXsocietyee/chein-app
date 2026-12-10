@@ -25,7 +25,14 @@ class Pkg13MerchantGalleryGridContracts(unittest.TestCase):
 
     def test_editor_wires_merchant_gallery_grid_and_removal_guard(self):
         editor = self.read("App/MerchantOperationsEditor.swift")
-        self.assertIn("MerchantGalleryGrid(gallery: value.gallery, isExample: isExample)", editor)
+        # pq-merchant 12-10: pages/merchant/decor/gallery/index.wxml draws the `dg-add` tile inside the grid
+        # while gallery.length < 9; the tile reuses the gated batch picker (live) or the synthetic append (example).
+        self.assertIn("MerchantGalleryGrid(gallery: value.gallery, isExample: isExample, remove: {", editor)
+        self.assertIn("onAdd: { addGalleryImage() }", editor)
+        self.assertIn("Task { await model.galleryBatch.select(binding: model.galleryBatchBinding) }", editor)
+        grid = self.read("App/MerchantGalleryGrid.swift")
+        self.assertIn('.accessibilityIdentifier("merchant.operations.gallery.add")', grid)
+        self.assertIn("index == MerchantGalleryGridLayout(gallery: gallery).imageCount", grid)
         self.assertIn("MerchantGalleryGridLayout.canRemove(index: index, in: value.gallery)", editor)
         self.assertIn('value.gallery.remove(at: index); model.edit(.gallery(value))', editor)
 
