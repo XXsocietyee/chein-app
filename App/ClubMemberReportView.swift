@@ -34,7 +34,7 @@ import SwiftUI
         let chinese = AppLanguage.interfaceIsChinese(locale)
         let typeText = ClubGovernanceEntryRoute.targetText(.member, chinese: chinese)
         guard let name = ClubGovernanceReportPort.displayName(target.displayName) else { return typeText }
-        return chinese ? typeText + "「" + name + "」" : typeText + " \u{201C}" + name + "\u{201D}"
+        return typeText + (chinese ? "" : " ") + appQuoted(name, locale: locale)
     }
 
     init(target: ClubMemberReportTarget, identity: ClubReadIdentity, governance: ClubGovernanceContext) {
