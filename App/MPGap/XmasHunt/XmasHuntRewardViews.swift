@@ -46,7 +46,12 @@ struct XmasFinaleFlow: View {
         .cyThemePlay(CYThemeLook(style: .stardust, palette: .xmas))
         .onAppear(perform: makeRecord)
         .sheet(isPresented: $showsCards) {
-            NavigationStack { XmasMyCardsView(cards: store.all()) }
+            // v3 §7 tier 2: native sheet with grabber + toolbar Done (no ✕).
+            NavigationStack {
+                XmasMyCardsView(cards: store.all())
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.done") { showsCards = false } } }
+            }
+            .cySheet()
         }
     }
 

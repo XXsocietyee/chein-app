@@ -1913,6 +1913,7 @@ struct JourneyShareCard: View {
                 backKey: "action.done",
                 showsCopy: true
             )
+            .cySheet(detents: [.large])
         }
     }
 

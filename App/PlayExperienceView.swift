@@ -2834,8 +2834,7 @@ struct PlayLeadGatherBlock: View {
             .refreshable { await model.loadLead(context: model.interactionContext) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(action: onClose) { Label("common.close", systemImage: "xmark") }
-                        .labelStyle(.iconOnly)
+                    Button("common.close", action: onClose)
                         .accessibilityIdentifier("playx.lead.curtain.close")
                 }
             }

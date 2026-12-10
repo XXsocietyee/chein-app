@@ -357,12 +357,12 @@ struct RoamEntryCover: View {
                     }
                 }
             }
-            // ROAM-11 (native restyle): system inline title + one ✕ close item.
+            // ROAM-11 (native restyle): system inline title + one text Close item (v3 §7: no ✕).
             .navigationTitle(Text(verbatim: card.activity.title)).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Label("action.close", systemImage: "xmark") }
-                        .labelStyle(.iconOnly).accessibilityIdentifier("roam.home.sheet.close")
+                    Button("action.close") { dismiss() }
+                        .accessibilityIdentifier("roam.home.sheet.close")
                 }
             }
         }

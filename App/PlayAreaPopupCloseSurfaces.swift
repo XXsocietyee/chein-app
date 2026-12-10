@@ -266,6 +266,7 @@ struct PlayUnsavedEditModal: View {
 }
 
 /// Reusable `CYSheetContainer` + `.cyDomainSheet` host wrapper for play-area sheets & result sheets.
+/// v3 §7 tier 2: title + system grabber, no ✕ (closes by drag; `onClose` runs from the sheet's `onDismiss`).
 struct PlayCloseSheetHost<Content: View>: View {
     let title: String
     var detents: [CYSheetDetent] = [.half, .full]
@@ -273,7 +274,7 @@ struct PlayCloseSheetHost<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        CYSheetContainer(title: title, onClose: onClose) {
+        CYSheetContainer(title: title) {
             content()
         }
         .cyDomainSheet(detents: detents)
@@ -292,7 +293,8 @@ struct PlayCloseResultSheet: View {
     let onClose: () -> Void
 
     var body: some View {
-        CYSheetContainer(title: title, closeIdentifier: closeIdentifier, onClose: onClose) {
+        // v3 §7: no header ✕ — the full-width secondary Close button below is the one close control.
+        CYSheetContainer(title: title) {
             VStack(alignment: .leading, spacing: CYSpacing.md) {
                 Text(verbatim: message)
                     .cyText(.body)
@@ -313,6 +315,7 @@ struct PlayCloseResultSheet: View {
                         Text(verbatim: PlayCloseCopy.close(locale))
                     }
                     .buttonStyle(CYSecondaryButtonStyle(isFullWidth: true))
+                    .modifier(CYOptionalAccessibilityIdentifier(identifier: closeIdentifier))
                 }
             }
             .padding(CYSpacing.pageHorizontal)

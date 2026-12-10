@@ -48,9 +48,6 @@
     "App/PlayDirectorIncidentForm.swift": {
       "pattern": 1
     },
-    "App/PlaySharedPlanLifecycleView.swift": {
-      "joinzh": 3
-    },
     "App/ProfileOrdersView.swift": {
       "yuan": 1
     },
@@ -78,7 +75,7 @@
     }
   },
   "totals": {
-    "joinzh": 8,
+    "joinzh": 5,
     "measure": 0,
     "pattern": 5,
     "unit": 13,

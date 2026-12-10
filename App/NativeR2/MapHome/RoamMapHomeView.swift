@@ -395,7 +395,7 @@ struct RoamMapHomeDependencies {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { showsStartRoamSheet = false } label: { Label("action.close", systemImage: "xmark") }
+                    Button("action.close") { showsStartRoamSheet = false }
                 }
             }
         }

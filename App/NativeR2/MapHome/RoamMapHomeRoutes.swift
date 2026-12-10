@@ -163,7 +163,8 @@ import QuestifyCore
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                CYPopCloseButton { model.path.removeAll() }
+                // v3 §7: a text Close in the sheet's nav bar, no ✕.
+                Button("action.close") { model.path.removeAll() }
             }
         }
         .task(id: routeID) { await load() }

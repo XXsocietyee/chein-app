@@ -189,7 +189,7 @@ enum PlayTaskStatusCardMapper {
     static func arrivalRequirement(for node: PlayNode) -> CYRouteArrivalRequirement {
         if node.needScan == true { return .qr }
         if node.needGPS == true { return .gps }
-        return .neutral("自由到达")
+        return .neutral(appLocalized("cyBiz.arrival.free", locale: Locale.current))
     }
 }
 

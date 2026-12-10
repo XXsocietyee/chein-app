@@ -40,7 +40,9 @@ struct MotionR2PermissionSheetHost: View {
     @State private var presented = true
 
     var body: some View {
-        Color.black.opacity(0.4)
+        // v3 §7: no custom dimmed overlay — the system sheet supplies its own dimming.
+        Color.clear
+            .contentShape(Rectangle())
             .ignoresSafeArea()
             .sheet(isPresented: $presented) {
                 MotionR2PermissionSteps(kind: kind, onPrimary: onPrimary, onSecondary: onSecondary)

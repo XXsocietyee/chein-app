@@ -71,8 +71,7 @@ enum RoamShareAlbumGuideCopy {
         calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: 8 * 3600) ?? .gmt
         if calendar.isDateInToday(date) { return ChannelCopy.text("今天", "Today", locale: locale) }
         if ChannelCopy.isChinese(locale) {
-            let parts = calendar.dateComponents([.month, .day], from: date)
-            return "\(parts.month ?? 1)月\(parts.day ?? 1)日"
+            return LocaleDisplay.monthDay(date, locale: locale, timeZone: calendar.timeZone)
         }
         return date.formatted(.dateTime.month(.abbreviated).day().locale(locale))
     }
