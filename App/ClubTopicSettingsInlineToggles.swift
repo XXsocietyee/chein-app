@@ -78,3 +78,70 @@ import SwiftUI
         }
     }
 }
+
+/// pq-club 12-10 (MP topic-detail wxml:426-540, Figma J9 「更多」): the half sheet carries the topic settings inline —
+/// skeleton while `api/club/topic-setting` loads, 暂时不能查看主题设置 when denied, 主题设置获取失败 + 重试 on failure,
+/// otherwise the topic name / lifecycle head and the 开放商家承接 · 置顶在俱乐部主页 · 只对成员可见 switches, so the
+/// host no longer pushes a page to flip them. Chapter rows and 结束主题 stay on the 活动设置 page linked below it.
+@MainActor struct ClubTopicMoreSettingsBlock: View {
+    let scope: ClubGovernanceScope
+    let access: any ClubGovernanceAccess
+    let coordinator: ClubGovernanceCoordinator
+    private enum Phase: Equatable { case loading, denied(String?), failed(String?), ready(ClubGovernanceValue) }
+    @State private var phase: Phase = .loading
+    @State private var attempt = 0
+
+    var body: some View {
+        Group {
+            switch phase {
+            case .loading:
+                CYSkeleton(variant: .row, label: "club.pqClub.topicSettings.loading")
+            case .denied(let reason):
+                CYGroupedSectionCard {
+                    Text("club.pqClub.topicSettings.denied").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                    if let reason, !reason.isEmpty { Text(verbatim: reason).cyText(.label).foregroundStyle(CYDS.Tone.text2) }
+                }
+            case .failed(let reason):
+                CYGroupedSectionCard {
+                    Text("club.pqClub.topicSettings.failed").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                    if let reason, !reason.isEmpty { Text(verbatim: reason).cyText(.label).foregroundStyle(CYDS.Tone.text2) }
+                    Button("club.ops.retryRead") { attempt &+= 1 }
+                        .buttonStyle(.cy(.text, fullWidth: false))
+                        .accessibilityIdentifier("club.topic.more.settingsRetry")
+                }
+            case .ready(let value):
+                CYGroupedSectionCard {
+                    if let name = value["topicName"].string, !name.isEmpty {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                            Text(verbatim: name).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                            if let stage = value["lifecycleText"].string, !stage.isEmpty {
+                                Text(verbatim: stage).cyText(.label).foregroundStyle(CYDS.Tone.text2)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    if value["canManage"] == .bool(true) {
+                        Text("club.pqClub.topicSettings.coopLabel").cyText(.label).foregroundStyle(CYDS.Tone.text2)
+                            .accessibilityAddTraits(.isHeader)
+                        ClubTopicSettingsInlineToggles(value: value, scope: scope, coordinator: coordinator)
+                    }
+                }
+                .accessibilityIdentifier("club.topic.more.settingsInline")
+            }
+        }
+        .task(id: attempt) { await load() }
+    }
+
+    private func load() async {
+        phase = .loading
+        do {
+            let snapshot = try await access.read(.topicSettings, scope: scope, options: [:])
+            guard !Task.isCancelled else { return }
+            phase = .ready(snapshot.value)
+        } catch {
+            guard !Task.isCancelled, !(error is CancellationError) else { return }
+            let failure = error as? ClubGovernanceFailure
+            if failure == .forbidden { phase = .denied(failure?.message) } else { phase = .failed(failure?.message) }
+        }
+    }
+}

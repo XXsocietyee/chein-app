@@ -305,15 +305,26 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
             .ignoresSafeArea(edges: .top)
             .accessibilityIdentifier("club.detail.posts.feed")
     }
+    /// pq-club (MP detail wxml:78-79): the header's 退出 link for a joined non-owner; nil hides it.
+    private func headerQuit(_ club: ClubRecord) -> AnyView? {
+        guard let actionCoordinator, club.isJoined, !club.isOwner else { return nil }
+        return AnyView(ClubActionPanel(club: club, identity: reader.clubIdentity, coordinator: actionCoordinator, onSignIn: onSignIn,
+                                       placement: .inlineQuit,
+                                       onReadbackStarted: { detailGeneration &+= 1; return detailGeneration }) { detail, identity, generation in
+            guard identity == reader.clubIdentity, detail.id == id, generation == detailGeneration else { return }
+            actionDetail = detail; actionIdentity = identity
+        })
+    }
     /// Full-bleed edge-to-edge hero + tab bar for `ScrollView` tabs (`概览 / 活动 / 管理`).
     @ViewBuilder private func scrollPageHeader(club: ClubRecord, tabs: ClubDetailTabPolicy, tab: ClubDetailTab,
                                                facts: (meta: String, raw: String, channels: Bool, content: ClubDetailPageContent?)) -> some View {
         let headerPeople = r8Mounts.memberAvatars.map { CYFacePile.Person(id: $0.id, name: $0.name, url: $0.url) }
         ClubDetailHeader(club: club, memberText: facts.meta, content: facts.content,
-                         people: headerPeople, peopleTotal: r8Mounts.memberTotal)
+                         people: headerPeople, peopleTotal: r8Mounts.memberTotal, quit: headerQuit(club))
         if let actionCoordinator, tab != .overview, club.isJoined {
             CYGroupedSectionCard {
                 ClubActionPanel(club: club, identity: reader.clubIdentity, coordinator: actionCoordinator, onSignIn: onSignIn,
+                                leavesAtPageEnd: true,
                                 onReadbackStarted: { detailGeneration &+= 1; return detailGeneration }) { detail, identity, generation in
                     guard identity == reader.clubIdentity, detail.id == id, generation == detailGeneration else { return }
                     actionDetail = detail; actionIdentity = identity
@@ -666,17 +677,8 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                 NativeChannelManagementClubEntry(club: club, session: session)
             }
         }
-        if let actionCoordinator, club.isJoined && !club.isOwner {
-            CYGroupedSectionCard {
-                ClubActionPanel(club: club, identity: reader.clubIdentity, coordinator: actionCoordinator, onSignIn: onSignIn,
-                                placement: .pageEnd,
-                                onReportClub: nil,
-                                onReadbackStarted: { detailGeneration &+= 1; return detailGeneration }) { detail, identity, generation in
-                    guard identity == reader.clubIdentity, detail.id == id, generation == detailGeneration else { return }
-                    actionDetail = detail; actionIdentity = identity
-                }
-            }
-        }
+        // pq-club (MP detail wxml:78 「退出」全仓只有这一个入口): 退出 moved from the end of 概览 to the header's
+        // join-policy row (ClubDetailHeader `quit`), so the page keeps exactly one quit entry.
     }
     private func overviewMembersCard(club: ClubRecord, facts: (meta: String, raw: String, channels: Bool, content: ClubDetailPageContent?)) -> some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
@@ -822,7 +824,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
         let headerPeople = r8Mounts.memberAvatars.map { CYFacePile.Person(id: $0.id, name: $0.name, url: $0.url) }
         Section {
             ClubDetailHeader(club: club, memberText: facts.meta, content: facts.content,
-                             people: headerPeople, peopleTotal: r8Mounts.memberTotal)
+                             people: headerPeople, peopleTotal: r8Mounts.memberTotal, quit: headerQuit(club))
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
@@ -830,6 +832,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
         .listSectionSpacing(.compact)
         if let actionCoordinator, tab != .overview, club.isJoined {
             ClubActionPanel(club: club, identity: reader.clubIdentity, coordinator: actionCoordinator, onSignIn: onSignIn,
+                            leavesAtPageEnd: true,
                             onReadbackStarted: { detailGeneration &+= 1; return detailGeneration }) { detail, identity, generation in
                 guard identity == reader.clubIdentity, detail.id == id, generation == detailGeneration else { return }
                 actionDetail = detail; actionIdentity = identity
@@ -1167,6 +1170,8 @@ private struct ClubDetailHeader: View {
     /// Design pass P6: members the viewer may see (MP 成员 strip), shown as faces beside the meta line.
     var people: [CYFacePile.Person] = []
     var peopleTotal: Int = 0
+    /// pq-club (MP detail wxml:78-79): the 退出 text link at the right end of the join-policy row (joined non-owner).
+    var quit: AnyView? = nil
     @State private var liftedPersonID: String?
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -1238,12 +1243,20 @@ private struct ClubDetailHeader: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("club.detail.fact.memberCount")
             }
-            if let joinPolicyKey {
-                Label(LocalizedStringKey(joinPolicyKey), systemImage: club.needsApproval ? "lock" : "checkmark.circle")
-                    .cyText(.meta)
-                    .opacity(0.84)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("club.detail.fact.joinPolicy")
+            if joinPolicyKey != nil || quit != nil {
+                HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+                    if let joinPolicyKey {
+                        Label(LocalizedStringKey(joinPolicyKey), systemImage: club.needsApproval ? "lock" : "checkmark.circle")
+                            .cyText(.meta)
+                            .opacity(0.84)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("club.detail.fact.joinPolicy")
+                    }
+                    if let quit {
+                        Spacer(minLength: CYDS.Space.x2)
+                        quit
+                    }
+                }
             }
             statusTags
             if !people.isEmpty {

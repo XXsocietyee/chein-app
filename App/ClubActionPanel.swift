@@ -69,6 +69,8 @@ struct ClubActionPanel: View {
         Group {
         if placement == .pageEnd {
             pageEndSection
+        } else if placement == .inlineQuit {
+            inlineQuitLink
         } else if placement == .floating {
             floatingBar
         } else if ownerHasNothingToDo(state) {
@@ -210,6 +212,28 @@ struct ClubActionPanel: View {
         guard coordinator.identity == identity, identity.isSignedIn, coordinator.isConfigured, !rewardPlaying,
               case .available(let action) = availability else { return false }
         return action == .leave
+    }
+    /// pq-club (MP detail wxml:66-80, P-15 2026-10-27): the one 退出 entry is a quiet text link at the right end of the
+    /// header's join-policy row, for a joined non-owner. Same confirmation, alternative and request path as every placement.
+    @ViewBuilder private var inlineQuitLink: some View {
+        if canLeaveHere {
+            confirmationPresenter(
+                Button { prepare(.leave) } label: {
+                    Text("club.pqClub.detail.quit")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch, alignment: .trailing)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(isWorking)
+                .accessibilityLabel(Text(LocalizedStringKey(actionKey(.leave))))
+                .accessibilityIdentifier("club.end.leave")
+            )
+            .onChange(of: identity) { _, _ in reset() }
+            .onChange(of: club.id) { old, _ in reset(clubID: old) }
+            .onDisappear { reset() }
+        }
     }
     /// One row only, so the F-08 lifecycle and the sheet sit on that row rather than on the Section.
     @ViewBuilder private var pageEndSection: some View {
@@ -600,7 +624,7 @@ struct ClubActionPanel: View {
     }
 }
 
-enum ClubActionPlacement { case header, pageEnd, floating }
+enum ClubActionPlacement { case header, pageEnd, floating, inlineQuit }
 
 /// Consequence rows of the quit-club confirmation (mini-program `pages/club/detail` quit dialog).
 enum ClubLeaveConsequences {

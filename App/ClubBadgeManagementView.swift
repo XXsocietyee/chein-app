@@ -6,6 +6,9 @@ import SwiftUI
     @State private var creating = false
     /// CLB-r8-badges-02 (fix-r8-club): the last mutation was 创建勋章, so a failed outcome reads 勋章没有创建成功.
     @State private var lastWasCreate = false
+    /// pq-club (MP badges wxml:45-58, js:236-305): 创建 keeps the sheet open while the write runs; its outcome
+    /// (勋章没有创建 / 创建结果未确认) shows inside the sheet, and only a confirmed create closes it.
+    @State private var createSubmitted = false
     @State private var pendingReview: ClubBadgeGrantReview?
     @State private var draft = ClubBadgeCreateDraft()
     @Environment(\.scenePhase) private var scenePhase
@@ -48,7 +51,11 @@ import SwiftUI
             if current == false { creating = false; pendingReview = nil; draft = .init(); model.retire() }
         }
         // MP cy-sheet 创建勋章 (fields + footer primary 创建): the tier-2 layered sheet, grabber, no ✕.
-        .cyLayeredSheet(isPresented: $creating, detents: [.large]) { createForm }
+        .cyLayeredSheet(isPresented: $creating, detents: [.large], onDismiss: { createSubmitted = false }) { createForm }
+        .onChange(of: model.revision) { _, _ in
+            guard creating, createSubmitted, !model.working, let flow = model.flow, !flow.busy else { return }
+            if case .confirmed = flow.resultPresentation { creating = false; createSubmitted = false; draft = .init() }
+        }
         // CLB-badges-04 (fix-r3-club-b): the member picker is the MP 颁给谁？ sheet; the grant confirm is presented from it.
         .cyLayeredSheet(isPresented: Binding(
             get: { model.flow?.pickerOpen == true },
@@ -435,16 +442,33 @@ import SwiftUI
             }
             .padding(.horizontal, CYDS.Liquid.margin)
             .padding(.top, CYDS.Space.x6)
+            // pq-club (MP badges wxml:54-56 cy-inline-error under the fields): the create outcome stays in the sheet.
+            if createSubmitted, !model.working, let flow = model.flow {
+                switch flow.resultPresentation {
+                case .unknown, .needsReview, .notSent, .storageUnavailable:
+                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                        resultStatus(flow.resultPresentation, createIsPrimary: false)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(CYDS.Space.x4)
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                    .padding(.horizontal, CYDS.Liquid.margin)
+                    .padding(.top, CYDS.Space.x4)
+                    .accessibilityIdentifier("club.badges.createSheetResult")
+                default:
+                    EmptyView()
+                }
+            }
         }
         .scrollDismissesKeyboard(.interactively)
         .cyBottomCTA {
             Button {
-                let submitted = draft; creating = false; lastWasCreate = true
+                let submitted = draft; lastWasCreate = true; createSubmitted = true
                 model.perform { await $0.create(submitted) }
             } label: {
                 Text("pp1.clubBadges.createSubmit")
             }
-            .buttonStyle(.cyLiquid(.primary))
+            .buttonStyle(.cyLiquid(.primary, isLoading: createSubmitted && model.working))
             .disabled(draft.validation != nil || model.flow?.canCreate != true)
         }
     }

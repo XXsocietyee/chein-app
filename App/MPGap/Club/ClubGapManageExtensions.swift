@@ -274,36 +274,35 @@ public struct ClubGapSettingsSheet: View {
     public var body: some View {
         NavigationStack {
             List {
-                if onCustomers != nil || onEnroll != nil || onEventOps != nil || onRoles != nil {
+                // pq-club (MP detail wxml:692-880 cy-sheet 俱乐部设置): groups in MP order — 客户与项目 (查看客户 · 报名名册 ·
+                // 活动运营 · 项目工具 rows), 成员与权限 (成员管理 with 入会申请 count · 角色与权限), 经营, 俱乐部资料; the
+                // native-only 危险操作 group stays last.
+                if onCustomers != nil || onEnroll != nil || onEventOps != nil || onPublishTopic != nil || onAIDesign != nil {
                     Section {
                         // CLB-r9-detail-03 (MP detail wxml:690-797): catalog keys, counts as the trailing value.
                         settingsRow("club.settings.customers", onCustomers, count: customerCountText.map { Text(verbatim: $0) })
                         settingsRow("club.settings.enroll", onEnroll, count: topicCountText)
                         settingsRow("club.settings.eventOps", onEventOps)
-                        settingsRow("club.settings.roles", onRoles, count: delegatedRoleCount > 0 ? Text("club.settings.delegated \(delegatedRoleCount)") : nil)
+                        settingsRow("club.settings.publishTopic", onPublishTopic)
+                        settingsRow("club.settings.aiDesign", onAIDesign)
                     } header: {
                         Text("club.settings.customersSection")
                     }
                 }
-                if onPublishTopic != nil || onAIDesign != nil {
+                if onMembers != nil || onRoles != nil {
                     Section {
-                        settingsRow("club.settings.publishTopic", onPublishTopic)
-                        settingsRow("club.settings.aiDesign", onAIDesign)
-                    } header: {
-                        Text("club.settings.toolsSection")
-                    }
-                }
-                if let onMembers {
-                    Section {
-                        Button {
-                            dismiss()
-                            onMembers()
-                        } label: {
-                            LabeledContent("club.settings.members") {
-                                if pendingJoinRequests > 0 { Text("club.settings.pendingJoin \(pendingJoinRequests)") }
+                        if let onMembers {
+                            Button {
+                                dismiss()
+                                onMembers()
+                            } label: {
+                                LabeledContent("club.settings.members") {
+                                    if pendingJoinRequests > 0 { Text("club.settings.pendingJoin \(pendingJoinRequests)") }
+                                }
                             }
+                            .accessibilityIdentifier("club.settings.members")
                         }
-                        .accessibilityIdentifier("club.settings.members")
+                        settingsRow("club.settings.roles", onRoles, count: delegatedRoleCount > 0 ? Text("club.settings.delegated \(delegatedRoleCount)") : nil)
                     } header: {
                         Text("club.settings.membersSection")
                     }
@@ -329,6 +328,8 @@ public struct ClubGapSettingsSheet: View {
                             dismiss()
                             onEditClub()
                         }
+                    } header: {
+                        Text("club.ops.profile")
                     }
                     Section {
                         Button("club.settings.transferOwner") {
