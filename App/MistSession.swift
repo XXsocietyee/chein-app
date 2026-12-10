@@ -128,6 +128,8 @@ struct MistReveal: Equatable {
     private var lastPocketOpen: Double?
     private var seenCheckins: Set<String> = []
     private var pendingRiddles: [Task<Void, Never>] = []
+    /// The last server places, re-applied when the engine is rebuilt (a new scope or the first known position).
+    private var lastPlaces: [RoamPlace] = []
     var locale = Locale.current
     /// Centre of the pocket counter in global space; a picked find flies there.
     var pocketTarget: CGPoint = .zero
@@ -150,6 +152,7 @@ struct MistReveal: Equatable {
         engine = MistEngine(world: MistCatalogSource.world(), ledger: ledger, fallbackOrigin: origin)
         engine?.prepareLetter(day: Self.today(), near: origin)
         fogRevision &+= 1
+        if !lastPlaces.isEmpty { setPlaces(lastPlaces) }
     }
 
     static func today(_ date: Date = Date()) -> String {
@@ -183,11 +186,30 @@ struct MistReveal: Equatable {
     }
 
     func setPlaces(_ places: [RoamPlace]) {
+        lastPlaces = places
         guard var engine else { return }
         engine.setPlaces(places.compactMap { place -> (id: Int, name: String, category: String, geo: MistGeo)? in
             guard let point = place.coordinate else { return nil }
             return (id: place.id, name: place.name, category: Self.category(of: place), geo: MistGeo(lat: point.latitude, lng: point.longitude))
         })
+        // Without a bundled street catalog, the street names in place addresses grow the street data (mini-program
+        // `addPlaces`): streets, 全城的街 %, districts, objects and riddles 一 / 三 work in any city.
+        let streetsChanged = engine.addPlaceStreets(places.compactMap { place -> (name: String, address: String?, geo: MistGeo)? in
+            guard let point = place.coordinate else { return nil }
+            return (name: place.name, address: place.address, geo: MistGeo(lat: point.latitude, lng: point.longitude))
+        })
+        engine.prepareLetter(day: Self.today(), near: nil)
+        self.engine = engine
+        if streetsChanged {
+            fogRevision &+= 1
+            save()
+        }
+    }
+
+    /// A pause: the next fix starts a new line (nothing between is walked).
+    func breakPath() {
+        guard var engine, engine.walk != nil else { return }
+        engine.breakPath()
         self.engine = engine
     }
 
@@ -581,7 +603,7 @@ struct MistSessionHooks: ViewModifier {
                     switch value {
                     case .active: mist.startWalk(origin: origin)
                     case .finished: mist.finishWalk()
-                    case .paused: mist.save()
+                    case .paused: mist.breakPath(); mist.save()
                     default: break
                     }
                 }

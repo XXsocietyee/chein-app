@@ -536,7 +536,7 @@ struct MistAtlasSheet: View {
                 }
                 ForEach(MistObjectKind.allCases, id: \.self) { kind in
                     let mine = kept.filter { $0.find.kind == kind }
-                    let total = engine?.world?.objects.filter { $0.kind == kind }.count ?? 0
+                    let total = engine?.objects.filter { $0.kind == kind }.count ?? 0
                     Section {
                         LazyVGrid(columns: columns, alignment: .leading, spacing: CYDS.Space.x3) {
                             ForEach(mine, id: \.find.keepKey) { k in
@@ -586,7 +586,7 @@ struct MistAtlasSheet: View {
         case .riddle:
             return mist.text("mist.atlas.stamp.riddle \(mist.text(MistAtlasSheet.tagValue(s.index)))")
         case .district:
-            let name = engine?.world.flatMap { s.index < $0.districtNames.count ? $0.districtNames[s.index] : nil } ?? ""
+            let name = s.name ?? engine?.world.flatMap { s.index < $0.districtNames.count ? $0.districtNames[s.index] : nil } ?? ""
             return mist.text("mist.tier.title \(name) \(mist.text(MistSessionModel.tierKey(s.tier ?? 0)))")
         }
     }

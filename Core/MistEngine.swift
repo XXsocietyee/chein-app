@@ -19,6 +19,12 @@ public struct MistLedger: Codable, Equatable, Sendable {
     public var tierSeen: [Int] = []
     public var letter: MistLetter?
     public var coachDone = false
+    /// The plane origin for streets fitted to place addresses (set once, so stored geometry never moves).
+    public var origin: MistGeo?
+    /// Street name → place points (`[[lat, lng]]`, at most 40) from place addresses (mini-program `S.streets`).
+    public var placeStreets: [String: [[Double]]]?
+    /// Objects per district on streets from places, made once and kept (mini-program `S.finds`).
+    public var cellFinds: [String: [MistFind]]?
     /// Geohash-7 cells of past walks (the same cells `/api/roam/reveal` received). Kept for the cell fog and a future sync.
     public var tiles: [String] = []
     public var walks: Int = 0
@@ -64,12 +70,21 @@ public struct MistWalkState: Equatable, Sendable {
     public var lastMoveAt: Double = 0
     public var guideLines = 0
     public var coachStep: Int?
+    /// The next loop is looked for only from this track index (`loopCool`).
+    public var loopCooldown = 0
+    /// The last step was faster than `MistRules.fastMetersPerSecond`: no pickups, a quiet guide.
+    public var fast = false
+    /// A pause (or any break) happened: the next fix starts a new line (`breakPath`).
+    public var gap = false
 }
 
 /// The game. Feed it fixes; read its state; turn its events into feedback.
 public struct MistEngine: Equatable, Sendable {
-    public let world: MistWorld?
+    /// The street data: a bundled catalog, else streets fitted to place addresses as they arrive, else nil.
+    public private(set) var world: MistWorld?
     public let plane: MistPlane
+    /// Object finds: the catalog's, or the kept per-district ones on streets from places.
+    public private(set) var objects: [MistFind] = []
     public private(set) var ledger: MistLedger
     public private(set) var walk: MistWalkState?
     /// This walk's pocket: picked, not yet looked at.
@@ -90,30 +105,115 @@ public struct MistEngine: Equatable, Sendable {
 
     /// `world` nil: no street data for this city. Paths, loops, places and pocket still work; streets, districts,
     /// objects, signals and riddles 一 / 三 do not, and the city share is unknown (shown as an em dash).
+    /// Without a bundled `world`, streets fitted to the ledger's place addresses are used once there are any.
     public init(world: MistWorld?, ledger: MistLedger, fallbackOrigin: MistGeo? = nil) {
-        self.world = world
-        plane = world?.plane ?? MistPlane(origin: fallbackOrigin ?? ledger.bands.first?.first ?? MistGeo(lat: 0, lng: 0))
         var stored = ledger
+        let origin = world?.plane.origin ?? stored.origin ?? fallbackOrigin ?? ledger.bands.first?.first ?? MistGeo(lat: 0, lng: 0)
+        let plane = MistPlane(origin: origin)
+        self.plane = plane
+        if world == nil, stored.origin == nil, origin.lat != 0 || origin.lng != 0 { stored.origin = origin }
+        walked = []; streetWalked = []; districtWalked = []
+        done = Set(stored.doneFinds); spot = Set(stored.spotFinds); seen = Set(stored.seenPlaces)
+        self.ledger = stored
+        self.world = world ?? MistEngine.placeWorld(stored, plane: plane)
+        rebuildWalked()
+    }
+
+    /// Streets fitted to the ledger's place addresses, on this plane; nil without any (or without an origin).
+    private static func placeWorld(_ ledger: MistLedger, plane: MistPlane) -> MistWorld? {
+        guard let streets = ledger.placeStreets, !streets.isEmpty, plane.origin.lat != 0 || plane.origin.lng != 0 else { return nil }
+        let catalog = MistStreetCatalog.fromPlaceStreets(streets, plane: plane)
+        guard !catalog.ways.isEmpty else { return nil }
+        return MistWorld(catalog: catalog, origin: plane.origin)
+    }
+
+    /// Walked samples, street and district counts for the current world. The same catalog reads the stored samples;
+    /// a new or grown one replays every stored path and this walk (`rebuild`), so progress never goes back. District
+    /// tiers already reached are taken silently; objects on streets from places are kept per district once made.
+    private mutating func rebuildWalked() {
         let count = world?.samples.count ?? 0
         walked = [Bool](repeating: false, count: count)
         streetWalked = [Int](repeating: 0, count: world?.streets.count ?? 0)
         districtWalked = [Int](repeating: 0, count: world?.districtTotals.count ?? 0)
-        if let world {
-            if stored.catalogID != world.catalogID {
-                stored.catalogID = world.catalogID; stored.walkedSamples = []; stored.tierSeen = []
+        walkedCount = 0
+        guard let world else { objects = []; return }
+        if ledger.catalogID == world.catalogID, !world.isFromPlaces {
+            for id in ledger.walkedSamples where id >= 0 && id < count && !walked[id] { mark(sample: id, world: world) }
+        } else {
+            var lines = ledger.bands
+            if let walk {
+                let starts = walk.segmentStarts + [walk.trackGeo.count]
+                for k in 0..<(starts.count - 1) where starts[k] < starts[k + 1] { lines.append(Array(walk.trackGeo[starts[k]..<starts[k + 1]])) }
             }
-            if stored.tierSeen.count != world.districtNames.count { stored.tierSeen = [Int](repeating: -1, count: world.districtNames.count) }
-        }
-        done = Set(stored.doneFinds); spot = Set(stored.spotFinds); seen = Set(stored.seenPlaces)
-        self.ledger = stored
-        if let world {
-            for id in stored.walkedSamples where id >= 0 && id < count && !walked[id] {
-                walked[id] = true; walkedCount += 1
-                let s = world.samples[id]
-                if s.street >= 0 { streetWalked[s.street] += 1 }
-                if s.district < districtWalked.count { districtWalked[s.district] += 1 }
+            for line in lines {
+                var previous: MistPoint?
+                for geo in line {
+                    let q = plane.point(geo)
+                    let n = previous.map { max(1, Int(ceil($0.distance(to: q) / MistRules.stepMeters))) } ?? 1
+                    for k in 1...n {
+                        let t = Double(k) / Double(n)
+                        let x = previous.map { $0.x + (q.x - $0.x) * t } ?? q.x
+                        let y = previous.map { $0.y + (q.y - $0.y) * t } ?? q.y
+                        _ = markWalk(MistPoint(x: x, y: y), slack: MistRules.replaySlackMeters)
+                    }
+                    previous = q
+                }
             }
+            ledger.catalogID = world.catalogID
+            ledger.walkedSamples = walked.indices.filter { walked[$0] }
+            ledger.tierSeen = []
         }
+        if ledger.tierSeen.count != world.districtNames.count {
+            ledger.tierSeen = world.districtNames.indices.map { MistEngine.tier(of: districtPercent($0) ?? 0) }
+        }
+        if world.isFromPlaces {
+            var kept = ledger.cellFinds ?? [:]
+            for f in world.objects {
+                let parts = f.id.split(separator: ":")
+                guard parts.count == 3 else { continue }
+                let key = String(parts[1])
+                if kept[key] == nil || ledger.cellFinds?[key] == nil { kept[key, default: []].append(f) }
+            }
+            ledger.cellFinds = kept
+            objects = kept.keys.sorted().flatMap { kept[$0] ?? [] }
+        } else {
+            objects = world.objects
+        }
+    }
+
+    private mutating func mark(sample id: Int, world: MistWorld) {
+        walked[id] = true; walkedCount += 1
+        let s = world.samples[id]
+        if s.street >= 0 { streetWalked[s.street] += 1 }
+        if s.district < districtWalked.count { districtWalked[s.district] += 1 }
+    }
+
+    /// Server places with a street in their address grow the street data (mini-program `addPlaces`). Only without a
+    /// bundled catalog. Returns true when the streets changed (the world was rebuilt, also during a walk).
+    @discardableResult
+    public mutating func addPlaceStreets(_ values: [(name: String, address: String?, geo: MistGeo)]) -> Bool {
+        if let world, !world.isFromPlaces { return false }
+        guard plane.origin.lat != 0 || plane.origin.lng != 0 else { return false }
+        var streets = ledger.placeStreets ?? [:]
+        var changed = false
+        for v in values where v.geo.lat.isFinite && v.geo.lng.isFinite {
+            let name = MistStreetNames.street(address: v.address, name: v.name)
+            guard !name.isEmpty else { continue }
+            var row = streets[name] ?? []
+            let key = String(format: "%.5f,%.5f", v.geo.lat, v.geo.lng)
+            guard row.count < MistRules.placeStreetMaxPoints,
+                  !row.contains(where: { $0.count == 2 && String(format: "%.5f,%.5f", $0[0], $0[1]) == key }) else { continue }
+            row.append([(v.geo.lat * 1_000_000).rounded() / 1_000_000, (v.geo.lng * 1_000_000).rounded() / 1_000_000])
+            streets[name] = row
+            changed = true
+        }
+        guard changed else { return false }
+        ledger.placeStreets = streets
+        if ledger.origin == nil { ledger.origin = plane.origin }
+        world = MistEngine.placeWorld(ledger, plane: plane)
+        rebuildWalked()
+        if walk != nil, let letter = ledger.letter { prepareLetter(day: letter.day, near: me.map(plane.geo)) }
+        return true
     }
 
     // MARK: Readings
@@ -158,7 +258,7 @@ public struct MistEngine: Equatable, Sendable {
         return world.districtNames.indices.compactMap { i in districtPercent(i).map { (i, $0) } }
             .sorted { $0.1 > $1.1 }.prefix(3).map { (index: $0.0, percent: $0.1) }
     }
-    public var allFinds: [MistFind] { (world?.objects ?? []) + places }
+    public var allFinds: [MistFind] { objects + places }
     /// Finds still in the fog (`open`): not picked, and a place only until it has been seen.
     public var openFinds: [MistFind] {
         allFinds.filter { !done.contains($0.id) && !($0.type == .place && seen.contains($0.placeID ?? -1)) }
@@ -199,29 +299,46 @@ public struct MistEngine: Equatable, Sendable {
 
     // MARK: Letter
 
-    /// The morning letter for `day`; a new day writes a new one. Needs street data for riddles 一 and 三.
+    /// The morning letter for `day`; a new day writes a new one. The same day only adds riddles whose targets have
+    /// appeared since (street data or places arriving later), never drops or resets one.
     public mutating func prepareLetter(day: String, near: MistGeo?) {
-        if ledger.letter?.day == day { return }
-        guard let world else { ledger.letter = nil; return }
-        let centre = near.map(plane.point) ?? MistPoint(x: 0, y: 0)
+        let centre = near.map(plane.point) ?? me ?? MistPoint(x: 0, y: 0)
         var riddles: [MistRiddle] = []
-        // 一: a street whose name hides a province, nearest first; the day rotates among them.
-        let named = world.streets.filter { MistProvinces.province(in: $0.name) != nil }
-            .sorted { distance(of: $0, to: centre, world: world) < distance(of: $1, to: centre, world: world) }
-        if !named.isEmpty {
-            let pick = named[min(named.count - 1, MistEngine.dayIndex(day) % min(3, named.count))]
-            riddles.append(MistRiddle(kind: .name, index: 1, answer: pick.name, province: MistProvinces.province(in: pick.name),
-                                      target: nil, done: false, hinted: false))
+        if let world {
+            // 一: a street whose name hides a province, nearest first; the day rotates among them.
+            let named = world.streets.filter { MistProvinces.province(in: $0.name) != nil }
+                .sorted { distance(of: $0, to: centre, world: world) < distance(of: $1, to: centre, world: world) }
+            if !named.isEmpty {
+                let pick = named[min(named.count - 1, MistEngine.dayIndex(day) % min(3, named.count))]
+                riddles.append(MistRiddle(kind: .name, index: 1, answer: pick.name, province: MistProvinces.province(in: pick.name),
+                                          target: nil, done: false, hinted: false))
+            }
         }
-        // 二: a loop around the library nearest to you (藏书最多的那栋楼).
-        if let lib = world.landmarks.filter({ $0.name.contains("图书馆") }).min(by: { $0.point.distance(to: centre) < $1.point.distance(to: centre) }) {
+        // 二: a loop around the library nearest to you (藏书最多的那栋楼); else a server place (mini-program `setLoopTarget`).
+        if let lib = world?.landmarks.filter({ $0.name.contains("图书馆") }).min(by: { $0.point.distance(to: centre) < $1.point.distance(to: centre) }) {
             riddles.append(MistRiddle(kind: .loop, index: 2, answer: lib.name, province: nil, target: plane.geo(lib.point), done: false, hinted: false))
+        } else if let place = loopTargetPlace(near: centre) {
+            riddles.append(MistRiddle(kind: .loop, index: 2, answer: place.placeName, province: nil, target: place.geo, done: false, hinted: false))
         }
         // 三: any lane with no way out.
-        if !world.deadEnds.isEmpty {
+        if let world, !world.deadEnds.isEmpty {
             riddles.append(MistRiddle(kind: .dead, index: 3, answer: nil, province: nil, target: nil, done: false, hinted: false))
         }
+        if var letter = ledger.letter, letter.day == day {
+            let missing = riddles.filter { r in !letter.riddles.contains { $0.kind == r.kind } }
+            guard !missing.isEmpty else { return }
+            letter.riddles = (letter.riddles + missing).sorted { $0.index < $1.index }
+            ledger.letter = letter
+            return
+        }
         ledger.letter = riddles.isEmpty ? nil : MistLetter(day: day, riddles: riddles)
+    }
+    /// `setLoopTarget`: a place called 图书馆, else a bookshop, else the place nearest to you.
+    private func loopTargetPlace(near centre: MistPoint) -> MistFind? {
+        func named(_ word: String) -> MistFind? { places.first { ($0.placeName ?? "").contains(word) } }
+        if let library = named("图书馆") { return library }
+        for word in ["书店", "书局", "书房", "书屋"] { if let shop = named(word) { return shop } }
+        return places.min { plane.point($0.geo).distance(to: centre) < plane.point($1.geo).distance(to: centre) }
     }
     public mutating func hint(_ index: Int) {
         guard var letter = ledger.letter, let i = letter.riddles.firstIndex(where: { $0.index == index }) else { return }
@@ -239,6 +356,10 @@ public struct MistEngine: Equatable, Sendable {
     public mutating func setPlaces(_ values: [(id: Int, name: String, category: String, geo: MistGeo)]) {
         places = values.map { MistFind(id: "p\($0.id)", type: .place, kind: nil, street: nil, number: nil, lineIndex: 0,
                                        placeID: $0.id, placeName: $0.name, category: $0.category, geo: $0.geo) }
+        // Riddle 二 can take its target from the places once they arrive.
+        if let letter = ledger.letter, !letter.riddles.contains(where: { $0.kind == .loop }), !places.isEmpty {
+            prepareLetter(day: letter.day, near: me.map(plane.geo))
+        }
     }
 
     /// A confirmed check-in stamps the place into the pocket (`checkin`).
@@ -278,8 +399,10 @@ public struct MistEngine: Equatable, Sendable {
         // GPS jitter while standing still is not a step (same 3 m floor as the session controller).
         guard d >= MistRules.minMoveMeters else { return [] }
         heading = atan2(p.y - last.y, p.x - last.x)
-        if d > MistRules.maxJoinMeters {
-            // A gap: start a new line here; loops never close across it.
+        if d > MistRules.maxJoinMeters || walk?.gap == true {
+            // A gap (a GPS jump, or the first fix after a pause): start a new line here, so a ride back is not drawn
+            // as walked street; loops never close across it.
+            walk?.gap = false
             walk?.track.append(p); walk?.trackGeo.append(geo)
             walk?.loopFrom = (walk?.track.count ?? 1) - 1
             walk?.segmentStarts.append((walk?.trackGeo.count ?? 1) - 1)
@@ -288,6 +411,8 @@ public struct MistEngine: Equatable, Sendable {
             events += afterMove(at: now)
             return events
         }
+        let elapsed = now - (walk?.lastMoveAt ?? now)
+        walk?.fast = elapsed > 0 && d / elapsed > MistRules.fastMetersPerSecond
         walk?.distance += d
         walk?.lastMoveAt = now
         let n = max(1, Int(ceil(d / MistRules.stepMeters)))
@@ -313,10 +438,17 @@ public struct MistEngine: Equatable, Sendable {
         return true
     }
 
-    /// The cat guide's budget (`say`): unprompted lines stop after six per walk.
+    /// `breakPath`: after a pause the next fix only lands; nothing between is drawn or counted as walked.
+    public mutating func breakPath() {
+        guard walk != nil else { return }
+        walk?.gap = true
+    }
+
+    /// The cat guide's budget (`say`): unprompted lines stop after six per walk, and while moving fast.
     public mutating func spendGuideLine(priority: Int) -> Bool {
         guard walk != nil else { return false }
         if priority > 0 { walk?.guideLines += 1; return true }
+        if walk?.fast == true { return false }
         guard (walk?.guideLines ?? 0) < MistRules.guideCap else { return false }
         walk?.guideLines += 1
         return true
@@ -373,13 +505,13 @@ public struct MistEngine: Equatable, Sendable {
     }
 
     /// `markWalk`: samples within 15 m become walked; returns streets that just reached 90 %.
-    private mutating func markWalk(_ p: MistPoint) -> [Int] {
+    private mutating func markWalk(_ p: MistPoint, slack: Double = 0) -> [Int] {
         guard let world else { return [] }
         var completed: [Int] = []
         for id in world.nearbySamples(p) {
             guard !walked[id] else { continue }
             let s = world.samples[id]
-            guard s.point.distance(to: p) <= MistRules.walkSnapMeters else { continue }
+            guard s.point.distance(to: p) <= MistRules.walkSnapMeters + slack else { continue }
             walked[id] = true; walkedCount += 1
             if s.district < districtWalked.count { districtWalked[s.district] += 1 }
             if s.street >= 0 {
@@ -399,8 +531,13 @@ public struct MistEngine: Equatable, Sendable {
         walk?.streets.append(name)
         pocket.append(sign); walk?.finds.append(sign)
         var events: [MistEvent] = [.streetDone(name: name, sign: sign)]
-        if let r = riddles.first(where: { $0.kind == .name && !$0.done && $0.answer == name }) {
-            events += solve(index: r.index, delay: 1.9)
+        // Riddle 一 (mini-program `streetDone`): any street whose name hides a province solves it.
+        if let province = MistProvinces.province(in: name), var letter = ledger.letter,
+           let r = letter.riddles.firstIndex(where: { $0.kind == .name && !$0.done }) {
+            letter.riddles[r].answer = name
+            letter.riddles[r].province = province
+            ledger.letter = letter
+            events += solve(index: letter.riddles[r].index, delay: 1.9)
         }
         return events
     }
@@ -410,7 +547,7 @@ public struct MistEngine: Equatable, Sendable {
     private mutating func checkLoop() -> [MistEvent]? {
         guard let state = walk else { return nil }
         let t = state.track, n = t.count - 1
-        guard n - state.loopFrom >= MistRules.loopBack + 6 else { return nil }
+        guard n - state.loopFrom >= MistRules.loopBack + 6, n >= state.loopCooldown else { return nil }
         let p = t[n]
         var tries = 0
         var i = n - MistRules.loopBack
@@ -423,10 +560,18 @@ public struct MistEngine: Equatable, Sendable {
             let poly = Array(t[i...n])
             let area = MistGeometry.area(poly)
             if area < MistRules.loopMinArea { i -= 11; continue } // doubled back along a street: look further back
-            let duplicate = state.loops.contains { l in
-                abs(l.area - area) < l.area * 0.3 && MistGeometry.contains(poly, plane.point(l.centre))
+            // The same block again: area within 30 % and the new loop holds the old centre (prototype), or a second lap
+            // round it (area 0.7–2.3× and the new centre inside the old loop; mini-program review guard).
+            let similar = state.loops.filter { area > $0.area * 0.7 && area < $0.area * 2.3 }
+            if !similar.isEmpty {
+                let centre = MistGeometry.centroid(poly)
+                let duplicate = similar.contains { l in
+                    (abs(l.area - area) < l.area * 0.3 && MistGeometry.contains(poly, plane.point(l.centre)))
+                        || MistGeometry.contains(l.polygon.map(plane.point), centre)
+                }
+                if duplicate { i -= 11; continue }
             }
-            if duplicate { i -= 11; continue }
+            walk?.loopCooldown = n + MistRules.loopCooldownSteps
             return closeLoop(poly, area: area)
         }
         return nil
@@ -474,7 +619,10 @@ public struct MistEngine: Equatable, Sendable {
             let t = MistEngine.tier(of: pct)
             if d < ledger.tierSeen.count, t > ledger.tierSeen[d] {
                 ledger.tierSeen[d] = t
-                if t >= 1 { ledger.stamps.append(MistStamp(kind: .district, index: d, tier: t, day: ledger.letter?.day ?? "")) }
+                if t >= 1 {
+                    ledger.stamps.append(MistStamp(kind: .district, index: d, tier: t, day: ledger.letter?.day ?? "",
+                                                   name: d < world.districtNames.count ? world.districtNames[d] : nil))
+                }
                 events.append(.tierUp(district: d, tier: t))
             }
         }
@@ -495,9 +643,10 @@ public struct MistEngine: Equatable, Sendable {
                 }
                 continue
             }
-            if d <= MistRules.pickMeters { events += pick(f, at: now) }
+            // Moving fast (bike and up) clears the fog but picks nothing up (`FAST_MPS`).
+            if d <= MistRules.pickMeters, walk?.fast != true { events += pick(f, at: now) }
         }
-        if let s = walk?.signal, walk?.signalDone == false, s.distance(to: me) < MistRules.signalPickMeters {
+        if let s = walk?.signal, walk?.signalDone == false, walk?.fast != true, s.distance(to: me) < MistRules.signalPickMeters {
             walk?.signalDone = true
             let street = world?.nearestStreet(me)
             let letter = MistFind(id: "s\(ledger.walks)", type: .letter, kind: nil, street: street, number: nil, lineIndex: 0,

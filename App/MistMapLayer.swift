@@ -221,10 +221,14 @@ private struct MistFogCanvas: View {
                     layer.blendMode = .destinationOut
                     var band = Path()
                     for line in cache.bands where visible(line) { band.addPath(path(line)) }
+                    // The mini-program's measured profile of the prototype's stamps (`BAND_LAYERS`): clear to 23 m from the
+                    // path, gone by 29.6 m. One stroke at the middle of that edge, blurred across it.
+                    let edgeMid = (MistRules.bandClearMeters + MistRules.bandFadeMeters) / 2
+                    let edgeSoft = (MistRules.bandFadeMeters - MistRules.bandClearMeters) / 3
                     var soft = layer
-                    soft.addFilter(.blur(radius: CGFloat(MistRules.bandMeters * 0.5 * ppm)))
+                    soft.addFilter(.blur(radius: CGFloat(edgeSoft * ppm)))
                     soft.stroke(band, with: .color(.black),
-                                style: StrokeStyle(lineWidth: CGFloat(MistRules.bandMeters * 2 * ppm), lineCap: .round, lineJoin: .round))
+                                style: StrokeStyle(lineWidth: CGFloat(edgeMid * 2 * ppm), lineCap: .round, lineJoin: .round))
                     for loop in cache.loops where visible(loop) {
                         let p = path(loop, close: true)
                         if freshLoops.contains(where: { $0.count == loop.xs.count }) { continue }
