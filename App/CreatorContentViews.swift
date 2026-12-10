@@ -168,7 +168,7 @@ private struct CreatorContentIssueView: View {
                                 let rowScope = key.scope
                                 // PC-D-1-5: no 发布单场活动 row above a non-empty list (MP owner ruling m693; the empty state keeps it).
                                 ForEach(MyProjectListPresentation.sorted(page.rows)) { project in
-                                    // MP `mp-card`: one card per project. 另存为模板 / 审核记录 stay inside the same card.
+                                    // MP `mp-card`: one card per project; 审核记录 / 另存为模板 are rows of its ··· ops menu.
                                     CYGroupedCard {
                                         if let destination = project.destination {
                                             Button {
@@ -180,15 +180,11 @@ private struct CreatorContentIssueView: View {
                                                 .accessibilityIdentifier("creatorContent.project.\(project.id)")
                                                 .contextMenu { MyProjectRowOperationsMenu(project: project) }
                                                 .overlay(alignment: .topTrailing) { MyProjectRowMoreButton(project: project) }
-                                            Group {
-                                                MyProjectSaveAsTemplateEntry(project: project) { Task { await refresh() } }
-                                                MyProjectAuditEntry(project: project)
-                                            }
-                                            .padding(.horizontal, CYDS.Space.x4)
                                         } else {
                                             card(project)
                                         }
                                     }
+                                    .modifier(MyProjectCardOpsHost(project: project) { Task { await refresh() } })
                                 }
                                 // MP myproject mp-more: 仅显示最近 200 条 closes the list (below the rows).
                                 if page.isTruncated {

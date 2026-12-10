@@ -1659,6 +1659,15 @@ extension EnvironmentValues {
             TemplateAuthoringAdvancedGroupHeader(isExpanded: $advancedOpen)
                 .padding(.top, CYDS.Space.x1)
             if advancedOpen {
+                // pq-publish (MP temp/index.wxml:1404-1420, owner 2026-11-19): the group opens on its own fields —
+                // 作答规则 then 提示 — inline, not behind the 工具与高级设置 row. The error jump scrolls to the hint anchor
+                // here. An external game shows its own settings in their place.
+                if model.draft.externalGame != nil {
+                    TemplateExternalGameAdvancedFields(model: model)
+                } else {
+                    TemplateAuthoringAnswerRuleFields(model: model)
+                    TemplateAuthoringAdvancedHintFields(model: model)
+                }
                 TemplateGlassModuleCard {
                     VStack(alignment: .leading, spacing: 0) {
                         optionalModuleRow(
@@ -1877,13 +1886,8 @@ extension EnvironmentValues {
                         TemplateAuthoringOutcomeFeedbackSection(model: model)
                         TemplateAuthoringGapRound4Section(model: model, part: .afterSettings)
                     case .tools:
-                        if model.draft.externalGame != nil {
-                            // 外部游戏: the game's own settings; answer rules and hints belong to built-in gameplays.
-                            TemplateExternalGameAdvancedFields(model: model)
-                        } else {
-                            TemplateAuthoringAnswerRuleFields(model: model)
-                            TemplateAuthoringAdvancedHintFields(model: model)
-                        }
+                        // pq-publish: 作答规则 / 提示 (or an external game's settings) now sit inline in the 高级设置
+                        // fold; this sheet keeps the module manager, composition, difficulty and sync.
                         TemplateGlassModuleCard {
                             VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                                 NavigationLink {

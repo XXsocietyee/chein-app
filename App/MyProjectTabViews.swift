@@ -49,6 +49,88 @@ extension EnvironmentValues {
     }
 }
 
+/// pq-publish (MP myproject `opsSheet`, index.wxml:122-136): 审核记录 and 另存为模板 are rows of the card's ··· ops
+/// menu, not rows inside the card. `MyProjectCardOpsHost` owns the sheet and the confirm; the menu only asks for them.
+struct MyProjectCardOps {
+    var openAudit: (() -> Void)?
+    var saveAsTemplate: (() -> Void)?
+    var isEmpty: Bool { openAudit == nil && saveAsTemplate == nil }
+}
+
+private struct MyProjectCardOpsKey: EnvironmentKey {
+    static var defaultValue: MyProjectCardOps { MyProjectCardOps() }
+}
+
+extension EnvironmentValues {
+    var myProjectCardOps: MyProjectCardOps {
+        get { self[MyProjectCardOpsKey.self] }
+        set { self[MyProjectCardOpsKey.self] = newValue }
+    }
+}
+
+/// One project card's ops: 审核记录 opens `CreatorAuditSheet` (MP `auditSheet`); 另存为模板 asks first in a floating
+/// dialog (MP `wx.showModal` 另存为模板), then posts BL-120 `topic-template/save-as` exactly as the old in-card row did.
+@MainActor struct MyProjectCardOpsHost: ViewModifier {
+    let project: CreatorContentProject
+    var reload: () -> Void = {}
+    @Environment(\.socialRoamCapabilities) private var capabilities
+    @Environment(\.myProjectMerchantScopeAccess) private var access
+    @Environment(\.locale) private var locale
+    @State private var auditOpen = false
+    @State private var confirmingSave = false
+    @State private var saving = false
+    @State private var toast: String?
+
+    private var auditTarget: CreatorAuditTarget? {
+        CreatorAuditTarget.project(id: project.sourceID, bizType: project.bizType, state: project.state)
+    }
+    /// Browse-only merchant lists offer nothing; only topic rows can be saved as a template.
+    private var canSaveAsTemplate: Bool {
+        capabilities != nil && !access.isBrowseOnly && project.bizType == MyProjectBiz.topic.rawValue && project.sourceID > 0
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.myProjectCardOps, MyProjectCardOps(
+                openAudit: auditTarget == nil ? nil : { auditOpen = true },
+                saveAsTemplate: canSaveAsTemplate ? { confirmingSave = true } : nil))
+            .cySheet(isPresented: $auditOpen) { Group {
+                if let target = auditTarget { CreatorAuditSheet(target: target, title: project.title) }
+            }.cySheet(detents: [.large]) }
+            .cyRevolutConfirmModal(
+                isPresented: $confirmingSave,
+                title: appLocalized("pqPublish.myProject.saveAs", locale: locale),
+                message: saveMessage,
+                primaryTitle: appLocalized("pqPublish.myProject.saveAs", locale: locale),
+                secondaryTitle: appLocalized("pqPublish.myProject.saveAs.cancel", locale: locale),
+                isBusy: saving,
+                onPrimary: { Task { await saveAsTemplate() } })
+            .cyToast(verbatimMessage: $toast)
+    }
+
+    private var saveMessage: String {
+        project.title.isEmpty
+            ? appLocalized("templateAdoption.shelfNotice.untitled", locale: locale)
+            : appLocalized("templateAdoption.shelfNotice \(appQuoted(project.title, locale: locale))", locale: locale)
+    }
+
+    private func saveAsTemplate() async {
+        guard let capabilities, !saving else { return }
+        saving = true
+        defer { saving = false }
+        do {
+            try await TemplateAdoptionService(client: capabilities.client)
+                .saveAsTemplate(topicID: project.sourceID, scope: access.isMerchantScope ? "MERCHANT" : "")
+            confirmingSave = false
+            toast = appLocalized("pqPublish.myProject.saveAs.done", locale: locale)
+            reload()
+        } catch {
+            confirmingSave = false
+            toast = PlayerCapabilityCopy.failure(error, fallback: appLocalized("pqPublish.myProject.saveAs.failed", locale: locale))
+        }
+    }
+}
+
 enum MyProjectReceivedAppliesRule {
     /// MP `canViewApplies`: a topic whose pool is open (clubOpen / merchantOpen) or already accepted.
     static func applies(_ project: CreatorContentProject) -> Bool {
@@ -227,7 +309,9 @@ extension EnvironmentValues {
     @Environment(\.myProjectTopicCancel) private var topicCancel
     @Environment(\.myProjectReceivedApplies) private var receivedApplies
     @Environment(\.myProjectActivityEdit) private var activityEdit
+    @Environment(\.myProjectCardOps) private var cardOps
     private var hasItems: Bool {
+        if !cardOps.isEmpty { return true }
         if activityEdit != nil, MyProjectActivityEditRule.applies(project, merchantScopeAccess: merchantScopeAccess) { return true }
         if receivedApplies != nil, MyProjectReceivedAppliesRule.applies(project) { return true }
         let card = MyProjectListPresentation.card(project, merchantScopeAccess: merchantScopeAccess)
@@ -258,6 +342,7 @@ extension EnvironmentValues {
     @Environment(\.myProjectMutation) private var mutation
     @Environment(\.myProjectTopicCancel) private var topicCancel
     @Environment(\.myProjectReceivedApplies) private var receivedApplies
+    @Environment(\.myProjectCardOps) private var cardOps
     var body: some View {
         // fix-1128b-social #27: MP ops sheet 编辑 first (activity rows with live edit grants).
         MyProjectActivityEditButton(project: project)
@@ -275,8 +360,9 @@ extension EnvironmentValues {
             Button("myProject.op.cancel", role: .destructive) { topicCancel(project.sourceID) }
                 .accessibilityIdentifier("myProject.op.cancelTopic.\(project.id)")
         }
-        if let mutation, let biz = MyProjectBiz(rawValue: project.bizType) {
-            ForEach(card.operations, id: \.self) { operation in
+        let biz = MyProjectBiz(rawValue: project.bizType)
+        if let mutation, let biz {
+            ForEach(card.operations.filter { $0 != .delete }, id: \.self) { operation in
                 switch operation {
                 case .toggle:
                     Button(LocalizedStringKey(card.toggleKey)) {
@@ -289,15 +375,29 @@ extension EnvironmentValues {
                         Task { await mutation.beginActivityCancel(id: project.sourceID, title: project.title) }
                     }
                     .accessibilityIdentifier("myProject.op.cancel.\(project.id)")
-                case .delete:
-                    Button("myProject.op.delete", role: .destructive) {
-                        Task { await mutation.begin(.delete(biz: biz, id: project.sourceID)) }
-                    }
-                    .accessibilityIdentifier("myProject.op.delete.\(project.id)")
                 default:
                     EmptyView()
                 }
             }
+        }
+        // pq-publish: MP ops sheet order — … 审核记录 → 另存为模板 → 删除 (last, destructive).
+        if let openAudit = cardOps.openAudit {
+            Button(action: openAudit) {
+                Label { Text("audit.entry", tableName: "PlayCreatorTail") } icon: { Image(systemName: "doc.text.magnifyingglass") }
+            }
+            .accessibilityIdentifier("myProject.audit.\(project.id)")
+        }
+        if let saveAsTemplate = cardOps.saveAsTemplate {
+            Button(action: saveAsTemplate) {
+                Label("pqPublish.myProject.saveAs", systemImage: "square.on.square")
+            }
+            .accessibilityIdentifier("template.saveAs.\(project.sourceID)")
+        }
+        if let mutation, let biz, card.operations.contains(.delete) {
+            Button("myProject.op.delete", role: .destructive) {
+                Task { await mutation.begin(.delete(biz: biz, id: project.sourceID)) }
+            }
+            .accessibilityIdentifier("myProject.op.delete.\(project.id)")
         }
     }
 }

@@ -199,9 +199,9 @@ import QuestifyCore
                         .accessibilityHint(questionHint(node))
                     }
                 } else {
-                    TextField(LocalizedStringKey("playx.poi.answerPlaceholder"), text: $coordinator.textAnswer)
-                        .cyText(.body)
-                        .cyField()
+                    // pq-publish: Liquid Dark pill field (std-api CYField) instead of a raw TextField.
+                    CYField(label: appLocalized("playx.poi.answerPlaceholder", locale: locale),
+                            text: $coordinator.textAnswer)
                         .accessibilityLabel(Text("playx.poi.answerPlaceholder"))
                         .accessibilityHint(questionHint(node))
                 }
