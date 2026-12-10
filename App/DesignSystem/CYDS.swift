@@ -60,6 +60,13 @@ enum CYDS {
         static let neutral = pair(dark: 0x8E8E93, light: 0x6C6C70)
         /// Scrim under a modal.
         static let scrim = Color.black.opacity(0.5)
+        /// Text and icons laid on media that stays dark in both appearances (photo, game board, map chrome, a dark
+        /// look), always over `mediaScrim` / `cyMediaScrim(_:)`. On a Tone surface use `text` instead (light-mode 12-10).
+        static let onMedia = pair(dark: 0xFFFFFF, light: 0xFFFFFF)
+        /// Secondary text on media (82 % white; 4.5:1 over `mediaScrim` on a white photo).
+        static let onMedia2 = pair(dark: 0xFFFFFF, light: 0xFFFFFF).opacity(0.82)
+        /// The dark backing under `onMedia` text, the same in both appearances.
+        static let mediaScrim = Color.black.opacity(0.6)
 
         private static func pair(dark: UInt32, light: UInt32) -> Color {
             CYColor.dynamic(light: CYRGB(hex: light), dark: CYRGB(hex: dark))
@@ -197,6 +204,47 @@ extension View {
     /// Page background of the current scheme (or of the look inside theme play).
     func cyPageBackground() -> some View {
         modifier(CYDSPageBackground())
+    }
+
+    /// Darkens one edge of a photo, board or other media so `CYDS.Tone.onMedia` text laid there keeps WCAG AA in both
+    /// appearances. Apply to the media view, under the text (docs/design/appearance-20261210.md).
+    func cyMediaScrim(_ edge: VerticalEdge = .bottom, extent: CGFloat = 0.6) -> some View {
+        overlay {
+            LinearGradient(
+                stops: [
+                    .init(color: CYDS.Tone.mediaScrim, location: 0),
+                    .init(color: CYDS.Tone.mediaScrim.opacity(0), location: min(max(extent, 0.1), 1))
+                ],
+                startPoint: edge == .bottom ? .bottom : .top,
+                endPoint: edge == .bottom ? .top : .bottom
+            )
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    /// A screen that is dark by design (play stage, roam map, City Monopoly board, channel): forces dark for the
+    /// screen, its status bar and the system controls on it, whatever the device appearance.
+    func cyDarkOnlyScreen() -> some View {
+        environment(\.colorScheme, .dark).preferredColorScheme(.dark)
+    }
+
+    /// Design-fixture root: shows the appearance the shipping root gives this screen (`native`; nil = follow the
+    /// device), unless the launch passes `--appearance light|dark` (screenshot flows).
+    func cyFixtureAppearance(_ native: ColorScheme?) -> some View {
+        cyApplyColorScheme(CYAppearanceArgument.requested() ?? native)
+    }
+}
+
+/// `--appearance light|dark`: the fixture / screenshot-flow override of the appearance (light-mode 12-10).
+enum CYAppearanceArgument {
+    static func requested(_ arguments: [String] = ProcessInfo.processInfo.arguments) -> ColorScheme? {
+        guard let index = arguments.firstIndex(of: "--appearance"), arguments.indices.contains(index + 1) else { return nil }
+        switch arguments[index + 1].lowercased() {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
     }
 }
 
