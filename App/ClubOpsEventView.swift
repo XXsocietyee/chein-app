@@ -28,8 +28,8 @@ import SwiftUI
     @State private var rosterTab: ClubRosterBucket = .registered
     /// CLB-G15 (MP event-ops wxml:119-120): no topic to open a session for and no series yet.
     @State private var publishEmpty = false
-    /// CLB-G15 (MP event-ops js:499-503 `goPublishTopic` → pages/publish/fabu/index?clubId): the extras section's 发布主题.
-    @State private var publishTopicOpen = false
+    /// pp2 (MP event-ops wxml:272 创建系列场次): the 容量与候补 primary opens the same series form as 添加日期.
+    @State private var createSeriesOpen = false
     /// CLB-r9-event-ops-01 (MP event-ops topic dropdown): the hub's eventTopics read feeds an inline topic menu;
     /// 添加日期 opens the picked topic first (ClubOpsEventAccess.focusFirst on the pushed list).
     @State private var topicFacts: [ClubOpsEventTopicFact] = []
@@ -84,13 +84,7 @@ import SwiftUI
         .accessibilityIdentifier("clubOpsEvent.root")
         .task(id: key) { await load() }
         .refreshable { await load() }
-        .navigationDestination(isPresented: $publishTopicOpen) { publishTopicPage }
-    }
-    /// CLB-G15 (MP event-ops js:499-503): `wx.navigateTo('/pages/publish/fabu/index?clubId=' + clubId)`.
-    @ViewBuilder private var publishTopicPage: some View {
-        if let clubID = scope.clubID {
-            MPReviewedPageScreen(page: "pages/publish/fabu/index", query: ["clubId": String(clubID)])
-        }
+        .navigationDestination(isPresented: $createSeriesOpen) { recurrenceAddDestination }
     }
     private var denied: some View {
         ContentUnavailableView {
@@ -124,6 +118,14 @@ import SwiftUI
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("clubOpsEvent.roster.hidden")
                 }
+                // pp2 (MP event-ops wxml:38-43): 主持小费 · 暂不可开通 is a row of the 本场管理 card, above 取消本场
+                // (collection channel not enabled, so no switch or ratio).
+                LabeledContent {
+                    Text("club.pp2.eventOps.hostTipUnavailable")
+                } label: {
+                    Text("club.pp2.eventOps.hostTip")
+                }
+                .accessibilityIdentifier("clubOpsEvent.hostTip")
                 if let occurrenceStatus, ClubOpsEventCancellation.state(occurrenceStatus, activityID: scope.activityID) != nil {
                     ClubOpsEventOccurrenceStatusRows(value: occurrenceStatus, activityID: scope.activityID)
                 }
@@ -133,11 +135,7 @@ import SwiftUI
                     Label("club.gov.action.cancelOccurrence", systemImage: "calendar.badge.minus")
                 }
             } header: { Text("clubOpsEvent.section.occurrence", tableName: "ClubOpsEvent") }
-            // CLB-G15 (MP event-ops wxml:39-43): 主持小费 · 暂不可开通 under 本场管理 (collection channel not enabled, so no
-            // switch or ratio). paymentNotice sits in the series form and windowWarning on its receipt (r9, as in the MP).
-            // The extras CTA stays off here (`showsEmptyPublishCTA: false`) because the MP shows it in the 日期清单 slot;
-            // its tap is still wired to the same fabu push so the hook is never a no-op.
-            ClubGapEventOpsExtrasSection(showsEmptyPublishCTA: false, onTapPublishTopic: { publishTopicOpen = true })
+            // paymentNotice sits under 主题 in 重复方式 and windowWarning on the series receipt (r9, as in the MP).
             // The empty 发布主题 state sits in the 日期清单 slot (`case .series where publishEmpty`).
         case .roster:
             Section {
@@ -193,6 +191,19 @@ import SwiftUI
                         }
                     }
                 }
+                // pp2 (MP event-ops wxml:162-168 `startNewDate`): 添加日期 is the last row of the 日期清单 card.
+                recurrenceAddLink(identifier: "clubOpsEvent.open.eventTopics") {
+                    Label {
+                        VStack(alignment: .leading) {
+                            Text("clubOpsEvent.recurrence.add", tableName: "ClubOpsEvent")
+                            Text("clubOpsEvent.recurrence.addHint", tableName: "ClubOpsEvent")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "plus.circle")
+                    }
+                }
             } header: { Text("clubOpsEvent.section.series", tableName: "ClubOpsEvent") } footer: { Text("clubOpsEvent.series.note", tableName: "ClubOpsEvent") }
         case .recurrence where publishEmpty:
             // mp-club r3 (MP event-ops wxml:178): with no topic and no series, 重复方式 is not shown — only 发布主题 above.
@@ -208,41 +219,54 @@ import SwiftUI
                     recurrenceRows
                 }
             } header: { Text("clubOpsEvent.section.recurrence", tableName: "ClubOpsEvent") } footer: { Text("clubOpsEvent.recurrence.note", tableName: "ClubOpsEvent") }
-        case .capacity:
-            // Capacity and waitlist are set inside the series form (ClubOpsEventCapacitySection);
-            // the hub section held only explanations with no control, so it is not shown.
+        case .capacity where publishEmpty || topicFacts.isEmpty:
+            // MP event-ops wxml:250 `topics.length > 0`: no topic, no 容量与候补.
             EmptyView()
+        case .capacity:
+            // pp2 (MP event-ops wxml:250-276): 容量与候补 ends with the page's one primary, 创建系列场次. Capacity and
+            // waitlist are set inside the series form (ClubOpsEventCapacitySection), which this CTA opens for the picked topic.
+            Section {
+                Button { createSeriesOpen = true } label: {
+                    Text("club.gov.action.createSeries")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.cy(.primary))
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("clubOpsEvent.open.createSeries")
+            } header: { Text("clubOpsEvent.section.capacity", tableName: "ClubOpsEvent") }
         }
     }
     @ViewBuilder private var recurrenceRows: some View {
+        if !topicsLoaded {
+            // pp2 (MP event-ops wxml:181 `topicsState === 'error'`): 可开场主题加载失败 + 重试 at the top of 重复方式.
+            CYSectionFailure {
+                Text("club.pp2.eventOps.topicsFailed")
+            } actions: {
+                Button("action.retry") { Task { await load() } }
+                    .accessibilityIdentifier("clubOpsEvent.recurrence.retry")
+            }
+            .accessibilityIdentifier("clubOpsEvent.recurrence.topicsFailed")
+        }
         if !topicFacts.isEmpty { topicPicker }
         if let fact = topicFacts.first(where: { $0.id == pickedTopicID }) { topicFactRows(fact) }
-        recurrenceAddLink {
-            Label {
-                VStack(alignment: .leading) {
-                    Text("clubOpsEvent.recurrence.add", tableName: "ClubOpsEvent")
-                    Text("clubOpsEvent.recurrence.addHint", tableName: "ClubOpsEvent")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-            } icon: {
-                Image(systemName: "plus.circle")
-            }
-        }
     }
     /// mp-club r3 (MP event-ops wxml:178-238): with a topic picked in 主题 above, 添加日期 opens the 重复方式 form
     /// for that topic straight away (the topics read still proves it, then presents the form once). Without a
     /// topic list it keeps the plain topics push.
-    @ViewBuilder private func recurrenceAddLink<RowLabel: View>(@ViewBuilder label: () -> RowLabel) -> some View {
+    private func recurrenceAddLink<RowLabel: View>(identifier: String, @ViewBuilder label: () -> RowLabel) -> some View {
+        NavigationLink {
+            recurrenceAddDestination
+        } label: { label() }
+            .accessibilityIdentifier(identifier)
+    }
+    @ViewBuilder private var recurrenceAddDestination: some View {
         if let topicID = pickedTopicID, topicFacts.contains(where: { $0.id == topicID }) {
-            NavigationLink {
-                ClubGovernanceReadView(operation: .eventTopics, scope: .init(clubID: scope.clubID, topicID: topicID),
-                                       identity: identity, access: access, coordinator: coordinator,
-                                       opensSeriesCreationOnLoad: true)
-            } label: { label() }
-                .accessibilityIdentifier("clubOpsEvent.open.eventTopics")
+            ClubGovernanceReadView(operation: .eventTopics, scope: .init(clubID: scope.clubID, topicID: topicID),
+                                   identity: identity, access: access, coordinator: coordinator,
+                                   opensSeriesCreationOnLoad: true)
         } else {
-            push(.eventTopics, .init(clubID: scope.clubID, topicID: scope.topicID), label: label)
+            ClubGovernanceReadView(operation: .eventTopics, scope: .init(clubID: scope.clubID, topicID: scope.topicID),
+                                   identity: identity, access: access, coordinator: coordinator)
         }
     }
     private var topicPicker: some View {

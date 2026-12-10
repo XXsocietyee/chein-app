@@ -147,6 +147,8 @@ struct ClubOperationsWorkspaceView: View {
     @State private var artworkRevision = UUID()
     @State private var createReceiptIdentity: ClubReadIdentity?
     @State private var createReceiptClubID: Int?
+    /// pp2 (MP create js:412 submissionReceipt): 名称 · 城市 as submitted; the readback resets the draft.
+    @State private var createReceiptFacts: [String] = []
     @State private var readbackIdentity: ClubReadIdentity?
     @State private var enteredManageDestination: ClubCreateToManageDestination?
     @State private var lastSubmittedReview: ClubOperationsReview?
@@ -328,7 +330,7 @@ struct ClubOperationsWorkspaceView: View {
             if let serverMessage, !(target != .create && snapshot == nil && errorKey == "club.ops.readFailed") {
                 Text(verbatim: serverMessage).textSelection(.enabled)
             }
-            if let snapshot, !(target == .create && isCreateOutcomeUnknown), !hostRedirecting { content(snapshot) }
+            if let snapshot, !(target == .create && isCreateOutcomeUnknown), !hostRedirecting, !createSucceeded { content(snapshot) }
             if target == .create, case .outcomeUnknown = state, !loading, scenePhase == .active, let identity, access.identity == identity, access.isConfigured, case .outcomeUnknown = coordinator.state(target: .create), case .received = coordinator.readback(target: .create) {
                 let page = ClubCreatePageModel.interpret(signedIn: true, configured: true, loading: false, gate: ClubCreationGate(access: access), snapshot: nil, readback: coordinator.readback(target: .create), onPlayerFirstEntry: false)
                 ClubCreateCurrentRecordSection(countText: page.recordCountText)
@@ -338,7 +340,7 @@ struct ClubOperationsWorkspaceView: View {
         .scrollContentBackground(.hidden)
         .socialLiquidCanvas()
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if target == .create, createStepBar.step != nil, snapshot?.canCreate == true {
+            if target == .create, createStepBar.step != nil, snapshot?.canCreate == true, !createSucceeded {
                 ClubCreateStepBarView(bar: createStepBar, submitting: loading, submitPhase: submitPhase)
                     .disabled(loading || state.locksForm || profileDraftBlocked)
             } else if target != .create, let value = snapshot, value.profile != nil {
@@ -433,7 +435,7 @@ struct ClubOperationsWorkspaceView: View {
             screenIdentity = identity; errorKey = nil; serverMessage = nil; readbackUnavailable = false
             readbackIdentity = nil; enteredManageDestination = nil
             if createReceiptIdentity == nil || createReceiptIdentity?.accountID == identity?.accountID {
-                createReceiptIdentity = nil; createReceiptClubID = nil
+                createReceiptIdentity = nil; createReceiptClubID = nil; createReceiptFacts = []
             }
             coordinator.synchronizeSession()
             state = coordinator.state(target: target); loading = false
@@ -457,35 +459,7 @@ struct ClubOperationsWorkspaceView: View {
         // mp-club r3 pass 18 (OWNER RULE): the MP edit page (scene-club-edit wxml) has no club head; the page title is
         // 编辑资料 and the form starts at 俱乐部形象 (头像 / 封面), so the cover · name · city · role row is gone.
         if target == .create && !value.canCreate {
-            // Mini-program club/create no-permission and limit states.
-            Section {
-                ContentUnavailableView(
-                    LocalizedStringKey(value.accountRole != "club" ? "club.ops.leaderRequired.title" : "club.ops.clubLimit.title"),
-                    systemImage: value.accountRole != "club" ? "person.badge.plus" : "person.3"
-                )
-                // MP create wxml:27-28: 已达创建上限, then the fixed rule, then 管理我的俱乐部.
-                if value.accountRole != "club" { Text("club.ops.leaderRequired.apply") }
-                else {
-                    // MP create wxml:27: the limit state says 每位主理人最多创建 2 个俱乐部, not the live count.
-                    Text("club.ops.clubLimit.rule")
-                    // CLB-create-03 (MP create wxml:25-28, js:205 goManageClub): 管理我的俱乐部 opens the owner's club on
-                    // its 管理 tab (one club → that id; otherwise the MP `owner=1` route resolves my club).
-                    NavigationLink {
-                        MPReviewedPageScreen(page: "pages/club/detail/index",
-                                             query: value.ownedClubIDs.count == 1 ? ["id": String(value.ownedClubIDs[0]), "tab": "manage"]
-                                                                                  : ["owner": "1", "tab": "manage"])
-                    } label: {
-                        Text("club.ops.clubLimit.manage")
-                    }
-                    .accessibilityIdentifier("club.ops.clubLimit.manage")
-                }
-                if value.accountRole != "club", let hostApplication {
-                    if ClubCreatePageModel.interpret(signedIn: identity != nil, configured: access.isConfigured, loading: false, gate: ClubCreationGate(access: access), snapshot: value, readback: .received(value), onPlayerFirstEntry: false).showsHostApplication { ClubCreateHostApplicationLink(identity: identity, governance: hostApplication) }
-                }
-                // mp-club r3 (MP create wxml:23, 27): both states end with the quiet secondary 返回上一页.
-                Button("team.page.goBack") { dismiss() }
-                    .accessibilityIdentifier("clubCreate.back")
-            }
+            ClubCreateBlockedState(value: value, identity: identity, access: access, hostApplication: hostApplication) { dismiss() }
         } else {
             if profileDraftEnabled {
                 ClubProfileDraftRecoverySection(flow: profileDraft, busy: loading || originalBusy || !draftVisit.matches(target: target, identity: identity, access: access), restore: {
@@ -498,9 +472,6 @@ struct ClubOperationsWorkspaceView: View {
                     guard draftVisit.matches(target: target, identity: identity, access: access) else { return }
                     draft.discardMedia(.logo, original: value.profile); draft.discardMedia(.cover, original: value.profile)
                 })
-            }
-            if target != .create, let profile = value.profile {
-                ClubEditFactsSection(clubID: profile.club.id, governanceAvailable: hostApplication != nil)
             }
             // CLB-create-01: MP create step 3 carries a 16:9 cover and a 1:1 logo above the name. mp-club r3 pass 12
             // (MP create wxml:57-97): in the stepped flow it sits under the step header, so the form places it.
@@ -526,6 +497,32 @@ struct ClubOperationsWorkspaceView: View {
                 }
             }
         }
+        // pp2 (MP scene-club-edit order): 危险操作 follows 会员经营配置; the native-only welcome note, 开放设置 and
+        // 俱乐部数据 rows the mini-program edit page lacks are kept after it.
+        if ClubEditDissolveAccess.isAvailable(snapshot: value), let profile = value.profile, let governance = hostApplication {
+            // Mini-program club/edit: owner-only dissolve. The blockers read gates the destructive step
+            // and the transfer-owner alternative lives on the governance members list.
+            Section {
+                NavigationLink {
+                    ClubGovernanceReadView(operation: .dissolutionBlockers, scope: .init(clubID: profile.club.id), identity: identity,
+                        access: governance.access, coordinator: governance.coordinator)
+                        .environment(\.clubProfileDraftFlow, profileDraft)
+                        .environment(\.clubDissolvedReturn, ClubDissolvedReturn(leave: { dismiss() }, clubName: profile.club.name,
+                            transferInstead: { transferInsteadShown = true }))
+                        // mp-club r3 pass 17 (MP scene-club-edit 危险操作 + danger-actions `club.dissolve.alt`, edit js:35-39
+                        // goGovernance): 改为转让主理人 is the dissolve confirm's lighter alternative, not a permanent row here.
+                        .navigationDestination(isPresented: $transferInsteadShown) {
+                            ClubGovernanceReadView(operation: .bans, scope: .init(clubID: profile.club.id), identity: identity,
+                                access: governance.access, coordinator: governance.coordinator)
+                        }
+                } label: { Label("club.ops.dissolve", systemImage: "trash").foregroundStyle(CYColor.dangerText) }
+                    .disabled(loading || state.locksForm)
+                    .accessibilityIdentifier("club.ops.dissolve")
+            } header: {
+                // CLB-edit-02 (parity r2): MP 危险操作 section with its consequence beside the button.
+                Text("club.ops.danger")
+            } footer: { Text("club.ops.dissolve.consequence") }
+        }
         if let profile = value.profile, profile.club.isOwner {
             ClubWelcomeNoteEntry(club: profile.club, identity: identity, access: access,
                 enabled: scenePhase == .active && !loading && !state.locksForm, onConfirmed: { result in
@@ -550,29 +547,8 @@ struct ClubOperationsWorkspaceView: View {
             // CLB-edit-03 (fix-r8-club): the legacy 设为管理员 rows are gone; MP edit has none, and roles live on
             // governance 角色与权限.
         }
-        if ClubEditDissolveAccess.isAvailable(snapshot: value), let profile = value.profile, let governance = hostApplication {
-            // Mini-program club/edit: owner-only dissolve. The blockers read gates the destructive step
-            // and the transfer-owner alternative lives on the governance members list.
-            Section {
-                NavigationLink {
-                    ClubGovernanceReadView(operation: .dissolutionBlockers, scope: .init(clubID: profile.club.id), identity: identity,
-                        access: governance.access, coordinator: governance.coordinator)
-                        .environment(\.clubProfileDraftFlow, profileDraft)
-                        .environment(\.clubDissolvedReturn, ClubDissolvedReturn(leave: { dismiss() }, clubName: profile.club.name,
-                            transferInstead: { transferInsteadShown = true }))
-                        // mp-club r3 pass 17 (MP scene-club-edit 危险操作 + danger-actions `club.dissolve.alt`, edit js:35-39
-                        // goGovernance): 改为转让主理人 is the dissolve confirm's lighter alternative, not a permanent row here.
-                        .navigationDestination(isPresented: $transferInsteadShown) {
-                            ClubGovernanceReadView(operation: .bans, scope: .init(clubID: profile.club.id), identity: identity,
-                                access: governance.access, coordinator: governance.coordinator)
-                        }
-                } label: { Label("club.ops.dissolve", systemImage: "trash").foregroundStyle(CYColor.dangerText) }
-                    .disabled(loading || state.locksForm)
-                    .accessibilityIdentifier("club.ops.dissolve")
-            } header: {
-                // CLB-edit-02 (parity r2): MP 危险操作 section with its consequence beside the button.
-                Text("club.ops.danger")
-            } footer: { Text("club.ops.dissolve.consequence") }
+        if target != .create, let profile = value.profile {
+            ClubEditFactsSection(clubID: profile.club.id, governanceAvailable: hostApplication != nil)
         }
         if access.writeAvailability == .unverified, !(target == .create && !value.canCreate) {
             Section { Text("club.ops.writeGated").accessibilityIdentifier("club.ops.writeGated") }
@@ -634,8 +610,11 @@ struct ClubOperationsWorkspaceView: View {
                 ProgressView("club.ops.checking")
             case .notSent: Text("club.ops.notSent").accessibilityIdentifier("club.ops.notSent")
             case .acknowledged(let receipt):
-                Text("club.ops.acknowledged").accessibilityIdentifier("club.ops.acknowledged")
-                if let message = receipt.message { Text(verbatim: message) }
+                // pp2 (MP create wxml:29-31): the create success state is its own title + 名称 · 城市 + CTA (below), not 已保存.
+                if target != .create {
+                    Text("club.ops.acknowledged").accessibilityIdentifier("club.ops.acknowledged")
+                    if let message = receipt.message { Text(verbatim: message) }
+                }
             case .rejected(let failure):
                 if target == .create {
                     // CLB-r8-create-01 (fix-r8-club): MP create wxml:134-135 创建没有完成 + the reason + 重试. A taken
@@ -703,14 +682,25 @@ struct ClubOperationsWorkspaceView: View {
         let flow = createToManageFlow
         // CLB-create-02 (MP create wxml:29-31): 俱乐部已创建, then 名称 · 城市; semantic type, no raw headline.
         // CLB-create-02 (MP create wxml:30, js:415): a resubmission (status 0) reads 已重新提交，等待审核.
+        // pp2 (MP create wxml:29 cy-empty kind="success"): a confirmed create leads with the success mark over its title.
+        if createSucceeded, flow.canEnterManagement {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.largeTitle)
+                .foregroundStyle(CYColor.successText)
+                .frame(maxWidth: .infinity)
+                .accessibilityHidden(true)
+        }
         Text(LocalizedStringKey(flow.blockReason == nil && createPendingReview ? "club.ops.createdStatus.resubmitted" : Self.createStatusKey(flow.blockReason)))
             .font(flow.canEnterManagement ? .headline : .body)
             .foregroundStyle(flow.canEnterManagement ? .primary : .secondary)
+            .frame(maxWidth: createSucceeded ? .infinity : nil, alignment: createSucceeded ? .center : .leading)
+            .multilineTextAlignment(createSucceeded ? .center : .leading)
             .accessibilityIdentifier("clubCreateManage.status")
-        let createdFacts = [draft.name, draft.city].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        let createdFacts = (createReceiptFacts.isEmpty ? [draft.name, draft.city] : createReceiptFacts).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         if flow.canEnterManagement, !createdFacts.isEmpty {
             Text(verbatim: createdFacts.joined(separator: " · "))
                 .font(.subheadline).foregroundStyle(.secondary)
+                .frame(maxWidth: createSucceeded ? .infinity : nil, alignment: createSucceeded ? .center : .leading)
                 .accessibilityIdentifier("clubCreateManage.facts")
         }
         Button {
@@ -730,6 +720,8 @@ struct ClubOperationsWorkspaceView: View {
         } label: {
             Text(flow.validatedTab == .manage || !flow.canEnterManagement ? "club.ops.enterManagement" : "club.ops.enterDetail")
         }
+        // pp2 (MP create wxml:31 cta 进入俱乐部管理): the success state's one primary; the wizard bar is gone by then.
+        .buttonStyle(.cy(createSucceeded ? .primary : .secondary))
         .disabled(loading || !flow.canEnterManagement)
         .accessibilityIdentifier("clubCreateManage.enterManagement")
         if let destination = enteredManageDestination,
@@ -909,11 +901,17 @@ struct ClubOperationsWorkspaceView: View {
             createReceiptClubID: &createReceiptClubID,
             readbackIdentity: &readbackIdentity
         )
+        if target == .create, case .create(let submitted) = pending.command { createReceiptFacts = [submitted.name, submitted.city] }
         if profileDraftEnabled { finishProfileReadback(pending, preservedDraft: preservedDraft, preservedBaseline: preservedBaseline) }
     }
     private var isCreateOutcomeUnknown: Bool {
         if case .outcomeUnknown = state { return true }
         return false
+    }
+    /// pp2 (MP create wxml:29-31, submitState success): a confirmed create replaces the wizard with the success state only.
+    private var createSucceeded: Bool {
+        guard target == .create, case .acknowledged = state else { return false }
+        return true
     }
     /// Create rejection that names a taken club name. The name field shows the message and 去改名称 takes the user back to
     /// the name step on tap (no auto-jump); the lock stays if the result is unknown.
@@ -1618,6 +1616,48 @@ private struct ClubOperationsProfileForm: View {
                 }
             }
         }
+    }
+}
+
+/// Mini-program club/create no-permission and limit states (cy-state-shell, wxml:21-28): the title, the rule as its
+/// description, then the one primary (前往申请 / 管理我的俱乐部) over the secondary 返回上一页.
+private struct ClubCreateBlockedState: View {
+    let value: ClubOperationsSnapshot
+    let identity: ClubReadIdentity?
+    let access: any ClubOperationsAccess
+    let hostApplication: ClubGovernanceContext?
+    let goBack: () -> Void
+    var body: some View {
+        ContentUnavailableView {
+            Label(LocalizedStringKey(value.accountRole != "club" ? "club.ops.leaderRequired.title" : "club.ops.clubLimit.title"),
+                  systemImage: value.accountRole != "club" ? "person.badge.plus" : "person.3")
+        } description: {
+            // MP create wxml:27: the limit state says 每位主理人最多创建 2 个俱乐部, not the live count.
+            if value.accountRole != "club" { Text("club.ops.leaderRequired.apply") } else { Text("club.ops.clubLimit.rule") }
+        } actions: { CYStateActions {
+            Group {
+                if value.accountRole == "club" {
+                    // CLB-create-03 (MP create wxml:25-28, js:205 goManageClub): 管理我的俱乐部 opens the owner's club on
+                    // its 管理 tab (one club → that id; otherwise the MP `owner=1` route resolves my club).
+                    NavigationLink {
+                        MPReviewedPageScreen(page: "pages/club/detail/index",
+                                             query: value.ownedClubIDs.count == 1 ? ["id": String(value.ownedClubIDs[0]), "tab": "manage"]
+                                                                                  : ["owner": "1", "tab": "manage"])
+                    } label: {
+                        Text("club.ops.clubLimit.manage")
+                    }
+                    .accessibilityIdentifier("club.ops.clubLimit.manage")
+                }
+                if value.accountRole != "club", let hostApplication {
+                    if ClubCreatePageModel.interpret(signedIn: identity != nil, configured: access.isConfigured, loading: false, gate: ClubCreationGate(access: access), snapshot: value, readback: .received(value), onPlayerFirstEntry: false).showsHostApplication { ClubCreateHostApplicationLink(identity: identity, governance: hostApplication) }
+                }
+            }
+            .buttonStyle(.cy(.primary))
+            // mp-club r3 (MP create wxml:23, 27): both states end with the quiet secondary 返回上一页.
+            Button("team.page.goBack", action: goBack)
+                .buttonStyle(.cy(.secondary))
+                .accessibilityIdentifier("clubCreate.back")
+        } }.listRowBackground(Color.clear)
     }
 }
 

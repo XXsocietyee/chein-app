@@ -14,6 +14,10 @@ import SwiftUI
     let transfer: (ClubOpsGovernanceMember) -> AnyView
     let fallback: AnyView
     @Environment(\.clubFocusMemberID) private var focusMemberID
+    @Environment(\.locale) private var locale
+    /// pp2 (MP governance wxml:133-157): 选择成员 and 选择期限 open bottom sheets, not pushed lists.
+    @State private var memberSheet = false
+    @State private var durationSheet = false
     @State private var roster: ClubOpsGovernanceMembers?
     @State private var canBan = false
     @State private var failed = false
@@ -34,18 +38,26 @@ import SwiftUI
             if let roster, !roster.members.isEmpty {
                 // MP wxml:92 wx:if members.length — the card is hidden when there is nobody to act on.
                 Section {
-                    Picker(selection: $banMemberID) {
-                        Text("club.rolePicker.unselected").tag(Int?.none)
-                        ForEach(roster.members) { member in
-                            ClubOpsGovernanceCopy.member(member.nickname, id: member.id).tag(Int?.some(member.id))
-                        }
-                    } label: { Text("club.rolePicker.member") }
-                    .pickerStyle(.navigationLink)
+                    pickRow(Text("club.rolePicker.member"),
+                            value: banMember.map { ClubOpsGovernanceCopy.member($0.nickname, id: $0.id) } ?? Text("club.rolePicker.unselected")) {
+                        memberSheet = true
+                    }
                     .accessibilityIdentifier("clubOpsGov.card.member")
+                    .cyLayeredSheet(isPresented: $memberSheet) {
+                        CYPickerSheet(title: "club.rolePicker.member", options: memberOptions, selection: $banMemberID,
+                                      onClose: { memberSheet = false })
+                    }
                     if canBan {
-                        ClubOpsBanDurationPicker(days: $days)
-                            .pickerStyle(.navigationLink)
-                            .accessibilityIdentifier("clubOpsGov.card.duration")
+                        pickRow(ClubOpsGovernanceCopy.text("clubOpsGov.duration"),
+                                value: Text("clubOpsGov.days \(banDays)", tableName: "ClubOpsGovernance")) {
+                            durationSheet = true
+                        }
+                        .accessibilityIdentifier("clubOpsGov.card.duration")
+                        .cyLayeredSheet(isPresented: $durationSheet) {
+                            CYPickerSheet(title: "club.pp2.governance.duration", options: durationOptions,
+                                          selection: Binding<String?>(get: { String(banDays) }, set: { picked in if let picked { days = picked } }),
+                                          onClose: { durationSheet = false })
+                        }
                         LabeledContent {
                             banAction
                         } label: { Text("clubOpsGov.card.banReason") }
@@ -77,6 +89,40 @@ import SwiftUI
             }
         }
         .task(id: TaskKey(clubID: clubID, identity: identity, authorization: access.authorizationGeneration)) { await load() }
+    }
+    /// MP governance `row` + `row-pick` + slide-arrow: title left, the current pick (or 未选择) right.
+    private func pickRow(_ title: Text, value: Text, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: CYSpacing.sm) {
+                title.foregroundStyle(CYDS.Tone.text)
+                Spacer(minLength: CYSpacing.sm)
+                value.foregroundStyle(CYDS.Tone.text2)
+                    .multilineTextAlignment(.trailing)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: CYSpacing.minTouchTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+    /// MP `pickMember`: a member list; a blank nickname reads 成员 #id as on the card.
+    private var memberOptions: [(id: Int, title: String, detail: String?)] {
+        (roster?.members ?? []).map { (member: ClubOpsGovernanceMember) -> (id: Int, title: String, detail: String?) in
+            let title = member.nickname
+                ?? String(localized: LocalizedStringResource("clubOpsGov.memberNumber \(member.id.description)", table: "ClubOpsGovernance", locale: locale))
+            return (id: member.id, title: title, detail: nil)
+        }
+    }
+    /// MP `durationOptions`: 7 / 30 / 90 天 only.
+    private var durationOptions: [(id: String, title: String, detail: String?)] {
+        ClubGovernanceFormDraft.banDayChoices.map { (value: Int) -> (id: String, title: String, detail: String?) in
+            (id: String(value),
+             title: String(localized: LocalizedStringResource("clubOpsGov.days \(value)", table: "ClubOpsGovernance", locale: locale)),
+             detail: nil)
+        }
     }
     /// 填写原因并封禁 stays quiet until a ban member is chosen. 30 天 is already selected, so the
     /// action does not wait for another term. The ban control itself stays disabled while a write is in flight.
