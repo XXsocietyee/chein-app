@@ -262,7 +262,7 @@ private enum Cur6Chat {
             retryCategories: retry,
             tag: "茶",
             cityRole: "向导",
-            sortType: SearchMapSortChoice.popular.rawValue,
+            sortType: SearchMapSortChoice.nearest.rawValue,
             applyCityOptions: { _, _, _ in },
             apply: { _ in }
         )

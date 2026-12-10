@@ -10,12 +10,14 @@ final class SearchDiscoveryFilterParityTests: XCTestCase {
         XCTAssertFalse(SearchDiscoveryFilterParity.listSendsActivitySortType(.recent))
     }
 
-    func testMapSortStillHasNearestAndPopular() {
-        XCTAssertEqual(SearchDiscoveryFilterParity.mapSorts, [.nearest, .popular])
+    func testMapSortIsNearestOnly() {
+        XCTAssertEqual(SearchDiscoveryFilterParity.mapSorts, [.nearest])
         XCTAssertEqual(SearchMapSortChoice.nearest.rawValue, 1)
-        XCTAssertEqual(SearchMapSortChoice.popular.rawValue, 2)
-        XCTAssertEqual(SearchMapSortChoice.popular.zh, "最热")
-        XCTAssertEqual(SearchMapSortChoice.popular.en, "Popular")
+        XCTAssertEqual(SearchMapSortChoice.nearest.zh, "最近")
+        XCTAssertEqual(SearchMapSortChoice.nearest.en, "Nearest")
+        XCTAssertFalse(SearchDiscoveryFilterParity.mapSorts.map(\.zh).contains("最热"))
+        XCTAssertEqual(SearchDiscoveryFilterParity.searchPromptKey(onResults: false), "searchMap.placeholder.player")
+        XCTAssertEqual(SearchDiscoveryFilterParity.searchPromptKey(onResults: true), "searchMap.placeholder.results")
     }
 
     func testDiscoveryHasNoSortAndHidesEmptyCompetitionTag() throws {

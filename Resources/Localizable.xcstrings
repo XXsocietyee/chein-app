@@ -325502,6 +325502,22 @@
         }
       }
     },
+    "searchMap.placeholder.results" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search topics, activities, posts, clubs and merchants"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索主题、活动、帖文、俱乐部、商家"
+          }
+        }
+      }
+    },
     "searchMap.placeSelected" : {
       "localizations" : {
         "en" : {

@@ -57,7 +57,8 @@ import SwiftUI
         let scope: UUID
     }
     private var cityQuery: CityNodeSearchQuery? {
-        area.map { CityNodeSearchQuery(filter: filter, area: $0, tag: tag, cityRole: cityRole, sortType: sortType) }
+        // PG-007: the map request is always sort_type 1 (最近). 最热 is not offered.
+        area.map { CityNodeSearchQuery(filter: filter, area: $0, tag: tag, cityRole: cityRole, sortType: 1) }
     }
     private var visibleCityResults: CityNodeSearchResults? {
         guard let query = cityQuery, pagination.matches(query: query, scope: reader.scope,
@@ -332,10 +333,7 @@ import SwiftUI
         if mode == .city {
             Button { showsFilters = true } label: { Label("searchMap.filters", systemImage: "line.3.horizontal.decrease") }
                 .buttonStyle(.cy(.secondary, fullWidth: false)).accessibilityIdentifier("searchMap.filters")
-            Picker("searchMap.sort", selection: $sortType) {
-                Text("searchMap.nearest").tag(1)
-                Text("searchMap.popular").tag(2)
-            }.pickerStyle(.menu).accessibilityIdentifier("searchMap.sortPicker")
+            // MP searchmap keeps 最近 inside 筛选 only (index.wxml:207-215). There is no sort control on the map.
         }
     }
     private func selectedPlaceSummary(_ id: String, area: RoamSearchArea) -> some View {
@@ -739,7 +737,7 @@ import SwiftUI
     }
     private func performLoad() async {
         guard let area, reader.isConfigured else { return }
-        let query = CityNodeSearchQuery(filter: filter, area: area, tag: tag, cityRole: cityRole, sortType: sortType)
+        let query = CityNodeSearchQuery(filter: filter, area: area, tag: tag, cityRole: cityRole, sortType: 1)
         let capturedScope = reader.scope, areaRevision = reader.manualAreaRevision
         let ticket = gate.begin(scope: capturedScope)
         pagination.invalidate()
@@ -749,7 +747,7 @@ import SwiftUI
             if mode == .city {
                 let value = try await reader.citySearch(query)
                 guard gate.accepts(ticket, scope: reader.scope), reader.manualAreaRevision == areaRevision,
-                      self.area == area, filter == query.filter, tag == query.tag, cityRole == query.cityRole, sortType == query.sortType else { return }
+                      self.area == area, filter == query.filter, tag == query.tag, cityRole == query.cityRole, query.sortType == 1 else { return }
                 pagination.reset(query: query, scope: capturedScope, manualAreaRevision: areaRevision, result: value)
                 cityResults = value
             } else {
