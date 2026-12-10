@@ -13,6 +13,11 @@ import Core
 
 @MainActor
 final class CouponAndSponsoredRewardSafetySectionViewTests: XCTestCase {
+    // The status lines are catalog keys in the app's language; pin Chinese so the zh copy below is what we read.
+    private var savedLanguage: AppLanguage?
+    override func setUp() async throws { try await super.setUp(); savedLanguage = AppLanguageRuntime.active; AppLanguageRuntime.active = .simplifiedChinese }
+    override func tearDown() async throws { AppLanguageRuntime.active = savedLanguage; try await super.tearDown() }
+
     func testCompliantSampleSnapshotCoversAllFourSafetyPillars() {
         let snapshot = CouponAndSponsoredRewardSafetySnapshot.compliantSample
         XCTAssertTrue(snapshot.isAllCompliant)
