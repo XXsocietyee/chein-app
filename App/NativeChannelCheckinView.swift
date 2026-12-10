@@ -30,7 +30,7 @@ import SwiftUI
     private var available: Bool { current() && scene == .active }
     var body: some View {
         Form {
-            if !flow.isCurrent { Section { ContentUnavailableView("d7.checkin.unavailable", systemImage: "calendar.badge.checkmark") } }
+            if !flow.isCurrent { Section { CYEmptyState(systemImage: "calendar.badge.checkmark", "d7.checkin.unavailable") } }
             else {
                 notice
                 if let reminderDate {
@@ -86,12 +86,17 @@ import SwiftUI
         .onChange(of: current()) { _, valid in if !valid { stop() } }
         .onChange(of: scene) { _, value in if value != .active { stop() } }
         .onDisappear { stop() }
-        .cyDialogSheet(appLocalized("d7.checkin.retry.title", locale: locale), isPresented: $retry, titleVisibility: .visible) {
-            Button(appLocalized("d7.channelActivity.retry", locale: locale)) {
+        // std-refs Liquid Dark: non-destructive confirm = tier-1 floating dialog.
+        .cyRevolutConfirmModal(
+            isPresented: $retry,
+            title: appLocalized("d7.checkin.retry.title", locale: locale),
+            primaryTitle: appLocalized("d7.channelActivity.retry", locale: locale),
+            secondaryTitle: appLocalized("d7.channelActivity.cancel", locale: locale),
+            onPrimary: {
+                retry = false
                 run { current in await flow.retryOriginal(); guard current() else { return }; await refreshSettled() }
             }
-            Button(appLocalized("d7.channelActivity.cancel", locale: locale), role: .cancel) {}
-        }
+        )
     }
     @ViewBuilder private func statusSections(_ status: NativeChannelCheckinStatus) -> some View {
         Section {
@@ -132,7 +137,7 @@ import SwiftUI
         }
         Section {
             if status.history.isEmpty {
-                ContentUnavailableView("d7.checkin.history.empty", systemImage: "calendar")
+                CYEmptyState(systemImage: "calendar", "d7.checkin.history.empty")
             }
             ForEach(status.history) { day in historyRow(day) }
         } header: { Text("d7.checkin.history") }
@@ -204,7 +209,7 @@ import SwiftUI
     private var available: Bool { current() && service.isCurrent && scene == .active }
     var body: some View {
         List {
-            if !available { Section { ContentUnavailableView("d7.checkinRank.unavailable", systemImage: "list.number") } }
+            if !available { Section { CYEmptyState(systemImage: "list.number", "d7.checkinRank.unavailable") } }
             else {
                 if busy {
                     CYSkeleton(variant: .row, label: "d7.channelActivity.loading")
@@ -230,7 +235,7 @@ import SwiftUI
                         Section {
                             ForEach(page.list) { row($0) }
                             if page.list.isEmpty {
-                                ContentUnavailableView("d7.checkin.history.empty", systemImage: "person.2")
+                                CYEmptyState(systemImage: "person.2", "d7.checkin.history.empty")
                             }
                             if page.hasMore {
                                 Button("d7.checkinRank.showTop50") { Task { await load(50) } }

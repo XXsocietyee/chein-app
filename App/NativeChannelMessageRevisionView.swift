@@ -22,7 +22,7 @@ import SwiftUI
         List {
             if canRead {
                 if rows.isEmpty && !loading && !failed && !hasMore {
-                    ContentUnavailableView("d7.channelRevisions.empty", systemImage: "clock.arrow.circlepath").listRowBackground(Color.clear)
+                    CYEmptyState(systemImage: "clock.arrow.circlepath", "d7.channelRevisions.empty").listRowBackground(Color.clear)
                 } else {
                     ForEach(rows) { row in
                         Section { revisionRow(row) }

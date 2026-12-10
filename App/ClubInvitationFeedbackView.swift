@@ -267,6 +267,7 @@ struct ClubInvitationFeedbackDetailRoute: Identifiable, Equatable {
                 }
             }
         }
+        .socialLiquidCanvas()
         .navigationTitle(Text("club.inviteFeedback.title"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { presentation.appear(scope, active: scenePhase == .active) }
@@ -364,6 +365,7 @@ struct ClubInvitationFeedbackDetailRoute: Identifiable, Equatable {
                             }
                         }
                     }
+                    .socialLiquidCanvas()
                     .navigationTitle(Text("club.inviteFeedback.detail"))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .cancellationAction) {

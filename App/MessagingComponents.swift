@@ -475,7 +475,7 @@ struct MessagingSenderName: View {
             contentBody
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .socialLiquidCanvas()
         .themeDomain(.player)
         .cyPlainPlayer()
         .presentationDetents([.medium, .large])

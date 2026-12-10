@@ -191,7 +191,7 @@ import SwiftUI
                 .padding(.bottom, CYDS.Space.x8)
             }
             .scrollIndicators(.hidden)
-            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .socialLiquidCanvas()
             .appNavigationTitle("club.tab.title")
             .navigationBarTitleDisplayMode(.inline)
             .cyTransparentEdgeNav()
@@ -824,7 +824,7 @@ private struct CYTalentCreator: Identifiable, Hashable {
             .padding(.bottom, CYDS.Space.x8)
         }
         .scrollIndicators(.hidden)
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .socialLiquidCanvas()
         .navigationTitle(Text("square.talent.title"))
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
@@ -1102,7 +1102,7 @@ private struct CYTalentCreatorSheet: View {
             .padding(CYDS.Space.pageX)
             .padding(.top, CYDS.Space.x4)
         }
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .socialLiquidCanvas()
         .cyDomainScreen(.player)
     }
 }

@@ -115,6 +115,7 @@ public struct ReportAppealSheetView: View {
                     }
                 }
             }
+            .socialLiquidCanvas()
             .navigationTitle(sheetTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -136,6 +136,7 @@ struct ClubMembersView<Reader: ClubReading & ObservableObject>: View {
                             .accessibilityIdentifier("club.member.choice.customer")
                         }
                     }
+                    .socialLiquidCanvas()
                     .navigationTitle(appLocalized("club.members", locale: locale))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {

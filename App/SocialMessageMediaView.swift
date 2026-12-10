@@ -41,6 +41,7 @@ import ImageIO
             }.padding()
         }
         .modifier(SquareFlowSurfaceStyle())
+        .socialLiquidCanvas()
         .navigationTitle(Text("social.media.title")).navigationBarTitleDisplayMode(.inline).privacySensitive()
         .onChange(of: isMessageCurrent()) { _, _ in clear() }
         .onChange(of: reader.identity) { _, _ in clear() }

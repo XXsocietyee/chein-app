@@ -329,6 +329,7 @@ struct TeamMemberRow: View {
                     }
                 }
             }
+            .socialLiquidCanvas()
             .navigationTitle(Text(verbatim: actionTitle))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -417,6 +418,7 @@ struct TeamMemberRow: View {
                     }
                 }
             }
+            .socialLiquidCanvas()
             .navigationTitle(Text("team.invitePreview"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

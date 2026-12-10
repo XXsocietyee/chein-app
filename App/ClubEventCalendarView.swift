@@ -161,6 +161,7 @@ import SwiftUI
             if reportPresentation.presented == nil { model.suspend() }
         }
         .refreshable { closeReport(); destination = nil; await loadCalendar() }
+        .socialLiquidCanvas()
         .cyPageTitle("club.calendar.title")
     }
     @ViewBuilder private func calendar(_ snapshot: ClubEventCalendarSnapshot) -> some View {

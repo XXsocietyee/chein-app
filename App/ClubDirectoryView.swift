@@ -86,6 +86,7 @@ struct ClubDirectoryView<Reader: ClubReading & ObservableObject>: View {
         .onSubmit(of: .search) { submittedName = searchText.trimmingCharacters(in: .whitespacesAndNewlines) }
         .onChange(of: searchText) { _, value in if value.isEmpty { submittedName = "" } }
         .onChange(of: reader.clubIdentity) { _, _ in searchText = ""; submittedName = "" }
+        .socialLiquidCanvas()
         .cyDomainScreen(.player)
         .cyPageTitle("club.directory")
     }
@@ -137,6 +138,7 @@ struct ClubOwnedView<Reader: ClubReading & ObservableObject>: View {
                 .cyHeroDestination(id, in: hero)
         }
         .cyHideTabBar()
+        .socialLiquidCanvas()
         .cyDomainScreen(.player)
         .cyPageTitle("club.owned")
     }

@@ -336,7 +336,7 @@ struct ClubOperationsWorkspaceView: View {
             status
         }
         .scrollContentBackground(.hidden)
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .socialLiquidCanvas()
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if target == .create, createStepBar.step != nil, snapshot?.canCreate == true {
                 ClubCreateStepBarView(bar: createStepBar, submitting: loading, submitPhase: submitPhase)

@@ -421,6 +421,7 @@ struct ClubActionPanel: View {
                     }
                 }
             }
+            .socialLiquidCanvas()
             .navigationTitle(Text(LocalizedStringKey(actionKey(.apply))))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

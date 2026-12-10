@@ -118,6 +118,7 @@ struct IMConversationReadAllButtonToken: Equatable {
                 }
             }
             .listStyle(.insetGrouped)
+            .socialLiquidCanvas()
             .navigationTitle(Text("im.readAll.title"))
             .navigationBarTitleDisplayMode(.inline)
             .cyHaptic(.success, trigger: model.phase == .finished, where: CYHapticTransition.turnedOn)

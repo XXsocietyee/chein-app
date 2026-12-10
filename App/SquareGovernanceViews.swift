@@ -73,6 +73,7 @@ import SwiftUI
             }
         }
         .listStyle(.insetGrouped)
+        .socialLiquidCanvas()
         .cyPageTitle("mpd.postGov.title")
         .refreshable { await reload() }
         .task { await reload() }

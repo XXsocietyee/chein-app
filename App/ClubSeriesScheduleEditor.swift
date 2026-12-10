@@ -137,6 +137,7 @@ import SwiftUI
             }
             .environment(\.calendar, ClubSeriesScheduleDraft.calendar)
             .environment(\.timeZone, ClubSeriesScheduleDraft.timeZone)
+            .socialLiquidCanvas()
             .navigationTitle("club.schedule.title").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

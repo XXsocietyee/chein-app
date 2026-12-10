@@ -154,7 +154,7 @@ extension EnvironmentValues {
             .padding(.top, CYDS.Space.x3)
             .padding(.bottom, CYDS.Space.x8)
         }
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .socialLiquidCanvas()
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: reader.loading)
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: reader.expanded)
         // The enrollment UI test addresses navigationBars["Enrollment roster"].

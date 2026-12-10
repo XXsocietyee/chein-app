@@ -93,6 +93,7 @@ extension EnvironmentValues {
                             }
                         }
                     }
+                    .socialLiquidCanvas()
                     .navigationTitle(Text(verbatim: refundConfirmTitle(pending)))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {

@@ -107,7 +107,7 @@ import SwiftUI
                             }
                         }
                         if flow.state == .ready && flow.actions.isEmpty && !flow.readingCurrent && !flow.currentReadFailed {
-                            ContentUnavailableView("d7.channelModeration.historyEmpty", systemImage: "clock.arrow.circlepath")
+                            CYEmptyState(systemImage: "clock.arrow.circlepath", "d7.channelModeration.historyEmpty")
                         }
                         if flow.canReadMore { CYLoadMoreRow("d7.channelModeration.loadMore") { Task { await flow.loadMore() } } }
                     }

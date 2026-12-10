@@ -23122,6 +23122,23 @@
         }
       }
     },
+    "club.ai.style.label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channel style (optional)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "频道风格（选填）"
+          }
+        }
+      }
+    },
     "club.aiFeedback.copied": {
       "localizations": {
         "en": {
@@ -359356,6 +359373,40 @@
         }
       }
     },
+    "teamReport.why.missingTeam" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Team information is missing. Go back and open it again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "队伍信息缺失，请返回后重新打开"
+          }
+        }
+      }
+    },
+    "teamReport.why.network" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Network error. The report was not submitted. You can try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网络异常，举报没有提交成功，可以再试一次"
+          }
+        }
+      }
+    },
     "template.cap.emptyState": {
       "extractionState": "manual",
       "localizations": {
@@ -419183,6 +419234,23 @@
         }
       }
     },
+    "club.ai.duration.label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duration (min)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "时长（分钟）"
+          }
+        }
+      }
+    },
     "club.ai.generate": {
       "extractionState": "manual",
       "localizations": {
@@ -419383,6 +419451,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ · 约 %2$lld 分钟 · 小队可成行"
+          }
+        }
+      }
+    },
+    "club.ai.input.placeholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e.g. Jing'an, couples, evening city walk, 90 min"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "例如：静安 情侣 夜间 Citywalk 90分钟"
           }
         }
       }

@@ -95,6 +95,7 @@ import SwiftUI
             }
             Button("club.gov.refresh") { Task { await reload() } }.disabled(!loadKey.active || model.loading)
         }
+        .socialLiquidCanvas()
         .navigationTitle(Text("sessions.title", tableName: "ClubCalendarSessions")).navigationBarTitleDisplayMode(.inline)
         .task(id: loadKey) {
             model.invalidate(); model.bind(key)

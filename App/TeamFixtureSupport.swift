@@ -41,7 +41,7 @@ import SwiftUI
     }
     var body: some View {
         if let environment { TeamFixtureContent(environment: environment, destination: destination).environment(\.teamReformHooks, reformHooks) }
-        else { ContentUnavailableView("team.loadFailed", systemImage: "exclamationmark.triangle") }
+        else { CYEmptyState(systemImage: "exclamationmark.triangle", "team.loadFailed") }
     }
 }
 @MainActor private struct TeamFixtureContent: View {

@@ -41,6 +41,7 @@ struct ClubTopicGenericOpsSelection: Identifiable, Equatable {
     var body: some View {
         NavigationStack {
             form
+                .socialLiquidCanvas()
                 .navigationTitle(Text(title))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { toolbar }

@@ -176,7 +176,7 @@ struct ClubManagedProjectPermissions: Equatable {
             } }
             .accessibilityIdentifier("club.projects.empty")
         } else {
-            ContentUnavailableView("club.projects.emptyAssigned", systemImage: "folder")
+            CYEmptyState(systemImage: "folder", "club.projects.emptyAssigned")
                 .accessibilityIdentifier("club.projects.emptyAssigned")
         }
     }
@@ -285,6 +285,7 @@ struct ClubManagedProjectPermissions: Equatable {
                     if picker.purpose == .tools { Text("club.projects.selectSessionHint") }
                 }
             }
+            .socialLiquidCanvas()
             .navigationTitle(Text("club.topic.sessionPicker.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

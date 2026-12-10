@@ -53,6 +53,7 @@ private struct IMRecipientPreviewFixtureScreen: View {
                     .listRowBackground(CYColor.bgElevated)
                     .frame(minHeight: CurA11y.hit, alignment: .leading)
             }
+            .socialLiquidCanvas()
             .navigationTitle(Text("im.preview.section", tableName: "IMRecipientPreview")).navigationBarTitleDisplayMode(.inline)
             .accessibilityLabel(Text("im.preview.section", tableName: "IMRecipientPreview"))
             .accessibilityHint(Text("curA11y.imPreview.hint", tableName: "CurA11y"))

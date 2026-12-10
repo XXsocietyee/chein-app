@@ -30,6 +30,7 @@ struct ClubOperationsReviewView: View {
                 Section {} footer: { Text("club.ops.fixtureOnly") }
             }
         }
+        .socialLiquidCanvas()
         .navigationTitle(Text("club.ops.review"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

@@ -227,6 +227,7 @@ import SwiftUI
                         else { Text(verbatim: locale.pick("确认收尾后继续", "Confirm the wrap-up to continue")) }
                     }
                 }
+                .socialLiquidCanvas()
                 .navigationTitle(Text("club.topic.planFallback.title"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

@@ -66,6 +66,7 @@ import SwiftUI
                 rosterList
             }
         }
+        .socialLiquidCanvas()
         .navigationTitle(rosterNavigationTitle)
         .navigationBarTitleDisplayMode(.inline)
         .cyHideTabBar()

@@ -108,7 +108,7 @@ import SwiftUI
             .padding(.bottom, 96)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .socialLiquidCanvas()
         .cyFloatingPrimary {
             Button { guard visit.isCurrent, scenePhase == .active else { return }; confirming = true } label: {
                 CYBusyLabel(busy: flow.state == .saving) { Text(locale.pick("保存", "Save")) }
@@ -296,7 +296,7 @@ import SwiftUI
             .padding(.top, CYDS.Space.x3)
             .padding(.bottom, CYDS.Space.x8)
         }
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .socialLiquidCanvas()
         .navigationTitle(locale.pick("欢迎语保存记录", "Welcome message saves")).navigationBarTitleDisplayMode(.inline)
         .task { guard visit.isCurrent else { return }; active = true; await load() }
         .onDisappear { retire() }

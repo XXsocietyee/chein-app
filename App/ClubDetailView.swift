@@ -136,7 +136,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                         .padding(.bottom, CYDS.Space.x8)
                     }
                     .scrollIndicators(.hidden)
-                    .background(CYDS.Tone.bg.ignoresSafeArea())
+                    .socialLiquidCanvas()
                     .ignoresSafeArea(edges: .top)
                     .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tab)
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
@@ -338,7 +338,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
         case .posts:
             if community == nil {
                 CYGroupedSectionCard {
-                    ContentUnavailableView("club.detail.posts.unavailable", systemImage: "text.bubble")
+                    CYEmptyState(systemImage: "text.bubble", "club.detail.posts.unavailable")
                         .accessibilityIdentifier("club.detail.posts.unavailable")
                 }
             }

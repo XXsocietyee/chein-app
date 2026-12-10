@@ -89,6 +89,7 @@ private enum SocialGuideCopy {
                 Text("guideXcx.docs")
             }
         }
+        .socialLiquidCanvas()
         .cyPageTitle("social.guide.title") // PC-D-2-3
         .accessibilityIdentifier("social.guide")
         .cySheet(item: $openedDoc) { row in

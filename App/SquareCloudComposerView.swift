@@ -48,12 +48,14 @@ import SwiftUI
     var body: some View {
         NavigationStack(path: $path) {
             root
+                .socialLiquidCanvas()
                 .navigationTitle(Text(verbatim: screenTitle))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar(.visible, for: .navigationBar)
                 .toolbar { toolbar }
                 .navigationDestination(for: SquareCloudComposerRoute.self) { route in
                     destination(route)
+                        .socialLiquidCanvas()
                         .navigationTitle(Text(verbatim: screenTitle))
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar(.visible, for: .navigationBar)

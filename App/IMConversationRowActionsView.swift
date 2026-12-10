@@ -139,6 +139,7 @@ struct IMConversationRowButtonToken: Equatable {
                 }
             }
             .listStyle(.insetGrouped)
+            .socialLiquidCanvas()
             .navigationTitle(Text(LocalizedStringKey(titleKey)))
             .navigationBarTitleDisplayMode(.inline)
             .cyHaptic(.success, trigger: model.state, where: Self.acknowledged)

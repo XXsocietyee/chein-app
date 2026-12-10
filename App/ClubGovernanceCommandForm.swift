@@ -174,7 +174,7 @@ import SwiftUI
             .padding(.bottom, CYDS.Space.x8)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .socialLiquidCanvas()
         .background {
             if route.operation == .hostApply {
                 let context = hostMaterialsContext

@@ -146,6 +146,7 @@ import SwiftUI
                 }
             }
         }
+        .socialLiquidCanvas()
         .cyPageTitle("club.statsOverview.title")
         .task(id: expected) {
             guard let permit = model.activate(expected) else { return }

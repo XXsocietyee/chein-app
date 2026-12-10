@@ -846,7 +846,7 @@ struct ClubGovernanceReadView: View {
             .padding(.top, CYDS.Space.x3)
             .padding(.bottom, CYDS.Space.x8)
         }
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .socialLiquidCanvas()
         .modifier(ClubCustomerKeywordSearch(enabled: operation == .customers, text: customerKeywordBinding,
                                             submit: { loadCustomersNow() }))
         .safeAreaInset(edge: .bottom) { topicPrimaryFooter }
@@ -2058,7 +2058,7 @@ struct ClubGovernanceReadView: View {
                                 .padding(.top, CYDS.Space.x3)
                                 .padding(.bottom, CYDS.Space.x8)
                             }
-                            .background(CYDS.Tone.bg.ignoresSafeArea())
+                            .socialLiquidCanvas()
                             .cyPageTitle("club.topic.quick.more")
                         }
                     }
@@ -2426,7 +2426,7 @@ struct ClubGovernanceReadView: View {
                 .padding(.top, CYDS.Space.x3)
                 .padding(.bottom, CYDS.Space.x8)
             }
-            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .socialLiquidCanvas()
             .navigationTitle(Text("club.topic.sessionPicker.title"))
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -2560,7 +2560,7 @@ struct ClubGovernanceReadView: View {
         if rows.isEmpty {
             // WP-02: an empty editions list asks the server why (`edition-empty-reason.js`).
             if operation == .editions, let clubID = scope.clubID, clubID > 0 { ClubEditionEmptyReasonView(clubID: clubID, reload: { Task { await load() } }) }
-            else { ContentUnavailableView("club.gov.empty", systemImage: "tray") }
+            else { CYEmptyState(systemImage: "tray", "club.gov.empty") }
         }
         ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
             Section {
@@ -2693,7 +2693,7 @@ struct ClubGovernanceEventView: View {
             .padding(.top, CYDS.Space.x3)
             .padding(.bottom, CYDS.Space.x8)
         }
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .socialLiquidCanvas()
         .cyPageTitle("club.gov.events")
     }
 }
@@ -2875,7 +2875,7 @@ struct ClubGovernanceEventView: View {
             .padding(.top, CYDS.Space.x3)
             .padding(.bottom, CYDS.Space.x8)
         }
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .socialLiquidCanvas()
         .cyPageTitle("club.gov.story")
         .accessibilityIdentifier("club.gov.story")
         .task(id: signedOut) { if signedOut { await loadGuest() } else { guestPresentation = nil } }
