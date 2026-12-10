@@ -1131,11 +1131,10 @@ private struct ChatHistoryLoading: View {
 /// Empty transcript. G8 messages-square (MP im/chat/index.wxml:43 `cy-empty kind="empty" title="还没有消息"`): one title, no sub.
 private struct ChatHistoryEmpty: View {
     var body: some View {
-        ContentUnavailableView {
-            Label("messaging.history.empty", systemImage: "tray")
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("messaging.history.empty")
+        // pp8: Liquid Dark empty card (std-refs §10) in place of the system unavailable view.
+        CYLiquidEmptyState(systemImage: "tray", title: "messaging.history.empty")
+            .frame(minHeight: 280)
+            .accessibilityIdentifier("messaging.history.empty")
     }
 }
 
@@ -1143,13 +1142,9 @@ private struct ChatHistoryEmpty: View {
 /// The "load earlier" row above stays the way forward; nothing is shown as zero.
 private struct ChatHistoryUnknown: View {
     var body: some View {
-        ContentUnavailableView {
-            Label("im.chat.unknown.title", systemImage: "questionmark.bubble")
-        } description: {
-            Text("im.chat.unknown.hint")
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(IMChatSessionPage.unknownAccessibilityIdentifier)
+        CYLiquidEmptyState(systemImage: "questionmark.bubble", title: "im.chat.unknown.title", message: "im.chat.unknown.hint")
+            .frame(minHeight: 280)
+            .accessibilityIdentifier(IMChatSessionPage.unknownAccessibilityIdentifier)
     }
 }
 
@@ -1173,34 +1168,57 @@ private struct ChatHistoryStatus: View {
         default: return nil
         }
     }
+    /// pp8: drawn as the Liquid Dark empty card (std-refs §10: symbol circle, 22 pt title, grey body, one
+    /// secondary capsule) because the server reason is verbatim, which `CYLiquidEmptyState` does not take.
     var body: some View {
-        ContentUnavailableView {
-            Label {
-                Text(LocalizedStringKey(titleKey))
-                    .cyTextSwap(value: titleKey)
-            } icon: {
-                Image(systemName: issue.canRetry ? "exclamationmark.triangle" : "lock")
-                    .cyIconSwap(value: issue.canRetry)
-            }
-        } description: {
-            if let message = issue.message {
-                Text(verbatim: message)
-            } else if backKey == nil {
-                Text(LocalizedStringKey(issue.detailKey))
-            }
-        } actions: { CYStateActions {
+        VStack(spacing: CYDS.Space.x3) {
+            Image(systemName: issue.canRetry ? "exclamationmark.triangle" : "lock")
+                .cyText(.body, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text)
+                .frame(width: CYDS.Liquid.circleButton, height: CYDS.Liquid.circleButton)
+                .background(CYDS.Liquid.iconCircle, in: Circle())
+                .cyIconSwap(value: issue.canRetry)
+                .accessibilityHidden(true)
+            Text(LocalizedStringKey(titleKey))
+                .cyText(.sheetTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .cyTextSwap(value: titleKey)
+                .accessibilityAddTraits(.isHeader)
+            detailText
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text2)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
             if issue.canRetry {
-                Button("messaging.retry", action: retry)
-                    .buttonStyle(.cy(.secondary, fullWidth: false))
+                CYSecondaryButton("messaging.retry", fullWidth: false, action: retry)
                     .accessibilityIdentifier(identifier + ".retry")
+                    .padding(.top, CYDS.Space.x2)
             } else if let backKey {
-                Button(LocalizedStringKey(backKey)) { dismiss() }
-                    .buttonStyle(.cy(.secondary, fullWidth: false))
+                CYSecondaryButton(LocalizedStringKey(backKey), fullWidth: false) { dismiss() }
                     .accessibilityIdentifier(identifier + ".back")
+                    .padding(.top, CYDS.Space.x2)
             }
-        } }
+        }
+        .padding(.horizontal, CYDS.Space.x6)
+        .padding(.vertical, CYDS.Space.x8 + CYDS.Space.x2)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay {
+            RoundedRectangle(cornerRadius: CYDS.Liquid.tileRadius, style: .continuous)
+                .strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
+                .allowsHitTesting(false)
+        }
+        .padding(CYDS.Space.x4)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
+    }
+    @ViewBuilder private var detailText: some View {
+        if let message = issue.message {
+            Text(verbatim: message)
+        } else if backKey == nil {
+            Text(LocalizedStringKey(issue.detailKey))
+        }
     }
 }
 
@@ -1270,9 +1288,18 @@ private struct ChatHistoryStatus: View {
     }
 
     /// Every non-review state stays reachable. Confirm, retry, and verify still call the owner.
+    /// pp8 (std-common §6): grouped dark card on the black canvas instead of a default `Form`.
     private var statusForm: some View {
         NavigationStack {
-            Form { statusContent }
+            ScrollView {
+                CYGroupedCard {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) { statusContent }
+                        .padding(.horizontal, CYDS.Space.x4)
+                        .padding(.vertical, CYDS.Space.x2)
+                }
+                .padding(.horizontal, CYDS.Space.x4)
+                .padding(.top, CYDS.Space.x2)
+            }
                 .scrollContentBackground(.hidden)
                 .background(CYDS.Tone.bg)
                 .navigationTitle(Text("im.safety.title"))
@@ -1294,10 +1321,8 @@ private struct ChatHistoryStatus: View {
         case .resolving:
             ProgressView("im.safety.resolving").accessibilityIdentifier("im.safety.resolving")
         case .unavailable(let message):
-            Section {
-                Label("im.safety.unavailable", systemImage: "exclamationmark.circle").accessibilityIdentifier("im.safety.unavailable")
-                if let message, !message.isEmpty { Text(verbatim: message) }
-            }
+            Label("im.safety.unavailable", systemImage: "exclamationmark.circle").accessibilityIdentifier("im.safety.unavailable")
+            if let message, !message.isEmpty { Text(verbatim: message).foregroundStyle(CYDS.Tone.text2) }
         case .reviewing(_):
             EmptyView()
         case .submitting:
@@ -1306,35 +1331,37 @@ private struct ChatHistoryStatus: View {
             ProgressView("im.safety.verifying").accessibilityIdentifier("im.safety.verifying")
         case .acknowledged(let action):
             let copy = IMSafetyCopy(action)
-            Section {
-                Label(LocalizedStringKey(copy.doneKey), systemImage: "checkmark.circle").accessibilityIdentifier("im.safety.done")
-                if let key = copy.doneDetailKey { Text(LocalizedStringKey(key)) }
-            }
-            Button("action.close") { dismiss() }.accessibilityIdentifier("im.safety.doneClose")
+            Label(LocalizedStringKey(copy.doneKey), systemImage: "checkmark.circle").accessibilityIdentifier("im.safety.done")
+            if let key = copy.doneDetailKey { Text(LocalizedStringKey(key)).foregroundStyle(CYDS.Tone.text2) }
+            Button("action.close") { dismiss() }
+                .buttonStyle(CYDSButtonStyle(kind: .primary))
+                .accessibilityIdentifier("im.safety.doneClose")
         case .rejected(let action, let message):
-            Section {
-                Label(LocalizedStringKey(IMSafetyCopy(action).failureKey), systemImage: "xmark.octagon").accessibilityIdentifier("im.safety.rejected")
-                if let message, !message.isEmpty { Text(verbatim: message) }
-                Button("im.safety.retrySame") { run { await model.owner.retryUnchanged() } }.accessibilityIdentifier("im.safety.retry")
-            }
+            Label(LocalizedStringKey(IMSafetyCopy(action).failureKey), systemImage: "xmark.octagon").accessibilityIdentifier("im.safety.rejected")
+            if let message, !message.isEmpty { Text(verbatim: message).foregroundStyle(CYDS.Tone.text2) }
+            Button("im.safety.retrySame") { run { await model.owner.retryUnchanged() } }
+                .buttonStyle(CYDSButtonStyle(kind: .secondary))
+                .accessibilityIdentifier("im.safety.retry")
         case .outcomeUnknown(let action):
-            Section {
-                Label("im.safety.unknown", systemImage: "questionmark.circle").accessibilityIdentifier("im.safety.unknown")
-                if case .report = action {
-                    Text("im.safety.unknownReport")
-                } else if case .reportWithReason = action {
-                    Text("im.safety.unknownReport")
-                } else {
-                    Text("im.safety.unknownHint")
-                    Button("im.safety.verify") { run { await model.owner.verify() } }.accessibilityIdentifier("im.safety.verify")
-                }
-                Button("im.safety.retrySame") { run { await model.owner.retryUnchanged() } }.accessibilityIdentifier("im.safety.retry")
+            Label("im.safety.unknown", systemImage: "questionmark.circle").accessibilityIdentifier("im.safety.unknown")
+            if case .report = action {
+                Text("im.safety.unknownReport").foregroundStyle(CYDS.Tone.text2)
+            } else if case .reportWithReason = action {
+                Text("im.safety.unknownReport").foregroundStyle(CYDS.Tone.text2)
+            } else {
+                Text("im.safety.unknownHint").foregroundStyle(CYDS.Tone.text2)
+                Button("im.safety.verify") { run { await model.owner.verify() } }
+                    .buttonStyle(CYDSButtonStyle(kind: .secondary))
+                    .accessibilityIdentifier("im.safety.verify")
             }
+            Button("im.safety.retrySame") { run { await model.owner.retryUnchanged() } }
+                .buttonStyle(CYDSButtonStyle(kind: .secondary))
+                .accessibilityIdentifier("im.safety.retry")
         case .notApplied:
-            Section {
-                Label("im.safety.notApplied", systemImage: "arrow.uturn.backward.circle").accessibilityIdentifier("im.safety.notApplied")
-                Button("im.safety.retrySame") { run { await model.owner.retryUnchanged() } }.accessibilityIdentifier("im.safety.retry")
-            }
+            Label("im.safety.notApplied", systemImage: "arrow.uturn.backward.circle").accessibilityIdentifier("im.safety.notApplied")
+            Button("im.safety.retrySame") { run { await model.owner.retryUnchanged() } }
+                .buttonStyle(CYDSButtonStyle(kind: .secondary))
+                .accessibilityIdentifier("im.safety.retry")
         }
     }
 

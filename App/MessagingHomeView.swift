@@ -17,8 +17,9 @@ struct MessagingHomeView: View {
     var merchantChrome = false
     private let identity: MessagingReadIdentity?
     init(reader:any MessagingReading,mediaReader:(any SocialMessageMediaReading)?=nil,senderForConversation:((Int)->MessageActionCoordinator?)?=nil,expanded:IMExpandedNavigationContext?=nil,squareDestination:((@escaping () -> Void) -> AnyView)?=nil,emptyFeedAction:(() -> Void)?=nil,predictionEntry:(() -> AnyView)?=nil,merchantChrome:Bool=false) { self.reader=reader;self.mediaReader=mediaReader;self.senderForConversation=senderForConversation;self.expanded=expanded;self.squareDestination=squareDestination;self.emptyFeedAction=emptyFeedAction;self.predictionEntry=predictionEntry;self.merchantChrome=merchantChrome;identity=reader.identity }
-    /// MP im/list index.wxml: one column under the 消息 title. 收件箱 lists conversations. 发件箱 does not.
-    /// Coop invite rows and 预测待答 are not painted here. `predictionEntry` stays on the initializer so hosts compile.
+    /// MP im/list index.wxml (top to bottom): 消息 title, 收件箱/发件箱 tabs, 预测待答 (merchant, pending only),
+    /// the 协作邀请 strip (host `imCoopInviteStrip`, reads the existing `/api/coop/list`), then conversation rows.
+    /// 收件箱 lists conversations; 发件箱 shows only the invites I sent.
     @State private var box: MessagingBox = .inbox
     @State private var inboxUnread = 0
     /// mp-states-b (sweep 11-29 00:30 P3, P41): signed out, the locked state replaces the whole content area, so the
@@ -50,11 +51,11 @@ struct MessagingHomeView: View {
             expanded: expanded,
             squareDestination: squareDestination,
             emptyFeedAction: emptyFeedAction,
+            predictionEntry: predictionEntry,
             box: $box,
             inboxUnread: inboxUnread
         )
         .id(identity)
-        .background(CYDS.Tone.bg)
     }
 }
 
@@ -66,8 +67,11 @@ private struct MessagingConversationListView: View {
     var expanded: IMExpandedNavigationContext? = nil
     var squareDestination: ((@escaping () -> Void) -> AnyView)? = nil
     var emptyFeedAction: (() -> Void)? = nil
+    var predictionEntry: (() -> AnyView)? = nil
     @Binding var box: MessagingBox
     let inboxUnread: Int
+    /// pp8 (MP im/list/index.wxml:30-73): the host's coop-invite strip; nil keeps the plain column.
+    @Environment(\.imCoopInviteStrip) private var coopInviteStrip
     @State private var showsSquare = false
     @State private var opened: OpenedConversation?
     @State private var rowAction: IMConversationRowActionPresentation?
@@ -87,6 +91,7 @@ private struct MessagingConversationListView: View {
     var body: some View {
         VStack(spacing: 0) {
             boxTabBar
+            mpHeaderEntries
             MessagingReadScreen(
                 reader: reader,
                 accessibilityPrefix: "messaging.list",
@@ -97,13 +102,12 @@ private struct MessagingConversationListView: View {
                 case .inbox:
                     inboxList(conversations)
                 case .outbox:
-                    outboxEmpty
+                    outboxContent
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(CYDS.Tone.bg)
         // MP im/list/index.wxml: the cy-nav-bar title is only 消息.
         // MP im/list/index.js:268-276: the 收件箱 tab badge sums unread over unmuted conversations.
         .preference(key: MessagingInboxUnreadKey.self, value: MessagingInboxUnreadKey.unread(listModel.value))
@@ -154,6 +158,33 @@ private struct MessagingConversationListView: View {
         .accessibilityIdentifier("messaging.list.scope")
     }
 
+    /// pp8 (MP im/list/index.wxml:15-73): 预测待答 sits under the tabs, then the 收件箱 invite strip, above every row.
+    @ViewBuilder private var mpHeaderEntries: some View {
+        if let predictionEntry {
+            predictionEntry()
+                .padding(.horizontal, CYDS.Space.x4)
+                .padding(.top, CYDS.Space.x2)
+        }
+        if box == .inbox, let coopInviteStrip {
+            coopInviteStrip()
+                .environment(\.imCoopInviteDirection, .received)
+                .padding(.horizontal, CYDS.Space.x4)
+        }
+    }
+
+    /// MP im/list/index.wxml:30,108-114: 发件箱 shows my sent invites (strip) or 还没有发出的邀请.
+    @ViewBuilder private var outboxContent: some View {
+        if let coopInviteStrip {
+            ScrollView {
+                coopInviteStrip()
+                    .environment(\.imCoopInviteDirection, .sent)
+                    .padding(.horizontal, CYDS.Space.x4)
+            }
+        } else {
+            outboxEmpty
+        }
+    }
+
     /// MP index.js isVisible: type 4 group chats are not painted in this list.
     private func visibleConversations(_ conversations: [MessagingConversation]) -> [MessagingConversation] {
         conversations.filter { $0.kind != .group }
@@ -186,7 +217,6 @@ private struct MessagingConversationListView: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .background(CYDS.Tone.bg)
     }
 
     private func conversationRow(_ conversation: MessagingConversation) -> some View {
@@ -218,35 +248,40 @@ private struct MessagingConversationListView: View {
 
     private var outboxEmpty: some View {
         ScrollView {
-            CYEmptyState(systemImage: "tray", "im.list.box.outboxEmpty")
+            CYLiquidEmptyState(systemImage: "tray", title: "im.list.box.outboxEmpty")
                 .frame(maxWidth: .infinity, minHeight: 280)
+                .padding(.horizontal, CYDS.Space.x4)
                 .accessibilityIdentifier("messaging.list.outboxEmpty")
         }
-        .background(CYDS.Tone.bg)
     }
 
     /// Mini-program inbox empty: 还没有消息, and 去发现找人 when the host grants the feed.
+    /// Liquid Dark empty card (std-refs §10); the CTA shows only when the host grants the feed.
     @ViewBuilder private func inboxEmpty(_ conversations: [MessagingConversation]) -> some View {
-        ContentUnavailableView {
-            Label("messaging.empty.all", systemImage: "bubble.left.and.bubble.right")
-        } actions: { CYStateActions {
-            if squareDestination != nil || emptyFeedAction != nil {
-                Button("im.inbox.emptySquare", systemImage: "person.2") {
-                    guard listModel.appearance != nil, !showsSquare,
-                          reader.isConfigured, reader.identity != nil,
-                          listModel.loadedInput == MessagingReadScreenInput(reader: reader, refreshRevision: 0),
-                          let loaded = listModel.value,
-                          visibleConversations(loaded).isEmpty,
-                          visibleConversations(conversations).isEmpty,
-                          IMInboxSummary(conversations: conversations).rows(for: .direct).isEmpty else { return }
-                    if let emptyFeedAction { emptyFeedAction(); return }
-                    showsSquare = true
-                }
-                .buttonStyle(.cy(.primary, fullWidth: false))
-                .accessibilityIdentifier("messaging.list.emptySquare")
-            }
-        } }
+        let offersFeed = squareDestination != nil || emptyFeedAction != nil
+        let feedTitle: LocalizedStringKey? = offersFeed ? LocalizedStringKey("im.inbox.emptySquare") : nil
+        let feedAction: (() -> Void)? = offersFeed ? { openEmptyFeed(conversations) } : nil
+        CYLiquidEmptyState(
+            systemImage: "bubble.left.and.bubble.right",
+            title: "messaging.empty.all",
+            actionTitle: feedTitle,
+            showsOr: false,
+            actionIdentifier: "messaging.list.emptySquare",
+            action: feedAction
+        )
         .accessibilityIdentifier("messaging.list.empty")
+    }
+
+    private func openEmptyFeed(_ conversations: [MessagingConversation]) {
+        guard listModel.appearance != nil, !showsSquare,
+              reader.isConfigured, reader.identity != nil,
+              listModel.loadedInput == MessagingReadScreenInput(reader: reader, refreshRevision: 0),
+              let loaded = listModel.value,
+              visibleConversations(loaded).isEmpty,
+              visibleConversations(conversations).isEmpty,
+              IMInboxSummary(conversations: conversations).rows(for: .direct).isEmpty else { return }
+        if let emptyFeedAction { emptyFeedAction(); return }
+        showsSquare = true
     }
 
     /// MP index.wxml swipe panel, trailing edge first: 删除, then 免打扰 / 恢复提醒, then 标已读.
