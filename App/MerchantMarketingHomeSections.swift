@@ -105,7 +105,7 @@ extension EnvironmentValues {
                 }
             }
         }
-        Section("merchantMarketing.coupons") {
+        Section {
             if home.hasCouponDeck {
                 // MP pages/merchant/marketing/index.wxml:104-129: 3-layer stacked coupon deck (deck-ghost--2, deck-ghost--1, deck-card).
                 ZStack(alignment: .bottom) {
@@ -138,23 +138,10 @@ extension EnvironmentValues {
                         Text(verbatim: MerchantOpsCopy.text("merchantOps.marketing.coupon.live %lld", home.coupons.couponCount))
                             .cyText(.sectionTitle)
                             .foregroundStyle(CYColor.textPrimary)
-                        HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
-                            Text(verbatim: MerchantOpsCopy.text("merchantOps.marketing.coupon.counts %lld %lld", home.coupons.received, home.coupons.verified))
-                                .cyText(.meta)
-                                .monospacedDigit()
-                                .foregroundStyle(CYColor.textSecondary)
-                            Spacer(minLength: CYSpacing.xs)
-                            if let rate = home.verifiedAfterReceivePercent {
-                                Text(verbatim: MerchantOpsCopy.text("merchantOps.marketing.coupon.rate %lld", rate))
-                                    .cyText(.caption, weight: .medium)
-                                    .monospacedDigit()
-                                    .foregroundStyle(CYColor.textPrimary)
-                                    .padding(.horizontal, CYSpacing.sm)
-                                    .padding(.vertical, CYSpacing.xxs)
-                                    .background(Capsule().fill(CYColor.bgRaised))
-                                    .accessibilityIdentifier("merchantOps.marketing.coupon.rate")
-                            }
-                        }
+                        Text(verbatim: MerchantOpsCopy.text("merchantOps.marketing.coupon.counts %lld %lld", home.coupons.received, home.coupons.verified))
+                            .cyText(.meta)
+                            .monospacedDigit()
+                            .foregroundStyle(CYColor.textSecondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(CYSpacing.lg)
@@ -170,10 +157,34 @@ extension EnvironmentValues {
                 .accessibilityElement(children: .combine).accessibilityIdentifier("merchantOps.marketing.couponDeck")
                 .accessibilityAddTraits(links != nil ? .isButton : [])
             } else {
-                VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    Text(verbatim: MerchantOpsCopy.text("merchantOps.marketing.coupon.empty.title")).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
-                    Text(verbatim: MerchantOpsCopy.text("merchantOps.marketing.coupon.empty.body")).cyText(.meta).foregroundStyle(CYColor.textTertiary)
-                }.accessibilityElement(children: .combine).accessibilityIdentifier("merchantOps.marketing.coupon.empty")
+                // pp5 (marketing/index.wxml:111-128): the deck and its empty state are one entry — 还没有优惠券 opens
+                // coupon management too.
+                Button { if links != nil { onPush(.coupons) } } label: {
+                    VStack(spacing: CYSpacing.sm) {
+                        CYEmptyIllustration(kind: .ticket, size: 72)
+                        Text(verbatim: MerchantOpsCopy.text("merchantOps.marketing.coupon.empty.title"))
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYColor.textPrimary)
+                            .cyWrapText(alignment: .center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, CYSpacing.sm)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.cyPressable)
+                .disabled(links == nil)
+                .accessibilityElement(children: .combine).accessibilityIdentifier("merchantOps.marketing.coupon.empty")
+            }
+        } header: {
+            // Source `.sec-head` 优惠券 with the same-batch 领取后核销 N% on the right (`.sec-more`).
+            HStack {
+                Text("merchantMarketing.coupons")
+                Spacer(minLength: CYSpacing.sm)
+                if home.hasCouponDeck, let rate = home.verifiedAfterReceivePercent {
+                    Text(verbatim: MerchantOpsCopy.text("merchantOps.marketing.coupon.rate %lld", rate))
+                        .monospacedDigit()
+                        .accessibilityIdentifier("merchantOps.marketing.coupon.rate")
+                }
             }
         }
         Section(MerchantOpsCopy.text("merchantOps.marketing.coop.title")) {
@@ -203,15 +214,10 @@ extension EnvironmentValues {
                         }
                         Spacer(minLength: CYSpacing.md)
                         HStack(alignment: .bottom, spacing: CYSpacing.sm) {
-                            VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-                                Text("merchant.marketing.enterCoop")
-                                    .cyText(.sectionTitle)
-                                    .foregroundStyle(Color.white)
-                                Text(verbatim: locale.language.languageCode?.identifier == "zh" ? "查看开放商机与发给我的邀约" : "Open opportunities & invites")
-                                    .cyText(.meta)
-                                    .foregroundStyle(Color.white.opacity(0.86))
-                                    .lineLimit(1)
-                            }
+                            // Source `.coop-copy` carries the title only (owner M-23).
+                            Text("merchant.marketing.enterCoop")
+                                .cyText(.sectionTitle)
+                                .foregroundStyle(Color.white)
                             Spacer(minLength: CYSpacing.xs)
                             Image(systemName: "arrow.right")
                                 .cyText(.meta, weight: .semibold)
