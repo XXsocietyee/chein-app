@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum PlayerJourneyRoute: Hashable {
     case play(ParticipationPlayEntry), history(PlaySessionScope), memberTemplate(MemberPlayTemplateID), verification, support, ticketWallet
@@ -100,8 +101,8 @@ extension AppSession {
     }
 }
 
-/// MP deep link `subpackageMember/mycanyuinfo/mycanyuinfo?id=` (PLY-23-1): the participation detail as a pushed page,
-/// with the same routes as the 我的参与 sheet.
+/// MP deep link `subpackageMember/mycanyuinfo/mycanyuinfo?id=` is a shell: page title 参与详情 and the same
+/// participation detail the 我的参与 sheet already hosts. It is not a second detail page.
 @MainActor struct SessionParticipationDetailHost: View {
     let id: Int
     @EnvironmentObject private var session: AppSession
@@ -295,13 +296,11 @@ extension AppSession {
     @State private var loading = false
     @State private var issue: ParticipationLoadIssue?
     @State private var generation = UUID()
-    /// R7-MEM-22-1: MP mycanyu onShow reloads after a pushed play or wallet route; that reload keeps rows and shows no pill.
+    /// mycanyu onShow reloads after a pushed route. Rows stay; the refreshing line shows while the new read is in flight.
     @State private var hasAppeared = false
-    @State private var quietReload = false
     @Environment(\.participationBundleEntryEnabled) private var bundleEntryEnabled
     @Environment(\.participationCharacterProbe) private var characterProbe
     @Environment(\.participationModifyEditor) private var modifyEditor
-    @Environment(\.locale) private var locale
     var body: some View {
         List {
             // mp-mine r3: MP mycanyu sits behind its login gate; signed out, only the sign-in state shows (no tabs).
@@ -322,7 +321,8 @@ extension AppSession {
             }
             else if let rows, rowsScope == reader.scope {
                 let visible = rows.filter { filter.matches($0) }
-                if loading && !quietReload {
+                if loading {
+                    // Source mycanyu `refreshing`: the float 「正在更新参与记录…」stays up while a snapshot reloads.
                     Text("playerJourney.parity.refreshing").cyText(.bodyCompact).foregroundStyle(.secondary)
                         .accessibilityIdentifier("playerJourney.refreshing")
                 }
@@ -332,26 +332,16 @@ extension AppSession {
                         .listRowBackground(Color.clear)
                 }
                 ForEach(visible) { row in
-                    VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                        Button { returnFocusID = row.id; selected = Selection(record: row, scope: reader.scope) } label: { ParticipationRow(record: row) }
-                            .buttonStyle(.plain).accessibilityIdentifier("playerJourney.participation.\(row.id)")
-                            .accessibilityFocused($focusedParticipationID, equals: row.id)
-                        // MP mycanyu「查看报名凭证」→ 票夹 focused on this registration (PLY-22-1).
-                        // NAT-17 (native-r2): a system bordered button, not a drawn capsule.
-                        // mp-mine r3: MP shows it only when the row has a registration id (`voucherAvailable`).
-                        if row.id > 0 {
-                            Button("playerJourney.viewVoucher") { open(.ticket(registrationID: row.id)) }
-                                .buttonStyle(.cy(.secondary))
-                                .accessibilityLabel(Text(verbatim: voucherLabel(row)))
-                            .accessibilityIdentifier("playerJourney.viewVoucher.\(row.id)")
-                        }
-                    }
+                    ParticipationRow(record: row, focusedParticipationID: $focusedParticipationID, onOpen: {
+                        returnFocusID = row.id
+                        selected = Selection(record: row, scope: reader.scope)
+                    }, onVoucher: row.id > 0 ? { open(.ticket(registrationID: row.id)) } : nil)
                 }
             } else if let issue { ParticipationIssueView(issue: issue, retry: { Task { await load() } }, signIn: signIn) }
         }.cyGroupedSurface()
         .cyDomainScreen(.player)
         .cyPageTitle("playerJourney.participations")
-        // A re-run of this task on return (same scope, rows loaded) leaves the quiet onAppear reload to keep the rows.
+        // Returning to the page reloads in place. The refreshing line stays visible, and the rows stay until the read finishes.
         .task(id: reader.scope) {
             guard rows == nil || rowsScope != reader.scope else { return }
             resetPresentation(); rows = nil; await load()
@@ -361,7 +351,7 @@ extension AppSession {
         .onAppear {
             defer { hasAppeared = true }
             guard hasAppeared, rows != nil, rowsScope == reader.scope, selected == nil, !loading else { return }
-            Task { quietReload = true; await load(); quietReload = false }
+            Task { await load() }
         }
         .onDisappear { generation = UUID() }
         .cySheet(item: $selected, onDismiss: {
@@ -389,11 +379,6 @@ extension AppSession {
             .presentationDetents([.large]).presentationDragIndicator(.visible)
         }
     }
-    /// G6-a11y: every row has the same 查看报名凭证 button, so VoiceOver names the participation it belongs to.
-    private func voucherLabel(_ row: ParticipationRecord) -> String {
-        let name = row.name ?? appLocalized("playerJourney.sourceUntitled", locale: locale)
-        return appJoinedPair(appLocalized("playerJourney.viewVoucher", locale: locale), name, locale: locale)
-    }
     private func resetPresentation() {
         nextRoute = nil; returnFocusID = nil; focusedParticipationID = nil; selected = nil
     }
@@ -415,14 +400,19 @@ extension AppSession {
 }
 private struct ParticipationRow: View {
     let record: ParticipationRecord
+    var focusedParticipationID: AccessibilityFocusState<Int?>.Binding
+    var onOpen: () -> Void
+    /// MP `viewVoucher` (`catchtap`): the ghost button sits in the text column and does not open the detail.
+    var onVoucher: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
     var body: some View {
-        // Source mycanyu card: cover on the left, then state badge, name, "MM.DD – MM.DD" and "type · address" on the right.
+        // Source mycanyu card: cover on the left, then state badge, name, "MM.DD - MM.DD" and "type · address" on the right.
         // Accessibility sizes stack the cover above the text so the name never squeezes.
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.md))
                                                   : AnyLayout(HStackLayout(alignment: .center, spacing: CYSpacing.md))
         layout {
-            // Source cover: imgUrl || imgArr, else the default route cover; iOS shows a neutral placeholder.
+            // Source cover: imgUrl || imgArr, else the default route cover.
             Group {
                 if let url = QuestifyCardArtwork.safeURL(record.cover) {
                     QuestifyCardArtwork(url: url, height: 136).accessibilityIdentifier("playerJourney.row.cover")
@@ -432,38 +422,61 @@ private struct ParticipationRow: View {
             }
             .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 150)
             VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                ParticipationStatusBadge(status: record.participationStatus(), detail: false)
-                Group {
-                    if let name = record.name { Text(verbatim: name) } else { Text("playerJourney.sourceUntitled") }
+                Button(action: onOpen) {
+                    VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                        ParticipationStatusBadge(status: record.participationStatus(), detail: false)
+                        Group {
+                            if let name = record.name { Text(verbatim: name) }
+                            else { Text(verbatim: Self.untitledName(locale: locale)) }
+                        }
+                        .cyText(.cardTitle).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                        // A completed row whose dates are 时间待定 hides the date line.
+                        let finished = record.participationStatus().state == .completed
+                        let range = ParticipationDateText.range(start: record.order.ownerStartDate, end: record.order.ownerEndDate)
+                        if range != nil || !finished {
+                            Label {
+                                if let range { Text(verbatim: range).monospacedDigit().accessibilityLabel(Self.spokenRange(range)) }
+                                else { Text("playerJourney.timeTBD") }
+                            } icon: { ParticipationMPGlyph(image: MPAsset.BrandLogo.dCyIcon) }
+                            .cyText(.meta).foregroundStyle(.secondary)
+                        }
+                        Label {
+                            Text(LocalizedStringKey(record.modeKey))
+                                + Text(verbatim: " · ")
+                                + (record.address.map { Text(verbatim: $0) } ?? Text("playerJourney.placeTBD"))
+                        } icon: { ParticipationMPGlyph(image: MPAsset.BrandLogo.dCyIcon2) }
+                        .cyText(.meta).foregroundStyle(.secondary)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        // Verification badge 已核销 / 未核销 / —. A completed row shows only 已核销.
+                        if !finished || record.order.verificationStatus == 1 {
+                            CYStatusChip(LocalizedStringKey(record.verificationKey))
+                                .accessibilityIdentifier("playerJourney.row.verification")
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
                 }
-                .cyText(.cardTitle).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
-                // MP f5e68c10 B7: a completed row without dates hides the date line (no 时间待定).
-                let finished = record.participationStatus().state == .completed
-                let range = ParticipationDateText.range(start: record.order.ownerStartDate, end: record.order.ownerEndDate)
-                if range != nil || !finished {
-                    Label {
-                        if let range { Text(verbatim: range).monospacedDigit().accessibilityLabel(Self.spokenRange(range)) }
-                        else { Text("playerJourney.timeTBD") }
-                    } icon: { ParticipationMPGlyph(image: MPAsset.BrandLogo.dCyIcon) }
-                    .cyText(.meta).foregroundStyle(.secondary)
-                }
-                Label {
-                    Text(LocalizedStringKey(record.modeKey))
-                        + Text(verbatim: " · ")
-                        + (record.address.map { Text(verbatim: $0) } ?? Text("playerJourney.placeTBD"))
-                } icon: { ParticipationMPGlyph(image: MPAsset.BrandLogo.dCyIcon2) }
-                .cyText(.meta).foregroundStyle(.secondary)
-                // MP verification badge 已核销 / 未核销 / — (mycanyu.js:113-114, PLY-22-2). f5e68c10 B7: a completed row
-                // shows only 已核销; 未核销 and — are hidden there.
-                if !finished || record.order.verificationStatus == 1 {
-                    CYStatusChip(LocalizedStringKey(record.verificationKey))
-                        .accessibilityIdentifier("playerJourney.row.verification")
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("playerJourney.participation.\(record.id)")
+                .accessibilityFocused(focusedParticipationID, equals: record.id)
+                if let onVoucher {
+                    Button("playerJourney.viewVoucher", action: onVoucher)
+                        .buttonStyle(.cy(.text, fullWidth: false))
+                        .accessibilityLabel(Text(verbatim: voucherLabel))
+                        .accessibilityIdentifier("playerJourney.viewVoucher.\(record.id)")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
-        .accessibilityElement(children: .combine)
+    }
+    /// mycanyu.js `source.name || '活动信息待补充'`.
+    static func untitledName(locale: Locale) -> String {
+        PlayAreaPopupCopy.text("活动信息待补充", "Activity details pending", locale: locale)
+    }
+    private var voucherLabel: String {
+        let name = record.name ?? Self.untitledName(locale: locale)
+        return appJoinedPair(appLocalized("playerJourney.viewVoucher", locale: locale), name, locale: locale)
     }
 }
 extension ParticipationRow {
@@ -498,7 +511,135 @@ private struct ParticipationCoverPlaceholder: View {
             .accessibilityHidden(true).accessibilityIdentifier("playerJourney.row.coverPlaceholder")
     }
 }
-/// Internal so the `mycanyuinfo?id=` deep link can push it through `SessionParticipationDetailHost`.
+/// scene-member-participation-detail: name and date on the title row, then one card for the cover,
+/// mode, status, description, 最终分配节点 and 接待时间.
+private struct ParticipationDetailInfoCard: View {
+    let detail: ParticipationDetail
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let record = detail.record
+        Section {
+            VStack(alignment: .leading, spacing: CYSpacing.md) {
+                titleRow(record)
+                cardBody(record)
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
+    private func titleRow(_ record: ParticipationRecord) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CYSpacing.md))
+        return layout {
+            Group {
+                if let name = record.name { Text(verbatim: name) }
+                else { Text("playerJourney.parity.unknownTopic") }
+            }
+            .cyText(.display)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+            TimelineView(.periodic(from: Date(), by: 60)) { clock in
+                ParticipationScheduleBadge(presentation: ProfileParticipationSchedule(
+                    start: record.order.ownerStartDate, end: record.order.ownerEndDate).presentation(now: clock.date),
+                    isTopic: record.isTopic)
+            }
+        }
+    }
+
+    private func cardBody(_ record: ParticipationRecord) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: CYSpacing.md))
+        return VStack(alignment: .leading, spacing: CYSpacing.md) {
+            layout {
+                if let url = QuestifyCardArtwork.safeURL(record.cover) {
+                    CYAsyncImage(url: url) { phase in
+                        if let image = phase.image {
+                            image.resizable().scaledToFill()
+                        } else {
+                            Color(uiColor: .tertiarySystemFill)
+                        }
+                    }
+                    .frame(width: 91, height: 85)
+                    .clipped()
+                    .accessibilityHidden(true)
+                    .accessibilityIdentifier("playerJourney.detail.cover")
+                }
+                VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                    let badges = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+                        : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
+                    badges {
+                        ParticipationTag(key: record.modeKey, tone: record.isFreeExplore ? .success : .info)
+                            .accessibilityIdentifier("playerJourney.mode")
+                        ParticipationStatusBadge(status: record.participationStatus(), detail: true)
+                    }
+                    if let description = detail.description {
+                        Text(verbatim: description).cyText(.body).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if let node = detail.nodeName {
+                factRow(MPAsset.FeatureIcon.dCyinfo1, "playerJourney.parity.finalNode", node)
+            }
+            if let date = detail.cooperateDate {
+                factRow(MPAsset.FeatureIcon.dCyinfo2, "playerJourney.cooperateDate", date)
+            }
+        }
+    }
+
+    private func factRow(_ image: Image, _ title: LocalizedStringKey, _ value: String) -> some View {
+        LabeledContent { Text(verbatim: value) } label: {
+            Label { Text(title) } icon: { ParticipationMPGlyph(image: image) }
+        }
+    }
+}
+
+/// Two stat cells. Unknown counts paint 0, matching the live page (`pendingOrderText` / `verifiedOrderText` / `totalOrderText`).
+private struct ParticipationOrderStats: View {
+    let detail: ParticipationDetail
+    let stacked: Bool
+
+    var body: some View {
+        let pending = detail.pending.map(String.init) ?? "0"
+        let verified = detail.verified.map(String.init) ?? "0"
+        let total = detail.total.map(String.init) ?? "0"
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.md))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: CYSpacing.md))
+        return Section {
+            layout {
+                cell(title: "playerJourney.pending",
+                     value: Text("playerJourney.parity.people \(pending)"),
+                     spoken: Text("playerJourney.parity.people \(pending)"),
+                     identifier: "playerJourney.stats.pending")
+                cell(title: "playerJourney.parity.verifiedOfTotal",
+                     value: Text("playerJourney.parity.peopleRatio \(verified) \(total)"),
+                     spoken: Text("a11y.value.ofTotalText \(verified) \(total)"),
+                     identifier: "playerJourney.stats.verified")
+            }
+        }
+    }
+
+    private func cell(title: LocalizedStringKey, value: Text, spoken: Text, identifier: String) -> some View {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            Text(title).cyText(.label).foregroundStyle(.secondary)
+            value.cyText(.numericTitle).monospacedDigit()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(spoken)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+/// The list sheet and the `mycanyuinfo?id=` shell both present this detail. The shell does not draw a second page.
 @MainActor struct ParticipationDetailView: View {
     let id: Int
     let reader: any PlayerJourneyReading
@@ -519,89 +660,59 @@ private struct ParticipationCoverPlaceholder: View {
     /// Participation id for the existing merchantapply editor. Nil until 去修改 is tapped with an id.
     @State private var merchantApplyID: Int?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
     var body: some View {
         List {
             if loading && detail == nil {
+                // MP cy-empty kind=loading 「参与详情加载中」; v3 first loads use the detail skeleton with the same words (P42).
                 CYSkeleton(variant: .detail, label: "playerJourney.parity.detailLoading")
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("participation.detail.loading")
-            } else if loading {
-                ProgressView("playerJourney.parity.detailLoading").accessibilityIdentifier("participation.detail.refreshing")
             }
             if let issue { ParticipationIssueView(issue: issue, retry: { Task { await load() } }, back: { dismiss() }, signIn: signIn) }
             if let detail {
-                // mp-mine r3: MP participation-detail order — title row, info card (cover, node, 接待时间), 自由探索权益,
-                // 我的角色卡, 定向成绩, 核销 stats, template, rules. No 参与日程 block (the date lives in the title row).
-                ParticipationDetailHeader(detail: detail)
-                // PLY-23-6: MP participation-detail index.wxml:29-30 `picUrl` cover (cmsTopic/cmsActivity imgUrl || imgArr),
-                // https only, none when absent. The topic banner has its own slot in the template row (wxml:101).
-                ParticipationDetailGapSections(coverURL: QuestifyCardArtwork.safeURL(detail.record.cover)?.absoluteString)
-                if detail.nodeName != nil || detail.cooperateDate != nil {
-                    Section {
-                        if let node = detail.nodeName {
-                            LabeledContent { Text(verbatim: node) } label: {
-                                Label { Text("playerJourney.parity.finalNode") } icon: { ParticipationMPGlyph(image: MPAsset.FeatureIcon.dCyinfo1) }
-                            }
-                        }
-                        if let date = detail.cooperateDate {
-                            LabeledContent { Text(verbatim: date) } label: {
-                                Label { Text("playerJourney.cooperateDate") } icon: { ParticipationMPGlyph(image: MPAsset.FeatureIcon.dCyinfo2) }
-                            }
-                        }
-                    }
-                }
-                // PLY-23-4: 自由探索权益 under the info card (MP wxml:64-66, `_bundleEntry`: ownerType 1 +
-                // cmsTopic + purchaseKind 3 or productType 2). The route opens FreeExploreBundleLaunchView.
+                // Component order: title row + info card, 自由探索权益, 我的角色卡, 定向成绩, stats, template, rules.
+                ParticipationDetailInfoCard(detail: detail)
                 ParticipationDetailGapSections(
                     isFreeExplore: bundleEntryEnabled && detail.record.isFreeExplore && detail.record.order.id > 0,
                     onOpenFreeExploreBundle: { open(.freeExploreBundle(registrationID: detail.record.order.id)) })
-                // MP「我的角色卡」card → character/index?topicId (PLY-23-2). The card page reads and gates itself.
                 if let topicID = detail.topicID, topicID > 0, (detail.record.order.memberID ?? 0) > 0,
                    characterProbe == nil || characterEntry == true {
                     Section {
                         Button { open(.characterCard(topicID: topicID, activityID: detail.activityID)) } label: {
-                            Label("characterCard.title", systemImage: "person.text.rectangle")
-                                .frame(minHeight: CYSpacing.minTouchTarget)
+                            Text("characterCard.title")
+                                .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
                         }
                         .accessibilityIdentifier("playerJourney.characterCard.entry")
                     }
                 }
                 OrientScoreParticipationEntry(detail: detail)
                 if detail.showOrderStats {
-                    Section {
-                        // MP wxml:75 draws the two cells with no header. Source shows two cells in 人 and 0 for unknown statistics.
-                        LabeledContent("playerJourney.pending") { Text("playerJourney.parity.people \(detail.pendingText)").monospacedDigit() }
-                            .accessibilityIdentifier("playerJourney.stats.pending")
-                        LabeledContent("playerJourney.parity.verifiedOfTotal") {
-                            // a11y-dt r3: "3/10 people" read "3 slash 10"; VoiceOver says "3 of 10" / "3，共 10".
-                            Text("playerJourney.parity.peopleRatio \(detail.verifiedText) \(detail.totalText)").monospacedDigit()
-                                .accessibilityLabel(Text("a11y.value.ofTotalText \(detail.verifiedText) \(detail.totalText)"))
-                        }.accessibilityIdentifier("playerJourney.stats.verified")
-                        NavigationLink { SessionNativeVerificationView() } label: {
-                            Label("verification.title", systemImage: "qrcode.viewfinder")
-                        }.accessibilityIdentifier("playerJourney.verification")
-                    }
+                    ParticipationOrderStats(detail: detail, stacked: typeSize.isAccessibilitySize)
                 }
-                if let rawID = detail.templateID, let id = MemberPlayTemplateID(rawValue: rawID) {
-                    Section("playerJourney.template") {
-                        // PLY-23-6: MP wxml:101 `mci-banner` = first `topicImgArr` image, inside the template row.
-                        if let banner = QuestifyCardArtwork.safeURL(detail.templateBannerURL)?.absoluteString {
-                            CYCachedAsyncImage(banner, role: .cover)
-                                .frame(maxWidth: .infinity, minHeight: 120)
-                                .listRowInsets(EdgeInsets())
-                                .accessibilityHidden(true)
-                                .accessibilityIdentifier("playerJourney.templateBanner")
+                if let rawID = detail.templateID, let templateID = MemberPlayTemplateID(rawValue: rawID) {
+                    Section {
+                        NavigationLink { SessionMemberTemplateDetailView(id: templateID) } label: {
+                            VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                                if let banner = QuestifyCardArtwork.safeURL(detail.templateBannerURL)?.absoluteString {
+                                    CYCachedAsyncImage(banner, role: .cover)
+                                        .frame(maxWidth: .infinity, minHeight: 120)
+                                        .accessibilityHidden(true)
+                                        .accessibilityIdentifier("playerJourney.templateBanner")
+                                }
+                                Group {
+                                    if let templateName = detail.templateName { Text(verbatim: templateName) }
+                                    else { Text("participation.templateBanner") }
+                                }
+                                .cyText(.cardTitle)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
                         }
-                        if let templateName = detail.templateName { Text(verbatim: templateName) }
-                        NavigationLink { SessionMemberTemplateDetailView(id: id) } label: {
-                            Label("memberTemplate.title", systemImage: "doc.text.magnifyingglass")
-                        }.accessibilityIdentifier("playerJourney.template")
+                        .accessibilityIdentifier("playerJourney.template")
                     }
                 }
                 if detail.rules != nil {
-                    // Source mycanyuinfo renders its fixed exit/pause text whenever ruleInstructions is present.
                     Section {
-                        // MP mycanyuinfo wxml:110 puts the shipped `d_cyinfo4.png` figure beside the fixed rule text.
                         HStack(alignment: .top, spacing: CYSpacing.md) {
                             MPAsset.FeatureIcon.dCyinfo4.resizable().scaledToFit().frame(width: 36, height: 36).accessibilityHidden(true)
                             Text("playerJourney.parity.fixedRules").fixedSize(horizontal: false, vertical: true)
@@ -609,28 +720,27 @@ private struct ParticipationCoverPlaceholder: View {
                         }
                     }
                 }
-                // mp-mine r3: MP `cyinfobottom` holds 取消参与 and 联系客服, so they live in the bottom bar; 订单进度 (app-only) stays a row.
-                if !detail.sourceCanCancel() {
-                    Section { lifecycleLink(detail) }
-                }
-                // a11y-dt r3: at accessibility sizes up to four full-width buttons pinned to the bottom covered a third of
-                // the screen. Only 开始游戏 stays pinned; 取消参与 / 去修改 / 联系客服 close the page in MP footer order.
                 if typeSize.isAccessibilitySize {
                     Section { footerSecondaryActions(detail) }
                 }
             }
         }.cyGroupedSurface().cyPageTitle("playerJourney.detail")
-        // Source mycanyuinfo: 开始游戏 is the one filled action, pinned to the bottom of the page.
-        // 去修改 sits with it only when displayStatus is 需修改 (needModify). That state already hides 取消参与 and 联系客服.
         .safeAreaInset(edge: .bottom) {
             if let detail {
                 VStack(spacing: CYSpacing.sm) {
+                    if detail.showOrderStats {
+                        NavigationLink { SessionNativeVerificationView() } label: {
+                            Text("verification.title").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.cy(.primary))
+                        .accessibilityIdentifier("playerJourney.verification")
+                    }
                     Group {
                         if let target = detail.record.playEntry {
-                            Button("playerJourney.start", systemImage: "play.fill") { open(.play(target)) }
+                            Button("playerJourney.start") { open(.play(target)) }
                                 .accessibilityIdentifier("playerJourney.start")
                         } else {
-                            Button("playerJourney.start", systemImage: "ticket") { open(.ticketWallet) }
+                            Button("playerJourney.start") { open(.ticketWallet) }
                                 .accessibilityIdentifier("playerJourney.start.ticketWallet")
                         }
                     }
@@ -660,37 +770,36 @@ private struct ParticipationCoverPlaceholder: View {
             guard !Task.isCancelled, detail?.topicID == topicID else { return }
             characterEntry = shown
         }
-        .refreshable { await load() }
         .onDisappear { generation = UUID() }
     }
-    /// MP footer order after 开始游戏: 取消参与 (canCancel) → 去修改 → 联系客服 (showContactService).
+    /// Footer after 核验扫码 and 开始游戏: 取消参与 (danger) → 去修改 (filled) → 联系客服 (outline).
+    /// 取消参与 opens the existing order screen. This page does not send a refund.
     @ViewBuilder private func footerSecondaryActions(_ detail: ParticipationDetail) -> some View {
         if detail.sourceCanCancel() {
-            lifecycleLink(detail).buttonStyle(.cySecondary(fullWidth: true))
+            NavigationLink { OrderLifecycleView(id: id, coordinator: lifecycle).id(lifecycle.scope) } label: {
+                Text(verbatim: PlayAreaPopupCopy.text("取消参与", "Cancel participation", locale: locale))
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.cy(.destructive))
+            .accessibilityIdentifier("playerJourney.orderLifecycle")
         }
         if detail.needsModification {
-            if PlayerLaunch.merchantCenterEnabled { // Lane G: merchant apply editor hidden in Release
+            if PlayerLaunch.merchantCenterEnabled {
                 Button("participation.editMerchantApply") {
                     guard id > 0 else { return }
                     merchantApplyID = id
                 }
-                .buttonStyle(.cySecondary(fullWidth: true))
+                .buttonStyle(.cy(.primary))
                 .accessibilityIdentifier("playerJourney.modify")
             }
         }
         if detail.showsContactService() {
             NavigationLink { ParticipationSupportView() } label: {
-                Label("participationSupport.title", systemImage: "message")
+                Text("participationSupport.title").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cySecondary(fullWidth: true))
+            .buttonStyle(.cy(.secondary))
             .accessibilityIdentifier("playerJourney.support")
         }
-    }
-    /// 取消参与 (bottom bar) or 订单进度 (row); both open the reviewed order lifecycle page.
-    private func lifecycleLink(_ detail: ParticipationDetail) -> some View {
-        NavigationLink { OrderLifecycleView(id: id, coordinator: lifecycle).id(lifecycle.scope) } label: {
-            Label(detail.sourceCanCancel() ? "playerJourney.cancellation" : "playerJourney.orderProgress", systemImage: "list.bullet.rectangle")
-        }.accessibilityIdentifier("playerJourney.orderLifecycle")
     }
     private func load() async {
         let request = UUID(); generation = request; let scope = reader.scope
