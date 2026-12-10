@@ -119,7 +119,7 @@ struct SocialArticleContentView: View {
     /// Fonts live on each run so bold and italic survive the reading face.
     private func reading(_ block: SocialArticleContent.Block, style: CYTextStyle, weight: Font.Weight) -> Text {
         block.runs.reduce(Text(verbatim: "")) { result, run in
-            var span = Text(verbatim: run.text).cyText(style, weight: run.bold ? .bold : weight)
+            var span: Text = Text(verbatim: run.text).cyText(style, weight: run.bold ? .bold : weight)
             if run.italic { span = span.italic() }
             return result + span
         }

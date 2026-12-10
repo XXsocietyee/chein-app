@@ -24,7 +24,7 @@ public struct SettingsSourceAttribution: Identifiable, Equatable {
     public let sourceURL: String
     /// When set, the about page paints this line and does not offer 复制来源地址.
     /// Lucide at pages/shezhi/about/index.wxml (de13d8e3) is plain text, not a copy control.
-    public let plainLine: String? = nil
+    public var plainLine: String? = nil
     public var offersCopy: Bool { plainLine == nil }
     public var copyTitleKey: String { "settingsNative.attribution.copy.\(id)" }
     /// Exact Flutter settings-page attribution; retain offline. No third-party artwork is imported.

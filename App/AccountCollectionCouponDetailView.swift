@@ -54,7 +54,7 @@ import UIKit
     /// `requireOwner`: 登录状态待确认，请登录后重试. The button stays 登录.
     private var signedOut: some View {
         let title = ChannelCopy.text("登录状态待确认，请登录后重试", "Sign-in needs confirming. Sign in and try again.", locale: locale)
-        CYEmptyState(systemImage: "person.crop.circle", LocalizedStringKey(title),
+        return CYEmptyState(systemImage: "person.crop.circle", LocalizedStringKey(title),
                      messageIdentifier: "couponCode.login",
                      actionTitle: signInAction == nil ? nil : "auth.signIn",
                      actionIdentifier: "couponCode.signIn",
@@ -65,7 +65,7 @@ import UIKit
     /// Scene `state === 'missing'`: 这个核销码无法打开 · 返回.
     private var missingCode: some View {
         let title = ChannelCopy.text("这个核销码无法打开", "This redemption code can't be opened", locale: locale)
-        CYEmptyState(systemImage: "qrcode", LocalizedStringKey(title),
+        return CYEmptyState(systemImage: "qrcode", LocalizedStringKey(title),
                      messageIdentifier: "couponCode.missing",
                      actionTitle: "couponCode.notMine.back",
                      actionIdentifier: "couponCode.notMine.back",
@@ -99,7 +99,7 @@ import UIKit
         let appearance = viewPresentation
         let presentation = appearance.permit
         let offeredRequest = request
-        List {
+        return List {
             if model.isLoading || model.loadedRequest != offeredRequest {
                 CYSkeleton(variant: .detail, label: "accountCollection.loading")
                     .listRowBackground(Color.clear)

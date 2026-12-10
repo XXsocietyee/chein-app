@@ -304,7 +304,7 @@ import SwiftUI
         let capacity = node.raw["serviceCapacity"]
         guard case .object = capacity else { return "0" }
         if let value = node.servicePerHour { return Self.number(value) }
-        if case .string(let text) = capacity["perHour"] { return text }
+        if case .string(let text) = capacity?["perHour"] { return text }
         return ""
     }
     private static func number(_ value: Double) -> String { value.rounded() == value ? String(Int(value)) : String(format: "%.1f", value) }

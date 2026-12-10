@@ -29,9 +29,9 @@ import SwiftUI
     @Namespace private var presentHero
     private var key: TicketWalletLoadKey { TicketWalletLoadKey(reader: reader, id: id) }
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
-    var body: some View {
+    private var listCore: some View {
         let offeredPresentation = model.presentation
-        List {
+        return List {
             if reader.isOfflineExample { Text("ticketWallet.offlineExample").font(.footnote).foregroundStyle(.secondary) }
             if !reader.isAuthenticated {
                 TicketWalletIssueView(issue: .login, signIn: rootSignIn.signedOutAction(fallback: rootTabSwitch))
@@ -47,7 +47,7 @@ import SwiftUI
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
             else if let issue = model.issue(owner: key) {
-                TicketWalletIssueView(issue: issue, titleKey: "ticketWallet.focus.missing", retry: { schedule(offeredPresentation) })
+                TicketWalletIssueView(issue: issue, retry: { schedule(offeredPresentation) }, titleKey: "ticketWallet.focus.missing")
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             } else if let ticket = model.value(owner: key), ticket.id == id {
                 // One walletCard subtitle (TicketWalletSubline): ticketWallet.explore.redeemed and ticketWallet.party.share.
@@ -77,8 +77,7 @@ import SwiftUI
                             schedule(permit, confirmPlay: true)
                         } label: {
                             // PLY-21-4: MP signup wxml:103-105 labels a cleared ticket 查看记录.
-                            if ticket.clearedFlag == true { Label { Text(verbatim: c.t("查看记录", "View record")) } icon: { TicketWalletPlayGlyph() }.frame(maxWidth: .infinity) }
-                            else { Label { Text("playerJourney.start") } icon: { TicketWalletPlayGlyph() }.frame(maxWidth: .infinity) }
+                            playLabel(cleared: ticket.clearedFlag == true)
                         }
                         .modifier(TicketWalletPlayButtonStyle(secondary: ticket.status == .ready))
                         .listRowBackground(Color.clear)
@@ -103,6 +102,10 @@ import SwiftUI
                     .accessibilityIdentifier("ticketWallet.detail.refresh")
             }
         }
+    }
+
+    var body: some View {
+        listCore
         .onChange(of: TicketWalletPlayLoadKey(readerID: ObjectIdentifier(reader), key: key, providerOwner: playProvider?.owner)) { _, _ in replacePresentation() }
         .refreshable {
             let current = model.presentation
@@ -121,13 +124,7 @@ import SwiftUI
                 destination
             }
         }
-        .onChange(of: scenePhase) { _, phase in
-                if phase == .background { refreshOnActive = true; model.endPresentation() }
-                else if phase == .active && isVisible && (refreshOnActive || model.presentation == nil) {
-                    refreshOnActive = false
-                    replacePresentation()
-                }
-            }
+        .onChange(of: scenePhase) { _, phase in handleScenePhase(phase) }
         .accessibilityIdentifier("ticketWallet.detail")
         .background {
             if !reader.isOfflineExample, let ticket = model.value(owner: key), ticket.id == id,
@@ -146,6 +143,17 @@ import SwiftUI
                 Color.black.ignoresSafeArea().onAppear { presenting = false }
             }
         }
+    }
+    private func handleScenePhase(_ phase: ScenePhase) {
+        if phase == .background { refreshOnActive = true; model.endPresentation() }
+        else if phase == .active && isVisible && (refreshOnActive || model.presentation == nil) {
+            refreshOnActive = false
+            replacePresentation()
+        }
+    }
+    @ViewBuilder private func playLabel(cleared: Bool) -> some View {
+        if cleared { Label { Text(verbatim: c.t("查看记录", "View record")) } icon: { TicketWalletPlayGlyph() }.frame(maxWidth: .infinity) }
+        else { Label { Text("playerJourney.start") } icon: { TicketWalletPlayGlyph() }.frame(maxWidth: .infinity) }
     }
     private func replacePresentation() {
         guard isVisible, scenePhase == .active else { model.endPresentation(preservingValues: false); return }

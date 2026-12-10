@@ -85,7 +85,7 @@ import SwiftUI
                 readingRow { loadingReadings }
                     .accessibilityIdentifier("roam.passport.loading")
             case .failed(let error):
-                RoamExperienceIssue(error: error, failureTitle: "roam.w208.passport.failed", retry: retry)
+                RoamExperienceIssue(error: error, retry: retry, failureTitle: "roam.w208.passport.failed")
                     .accessibilityIdentifier("roam.passport.error")
             case .loaded(let summary):
                 readingRow { readings(summary) }
