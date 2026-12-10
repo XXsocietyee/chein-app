@@ -665,6 +665,7 @@
         "TemplateDailyPoemEditorTests",
         "TemplateEditorIntegrationTests",
         "TemplateEffectListControllerTests",
+        "TemplateExternalGameImportTests",
         "TemplateHotspotPlacementControllerTests",
         "TemplateImageCropAppTests",
         "TemplateLegacyQuestionRehearsalViewTests",

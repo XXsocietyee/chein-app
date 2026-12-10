@@ -660,6 +660,7 @@
         "TemplateD6RehearsalControllerTests",
         "TemplateEditorIntegrationTests",
         "TemplateEffectListControllerTests",
+        "TemplateExternalGameImportTests",
         "TemplateHotspotPlacementControllerTests",
         "TemplateIntroExperienceTests",
         "TemplateLegacyHintLifecycleTests",

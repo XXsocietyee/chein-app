@@ -666,6 +666,7 @@
         "TemplateD6RehearsalControllerTests",
         "TemplateDailyPoemEditorTests",
         "TemplateEditorIntegrationTests",
+        "TemplateExternalGameImportTests",
         "TemplateImageCropAppTests",
         "TemplateIntroExperienceTests",
         "TemplateLegacyHintLifecycleTests",
