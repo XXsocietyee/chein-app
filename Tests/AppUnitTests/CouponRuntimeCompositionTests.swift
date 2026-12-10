@@ -420,3 +420,28 @@ import XCTest
         }
     }
 }
+
+final class MemberMoneyWxsCopyTests: XCTestCase {
+    func testOrderCenterAmountMatchesMoneyWxs() {
+        XCTAssertEqual(OrderCenterAmountText.amount(""), "¥0")
+        XCTAssertEqual(OrderCenterAmountText.amount("0"), "¥0")
+        XCTAssertEqual(OrderCenterAmountText.amount("0.00"), "¥0")
+        XCTAssertEqual(OrderCenterAmountText.amount("68"), "¥68")
+        XCTAssertEqual(OrderCenterAmountText.amount("68.00"), "¥68")
+        XCTAssertEqual(OrderCenterAmountText.amount("9.90"), "¥9.9")
+        XCTAssertEqual(OrderCenterAmountText.amount("12.35"), "¥12.35")
+        XCTAssertEqual(OrderCenterAmountText.amount("0.01"), "¥0.01")
+        XCTAssertEqual(OrderCenterAmountText.amount("-12"), "¥-12")
+        XCTAssertEqual(OrderCenterAmountText.amount("待定"), "¥待定")
+    }
+
+    func testCouponListFailureUsesLiveTitleAndSubs() {
+        let zh = Locale(identifier: "zh-Hans")
+        XCTAssertEqual(CouponListFailureCopy.title(zh), "优惠券加载失败")
+        XCTAssertEqual(CouponListFailureCopy.detail(.malformed, locale: zh), "服务返回异常，请稍后再试")
+        XCTAssertEqual(CouponListFailureCopy.detail(.unavailable, locale: zh), "网络异常，请重试")
+        XCTAssertTrue(CouponListFailureCopy.isReadFailure(.server("x")))
+        XCTAssertFalse(CouponListFailureCopy.isReadFailure(.forbidden))
+        XCTAssertFalse(CouponListFailureCopy.isReadFailure(.locked))
+    }
+}
