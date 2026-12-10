@@ -290,10 +290,19 @@ ET.ElementTree(ui_scheme).write(scheme_dir/'QuestifyUITests.xcscheme',encoding='
 # one shard. The Questify scheme plan does not skip any of them.
 APP_UNIT_CLASS=re.compile(r'(?m)^(?:@\w+(?:\([^)\n]*\))?\s+)*(?:(?:public|internal|fileprivate|private|final|open|nonisolated)\s+)*class\s+([A-Za-z_][A-Za-z0-9_]*)\b[^{;\n]*\bXCTestCase\b')
 APP_UNIT_SHARDS=4
+# Subclasses of an in-tree XCTestCase base (e.g. ReviewedHookWiring2Base) are
+# test classes too; without them they ran in every shard (tools/check_test_shards.py).
+APP_UNIT_SUBCLASS=re.compile(r'(?m)^(?:@\w+(?:\([^)\n]*\))?\s+)*(?:(?:public|internal|fileprivate|private|final|open|nonisolated)\s+)*class\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([A-Za-z_][A-Za-z0-9_]*)')
 def app_unit_classes():
-    found=[]
+    found=[]; derived=[]
     for path in sorted(ROOT.glob('Tests/AppUnitTests/**/*.swift')):
-        found.extend(APP_UNIT_CLASS.findall(path.read_text()))
+        text=path.read_text()
+        found.extend(APP_UNIT_CLASS.findall(text)); derived.extend(APP_UNIT_SUBCLASS.findall(text))
+    grew=True
+    while grew:
+        grew=False
+        for name,base in derived:
+            if base in found and name not in found: found.append(name); grew=True
     if len(found)!=len(set(found)):
         raise SystemExit('App-unit XCTest classes must be present and unique')
     return found

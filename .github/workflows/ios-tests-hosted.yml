@@ -1,0 +1,177 @@
+name: iOS tests (GitHub-hosted)
+# Manual only: a private repo gets ~200 macOS minutes a month (2000 Linux
+# minutes at the 10x macOS rate). One full run is 4 shard jobs, each building
+# for testing and running ~1/4 of QuestifyAppUnitTests. See docs/ci/xcode-cloud-setup.md
+# ("GitHub-hosted fallback") for the budget. The self-hosted ios-ci.yml is separate.
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'macOS runner label (macos-latest per budget; a newer hosted image label if macos-latest lacks Xcode 27)'
+        required: false
+        default: macos-latest
+      shards:
+        description: 'Shards to run, comma separated (e.g. "01,03"); empty = all four'
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: ios-tests-hosted-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shard-coverage:
+    # Linux minutes are cheap: refuse to spend macOS minutes on plans that drop a class.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Every QuestifyAppUnitTests class is in a shard
+        run: python3 tools/check_test_shards.py
+
+  appunit:
+    needs: shard-coverage
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['01', '02', '03', '04']
+    env:
+      SCHEME: QuestifyAppUnitTests-Shard${{ matrix.shard }}
+      MIN_XCODE_MAJOR: '27'
+    steps:
+      - name: Shard selected?
+        id: pick
+        env:
+          SHARDS: ${{ inputs.shards }}
+        run: |
+          if [ -z "$SHARDS" ] || printf ',%s,' "$SHARDS" | tr -d ' ' | grep -q ",${{ matrix.shard }},"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Shard ${{ matrix.shard }} not selected; skipping."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        if: steps.pick.outputs.run == 'true'
+        with:
+          persist-credentials: false
+
+      - name: Select newest Xcode
+        id: xcode
+        if: steps.pick.outputs.run == 'true'
+        run: |
+          best=""; best_version="0"
+          for app in /Applications/Xcode*.app; do
+            [ -d "$app" ] || continue
+            [ -L "$app" ] && continue
+            version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist" 2>/dev/null || true)
+            [ -n "$version" ] || continue
+            echo "found $app ($version)"
+            if [ "$(printf '%s\n%s\n' "$best_version" "$version" | sort -V | tail -n1)" = "$version" ] && [ "$version" != "$best_version" ]; then
+              best="$app"; best_version="$version"
+            fi
+          done
+          if [ -z "$best" ]; then
+            echo "::warning title=No Xcode on runner::No /Applications/Xcode*.app on ${{ runner.os }} image; nothing tested."
+            echo "### ${SCHEME}: no Xcode found on this runner — not run" >> "$GITHUB_STEP_SUMMARY"
+            echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          major="${best_version%%.*}"
+          if [ "$major" -lt "$MIN_XCODE_MAJOR" ]; then
+            msg="Newest Xcode on this runner is $best_version ($best), older than Xcode $MIN_XCODE_MAJOR which the project needs (iOS 26/27 SDK). Tests NOT run. Re-run with a newer runner label (input 'runner') or use Xcode Cloud."
+            echo "::warning title=Xcode too old — tests not run::$msg"
+            echo "### ${SCHEME}: NOT RUN" >> "$GITHUB_STEP_SUMMARY"
+            echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+            echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          sudo xcode-select -s "$best/Contents/Developer"
+          xcodebuild -version
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+          echo "version=$best_version" >> "$GITHUB_OUTPUT"
+
+      - name: Pick simulator (iPhone 17 on the newest iOS runtime)
+        id: sim
+        if: steps.xcode.outputs.ok == 'true'
+        run: |
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/devices.json"
+          udid=$(python3 - "$RUNNER_TEMP/devices.json" <<'PY'
+          import json, re, sys
+          devices = json.load(open(sys.argv[1]))['devices']
+          def version(runtime):
+              m = re.search(r'iOS-(\d+)-(\d+)(?:-(\d+))?$', runtime)
+              return tuple(int(x or 0) for x in m.groups()) if m else None
+          runtimes = sorted((v, r) for r in devices if (v := version(r)) and any(d['name'].startswith('iPhone') for d in devices[r]))
+          if not runtimes:
+              sys.exit(0)
+          v, runtime = runtimes[-1]
+          phones = [d for d in devices[runtime] if d['name'].startswith('iPhone')]
+          pick = next((d for d in phones if d['name'] == 'iPhone 17'), None) \
+              or next((d for d in phones if d['name'].startswith('iPhone 17')), None) \
+              or sorted(phones, key=lambda d: d['name'])[-1]
+          print(f"{pick['udid']} {pick['name']} (iOS {'.'.join(map(str, v))})", file=sys.stderr)
+          print(pick['udid'])
+          PY
+          )
+          if [ -z "$udid" ]; then
+            echo "::warning title=No iOS simulator::Xcode ${{ steps.xcode.outputs.version }} has no iOS simulator runtime on this image. Tests NOT run."
+            echo "### ${SCHEME}: NOT RUN (no iOS simulator runtime)" >> "$GITHUB_STEP_SUMMARY"
+            echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+
+      - name: Restore DerivedData
+        if: steps.sim.outputs.ok == 'true'
+        uses: actions/cache@v4
+        with:
+          path: DerivedData
+          key: ios-tests-hosted-dd-${{ runner.arch }}-xcode${{ steps.xcode.outputs.version }}-${{ hashFiles('**/Package.resolved', 'Package.swift', 'Questify.xcodeproj/project.pbxproj', 'Vendor/GLTFKit2/GLTFKit2.xcodeproj/project.pbxproj') }}
+          restore-keys: |
+            ios-tests-hosted-dd-${{ runner.arch }}-xcode${{ steps.xcode.outputs.version }}-
+
+      - name: Test ${{ env.SCHEME }}
+        if: steps.sim.outputs.ok == 'true'
+        run: |
+          set +e  # keep xcodebuild's status; the default shell is -eo pipefail
+          mkdir -p results logs
+          # Settings on the command line reach every target, including the
+          # Vendor/GLTFKit2 subproject (see docs/release/xcode-cloud-setup.md).
+          xcodebuild test \
+            -project Questify.xcodeproj \
+            -scheme "$SCHEME" \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath DerivedData \
+            -resultBundlePath "results/$SCHEME.xcresult" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            2>&1 | tee "logs/$SCHEME.log" | grep --line-buffered -E '(error:|Test Suite .*(passed|failed)|Test Case .*failed|\*\* TEST)'
+          status=${PIPESTATUS[0]}
+          tail -n 40 "logs/$SCHEME.log"
+          exit "$status"
+
+      - name: Summary
+        if: always() && steps.sim.outputs.ok == 'true'
+        run: |
+          {
+            echo "### $SCHEME (Xcode ${{ steps.xcode.outputs.version }})"
+            echo '```'
+            xcrun xcresulttool get test-results summary --path "results/$SCHEME.xcresult" 2>/dev/null | python3 -c 'import json,sys; d=json.load(sys.stdin); print({k: d.get(k) for k in ("result","totalTestCount","passedTests","failedTests","skippedTests")})' || echo "no xcresult summary"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload xcresult
+        if: always() && steps.sim.outputs.ok == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: xcresult-${{ env.SCHEME }}
+          path: |
+            results/${{ env.SCHEME }}.xcresult
+            logs/${{ env.SCHEME }}.log
+          retention-days: 14
+          if-no-files-found: ignore
