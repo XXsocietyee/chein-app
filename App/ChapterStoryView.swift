@@ -391,10 +391,10 @@ import UIKit
                                        cancelTitle: "chapterStory.keepEditing", identifier: "chapterStory.discard",
                                        onConfirm: { dirtyNodes = []; dismiss() }))
             .cyRevolutConfirmModal(isPresented: $confirmTopicReturn,
-                                   title: String(localized: "pqPublish.story.leave.title", defaultValue: "Back to the topic list?", comment: "Story page leave confirm title (MP pages/play leavePop)"),
-                                   message: String(localized: "pqPublish.story.leave.body", defaultValue: "Your progress is saved at this stop. Come back and pick up right here.", comment: "Story page leave confirm body (MP leavePop)"),
-                                   primaryTitle: String(localized: "pqPublish.story.leave.confirm", defaultValue: "Back to topic", comment: "Story page leave confirm primary (MP leavePop confirm)"),
-                                   secondaryTitle: String(localized: "pqPublish.story.leave.stay", defaultValue: "Stay in the story", comment: "Story page leave confirm secondary (MP leavePop cancel)"),
+                                   title: appLocalized("pqPublish.story.leave.title", locale: locale),
+                                   message: appLocalized("pqPublish.story.leave.body", locale: locale),
+                                   primaryTitle: appLocalized("pqPublish.story.leave.confirm", locale: locale),
+                                   secondaryTitle: appLocalized("pqPublish.story.leave.stay", locale: locale),
                                    onPrimary: { confirmTopicReturn = false; dismiss() })
             .task(id: thoughtReadTaskKey) {
                 guard !Task.isCancelled, scenePhase == .active, visible else { return }

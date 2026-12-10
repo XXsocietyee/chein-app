@@ -99,10 +99,10 @@ extension EnvironmentValues {
             }.cySheet(detents: [.large]) }
             .cyRevolutConfirmModal(
                 isPresented: $confirmingSave,
-                title: String(localized: "pqPublish.myProject.saveAs", defaultValue: "Save as template", comment: "My projects ops menu row and confirm title (MP myproject saveAsTemplate)"),
+                title: appLocalized("pqPublish.myProject.saveAs", locale: locale),
                 message: saveMessage,
-                primaryTitle: String(localized: "pqPublish.myProject.saveAs", defaultValue: "Save as template", comment: "My projects ops menu row and confirm title (MP myproject saveAsTemplate)"),
-                secondaryTitle: String(localized: "pqPublish.myProject.saveAs.cancel", defaultValue: "Cancel", comment: "My projects save-as-template confirm: secondary button"),
+                primaryTitle: appLocalized("pqPublish.myProject.saveAs", locale: locale),
+                secondaryTitle: appLocalized("pqPublish.myProject.saveAs.cancel", locale: locale),
                 isBusy: saving,
                 onPrimary: { Task { await saveAsTemplate() } })
             .cyToast(verbatimMessage: $toast)
@@ -110,8 +110,8 @@ extension EnvironmentValues {
 
     private var saveMessage: String {
         project.title.isEmpty
-            ? String(localized: "templateAdoption.shelfNotice.untitled")
-            : String(localized: "templateAdoption.shelfNotice \(appQuoted(project.title, locale: locale))")
+            ? appLocalized("templateAdoption.shelfNotice.untitled", locale: locale)
+            : appLocalized("templateAdoption.shelfNotice \(appQuoted(project.title, locale: locale))", locale: locale)
     }
 
     private func saveAsTemplate() async {
@@ -122,11 +122,11 @@ extension EnvironmentValues {
             try await TemplateAdoptionService(client: capabilities.client)
                 .saveAsTemplate(topicID: project.sourceID, scope: access.isMerchantScope ? "MERCHANT" : "")
             confirmingSave = false
-            toast = String(localized: "pqPublish.myProject.saveAs.done", defaultValue: "Saved as a topic template", comment: "Toast after save-as-template succeeds (MP myproject _postSaveAsTemplate)")
+            toast = appLocalized("pqPublish.myProject.saveAs.done", locale: locale)
             reload()
         } catch {
             confirmingSave = false
-            toast = PlayerCapabilityCopy.failure(error, fallback: String(localized: "pqPublish.myProject.saveAs.failed", defaultValue: "Couldn't save as a template", comment: "Toast when save-as-template fails (MP myproject _postSaveAsTemplate)"))
+            toast = PlayerCapabilityCopy.failure(error, fallback: appLocalized("pqPublish.myProject.saveAs.failed", locale: locale))
         }
     }
 }
