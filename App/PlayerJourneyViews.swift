@@ -664,8 +664,8 @@ private struct ParticipationOrderStats: View {
     var body: some View {
         List {
             if loading && detail == nil {
-                // The detail shell uses cy-empty kind=loading 「参与详情加载中」, not the list skeleton.
-                CYLoadingState("playerJourney.parity.detailLoading")
+                // MP cy-empty kind=loading 「参与详情加载中」; v3 first loads use the detail skeleton with the same words (P42).
+                CYSkeleton(variant: .detail, label: "playerJourney.parity.detailLoading")
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("participation.detail.loading")
             }
