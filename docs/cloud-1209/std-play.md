@@ -1,0 +1,2 @@
+# Lane std-play — read docs/cloud-1209/std-common.md first
+Area: gameplay & roam — App/Play*, App/PlayKit*, App/NativeR2/** (games, gameplay, CityOrientation, MapHome, FreeExplore, Island), App/Roam*, App/Mist*, App/CityKit/** (City Monopoly keeps its owner-approved own game design: only fix tier/✕/button/format violations that its allowed-list reasons do not cover), App/Journey*, App/Chapter*, App/Topic* play entry, App/MPGap/XmasHunt/**, ticket wallet / pass present. Branch `cloud/1209-std-play`.
