@@ -184,12 +184,10 @@ import SwiftUI
     /// A server message is shown unchanged. These two replacements cover only the fallback sentences
     /// this form was given when the quote could not be read, or when the quote says cancel is closed.
     private func failureText(_ message: String) -> String {
-        if message == "当前不可取消，请刷新预约状态"
-            || message == "This reservation can't be canceled right now. Refresh its status." {
+        if FreeExploreCancelModel.closedFallbacks.contains(message) {
             return ChannelCopy.text("当前不可取消", "This reservation can't be canceled.", locale: locale)
         }
-        if message == "取消试算失败，未发送取消"
-            || message == "Could not get a cancellation quote. Nothing was canceled." {
+        if FreeExploreCancelModel.quoteFailedFallbacks.contains(message) {
             return ChannelCopy.text("取消条件加载失败，请重试", "Couldn't load the cancellation terms. Try again.", locale: locale)
         }
         return Cloud03Copy.shown(message)
