@@ -149,7 +149,10 @@ import SwiftUI
                 if let ticket = authorPostTicket, ticket.context != context { authorPostTicket = nil }
             }
             .accessibilityIdentifier("social.profile")
-            .cyFullScreenCover(item: $workImagePreview) { preview in SocialProfileImagePreviewPager(preview: preview) }
+            // Tier 3 (std-common §7): the photo pager is a full-screen glass cover; swipe down closes it.
+            .cyFullScreenGlassCover(isPresented: Binding(get: { workImagePreview != nil }, set: { if !$0 { workImagePreview = nil } })) {
+                if let preview = workImagePreview { SocialProfileImagePreviewPager(preview: preview) }
+            }
             .cySheet(item: $reportTarget) { target in
                 UGCReportSheet(presentation: target, title: "ugc.safety.sheet.reportMember")
                     .cySheet()

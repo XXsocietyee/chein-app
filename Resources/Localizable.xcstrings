@@ -31887,6 +31887,168 @@
         }
       }
     },
+    "club.activityReport.dialogTitle": {
+      "comment": "Title of the dialog that reports one club activity",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report this activity"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "举报这场活动"
+          }
+        }
+      }
+    },
+    "club.activityReport.submitToPlatform": {
+      "comment": "Button in the report dialog that sends the report",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Submit to the platform"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提交平台"
+          }
+        }
+      }
+    },
+    "club.activityReport.factPrompt": {
+      "comment": "Placeholder of the report reason field",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Describe the specific facts (required)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "说明具体事实（必填）"
+          }
+        }
+      }
+    },
+    "club.activityReport.targetLabel": {
+      "comment": "Label above the activity being reported",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report target"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "举报目标"
+          }
+        }
+      }
+    },
+    "club.activityReport.networkTitle": {
+      "comment": "Report screen: network failure title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network connection failed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网络连接失败"
+          }
+        }
+      }
+    },
+    "club.activityReport.networkDetail": {
+      "comment": "Report screen: network failure detail",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not connected"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网络没有连上"
+          }
+        }
+      }
+    },
+    "club.activityReport.casesUnavailable": {
+      "comment": "Report screen: case list could not load",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Governance cases are temporarily unavailable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "治理工单暂时不可用"
+          }
+        }
+      }
+    },
+    "club.activityReport.submitFailed": {
+      "comment": "Toast when a report could not be submitted",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not submit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提交失败"
+          }
+        }
+      }
+    },
+    "club.activityReport.submitNetwork": {
+      "comment": "Toast when a report failed on the network",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network error. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网络异常，请重试"
+          }
+        }
+      }
+    },
     "club.gov.changed": {
       "extractionState": "manual",
       "localizations": {

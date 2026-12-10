@@ -123,7 +123,8 @@ import UIKit
         .cyTransparentEdgeNav()
         .themeDomain(.player)
         .onDisappear { copyStatus = nil; toastMessage = nil }
-        .cyFullScreenCover(isPresented: $showsOnboardingReplay) {
+        // Tier 3 (std-common §7): the onboarding replay is a full-screen glass cover; drag down ends the replay.
+        .cyFullScreenGlassCover(isPresented: $showsOnboardingReplay) {
             FirstLaunchOnboardingHost(replay: true, onFinish: { _ in showsOnboardingReplay = false })
                 .themeDomain(.player)
         }

@@ -7,17 +7,27 @@
     "App/ChannelRedeemSheet.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
+    "App/ChapterStoryView.swift": {
+      "raw cover": "pinch-zoom image viewer: a 2-D pan surface; the glass cover drag-to-dismiss would fight panning a zoomed image (closes from its toolbar). Video and start state use .cyFullScreenGlassCover"
+    },
     "App/CityKit/CityMonoScreen.swift": {
       "raw cover": "City Monopoly game moments (throwable die, claim celebration) are full-screen game surfaces that own their drag gestures; the glass cover's drag-to-dismiss would steal the dice flick"
     },
     "App/CityKit/CityMonoSheets.swift": {
       "dimmed overlay": "`.isModal` is VoiceOver containment on the City Monopoly confirm card (game skin, summary rows); the presentation and its scrim live in CityMonoScreen.swift (other lane) — follow-up there: present it with .cyFloatingDialog"
     },
+    "App/ClubActivityReportView.swift": {
+      "extra primary": "one primary per mutually exclusive state: report (target loaded), sign-in, retry (failure branches); back/dismiss actions are .secondary"
+    },
     "App/ClubDetailView.swift": {
       "extra primary": "burn6: header CTA — signed-out 加入 vs signed-in 申请 / 加入 are if/else branches; one primary renders"
     },
     "App/ClubManagementView.swift": {
       "extra primary": "one primary per surface: the pushed request detail's 通过 opens the confirmation sheet, whose 确认 is that sheet's primary; list rows use secondary capsules"
+    },
+    "App/ClubOperationsViews.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): signed-out sign-in vs create re-check",
+      "switch popup": "full-page club workspace sheet (NavigationStack, large detent); the segmented control is a list filter inside a pushed governance page, not tabs of the pop-up"
     },
     "App/ClubPostImageGallery.swift": {
       "switch popup": "large layered photo viewer: TabView pages the post photos, it is not a tab / step pop-up"
@@ -28,6 +38,9 @@
     "App/CommunityMemberReportSheet.swift": {
       "bare form": "socialLiquidCanvas() hides the Form background and lays the Liquid canvas (the checker does not follow the helper)",
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): one per report stage (loadFailed / ok / failed / unknown)"
+    },
+    "App/CouponCodeView.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): not-mine back vs expired-login sign-in"
     },
     "App/CouponManagementView.swift": {
       "extra primary": "burn6: state if/else chain — signed-out 登录 vs no-permission 返回 / 查看我的优惠券; one primary per state"
@@ -43,6 +56,9 @@
     },
     "App/MPGap/AccountPublish/ProjectEditThemeRulesSection.swift": {
       "switch popup": "cloud-1209 liquid-rest1: creator d20 editor; the segmented control picks a difficulty value (form field), it does not switch pages; sheet holds navigation pushes + Cancel/Done."
+    },
+    "App/MessagingComponents.swift": {
+      "hand close": "inline clear of the reply quote above the composer (like a field ⊗ clear, std-refs §3), not a pop-up close"
     },
     "App/NativeChannelAppealEntry.swift": {
       "extra primary": "burn6: floating primary if/else — review 确认 vs 提交; one primary per state"
@@ -85,6 +101,12 @@
     "App/PlayDeviceTaskViews.swift": {
       "extra primary": "one primary per captured-evidence case (scan → 预览 / photo → 上传); switch cases never render together"
     },
+    "App/PlayJourneyContentViews.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): unknown-state recover vs settle; reroll beside settle is .secondary"
+    },
+    "App/PlayKitDecisionProgressViews.swift": {
+      "extra primary": "coin / dice / deck are alternative kit bodies of one card; only one kit renders, each with its one primary"
+    },
     "App/PlayKitLegacyViews.swift": {
       "extra primary": "burn6: slow task if/else — 开始 / 领取 are separate states; one primary per state"
     },
@@ -106,6 +128,12 @@
     "App/RoamExplorationExportView.swift": {
       "extra primary": "分享 needs phase == .complete (fileForDelivery), 读取下一块 needs phase != .complete; never on screen together"
     },
+    "App/RoamLiveSessionView.swift": {
+      "extra primary": "one primary per mutually exclusive state: consent (before location consent), start / resume (if-else in the action bar); pause is .secondary, finish .destructive"
+    },
+    "App/RoamPOIActions.swift": {
+      "extra primary": "answer pop-up submit and the signed-out sign-in never render together (different presentation / state)"
+    },
     "App/RoamStampCameraView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 存入集邮册 only while a photo is pending, 兑换 only after the stamp is created",
       "raw cover": "live camera viewfinder (UIViewControllerRepresentable) needs a plain full-screen cover; a glass backdrop and grabber over the camera would break capture"
@@ -115,6 +143,9 @@
     },
     "App/SettingsPostGovernanceView.swift": {
       "extra primary": "burn6: phase switch — signed-out 登录 and ready-row 提交申诉 never render together"
+    },
+    "App/SocialPublicProfileView.swift": {
+      "switch popup": "full-screen photo pager (page TabView swipes between photos of one gallery), not tabs/steps of a pop-up; presented as .cyFullScreenGlassCover"
     },
     "App/SquareComponents.swift": {
       "switch popup": "full-screen photo viewer (tier 3 glass cover): TabView pages the post photos, it is not a tab / step pop-up"
@@ -134,6 +165,9 @@
     },
     "App/TicketWalletDetailView.swift": {
       "raw cover": "TicketPassPresentView is the full-height pass cover (its 48 pt glass ✕ is already allowed there) and keeps the hero zoom, which needs the cover's root view"
+    },
+    "App/TopicDetailView.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): unauthorized sign-in vs unavailable ticket wallet"
     },
     "App/TopicPurchaseCheckoutView.swift": {
       "extra primary": "burn6: ticket screen (去结算) and order screen (支付) are if/else pages of one host; each pins one bottom primary"

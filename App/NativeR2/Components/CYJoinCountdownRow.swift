@@ -95,15 +95,11 @@ struct CYJoinCountdownRow: View {
             .cyText(.label)
             .foregroundStyle(CYColor.successText)
         } else {
+            // A row repeats in lists, so its join is the stroked dark capsule (std-refs §5), never a white primary.
             Button(action: onJoin) {
                 Text(joinKey)
-                    .cyText(.label)
-                    .foregroundStyle(CYColor.actionPrimaryFg)
-                    .padding(.horizontal, CYSpacing.xs)
             }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-            .tint(tint)
+            .buttonStyle(.cy(.secondary, fullWidth: false))
             .frame(minHeight: CYSpacing.minTouchTarget)
         }
     }

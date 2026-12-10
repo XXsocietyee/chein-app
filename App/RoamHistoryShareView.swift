@@ -118,7 +118,7 @@ import UIKit
             .cySheet(item: Binding(get: { albumGuide.guide }, set: { if $0 == nil { albumGuide.dismissGuide() } })) { guide in
                 if permitsAlbumGuide(guide.destination) { RoamShareAlbumGuideView(guide: guide) }
             }
-            .cySheet(item: $systemShare, onDismiss: { if machine.state.isExporting { machine.send(.exportFinished(false)) } }) { request in
+            .cySheet(item: $systemShare, onDismiss: { if machine.state.isExporting { machine.send(.exportFinished(false)) } }) { request in Group {
                 // Recheck after the tap as well: a local record or owner may have
                 // changed before SwiftUI actually presents the system sheet.
                 if channelPolicy.permits(.systemShare), machine.image === request.image,
@@ -130,6 +130,7 @@ import UIKit
                     Text("roam.share.photoSaveSourceChanged").foregroundStyle(.secondary)
                 }
             }
+            .cySheet(detents: [.medium, .large]) }
             // Cover/permission alerts are not departures. The native attachment owns true
             // removal even when a guide or system sheet already covers this presenter.
     }
