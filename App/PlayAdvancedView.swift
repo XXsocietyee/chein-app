@@ -64,7 +64,9 @@ import SwiftUI
                 }
                 .accessibilityElement(children: .combine)
             }
-            CYPillButton(LocalizedStringKey(model.pending != nil ? "playx.advanced.random.drawing" : "playx.advanced.random.draw")) {
+            // v3 §5 one primary: once the pack is ready for base, 继续 below is the primary and the draw steps back.
+            CYPillButton(LocalizedStringKey(model.pending != nil ? "playx.advanced.random.drawing" : "playx.advanced.random.draw"),
+                         style: state.readyForBase ? .secondary : .primary) {
                 Task { await model.submit(kind: "random", action: "DRAW") }
             }
             .listRowBackground(Color.clear)
@@ -196,7 +198,7 @@ import SwiftUI
                     Section("advancedBoard.title") { PlayAdvancedLeaderboardView(model: model, surfaceID: teamSurfaceID) }
                 }
             }
-        }.cyGroupedSurface().privacySensitive().navigationTitle("playx.advanced").navigationBarTitleDisplayMode(.inline).accessibilityIdentifier("playx.advanced.view")
+        }.cyGroupedSurface().scrollContentBackground(.hidden).cyLiquidCanvas().privacySensitive().navigationTitle("playx.advanced").navigationBarTitleDisplayMode(.inline).accessibilityIdentifier("playx.advanced.view")
         .onAppear { teamSurfaceVisible = true; model.beginTeamSurface(id: teamSurfaceID) }
         .task(id: model.state?.version) { await model.loadAdvancedLeaderboard(surfaceID: teamSurfaceID) }
         .onDisappear { teamSurfaceVisible = false; model.endTeamSurface(id: teamSurfaceID); model.closeAdvancedPanel() }

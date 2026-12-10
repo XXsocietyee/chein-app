@@ -338,7 +338,7 @@ extension AppSession {
                     }, onVoucher: row.id > 0 ? { open(.ticket(registrationID: row.id)) } : nil)
                 }
             } else if let issue { ParticipationIssueView(issue: issue, retry: { Task { await load() } }, signIn: signIn) }
-        }.cyGroupedSurface()
+        }.cyGroupedSurface().scrollContentBackground(.hidden).cyLiquidCanvas()
         .cyDomainScreen(.player)
         .cyPageTitle("playerJourney.participations")
         // Returning to the page reloads in place. The refreshing line stays visible, and the rows stay until the read finishes.
@@ -724,7 +724,7 @@ private struct ParticipationOrderStats: View {
                     Section { footerSecondaryActions(detail) }
                 }
             }
-        }.cyGroupedSurface().cyPageTitle("playerJourney.detail")
+        }.cyGroupedSurface().scrollContentBackground(.hidden).cyLiquidCanvas().cyPageTitle("playerJourney.detail")
         .safeAreaInset(edge: .bottom) {
             if let detail {
                 VStack(spacing: CYSpacing.sm) {
@@ -732,7 +732,8 @@ private struct ParticipationOrderStats: View {
                         NavigationLink { SessionNativeVerificationView() } label: {
                             Text("verification.title").frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.cy(.primary))
+                        // v3 §5 one white primary per screen: 开始游戏 below is the primary; 核验扫码 is secondary.
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("playerJourney.verification")
                     }
                     Group {
@@ -789,7 +790,8 @@ private struct ParticipationOrderStats: View {
                     guard id > 0 else { return }
                     merchantApplyID = id
                 }
-                .buttonStyle(.cy(.primary))
+                // v3 §5: 开始游戏 is the footer's one primary, so 去修改 is the secondary capsule.
+                .buttonStyle(.cy(.secondary))
                 .accessibilityIdentifier("playerJourney.modify")
             }
         }
@@ -855,7 +857,7 @@ private struct ParticipationOrderStats: View {
                 }
                 if let issue { Text(LocalizedStringKey(issue)).cyText(.bodyCompact).foregroundStyle(.secondary) }
             } else if let issue { PlayerJourneyIssue(key: issue, retry: { Task { await load() } }, signIn: signIn) }
-        }.cyGroupedSurface().navigationTitle("playerJourney.completed").navigationBarTitleDisplayMode(.inline)
+        }.cyGroupedSurface().scrollContentBackground(.hidden).cyLiquidCanvas().navigationTitle("playerJourney.completed").navigationBarTitleDisplayMode(.inline)
         .task(id: reader.scope) { rows = nil; await load() }.refreshable { await load() }
         .onDisappear { generation = UUID() }
     }

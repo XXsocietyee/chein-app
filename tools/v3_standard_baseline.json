@@ -4,17 +4,53 @@
     "App/ChannelRedeemSheet.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
+    "App/ClubPostImageGallery.swift": {
+      "switch popup": "large layered photo viewer: TabView pages the post photos, it is not a tab / step pop-up"
+    },
+    "App/CommunityMemberReportSheet.swift": {
+      "bare form": "socialLiquidCanvas() hides the Form background and lays the Liquid canvas (the checker does not follow the helper)",
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): one per report stage (loadFailed / ok / failed / unknown)"
+    },
+    "App/IMConversationReadAllView.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 登录 only when signed out, 全部已读 only in the signed-in review"
+    },
     "App/JourneyNarrativeView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
+    },
+    "App/NativeChannelCheckinView.swift": {
+      "bare form": "nativeChannelScreen() hides the Form background and lays cyLiquidCanvas() (the checker does not follow the helper)"
+    },
+    "App/NativeChannelOnboardingView.swift": {
+      "bare form": "nativeChannelFlowPage() hides the Form background and lays cyLiquidCanvas() (the checker does not follow the helper)"
     },
     "App/NativeChannelReportSheet.swift": {
       "extra primary": "single primary; the secondary next to it is .secondary (checker counts the unknown-state branch with the other states)"
     },
+    "App/NativeR2/Games/ChanceKits.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 摇骰 before a receipt, 判定 after it"
+    },
     "App/OrderCenterEntryView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
+    "App/PlayAdvancedView.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 开始 only without a state, 继续 only when ready for base (随机卡 draw steps back to secondary then)",
+      "switch popup": "kit host sheet: the step state belongs to one kit inside PlayKitScreen, and the sheet keeps interactiveDismissDisabled(kitDirty), which .cyCardSheet cannot"
+    },
     "App/PlayAudioClipView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
+    },
+    "App/PlayPrefabRuntimeView.swift": {
+      "extra primary": "one primary per mutually exclusive scene (switch cases never render together); while the dice check card is open the scene buttons are secondary (sceneStyle)"
+    },
+    "App/RoamStampCameraView.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 存入集邮册 only while a photo is pending, 兑换 only after the stamp is created",
+      "raw cover": "live camera viewfinder (UIViewControllerRepresentable) needs a plain full-screen cover; a glass backdrop and grabber over the camera would break capture"
+    },
+    "App/SquareComponents.swift": {
+      "switch popup": "full-screen photo viewer (tier 3 glass cover): TabView pages the post photos, it is not a tab / step pop-up"
+    },
+    "App/TeamHomeView.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): the invitation bar is one if / else-if chain (open team / joined / buy ticket / join)"
     },
     "App/TicketPassPresentView.swift": {
       "hand close": "full-height cover: the 48 pt glass ✕ is the std-refs §1 chrome for covers"
@@ -27,9 +63,6 @@
     "App/AccountComplianceViews.swift": {
       "extra primary": 2,
       "raw sheet": 1
-    },
-    "App/AccountView.swift": {
-      "switch popup": 1
     },
     "App/ActiveSessionMiniBar.swift": {
       "raw button": 3,
@@ -226,9 +259,6 @@
     "App/ClubPostDiscussion.swift": {
       "raw sheet": 1
     },
-    "App/ClubPostImageGallery.swift": {
-      "switch popup": 1
-    },
     "App/ClubProfileChoiceEditor.swift": {
       "raw sheet": 1
     },
@@ -248,9 +278,6 @@
     "App/ClubTerminalSessionView.swift": {
       "switch popup": 2
     },
-    "App/ClubTopicDirectorMount.swift": {
-      "switch popup": 2
-    },
     "App/ClubTopicDirectorOpsSections.swift": {
       "bare form": 1,
       "raw sheet": 1
@@ -263,10 +290,6 @@
     },
     "App/CollectSetAuthorView.swift": {
       "extra primary": 1
-    },
-    "App/CommunityMemberReportSheet.swift": {
-      "bare form": 1,
-      "extra primary": 3
     },
     "App/CommunityTrustPlayerViews.swift": {
       "bare form": 1,
@@ -332,9 +355,6 @@
     },
     "App/H5PlatformShellView.swift": {
       "hand close": 1
-    },
-    "App/IMConversationReadAllView.swift": {
-      "extra primary": 1
     },
     "App/IMConversationRowActionsView.swift": {
       "extra primary": 1
@@ -512,9 +532,6 @@
     "App/NativeChannelChainView.swift": {
       "bare form": 1
     },
-    "App/NativeChannelCheckinView.swift": {
-      "bare form": 1
-    },
     "App/NativeChannelManagementPermissionsView.swift": {
       "bare form": 1
     },
@@ -546,9 +563,6 @@
       "bare form": 1
     },
     "App/NativeChannelNotificationHostEntry.swift": {
-      "bare form": 1
-    },
-    "App/NativeChannelOnboardingView.swift": {
       "bare form": 1
     },
     "App/NativeChannelPersonalStateEntry.swift": {
@@ -648,9 +662,6 @@
     "App/NativeR2/Components/CYLiveCounter.swift": {
       "raw button": 1
     },
-    "App/NativeR2/Components/CYStepChecklist.swift": {
-      "raw button": 2
-    },
     "App/NativeR2/FreeExplore/NativeFreeExploreArrivalSheet.swift": {
       "extra primary": 2
     },
@@ -669,9 +680,6 @@
     "App/NativeR2/Games/CameraKits.swift": {
       "extra primary": 5,
       "raw cover": 1
-    },
-    "App/NativeR2/Games/ChanceKits.swift": {
-      "extra primary": 1
     },
     "App/NativeR2/Games/NativeGameAnswerKits.swift": {
       "raw button": 2
@@ -792,10 +800,6 @@
     "App/PlayAdvancedTeamViews.swift": {
       "extra primary": 1
     },
-    "App/PlayAdvancedView.swift": {
-      "extra primary": 2,
-      "switch popup": 1
-    },
     "App/PlayAreaPopupCloseSurfaces.swift": {
       "raw sheet": 2
     },
@@ -855,9 +859,6 @@
     "App/PlayKitSensorChallengeView.swift": {
       "extra primary": 3
     },
-    "App/PlayKitSpatialRevealView.swift": {
-      "raw sheet": 1
-    },
     "App/PlayKitTimedChallengeView.swift": {
       "extra primary": 4
     },
@@ -874,9 +875,6 @@
     "App/PlayPlayerAndCircleViews.swift": {
       "extra primary": 1
     },
-    "App/PlayPrefabRuntimeView.swift": {
-      "extra primary": 6
-    },
     "App/PlayPreferenceViews.swift": {
       "extra primary": 1
     },
@@ -889,9 +887,6 @@
     "App/PlayerGapViews.swift": {
       "bare form": 1,
       "raw sheet": 2
-    },
-    "App/PlayerJourneyViews.swift": {
-      "extra primary": 2
     },
     "App/PlayerTaskEvidenceView.swift": {
       "extra primary": 2
@@ -916,9 +911,6 @@
     },
     "App/ProfileComplaintPreparationView.swift": {
       "extra primary": 1
-    },
-    "App/ProfileContactQREditor.swift": {
-      "bare form": 1
     },
     "App/ProfileCurrentMediaPreview.swift": {
       "switch popup": 1
@@ -1112,9 +1104,6 @@
       "extra primary": 4,
       "raw sheet": 1
     },
-    "App/RoamMedalShareView.swift": {
-      "raw sheet": 1
-    },
     "App/RoamOfficialArrivalSection.swift": {
       "hand close": 1
     },
@@ -1141,11 +1130,6 @@
     },
     "App/RoamRecoveryView.swift": {
       "extra primary": 1
-    },
-    "App/RoamStampCameraView.swift": {
-      "bare form": 1,
-      "extra primary": 1,
-      "raw cover": 1
     },
     "App/RoamStampViews.swift": {
       "raw button": 1
@@ -1180,19 +1164,12 @@
       "raw cover": 1,
       "switch popup": 1
     },
-    "App/SocialRoamMounts.swift": {
-      "switch popup": 1
-    },
     "App/SquareBrowserView.swift": {
       "raw sheet": 1,
       "switch popup": 1
     },
     "App/SquareCloudComposerView.swift": {
       "bare form": 2
-    },
-    "App/SquareComponents.swift": {
-      "raw cover": 1,
-      "switch popup": 1
     },
     "App/SquareDetailView.swift": {
       "extra primary": 1,
@@ -1205,9 +1182,6 @@
     "App/SquareWorkspaceView.swift": {
       "bare form": 2,
       "raw sheet": 2
-    },
-    "App/TeamHomeView.swift": {
-      "extra primary": 4
     },
     "App/TeamReportReasonSheet.swift": {
       "extra primary": 1
@@ -1349,9 +1323,6 @@
     "App/WalkingNavigationView.swift": {
       "extra primary": 1,
       "raw button": 1
-    },
-    "App/WalletCommerceViews.swift": {
-      "switch popup": 1
     },
     "App/WalletIncomeAnalysisView.swift": {
       "extra primary": 1

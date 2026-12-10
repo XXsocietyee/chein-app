@@ -185,7 +185,8 @@ struct PrefabStoryStatHUD: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            CYDS.Tone.bg.ignoresSafeArea()
+            // std-refs Liquid Dark: black canvas with the one ambient glow under the scene's top wash.
+            Color.clear.cyLiquidCanvas()
             atmosphericTopWash
                 .ignoresSafeArea(edges: .top)
                 .allowsHitTesting(false)
@@ -496,6 +497,9 @@ struct PrefabStoryStatHUD: View {
         .transition(.opacity.combined(with: reduceMotion ? .identity : .scale(scale: 0.96)))
     }
 
+    /// v3 §5 one primary: while the dice check card above is open its 继续 is the primary, so the scene's step back.
+    private var sceneStyle: CYPillStyle { scene.check == nil ? .primary : .secondary }
+
     @ViewBuilder private var sceneBody: some View {
         switch scene.story.scene {
         case .prologue:
@@ -503,7 +507,7 @@ struct PrefabStoryStatHUD: View {
                 .cyText(.body)
                 .foregroundStyle(CYDS.Tone.text)
                 .fixedSize(horizontal: false, vertical: true)
-            CYPillButton("playx.prefab.continue") { act { try scene.next() } }
+            CYPillButton("playx.prefab.continue", style: sceneStyle) { act { try scene.next() } }
         case .register:
             VStack(spacing: CYDS.Space.x3) {
                 darkField("templateAuthor.field.profileName", text: $profile.name)
@@ -512,9 +516,9 @@ struct PrefabStoryStatHUD: View {
                 darkField("templateAuthor.field.profileDream", text: $profile.dream)
             }
             if scene.story.step != 5 {
-                CYPillButton("playx.prefab.register") { act { try scene.register(profile: profile) } }
+                CYPillButton("playx.prefab.register", style: sceneStyle) { act { try scene.register(profile: profile) } }
             } else {
-                CYPillButton("playx.prefab.continue") { act { try scene.next() } }
+                CYPillButton("playx.prefab.continue", style: sceneStyle) { act { try scene.next() } }
             }
         case .boot:
             Text("playx.prefab.boot.instructions")
@@ -551,7 +555,7 @@ struct PrefabStoryStatHUD: View {
                     .foregroundStyle(CYDS.Tone.danger)
             }
             if scene.bootDone {
-                CYPillButton("playx.prefab.continue") { act { try scene.next() } }
+                CYPillButton("playx.prefab.continue", style: sceneStyle) { act { try scene.next() } }
             }
         case .walk:
             Text("playx.prefab.walk.local")
@@ -567,7 +571,7 @@ struct PrefabStoryStatHUD: View {
                 choiceCard("playx.prefab.sign.skip", tag: "playx.prefab.tag.keepGoing", icon: "arrow.right") { try scene.skipSign(now: now) }
                 photoChoiceCard("sign", label: "playx.prefab.sign.photo", tag: "playx.prefab.tag.luckPhoto")
             } else {
-                CYPillButton("playx.prefab.walk.start") { scene.startWalk(now: now) }
+                CYPillButton("playx.prefab.walk.start", style: sceneStyle) { scene.startWalk(now: now) }
                     .disabled(scene.walking)
             }
         case .hall:
@@ -671,7 +675,7 @@ struct PrefabStoryStatHUD: View {
             if model.record?.story.synced == true {
                 CYStatusChip("playx.prefab.synced", tone: .success, systemImage: "checkmark.seal")
             } else {
-                CYPillButton("playx.prefab.sync") { confirmSync = true }
+                CYPillButton("playx.prefab.sync", style: sceneStyle) { confirmSync = true }
                     .disabled(model.record?.hallPhotoURL == nil || model.phase != "ready")
             }
             Divider().overlay(CYDS.Tone.hairline)
@@ -802,12 +806,9 @@ struct PrefabStoryStatHUD: View {
         }
     }
 
+    /// std-refs §3: the 58 pt pill field with a floating label (focus brightens the fill).
     private func darkField(_ key: LocalizedStringKey, text: Binding<String>) -> some View {
-        TextField(key, text: text)
-            .cyText(.body)
-            .foregroundStyle(CYDS.Tone.text)
-            .padding(CYDS.Space.x3)
-            .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        CYPillField(key, text: text)
     }
 
     private func choiceCard(_ key: String, tag: LocalizedStringKey, icon: String, action: @escaping () throws -> Void) -> some View {

@@ -275,7 +275,9 @@ enum WalletPayoutCapability {
                 await loadFunds()
                 await loadMonth()
             }
-            .cySheet(isPresented: $showsMore) { moreSheet }
+            // Liquid Dark: 更多 is a list of links into wallet pages (some with income / expense tabs), so it pushes as
+            // a page on the wallet's stack instead of a sheet holding its own stack.
+            .navigationDestination(isPresented: $showsMore) { moreSheet }
             .onDisappear { isVisible = false; earnings.clear(); funds.clear(); monthModel.cancel() }
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active { earnings.clear(); funds.clear() }
@@ -458,8 +460,7 @@ enum WalletPayoutCapability {
     }
     /// 更多: the navigation rows that are not quick actions (destinations and gates unchanged).
     private var moreSheet: some View {
-        NavigationStack {
-            WalletCardScroll { CYGroupedCard {
+        WalletCardScroll { CYGroupedCard {
                 // R7-PC-D5-2: MP order 本人俱乐部结算 · 个人收款 · 提现记录 · 邀请记录. 分析 is a quick action and 我的资产 is
                 // on the page, so neither repeats here.
                 // Owner 2026-12-01 (v1 without IAP): settlement and payout-receiver rows follow the payout switch.
@@ -482,11 +483,9 @@ enum WalletPayoutCapability {
                 // FIN-18-1: one 积分明细 contract on every entry, the MP points-history read (`api/points/list`).
                 if visibility.points { walletRow("wallet.points", icon: "star.circle", id: "wallet.points.open") { WalletLedgerView(reader: reader, kind: .assetPoints) } }
                 if visibility.mall { walletRow("wallet.mall", icon: "bag", id: "wallet.mall.open") { WalletProductsView(reader: reader) } }
-            } }
-                .walletLiquidCanvas()
-                .appNavigationTitle(key: "wallet.title").navigationBarTitleDisplayMode(.inline)
-        }
-        .cySheet(detents: [.medium, .large])
+        } }
+            .walletLiquidCanvas()
+            .appNavigationTitle(key: "wallet.more").navigationBarTitleDisplayMode(.inline)
     }
     private func walletRow<D: View>(_ title: LocalizedStringKey, icon: String, id: String, @ViewBuilder destination: () -> D) -> some View {
         NavigationLink { destination() } label: { WalletLinkRow(systemImage: icon, title: title) }
