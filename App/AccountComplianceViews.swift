@@ -586,17 +586,10 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
         switch model.state.step {
         case .idle: EmptyView()
         case .blocked:
-            // B-DR-02 (MP BLOCKED card): neutral title, 「请先处理以下事项：」, one row per blocker, and
+            // B-DR-02 (MP BLOCKED card): 暂时无法注销, 「请先处理以下事项：」, one row per blocker, and
             // 「我已处理，重新检查」 in place of the generic refresh.
-            Section {
-                Text("fixr3.deregister.blocked.lead")
-                ForEach(Array((model.state.status?.blockers ?? []).enumerated()), id: \.offset) { _, blocker in
-                    Text(verbatim: "· " + blocker)
-                        .accessibilityIdentifier("compliance.blocker")
-                }
-                Button { requestCancellationRead() } label: { Text("fixr3.deregister.blocked.recheck") }
-                    .accessibilityIdentifier("compliance.blocked.recheck")
-            } header: { Text("fixr3.deregister.blocked.title") }
+            blockedCard(model.state.status?.blockers ?? [], rowIdentifier: "compliance.blocker",
+                        recheckIdentifier: "compliance.blocked.recheck") { requestCancellationRead() }
         case .notice:
             if model.state.status?.cancellationConfirmed == true {
                 Text("compliance.cancellationConfirmed", tableName: "AccountDeregistrationPresentation").accessibilityIdentifier("compliance.cancellationConfirmed")
@@ -604,16 +597,10 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
             Group {
                 if !model.entryBlockers.isEmpty {
                     // r8 B-DR-04b: blockers from the entry precheck replace the eligible card (MP BLOCKED card).
-                    Section {
-                        Text("fixr3.deregister.blocked.lead")
-                        ForEach(Array(model.entryBlockers.enumerated()), id: \.offset) { _, blocker in
-                            Text(verbatim: "· " + blocker)
-                                .accessibilityIdentifier("compliance.entryBlocker")
-                        }
-                        Button { Task { await model.entryPrecheckOnContract() } } label: { Text("fixr3.deregister.blocked.recheck") }
-                            .disabled(model.entryPrecheckLoading)
-                            .accessibilityIdentifier("compliance.entryBlocked.recheck")
-                    } header: { Text("fixr3.deregister.blocked.title") }
+                    blockedCard(model.entryBlockers, rowIdentifier: "compliance.entryBlocker",
+                                recheckIdentifier: "compliance.entryBlocked.recheck", recheckDisabled: model.entryPrecheckLoading) {
+                        Task { await model.entryPrecheckOnContract() }
+                    }
                 } else {
                     Section {
                         // ELIGIBLE card: one consequence sentence, then the notice sheet. The full text is not inlined.
@@ -647,6 +634,13 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
         case .verify:
             Section {
                 eligibleSceneLead
+                // MP ELIGIBLE card order: the 短信验证码 row (code + 获取验证码 at its end), then the inline status under it.
+                // Liquid Dark: the 3-dash-3 code cells (std-api CYCodeField) instead of a bare TextField.
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    Text("fixr3.deregister.code").cyText(.label).foregroundStyle(CYDS.Tone.text2)
+                    CYCodeField(code: $code, length: 6)
+                        .accessibilityIdentifier("compliance.code")
+                }
                 // B-DR-03 (MP deregister-flow sendSms): the code goes to the account's bound phone, read from
                 // `/api/user/info`; there is no number field. Core blocks a second send for 60 seconds.
                 // The button reads 发送中… / 重新发送 / 获取验证码, and stays greyed out for 60 s with no countdown.
@@ -655,6 +649,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                         guard let intent = model.cancellationIntent() else { return }
                         Task { await model.sendBoundSMSOnContract(intent: intent) }
                     } label: { smsSendLabel }
+                    .buttonStyle(.cy(.link))
                     .disabled(model.state.busy || !model.state.localCancellationConsent.allowsNewConsent || model.smsResendLocked(at: context.date))
                     .accessibilityIdentifier("compliance.sendSMS")
                 }
@@ -665,12 +660,6 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                     Text(verbatim: notice).font(.subheadline).foregroundStyle(CYColor.successText)
                         .accessibilityIdentifier("compliance.smsSent")
                 } else if model.state.smsSent { Text("compliance.smsSent").font(.subheadline).foregroundStyle(CYColor.successText) }
-                // Liquid Dark: the 3-dash-3 code cells (std-api CYCodeField) instead of a bare TextField.
-                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                    Text("fixr3.deregister.code").cyText(.label).foregroundStyle(CYDS.Tone.text2)
-                    CYCodeField(code: $code, length: 6)
-                        .accessibilityIdentifier("compliance.code")
-                }
                 stepPrimary("compliance.review") {
                     guard model.cancellationIntent() != nil else { return }
                     model.rememberContractCode(code)
@@ -709,16 +698,16 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                 .buttonStyle(.cy(.link))
             }
         case .pending:
-            Text("compliance.pending.submitted").font(.headline).accessibilityIdentifier("compliance.pending.submitted")
-            pendingCoolingOffCopy.accessibilityIdentifier("compliance.pending")
-            if let status = model.state.status {
-                pendingExecuteAfter(status.executeAfter)
+            // MP PENDING card: 注销申请已提交, the cooling-off sentence, the (formatted) time line, then the
+            // secondary 撤销注销申请 (its cancel error sits on the card via `cancellationIssue`).
+            Section {
+                Text("compliance.pending.submitted").font(.headline).accessibilityIdentifier("compliance.pending.submitted")
+                pendingCoolingOffCopy.accessibilityIdentifier("compliance.pending")
+                if let status = model.state.status {
+                    DeregistrationExecuteAfterRow(raw: status.executeAfter, coolingOffEnded: model.coordinator.coolingOffHasPassed(now: Date()))
+                }
+                pendingWithdrawButton
             }
-            Button("compliance.withdrawCancellation", role: .destructive) { cancelIntent = model.cancellationIntent(); cancelReview = cancelIntent != nil }
-                .accessibilityIdentifier("compliance.cancelApplication")
-                .accessibilityLabel(Text("compliance.withdrawCancellation"))
-                .accessibilityValue(Text("compliance.pending.submitted"))
-                .accessibilityHint(Text(LocalizedStringKey(model.coordinator.coolingOffHasPassed(now: Date()) ? "compliance.pending.afterCoolingOff" : "compliance.pending.duringCoolingOff")))
         case .completed: Text("compliance.completed", tableName: "AccountDeregistrationPresentation").accessibilityIdentifier("compliance.completed")
         case .freshLogin:
             // LOGIN_REQUIRED: title, empty sub, 登录. Close this sheet, then open sign-in.
@@ -813,18 +802,35 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
             Text("fixr3.deregister.sendSMS")
         }
     }
-    /// scene-settings-deregister paints `(冷静期结束时间：|预计执行时间：) + executeAfter`, or `—` when it is missing.
-    @ViewBuilder private func pendingExecuteAfter(_ raw: String?) -> some View {
-        let value = raw ?? ""
-        if value.isEmpty {
-            Text(verbatim: "—")
-                .accessibilityIdentifier("authEntry.deregister.timePending")
-        } else {
-            let prefix = model.coordinator.coolingOffHasPassed(now: Date())
-                ? locale.pick("冷静期结束时间：", "Cooling-off ended: ")
-                : locale.pick("预计执行时间：", "Scheduled execution: ")
-            Text(verbatim: prefix + value)
-                .accessibilityIdentifier("authEntry.deregister.executeAfter")
+    /// MP PENDING `cy-btn variant="secondary"` 撤销注销申请. The tier-1 confirm (`MemberDeregistrationCancelConfirmSheet`) follows.
+    private var pendingWithdrawButton: some View {
+        Button { cancelIntent = model.cancellationIntent(); cancelReview = cancelIntent != nil } label: {
+            Text("compliance.withdrawCancellation")
+        }
+        .buttonStyle(.cy(.secondary))
+        .accessibilityIdentifier("compliance.cancelApplication")
+        .accessibilityLabel(Text("compliance.withdrawCancellation"))
+        .accessibilityValue(Text("compliance.pending.submitted"))
+        .accessibilityHint(Text(LocalizedStringKey(model.coordinator.coolingOffHasPassed(now: Date()) ? "compliance.pending.afterCoolingOff" : "compliance.pending.duringCoolingOff")))
+    }
+    /// scene-settings-deregister BLOCKED card: 暂时无法注销 (danger title inside the card), 请先处理以下事项：,
+    /// one `· item` per blocker, then the secondary 我已处理，重新检查.
+    private func blockedCard(_ blockers: [String], rowIdentifier: String, recheckIdentifier: String,
+                             recheckDisabled: Bool = false, recheck: @escaping () -> Void) -> some View {
+        Section {
+            Text("fixr3.deregister.blocked.title")
+                .font(.headline)
+                .foregroundStyle(CYColor.dangerText)
+                .accessibilityAddTraits(.isHeader)
+            Text("fixr3.deregister.blocked.lead")
+            ForEach(Array(blockers.enumerated()), id: \.offset) { _, blocker in
+                Text(verbatim: "· " + blocker)
+                    .accessibilityIdentifier(rowIdentifier)
+            }
+            Button(action: recheck) { Text("fixr3.deregister.blocked.recheck") }
+                .buttonStyle(.cy(.secondary))
+                .disabled(recheckDisabled)
+                .accessibilityIdentifier(recheckIdentifier)
         }
     }
     @ViewBuilder private var pendingCoolingOffCopy: some View {
