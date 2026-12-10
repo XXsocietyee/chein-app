@@ -284096,6 +284096,23 @@
         }
       }
     },
+    "pqMember.profile.editWorks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit portfolio"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编辑探索作品"
+          }
+        }
+      }
+    },
     "privacy.location.holds.background": {
       "extractionState": "manual",
       "localizations": {

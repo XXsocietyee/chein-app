@@ -67,6 +67,11 @@ import SwiftUI
         }
         let kept: FreeExploreBundlePageReady.Snapshot? = (model.catalog == nil && model.order == nil)
             ? nil : .init(catalog: model.catalog, order: model.order)
+        // pq-member: MP free-explore/index.wxml:65-68 keeps the whole page while a reservation result is unknown and shows
+        // a 预约结果确认中 · 重新确认 card after 预约记录. Only with nothing read yet does the bare unknown state stand alone.
+        if lane == .outcomeUnknown, let kept {
+            return FreeExploreBundlePageReady.screen(state: .idle, failed: false, linkMissing: false, kept: kept)
+        }
         return FreeExploreBundlePageReady.screen(state: lane, failed: model.failure != nil, linkMissing: false, kept: kept)
     }
     /// NAT-9 (native-r2): MP free-explore/index.wxml as an inset-grouped `List`. Each MP `cy-card` is a `Section`,
@@ -362,7 +367,7 @@ import SwiftUI
                         }
                         .accessibilityIdentifier("freeBundle.unit.\(unit.id.text)")
                         // MP free-explore/index.wxml:43 预约 on a reservable unit: opens the 预约 {chapter} form below.
-                        if unitCanReserve(unit) {
+                        if unitCanReserve(unit), model.state != .outcomeUnknown {
                             Button { unitID = unit.id } label: { text("reserve") }
                                 .disabled(model.busy || unitID == unit.id)
                                 .accessibilityIdentifier("freeBundle.unit.reserve.\(unit.id.text)")
@@ -435,10 +440,25 @@ import SwiftUI
             } header: {
                 Text("reservations.title", tableName: table)
             }
+            // MP free-explore/index.wxml:65-68 reservePending card: 预约结果确认中 · 重新确认, after 预约记录, before the form.
+            if model.state == .outcomeUnknown {
+                Section {
+                    Button { Task { await model.recover() } } label: { text("recover") }
+                        .buttonStyle(.cy(.secondary))
+                        .disabled(model.busy)
+                        .accessibilityIdentifier("freeBundle.reservePending.recover")
+                    Button { Task { await model.retryOriginal() } } label: { text("retry") }
+                        .disabled(!model.canRetry)
+                        .accessibilityIdentifier("freeBundle.reservePending.retry")
+                } header: {
+                    text("unknown")
+                }
+                .accessibilityIdentifier("freeBundle.reservePending")
+            }
             // MP reserve form (after 预约记录), only after 预约 on a unit: 预约 {chapter} · store · 日期 · 时间 · 确认预约.
             // mp-journey r3 (ADA 1128 t5-free-explore): no standing chapter picker or step counter (not on the MP page),
             // and date and time are two compact pickers so neither chip is clipped at 375 pt.
-            if let unitID, let unit = bundle.units.first(where: { $0.id == unitID }), let stores = reserveStores(unitID) {
+            if model.state != .outcomeUnknown, let unitID, let unit = bundle.units.first(where: { $0.id == unitID }), let stores = reserveStores(unitID) {
                 Section {
                     Picker(selection: $offerID) {
                         text("choose").tag(FreeExploreLaunchID?.none)
@@ -492,7 +512,9 @@ import SwiftUI
                 }
             }
         } else if model.order != nil {
-            Section { text("legacy").foregroundStyle(.secondary) }
+            // MP free-explore/index.wxml:36 `cy-empty kind="empty" 这笔订单没有套票权益`.
+            CYEmptyState(systemImage: "ticket", LocalizedStringKey("legacy"), tableName: table)
+                .accessibilityIdentifier("freeBundle.legacy")
         }
     }
 

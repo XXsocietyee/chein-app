@@ -740,17 +740,22 @@ struct ProfileEditView: View {
     @ViewBuilder private var loadedProfileSections: some View {
         // Mini-program pages/gerenziliao order: centered avatar and name, review line, 更换背景, then three
         // grouped cards (昵称 · 个人介绍 / 手机号 / 探索作品 · 联系二维码 · 路线偏好).
-        ProfileAvatarHeroView(model: model, reader: savedMedia?.avatar)
-        if let avatarDependencies {
-            ProfileAvatarDraftSection(model: model, dependencies: avatarDependencies)
-                .padding(.horizontal, CYDS.Space.pageX)
+        // gerenziliao.wxml:21-24 `.rv-bg`: the head (avatar, name, review line, 更换背景) sits on the page-top hero image,
+        // blurred and fading into the page (pq-member: was drawn on the bare canvas).
+        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            ProfileAvatarHeroView(model: model, reader: savedMedia?.avatar)
+            if let avatarDependencies {
+                ProfileAvatarDraftSection(model: model, dependencies: avatarDependencies)
+                    .padding(.horizontal, CYDS.Space.pageX)
+            }
+            ProfileCurrentReviewNotice(model: model, reader: currentReviewReader, owner: currentReviewNotice)
+            if let owner = localCoverOwner, let reader = localCoverReader {
+                // gerenziliao.wxml:35-37: 更换背景 sits under the name. Other hosts keep their own cover label.
+                ProfileLocalCoverSection(owner: owner, reader: reader, editTitle: "profile.edit.changeBackground", showsHeading: false)
+                    .frame(maxWidth: .infinity)
+            }
         }
-        ProfileCurrentReviewNotice(model: model, reader: currentReviewReader, owner: currentReviewNotice)
-        if let owner = localCoverOwner, let reader = localCoverReader {
-            // gerenziliao.wxml:35-37: 更换背景 sits under the name. Other hosts keep their own cover label.
-            ProfileLocalCoverSection(owner: owner, reader: reader, editTitle: "profile.edit.changeBackground", showsHeading: false)
-                .frame(maxWidth: .infinity)
-        }
+        .background(alignment: .top) { ProfileEditHeroBackdrop() }
 
         // gerenziliao.wxml:39-78 (rv-group ×3): [昵称 · 个人介绍] / [手机号] / [探索作品 · 联系二维码 · 路线偏好].
         // Liquid Dark: each MP group is one CYGroupedCard; rows are separated by spacing, not hairlines.
@@ -821,59 +826,81 @@ struct ProfileEditView: View {
         .accessibilityIdentifier("profile.phone.value")
     }
 
+    /// gerenziliao.wxml:59-64 rv-row: `探索作品 · up to 3 thumbnails (or 未填写) · ›`; the whole row opens the 探索作品 editor
+    /// (MP openPop2). 作品描述 is the native-only portfolio text; it stays as a second line in the same group.
     private var worksRow: some View {
         let description = (model.draft.caseIntroduction ?? model.coordinator.snapshot?.caseIntroduction ?? "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let savedCount = ProfileCasePortfolio(casePics: model.coordinator.snapshot?.casePics ?? "").imageCount
-        let addedCount = model.draft.addedCasePictures.count
+        let addedPreviews: [UIImage] = model.draft.addedCasePictures.compactMap { added in
+            model.mediaPreviews[added.id].flatMap { UIImage(data: $0.jpeg) }
+        }
+        let keptSaved = model.draft.removesCasePictures ? 0 : (model.draft.casePictureSubset?.retainedCount ?? savedCount)
         return VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            HStack(alignment: .center, spacing: CYDS.Space.x3) {
-                Button { model.beginTextEdit(.caseIntroduction) } label: {
-                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                        Text("profile.case.title")
-                            .cyText(.body, weight: .semibold)
-                            .foregroundStyle(CYDS.Tone.text)
-                        if model.draft.removesCasePictures {
-                            Text("profile.caseRemoval.staged")
-                                .cyText(.bodyCompact)
-                                .foregroundStyle(CYDS.Tone.text2)
-                        } else if let subset = model.draft.casePictureSubset {
-                            LabeledContent("profile.caseSubset.remaining", value: String(subset.retainedCount))
-                                .cyText(.bodyCompact)
-                                .foregroundStyle(CYDS.Tone.text2)
-                                .accessibilityIdentifier("profile.caseSubset.stagedCount")
-                        } else if !description.isEmpty {
-                            Text(verbatim: description)
-                                .cyText(.bodyCompact)
-                                .foregroundStyle(CYDS.Tone.text2)
-                                .fixedSize(horizontal: false, vertical: true)
-                        } else if savedCount + addedCount > 0 {
-                            Text(verbatim: "\(savedCount + addedCount)")
-                                .cyText(.bodyCompact)
-                                .foregroundStyle(CYDS.Tone.text2)
-                        } else {
-                            Text("profile.fieldEdit.empty")
-                                .cyText(.bodyCompact)
-                                .foregroundStyle(CYDS.Tone.text3)
+            Button { model.beginTextEdit(.casePictures) } label: {
+                HStack(alignment: .center, spacing: CYDS.Space.x3) {
+                    Text("profile.case.title")
+                        .cyText(.body, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                    Spacer(minLength: CYDS.Space.x3)
+                    if model.draft.removesCasePictures {
+                        Text("profile.caseRemoval.staged")
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .multilineTextAlignment(.trailing)
+                    } else if let subset = model.draft.casePictureSubset {
+                        LabeledContent("profile.caseSubset.remaining", value: String(subset.retainedCount))
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .accessibilityIdentifier("profile.caseSubset.stagedCount")
+                    } else if keptSaved + addedPreviews.count > 0 {
+                        HStack(spacing: CYDS.Space.x1) {
+                            ProfileRowSavedThumbnails(model: model, kind: .caseImage, reader: savedMedia?.work,
+                                                      limit: ProfileRowSavedThumbnails.rowLimit)
+                            ForEach(Array(addedPreviews.prefix(max(0, ProfileRowSavedThumbnails.rowLimit - keptSaved)).enumerated()), id: \.offset) { _, image in
+                                ProfileRowThumbnail(image: image)
+                            }
                         }
+                    } else {
+                        Text("profile.fieldEdit.empty")
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text3)
                     }
-                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
-                    .contentShape(Rectangle())
+                    rowChevron
                 }
-                .buttonStyle(.plain)
-                .disabled(!model.canBeginTextEdit)
-                .accessibilityIdentifier("profile.fieldEdit.open.caseIntroduction")
-
-                Button { model.beginTextEdit(.casePictures) } label: {
-                    trailingPencilBadge
-                        .frame(width: CYDS.Size.touch, height: CYDS.Size.touch, alignment: .trailing)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(!model.canBeginTextEdit)
-                .accessibilityLabel(Text("profile.caseRemoval.open"))
-                .accessibilityIdentifier("profile.caseRemoval.open")
+                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .disabled(!model.canBeginTextEdit)
+            .accessibilityLabel(Text("pqMember.profile.editWorks"))
+            .accessibilityIdentifier("profile.caseRemoval.open")
+
+            Button { model.beginTextEdit(.caseIntroduction) } label: {
+                HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x3) {
+                    Text("profile.case.description")
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text2)
+                    Spacer(minLength: CYDS.Space.x3)
+                    if description.isEmpty {
+                        Text("profile.fieldEdit.empty")
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text3)
+                    } else {
+                        Text(verbatim: description)
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .multilineTextAlignment(.trailing)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    rowChevron
+                }
+                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!model.canBeginTextEdit)
+            .accessibilityIdentifier("profile.fieldEdit.open.caseIntroduction")
             if let avatarDependencies {
                 ProfileMediaUploadRows(model: model, dependencies: avatarDependencies, kind: .casePicture)
             }
@@ -882,6 +909,7 @@ struct ProfileEditView: View {
         .padding(.horizontal, CYDS.Space.x4)
     }
 
+    /// gerenziliao.wxml:65-70 rv-row: `联系二维码 · QR thumbnail (or 未填写) · ›` on one line.
     private var contactQRRow: some View {
         let hasSavedQR = !(model.coordinator.snapshot?.wechat.isEmpty ?? true)
         let stagedPreviewImage: UIImage? = model.draft.contactQRReplacement.flatMap { replacement in
@@ -890,44 +918,42 @@ struct ProfileEditView: View {
         return VStack(alignment: .leading, spacing: CYDS.Space.x2) {
             Button { model.beginTextEdit(.contactQR) } label: {
                 HStack(alignment: .center, spacing: CYDS.Space.x3) {
-                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                        Text("profile.contactQR.title")
-                            .cyText(.body, weight: .semibold)
-                            .foregroundStyle(CYDS.Tone.text)
-                        if let stagedPreviewImage {
-                            Image(uiImage: stagedPreviewImage)
-                                .resizable()
-                                .scaledToFill()
-                                .frame(width: 52, height: 52)
-                                .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-                                .accessibilityLabel(Text("profile.contactQR.replaced"))
-                        } else if model.draft.contactQRReplacement != nil {
-                            Text("profile.contactQR.replaced")
-                                .cyText(.bodyCompact)
+                    Text("profile.contactQR.title")
+                        .cyText(.body, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                    Spacer(minLength: CYDS.Space.x3)
+                    if let stagedPreviewImage {
+                        ProfileRowThumbnail(image: stagedPreviewImage)
+                            .accessibilityLabel(Text("profile.contactQR.replaced"))
+                    } else if model.draft.contactQRReplacement != nil {
+                        Text("profile.contactQR.replaced")
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    } else if model.draft.removesContactQR {
+                        Text("profile.contactQR.staged")
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    } else if hasSavedQR {
+                        // The saved QR image when the exact saved-media read is approved; the qrcode glyph otherwise.
+                        ZStack {
+                            RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                                .fill(CYDS.Tone.raised)
+                                .frame(width: ProfileRowThumbnail.side, height: ProfileRowThumbnail.side)
+                            Image(systemName: "qrcode")
+                                .cyText(.meta, weight: .medium)
                                 .foregroundStyle(CYDS.Tone.text2)
-                        } else if model.draft.removesContactQR {
-                            Text("profile.contactQR.staged")
-                                .cyText(.bodyCompact)
-                                .foregroundStyle(CYDS.Tone.text2)
-                        } else if hasSavedQR {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
-                                    .fill(CYDS.Tone.accent)
-                                    .frame(width: 52, height: 52)
-                                Image(systemName: "qrcode")
-                                    .cyText(.sectionTitle)
-                                    .foregroundStyle(CYDS.Tone.onAccent)
-                            }
-                            .accessibilityLabel(Text("profile.contactQR.available"))
-                        } else {
-                            Text("profile.fieldEdit.empty")
-                                .cyText(.bodyCompact)
-                                .foregroundStyle(CYDS.Tone.text3)
+                            ProfileRowSavedThumbnails(model: model, kind: .contactQR, reader: savedMedia?.contactQR, limit: 1)
                         }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("profile.contactQR.available"))
+                    } else {
+                        Text("profile.fieldEdit.empty")
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text3)
                     }
-                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
                     rowChevron
                 }
+                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -952,11 +978,20 @@ struct ProfileEditView: View {
                         .cyText(.body, weight: .semibold)
                         .foregroundStyle(CYDS.Tone.text)
                     if !named.isEmpty {
-                        Text(verbatim: named.joined(separator: " · "))
-                            .cyText(.bodyCompact)
-                            .foregroundStyle(CYDS.Tone.text2)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("profile.edit.preferenceChips")
+                        // gerenziliao.wxml:73 rv-chips: one small grey capsule per selected category name.
+                        TemplateChipFlow(spacing: CYDS.Space.x2) {
+                            ForEach(Array(named.enumerated()), id: \.offset) { _, name in
+                                Text(verbatim: name)
+                                    .cyText(.meta)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .padding(.horizontal, CYDS.Space.x2)
+                                    .padding(.vertical, CYDS.Space.x1)
+                                    .background(Capsule().fill(CYDS.Tone.raised))
+                            }
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(verbatim: named.joined(separator: ", ")))
+                        .accessibilityIdentifier("profile.edit.preferenceChips")
                     } else if selectedCount > 0 {
                         Text(verbatim: "\(selectedCount)")
                             .cyText(.bodyCompact)
@@ -1300,6 +1335,120 @@ struct ProfileEditView: View {
             }
             .cySheet(detents: [.large])
             }
+    }
+}
+
+/// gerenziliao.wxml:21-24 `.rv-bg` + wxss:134-137: page-top hero image, blurred, darkened and fading into the page.
+/// The live default is `/pages/gerenziliao/images/mer1.jpg` (js:78); a personal hero is the 更换背景 local cover. Decorative.
+@MainActor private struct ProfileEditHeroBackdrop: View {
+    var body: some View {
+        let photo = MPAsset.BannerCover.pagesGerenziliaoImagesMer1.resizable().scaledToFill().scaleEffect(1.06)
+        Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(height: 320)
+            .overlay { photo }
+            .overlay { CYProgressiveBlur(start: 0.2) { photo } }
+            .overlay {
+                LinearGradient(
+                    stops: [
+                        .init(color: CYDS.Tone.bg.opacity(0.35), location: 0),
+                        .init(color: CYDS.Tone.bg.opacity(0.45), location: 0.55),
+                        .init(color: CYDS.Tone.bg, location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .clipped()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// gerenziliao.wxss:173 `.rv-thumb`: a 64 rpx (32 pt) rounded square.
+private struct ProfileRowThumbnail: View {
+    static let side: CGFloat = 32
+    let image: UIImage
+    var body: some View {
+        Image(uiImage: image)
+            .resizable()
+            .scaledToFill()
+            .frame(width: Self.side, height: Self.side)
+            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner * 0.5, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
+/// gerenziliao.wxml:61 / 67 rv-thumbs: up to `limit` SAVED images at the row's trailing edge, read through the same exact
+/// saved-media reader the editors use (approved lease, current self snapshot). An unconfigured or failed read draws nothing.
+@MainActor private struct ProfileRowSavedThumbnails: View {
+    static let rowLimit = 3
+    @ObservedObject var model: ProfileEditModel
+    let kind: ProfileCurrentMediaKind
+    let reader: ProfileCurrentMediaReader?
+    let limit: Int
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var visibility = ProfileSavedMediaVisibility()
+    @State private var images: [Int: UIImage] = [:]
+    @State private var loadedKeys: [ProfileCurrentMediaReadKey?] = []
+
+    private var keys: [ProfileCurrentMediaReadKey?] {
+        guard visibility.active, scenePhase == .active, let reader, let snapshot = model.savedAvatarReadSnapshot else { return [] }
+        let count = min(ProfileCurrentMediaReader.sources(snapshot: snapshot, kind: kind).count, limit)
+        guard count > 0 else { return [] }
+        return (0..<count).map { index in
+            reader.key(snapshot: snapshot, kind: kind, originalIndex: index,
+                       identity: model.coordinator.identity, viewerRevision: model.coordinator.viewerRevision)
+        }
+    }
+
+    private struct Load: Hashable {
+        let keys: [ProfileCurrentMediaReadKey?]
+        let lifetime: UUID
+    }
+
+    var body: some View {
+        let current = keys
+        let shown: [Int: UIImage] = loadedKeys == current ? images : [:]
+        let load = Load(keys: current, lifetime: visibility.lifetime)
+        HStack(spacing: CYDS.Space.x1) {
+            Color.clear.frame(width: 0, height: ProfileRowThumbnail.side)
+            ForEach(shown.keys.sorted(), id: \.self) { index in
+                if let image = shown[index] {
+                    ProfileRowThumbnail(image: image)
+                }
+            }
+        }
+        .privacySensitive()
+        .accessibilityHidden(true)
+        .task(id: load) {
+            images = [:]; loadedKeys = []
+            let lifetime = load.lifetime, wanted = load.keys
+            guard !Task.isCancelled, visibility.matches(lifetime), !wanted.isEmpty,
+                  let reader, let snapshot = model.savedAvatarReadSnapshot else { return }
+            var next: [Int: UIImage] = [:]
+            for (index, key) in wanted.enumerated() {
+                guard let key else { continue }
+                do {
+                    let bytes = try await reader.image(snapshot: snapshot, key: key,
+                        currentSnapshot: { visibility.matches(lifetime) && self.keys == wanted ? model.savedAvatarReadSnapshot : nil })
+                    try Task.checkCancellation()
+                    let clean = try RetainedImageSanitizer.sanitize(bytes)
+                    guard !Task.isCancelled, visibility.matches(lifetime), self.keys == wanted else { return }
+                    guard let decoded = UIImage(data: clean.jpeg) else { continue }
+                    next[index] = decoded
+                    images = next; loadedKeys = wanted
+                } catch {
+                    if Task.isCancelled { return }
+                    // A thumbnail that cannot be read is left out; the row still opens the editor.
+                }
+            }
+        }
+        .onAppear { visibility.appear(active: scenePhase == .active) }
+        .onChange(of: scenePhase) { _, phase in
+            visibility.scene(active: phase == .active); images = [:]; loadedKeys = []
+        }
+        .onDisappear { visibility.disappear(); images = [:]; loadedKeys = [] }
     }
 }
 
