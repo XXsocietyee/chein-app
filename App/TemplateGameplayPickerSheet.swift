@@ -11,8 +11,14 @@ struct TemplateGameplayPickerSheet: View {
         case interact = "互动"
         case challenge = "挑战"
         case marketing = "营销"
+        /// 外部游戏: an imported game (`TemplateExternalGameDraft`), listed only where the card can import one.
+        case external = "external"
 
         var id: String { rawValue }
+        /// Chip label. The older categories keep their MP names; 外部游戏 comes from the catalog.
+        var label: String {
+            self == .external ? String(localized: "templateExternalGame.category") : rawValue
+        }
         var systemImage: String {
             switch self {
             case .all: return "square.grid.2x2"
@@ -21,6 +27,7 @@ struct TemplateGameplayPickerSheet: View {
             case .interact: return "sparkles"
             case .challenge: return "bolt.fill"
             case .marketing: return "qrcode.viewfinder"
+            case .external: return "shippingbox"
             }
         }
     }
@@ -31,6 +38,8 @@ struct TemplateGameplayPickerSheet: View {
         case d20
         case creatorFamily(TemplateCreatorFamily, mode: String?, method: TemplateAuthoringMethod)
         case infoOnly(reason: String)
+        /// 外部游戏: the floating card goes on to 导入游戏 when no game is imported yet.
+        case externalGame
     }
 
     struct CatalogItem: Identifiable, Equatable {
@@ -45,6 +54,11 @@ struct TemplateGameplayPickerSheet: View {
         var isInfoOnly: Bool {
             if case .infoOnly = payload { return true }
             return false
+        }
+
+        var infoReason: String? {
+            if case .infoOnly(let reason) = payload { return reason }
+            return nil
         }
     }
 
@@ -97,7 +111,8 @@ struct TemplateGameplayPickerSheet: View {
     }
 
     private var allItems: [CatalogItem] {
-        Self.catalogItems(current: current, includeAdvanced: commitGame != nil, includeCreator: commitCreatorFamily != nil)
+        Self.catalogItems(current: current, includeAdvanced: commitGame != nil, includeCreator: commitCreatorFamily != nil,
+                          includeExternal: false)
     }
 
     private var visibleItems: [CatalogItem] {
@@ -173,12 +188,12 @@ struct TemplateGameplayPickerSheet: View {
     private var categoryRail: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: CYDS.Space.x2) {
-                ForEach(Category.allCases) { category in
+                ForEach(Category.allCases.filter { category in allItems.contains { $0.category == category } || category == .all }) { category in
                     let count = category == .all
                         ? allItems.count
                         : allItems.filter { $0.category == category }.count
                     CYFilterChip(
-                        verbatim: category.rawValue,
+                        verbatim: category.label,
                         systemImage: category.systemImage,
                         count: count,
                         isSelected: selectedCategory == category
@@ -214,70 +229,10 @@ struct TemplateGameplayPickerSheet: View {
     }
 
     private func gameCard(_ item: CatalogItem) -> some View {
-        let isSelected = selection == item.id && !item.isInfoOnly
-        let isDisabled = locked || item.isInfoOnly
-        let cardShape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-
-        return Button {
-            guard !isDisabled else { return }
+        TemplateGameplayCatalogCard(item: item, isSelected: selection == item.id && !item.isInfoOnly, locked: locked) {
             selection = item.id
             selectTick += 1
-        } label: {
-            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                HStack(alignment: .top) {
-                    Image(systemName: item.systemImage)
-                        .cyText(.cardTitle, weight: .semibold)
-                        .foregroundStyle(isSelected ? CYDS.Tone.onAccent : CYDS.Tone.text)
-                        .frame(width: 36, height: 36)
-                        .background(isSelected ? CYDS.Tone.accent : CYDS.Tone.raised, in: Circle())
-                        .accessibilityHidden(true)
-
-                    Spacer(minLength: 4)
-
-                    if isSelected {
-                        Image(systemName: "checkmark.circle.fill")
-                            .cyText(.cardTitle)
-                            .foregroundStyle(CYDS.Tone.text)
-                    } else if let badge = item.badge {
-                        Text(verbatim: badge)
-                            .cyText(.micro, weight: .medium)
-                            .foregroundStyle(CYDS.Tone.text2)
-                            .padding(.horizontal, CYDS.Space.x2)
-                            .padding(.vertical, CYDS.Space.x1)
-                            .background(CYDS.Tone.raised, in: Capsule())
-                    }
-                }
-
-                Text(verbatim: item.title)
-                    .cyText(.cardTitle)
-                    .foregroundStyle(isDisabled ? CYDS.Tone.text2 : CYDS.Tone.text)
-                    .lineLimit(1)
-
-                Text(verbatim: item.isInfoOnly ? (infoReason(item) ?? item.summary) : item.summary)
-                    .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.text2)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                Spacer(minLength: 0)
-            }
-            .padding(CYDS.Space.x3)
-            .frame(maxWidth: .infinity, minHeight: 124, alignment: .topLeading)
-            .background(CYDS.Tone.card, in: cardShape)
-            .overlay(
-                cardShape.strokeBorder(
-                    isSelected ? CYDS.Tone.accent : CYDS.Tone.hairline.opacity(0.35),
-                    lineWidth: isSelected ? 1.5 : CYDS.Size.hairline
-                )
-            )
-            .opacity(isDisabled ? 0.55 : 1)
-            .contentShape(cardShape)
         }
-        .buttonStyle(.plain)
-        .disabled(isDisabled)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityIdentifier("config.gameplay.item." + item.id)
     }
 
     private func infoReason(_ item: CatalogItem) -> String? {
@@ -310,7 +265,7 @@ struct TemplateGameplayPickerSheet: View {
             } else {
                 commit(method)
             }
-        case .infoOnly:
+        case .infoOnly, .externalGame:
             break
         }
     }
@@ -320,7 +275,8 @@ struct TemplateGameplayPickerSheet: View {
     static func catalogItems(
         current: TemplateAuthoringMethod,
         includeAdvanced: Bool = true,
-        includeCreator: Bool = true
+        includeCreator: Bool = true,
+        includeExternal: Bool = true
     ) -> [CatalogItem] {
         var items: [CatalogItem] = []
 
@@ -424,11 +380,25 @@ struct TemplateGameplayPickerSheet: View {
             )
         }
 
+        // 6. 外部游戏
+        if includeExternal {
+            items.append(externalItem)
+        }
+
         return items
     }
 
     /// Detects the active catalog item for a draft so the editor header & picker stay in sync.
+    static var externalItem: CatalogItem {
+        CatalogItem(id: TemplateExternalGameImportMachine.externalItemID,
+                    title: String(localized: "templateExternalGame.item.title"),
+                    summary: String(localized: "templateExternalGame.item.summary"),
+                    systemImage: "shippingbox", category: .external,
+                    badge: String(localized: "templateExternalGame.item.badge"), payload: .externalGame)
+    }
+
     static func activeItem(for draft: TemplateAuthoringDraft) -> CatalogItem {
+        if draft.externalGame != nil { return externalItem }
         let items = catalogItems(current: draft.validationMethod, includeAdvanced: true, includeCreator: true)
         if draft.advanced.enabled("diceRoll"), draft.advanced.diceMode == "d20",
            let d20 = items.first(where: { $0.id == "d20" }) {
@@ -491,5 +461,79 @@ struct TemplateGameplayPickerSheet: View {
         case .manual, .preference: return "config.gameplay.category.interact"
         case .scan, .gps, .sensor: return "config.gameplay.category.challenge"
         }
+    }
+}
+
+/// One gameplay in the picker grid: icon, title, two-line summary, selected ring. Shared by the picker sheet and
+/// the floating card's 选择玩法 page.
+struct TemplateGameplayCatalogCard: View {
+    let item: TemplateGameplayPickerSheet.CatalogItem
+    let isSelected: Bool
+    let locked: Bool
+    let select: () -> Void
+
+    var body: some View {
+        let isDisabled = locked || item.isInfoOnly
+        let cardShape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+
+        return Button {
+            guard !isDisabled else { return }
+            select()
+        } label: {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                HStack(alignment: .top) {
+                    Image(systemName: item.systemImage)
+                        .cyText(.cardTitle, weight: .semibold)
+                        .foregroundStyle(isSelected ? CYDS.Tone.onAccent : CYDS.Tone.text)
+                        .frame(width: 36, height: 36)
+                        .background(isSelected ? CYDS.Tone.accent : CYDS.Tone.raised, in: Circle())
+                        .accessibilityHidden(true)
+
+                    Spacer(minLength: 4)
+
+                    if isSelected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                    } else if let badge = item.badge {
+                        Text(verbatim: badge)
+                            .cyText(.micro, weight: .medium)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .padding(.horizontal, CYDS.Space.x2)
+                            .padding(.vertical, CYDS.Space.x1)
+                            .background(CYDS.Tone.raised, in: Capsule())
+                    }
+                }
+
+                Text(verbatim: item.title)
+                    .cyText(.cardTitle)
+                    .foregroundStyle(isDisabled ? CYDS.Tone.text2 : CYDS.Tone.text)
+                    .lineLimit(1)
+
+                Text(verbatim: item.isInfoOnly ? (item.infoReason ?? item.summary) : item.summary)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                Spacer(minLength: 0)
+            }
+            .padding(CYDS.Space.x3)
+            .frame(maxWidth: .infinity, minHeight: 124, alignment: .topLeading)
+            .background(CYDS.Tone.card, in: cardShape)
+            .overlay(
+                cardShape.strokeBorder(
+                    isSelected ? CYDS.Tone.accent : CYDS.Tone.hairline.opacity(0.35),
+                    lineWidth: isSelected ? 1.5 : CYDS.Size.hairline
+                )
+            )
+            .opacity(isDisabled ? 0.55 : 1)
+            .contentShape(cardShape)
+        }
+        .buttonStyle(.plain)
+        .disabled(isDisabled)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("config.gameplay.item." + item.id)
     }
 }

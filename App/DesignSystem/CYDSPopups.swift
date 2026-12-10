@@ -1502,11 +1502,13 @@ private struct CYCardPagerLayout: Layout {
 /// content changes, never per frame, and never from the card's height. VoiceOver: three-finger swipe turns the page
 /// (when `swipes`), and every change announces "page N of M". Callers still give every switch a button.
 /// Reduce Motion: no slide and no glide; the new page cross-fades in 0.15 s and the height is taken at once.
-/// `swipes: false` for steps that only a button may advance (a form and its receipt).
+/// `swipes: false` for steps that only a button may advance (a form and its receipt). `canSwipe(from, to)` narrows
+/// it per move: a refused neighbour resists like an end page, and the release settles back.
 struct CYCardPager<ID: Hashable, Page: View>: View {
     private let pages: [ID]
     @Binding private var selection: ID
     private let swipes: Bool
+    private let canSwipe: ((ID, ID) -> Bool)?
     private let page: (ID) -> Page
 
     @QuestifyReduceMotion private var reduceMotion
@@ -1518,10 +1520,12 @@ struct CYCardPager<ID: Hashable, Page: View>: View {
     @State private var heights: [Int: CGFloat] = [:]
     @State private var width: CGFloat = 0
 
-    init(_ pages: [ID], selection: Binding<ID>, swipes: Bool = true, @ViewBuilder page: @escaping (ID) -> Page) {
+    init(_ pages: [ID], selection: Binding<ID>, swipes: Bool = true, canSwipe: ((ID, ID) -> Bool)? = nil,
+         @ViewBuilder page: @escaping (ID) -> Page) {
         self.pages = pages
         self._selection = selection
         self.swipes = swipes
+        self.canSwipe = canSwipe
         self.page = page
         self._position = State(initialValue: CGFloat(pages.firstIndex(of: selection.wrappedValue) ?? 0))
     }
@@ -1589,7 +1593,12 @@ struct CYCardPager<ID: Hashable, Page: View>: View {
                     dragStart = CGFloat(index)
                 }
                 guard axis == .horizontal, !reduceMotion, width > 0, let start = dragStart else { return }
-                position = CYCardSheetMetrics.resisted(start - value.translation.width / width, count: pages.count)
+                let raw = start - value.translation.width / width
+                if !allowed(from: Int(start.rounded()), to: Int(start.rounded()) + (raw > start ? 1 : -1)) {
+                    position = start + (raw - start) * CYCardSheetMetrics.edgeResistance
+                } else {
+                    position = CYCardSheetMetrics.resisted(raw, count: pages.count)
+                }
             }
             .onEnded { value in
                 let wasHorizontal = axis == .horizontal
@@ -1599,7 +1608,8 @@ struct CYCardPager<ID: Hashable, Page: View>: View {
                 guard wasHorizontal, width > 0, let start else { return }
                 let from = Int(start.rounded())
                 let projected = start - value.predictedEndTranslation.width / width
-                let target = CYCardSheetMetrics.targetPage(start: from, projected: projected, count: pages.count)
+                var target = CYCardSheetMetrics.targetPage(start: from, projected: projected, count: pages.count)
+                if !allowed(from: from, to: target) { target = from }
                 go(to: target, velocity: -value.velocity.width / width)
                 if target != from { CYHaptic.select() }
             }
@@ -1611,9 +1621,16 @@ struct CYCardPager<ID: Hashable, Page: View>: View {
         go(to: index, velocity: 0)
     }
 
+    /// Whether a swipe may move from page `from` to page `to` (same page is always allowed).
+    private func allowed(from: Int, to: Int) -> Bool {
+        guard from != to else { return true }
+        guard pages.indices.contains(from), pages.indices.contains(to) else { return false }
+        return canSwipe?(pages[from], pages[to]) ?? true
+    }
+
     private func step(_ delta: Int) {
         let target = min(max(index + delta, 0), pages.count - 1)
-        guard target != index else { return }
+        guard target != index, allowed(from: index, to: target) else { return }
         go(to: target, velocity: 0)
     }
 
