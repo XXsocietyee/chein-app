@@ -124,7 +124,7 @@ enum OrientScoreReadIssue: Equatable {
         }
         if failure.httpStatus == 401 || failure.httpStatus == 403
             || failure.code == 401 || failure.code == 403 || failure.code == 2
-            || code == "ORIENT_LOGIN_REQUIRED" || failure.message == "请先登录" {
+            || code == "ORIENT_LOGIN_REQUIRED" || failure.message == AccessGateDecision.noPrincipalMarker {
             return .ownAccount
         }
         if code == "ORIENT_BAD_REQUEST" { return .badEntry }
