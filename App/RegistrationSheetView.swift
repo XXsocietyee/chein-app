@@ -1191,11 +1191,11 @@ struct RegistrationSheetView: View {
         } description: {
             activityInfoSubtitle(subtitle)
                 .accessibilityIdentifier("registration.activityInfo.subtitle")
-        } actions: {
+        } actions: { CYStateActions {
             Button { activityInfoAttempt += 1 } label: { Text("action.retry") }
                 .buttonStyle(.cy(.secondary, fullWidth: false))
                 .accessibilityIdentifier("registration.activityInfo.retry")
-        }
+        } }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CYDS.Tone.bg)
     }
