@@ -52,6 +52,8 @@ import SwiftUI
             if entryCurrent && creating && owner.canStartAnother { Section { Button("poll.createAnother") { question = ""; options = ["", ""]; usesDeadline = false; owner.startAnother() }.accessibilityIdentifier("poll.createAnother") } }
             if entryCurrent { status }
         }
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .nativeChannelScreen()
         .navigationTitle(Text(creating ? "poll.create" : "poll.title"))
         .navigationBarTitleDisplayMode(.inline)

@@ -59,6 +59,8 @@ struct ProjectRuntimeEndingsHost: ViewModifier {
                     .accessibilityIdentifier("projectRuntimeEndings.add")
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(CYDS.Tone.bg.ignoresSafeArea())
             .sensoryFeedback(.selection, trigger: rows.first(where: { $0.fallback })?.id)
             .navigationTitle(Text("projectRuntimeEndings.title"))
             .navigationBarTitleDisplayMode(.inline)
