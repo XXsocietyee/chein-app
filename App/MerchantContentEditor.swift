@@ -667,9 +667,9 @@ import SwiftUI
     private var applyMissingSlots: [ApplyFieldSlot] {
         let draft = registrationDraft()
         let missing = MerchantApplyXcx.allMissing(
-            address: text["address"] ?? "", startDay: draft.createStartDay, endDay: draft.createEndDay,
-            cooperateDate: text["cooperateDate"] ?? "", description: text["activityDesc"] ?? "",
-            photoCount: (text["picUrl"] ?? "").split(separator: ",").count)
+                address: text["address"] ?? "", startDay: draft.createStartDay, endDay: draft.createEndDay,
+                cooperateDate: text["cooperateDate"] ?? "", description: text["activityDesc"] ?? "",
+                photoCount: (text["picUrl"] ?? "").split(separator: ",").count)
         return missing.map { (failure) -> ApplyFieldSlot in
             switch failure.kind {
             case .address: return .address
