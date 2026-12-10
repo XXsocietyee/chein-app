@@ -104,7 +104,7 @@ struct NPCChatDataReadPresentation: Identifiable {
             }
             .cyDomainSheet(detents: [.half])
         }
-        .cySheet(item: $presentation) { NPCChatDataReadVisit(presentation: $0, session: session) }
+        .cySheet(item: $presentation) { NPCChatDataReadVisit(presentation: $0, session: session).cySheet(detents: [.large]) }
         .cyToast(message: $toastMessage, tone: toastTone)
         .onChange(of: session.npcChatDataReadIdentity) { _, _ in retire() }
         .onDisappear { retire() }

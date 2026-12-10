@@ -34,7 +34,10 @@ import SwiftUI
                 if !message.isEmpty { Text(LocalizedStringKey(message)).cyText(.meta) }
             }
         }
-        .navigationTitle(Text("h5.title")).navigationBarTitleDisplayMode(.inline).formStyle(.grouped)
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
+        .navigationTitle(Text("h5.title")).navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
             CYPillButton("h5.open", style: .primary) { message = page.openShell(launch: launch).capabilityText }
                 .disabled(page.session.gate.phase != .admitted && page.session.gate.phase != .waitingSource)

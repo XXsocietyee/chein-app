@@ -415,8 +415,8 @@ struct ParticipantFormView: View {
                     Label("nearby.mine.signInTitle", systemImage: "person.crop.circle.badge.exclamationmark")
                 } actions: { CYStateActions {
                     if rootSignIn.isAvailable {
-                        Button("mp.common.signIn") { signInFromSheet() }
-                            .buttonStyle(.cy(.primary))
+                        // The state's one action (CYStateActionButton), not a second screen primary.
+                        CYStateActionButton(style: .primary, action: { signInFromSheet() }) { Text("mp.common.signIn") }
                             .accessibilityIdentifier("participantForm.signIn")
                     }
                 } }

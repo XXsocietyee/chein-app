@@ -178,7 +178,8 @@ public struct JourneyReportNodePhotoViewerSheet: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            CYSheetHeader(title: Text("mp.report.photos.title"), style: .player, onClose: onClose)
+            // Dismissed by the drag indicator (no drawn close glyph); `onClose` stays for hosts that close it programmatically.
+            CYSheetHeader(title: Text("mp.report.photos.title"), style: .player)
             if photos.isEmpty {
                 ContentUnavailableView("mp.report.photos.empty", systemImage: "photo")
             } else {
@@ -199,5 +200,7 @@ public struct JourneyReportNodePhotoViewerSheet: View {
                 .tabViewStyle(.page)
             }
         }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
     }
 }

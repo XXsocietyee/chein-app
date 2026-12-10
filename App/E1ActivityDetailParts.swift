@@ -56,13 +56,10 @@ struct E1ActivityHero: View {
         Color.clear
             .aspectRatio(dynamicTypeSize.isAccessibilitySize ? 1.0 : 1.08, contentMode: .fit)
             .overlay {
-                // mp-home r3 (MP index.wxml:13-14 `activity-hero__fallback`): no photo = the plain subtle surface, not generated art.
-                if let cover = QuestifyCardArtwork.safeURL(summary.imageURL) {
-                    E1CoverArt(seed: summary.name, symbol: "photo", imageURL: cover.absoluteString, debugLabel: false, symbolPoint: nil)
-                } else if let fixtureCover {
-                    fixtureCover.resizable().scaledToFill().accessibilityHidden(true)
-                } else {
-                    palette.bgSurfaceSubtle
+                // v3 §8: the title sits on a progressive blur of the photo itself (not only a flat gradient).
+                ZStack {
+                    heroCover
+                    CYProgressiveCardBlur(start: 0.5, darkScrim: true) { heroCover }
                 }
             }
             .overlay(alignment: .bottomLeading) {
@@ -132,6 +129,17 @@ struct E1ActivityHero: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: CYRadius.xl, style: .continuous))
             .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder private var heroCover: some View {
+        // mp-home r3 (MP index.wxml:13-14 `activity-hero__fallback`): no photo = the plain subtle surface, not generated art.
+        if let cover = QuestifyCardArtwork.safeURL(summary.imageURL) {
+            E1CoverArt(seed: summary.name, symbol: "photo", imageURL: cover.absoluteString, debugLabel: false, symbolPoint: nil)
+        } else if let fixtureCover {
+            fixtureCover.resizable().scaledToFill().accessibilityHidden(true)
+        } else {
+            palette.bgSurfaceSubtle
+        }
     }
 }
 

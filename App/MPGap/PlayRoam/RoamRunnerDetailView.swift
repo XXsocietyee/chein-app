@@ -111,6 +111,8 @@ private struct RoamRunnerConversation: Identifiable, Hashable { let id: Int }
                 .accessibilityIdentifier("roamTools.runner.profile")
             }
         }
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .navigationTitle(Text(verbatim: runner.nickname))
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $conversation) { target in

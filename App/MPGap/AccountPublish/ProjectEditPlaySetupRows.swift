@@ -124,6 +124,8 @@ enum TopicPlaySetupFormat {
             case .prep: TopicPrepFields(tools: tools)
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .navigationTitle(part == .window ? Text("creatorEditor.window", tableName: "CreatorEditorUI") : Text("creatorEditor.prep", tableName: "CreatorEditorUI"))
         .navigationBarTitleDisplayMode(.inline)
         .disabled(tools.busy)

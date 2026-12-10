@@ -37,6 +37,8 @@ import SwiftUI
             if let issue = model.issue { Section { Text(NativeChannelNotificationPresentation.permissionIssue(issue, locale: locale)).foregroundStyle(.secondary) } }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .disabled(model.busy)
         .navigationTitle(Text("d7.notifyPermission.title"))
         .navigationBarTitleDisplayMode(.inline)

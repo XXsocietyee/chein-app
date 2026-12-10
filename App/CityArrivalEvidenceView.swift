@@ -153,8 +153,10 @@ struct CityArrivalPointCard: View {
             if !point.canIssue { CityArrivalCopy.text("sourceUnavailableHint").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
             CityArrivalCopy.text("singlePerson").cyText(.meta).foregroundStyle(CYColor.textTertiary)
             switch step {
-            case 0: CYPillButton(LocalizedStringKey("cityArrival.issue"), systemImage: "qrcode", tableName: "CityArrivalEvidence", action: issue).disabled(!canWrite || !point.canIssue)
-            case 1: CYPillButton(LocalizedStringKey("cityArrival.submitSelf"), systemImage: "checkmark.circle", tableName: "CityArrivalEvidence", action: submit).disabled(!canWrite || code == nil)
+            case 0, 1:
+                // One primary per screen: request the code (step 0) or submit it (step 1).
+                CYPillButton(LocalizedStringKey(step == 0 ? "cityArrival.issue" : "cityArrival.submitSelf"), systemImage: step == 0 ? "qrcode" : "checkmark.circle", tableName: "CityArrivalEvidence", action: step == 0 ? issue : submit)
+                    .disabled(step == 0 ? (!canWrite || !point.canIssue) : (!canWrite || code == nil))
             default: CYPillButton(LocalizedStringKey("cityArrival.readEvidence"), style: .secondary, systemImage: "doc.text.magnifyingglass", tableName: "CityArrivalEvidence", action: readProof).disabled(busy || !current)
             }
             CYDetailsDisclosure(title: CityArrivalCopy.text("challengeWindow")) {
