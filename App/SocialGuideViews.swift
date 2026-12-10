@@ -1,5 +1,34 @@
 import SwiftUI
 
+private struct SocialInformationSceneSheetKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// The list page hosts 玩法详情 in `cy-scene-sheet` (`settings-how-to-play-detail`). The standalone page is `infomationdetail`.
+    var socialInformationSceneSheet: Bool {
+        get { self[SocialInformationSceneSheetKey.self] }
+        set { self[SocialInformationSceneSheetKey.self] = newValue }
+    }
+}
+
+private enum SocialGuideCopy {
+    static func sentence(_ key: String) -> String {
+        String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: key), table: "ProfileCurrentReview"))
+    }
+    /// Scene `scene-how-to-play-detail`: a non-200 body says 服务暂时不可用，请稍后重试; a transport failure says 网络异常，请重试.
+    static func sceneDetail(_ error: Error) -> Error {
+        if error is CancellationError { return error }
+        if let api = error as? APIError {
+            switch api {
+            case .unauthorized, .notConfigured: return error
+            case .httpStatus: return SocialAccountFailure.rejected(code: 0, message: sentence("guideXcx.sceneNetwork"))
+            default: return error
+            }
+        }
+        if error is URLError { return SocialAccountFailure.rejected(code: 0, message: sentence("guideXcx.sceneNetwork")) }
+        if error is SocialAccountFailure { return SocialAccountFailure.rejected(code: 0, message: sentence("guideXcx.sceneUnavailable")) }
+        return error
+    }
+}
+
 @MainActor struct SocialPlayGuideView: View {
     let reader: any SocialAccountReading
     var onOpenDestination: ((SocialGuideDestination) -> Void)? = nil
@@ -21,7 +50,16 @@ import SwiftUI
             SocialGuideTemplateSection(reader: templateReader)
             Section {
                 // mp-states r3 (MP infomation wxml:63): a failed docs read is 玩法文档加载失败 · 重试.
-                SocialReadScreen(reader: reader, requestKey: "information-list", failureTitle: "guideXcx.docsFailed", load: { try await reader.informationList() }) { decoded in
+                SocialReadScreen(reader: reader, requestKey: "information-list", failureTitle: "guideXcx.docsFailed", load: {
+                    // infomation.js successStatusAbnormal: HTTP status other than 200 paints 玩法文档暂时不可用，请稍后重试 under 玩法文档加载失败.
+                    do { return try await reader.informationList() }
+                    catch let error as APIError {
+                        if case .httpStatus = error {
+                            throw SocialAccountFailure.rejected(code: 0, message: SocialGuideCopy.sentence("guideXcx.docsUnavailable"))
+                        }
+                        throw error
+                    }
+                }) { decoded in
                     // PlayGuideInformationListPage keeps only usable rows; an all-unusable list is the empty phase.
                     let rows = decoded.filter(\.isUsable)
                     if rows.isEmpty {
@@ -59,9 +97,13 @@ import SwiftUI
                     if let informationDestination { informationDestination(row) }
                     else { AnyView(SocialInformationView(id: row.id, reader: reader)) }
                 }
+                .environment(\.socialInformationSceneSheet, true)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        CYTextPill("common.done") { openedDoc = nil }.accessibilityIdentifier("social.information.close")
+                        // The scene sheet paints a close icon (aria 关闭玩法详情), not the word 完成.
+                        Button { openedDoc = nil } label: { Image(systemName: "xmark") }
+                            .accessibilityLabel(Text("guideXcx.closeDetail", tableName: "ProfileCurrentReview"))
+                            .accessibilityIdentifier("social.information.close")
                     }
                 }
             }
@@ -73,7 +115,9 @@ import SwiftUI
     let id: Int
     let reader: any SocialAccountReading
     @Environment(\.dismiss) private var dismiss
-    /// R7-PC-D3-1 (MP infomationdetail.js:90-94 `setNavigationBarTitle(detail.title)`): the bar shows the article title.
+    @Environment(\.socialInformationSceneSheet) private var inSceneSheet
+    /// R7-PC-D3-1 (MP infomationdetail.js setNavigationBarTitle): the standalone page bar shows the article title.
+    /// The list sheet keeps the scene title 玩法详情.
     @State private var articleTitle: String?
     var body: some View {
         List {
@@ -86,34 +130,44 @@ import SwiftUI
                 } }.listRowBackground(Color.clear)
             }
             else {
-                // mp-states r3 (MP scene-how-to-play-detail wxml:10): a failed read is 玩法说明加载失败 · 重试.
-                SocialReadScreen(reader: reader, requestKey: "information-\(id)", failureTitle: "guideXcx.detailFailed", load: { try await reader.information(id: id) }) { row in
+                // The scene sheet says 玩法说明加载失败. The standalone page (infomationdetail.wxml) says 加载失败.
+                SocialReadScreen(reader: reader, requestKey: "information-\(id)", failureTitle: inSceneSheet ? "guideXcx.detailFailed" : "mp.common.loadFailed", load: {
+                    let scene = inSceneSheet
+                    do { return try await reader.information(id: id) }
+                    catch { if scene { throw SocialGuideCopy.sceneDetail(error) } else { throw error } }
+                }) { row in
                     // subpackageA/pages/infomationdetail: removed, mismatched, or blank documents never render as an article.
                     let page = InformationDetailPageModel(readCapabilityPresent: true, path: InformationDetailPageModel.contractPath,
                                                           requestedID: id, outcome: .article(row))
                     switch page.phase {
                     case .ready(let article):
-                        SocialInformationCover(id: article.id, title: article.title, created: page.createTimeDisplay)
-                            .onAppear { articleTitle = article.title }
-                        if let contents = article.contents, page.bodyKey == nil {
-                            // R9-PC-D3-1 (MP infomationdetail.js:116-125 rich-text keeps <img> and <a> in place): text, images
-                            // and links render in document order. Without media the whole body is one text block, as before.
-                            let segments = SocialArticleMediaBlocks.segments(contents)
-                            if segments.contains(where: \.isMedia) {
-                                ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
-                                    switch segment {
-                                    case .html(let part):
-                                        if !SocialArticleContent(part).blocks.isEmpty { SocialArticleContentView(contents: part) }
-                                    case .media(let block):
-                                        SocialArticleRichBlocksView(blocks: [block])
-                                            .accessibilityIdentifier("social.article.media")
+                        // Scene empty contents: 这篇玩法说明暂时没有内容 · 返回, with no article title in the body.
+                        // The standalone page keeps the title and an empty rich-text body, and does not paint that sentence.
+                        if page.bodyKey != nil, inSceneSheet {
+                            ContentUnavailableView(LocalizedStringKey(InformationDetailPageModel.Copy.noContent), systemImage: "doc.text").listRowBackground(Color.clear)
+                            CYStateActions { Button("action.back") { dismiss() }.buttonStyle(.cy(.secondary)) }
+                        } else {
+                            SocialInformationCover(id: article.id, title: article.title, created: page.createTimeDisplay)
+                                .onAppear { articleTitle = article.title }
+                            if let contents = article.contents, page.bodyKey == nil {
+                                // R9-PC-D3-1 (MP infomationdetail.js:116-125 rich-text keeps <img> and <a> in place): text, images
+                                // and links render in document order. Without media the whole body is one text block, as before.
+                                let segments = SocialArticleMediaBlocks.segments(contents)
+                                if segments.contains(where: \.isMedia) {
+                                    ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
+                                        switch segment {
+                                        case .html(let part):
+                                            if !SocialArticleContent(part).blocks.isEmpty { SocialArticleContentView(contents: part) }
+                                        case .media(let block):
+                                            SocialArticleRichBlocksView(blocks: [block])
+                                                .accessibilityIdentifier("social.article.media")
+                                        }
                                     }
+                                } else {
+                                    SocialArticleContentView(contents: contents)
                                 }
-                            } else {
-                                SocialArticleContentView(contents: contents)
                             }
                         }
-                        else { ContentUnavailableView(LocalizedStringKey(InformationDetailPageModel.Copy.noContent), systemImage: "doc.text").listRowBackground(Color.clear) }
                     case .empty(.removed):
                         // R7-PC-D3-4 (MP infomationdetail.wxml:21-23): the removed state leads back to the list.
                         ContentUnavailableView {
@@ -131,35 +185,53 @@ import SwiftUI
                         } }
                             .accessibilityIdentifier(page.accessibilityIdentifier ?? "").listRowBackground(Color.clear)
                     case .unknown:
-                        // k60-states #566: the unknown state leads back like the removed / missing-link states.
-                        ContentUnavailableView {
-                            Label(LocalizedStringKey(InformationDetailPageModel.Copy.unknown), systemImage: "questionmark.folder")
-                        } actions: { CYStateActions {
-                            Button("action.back") { dismiss() }.buttonStyle(.cy(.secondary))
-                        } }
-                            .accessibilityIdentifier(page.accessibilityIdentifier ?? "").listRowBackground(Color.clear)
+                        // scene-how-to-play-detail: a 200 body with no contents is empty, including a blank title.
+                        // It paints 这篇玩法说明暂时没有内容 and 返回. No article title, and no em dash.
+                        if inSceneSheet, SocialText.nonempty(row.contents) == nil {
+                            ContentUnavailableView(LocalizedStringKey(InformationDetailPageModel.Copy.noContent), systemImage: "doc.text").listRowBackground(Color.clear)
+                            CYStateActions { Button("action.back") { dismiss() }.buttonStyle(.cy(.secondary)) }
+                        } else if SocialText.nonempty(row.contents) == nil, row.id == id {
+                            // Standalone page: the title line and an empty body. Not the empty sentence, and not an em dash.
+                            SocialInformationCover(id: row.id, title: row.title, created: SocialText.nonempty(row.createTime))
+                                .onAppear { articleTitle = row.title }
+                        } else {
+                            // A mismatched row that still has contents is not this empty body. A missing id is 链接已失效 above.
+                            ContentUnavailableView {
+                                Label { Text("informationDetail.state.unknown", tableName: "ProfileCurrentReview") } icon: { Image(systemName: "questionmark.folder") }
+                            } actions: { CYStateActions {
+                                Button("action.back") { dismiss() }.buttonStyle(.cy(.secondary))
+                            } }
+                                .accessibilityIdentifier(page.accessibilityIdentifier ?? "").listRowBackground(Color.clear)
+                        }
                     case .loading, .error, nil:
                         EmptyView()
                     }
                 }
             }
         }
-        .modifier(SocialInformationTitle(articleTitle: articleTitle))
+        .modifier(SocialInformationTitle(articleTitle: inSceneSheet ? nil : articleTitle))
         .toolbar {
-            if id > 0 { ToolbarItem(placement: .topBarTrailing) { informationShare } }
+            if id > 0, !inSceneSheet { ToolbarItem(placement: .topBarTrailing) { informationShare } }
         }
         .themeDomain(.player)
         .tint(CYDomainPalette(.player).brand)
         .accessibilityIdentifier("social.information.detail")
     }
 
+    /// infomationdetail.js onShareAppMessage: the card title is the article title, or 文章详情 when that title is empty.
+    private var shareSubject: Text {
+        let title = articleTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if title.isEmpty { return Text("guideXcx.shareFallback", tableName: "ProfileCurrentReview") }
+        return Text(verbatim: title)
+    }
+
     /// Parsed information path shares its URL. Otherwise the mini-program path text. Both nil hides the key.
     @ViewBuilder private var informationShare: some View {
         if let url = PublicContentShareLink.information(id: id) {
-            ShareLink(item: url) { Label("activity.share", systemImage: "square.and.arrow.up") }
+            ShareLink(item: url, subject: shareSubject) { Label("activity.share", systemImage: "square.and.arrow.up") }
                 .accessibilityIdentifier("social.information.share")
         } else if let copy = PublicContentShareLink.informationCopyText(id: id), !copy.isEmpty {
-            ShareLink(item: copy) { Label("activity.share", systemImage: "square.and.arrow.up") }
+            ShareLink(item: copy, subject: shareSubject) { Label("activity.share", systemImage: "square.and.arrow.up") }
                 .accessibilityIdentifier("social.information.share")
         }
     }
