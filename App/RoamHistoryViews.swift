@@ -534,6 +534,9 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
     }
     private var readKey: ReadKey { .init(owner: .init(reader: reader), timestamp: timestamp) }
     private var currentRecord: RoamHistoryRecord? { loadedOwner == readKey ? record : nil }
+    private var selectedMedalShown: Binding<Bool> {
+        Binding(get: { selectedMedal != nil }, set: { if !$0 { selectedMedal = nil } })
+    }
     private var currentError: Error? { loadedOwner == readKey ? error : nil }
     private var currentLoaded: Bool { loadedOwner == readKey && loaded }
     var body: some View {
@@ -677,12 +680,11 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
             Group { if let record = currentRecord { RoamSessionShareSheet(record: record) } }
                 .cySheet(detents: [.large])
         }
-        .cySheet(item: $selectedMedal) { medal in
-            Group {
-                if currentRecord == medal.record {
-                    NavigationStack { RoamMedalShareView(selection: medal, reader: reader) }
-                }
-            }.cySheet(detents: [.large])
+        // burn6 (std-refs §10.1): the medal share composer switches card styles, so it is a pushed page, not a sheet.
+        .navigationDestination(isPresented: selectedMedalShown) {
+            if let medal = selectedMedal, currentRecord == medal.record {
+                RoamMedalShareView(selection: medal, reader: reader)
+            }
         }
         .accessibilityIdentifier("roam.experience.session")
     }

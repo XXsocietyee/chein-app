@@ -66,7 +66,8 @@ import UIKit
                 RouteUnavailableState(identifier: "roam.createdStamp.changed", title: Text("roam.createdStamp.changed"))
             }
         }
-        .cyFullScreenCover(isPresented: $showingCamera) {
+        // burn6 (std §7 tier 3): the viewfinder is a full-screen glass cover (drag down closes it like 取消).
+        .cyFullScreenGlassCover(isPresented: $showingCamera) {
             if cameraEnabled {
                 let ticket = captureGeneration
                 RoamNativeStampCamera { result in
@@ -282,8 +283,9 @@ import UIKit
                 }
             }
             LiquidFormSection {
+                // burn6 (std §5): the floating 拍照 capsule is the page's one primary; 完成 is the stroked secondary.
                 Button { dismiss() } label: { Text("roamSub.w208.stamp.done") }
-                    .buttonStyle(CYDSButtonStyle(kind: .primary))
+                    .buttonStyle(CYDSButtonStyle(kind: .secondary))
                     .accessibilityIdentifier("roamSub.w208.stamp.done")
             }
         case .working:

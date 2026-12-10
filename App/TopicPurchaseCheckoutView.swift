@@ -83,6 +83,7 @@ struct TopicPurchaseFlowHost: View {
                 ticketScreen
             }
         }
+        .cyLiquidCanvas()
         .task { await loadCatalog() }
     }
 
@@ -105,15 +106,20 @@ struct TopicPurchaseFlowHost: View {
                         ticketRow(option)
                     }
                     sheetTotal
-                    Button(action: openCheckout) {
-                        Text("topicPurchase.goCheckout").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.cy(.primary))
-                    .disabled(selected == nil)
-                    .accessibilityIdentifier("topicPurchase.goCheckout")
                 }
             }
             .padding(CYDS.Space.x4)
+        }
+        // Liquid Dark (std-refs §5): the one primary rides at the bottom, 16 pt above the safe area.
+        .cyBottomCTA {
+            if !options.isEmpty {
+                Button(action: openCheckout) {
+                    Text("topicPurchase.goCheckout").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.cy(.primary))
+                .disabled(selected == nil)
+                .accessibilityIdentifier("topicPurchase.goCheckout")
+            }
         }
         .accessibilityIdentifier("topicPurchase.sheet")
         .navigationTitle("topicPurchase.sheetTitle")
@@ -195,6 +201,8 @@ struct TopicPurchaseFlowHost: View {
             }
             .padding(CYDS.Space.x4)
         }
+        // Liquid Dark (std-refs §5): 支付 is the page's one primary, pinned at the bottom (spinner while paying).
+        .cyBottomCTA { payButton }
         .accessibilityIdentifier("topicPurchase.order")
         .navigationTitle("contextSelfPlay.checkoutTitle")
         .navigationBarTitleDisplayMode(.inline)
@@ -402,15 +410,18 @@ struct TopicPurchaseFlowHost: View {
                 Text("mp.gate.purchase").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                     .accessibilityIdentifier("topicPurchase.purchaseOff")
             }
-            Button(action: submit) {
-                CYBusyLabel(busy: paying) {
-                    Text(payIsFree ? "topicPurchase.free" : "contextSelfPlay.pay").frame(maxWidth: .infinity)
-                }
-            }
-            .buttonStyle(.cy(.primary, busy: paying))
-            .disabled(!canPay || !canCreate || paying)
-            .accessibilityIdentifier("contextSelfPlay.review")
         }
+    }
+
+    private var payButton: some View {
+        Button(action: submit) {
+            CYBusyLabel(busy: paying) {
+                Text(payIsFree ? "topicPurchase.free" : "contextSelfPlay.pay").frame(maxWidth: .infinity)
+            }
+        }
+        .buttonStyle(.cy(.primary, busy: paying))
+        .disabled(!canPay || !canCreate || paying)
+        .accessibilityIdentifier("contextSelfPlay.review")
     }
 
     private func openCheckout() {

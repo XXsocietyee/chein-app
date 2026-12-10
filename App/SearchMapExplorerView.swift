@@ -100,8 +100,10 @@ import SwiftUI
                 SearchMapOfflineBannerView(state: offlineBanner, stillOffline: stillOffline, retry: retryConnection)
                 if let area, !area.label.isEmpty { Text(verbatim: area.label).font(.headline).accessibilityAddTraits(.isHeader) }
                 if mode == .city { layerControls }
+                // burn6 (std §5): one white primary on screen — while a pin's card shows its own primary action,
+                // 搜索此区域 steps down to the stroked secondary.
                 Button { startLoad() } label: { Text("searchMap.searchArea").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.primary))
+                    .buttonStyle(.cy(selectedPin == nil ? .primary : .secondary))
                     .disabled(area == nil || !reader.isConfigured || loading)
                     .accessibilityIdentifier("searchMap.searchArea")
                 if visibleCityResults != nil { refreshControls }

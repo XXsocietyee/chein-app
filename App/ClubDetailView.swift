@@ -191,7 +191,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                                    aiDesign: club.isOwner ? { r8Route = .aiDesign } : nil,
                                    members: (club.isOwner || club.viewerIsAdmin) && management != nil ? { r8Route = .members } : nil,
                                    pendingJoinRequests: club.pendingJoinRequestCount ?? 0)
-                    .presentationDetents([.medium, .large])
+                    .cySheet()
                     .task {
                         guard let governance = management?.governance else { return }
                         await r8Mounts.loadSettingsCounts(clubID: club.id, canSeeCustomers: club.isOwner || club.viewerIsAdmin, isOwner: club.isOwner,
@@ -231,6 +231,11 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                                            identity: reader.clubIdentity, access: governance.access, coordinator: governance.coordinator)
                         .environment(\.clubEnrollmentProfile, governance.enrollmentProfile)
                 } else if let session = reader as? AppSession { SessionTopicDetailView(id: topicID, session: session) }
+            }
+            // burn6 (std-refs §10.1): the roster switches tabs, so it is a pushed page like 公开名册, not a sheet.
+            .navigationDestination(isPresented: $showsMembers) {
+                ClubMembersView(id: club.id, reader: reader, profile: management?.governance?.enrollmentProfile,
+                                governance: management?.governance, onSignIn: onSignIn)
             }
             .navigationDestination(isPresented: $reportingClub) {
                 if let governance = management?.governance {
@@ -704,13 +709,6 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                         detailNavRowLabel("club.viewMembers", systemImage: "person.3")
                     }
                     .buttonStyle(.plain)
-                    .cySheet(isPresented: $showsMembers) {
-                        NavigationStack {
-                            ClubMembersView(id: club.id, reader: reader, profile: management?.governance?.enrollmentProfile, governance: management?.governance, onSignIn: onSignIn)
-                        }
-                        .presentationDetents([.medium, .large])
-                        .presentationDragIndicator(.visible)
-                    }
                     .accessibilityIdentifier("club.openMembers")
                 } else if publicRoster?.authorization?.identity == reader.clubIdentity,
                           ClubPublicRosterEligibility.mayRequest(club, identity: reader.clubIdentity) {
