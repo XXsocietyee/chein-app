@@ -255,11 +255,12 @@ struct NearbyMapDiscoveryControls: View {
     private func menuChip(_ layer: NearbyMapDiscoveryLayer) -> some View {
         let open = layerSheet == layer
         let sub = filter.layer == layer ? filter.tag : ""
-        let prefix = layer == .shop ? "商家" : "地点玩法"
-        let prefixEn = layer == .shop ? "Merchants" : "Places"
+        let prefix = layer == .shop
+            ? String(localized: LocalizedStringResource("nearby.map.shops", table: "NearbyMapDiscovery", locale: locale))
+            : String(localized: LocalizedStringResource("nearby.map.places", table: "NearbyMapDiscovery", locale: locale))
         let accessibility = open
             ? locale.pick("收起选项", "Hide options")
-            : locale.pick("\(prefix)\(sub.isEmpty ? "" : "：\(sub)")，展开选项", "\(prefixEn)\(sub.isEmpty ? "" : ": \(sub)"), show options")
+            : locale.pick("\(prefix)\(sub.isEmpty ? "" : "：\(sub)")，展开选项", "\(prefix)\(sub.isEmpty ? "" : ": \(sub)"), show options")
         return Button {
             layerSheet = open ? nil : layer
         } label: {
@@ -286,9 +287,9 @@ struct NearbyMapDiscoveryControls: View {
         }
     }
     /// Menu words: 活动 / 主题 use the catalog; a place tag is the server's own word.
+    private static let optionKeys: [String: String] = ["活动": "roam.filter.activity", "主题": "roam.filter.topic"]
     @ViewBuilder private func optionLabel(_ tag: String) -> some View {
-        if tag == "活动" { Text("roam.filter.activity") }
-        else if tag == "主题" { Text("roam.filter.topic") }
+        if let key = Self.optionKeys[tag] { Text(LocalizedStringKey(key)) }
         else { Text(verbatim: tag) }
     }
     private func menu(_ layer: NearbyMapDiscoveryLayer) -> some View {
@@ -428,7 +429,7 @@ struct NearbyMapDiscoveryRow: View {
             if let tag = NearbyMapDiscoveryFilter.playerTags(place.tags).first {
                 CYStatusChip(verbatim: tag, tone: place.type == 2 ? .warning : .success).singleLine()
             } else if place.type == 2 {
-                CYStatusChip("nearby.map.shops", tone: .warning, tableName: "NearbyMapDiscovery").singleLine()
+                CYStatusChip(verbatim: String(localized: LocalizedStringResource("nearby.map.shops", table: "NearbyMapDiscovery", locale: locale)), tone: .warning).singleLine()
             } else {
                 CYStatusChip(placeCategoryKey(place), tone: .success).singleLine()
             }
