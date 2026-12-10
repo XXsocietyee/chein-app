@@ -97,7 +97,7 @@ import SwiftUI
                         .cyText(.meta)
                         .foregroundStyle(isSelected ? CYDS.Tone.bg : CYDS.Tone.text)
                         .padding(.horizontal, CYDS.Space.x3)
-                        .frame(minHeight: 36)
+                        .padding(.vertical, CYDS.Space.x2)
                         .background(isSelected ? CYDS.Tone.text : CYDS.Tone.raised, in: Capsule(style: .continuous))
                         .contentShape(Capsule(style: .continuous))
                     }
