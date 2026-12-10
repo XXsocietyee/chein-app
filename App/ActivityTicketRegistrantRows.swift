@@ -37,9 +37,6 @@ struct ActivityTicketRow: View {
                     .monospacedDigit()
                     .accessibilityIdentifier("activity.ticket.deadline.\(ticket.id)")
             }
-            if let meeting = ActivityPresentation.nonempty(ticket.meetingPoint) {
-                Label { Text(verbatim: meeting) } icon: { Image(systemName: "mappin.and.ellipse") }
-            }
         }
         .font(.subheadline)
         .foregroundStyle(.secondary)
