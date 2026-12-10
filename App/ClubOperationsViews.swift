@@ -243,7 +243,7 @@ struct ClubOperationsWorkspaceView: View {
             // MP create wxml:13-16: 正在确认创建资格 while the check runs. 正在前往主理人申请 once it is sending a non-host to apply.
             if loading || (target == .create && hostRedirecting) {
                 if target == .create, hostRedirecting {
-                    ProgressView { Text(verbatim: "正在前往主理人申请") }
+                    ProgressView { Text("club.ops.create.redirectingHost") }
                         .frame(maxWidth: .infinity)
                         .accessibilityIdentifier("club.ops.loading").listRowBackground(Color.clear)
                 } else if target == .create, snapshot == nil {
@@ -357,12 +357,9 @@ struct ClubOperationsWorkspaceView: View {
                 // MP create index.js onBack: a wizard step returns to the previous step (step 1 returns to the intro).
                 // The intro's back leaves, and a filled intro asks 放弃创建俱乐部？ first.
                 if target == .create, let step = createStepBar.step, step > 0 {
-                    Button {
+                    Button("club.ops.create.previousStep") {
                         createStepBar.back()
-                    } label: {
-                        Image(systemName: "chevron.backward")
                     }
-                    .accessibilityLabel(Text("action.back"))
                     .accessibilityIdentifier("club.ops.close")
                 } else {
                     Button("club.ops.close") {

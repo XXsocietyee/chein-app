@@ -24368,6 +24368,23 @@
         }
       }
     },
+    "club.community.signInRequired" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to see posts"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后查看帖文"
+          }
+        }
+      }
+    },
     "club.community.signInToView" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -38983,6 +39000,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请先选择俱乐部类型"
+          }
+        }
+      }
+    },
+    "club.ops.create.previousStep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一步"
+          }
+        }
+      }
+    },
+    "club.ops.create.redirectingHost" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taking you to the host application"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在前往主理人申请"
           }
         }
       }
