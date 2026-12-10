@@ -339,7 +339,7 @@ import SwiftUI
         let type = ClubGovernanceEntryRoute.targetText(.activity, chinese: chinese)
         let name = ClubGovernanceEntryRoute.displayName(choice.name)
         guard !name.isEmpty else { return type }
-        return chinese ? type + "「" + name + "」" : type + " \u{201C}" + name + "\u{201D}"
+        return type + (chinese ? "" : " ") + appQuoted(name, locale: locale)
     }
     private func loadCases(_ target: ClubActivityReportTarget) async {
         guard flow.isCurrent, flow.target == target else { return }
