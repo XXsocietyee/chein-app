@@ -190,4 +190,62 @@ import CoreLocation
         XCTAssertEqual(catalog.cities.first?.trees.first?.shortName, "树")
         XCTAssertTrue(catalog.cities.first?.trees.first?.isRestPlace == true)
     }
+
+    // cloud-1209 xmas-en: the `en` overlays decode, English is picked under an English app locale, Chinese stays
+    // under zh-Hans and wherever an overlay is missing.
+    func testCatalogEnglishOverlay() throws {
+        let zh = Locale(identifier: "zh-Hans"), en = Locale(identifier: "en_US")
+        let plain = #"{"cities":[{"id":"sh","name":"上海","blurb":"江边","trees":[{"id":"t","name":"恒隆广场","lat":31.2,"lng":121.4,"kind":"landmark"}],"routes":[{"id":"sh-a","name":"南京西路","km":4,"mins":99,"fit":"室内多","start":{"name":"张园","lat":31.2,"lng":121.4,"how":"地铁"},"stops":["t"],"topicId":12}]}]}"#
+        let withoutEN = try XmasHuntCatalog.decode(Data(plain.utf8))
+        XCTAssertNil(withoutEN.cities[0].en)
+        XCTAssertEqual(withoutEN.localized(for: en).cities[0].name, "上海")
+        XCTAssertEqual(withoutEN.localized(for: en).cities[0].routes[0].start.name, "张园")
+
+        let json = #"{"en":{"credit":"Adapted from Dickens."},"credit":"改编自狄更斯。","cities":[{"id":"sh","name":"上海","blurb":"江边","bestTime":"16:00 出发","en":{"name":"Shanghai","blurb":"By the river"},"trees":[{"id":"t","name":"恒隆广场","lat":31.2,"lng":121.4,"kind":"landmark","address":"南京西路1266号","en":{"name":"Plaza 66","address":"1266 West Nanjing Road"}}],"routes":[{"id":"sh-a","name":"南京西路","km":4,"mins":99,"fit":"室内多","start":{"name":"张园","lat":31.2,"lng":121.4,"how":"地铁","en":{"name":"Zhangyuan","how":"Metro"}},"stops":["t"],"topicId":12,"en":{"name":"West Nanjing Road","fit":"Lots indoors"}}]}]}"#
+        let catalog = try XmasHuntCatalog.decode(Data(json.utf8))
+        XCTAssertEqual(catalog.cities[0].en?.name, "Shanghai")
+        XCTAssertEqual(catalog.cities[0].name, "上海")
+
+        let english = catalog.localized(for: en)
+        let city = english.cities[0], tree = city.trees[0], route = city.routes[0]
+        XCTAssertEqual(english.credit, "Adapted from Dickens.")
+        XCTAssertEqual(city.name, "Shanghai")
+        XCTAssertEqual(city.blurb, "By the river")
+        XCTAssertEqual(city.bestTime, "16:00 出发", "a missing overlay field falls back to Chinese")
+        XCTAssertEqual(tree.name, "Plaza 66")
+        XCTAssertEqual(tree.address, "1266 West Nanjing Road")
+        XCTAssertTrue(tree.isRestPlace, "the rest-word lookup still reads the Chinese name")
+        XCTAssertEqual(route.name, "West Nanjing Road")
+        XCTAssertEqual(route.fit, "Lots indoors")
+        XCTAssertEqual(route.start.name, "Zhangyuan")
+        XCTAssertEqual(route.start.how, "Metro")
+        XCTAssertEqual(city.localized(for: en), city, "localizing twice changes nothing")
+        XCTAssertEqual(english.route(topicID: 12)?.route.name, "West Nanjing Road")
+
+        XCTAssertEqual(catalog.localized(for: zh), catalog)
+        XCTAssertEqual(catalog.localized(for: zh).cities[0].trees[0].name, "恒隆广场")
+
+        // The projection to display coordinates keeps the overlays.
+        let wgs = XmasMapDatum.forDisplay(XmasHuntCatalog(datum: "wgs84", cities: catalog.cities))
+        XCTAssertEqual(wgs.localized(for: en).cities[0].trees[0].name, "Plaza 66")
+        XCTAssertEqual(wgs.localized(for: en).cities[0].routes[0].start.how, "Metro")
+    }
+
+    func testBundledCatalogHasEnglishForEveryObject() throws {
+        let url = try XCTUnwrap(XmasHuntCatalogSource.bundledURL())
+        let catalog = try XmasHuntCatalog.decode(Data(contentsOf: url))
+        XCTAssertFalse(catalog.cities.isEmpty)
+        for city in catalog.cities {
+            XCTAssertNotNil(city.en?.name, city.id)
+            for tree in city.trees { XCTAssertNotNil(tree.en?.name, tree.id) }
+            for route in city.routes {
+                XCTAssertNotNil(route.en?.name, route.id)
+                XCTAssertNotNil(route.start.en?.name, route.id)
+            }
+        }
+        let english = catalog.localized(for: Locale(identifier: "en"))
+        XCTAssertEqual(english.cities.first { $0.id == "sh" }?.name, "Shanghai")
+        XCTAssertEqual(XmasHuntFixtures.city.localized(for: Locale(identifier: "en")).name, "Sample City")
+        XCTAssertEqual(XmasHuntFixtures.city.localized(for: Locale(identifier: "zh-Hans")).name, "示例城")
+    }
 }

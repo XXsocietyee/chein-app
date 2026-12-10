@@ -18,9 +18,22 @@ struct XmasHuntCatalog: Codable, Equatable {
     /// Entry card cover (remote).
     var cover: String?
     var cities: [XmasCity]
+    /// English overlay (`credit`); see `XmasLocalizedText`.
+    var en: XmasLocalizedText?
 
-    init(version: Int? = nil, datum: String? = nil, credit: String? = nil, cover: String? = nil, cities: [XmasCity]) {
-        self.version = version; self.datum = datum; self.credit = credit; self.cover = cover; self.cities = cities
+    init(version: Int? = nil, datum: String? = nil, credit: String? = nil, cover: String? = nil, cities: [XmasCity],
+         en: XmasLocalizedText? = nil) {
+        self.version = version; self.datum = datum; self.credit = credit; self.cover = cover; self.cities = cities; self.en = en
+    }
+
+    /// The catalogue in the app's language (pass SwiftUI's `@Environment(\.locale)`): Chinese as stored, any other
+    /// language reads the `en` overlays, field by field, falling back to Chinese where one is missing.
+    func localized(for locale: Locale) -> XmasHuntCatalog {
+        guard XmasLocalizedText.usesOverlay(locale) else { return self }
+        var next = self
+        next.credit = en?.credit ?? credit
+        next.cities = cities.map { $0.localized(for: locale) }
+        return next
     }
 
     /// Every official topic id of the hunt (one per route).
@@ -39,14 +52,51 @@ struct XmasHuntCatalog: Codable, Equatable {
     }
 }
 
+/// The English text of one catalogue object (`"en": {"name": …}` next to the Chinese fields). The catalogue is written
+/// in Chinese; `tools/xfer_xmas_catalog.py` merges these overlays from `tools/xmas_catalog_en.json`. Every field is
+/// optional: a missing one shows the Chinese text.
+struct XmasLocalizedText: Codable, Equatable, Hashable {
+    var name: String?
+    var blurb: String?
+    var bestTime: String?
+    var address: String?
+    var fee: String?
+    var fit: String?
+    var how: String?
+    var credit: String?
+
+    init(name: String? = nil, blurb: String? = nil, bestTime: String? = nil, address: String? = nil, fee: String? = nil,
+         fit: String? = nil, how: String? = nil, credit: String? = nil) {
+        self.name = name; self.blurb = blurb; self.bestTime = bestTime; self.address = address; self.fee = fee
+        self.fit = fit; self.how = how; self.credit = credit
+    }
+
+    /// True when the app's language is not Chinese (the app ships zh-Hans and en).
+    static func usesOverlay(_ locale: Locale) -> Bool { !LocaleDisplay.isChinese(locale) }
+}
+
 struct XmasCity: Codable, Identifiable, Equatable, Hashable {
     let id: String
-    let name: String
+    var name: String
     var blurb: String?
     var bestTime: String?
     var cover: String?
     var trees: [XmasTree]
     var routes: [XmasRoute]
+    /// English overlay (`name`, `blurb`, `bestTime`).
+    var en: XmasLocalizedText?
+
+    /// This city in the app's language (see `XmasHuntCatalog.localized(for:)`). Applying it twice changes nothing.
+    func localized(for locale: Locale) -> XmasCity {
+        guard XmasLocalizedText.usesOverlay(locale) else { return self }
+        var next = self
+        next.name = en?.name ?? name
+        next.blurb = en?.blurb ?? blurb
+        next.bestTime = en?.bestTime ?? bestTime
+        next.trees = trees.map { $0.localized(for: locale) }
+        next.routes = routes.map { $0.localized(for: locale) }
+        return next
+    }
 
     func tree(_ id: String) -> XmasTree? { trees.first { $0.id == id } }
     /// The trees of one route, in walking order (unknown ids are skipped).
@@ -55,7 +105,7 @@ struct XmasCity: Codable, Identifiable, Equatable, Hashable {
 
 struct XmasTree: Codable, Identifiable, Equatable, Hashable {
     let id: String
-    let name: String
+    var name: String
     let lat: Double
     let lng: Double
     /// mall / hotel / market / shop / landmark / street … (prototype `kind`).
@@ -66,6 +116,21 @@ struct XmasTree: Codable, Identifiable, Equatable, Hashable {
     /// Remote image URL (OSS); never bundled.
     var image: String?
     var address: String?
+    /// English overlay (`name`, `address`, `fee`).
+    var en: XmasLocalizedText?
+    /// The Chinese name, kept when the tree is shown in English (the rest-word lookup reads it). Not in the catalogue.
+    var sourceName: String?
+
+    /// This tree in the app's language (see `XmasHuntCatalog.localized(for:)`).
+    func localized(for locale: Locale) -> XmasTree {
+        guard XmasLocalizedText.usesOverlay(locale) else { return self }
+        var next = self
+        next.sourceName = sourceName ?? name
+        next.name = en?.name ?? name
+        next.address = en?.address ?? address
+        next.fee = en?.fee ?? fee
+        return next
+    }
 
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lng) }
     /// The short name before 「 · 」.
@@ -80,7 +145,7 @@ struct XmasTree: Codable, Identifiable, Equatable, Hashable {
     var isRestPlace: Bool {
         switch kind {
         case "mall", "hotel", "market", "shop", "cafe": return true
-        case "landmark": return Self.restWords.contains { name.contains($0.key) }
+        case "landmark": return Self.restWords.contains { (sourceName ?? name).contains($0.key) }
         default: return false
         }
     }
@@ -88,13 +153,15 @@ struct XmasTree: Codable, Identifiable, Equatable, Hashable {
 
 struct XmasRoute: Codable, Identifiable, Equatable, Hashable {
     struct Start: Codable, Equatable, Hashable {
-        let name: String
+        var name: String
         let lat: Double
         let lng: Double
         var how: String?
+        /// English overlay (`name`, `how`).
+        var en: XmasLocalizedText?
     }
     let id: String
-    let name: String
+    var name: String
     let km: Double
     let mins: Int
     /// Minutes of story (longer than the walk: there is time to sit down and listen).
@@ -108,6 +175,19 @@ struct XmasRoute: Codable, Identifiable, Equatable, Hashable {
     var path: [[Double]]?
     /// The official topic of this route (`cms_topic.id`); nil until the server rows exist.
     var topicId: Int?
+    /// English overlay (`name`, `fit`).
+    var en: XmasLocalizedText?
+
+    /// This route in the app's language (see `XmasHuntCatalog.localized(for:)`).
+    func localized(for locale: Locale) -> XmasRoute {
+        guard XmasLocalizedText.usesOverlay(locale) else { return self }
+        var next = self
+        next.name = en?.name ?? name
+        next.fit = en?.fit ?? fit
+        next.start.name = start.en?.name ?? start.name
+        next.start.how = start.en?.how ?? start.how
+        return next
+    }
 
     /// The polyline to draw: the walked path, else start → each tree.
     func line(in city: XmasCity) -> [CLLocationCoordinate2D] {
