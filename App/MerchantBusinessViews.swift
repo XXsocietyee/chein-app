@@ -586,7 +586,8 @@ import SwiftUI
                                      actionTitle: "merchant.business.aftercare.clearSearch") { model.listFilters.aftercareKeyword = "" }
                         .listRowBackground(Color.clear)
                     } else {
-                    Text(LocalizedStringKey("merchant.business.list.noMatches"))
+                    // reviews/index.wxml:118-120 还没有符合条件的评价.
+                    Text(LocalizedStringKey(isReviews ? "merchant.reviews.filterEmpty" : "merchant.business.list.noMatches"))
                         .cyText(.meta)
                         .foregroundStyle(CYColor.textSecondary)
                         .accessibilityIdentifier("merchant.business.list.noMatches")
@@ -617,6 +618,13 @@ import SwiftUI
                             Section { rowActions(refund, access: snapshot.access) }
                         }
                     }
+                } else if case .batch = query {
+                    // pp5 (ledger/batch-detail/index.wxml): hero → 批次对账单 → 打款进度, no raw field rows.
+                    PP5LedgerBatchDetailSections(document: snapshot.document, access: snapshot.access, reader: reader,
+                                                 currentSnapshot: {
+                                                     guard state.isCurrent, !state.isBusy, state.failureKey == nil else { return nil }
+                                                     return state.snapshot
+                                                 })
                 } else if query == .verificationRecords {
                     // Parity X5: 已核销 / 已撤销 chip tabs with counts and day groups (pages/merchant/verify-records).
                     MerchantVerificationAppendList(reader: reader, snapshot: snapshot)
@@ -723,7 +731,10 @@ import SwiftUI
         // Preserve the outgoing host until its original dismissal consumes the review handoff.
         let presentedEditorID = editor?.id ?? pendingMutationEditorID
         Group {
-            if let pageGate {
+            if isRedemptionLedger {
+                // pp5 (ledger/index.wxml view=redemptions): the MP ledger structure, read by its own ledger model.
+                PP5LedgerRedemptionsPage(reader: reader, journal: journal)
+            } else if let pageGate {
                 MerchantBusinessPageGateView(gate: pageGate) { Task { await reload() } }
             } else {
                 pageContent
@@ -1142,7 +1153,14 @@ import SwiftUI
     private func reviewFilterLabel(_ filter: MerchantReviewFilter) -> String {
         let title = appLocalized(String.LocalizationValue("merchant.business.reviews.filter." + filter.rawValue), locale: locale)
         let key = filter == .photos ? "photo" : filter.rawValue
-        guard let count = state.snapshot?.document.reviewFilterCounts?[key] else { return title }
+        guard let count = state.snapshot?.document.reviewFilterCounts?[key] else {
+            // reviews/index.wxml:89 待回复 falls back to the header's pendingReplyCount when the server sent no filter counts.
+            if filter == .pending, let document = state.snapshot?.document,
+               let pending = MerchantReviewSummaryPresentation(document: document)?.pendingReplyCount {
+                return "\(title) \(pending)"
+            }
+            return title
+        }
         return "\(title) \(count)"
     }
     @ViewBuilder private func summary(_ document: MerchantBusinessDocument) -> some View {
@@ -1202,6 +1220,18 @@ import SwiftUI
                     MerchantAftercareRowLabel(row: line)
                 }
             }.accessibilityIdentifier("merchant.business.row.manualCase.\(row.id)")
+        } else if row.kind == .redemption, case .redemption = query {
+            // pp5 (ledger/order-detail/index.wxml): one hero card with the record facts, then 结算进度.
+            PP5LedgerRedemptionDetail(row: row, access: access, reader: reader, currentSnapshot: {
+                guard state.isCurrent, !state.isBusy, state.failureKey == nil else { return nil }
+                return state.snapshot
+            })
+        } else if query == .operators, access.canManageOperators, PP5TeamRosterRow.handles(row) {
+            // pp5 (team/index.wxml:62-90): member row = avatar · name · role › (调整岗位 / 移除); invite row = 岗位邀请 · 失效时间 › 撤销.
+            PP5TeamRosterRow(row: row,
+                             changeRole: { editor = .init(kind: .role(row)) },
+                             remove: { pendingTeamDanger = .init(kind: .removeOperator, row: row) },
+                             revoke: { pendingTeamDanger = .init(kind: .revokeInvite, row: row) })
         } else if isDirectory, let destination = row.destination {
             VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -1414,7 +1444,7 @@ import SwiftUI
         query = .customers(customerFilterDraft); selection = []; Task { await reload() }
     }
     private func movePage(_ page: Int) { query = query.paged(page); selection = []; Task { await reload() } }
-    private func reload() async { selection = []; await model.load(query) }
+    private func reload() async { guard !isRedemptionLedger else { return }; selection = []; await model.load(query) }
 }
 
 @MainActor final class MerchantCustomerFilterDisclosure: ObservableObject {

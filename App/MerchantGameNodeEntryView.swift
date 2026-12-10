@@ -21,7 +21,9 @@ import SwiftUI
     var body: some View {
         Group {
             if result == nil {
-                ProgressView().frame(maxWidth: .infinity, minHeight: 200)
+                // pp5: same loading as the station page (MP `cy-skeleton type="card" count="3"`).
+                VStack(spacing: CYSpacing.md) { ForEach(0..<3, id: \.self) { _ in CYSkeleton(variant: .card) } }
+                    .padding().frame(maxWidth: .infinity, alignment: .top)
             } else if case .failure(let message)? = result {
                 VStack(spacing: 12) {
                     MerchantGameNodeCopy.text(message)

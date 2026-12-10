@@ -113,22 +113,6 @@
         }
       }
     },
-    "merchantGameNode.checkin.close": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Close"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭"
-          }
-        }
-      }
-    },
     "merchantGameNode.checkin.countdown": {
       "localizations": {
         "en": {
@@ -861,22 +845,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "离线示例站点数据，不会发送到服务器。"
-          }
-        }
-      }
-    },
-    "merchantGameNode.hero.eyebrow": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Station task"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "本站任务"
           }
         }
       }

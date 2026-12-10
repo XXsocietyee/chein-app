@@ -52,7 +52,9 @@ class CoopFixtureLifecycleDiagnosticChecks(unittest.TestCase):
         # Re-pinned for G2 pages-ops: posts tab label 帖文 and relation load-failure copy key (cooprelation.loadFailed) only.
         # Re-pinned by G5-integrator 12-01 (G6-a11y owner fixes): unopenable relation card combined into one VoiceOver element;
         # openable merchant row speaks hours / venue tags / suitability as its accessibility value; merged with G2 pages-ops. Tokens above unchanged.
-        self.assertEqual('547068d91b0bc1639edb84dfb9c92a9770a967ce83c339ea936696310c3ca436', hashlib.sha256(normalized.encode()).hexdigest())
+        # Re-pinned for cloud-1210 pp5 (MP relation structure): 帖文 tab label key cooprelation.posts and the signed-out
+        # 登录后查看发现 state now also covers the Posts tab. Presentation only; owner/lifetime tokens above unchanged.
+        self.assertEqual('9c0498be349360218a6069b2bbc1b485c53e2fa8d957a96fe30d0b19629745de', hashlib.sha256(normalized.encode()).hexdigest())
 
     def test_failure_projection_is_small_and_does_not_change_read_count_label(self):
         source = (ROOT / 'Tests/AppUITests/CoopRelationDiscoveryFlowTests.swift').read_text()

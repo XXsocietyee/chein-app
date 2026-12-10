@@ -217,6 +217,11 @@ extension MerchantPredictionReading {
     @State private var settlementPublishing = false
     @State private var settlementFailure: MerchantMarketingFailure?
     @State private var settlementWinners: Int?
+    /// pp5 (predict/index.js `_settleUnconfirmedRid`): the round whose settle dispatch has no known outcome.
+    @State private var unconfirmedRoundID: String?
+    @State private var settlementUnconfirmed = false
+    @State private var toast: String?
+    @State private var sheetToast: String?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
@@ -282,18 +287,18 @@ extension MerchantPredictionReading {
                 } else {
                     Section {
                         ForEach(model.rows) { round in
-                            Button { model.open(round) } label: {
-                                VStack(alignment: .leading, spacing: CYSpacing.s1_5) {
-                                    Text(verbatim: round.nodeName.isEmpty ? appLocalized("merchant.predict.unnamedNode", locale: locale) : round.nodeName)
-                                        .cyText(.cardTitle)
-                                        .foregroundStyle(CYColor.textPrimary)
-                                    Text(verbatim: round.question.isEmpty ? "—" : round.question)
-                                        .cyText(.body)
-                                        .foregroundStyle(CYColor.textPrimary)
-                                    MerchantPredictionRoundFacts(round: round)
+                            Button {
+                                // pp5 (index.js onOpenRound / onRecheckSettle): an unconfirmed round only rechecks.
+                                if unconfirmedRoundID == round.id {
+                                    toast = appLocalized("merchant.predict.unconfirmed.toast", locale: locale)
+                                    Task { await model.load() }
+                                } else {
+                                    model.open(round)
                                 }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .contentShape(Rectangle())
+                            } label: {
+                                PP5PredictRoundCard(round: round, unconfirmed: unconfirmedRoundID == round.id)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
                             }.buttonStyle(.plain).accessibilityIdentifier("merchant.prediction.round.\(round.id)")
                         }
                     } header: {
@@ -310,6 +315,9 @@ extension MerchantPredictionReading {
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { model.retire() } else { Task { await model.load() } }
         }
+        .onChange(of: model.phase) { _, _ in reconcileUnconfirmed() }
+        .onChange(of: model.rows) { _, _ in reconcileUnconfirmed() }
+        .cyToast(verbatimMessage: $toast, tone: .info)
         .cySheet(item: model.selectionBinding()) { selected in
             NavigationStack {
                 if model.isCurrent(selected) {
@@ -324,58 +332,84 @@ extension MerchantPredictionReading {
                         }
                         Section {
                             if let settlement, settlement.permitsSettlement {
-                                ForEach(selected.round.options) { option in
+                                if settlementUnconfirmed || unconfirmedRoundID == selected.round.id {
+                                    // pp5 (index.wxml:37-44): no options and no 公布 once the result is unknown.
+                                    Text("merchant.predict.unconfirmed.hint")
+                                        .cyText(.body, weight: .semibold)
+                                        .foregroundStyle(CYColor.dangerText)
                                     Button {
-                                        guard !settlementPublishing, settlementWinners == nil else { return }
-                                        settlementChoice = option.key
-                                        settlementFailure = nil
+                                        settlementUnconfirmed = false
+                                        Task { await model.load() }
                                     } label: {
                                         HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
-                                            Text(verbatim: option.label.isEmpty ? option.key : option.label)
-                                                .cyText(.body)
-                                                .foregroundStyle(CYColor.textPrimary)
+                                            Text("merchant.predict.unconfirmed.foot")
+                                                .cyText(.meta)
+                                                .foregroundStyle(CYColor.textSecondary)
                                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                            if settlementChoice == option.key {
-                                                Image(systemName: "checkmark")
-                                                    .cyText(.body, weight: .semibold)
-                                                    .foregroundStyle(CYColor.brand)
-                                                    .accessibilityHidden(true)
-                                            }
+                                            Text("merchant.predict.recheck")
+                                                .cyText(.meta, weight: .semibold)
+                                                .foregroundStyle(CYColor.brand)
                                         }
                                         .frame(minHeight: CYSpacing.minTouchTarget)
                                         .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
-                                    .disabled(settlementPublishing || settlementWinners != nil)
-                                    .accessibilityIdentifier("merchant.prediction.review.option.\(option.key)")
-                                    .accessibilityAddTraits(settlementChoice == option.key ? AccessibilityTraits.isSelected : [])
-                                }
-                                if settlementChoice != nil, settlementWinners == nil {
-                                    // G2 pages-ops (predict/index.wxml:54-74, index.js:185-205): 就是这个 opens a two-button
-                                    // confirm 公布答案「X」？ that spells out the one-time, coupon-issuing consequence.
-                                    let chosen = selected.round.options.first { $0.key == settlementChoice }
-                                    let chosenLabel = chosen.map { $0.label.isEmpty ? $0.key : $0.label } ?? ""
-                                    Button("merchantPredict.pick") { showsSettlementConfirm = true }
-                                        .disabled(settlementPublishing)
-                                        .accessibilityIdentifier("merchant.prediction.confirmSettlement")
-                                        .alert(Text("merchantPredict.confirm.title \(chosenLabel)"), isPresented: $showsSettlementConfirm) {
-                                            Button("merchantPredict.confirm.publish") {
-                                                settlementAcknowledged = true
-                                                Task { await publishSettlement(selected.round, service: settlement) }
+                                    .disabled(settlementPublishing)
+                                    .accessibilityIdentifier("merchant.prediction.recheck")
+                                } else {
+                                    Text("merchant.predict.pickHint")
+                                        .cyText(.meta, weight: .semibold)
+                                        .foregroundStyle(CYColor.textSecondary)
+                                    ForEach(selected.round.options) { option in
+                                        Button {
+                                            guard !settlementPublishing, settlementWinners == nil else { return }
+                                            settlementChoice = option.key
+                                            settlementFailure = nil
+                                        } label: {
+                                            HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+                                                Text(verbatim: option.label.isEmpty ? option.key : option.label)
+                                                    .cyText(.body)
+                                                    .foregroundStyle(CYColor.textPrimary)
+                                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                                if settlementChoice == option.key {
+                                                    Image(systemName: "checkmark")
+                                                        .cyText(.body, weight: .semibold)
+                                                        .foregroundStyle(CYColor.brand)
+                                                        .accessibilityHidden(true)
+                                                }
                                             }
-                                            Button("merchantPredict.confirm.cancel", role: .cancel) {}
-                                        } message: { Text("merchantPredict.confirm.message") }
-                                }
-                                if settlementPublishing { ProgressView() }
-                                if let settlementFailure {
-                                    Text(LocalizedStringKey(settlementFailure.key))
-                                        .cyText(.body)
-                                        .foregroundStyle(CYColor.dangerText)
-                                        .accessibilityIdentifier("merchant.prediction.settlementFailure")
-                                }
-                                if let settlementWinners {
-                                    LabeledContent("merchantMarketing.winners", value: String(settlementWinners))
-                                        .accessibilityIdentifier("merchantMarketing.winners")
+                                            .frame(minHeight: CYSpacing.minTouchTarget)
+                                            .contentShape(Rectangle())
+                                        }
+                                        .buttonStyle(.plain)
+                                        .disabled(settlementPublishing || settlementWinners != nil)
+                                        .accessibilityIdentifier("merchant.prediction.review.option.\(option.key)")
+                                        .accessibilityAddTraits(settlementChoice == option.key ? AccessibilityTraits.isSelected : [])
+                                    }
+                                    if settlementWinners == nil {
+                                        // G2 pages-ops (predict/index.wxml:54-74, index.js:185-205): 先不给 / 就是这个; 就是这个 opens
+                                        // the confirm 公布答案「X」？ that spells out the one-time, coupon-issuing consequence.
+                                        PP5PredictPickActions(hasChoice: settlementChoice != nil, isBusy: settlementPublishing,
+                                            onNotNow: { model.close(id: selected.id) },
+                                            onPick: {
+                                                if settlementChoice == nil {
+                                                    sheetToast = appLocalized("merchant.predict.pickRequired", locale: locale)
+                                                } else {
+                                                    showsSettlementConfirm = true
+                                                }
+                                            })
+                                    }
+                                    if settlementPublishing { ProgressView() }
+                                    if let settlementFailure {
+                                        Text(LocalizedStringKey(settlementFailure.key))
+                                            .cyText(.body)
+                                            .foregroundStyle(CYColor.dangerText)
+                                            .accessibilityIdentifier("merchant.prediction.settlementFailure")
+                                    }
+                                    if let settlementWinners {
+                                        LabeledContent("merchantMarketing.winners", value: String(settlementWinners))
+                                            .accessibilityIdentifier("merchantMarketing.winners")
+                                    }
                                 }
                             } else {
                                 ForEach(selected.round.options) { option in
@@ -390,12 +424,51 @@ extension MerchantPredictionReading {
                     }
                     .scrollContentBackground(.hidden)
                     .cyDomainScreen(.merchant)
+                    // pp5 / std-common §7: the 公布并结算 confirm is the tier-1 floating dialog (MP cy-modal, buttons side
+                    // by side); after an unknown dispatch it turns into 结算结果未确认 · 核对结果 / 关闭 (index.wxml:78-84).
+                    .cyFloatingDialog(isPresented: $showsSettlementConfirm, dismissible: !settlementPublishing) {
+                        if settlementUnconfirmed {
+                            CYFloatingDialog(
+                                systemImage: "exclamationmark.triangle",
+                                title: "merchant.predict.unconfirmed.title",
+                                message: "merchant.predict.unconfirmed.message",
+                                primaryTitle: "merchant.predict.recheck",
+                                secondaryTitle: "action.close",
+                                onPrimary: {
+                                    showsSettlementConfirm = false
+                                    settlementUnconfirmed = false
+                                    Task { await model.load() }
+                                },
+                                onSecondary: { showsSettlementConfirm = false }
+                            )
+                        } else {
+                            let chosen = selected.round.options.first { $0.key == settlementChoice }
+                            let chosenLabel = chosen.map { $0.label.isEmpty ? $0.key : $0.label } ?? ""
+                            CYFloatingDialog(
+                                title: "merchantPredict.confirm.title \(chosenLabel)",
+                                message: "merchantPredict.confirm.message",
+                                primaryTitle: "merchantPredict.confirm.publish",
+                                secondaryTitle: "merchantPredict.confirm.cancel",
+                                isBusy: settlementPublishing,
+                                onPrimary: {
+                                    guard let service = settlement, !settlementPublishing else { return }
+                                    settlementAcknowledged = true
+                                    Task {
+                                        await publishSettlement(selected.round, service: service)
+                                        if !settlementUnconfirmed { showsSettlementConfirm = false }
+                                    }
+                                },
+                                onSecondary: { if !settlementPublishing { showsSettlementConfirm = false } }
+                            )
+                        }
+                    }
                     .navigationTitle(Text(verbatim: selected.round.nodeName.isEmpty ? appLocalized("merchant.predict.unnamedNode", locale: locale) : selected.round.nodeName))
                     .navigationBarTitleDisplayMode(.inline)
                 } else {
                     CYEmptyState(systemImage: "arrow.clockwise", "merchant.predict.stale")
                 }
             }
+            .cyToast(verbatimMessage: $sheetToast, tone: .info)
             .cyDomainSheet(detents: [.half, .full])
             .themeDomain(.merchant)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.done") { model.close(id: selected.id) } } }
@@ -408,7 +481,14 @@ extension MerchantPredictionReading {
         }
     }
 
+    /// pp5 (index.js loadInbox): once the reread no longer lists the unconfirmed round, it is not resubmittable.
+    private func reconcileUnconfirmed() {
+        guard let id = unconfirmedRoundID, model.phase == .ready, !model.rows.contains(where: { $0.id == id }) else { return }
+        unconfirmedRoundID = nil
+    }
+
     private func resetSettlementChoice() {
+        settlementUnconfirmed = false
         settlementChoice = nil
         settlementAcknowledged = false
         settlementPublishing = false
@@ -433,12 +513,28 @@ extension MerchantPredictionReading {
             let review = try await service.prepare(round: match, optionKey: settlementChoice)
             let receipt = try await service.settle(review, acknowledgedCouponEffects: true)
             settlementWinners = receipt.winners
+            // pp5 (index.js onConfirmSettle): 已公布 · N 人猜中 / 已公布 · 无人猜中.
+            toast = receipt.winners > 0
+                ? appLocalized("merchant.predict.published \(receipt.winners)", locale: locale)
+                : appLocalized("merchant.predict.publishedNone", locale: locale)
             await model.load()
         } catch let error as MerchantMarketingFailure {
             settlementFailure = error
+            markUnconfirmedIfNeeded(error, round: round)
         } catch {
             settlementFailure = .unknown
+            markUnconfirmedIfNeeded(.unknown, round: round)
         }
+    }
+
+    /// pp5 (index.js onConfirmSettle fail): a possibly dispatched settle (`unknown`) or its replay lock (`locked`)
+    /// has no known outcome — mark the round, keep the dialog up as 结算结果未确认 and say so.
+    private func markUnconfirmedIfNeeded(_ failure: MerchantMarketingFailure, round: MerchantPredictionInboxRound) {
+        guard failure == .unknown || failure == .locked else { return }
+        unconfirmedRoundID = round.id
+        settlementUnconfirmed = true
+        settlementChoice = nil
+        sheetToast = appLocalized("merchant.predict.unconfirmed.toast", locale: locale)
     }
 }
 

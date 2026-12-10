@@ -67,7 +67,9 @@ import SwiftUI
         } else {
         List {
             // Figma 182:8065 · Merchant/Root Header: 营销 as the large leading title; compact surface menu + refresh circle trailing.
-            MerchantRootHeader(OpsR3Text.text("r3merchant.root.marketing")) {
+            // pp5: ai-insight/index.json titles the advisor 店铺参谋; the dashboard stays 营销.
+            MerchantRootHeader(selected == .insight ? Text(verbatim: MerchantOpsCopy.text("merchantOps.marketing.tool.insight"))
+                                                    : OpsR3Text.text("r3merchant.root.marketing")) {
                 HStack(spacing: CYSpacing.xs) {
                     if surfaces.count > 1 {
                         Picker("merchantMarketing.section", selection: $selected) {
@@ -182,22 +184,20 @@ import SwiftUI
     private func legacyFailure(_ error: MerchantMarketingFailure) -> some View {
         Section {
             if error == .denied && selected == .dashboard {
-                // Source marketing/index.wxml denied inline error; the owner always has marketing read.
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: MerchantOpsCopy.text("merchantOps.marketing.denied.title"))
-                    Text(verbatim: MerchantOpsCopy.text("merchantOps.marketing.denied.body")).cyText(.meta).foregroundStyle(CYColor.textTertiary)
-                }.accessibilityElement(children: .combine).accessibilityIdentifier("merchantOps.marketing.denied")
-                CYPillButton(verbatim: MerchantOpsCopy.text("merchantOps.marketing.denied.retry"), style: .secondary) { refreshTask?.cancel(); refreshTask = Task { await loadSurface() } }
-                    .accessibilityIdentifier("merchantOps.marketing.denied.retry")
+                // pp5 (marketing/index.wxml:13-17): one centred no-permission state replaces the body —
+                // 当前身份不能查看营销 + 申请入驻, or 你的岗位还不能查看营销数据 + 重新确认.
+                PP5MarketingDeniedState { refreshTask?.cancel(); refreshTask = Task { await loadSurface() } }
+                    .listRowBackground(Color.clear)
+            } else {
+                Text(LocalizedStringKey(error.key)).accessibilityIdentifier("merchantMarketing.error")
+                if let message = error.serverMessage { Text(message).font(.footnote) }
             }
-            Text(LocalizedStringKey(error.key)).accessibilityIdentifier("merchantMarketing.error")
-            if let message = error.serverMessage { Text(message).font(.footnote) }
         }
     }
     private func value(_ number: Int?) -> String { number.map(String.init) ?? "—" }
-    private func percent(_ number: Double?) -> String { number.map { String(format: "%.1f%%", $0 * 100) } ?? "—" }
-    // Source ai-insight order: visits/check-ins/redemptions, hours and new vs returning, recent visitors,
-    // recommended topics, recommended partners, business interpretation. The cooperation profile comes last.
+    /// ai-insight/index.js `_pct` (owner M-21): whole percent; a missing ratio reads 0%, never a dash.
+    private func percent(_ number: Double?) -> String { String(Int(((number ?? 0) * 100).rounded())) + "%" }
+    // Source ai-insight order: see `insightSections`. The cooperation profile comes last.
     /// Reuses the existing cooperation-center read route; no new grant or writer.
     private func cooperationCenterAction(insight: MerchantMarketingInsight) -> (() -> Void)? {
         guard let origin = loadedRecommendationOrigin, origin == recommendationOrigin,
@@ -210,47 +210,64 @@ import SwiftUI
             onSuggestion(.cooperationCenter(origin))
         }
     }
+    /// The shown insight is the loaded response for the current scope and origin.
+    private func insightIsCurrent(_ insight: MerchantMarketingInsight) -> Bool {
+        !model.busy && model.service.scope != nil && loadedRecommendationOrigin != nil
+            && loadedRecommendationOrigin == recommendationOrigin && model.insight == insight
+    }
     @ViewBuilder private func insightSections(_ insight: MerchantMarketingInsight) -> some View {
+        // pp5 structure = ai-insight/index.wxml top to bottom: greeting, hero card, (unknown facts → reload state |
+        // 到店时段, 核销率/复购率, 新客 vs 回头客, 客源主题, 最近到店玩家), 为你推荐的主题, 俱乐部合作,
+        // 推荐联动的商家, 经营解读, 经营优化.
         // MC8-11-1: 早上好，店名 + logo from the insight's `profile`.
         Section { MerchantInsightGreeting(profile: insight.metadata["profile"]) }
         // MC8-11-2/-3/-4/-8: hero number + 环比, 近7/30/90天, daily heat grid, 到店/打卡/核销 switch (unknown facts: none).
         if MerchantInsightAttribution(insight.facts).counts != nil {
             MerchantInsightHeroSection(facts: insight.facts, trends: insight.metadata["trends"])
         }
-        MerchantInsightAttributionSummary(summary: .init(insight.facts),
-            isCurrent: !model.busy && model.service.scope != nil && loadedRecommendationOrigin != nil
-                && loadedRecommendationOrigin == recommendationOrigin && model.insight == insight, facts: insight.facts,
-            onCoopCenter: cooperationCenterAction(insight: insight),
-            onReload: { refreshTask?.cancel(); refreshTask = Task { await loadSurface() } })
-        Section("merchantMarketing.facts") {
-            CYListRow("merchantMarketing.window", trailing: .value(MerchantInsightAttribution(insight.facts).window ?? "—"))
-            CYListRow("merchantMarketing.sample", trailing: .value(value(insight.facts["sampleMembers"].integer)))
-            if insight.facts["lowSample"].isTrue { Text("merchantMarketing.lowSample") }
-            CYListRow("merchantMarketing.checkins", trailing: .value(value(insight.facts["checkin"]["total"].integer)))
-            CYListRow("merchantMarketing.redemptionRate", trailing: .value(percent(insight.facts["checkin"]["redeemRate"].decimal)))
-            Text("merchant.insightAttribution.redemptionScope").cyText(.meta).foregroundStyle(CYColor.textSecondary)
-            CYListRow("merchantMarketing.repeatRate", trailing: .value(percent(insight.facts["checkin"]["repeatRate"].decimal)))
-            Text("merchant.insightAttribution.repeatScope").cyText(.meta).foregroundStyle(CYColor.textSecondary)
-            CYListRow("merchantMarketing.wait", trailing: .value(value(insight.facts["checkin"]["avgWaitMinutes"].integer)))
-            CYListRow("merchantMarketing.members", trailing: .value(value(insight.facts["crowd"]["members"].integer)))
-            CYListRow("merchantMarketing.offers", trailing: .value(value(insight.facts["supply"]["activeOffers"].integer)))
-            CYListRow("merchantMarketing.quotaRate", trailing: .value(percent(insight.facts["supply"]["quotaUsedRate"].decimal)))
-            CYListRow("merchantMarketing.maleRate", trailing: .value(percent(insight.facts["crowd"]["sexRatio"]["male"].decimal)))
-            CYListRow("merchantMarketing.femaleRate", trailing: .value(percent(insight.facts["crowd"]["sexRatio"]["female"].decimal)))
-            ForEach(Array((insight.facts["crowd"]["interestTop"].array ?? []).enumerated()), id: \.offset) { _, interest in
-                if let text = interest.text { CYListRow("merchantMarketing.interest", trailing: .value(text)) }
+        // MC7-11-8 (ai-insight/index.wxml:80-82): unknown facts → 店铺数据没加载完整 + 重新加载 in place of the data
+        // sections; a response that is no longer current says so instead of showing its numbers.
+        if MerchantInsightAttribution(insight.facts).counts == nil || !insightIsCurrent(insight) {
+            MerchantInsightAttributionSummary(summary: .init(insight.facts),
+                isCurrent: !model.busy && model.service.scope != nil && loadedRecommendationOrigin != nil
+                    && loadedRecommendationOrigin == recommendationOrigin && model.insight == insight, facts: insight.facts,
+                onCoopCenter: cooperationCenterAction(insight: insight),
+                onReload: { refreshTask?.cancel(); refreshTask = Task { await loadSurface() } })
+        }
+        if MerchantInsightAttribution(insight.facts).counts != nil {
+            // MC7-11-3 (ai-insight/index.js:611 `_buildSlots`): 到店时段 reads facts.checkin.slotBuckets (早/午/晚/夜) via Core
+            // MerchantInsightSlots — four bars, 共 N 次打卡 and the peak line. No buckets or a zero total hides the section.
+            if let slots = MerchantInsightSlots.build(insight.facts) {
+                MerchantInsightSlotsSection(slots: slots)
             }
+            // pp5 (ai-insight/index.wxml:111-137): 核销率 / 复购率 cards with their scope lines, then 新客 vs 回头客.
+            Section("merchantMarketing.facts") {
+                CYListRow("merchantMarketing.window", trailing: .value(MerchantInsightAttribution(insight.facts).window ?? "—"))
+                PP5InsightMetricCards(
+                    redeemRate: percent(insight.facts["checkin"]["redeemRate"].decimal),
+                    redeemFill: insight.facts["checkin"]["redeemRate"].decimal,
+                    checkins: insight.facts["checkin"]["total"].integer ?? 0,
+                    waitMinutes: insight.facts["checkin"]["avgWaitMinutes"].integer,
+                    redeemScope: "merchant.insightAttribution.redemptionScope",
+                    repeatRate: percent(insight.facts["checkin"]["repeatRate"].decimal),
+                    repeatFill: insight.facts["checkin"]["repeatRate"].decimal,
+                    sampleMembers: insight.facts["sampleMembers"].integer ?? 0,
+                    repeatScope: "merchant.insightAttribution.repeatScope")
+                    .listRowInsets(EdgeInsets(top: CYSpacing.xs, leading: 0, bottom: CYSpacing.xs, trailing: 0))
+                    .listRowBackground(Color.clear)
+                // ai-insight/index.js `_buildSplit`: no split, or zero visitors on both sides, hides the card.
+                if let split = MerchantInsightAttribution(insight.facts).split, split.newVisitors + split.returningVisitors > 0 {
+                    PP5InsightSplitCard(newVisitors: split.newVisitors, returningVisitors: split.returningVisitors)
+                        .listRowInsets(EdgeInsets(top: CYSpacing.xs, leading: 0, bottom: CYSpacing.xs, trailing: 0))
+                        .listRowBackground(Color.clear)
+                }
+            }
+            // MC8-11-5: 客源主题 after the split card.
+            MerchantInsightSourcesSection(facts: insight.facts)
+            MerchantInsightRecentVisitorsSection(visitors: .init(insight.metadata["recentVisitors"]),
+                isCurrent: !model.busy && model.service.scope != nil && loadedRecommendationOrigin != nil
+                    && loadedRecommendationOrigin == recommendationOrigin && model.insight == insight)
         }
-        // MC7-11-3 (ai-insight/index.js:611 `_buildSlots`): 到店时段 reads facts.checkin.slotBuckets (早/午/晚/夜) via Core
-        // MerchantInsightSlots — four bars, 共 N 次打卡 and the peak line. No buckets or a zero total hides the section.
-        if let slots = MerchantInsightSlots.build(insight.facts) {
-            MerchantInsightSlotsSection(slots: slots)
-        }
-        // MC8-11-5: 客源主题 after 到店时段.
-        MerchantInsightSourcesSection(facts: insight.facts)
-        MerchantInsightRecentVisitorsSection(visitors: .init(insight.metadata["recentVisitors"]),
-            isCurrent: !model.busy && model.service.scope != nil && loadedRecommendationOrigin != nil
-                && loadedRecommendationOrigin == recommendationOrigin && model.insight == insight)
         Section("merchantMarketing.recommendedTopics") {
             recommendationRows(insight.recommendedTopics, kind: .topic, insight: insight)
             if let openCoopCenter = cooperationCenterAction(insight: insight) {
@@ -263,27 +280,38 @@ import SwiftUI
         Section("merchantMarketing.recommendedPartners") {
             recommendationRows(insight.recommendedPartners, kind: .partner, insight: insight)
         }
-        // MC7-11-10 (owner 2026-10-23): without an interpretation the whole 经营解读 section is hidden.
-        if let ai = insight.ai {
+        // MC7-11-10 (owner 2026-10-23): without an opportunity or a problem the whole 经营解读 section is hidden.
+        // Walkthrough v2 R11 (ai-insight/index.wxml:187-206): 机会 / 问题 cards in one horizontal row, then the
+        // low-sample note and the source line.
+        if let ai = insight.ai, insight.opportunity != nil || insight.problem != nil {
             Section {
-                Text("merchantMarketing.suggestionNotice").font(.footnote)
-                Text(ai["summary"].text ?? "—")
+                if ai["summary"].text != nil {
+                    Text(ai["summary"].text ?? "—").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                }
                 if !model.busy, model.service.scope != nil, loadedRecommendationOrigin != nil,
                    loadedRecommendationOrigin == recommendationOrigin, model.insight == insight {
-                    if insight.facts["lowSample"].isTrue { Text("merchantMarketing.lowSample").font(.footnote) }
-                    if let opportunity = insight.opportunity {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("merchant.insightInterpretation.opportunity").font(.headline)
-                            Text(verbatim: opportunity)
-                        }.accessibilityElement(children: .combine)
-                            .accessibilityIdentifier("merchant.insightInterpretation.opportunity")
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(alignment: .top, spacing: CYSpacing.sm) {
+                            if let opportunity = insight.opportunity {
+                                PP5InsightInterpretationCard(tag: "merchant.insightInterpretation.tag.opportunity", tone: .opportunity) {
+                                    Text(verbatim: opportunity)
+                                }
+                                .accessibilityIdentifier("merchant.insightInterpretation.opportunity")
+                            }
+                            if let problem = insight.problem {
+                                PP5InsightInterpretationCard(tag: "merchant.insightInterpretation.tag.problem", tone: .problem) {
+                                    Text(verbatim: problem)
+                                }
+                                .accessibilityIdentifier("merchant.insightInterpretation.problem")
+                            }
+                        }
+                        .scrollTargetLayout()
                     }
-                    if let problem = insight.problem {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("merchant.insightInterpretation.problem").font(.headline)
-                            Text(verbatim: problem)
-                        }.accessibilityElement(children: .combine)
-                            .accessibilityIdentifier("merchant.insightInterpretation.problem")
+                    .scrollTargetBehavior(.viewAligned)
+                    .listRowInsets(EdgeInsets(top: CYSpacing.xs, leading: 0, bottom: CYSpacing.xs, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    if insight.facts["lowSample"].isTrue {
+                        Text("merchantMarketing.lowSample").cyText(.meta).foregroundStyle(CYColor.textTertiary)
                     }
                 }
                 ForEach(Array((ai["audiences"].array ?? []).enumerated()), id: \.offset) { _, audience in
@@ -293,29 +321,15 @@ import SwiftUI
             } header: {
                 Text("merchantMarketing.suggestions")
             } footer: {
-                // MC7-11-9 (ai-insight/index.wxml:239): the source line replaces the 生成时间 row.
-                if let date = insight.generatedAt {
-                    Text("merchant.insight.aiSource \(date)").accessibilityIdentifier("merchant.insight.aiSource")
-                }
-            }
-        }
-        if !insight.suggestions.isEmpty {
-            Section {
-                ForEach(Array(insight.suggestions.enumerated()), id: \.offset) { index, suggestion in
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(suggestion.title).font(.headline)
-                        if let reason = suggestion.reason { Text(reason) }
-                        if let slot = suggestion.timeSlot { Text(slot) }
-                        if let audience = suggestion.audience { Text(audience) }
-                        if let destination = suggestion.destination {
-                            CYPillButton("merchantMarketing.openSuggestion", style: index == 0 ? .primary : .secondary) { onSuggestion(destination) }
-                                .accessibilityHint(suggestion.title)
-                        }
+                VStack(alignment: .leading, spacing: CYSpacing.xxs) {
+                    // MC7-11-9 (ai-insight/index.wxml:205): the source line replaces the 生成时间 row.
+                    if let date = insight.generatedAt {
+                        Text("merchant.insight.aiSource \(date)").accessibilityIdentifier("merchant.insight.aiSource")
                     }
+                    Text("merchantMarketing.suggestionNotice")
                 }
             }
         }
-        insightProfile(insight)
         // MC8-11-7: 经营优化 cards the current role can act on.
         MerchantInsightGrowTipsSection(access: model.homeAccess,
             canOpenCoop: marketingLinks?.coopCenter != nil || cooperationCenterAction(insight: insight) != nil,
@@ -327,6 +341,9 @@ import SwiftUI
             case .coupon: marketingPush = .coupons
             }
         }
+        // The source page has no store profile block (owner 2026-10-22); the cooperation-settings entry stays
+        // reachable here, after the last source section, because it is the only native way into those settings.
+        insightProfile(insight)
     }
     private func recommendationRows(_ rows: [MerchantMarketingValue], kind: MerchantInsightRecommendationRoute.Kind, insight: MerchantMarketingInsight) -> some View {
         let scope = model.service.scope

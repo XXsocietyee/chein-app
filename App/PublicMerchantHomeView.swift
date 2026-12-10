@@ -179,35 +179,26 @@ import UIKit
         case .notConfigured:
             Text(LocalizedStringKey(failure.localizationKey)).accessibilityIdentifier(failure.localizationKey)
         case .invalid:
-            Text(verbatim: locale.pick("链接已失效", "This link is no longer valid"))
-                .accessibilityIdentifier("merchant.publicHome.invalid")
-            shellExit("userinfo.missing.back", id: "merchant.publicHome.back", action: onBack)
+            // pp5: MP cy-empty kind="missing-param" (链接已失效) · 返回, then 返回上一页 while the page can pop.
+            PP5MerchantShellState(title: "userinfo.missing.title", titleID: "merchant.publicHome.invalid",
+                                  primaryTitle: "userinfo.missing.back", primaryID: .back,
+                                  primaryAction: onBack,
+                                  showsPreviousExit: canPop, onPrevious: { dismiss() })
+                .listRowBackground(Color.clear)
         case .unavailable:
-            Text("merchant.publicHome.unavailable").accessibilityIdentifier("merchant.publicHome.unavailable")
-            shellExit(verbatim: locale.pick("回首页", "Back to home"), id: "merchant.publicHome.home", action: goHome)
-            if canPop { previousExit }
+            PP5MerchantShellState(title: "merchant.publicHome.unavailable", titleID: "merchant.publicHome.unavailable",
+                                  primaryTitle: "merchant.publicHome.goHome", primaryID: .home,
+                                  primaryAction: goHome,
+                                  showsPreviousExit: canPop, onPrevious: { dismiss() })
+                .listRowBackground(Color.clear)
         case .retryable:
-            Text(verbatim: locale.pick("资料加载失败", "Couldn’t load this profile"))
-                .accessibilityIdentifier("merchant.publicHome.failed")
-            CYPillButton("merchant.publicHome.retry") { Task { await load() } }
-                .accessibilityIdentifier("merchant.publicHome.retry")
-            shellExit(verbatim: locale.pick("回首页", "Back to home"), id: "merchant.publicHome.home", action: goHome)
-            if canPop { previousExit }
+            PP5MerchantShellState(title: "merchant.publicHome.failedTitle", titleID: "merchant.publicHome.failed",
+                                  primaryTitle: "merchant.publicHome.retry", primaryID: .retry,
+                                  primaryIsRetry: true, primaryAction: { Task { await load() } },
+                                  showsHomeExit: true, onHome: goHome,
+                                  showsPreviousExit: canPop, onPrevious: { dismiss() })
+                .listRowBackground(Color.clear)
         }
-    }
-
-    private var previousExit: some View {
-        shellExit("merchant.gate.backToPrevious", id: "merchant.publicHome.previous", action: { dismiss() })
-    }
-
-    private func shellExit(_ title: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
-        CYPillButton(title, style: .secondary, fullWidth: false, action: action)
-            .accessibilityIdentifier(id)
-    }
-
-    private func shellExit(verbatim title: String, id: String, action: @escaping () -> Void) -> some View {
-        CYPillButton(verbatim: title, style: .secondary, fullWidth: false, action: action)
-            .accessibilityIdentifier(id)
     }
 
     /// Live `onBack`: pop when `canBack`, otherwise the home tab.

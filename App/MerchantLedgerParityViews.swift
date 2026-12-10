@@ -117,6 +117,8 @@ struct MerchantLedgerSummaryStrip: View {
 /// Source ledger/order-detail hero card.
 struct MerchantLedgerRedemptionHero: View {
     let hero: MerchantLedgerParity.RedemptionHero
+    /// order-detail/index.wxml:27 核销时间 sits inside the hero card, between 计提规则 and 退款状态.
+    var redeemedAt: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
             let title = hero.title ?? hero.titleKey.map { MerchantOpsCopy.text($0) } ?? ""
@@ -130,6 +132,13 @@ struct MerchantLedgerRedemptionHero: View {
             }
             LabeledContent(MerchantOpsCopy.text("merchantOps.ledger.detail.store"), value: hero.store ?? MerchantOpsCopy.text("merchantOps.ledger.detail.storeMissing"))
             if let accrual = hero.accrual { LabeledContent(MerchantOpsCopy.text("merchantOps.ledger.detail.accrual"), value: accrual) }
+            if let redeemedAt {
+                LabeledContent {
+                    MerchantSettlementTimestampText(raw: redeemedAt)
+                } label: {
+                    Text("merchant.ledger.detail.redeemedAt")
+                }
+            }
             if let refund = hero.refundKey { LabeledContent(MerchantOpsCopy.text("merchantOps.ledger.detail.refund"), value: MerchantOpsCopy.text(refund)) }
         }.accessibilityElement(children: .combine).accessibilityIdentifier("merchantOps.ledger.redemptionHero")
     }
