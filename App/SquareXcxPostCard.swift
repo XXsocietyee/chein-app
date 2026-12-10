@@ -9,20 +9,27 @@ struct SquareXcxPostCard: View {
     var now: Date = Date()
     /// List rows place the tappable gallery outside their NavigationLink, so the card omits it there.
     var showsMedia = true
-    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .headline) private var verifiedSize: CGFloat = 12
+    @Environment(\.locale) private var locale
     /// MP post-card: 44 pt head avatar on text/image posts, 40 pt on compact (roam/template) posts.
     @ScaledMetric(relativeTo: .headline) private var avatarSide: CGFloat = 44
     private var facts: SquarePostCardFacts { SquarePostCardFacts(post) }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if let repostedByName = post.repostedByName {
+                Text("club.community.repostedBy \(repostedByName.isEmpty ? appLocalized("square.xcx.defaultName", locale: locale) : repostedByName)")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             head
             if let lifecycle = facts.lifecycle {
                 Text(LocalizedStringKey("square.xcx.lifecycle." + lifecycle.rawValue)).font(.caption).foregroundStyle(CYColor.warningText)
                     .accessibilityIdentifier("square.card.lifecycle")
+            } else if facts.selfOnlyRejection {
+                (Text("square.post.rejected") + Text(verbatim: " · ") + Text("square.post.onlyYou")).font(.caption).foregroundStyle(CYColor.warningText)
+                    .accessibilityIdentifier("square.card.lifecycle")
             }
-            if let contents = post.contents, !contents.isEmpty {
-                Text(verbatim: contents).lineLimit(6)
+            if !(post.contents ?? "").isEmpty || post.linkText != nil {
+                Text(verbatim: (post.contents ?? "") + (post.linkText ?? "")).lineLimit(6)
                 if facts.bodyExpandable { Text("square.xcx.expand").font(.caption).foregroundStyle(.tint) }
             }
             stravaSection
@@ -30,37 +37,35 @@ struct SquareXcxPostCard: View {
             if showsMedia, let preview = facts.leadingRoutePreview {
                 NativeMediaGalleryEntry(sources: [preview], scope: mediaScope, titleKey: "media.destination.squareImages", compact: true)
             }
-            if !facts.strip.isEmpty {
-                if showsMedia { NativeMediaGalleryEntry(sources: facts.strip, scope: mediaScope, titleKey: "media.destination.squareImages", compact: true) }
-                if facts.showsCountPill { Text("square.xcx.countPill \(facts.strip.count)").font(.caption).monospacedDigit().foregroundStyle(.secondary).accessibilityIdentifier("square.card.count") }
+            if showsMedia, !facts.strip.isEmpty {
+                NativeMediaGalleryEntry(sources: facts.strip, scope: mediaScope, titleKey: "media.destination.squareImages", compact: true)
             }
             counters
         }.padding(.vertical, 4)
     }
-    /// One line: avatar, name (single line) and time; at most ONE chip under it (notice > author badge > level).
-    /// The remaining badges stay in the accessibility label and in the post detail.
+    /// Name line carries the nickname, verified mark, level and both badges. The next line is `club · time`.
     private var head: some View {
-        HStack(alignment: .center, spacing: 10) {
-            // MP post-card wxml:13 `img.first(post.memberAvatar) || '/images/d_profile.png'` (ADA d2-square: no grey glyph).
+        HStack(alignment: .top, spacing: 10) {
             SquareAuthorAvatar(source: post.avatar, size: headAvatarSide)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     if let name = post.nickname?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty { Text(verbatim: name).font(.headline) }
                     else { Text("square.xcx.defaultName").font(.headline) }
                     if post.verified {
-                        // MP: components/cy/post-card/index.wxml:25 (icon_rz.png, .post-card__verified 24rpx)
                         MPAsset.FeatureIcon.iconRz.resizable().scaledToFit().frame(width: verifiedSize, height: verifiedSize)
                             .accessibilityLabel(Text("square.verified"))
                     }
-                    Spacer(minLength: 4)
-                    SquareXcxRelativeTime(createTime: post.createTime, now: now).font(.caption).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+                    if post.memberLevel > 0 { Text("square.xcx.level \(post.memberLevel)").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
+                    if let badge = post.authorBadge { Text(verbatim: badge).font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
+                    if let notice = post.noticeBadge { Text(verbatim: notice).font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
                 }
-                metaLayout {
-                    if let club = post.clubName { Text(verbatim: club).font(.caption).foregroundStyle(.secondary).lineLimit(metaLines) }
-                    if let badge = post.noticeBadge ?? post.authorBadge {
-                        Text(verbatim: badge).font(.caption.weight(.semibold)).foregroundStyle(.secondary).lineLimit(metaLines)
-                    } else if post.memberLevel > 0 {
-                        Text("square.xcx.level \(post.memberLevel)").font(.caption.weight(.semibold)).foregroundStyle(.secondary).lineLimit(metaLines)
+                if post.clubName != nil || !post.createTime.isEmpty {
+                    HStack(spacing: 0) {
+                        if let club = post.clubName { Text(verbatim: club).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                        if post.clubName != nil && !post.createTime.isEmpty { Text(verbatim: " · ").font(.caption).foregroundStyle(.secondary) }
+                        if !post.createTime.isEmpty {
+                            SquareXcxRelativeTime(createTime: post.createTime, now: now).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
                     }
                 }
             }
@@ -70,23 +75,35 @@ struct SquareXcxPostCard: View {
         let base: CGFloat = facts.isCompletionShare || facts.hasPlayCover ? avatarSide * 40 / 44 : avatarSide
         return min(base, 64)
     }
-    /// a11y-dt: club · badge stay one line at normal sizes; at accessibility sizes they stack and may wrap to 2 lines.
-    private var metaLayout: AnyLayout {
-        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))
-    }
-    private var metaLines: Int { typeSize.isAccessibilitySize ? 2 : 1 }
     @ViewBuilder private var playCard: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if post.isTopicTemplate { Text("square.xcx.templateBadge").font(.caption.weight(.semibold)).foregroundStyle(.secondary).accessibilityIdentifier("square.card.templateBadge") }
+            referenceKind
+            if facts.hasPlayCover && !facts.isCompletionShare && post.isTopicTemplate {
+                Text("square.xcx.templateBadge").font(.caption.weight(.semibold)).foregroundStyle(.secondary).accessibilityIdentifier("square.card.templateBadge")
+            }
             if let title = post.referenceTitle { Text(verbatim: title).font(.subheadline.weight(.medium)) }
             else if facts.isCompletionShare { Text("square.xcx.completionFallback").font(.subheadline.weight(.medium)) }
-            switch facts.playSubtitle {
-            case .completedNodes(let total)?: Text("square.xcx.play.completedNodes \(total)").font(.caption).foregroundStyle(.secondary)
-            case .progress(let done, let total)?: Text("square.xcx.play.progress \(done) \(total)").font(.caption).foregroundStyle(.secondary)
-                .accessibilityLabel(Text("square.xcx.play.progress.a11y \(done) \(total)"))
-            case .completed?: Text("square.xcx.play.completed").font(.caption).foregroundStyle(.secondary)
-            case .inProgress?: Text("square.xcx.play.inProgress").font(.caption).foregroundStyle(.secondary)
-            case nil: EmptyView()
+            if facts.isCompletionShare {
+                listMedalSum
+                if post.dataType != 3 && post.nodeTotal > 0 {
+                    LabeledContent {
+                        Text(verbatim: String(post.nodeTotal)).monospacedDigit()
+                    } label: { Text("mpr3.square.detail.routeStops") }
+                    .font(.caption).foregroundStyle(.secondary)
+                }
+            } else {
+                switch facts.playSubtitle {
+                case .completedNodes(let total)?: Text("square.xcx.play.completedNodes \(total)").font(.caption).foregroundStyle(.secondary)
+                case .progress(let done, let total)?: Text("square.xcx.play.progress \(done) \(total)").font(.caption).foregroundStyle(.secondary)
+                    .accessibilityLabel(Text("square.xcx.play.progress.a11y \(done) \(total)"))
+                case .completed?: Text("square.xcx.play.completed").font(.caption).foregroundStyle(.secondary)
+                case .inProgress?: Text("square.xcx.play.inProgress").font(.caption).foregroundStyle(.secondary)
+                case nil: EmptyView()
+                }
+                HStack(spacing: 8) {
+                    Text("gap.square.viewTemplate").font(.caption.weight(.semibold))
+                    Text("square.play.try").font(.caption.weight(.semibold))
+                }
             }
             if showsMedia, let cover = facts.playCover {
                 NativeMediaGalleryEntry(sources: [cover], scope: mediaScope, titleKey: "media.destination.squareImages", compact: true)
@@ -94,14 +111,35 @@ struct SquareXcxPostCard: View {
         }
             .accessibilityElement(children: .contain).accessibilityIdentifier("square.card.play")
     }
+    @ViewBuilder private var referenceKind: some View {
+        if facts.isCompletionShare {
+            if post.dataType == 3 { Text("roam.title").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
+            else { Text("square.post.cleared").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
+        } else if facts.hasPlayCover {
+            Text(post.isTopicTemplate ? "searchMap.kind.topicTemplate" : "club.postRef.kind.topic")
+                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+        }
+    }
+    @ViewBuilder private var listMedalSum: some View {
+        let gold = post.medalGold ?? 0, silver = post.medalSilver ?? 0, bronze = post.medalBronze ?? 0
+        let known = [post.medalGold, post.medalSilver, post.medalBronze].compactMap { $0 }.filter { $0 > 0 }
+        if !known.isEmpty {
+            HStack(spacing: 4) {
+                if gold > 0 { MPAsset.BadgeMedal.medalGold.resizable().scaledToFit().frame(height: 14).accessibilityHidden(true) }
+                if silver > 0 { MPAsset.BadgeMedal.medalSilver.resizable().scaledToFit().frame(height: 14).accessibilityHidden(true) }
+                if bronze > 0 { MPAsset.BadgeMedal.medalBronze.resizable().scaledToFit().frame(height: 14).accessibilityHidden(true) }
+                Text(verbatim: String(known.reduce(0, +))).font(.caption).monospacedDigit()
+            }
+            .accessibilityLabel(Text("fixr9.ap.square.medals \(known.reduce(0, +))"))
+        }
+    }
     private var counters: some View {
         HStack(spacing: 24) {
-            // MP post-card `.post-card__action--like.is-on`: status-danger on the heart and its count, as on the detail page and comments.
-            Label { Text(verbatim: SquareCountDisplay.text(post.likeCount)) } icon: { Image(systemName: post.isLiked == 1 ? "heart.fill" : "heart") }
+            Label { Text(verbatim: SquareCountDisplay.listText(post.likeCount)) } icon: { Image(systemName: post.isLiked == 1 ? "heart.fill" : "heart") }
                 .foregroundStyle(post.isLiked == 1 ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
-                .accessibilityLabel(SquareCountDisplay.known(post.likeCount).map { Text("square.xcx.likesA11y \($0)") } ?? Text("square.xcx.likesUnknownA11y"))
-            Label { Text(verbatim: SquareCountDisplay.text(post.commentCount)) } icon: { Image(systemName: "bubble.right") }
-                .accessibilityLabel(SquareCountDisplay.known(post.commentCount).map { Text("square.xcx.commentsA11y \($0)") } ?? Text("square.xcx.commentsUnknownA11y"))
+                .accessibilityLabel(Text(verbatim: SquareListCountSpeech.like(liked: post.isLiked == 1, count: post.likeCount)))
+            Label { Text(verbatim: SquareCountDisplay.listText(post.commentCount)) } icon: { Image(systemName: "bubble.right") }
+                .accessibilityLabel(Text(verbatim: SquareListCountSpeech.comment(count: post.commentCount)))
             if let shareURL = PublicContentShareLink.squarePost(PublicContentShareLink.l5Post(from: post)) {
                 ShareLink(item: shareURL) {
                     Image(systemName: "square.and.arrow.up")
@@ -122,6 +160,8 @@ struct SquareXcxRelativeTime: View {
     /// G8 messages-square (MP pages/square/detail/index.js:1121-1149 `formatTimeDifference`): the detail page reads
     /// N天前 for any day count and N时N分前 inside a day, unlike the post card's single unit.
     var detailFormat = false
+    @Environment(\.locale) private var locale
+    private var chinese: Bool { locale.language.languageCode?.identifier.hasPrefix("zh") == true }
     var body: some View {
         if detailFormat { detailBody } else { cardBody }
     }
@@ -138,23 +178,24 @@ struct SquareXcxRelativeTime: View {
         }
     }
     @ViewBuilder private var cardBody: some View {
-        switch SquareRelativeAge.of(createTime, now: now) {
-        case .justNow?: Text("square.xcx.justNow")
-        // MP `N天前`; coordinator 19:50: full units within a week, then the locale's absolute date (never "330 d ago").
-        case .days(let days)?:
-            if days < 7 { Text("mpr3.square.ageDays \(days)") }
-            else if let date = SquareXcxTime.date(createTime) {
-                if Calendar.current.isDate(date, equalTo: now, toGranularity: .year) { Text(date, format: .dateTime.month(.abbreviated).day()) }
-                else { Text(date, format: .dateTime.year().month(.abbreviated).day()) }
+        if chinese, let label = SquareListTime.chinese(createTime, now: now) {
+            Text(verbatim: label)
+        } else {
+            switch SquareRelativeAge.of(createTime, now: now) {
+            case .justNow?: Text("square.xcx.justNow")
+            case .days(let days)?:
+                if days < 7 { Text("mpr3.square.ageDays \(days)") }
+                else if let date = SquareXcxTime.date(createTime) {
+                    if Calendar.current.isDate(date, equalTo: now, toGranularity: .year) { Text(date, format: .dateTime.month(.abbreviated).day()) }
+                    else { Text(date, format: .dateTime.year().month(.abbreviated).day()) }
+                }
+                else { Text("mpr3.square.ageDays \(days)") }
+            case .hoursMinutes(let hours, let minutes)?:
+                if hours > 0 { Text("mpr3.square.ageHours \(hours)") }
+                else { Text("mpr3.square.ageMinutes \(minutes)") }
+            case nil:
+                if !createTime.isEmpty { Text(verbatim: createTime) }
             }
-            else { Text("mpr3.square.ageDays \(days)") }
-        case .hoursMinutes(let hours, let minutes)?:
-            // MP cy/post-card postTimeLabel: one unit only (N 分钟前 within an hour, N 小时前 within a day).
-            if hours > 0 { Text("mpr3.square.ageHours \(hours)") }
-            else { Text("mpr3.square.ageMinutes \(minutes)") }
-        case nil:
-            // Unparseable source time is shown verbatim rather than guessed.
-            if !createTime.isEmpty { Text(verbatim: createTime) }
         }
     }
 }
