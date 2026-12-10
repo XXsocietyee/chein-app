@@ -29,13 +29,13 @@ import SwiftUI
                     LabeledContent {
                         Text(verbatim: archetype)
                     } label: {
-                        Text(verbatim: copy("原型", "Archetype"))
+                        Text("member.attributes.archetype")
                     }
                 }
                 LabeledContent {
-                    Text(verbatim: attributes.equippedTitle?.display(chinese: chinese) ?? copy("未佩戴", "None"))
+                    Text(verbatim: attributes.equippedTitle?.display(chinese: chinese) ?? appLocalized("member.attributes.titleNone", locale: locale))
                 } label: {
-                    Text(verbatim: copy("称号", "Title"))
+                    Text("member.attributes.title")
                 }
                 ForEach(attributes.orderedAttrs) { row in
                     attributeRow(row, seasonDelta: attributes.seasonDelta?[row.key])
@@ -45,20 +45,20 @@ import SwiftUI
                 CYSkeleton(variant: .row, label: "cy.state.loading")
                     .listRowBackground(Color.clear)
             } else if model.issueCode == nil {
-                Text(verbatim: copy("六维暂未生成", "No attributes yet"))
+                Text("member.attributes.empty")
                     .foregroundStyle(.secondary)
             }
             if let issue = model.issueCode {
-                Label { Text(verbatim: copy("六维暂不可用：", "Attributes unavailable: ") + issue) } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(CYColor.warningText) }
+                Label { Text("member.attributes.unavailable \(issue)") } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(CYColor.warningText) }
             }
             Button {
                 Task { await model.load() }
             } label: {
-                Label { Text(verbatim: copy("刷新六维", "Refresh attributes")) } icon: { Image(systemName: "arrow.clockwise") }
+                Label { Text("member.attributes.refresh") } icon: { Image(systemName: "arrow.clockwise") }
             }
             .disabled(model.loading)
         } header: {
-            Text(verbatim: copy("城瘾六维", "Six attributes"))
+            Text("member.attributes.header")
         }
         .task { await model.load() }
         .cityMonopolyHaptics(model.haptic, reduceMotion: reduceMotion)
@@ -76,7 +76,7 @@ import SwiftUI
             if let progress {
                 let need = max(Int(progress.need), 1)
                 ProgressView(value: Double(min(max(Int(progress.current), 0), need)), total: Double(need)) {
-                    Text(verbatim: copy("AXP 进度", "AXP progress")).font(.subheadline).foregroundStyle(.secondary)
+                    Text("member.attributes.axpProgress").font(.subheadline).foregroundStyle(.secondary)
                 } currentValueLabel: {
                     Text(verbatim: "\(Int(progress.current)) / \(Int(progress.need))").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotal \(Int(progress.current)) \(Int(progress.need))"))
                 }
@@ -86,14 +86,14 @@ import SwiftUI
                 LabeledContent {
                     Text(verbatim: "\(today) / \(cap)").accessibilityLabel(Text("a11y.value.ofTotal \(Int(today)) \(Int(cap))"))
                 } label: {
-                    Text(verbatim: copy("今日 AXP / 软上限", "Today AXP / soft cap"))
+                    Text("member.attributes.todayAxp")
                 }
             }
             if let unlock = row.nextUnlock {
                 LabeledContent {
                     Text(verbatim: (unlock.level.map { CYLevelText.text($0) + " " } ?? "") + unlock.display(chinese: chinese))
                 } label: {
-                    Text(verbatim: copy("下一个解锁", "Next unlock"))
+                    Text("member.attributes.nextUnlock")
                 }
             }
         }
@@ -120,19 +120,19 @@ import SwiftUI
                         Task { await model.equip(titleCode: nil) }
                     } label: {
                         // a11y-dt r3: borderless text was ~22 pt tall; 44 pt hit area, and VoiceOver names the title.
-                        Text(verbatim: copy("卸下", "Unequip"))
+                        Text("member.attributes.unequip")
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.cy(.link))
-                    .accessibilityLabel(Text(verbatim: copy("卸下称号：", "Unequip title: ") + title.display(chinese: chinese)))
+                    .accessibilityLabel(Text("member.attributes.unequipTitle.a11y \(title.display(chinese: chinese))"))
                     .disabled(model.loading)
                 } else {
                     Button {
                         Task { await model.equip(titleCode: title.code) }
-                    } label: { Text(verbatim: copy("佩戴", "Equip")) }
+                    } label: { Text("member.attributes.equip") }
                     .buttonStyle(.cy(.secondary))
-                    .accessibilityLabel(Text(verbatim: copy("佩戴称号：", "Equip title: ") + title.display(chinese: chinese)))
+                    .accessibilityLabel(Text("member.attributes.equipTitle.a11y \(title.display(chinese: chinese))"))
                     .disabled(model.loading)
                 }
             } label: {

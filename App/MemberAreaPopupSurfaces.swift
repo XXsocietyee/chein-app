@@ -126,28 +126,35 @@ struct MemberFavoritesRecommendNoteSheet: View {
     @Environment(\.locale) private var locale
     let onDismiss: () -> Void
 
+    /// Liquid Dark compact explainer (std-refs §8, 1711): centred bold title, body in text2, one white "Got it" pinned
+    /// above the safe area. The host's `.cySheet()` owns detents and the grabber (no ✕ on a detented sheet).
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    Text("member.favorites.recommendNote.body", tableName: "MemberProfile")
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+        ScrollView {
+            VStack(spacing: 12) {
+                Text(verbatim: MemberPopupCopy.table("member.favorites.recommendNote.title", table: "MemberProfile", locale: locale))
+                    .cyText(.sheetTitle)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Text("member.favorites.recommendNote.body", tableName: "MemberProfile")
+                    .cyText(.body)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .listStyle(.insetGrouped)
-            .navigationTitle(Text(verbatim: MemberPopupCopy.table("member.favorites.recommendNote.title", table: "MemberProfile", locale: locale)))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button { onDismiss() } label: {
-                        Text("member.favorites.recommendNote.dismiss", tableName: "MemberProfile")
-                    }
-                    .accessibilityIdentifier("member.favorites.recommendNote.dismiss")
-                }
-            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, 32)
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .cyLiquidCanvas()
+        .cyBottomCTA {
+            Button { onDismiss() } label: {
+                Text("member.favorites.recommendNote.dismiss", tableName: "MemberProfile")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.cy(.primary))
+            .accessibilityIdentifier("member.favorites.recommendNote.dismiss")
+        }
     }
 }
 
@@ -195,7 +202,7 @@ struct MemberBundleSwapConfirmSheet: View {
         MemberConfirmSheet(
             title: appLocalized("memberPopup.bundleSwapConfirmSheet.1", locale: locale),
             message: String(format: appLocalized("memberPopup.bundleSwapConfirmSheet.2", locale: locale), locale: locale, merchantName),
-            confirmTitle: ChannelCopy.text("确定", "OK", locale: locale),
+            confirmTitle: appLocalized("memberPopup.bundleSwapConfirmSheet.confirm", locale: locale),
             isDestructive: false,
             confirmIdentifier: "freeExplore.swap.confirm",
             onConfirm: onConfirm
@@ -590,21 +597,15 @@ struct MemberMerchantNPCChatSheet<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            // System sheet header: inline title and the standard close glyph (no NavigationStack: the hosted chat may own one).
+            // Full-height sheet header (no NavigationStack: the hosted chat may own one). Liquid Dark: the title, then the
+            // 48 pt glass circle ✕ (std-refs §1: the only chrome button; ✕ only on full-height sheets).
             HStack(spacing: 12) {
                 Text(verbatim: title)
-                    .font(.headline)
+                    .cyText(.sheetTitle)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
-                Button(action: onClose) {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.title2)
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(.secondary)
-                        .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("action.close"))
+                CYGlassIconButton(systemImage: "xmark", label: "action.close", action: onClose)
             }
             .padding(.horizontal, 16)
             .padding(.top, 16)
@@ -636,6 +637,7 @@ struct MemberMerchantNPCChatSheet<Content: View>: View {
             content
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .modifier(MemberLiquidSurface())
         .presentationDragIndicator(.visible)
         .cySheet(isPresented: $confirmsClear) {
             MemberNPCLogDeleteConfirmSheet {
@@ -686,93 +688,69 @@ struct MemberCoopInviteSheet: View {
 
     private var dirty: Bool { draft.selectedChapterID != nil || draft.normalizedNote != nil }
 
+    /// Liquid Dark (std-refs): grouped dark cards for topic / chapter choice, the note as a `CYField` capsule, and the
+    /// one white 发送 pinned above the safe area. 关闭 stays in the toolbar (detented sheet: grabber, no ✕).
     var body: some View {
         NavigationStack {
-            Form {
-                if !targetName.isEmpty {
-                    Section {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    if !targetName.isEmpty {
                         Text(verbatim: targetName)
-                            .font(.headline)
+                            .cyText(.sectionTitle)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                }
 
-                if loading {
-                    Section {
+                    if loading {
                         CYSkeleton(variant: .row, label: "cy.state.loading")
-                            .listRowBackground(Color.clear)
-                    }
-                } else if topics.isEmpty {
-                    ContentUnavailableView(
-                        appLocalized("memberPopup.coopInviteSheet.1", locale: locale),
-                        systemImage: "doc.text"
-                    ).listRowBackground(Color.clear)
-                } else {
-                    Section {
-                        ForEach(topics, id: \.id) { topic in
-                            Button {
-                                selectedTopicID = topic.id
-                                draft.selectedChapterID = nil
-                                Task { chapters = await loadChapters(topic.id) }
-                            } label: {
-                                HStack {
-                                    Text(verbatim: topic.title)
-                                        .foregroundStyle(.primary)
-                                    Spacer()
-                                    if selectedTopicID == topic.id {
-                                        Image(systemName: "checkmark")
-                                            .fontWeight(.semibold)
-                                            .foregroundStyle(.tint)
-                                    }
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .accessibilityIdentifier("member.coopInvite.topic.\(topic.id)")
-                            .accessibilityAddTraits(selectedTopicID == topic.id ? .isSelected : [])
-                        }
-                    } header: {
-                        Text(verbatim: appLocalized("memberPopup.coopInviteSheet.2", locale: locale))
-                    }
-
-                    if !chapters.isEmpty {
-                        Section {
-                            ForEach(chapters, id: \.id) { chapter in
-                                let numericID = Int(chapter.id) ?? 0
+                    } else if topics.isEmpty {
+                        CYEmptyState(systemImage: "doc.text",
+                                     verbatimTitle: appLocalized("memberPopup.coopInviteSheet.1", locale: locale))
+                    } else {
+                        choiceGroup(header: appLocalized("memberPopup.coopInviteSheet.2", locale: locale)) {
+                            ForEach(topics, id: \.id) { topic in
                                 Button {
-                                    draft.selectedChapterID = numericID
+                                    selectedTopicID = topic.id
+                                    draft.selectedChapterID = nil
+                                    Task { chapters = await loadChapters(topic.id) }
                                 } label: {
-                                    HStack {
-                                        Text(verbatim: chapter.name.isEmpty ? "#\(chapter.id)" : chapter.name)
-                                            .foregroundStyle(.primary)
-                                        Spacer()
-                                        if draft.selectedChapterID == numericID {
-                                            Image(systemName: "checkmark")
-                                                .fontWeight(.semibold)
-                                                .foregroundStyle(.tint)
-                                        }
-                                    }
-                                    .contentShape(Rectangle())
+                                    choiceRow(topic.title, selected: selectedTopicID == topic.id)
                                 }
-                                .accessibilityIdentifier("member.coopInvite.chapter.\(chapter.id)")
-                                .accessibilityAddTraits(draft.selectedChapterID == numericID ? .isSelected : [])
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("member.coopInvite.topic.\(topic.id)")
+                                .accessibilityAddTraits(selectedTopicID == topic.id ? .isSelected : [])
                             }
-                        } header: {
-                            Text(verbatim: appLocalized("memberPopup.coopInviteSheet.3", locale: locale))
                         }
-                    }
 
-                    Section {
-                        TextField(
-                            appLocalized("memberPopup.coopInviteSheet.4", locale: locale),
+                        if !chapters.isEmpty {
+                            choiceGroup(header: appLocalized("memberPopup.coopInviteSheet.3", locale: locale)) {
+                                ForEach(chapters, id: \.id) { chapter in
+                                    let numericID = Int(chapter.id) ?? 0
+                                    Button {
+                                        draft.selectedChapterID = numericID
+                                    } label: {
+                                        choiceRow(chapter.name.isEmpty ? "#\(chapter.id)" : chapter.name,
+                                                  selected: draft.selectedChapterID == numericID)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("member.coopInvite.chapter.\(chapter.id)")
+                                    .accessibilityAddTraits(draft.selectedChapterID == numericID ? .isSelected : [])
+                                }
+                            }
+                        }
+
+                        CYField(
+                            label: appLocalized("memberPopup.coopInviteSheet.5", locale: locale),
+                            placeholder: appLocalized("memberPopup.coopInviteSheet.4", locale: locale),
                             text: $draft.note,
-                            axis: .vertical
+                            multiline: true
                         )
-                        .lineLimit(2...4)
-                        .accessibilityLabel(appLocalized("memberPopup.coopInviteSheet.5", locale: locale))
                         .accessibilityIdentifier("member.coopInvite.note")
                     }
                 }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, 16)
             }
-            .formStyle(.grouped)
+            .modifier(MemberLiquidSurface())
             .navigationTitle(Text(verbatim: appLocalized("memberPopup.coopInviteSheet.6", locale: locale)))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -784,23 +762,25 @@ struct MemberCoopInviteSheet: View {
                     }
                     .accessibilityIdentifier("member.coopInvite.close")
                 }
+            }
+            .cyBottomCTA {
                 if !loading && !topics.isEmpty {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button {
-                            if let onOpenFullCoopFlow {
-                                onClose()
-                                onOpenFullCoopFlow()
-                            } else {
-                                toastMessage = LocalizedStringKey(
-                                    appLocalized("memberPopup.coopInviteSheet.8", locale: locale)
-                                )
-                            }
-                        } label: {
-                            Text(verbatim: appLocalized("memberPopup.coopInviteSheet.9", locale: locale))
+                    Button {
+                        if let onOpenFullCoopFlow {
+                            onClose()
+                            onOpenFullCoopFlow()
+                        } else {
+                            toastMessage = LocalizedStringKey(
+                                appLocalized("memberPopup.coopInviteSheet.8", locale: locale)
+                            )
                         }
-                        .disabled(!draft.isReadyToSend || merchantMemberID == nil)
-                        .accessibilityIdentifier("member.coopInvite.send")
+                    } label: {
+                        Text(verbatim: appLocalized("memberPopup.coopInviteSheet.9", locale: locale))
+                            .frame(maxWidth: .infinity)
                     }
+                    .buttonStyle(.cy(.primary))
+                    .disabled(!draft.isReadyToSend || merchantMemberID == nil)
+                    .accessibilityIdentifier("member.coopInvite.send")
                 }
             }
         }
@@ -820,6 +800,39 @@ struct MemberCoopInviteSheet: View {
             }
             loading = false
         }
+    }
+
+    /// One dark grouped card of single-choice rows under a 13 pt text2 header (std-refs §6: no dividers inside cards).
+    private func choiceGroup<Rows: View>(header: String, @ViewBuilder rows: () -> Rows) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(verbatim: header)
+                .cyText(.label)
+                .foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
+            CYGroupedCard {
+                VStack(spacing: 4) {
+                    rows()
+                }
+            }
+        }
+    }
+
+    private func choiceRow(_ title: String, selected: Bool) -> some View {
+        HStack(spacing: 12) {
+            Text(verbatim: title)
+                .cyText(.body)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            if selected {
+                Image(systemName: "checkmark")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.tint)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 
@@ -888,40 +901,49 @@ struct MemberConfirmSheet: View {
         self.onConfirm = onConfirm
     }
 
+    /// Liquid Dark layered sheet (§7 tier 2, std-refs): left title + text2 message on the canvas, consequences in one
+    /// dark grouped card (no dividers), and the confirm / cancel capsules pinned above the safe area. The canvas follows
+    /// the domain, so the merchant/editor hosts keep their light sheet.
     var body: some View {
-        List {
-            Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(verbatim: title)
-                        .font(.title3.weight(.semibold))
+                        .cyText(.sheetTitle)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                         .memberOptionalIdentifier(titleIdentifier)
                     if !message.isEmpty {
                         Text(verbatim: message)
+                            .cyText(.body)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityLabel(PageTemplateVoiceOver.spoken(message, locale: locale))
                     }
                 }
-                .padding(.vertical, 4)
-            }
-            if !consequences.isEmpty {
-                Section {
-                    ForEach(consequences) { item in
-                        Label {
-                            Text(verbatim: item.text).fixedSize(horizontal: false, vertical: true)
-                        } icon: {
-                            Image(systemName: item.systemImage).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if !consequences.isEmpty {
+                    CYGroupedCard {
+                        VStack(alignment: .leading, spacing: 16) {
+                            ForEach(consequences) { item in
+                                Label {
+                                    Text(verbatim: item.text).fixedSize(horizontal: false, vertical: true)
+                                } icon: {
+                                    Image(systemName: item.systemImage).foregroundStyle(.secondary)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
                         }
                     }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("confirm.consequences")
                 }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("confirm.consequences")
             }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, 24)
         }
-        .listStyle(.insetGrouped)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .modifier(MemberLiquidSurface())
+        .cyBottomCTA {
             VStack(spacing: 8) {
                 Button(role: isDestructive ? .destructive : nil) {
                     onConfirm()
@@ -943,8 +965,6 @@ struct MemberConfirmSheet: View {
                 .buttonStyle(.cy(.secondary))
                 .memberOptionalIdentifier(cancelIdentifier)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
         }
         .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         .presentationDragIndicator(.visible)
@@ -1011,41 +1031,48 @@ struct MemberOptionSheet<ID: Hashable>: View {
     let onSelect: (ID) -> Void
     let onClose: () -> Void
 
+    /// Liquid Dark option list: one dark grouped card, each row a 44 pt symbol circle + title (+ subtitle), the selected
+    /// row checked, a danger row in the destructive colour. No dividers; 关闭 stays in the toolbar (detented sheet).
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    ForEach(items) { item in
-                        Button(role: item.isDanger ? .destructive : nil) {
-                            onSelect(item.id)
-                        } label: {
-                            HStack {
-                                if let systemImage = item.systemImage {
-                                    Label {
-                                        optionText(item)
-                                    } icon: {
+            ScrollView {
+                CYGroupedCard {
+                    VStack(spacing: 4) {
+                        ForEach(items) { item in
+                            Button(role: item.isDanger ? .destructive : nil) {
+                                onSelect(item.id)
+                            } label: {
+                                HStack(spacing: 12) {
+                                    if let systemImage = item.systemImage {
                                         Image(systemName: systemImage)
+                                            .fontWeight(.medium)
+                                            .frame(width: 44, height: 44)
+                                            .background(CYDS.Tone.raised, in: Circle())
+                                            .accessibilityHidden(true)
                                     }
-                                } else {
                                     optionText(item)
+                                    Spacer(minLength: 8)
+                                    if item.id == selectedID {
+                                        Image(systemName: "checkmark")
+                                            .fontWeight(.semibold)
+                                            .foregroundStyle(.tint)
+                                            .accessibilityHidden(true)
+                                    }
                                 }
-                                Spacer(minLength: 8)
-                                if item.id == selectedID {
-                                    Image(systemName: "checkmark")
-                                        .fontWeight(.semibold)
-                                        .foregroundStyle(.tint)
-                                        .accessibilityHidden(true)
-                                }
+                                .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+                                .contentShape(Rectangle())
                             }
-                            .contentShape(Rectangle())
+                            .buttonStyle(.plain)
+                            .foregroundStyle(item.isDanger ? CYColor.dangerText : Color.primary)
+                            .accessibilityAddTraits(item.id == selectedID ? .isSelected : [])
+                            .memberOptionalIdentifier(item.identifier)
                         }
-                        .foregroundStyle(item.isDanger ? CYColor.dangerText : Color.primary)
-                        .accessibilityAddTraits(item.id == selectedID ? .isSelected : [])
-                        .memberOptionalIdentifier(item.identifier)
                     }
                 }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, 16)
             }
-            .listStyle(.insetGrouped)
+            .modifier(MemberLiquidSurface())
             .navigationTitle(Text(verbatim: title))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1076,5 +1103,20 @@ struct MemberOptionSheet<ID: Hashable>: View {
 private extension View {
     @ViewBuilder func memberOptionalIdentifier(_ identifier: String?) -> some View {
         if let identifier { accessibilityIdentifier(identifier) } else { self }
+    }
+}
+
+/// Liquid Dark canvas for the player-side member pop-ups (std-refs: black + one ambient glow). Merchant and editor hosts
+/// (`CouponManagementView`, `MerchantOnboardingView`, the merchant fixtures) keep their light system sheet background.
+private struct MemberLiquidSurface: ViewModifier {
+    @Environment(\.themeDomain) private var domain
+
+    @ViewBuilder func body(content: Content) -> some View {
+        switch domain {
+        case .merchant, .topicEditor:
+            content
+        case .player, .dark, .game:
+            content.cyLiquidCanvas()
+        }
     }
 }
