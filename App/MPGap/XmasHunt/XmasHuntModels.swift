@@ -168,7 +168,7 @@ struct XmasRoute: Codable, Identifiable, Equatable, Hashable {
     var storyMins: Int?
     /// 「室内多 · 好歇脚」 and the like.
     var fit: String?
-    let start: Start
+    var start: Start
     /// Tree ids in walking order.
     let stops: [String]
     /// The walked line `[[lng, lat], …]` (prototype `paths.json`); nil draws start → trees straight.
