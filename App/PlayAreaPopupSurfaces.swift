@@ -116,14 +116,9 @@ struct PlayAreaHostCancelModal: View {
         let count = paidCount.map(String.init) ?? "—"
         CYModal(
             title: PlayAreaPopupCopy.text("取消这场活动并退款?", "Cancel this event and refund?", locale: locale),
-            message: PlayAreaPopupCopy.text(
-                count == "—"
-                    ? "已付款人数暂未读到，退款尚未确认。"
-                    : "将给 \(count) 位已付款玩家全额退款,不可撤销。活动同时下架。",
-                count == "—"
-                    ? "The paid attendee count is unknown. A refund is not confirmed."
-                    : "\(count) paid players get a full refund. This can't be undone, and the event is unlisted.",
-                locale: locale),
+            message: count == "—"
+                ? PlayAreaPopupCopy.text("已付款人数暂未读到，退款尚未确认。", "The paid attendee count is unknown. A refund is not confirmed.", locale: locale)
+                : PlayAreaPopupCopy.text("将给 \(count) 位已付款玩家全额退款,不可撤销。活动同时下架。", "\(count) paid players get a full refund. This can't be undone, and the event is unlisted.", locale: locale),
             consequences: [
                 CYConfirmConsequence(
                     systemImage: "arrow.uturn.backward",

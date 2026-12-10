@@ -32,6 +32,8 @@ public struct PlayPrefabSceneMachine: Equatable {
     public static let quizOptions = [["模型比例是 1:100", "模型比例是 1:500"], ["人民广场", "陆家嘴"], ["一条已经走过的路", "一块你从没去过的地方"]]
     public static let quizAnswers = [1, 0, 1]
     public static let jobs = ["设计师", "程序员", "医生", "老师", "销售", "会计"]
+    /// The story's board sticker label (source data, stored in the story state as is).
+    public static let mapStickerLabel = "未加载地图"
     public mutating func next() throws {
         guard story.scene == .prologue || (story.scene == .register && story.step == 5) || (story.scene == .boot && bootDone) else { throw PlayExperienceError.invalidAction }
         advance()

@@ -1033,7 +1033,7 @@ import UIKit
                 .disabled(makeAudio == nil)
                 if let transcript = segment.alt {
                     // MP index.wxml:293 (#18): the transcript 「文字稿：…」 stays visible under the button.
-                    (Text("chapterStory.transcript", tableName: "PlayFullStory") + Text(verbatim: "：" + transcript))
+                    Text("chapterStory.transcript.line \(transcript)")
                         .cyText(.body).foregroundStyle(CYColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)

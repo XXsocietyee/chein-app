@@ -173,7 +173,7 @@ extension EnvironmentValues {
     /// PLAY-r11-3: MP toast 已记录 after a report (pages/play/utils/stage-events.js:36-50).
     @State private var recorded: LocalizedStringKey?
     private var subtleLabel: String {
-        locale.language.languageCode?.identifier == "en" ? "Having trouble? Report issue" : "遇到问题？反馈异常"
+        appLocalized("playkit.issue.subtleLabel", locale: locale)
     }
     var body: some View {
         if PlayStageAnalyticsGate.enabled {

@@ -49,12 +49,13 @@ enum PlayHUDGeometry {
     /// (utils/geo.js `distanceText`: 米 / 公里), so the HUD reads 「180 米」「1.2 公里」.
     static func distanceText(_ meters: Double, chinese: Bool = false) -> String {
         guard meters.isFinite, meters >= 0 else { return "—" }
-        let metre = chinese ? " 米" : " m", kilometre = chinese ? " 公里" : " km"
+        let units = Locale(identifier: chinese ? "zh-Hans" : "en")
+        let kilometres = { (value: String) in appLocalized("playHUD.distance.km \(value)", locale: units) }
         if meters < 1000 {
             let rounded = max(10, Int((meters / 10).rounded()) * 10)
-            return rounded >= 1000 ? "1.0" + kilometre : "\(rounded)" + metre
+            return rounded >= 1000 ? kilometres("1.0") : appLocalized("playHUD.distance.m \(rounded)", locale: units)
         }
-        return String(format: "%.1f", meters / 1000) + kilometre
+        return kilometres(String(format: "%.1f", meters / 1000))
     }
 
     static func normalized(_ degrees: Double) -> Double {
@@ -695,6 +696,7 @@ struct CYPlayOperatingSystemSummary: Equatable {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.cyThemeLook) private var look
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
 
     @State private var revokedIDs: Set<Int> = []
     @State private var safetyExpanded = false
@@ -728,10 +730,10 @@ struct CYPlayOperatingSystemSummary: Equatable {
                     resultCardsSection
                 }
                 if !summary.actions7Days.isEmpty {
-                    actionListSection(title: "未来 7 天", actions: summary.actions7Days)
+                    actionListSection(title: appLocalized("playHUD.os.next7Days", locale: locale), actions: summary.actions7Days)
                 }
                 if !summary.actions30Days.isEmpty {
-                    actionListSection(title: "未来 30 天", actions: summary.actions30Days)
+                    actionListSection(title: appLocalized("playHUD.os.next30Days", locale: locale), actions: summary.actions30Days)
                 }
                 if !summary.mapAnchors.isEmpty {
                     anchorsSection
@@ -752,10 +754,10 @@ struct CYPlayOperatingSystemSummary: Equatable {
 
     private var headerBlock: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-            Text(verbatim: "PRIVATE BUILD / 仅自己可见")
+            Text("playHUD.os.privateBuild")
                 .cyText(.micro)
                 .foregroundStyle(CYDS.Tone.text3)
-            Text(verbatim: "我的新生活操作系统")
+            Text("playHUD.os.title")
                 .cyText(.sheetTitle)
                 .foregroundStyle(CYDS.Tone.text)
                 .accessibilityAddTraits(.isHeader)
@@ -775,7 +777,7 @@ struct CYPlayOperatingSystemSummary: Equatable {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             HStack(alignment: .top, spacing: CYDS.Space.x3) {
                 VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                    Text(verbatim: "当前任务站")
+                    Text("playHUD.os.currentStop")
                         .cyText(.micro)
                         .foregroundStyle(CYDS.Tone.text2)
                     Text(verbatim: stop.name)
@@ -804,7 +806,7 @@ struct CYPlayOperatingSystemSummary: Equatable {
             if let clues = stop.clues, clues.total > 0 {
                 VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                     HStack {
-                        Text(verbatim: "任务进度")
+                        Text("playHUD.os.progress")
                             .cyText(.caption)
                             .foregroundStyle(CYDS.Tone.text2)
                         Spacer(minLength: 0)
@@ -832,7 +834,7 @@ struct CYPlayOperatingSystemSummary: Equatable {
                     }
                 }
                 Label {
-                    Text(verbatim: "探索进行中")
+                    Text("playHUD.os.exploring")
                         .cyText(.meta)
                         .foregroundStyle(CYDS.Tone.success)
                 } icon: {
@@ -857,7 +859,7 @@ struct CYPlayOperatingSystemSummary: Equatable {
 
     private var quickAccessSection: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            sectionHeading("快捷控制台")
+            sectionHeading(appLocalized("playHUD.os.quickControls", locale: locale))
             LazyVGrid(
                 columns: [
                     GridItem(.flexible(), spacing: CYDS.Space.x2),
@@ -867,8 +869,8 @@ struct CYPlayOperatingSystemSummary: Equatable {
             ) {
                 if let onHint {
                     quickTile(
-                        title: "获取提示",
-                        subtitle: "查看当前站线索阶梯",
+                        title: appLocalized("playx.hints.request", locale: locale),
+                        subtitle: appLocalized("playHUD.os.hint.subtitle", locale: locale),
                         systemImage: "lightbulb.fill",
                         tint: CYDS.Tone.accent,
                         id: "play.os.action.hint"
@@ -878,7 +880,7 @@ struct CYPlayOperatingSystemSummary: Equatable {
                 }
                 if let onOpenClues {
                     quickTile(
-                        title: "站点与线索",
+                        title: appLocalized("playHUD.os.clues.title", locale: locale),
                         subtitle: stop.name,
                         systemImage: "mappin.and.ellipse",
                         tint: CYDS.Tone.link,
@@ -889,8 +891,8 @@ struct CYPlayOperatingSystemSummary: Equatable {
                 }
                 if let onBackpack {
                     quickTile(
-                        title: "探索背包",
-                        subtitle: "道具、线索与状态值",
+                        title: appLocalized("playHUD.os.backpack.title", locale: locale),
+                        subtitle: appLocalized("playHUD.os.backpack.subtitle", locale: locale),
                         systemImage: "bag.fill",
                         tint: CYDS.Tone.accent,
                         id: "play.os.action.backpack"
@@ -900,8 +902,8 @@ struct CYPlayOperatingSystemSummary: Equatable {
                 }
                 if let onTeam {
                     quickTile(
-                        title: "队伍频道",
-                        subtitle: "与队友实时同步",
+                        title: appLocalized("playHUD.os.team.title", locale: locale),
+                        subtitle: appLocalized("playHUD.os.team.subtitle", locale: locale),
                         systemImage: "person.2.fill",
                         tint: CYDS.Tone.success,
                         id: "play.os.action.team"
@@ -911,8 +913,8 @@ struct CYPlayOperatingSystemSummary: Equatable {
                 }
                 if let onTools {
                     quickTile(
-                        title: "游玩工具",
-                        subtitle: "章节与界面偏好",
+                        title: appLocalized("playTools.title", locale: locale),
+                        subtitle: appLocalized("playHUD.os.tools.subtitle", locale: locale),
                         systemImage: "wrench.and.screwdriver.fill",
                         tint: CYDS.Tone.text2,
                         id: "play.os.action.tools"
@@ -921,8 +923,8 @@ struct CYPlayOperatingSystemSummary: Equatable {
                     }
                 }
                 quickTile(
-                    title: "安全求助",
-                    subtitle: "紧急指引与随时暂停",
+                    title: appLocalized("playHUD.os.safety.title", locale: locale),
+                    subtitle: appLocalized("playHUD.os.safety.subtitle", locale: locale),
                     systemImage: "exclamationmark.shield.fill",
                     tint: CYDS.Tone.danger,
                     id: "play.os.action.safety"
@@ -961,11 +963,11 @@ struct CYPlayOperatingSystemSummary: Equatable {
                     Text(verbatim: title)
                         .cyText(.label)
                         .foregroundStyle(CYDS.Tone.text)
-                        .lineLimit(1)
+                        .lineLimit(2)
                     Text(verbatim: subtitle)
                         .cyText(.caption)
                         .foregroundStyle(CYDS.Tone.text2)
-                        .lineLimit(1)
+                        .lineLimit(2)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
@@ -983,11 +985,11 @@ struct CYPlayOperatingSystemSummary: Equatable {
                     .cyText(.label)
                     .foregroundStyle(CYDS.Tone.danger)
                     .accessibilityHidden(true)
-                Text(verbatim: "安全探索指引")
+                Text("playHUD.os.safetyCard.title")
                     .cyText(.cardTitle)
                     .foregroundStyle(CYDS.Tone.text)
             }
-            Text(verbatim: "城市探索优先注意交通与夜间照明。如遇不适或突发状况，请立即暂停路线并前往明亮公共场所；紧急情况请拨打 110 / 120。")
+            Text("playHUD.os.safetyCard.body")
                 .cyText(.bodyCompact)
                 .foregroundStyle(CYDS.Tone.text2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1002,7 +1004,7 @@ struct CYPlayOperatingSystemSummary: Equatable {
 
     private var tagsSection: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            sectionHeading("探索画像标签")
+            sectionHeading(appLocalized("playHUD.os.tags", locale: locale))
             ForEach(activeTags) { tag in
                 HStack(spacing: CYDS.Space.x3) {
                     Text(verbatim: tag.value)
@@ -1019,7 +1021,7 @@ struct CYPlayOperatingSystemSummary: Equatable {
                             }
                             onRevokeTag?(tag)
                         } label: {
-                            Text(verbatim: "撤回")
+                            Text("playHUD.os.revoke")
                                 .cyText(.label)
                                 .foregroundStyle(CYDS.Tone.link)
                                 .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
@@ -1041,7 +1043,7 @@ struct CYPlayOperatingSystemSummary: Equatable {
 
     private var resultCardsSection: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            sectionHeading("节点结果")
+            sectionHeading(appLocalized("playHUD.os.results", locale: locale))
             ForEach(summary.resultCards) { card in
                 VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                     if !card.title.isEmpty {
@@ -1076,7 +1078,7 @@ struct CYPlayOperatingSystemSummary: Equatable {
 
     private var anchorsSection: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            sectionHeading("3km 生活圈 · \(summary.mapAnchors.count) 个锚点")
+            sectionHeading(appLocalized("playHUD.os.anchors \(summary.mapAnchors.count)", locale: locale))
             ForEach(Array(summary.mapAnchors.enumerated()), id: \.offset) { _, name in
                 Text(verbatim: name)
                     .cyText(.cardTitle)
