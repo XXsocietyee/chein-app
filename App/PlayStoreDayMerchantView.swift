@@ -121,21 +121,42 @@ import SwiftUI
 
     private func stateView(_ key: String.LocalizationValue, id: String) -> some View {
         ContentUnavailableView {
-            Label { Text(L(key)) } icon: { Image(systemName: id == "signedOut" ? "person.crop.circle" : id == "failed" ? "exclamationmark.triangle" : "storefront") }
+            Label { Text(L(key)) } icon: { Image(systemName: stateSymbol(id)) }
         } actions: {
             // PLAYM-6: MP cy-access-gate kind=login — signed out offers 登录 (opens 我的).
             if id == "signedOut", rootTabSwitch.isAvailable {
                 Button { rootTabSwitch(.mine) } label: { Text("auth.signIn") }
                     .buttonStyle(.cyPrimary(fullWidth: false)).accessibilityIdentifier("storeDayPage.signIn")
             }
-            Button { Task { await model.load() } } label: { Text("playStoreDay.state.reload", tableName: "PlayStoreDay") }
-                .buttonStyle(.cyPrimary(fullWidth: false))
-                .disabled(model.phase == .loading).accessibilityIdentifier("storeDayPage.refresh")
-            // PLAYM-4: MP 链接已失效 offers 重新加载 and 返回.
-            Button { dismiss() } label: { Text("playStoreDay.state.back", tableName: "PlayStoreDay") }
-                .buttonStyle(.cySecondary(fullWidth: false)).accessibilityIdentifier("storeDayPage.back")
+            // pages/play/merchant index.wxml: a missing node is cy-empty kind=missing-param.
+            // The live sentence is the title 链接已失效 and an empty subtitle. The one CTA is
+            // 重新加载 when the play page can reload the node, otherwise 返回.
+            // A direct link with no target (no node id) has nothing to reload.
+            if id == "notFound" {
+                if model.nodeID > 0 { reloadButton } else { backButton }
+            } else {
+                reloadButton
+                backButton
+            }
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("storeDayPage.state." + id)
+    }
+    private func stateSymbol(_ id: String) -> String {
+        switch id {
+        case "signedOut": return "person.crop.circle"
+        case "failed": return "exclamationmark.triangle"
+        case "notFound": return "info.circle" // cy-empty missing-param glyph is info
+        default: return "storefront"
+        }
+    }
+    private var reloadButton: some View {
+        Button { Task { await model.load() } } label: { Text("playStoreDay.state.reload", tableName: "PlayStoreDay") }
+            .buttonStyle(.cyPrimary(fullWidth: false))
+            .disabled(model.phase == .loading).accessibilityIdentifier("storeDayPage.refresh")
+    }
+    private var backButton: some View {
+        Button { dismiss() } label: { Text("playStoreDay.state.back", tableName: "PlayStoreDay") }
+            .buttonStyle(.cySecondary(fullWidth: false)).accessibilityIdentifier("storeDayPage.back")
     }
 
     // MARK: Page
@@ -179,22 +200,23 @@ import SwiftUI
             return approvedImageHosts.contains(parsed.host?.lowercased() ?? "") ? parsed : nil
         }
         ZStack {
-            heroPlaceholder
+            CYColor.bgRaised
             if let url {
                 CYAsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Color.clear }
+            } else {
+                // MP .mp-hero__ph: no cover paints the pin glyph, not a stock photograph.
+                Image(systemName: "mappin")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 44, height: 44)
+                    .foregroundStyle(CYColor.textTertiary)
+                    .accessibilityHidden(true)
             }
         }
         // N-MERCHANT (r10): plain image row. The MP vignette (pages/play/merchant.wxml .mp-hero__vig) only kept a
         // transparent bar legible over art; the system bar sits above this hero, so no scrim or rounded cut is drawn.
         .frame(maxWidth: .infinity).frame(height: 260).clipped()
         .accessibilityHidden(true)
-    }
-    /// Bundled venue photography fallback so the in-store hero photo always renders even before/without a remote URL.
-    private var heroPlaceholder: some View {
-        MPAsset.BannerCover.feNight
-            .resizable()
-            .scaledToFill()
-            .accessibilityHidden(true)
     }
     private func header(_ node: PlayStoreDayNode) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
@@ -268,19 +290,34 @@ import SwiftUI
         VStack(alignment: .leading, spacing: CYSpacing.md) {
             Text("playStoreDay.section.reference", tableName: "PlayStoreDay").cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
-            // Unknown values stay an em dash (the mini-program shows 0 here; the native app must not).
+            // MP 现场参考: a missing count is — except 每小时接待, which paints 0 when
+            // serviceCapacity is absent and stays blank when the object has no perHour.
             HStack(alignment: .top, spacing: CYSpacing.sm) {
                 stat(node.inStoreLoad.map(String.init) ?? "—", L("playStoreDay.stat.load"), id: "load")
-                stat(node.servicePerHour.map(Self.number) ?? "—", L("playStoreDay.stat.perHour"), id: "perHour")
+                stat(perHourText(node), L("playStoreDay.stat.perHour"), id: "perHour")
                 stat(node.expectedWaitMinutes.map(String.init) ?? "—", L("playStoreDay.stat.wait"), id: "wait")
             }
         }
     }
+    /// `node.serviceCapacity ? node.serviceCapacity.perHour : 0` (pages/play/merchant/index.wxml).
+    private func perHourText(_ node: PlayStoreDayNode) -> String {
+        let capacity = node.raw["serviceCapacity"]
+        guard case .object = capacity else { return "0" }
+        if let value = node.servicePerHour { return Self.number(value) }
+        if case .string(let text) = capacity["perHour"] { return text }
+        return ""
+    }
     private static func number(_ value: Double) -> String { value.rounded() == value ? String(Int(value)) : String(format: "%.1f", value) }
     private func stat(_ value: String, _ label: String, id: String) -> some View {
         VStack(spacing: CYSpacing.xs) {
-            Text(verbatim: value).cyText(.sectionTitle, monospacedDigit: true).foregroundStyle(CYColor.textPrimary).cyWrapText(alignment: .center)
-                .contentTransition(.numericText())
+            ZStack {
+                if value.isEmpty {
+                    // A blank perHour still holds the number line (the live text node keeps its font box).
+                    Text(verbatim: "0").cyText(.sectionTitle, monospacedDigit: true).hidden().accessibilityHidden(true)
+                }
+                Text(verbatim: value).cyText(.sectionTitle, monospacedDigit: true).foregroundStyle(CYColor.textPrimary).cyWrapText(alignment: .center)
+                    .contentTransition(.numericText())
+            }
             Text(verbatim: label).cyText(.micro).foregroundStyle(CYColor.textTertiary).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -416,14 +453,16 @@ import SwiftUI
                 // fix-1128b #21 (J-11a): MP mp-cta__ghost shows 地址 and reads 导航去这里.
                 mapControl(node, label: L("playStoreDay.cta.address"), id: "storeDayPage.cta.address",
                            spoken: L("playStoreDay.cta.navigateHere")).fixedSize()
-                primaryButton(node).frame(maxWidth: .infinity)
-                // MP 更多: 扫描门店码 / 拍摄到店凭证 fall back here once 我已到店 is the first step.
+                // MP .mp-cta order: 地址, then 更多, then the main control.
                 if node.offersMore, model.receipt != .unknown {
-                    Button { showingMore = true } label: { Image(systemName: "ellipsis").frame(width: CYSpacing.minTouchTarget, height: CYSpacing.minTouchTarget) }
-                        .buttonStyle(.cySecondary(fullWidth: false)).disabled(model.busy)
-                        .accessibilityLabel(G1TJ.text("g1tj.merchant.moreWays"))  // MP aria-label 更多到店方式
-                        .accessibilityIdentifier("storeDayPage.cta.more")
+                    Button { showingMore = true } label: {
+                        Label { Text(verbatim: L("playStoreDay.cta.more")) } icon: { Image(systemName: "ellipsis") }
+                    }
+                    .buttonStyle(.cySecondary(fullWidth: false)).disabled(model.busy).fixedSize()
+                    .accessibilityLabel(G1TJ.text("g1tj.merchant.moreWays"))  // MP aria-label 更多到店方式
+                    .accessibilityIdentifier("storeDayPage.cta.more")
                 }
+                primaryButton(node).frame(maxWidth: .infinity)
             }
             .confirmationDialog(Text("playStoreDay.cta.more", tableName: "PlayStoreDay"), isPresented: $showingMore, titleVisibility: .hidden) {
                 // MP more sheet: 扫描门店码 before arrival; 拍摄到店凭证 after arrival, never for a perk-only store.
