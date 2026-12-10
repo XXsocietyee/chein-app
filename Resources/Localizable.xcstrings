@@ -224508,6 +224508,132 @@
         }
       }
     },
+    "pp11.history.fogMap.fog": {
+      "comment": "Roam history fog map legend: areas not yet explored (MP scene-roam-history hs-fogmap).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still in fog"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍有迷雾"
+          }
+        }
+      }
+    },
+    "pp11.history.fogMap.lit": {
+      "comment": "Roam history fog map legend: areas lit by past walks (MP scene-roam-history hs-fogmap).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lit up"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已点亮区域"
+          }
+        }
+      }
+    },
+    "pp11.nearby.leader.heading %@": {
+      "comment": "Nearby teams map: leader approval section heading; %@ is the session or team name (MP subpackageRoam/nearby leader sheet ph1)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My team · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的队伍 · %@"
+          }
+        }
+      }
+    },
+    "pp11.nearby.leader.applicants %lld": {
+      "comment": "Nearby teams map: leader approval label with the number of join requests (MP subpackageRoam/nearby leader sheet mt-label)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join requests (%lld)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "申请加入(%lld)"
+          }
+        }
+      }
+    },
+    "pp11.nearby.poi.swipeUp": {
+      "comment": "Nearby teams map: collapsed place card footer action that expands the card (MP subpackageRoam/nearby pb__hint)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe up to expand"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上滑展开"
+          }
+        }
+      }
+    },
+    "pp11.poiDetail.merchantGallery": {
+      "comment": "POI detail: section header over the merchant photo gallery (MP scene-roam-poi-detail 店铺相册)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shop photos"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "店铺相册"
+          }
+        }
+      }
+    },
+    "pp11.stampAlbum.flyLabel": {
+      "comment": "VoiceOver label of the enlarged stamp shown after tapping a stamp in the stamp album (MP stamp-album al-fly aria-label 邮票).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stamp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "邮票"
+          }
+        }
+      }
+    },
     "officialRoute.badge": {
       "extractionState": "manual",
       "localizations": {

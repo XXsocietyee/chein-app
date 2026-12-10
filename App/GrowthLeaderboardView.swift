@@ -59,40 +59,10 @@ import SwiftUI
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 } else if let board = model.value(key: key) {
                     if board.isAbsentGrowthBoard {
-                        // MP wxml: !loading && !top3[0] && !rest.length && !me. Text scales with Dynamic Type;
-                        // the cy-empty figure is not drawn.
-                        CYGroupedSectionCard {
-                            VStack(spacing: CYDS.Space.x3) {
-                                Text("growth.board.empty")
-                                    .cyText(.sectionTitle)
-                                    .foregroundStyle(CYDS.Tone.text)
-                                    .multilineTextAlignment(.center)
-                                    .frame(maxWidth: .infinity)
-                                // LEADER-4: MP 完成一次城市探索即可累计{{unit}} — the unit follows the selected board.
-                                Text("growth.board.emptyHint \(appLocalized(String.LocalizationValue(stringLiteral: "growth.unit." + board.metric.rawValue), locale: locale))")
-                                    .cyText(.body)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                                    .multilineTextAlignment(.center)
-                                    .frame(maxWidth: .infinity)
-                                if let onExploreHome {
-                                    let selection = GrowthLeaderboardExploreSelection(readerID: ObjectIdentifier(reader), key: key,
-                                        board: board, presentationID: explorePresentationID)
-                                    CYPillButton("growthExplore.openHome") {
-                                        guard !exploreConsumed, scenePhase == .active,
-                                              selection.accepts(readerID: latestReaderID, key: key, board: model.value(key: key),
-                                                  presentationID: explorePresentationID, visible: exploreVisible,
-                                                  authenticated: reader.isAuthenticated, configured: reader.isConfigured,
-                                                  loading: model.isLoading, hasIssue: model.issue(key: key) != nil) else { return }
-                                        exploreConsumed = true; explorePresentationID = UUID()
-                                        onExploreHome()
-                                    }
-                                    .disabled(exploreConsumed || !exploreVisible || scenePhase != .active)
-                                    .accessibilityIdentifier("growthExplore.openHome")
-                                }
-                            }
-                            .accessibilityIdentifier("growth.board.empty")
-                        }
-                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        // MP wxml cy-empty kind="empty" (!loading && !top3[0] && !rest.length && !me): the empty art,
+                        // 这张榜还没有人上榜 · 完成一次城市探索即可累计{{unit}} · 去探索 (goExplore), in one outlined card.
+                        CYGroupedSectionCard { emptyBoard(board) }
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     } else {
                         CYGroupedSectionCard {
                             GrowthLeaderboardPodiumView(entries: Array(board.list.prefix(3)), metric: board.metric)
@@ -144,10 +114,10 @@ import SwiftUI
         if !restEntries.isEmpty || hasPinnedMe {
             CYGroupedSectionCard {
                 LazyVStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                    ForEach(restEntries, id: \.offset) { item in
-                        GrowthLeaderboardRow(entry: item.element, fallback: "growth.explorer", metric: board.metric,
-                                             isMe: meID != nil && item.element.memberID == meID, listIndex: item.offset)
-                            .accessibilityIdentifier("growth.board.row.\(item.offset)")
+                    ForEach(restEntries, id: \.offset) { index, row in
+                        GrowthLeaderboardRow(entry: row, fallback: "growth.explorer", metric: board.metric,
+                                             isMe: meID != nil && row.memberID == meID, listIndex: index)
+                            .accessibilityIdentifier("growth.board.row.\(index)")
                     }
                     if !listed, let rank = board.me.rank {
                         GrowthLeaderboardRow(entry: board.me, fallback: "growth.me", metric: board.metric, isMe: true, listIndex: -1)
@@ -155,6 +125,30 @@ import SwiftUI
                     }
                 }
             }
+        }
+    }
+    /// MP cy-empty (kind="empty", fill, size lg) with its one CTA 去探索. LEADER-4: the unit follows the selected board.
+    private func emptyBoard(_ board: GrowthLeaderboard) -> some View {
+        let unit = appLocalized(String.LocalizationValue(stringLiteral: "growth.unit." + board.metric.rawValue), locale: locale)
+        let hint: LocalizedStringKey = "growth.board.emptyHint \(unit)"
+        return CYEmptyState(systemImage: "tray", "growth.board.empty", detail: hint,
+                            messageIdentifier: "growth.board.empty",
+                            actionTitle: "growthExplore.openHome", actionIdentifier: "growthExplore.openHome",
+                            action: exploreAction(board))
+    }
+    /// MP goExplore. Nil (no CTA) when the host has no home route; a stale or consumed presentation does nothing.
+    private func exploreAction(_ board: GrowthLeaderboard) -> (() -> Void)? {
+        guard let onExploreHome else { return nil }
+        let selection = GrowthLeaderboardExploreSelection(readerID: ObjectIdentifier(reader), key: key,
+            board: board, presentationID: explorePresentationID)
+        return {
+            guard !exploreConsumed, exploreVisible, scenePhase == .active,
+                  selection.accepts(readerID: latestReaderID, key: key, board: model.value(key: key),
+                      presentationID: explorePresentationID, visible: exploreVisible,
+                      authenticated: reader.isAuthenticated, configured: reader.isConfigured,
+                      loading: model.isLoading, hasIssue: model.issue(key: key) != nil) else { return }
+            exploreConsumed = true; explorePresentationID = UUID()
+            onExploreHome()
         }
     }
     private func reload() { reads.start { await readLeaderboard() } }

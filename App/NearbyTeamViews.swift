@@ -259,7 +259,9 @@ import SwiftUI
                     CYEmptyState(systemImage: "map", LocalizedStringKey("nearby.map.empty"), tableName: "NearbyMapDiscovery", messageIdentifier: "nearby.discovery.empty")
                 }
                 NearbyTeamCornerBar(radius: displayedRadius,
-                                    mineCount: joinedTeamsStatus.isLoaded ? NearbyTeamBridge.activeCount(NearbyTeamBridge.myRows(joined: joinedTeams, applications: coordinator.myApplications)) : 0) { tab = 1 }
+                                    mineCount: joinedTeamsStatus.isLoaded ? NearbyTeamBridge.activeCount(NearbyTeamBridge.myRows(joined: joinedTeams, applications: coordinator.myApplications)) : 0,
+                                    mapStyleTitle: mapStyle.title(locale: locale),
+                                    openRange: { showingRange = true }, openMapStyle: { showingMapStyle = true }, openMine: { tab = 1 })
                 if discoverySources == nil || discoveryFilter.includesTeams { applicantSection }
             } else if mineSegment == 1 {
                 // MP my-teams tab 'open': the 3 km recruiting list (no 附近在招募 header in this tab).
@@ -341,16 +343,15 @@ import SwiftUI
     }
     /// `pb__ft` (`wx:if="{{!poiExpand}}"`): visible 上滑展开, spoken 展开, then `poiCard.chipText`.
     private func discoveryPlaceFooter(_ item: RoamMapItem) -> some View {
-        let copy = CoreLoopCopy(locale: locale)
-        return HStack(alignment: .center, spacing: CYSpacing.md) {
+        HStack(alignment: .center, spacing: CYSpacing.md) {
             Button { placeCardExpanded = true } label: {
                 HStack(spacing: CYSpacing.xs) {
                     Image(systemName: "chevron.up").accessibilityHidden(true)
-                    Text(verbatim: copy.t("上滑展开", "Swipe up to expand"))
+                    Text("pp11.nearby.poi.swipeUp")
                 }
             }
             .buttonStyle(.cy(.text, fullWidth: false))
-            .accessibilityLabel(Text(verbatim: copy.t("展开", "Expand")))
+            .accessibilityLabel(Text("cardSheet.expand"))
             .accessibilityIdentifier("nearby.poi.expand")
             discoveryPlaceChip(item)
             Spacer(minLength: 0)
@@ -433,17 +434,10 @@ import SwiftUI
                         .foregroundStyle(CYColor.textPrimary)
                 }
                 .accessibilityIdentifier("nearby.radius")
-                .accessibilityLabel(Text(verbatim: PlayAreaPopupCopy.text("范围", "Range", locale: locale)))
+                .accessibilityLabel(Text("nativeR2.mapHome.range"))
                 // G6-a11y: the label replaced the visible "1 km"; VoiceOver keeps it as the value.
                 .accessibilityValue(Text(verbatim: LocaleDisplay.isChinese(locale) ? "\(radius / 1000) km" : (LocaleDisplay.radius(meters: Double(radius), locale: locale) ?? "\(radius / 1000) km")))
-                Button { showingMapStyle = true } label: {
-                    Text(verbatim: mapStyle.title(locale: locale))
-                        .cyText(.caption)
-                        .foregroundStyle(CYColor.textSecondary)
-                }
-                .accessibilityIdentifier("nearby.mapStyle")
-                .accessibilityLabel(Text(verbatim: PlayCloseCopy.text("地图样式", "Map style", locale)))
-                .accessibilityValue(Text(verbatim: mapStyle.title(locale: locale)))
+                // pp11: 地图样式 lives in the MP corner controls (`NearbyTeamCornerBar`: 范围 · 地图样式 · 我的队伍).
                 Spacer(minLength: 8)
                 CYPillButton("nearby.search", style: .secondary, systemImage: "magnifyingglass", fullWidth: false) { Task { await refresh() } }
                     .disabled(model.running).accessibilityIdentifier("nearby.search")
@@ -561,11 +555,14 @@ import SwiftUI
         if let teamID = coordinator.applicantsTeamID {
             if let team = coordinator.teams.first(where: { $0.id == teamID }) {
                 let heading = NearbyTeamPresentation.heading(team)
-                Text(verbatim: appLocalized("nearby.w208.myTeams", locale: locale) + (heading.isEmpty ? "" : " · " + heading))
+                Group {
+                    if heading.isEmpty { Text("nearby.w208.myTeams") } else { Text("pp11.nearby.leader.heading \(heading)") }
+                }
                     .cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
             }
-            Text(verbatim: PlayAreaPopupCopy.text("申请加入(\(coordinator.applicants.count))", "Apply to join (\(coordinator.applicants.count))", locale: locale))
+            Text("pp11.nearby.leader.applicants \(coordinator.applicants.count)")
                 .cyText(.body).foregroundStyle(CYColor.textSecondary)
             if coordinator.applicants.isEmpty {
                 Text("fixr8.team.applicants.empty").cyText(.body).foregroundStyle(CYColor.textSecondary)
@@ -712,6 +709,9 @@ import SwiftUI
                 routeButton("nearby.enter", destination: .team(.init(team.id)))
             }.accessibilityElement(children: .contain)
                 .accessibilityIdentifier("nearby.joined.\(team.id)")
+                // MP my-teams `openRow`: tapping the card opens the team, like its 进入队伍 action.
+                .contentShape(Rectangle())
+                .onTapGesture { navigate(.team(.init(team.id))) }
         case .application(let application):
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .top) {
@@ -737,6 +737,12 @@ import SwiftUI
                 else { CYPillButton("nearby.lookNearby", style: .secondary) { radius = NearbyTeamPresentation.recruitingRadius; tab = 0 } }
             }.accessibilityElement(children: .contain)
                         .accessibilityIdentifier("nearby.application.\(application.id.rawValue)")
+                // MP my-teams `openRow`: a 未通过 card opens the 3 km map; a 审核中 card opens the team.
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    if application.status == .pending { navigate(.team(application.id)) }
+                    else { radius = NearbyTeamPresentation.recruitingRadius; viewMode = .map; tab = 0 }
+                }
         }
     }
     /// Hidden when this build cannot send team actions, instead of a button that leads nowhere.

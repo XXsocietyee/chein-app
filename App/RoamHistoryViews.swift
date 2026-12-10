@@ -1,3 +1,4 @@
+import MapKit
 import SwiftUI
 
 @MainActor struct RoamHistoryView: View {
@@ -18,10 +19,6 @@ import SwiftUI
     @State private var localWalk = RoamHistoryLocalWalkState()
     @State private var historyTool: RoamHistoryToolDestination?
     @State private var historyToolTicket = UUID()
-    @State private var showMergedHistory = false
-    @State private var showNearbyTeamsMap = false
-    @State private var nearbyRadiusKM = 3
-    @State private var mergedSelectedTimestamp: Int64?
     @Namespace private var hero
     @ViewBuilder private var unreadableNotice: some View {
         CYSectionFailure {
@@ -38,9 +35,6 @@ import SwiftUI
             LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
                 RoamExperienceNotice(offline: reader.isOfflineExample)
                     .padding(.horizontal, CYDS.Space.pageX)
-                if error == nil, loaded {
-                    roamHistoryQuickBar(records: records)
-                }
                 if let error {
                     CYGroupedSectionCard {
                         if RoamHistoryErrorPresentation.resolve(error: error) == .denied {
@@ -100,7 +94,7 @@ import SwiftUI
                     RoamHistoryRemoteStatusBanner()   // RHIST-2: server page unreadable, local rows only
                         .padding(.horizontal, CYDS.Space.pageX)
                     let summary = RoamHistorySummary(records)
-                    // Mini-program order: total (big km, then trips and shops), tools, then run cards.
+                    // Mini-program order: total (big km, then trips and shops), tools, fog map, then run cards.
                     CYGroupedSectionCard {
                         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                             HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
@@ -124,6 +118,8 @@ import SwiftUI
                         RoamHistoryToolsRow(reader: toolsReader, privateTools: privateToolsReader, anniversaryRouteDestination: anniversaryRouteDestination, openTool: showHistoryTool)
                             .padding(.horizontal, CYDS.Space.pageX)
                     }
+                    // pp11: MP hs-fogmap (已点亮区域 / 仍有迷雾) sits between the tools and the first RunCard.
+                    PP11RoamHistoryFogMapCard(records: records)
                     ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
                         if RoamHistoryMonthHead.isNewMonth(record, after: index > 0 ? records[index - 1] : nil), let date = record.recordedAt {
                             RoamHistoryMonthHead(date: date)
@@ -182,31 +178,6 @@ import SwiftUI
             // appear/disappear presentationID change), which pops pushes made from sibling rows such as the 那年今日 tool.
             .navigationDestination(isPresented: $startFirstWalk) { liveDestination?() }
             .navigationDestination(item: $historyTool) { tool in historyToolPage(tool) }
-            .navigationDestination(isPresented: $showMergedHistory) {
-                RoamMergedHistoryListView(
-                    rows: mergedHistoryRows(from: records),
-                    hasPartialServerError: localWalk.failed(reader: reader),
-                    hasMore: false,
-                    isLoadingMore: false,
-                    onRetryServer: load,
-                    onSelectRow: { row in
-                        mergedSelectedTimestamp = Int64(row.timestamp * 1000)
-                    }
-                )
-                .cyPlainPlayer()
-                .navigationDestination(item: $mergedSelectedTimestamp) { ts in
-                    RoamHistoryDetailView(reader: reader, timestamp: ts)
-                }
-            }
-            .navigationDestination(isPresented: $showNearbyTeamsMap) {
-                NearbyTeamsMapSheetView(
-                    teams: nearbyTeamPins(from: records),
-                    selectedRadiusKM: $nearbyRadiusKM,
-                    onOpenMyTeams: { showNearbyTeamsMap = false },
-                    onSelectTeam: { _ in CYHaptics.selection.play() }
-                )
-                .cyPlainPlayer()
-            }
             .modifier(RoamPassportHistoryNavigation(localReader: reader))
             .background {
                 if error == nil, loaded, !records.isEmpty {
@@ -220,83 +191,6 @@ import SwiftUI
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("roam.experience.history")
     }
-    private func roamHistoryQuickBar(records: [RoamHistoryRecord]) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: CYDS.Space.x2) {
-                CYChip(
-                    "roam.history.merged.chip",
-                    systemImage: "list.bullet.rectangle",
-                    count: records.isEmpty ? nil : records.count,
-                    isSelected: showMergedHistory
-                ) {
-                    CYHaptics.selection.play()
-                    showMergedHistory = true
-                }
-                .accessibilityIdentifier("roam.history.merged.open")
-
-                CYChip(
-                    "roam.history.nearbyTeamsMap.chip",
-                    systemImage: "map",
-                    isSelected: showNearbyTeamsMap
-                ) {
-                    CYHaptics.selection.play()
-                    showNearbyTeamsMap = true
-                }
-                .accessibilityIdentifier("roam.history.nearbyTeamsMap.open")
-            }
-            .padding(.horizontal, CYDS.Space.pageX)
-        }
-    }
-
-    private func mergedHistoryRows(from records: [RoamHistoryRecord]) -> [MergedRoamHistoryRow] {
-        var localRows: [MergedRoamHistoryRow] = []
-        var remoteRows: [MergedRoamHistoryRow] = []
-        for record in records {
-            let title = record.meaningfulZone ?? record.dateLine ?? record.date ?? appLocalized("roam.history.fallbackTitle", locale: historyLocale)
-            let row = MergedRoamHistoryRow(
-                id: "roam-\(record.ts)",
-                sessionID: record.serverSessionID.map(String.init),
-                timestamp: Double(record.ts) / 1000.0,
-                title: title,
-                distanceKM: record.distance ?? 0,
-                durationText: record.durationText ?? "00:00",
-                isLocalOnly: record.serverSessionID == nil
-            )
-            if row.isLocalOnly {
-                localRows.append(row)
-            } else {
-                remoteRows.append(row)
-            }
-        }
-        return MergedRoamHistoryRow.merge(local: localRows, remote: remoteRows)
-    }
-
-    private func nearbyTeamPins(from records: [RoamHistoryRecord]) -> [NearbyTeamMapPin] {
-        var seen = Set<String>()
-        var pins: [NearbyTeamMapPin] = []
-        for record in records {
-            for place in record.pois where !place.isDemoEntry {
-                let key = "\(place.name)-\(Int(place.lat * 1000))-\(Int(place.lng * 1000))"
-                guard seen.insert(key).inserted else { continue }
-                let label = place.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                pins.append(
-                    NearbyTeamMapPin(
-                        id: pins.count + 1,
-                        teamName: label.isEmpty ? appLocalized("roam.history.pin.team", locale: historyLocale) : "\(label) · \(appLocalized("roam.history.pin.team", locale: historyLocale))",
-                        leaderName: appLocalized("roam.history.pin.leader", locale: historyLocale),
-                        leaderAvatarURL: nil,
-                        memberCount: 2,
-                        capacity: 4,
-                        latitude: place.lat,
-                        longitude: place.lng
-                    )
-                )
-                if pins.count >= 6 { return pins }
-            }
-        }
-        return pins
-    }
-
     private func showHistoryTool(_ tool: RoamHistoryToolDestination) {
         historyToolTicket = UUID()
         historyTool = tool
@@ -583,8 +477,8 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
                                 .cyText(.body)
                                 .foregroundStyle(CYDS.Tone.text2)
                         }
-                        ForEach(Array(medals.enumerated()), id: \.element.id) { idx, medal in
-                            if idx > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                        // Liquid Dark grouped card: rows are separated by spacing, no hairlines inside the card.
+                        ForEach(medals) { medal in
                             Button { showShare = false; selectedMedal = medal } label: {
                                 HStack(spacing: CYDS.Space.x3) {
                                     // N-RHIST (r10): SF Symbol in the semantic accent, no drawn hexagon.
@@ -610,7 +504,6 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
                         }
                         // Design pass roam (P8): a kept medal has two exits, share (above) and the collection.
                         if !medals.isEmpty {
-                            Divider().overlay(CYDS.Tone.hairline)
                             NavigationLink { RoamBadgeWallDestination(roamReader: reader) } label: {
                                 Label("design.roam.medals.collection", systemImage: "square.grid.2x2")
                                     .cyText(.label)
@@ -627,8 +520,7 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
                                 .cyText(.body)
                                 .foregroundStyle(CYDS.Tone.text2)
                         }
-                        ForEach(Array(record.pois.enumerated()), id: \.offset) { idx, place in
-                            if idx > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                        ForEach(Array(record.pois.enumerated()), id: \.offset) { _, place in
                             // MP rw__row: icon by cat (shop / park / landmark), name, then the 点亮 category line.
                             HStack(spacing: CYDS.Space.x3) {
                                 Image(systemName: place.cat == "merchant" ? "storefront" : (place.cat == "park" ? "leaf" : "mappin"))
@@ -799,5 +691,93 @@ struct RoamHexagon: Shape {
             mpRouteArt: record.track.isEmpty,
             scanURL: scan
         )
+    }
+}
+
+/// pp11 — MP `scene-roam-history` `hs-fogmap` (走查2 漫游大地图): one larger city map over every saved walk on this
+/// device, with each route, lit circles along it and at its places (已点亮区域) over the fog (仍有迷雾), and the legend
+/// pill bottom-left. Pan and zoom as in the MP (`enable-scroll` / `enable-zoom`). Read-only: it draws the stored
+/// tracks the RunCards already draw; nothing is sampled, uploaded or written. Hidden when no walk has coordinates.
+fileprivate struct PP11RoamHistoryFogMapCard: View {
+    let records: [RoamHistoryRecord]
+    var body: some View {
+        if let geo = PP11RoamHistoryFogGeo(records: records) {
+            let shape = RoundedRectangle(cornerRadius: CYDS.Liquid.cardRadius, style: .continuous)
+            Map(initialPosition: .region(geo.region), interactionModes: [.pan, .zoom]) {
+                MapPolygon(coordinates: geo.fog).foregroundStyle(Color.black.opacity(0.55))
+                ForEach(Array(geo.lit.enumerated()), id: \.offset) { _, circle in
+                    MapCircle(center: circle.center, radius: circle.radius)
+                        .foregroundStyle(CYDS.Tone.text.opacity(0.18))
+                        .stroke(CYDS.Tone.text.opacity(0.5), lineWidth: 1)
+                }
+                ForEach(Array(geo.routes.enumerated()), id: \.offset) { _, line in
+                    MapPolyline(coordinates: line).stroke(CYColor.brand, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                }
+            }
+            .mapStyle(.standard(pointsOfInterest: .excludingAll))
+            .frame(height: 220)
+            .clipShape(shape)
+            .accessibilityHidden(true)
+            .overlay(alignment: .bottomLeading) { legend.padding(CYDS.Space.x3) }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("pp11.history.fogMap")
+        }
+    }
+    private var legend: some View {
+        HStack(spacing: CYDS.Space.x3) {
+            HStack(spacing: CYDS.Space.x1) {
+                Circle().fill(CYDS.Tone.text.opacity(0.7)).frame(width: 8, height: 8).accessibilityHidden(true)
+                Text("pp11.history.fogMap.lit")
+            }
+            HStack(spacing: CYDS.Space.x1) {
+                Circle().fill(Color.black).overlay(Circle().strokeBorder(CYDS.Tone.text.opacity(0.35), lineWidth: 0.5))
+                    .frame(width: 8, height: 8).accessibilityHidden(true)
+                Text("pp11.history.fogMap.fog")
+            }
+        }
+        .cyText(.caption)
+        .foregroundStyle(CYDS.Tone.text)
+        .padding(.horizontal, CYDS.Space.x3)
+        .padding(.vertical, CYDS.Space.x1)
+        .background(CYDS.Tone.card.opacity(0.84), in: Capsule())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// MP `buildFogMapGeo`: every route (≥ 2 points), a 160 m lit circle about every twelfth of each route, a 110 m circle
+/// at each place (at most 60 circles), and a fog rectangle padded by a quarter of the span (at least 0.016°).
+fileprivate struct PP11RoamHistoryFogGeo {
+    struct Lit { let center: CLLocationCoordinate2D; let radius: CLLocationDistance }
+    let region: MKCoordinateRegion
+    let fog: [CLLocationCoordinate2D]
+    let routes: [[CLLocationCoordinate2D]]
+    let lit: [Lit]
+    init?(records: [RoamHistoryRecord]) {
+        var points: [CLLocationCoordinate2D] = []
+        var routes: [[CLLocationCoordinate2D]] = []
+        var lit: [Lit] = []
+        for record in records {
+            let track = record.track.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) }
+            let stops = record.pois.filter { !$0.isDemoEntry }.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) }
+            if track.count >= 2 { routes.append(track) }
+            let step = max(1, (track.count + 11) / 12)
+            for index in stride(from: 0, to: track.count, by: step) { lit.append(Lit(center: track[index], radius: 160)) }
+            for stop in stops { lit.append(Lit(center: stop, radius: 110)) }
+            points.append(contentsOf: track)
+            points.append(contentsOf: stops)
+        }
+        let lats = points.map(\.latitude), lngs = points.map(\.longitude)
+        guard let minLat = lats.min(), let maxLat = lats.max(), let minLng = lngs.min(), let maxLng = lngs.max() else { return nil }
+        let padLat = max(0.016, (maxLat - minLat) * 0.25), padLng = max(0.016, (maxLng - minLng) * 0.25)
+        region = MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: (minLat + maxLat) / 2, longitude: (minLng + maxLng) / 2),
+            span: MKCoordinateSpan(latitudeDelta: maxLat - minLat + padLat * 2, longitudeDelta: maxLng - minLng + padLng * 2))
+        let south = max(-90, minLat - padLat * 2), north = min(90, maxLat + padLat * 2)
+        let west = max(-180, minLng - padLng * 2), east = min(180, maxLng + padLng * 2)
+        fog = [CLLocationCoordinate2D(latitude: south, longitude: west), CLLocationCoordinate2D(latitude: north, longitude: west),
+               CLLocationCoordinate2D(latitude: north, longitude: east), CLLocationCoordinate2D(latitude: south, longitude: east)]
+        self.routes = routes
+        self.lit = Array(lit.prefix(60))
     }
 }
