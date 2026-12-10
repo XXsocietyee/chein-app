@@ -157,7 +157,7 @@ struct TopicBrowserView: View {
 
     /// `feed-card.js` `feedTags`: category names except 城市漫步, at most two.
     private func feedTags(_ item: TopicSummary) -> [String] {
-        Array(item.categoryNames.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty && $0 != "城市漫步" }.prefix(2))
+        item.topicListFeedTags
     }
 
     @ViewBuilder private func tagLine(_ tags: [String]) -> some View {
@@ -214,7 +214,7 @@ struct TopicBrowserView: View {
 
     /// `utils/wxs/money.wxs` `amount`: ¥0 when empty, whole yuan without decimals, one decimal when the tenths digit is the last, otherwise two.
     private func yuanAmount(_ value: Decimal?) -> String {
-        guard let value else { return "¥0" }
+        guard let value else { return yuanText(0, negative: false) }
         var rounded = Decimal()
         var source = value
         NSDecimalRound(&rounded, &source, 2, .plain)
@@ -224,8 +224,15 @@ struct TopicBrowserView: View {
         var scaled = magnitude * 100
         NSDecimalRound(&cents, &scaled, 0, .plain)
         let count = NSDecimalNumber(decimal: cents).intValue
-        let body = yuanDigits(count)
-        return negative && count != 0 ? "¥-" + body : "¥" + body
+        return yuanText(count, negative: negative && count != 0)
+    }
+
+    /// Chinese keeps the `money.wxs` digits; other languages use `LocaleDisplay.money` (two decimals).
+    private func yuanText(_ cents: Int, negative: Bool) -> String {
+        guard LocaleDisplay.isChinese(locale) else {
+            return LocaleDisplay.money(fen: negative ? -cents : cents, locale: locale)
+        }
+        return LocaleDisplay.currencySymbol(locale: locale) + (negative ? "-" : "") + yuanDigits(cents)
     }
 
     private func yuanDigits(_ cents: Int) -> String {
@@ -238,19 +245,9 @@ struct TopicBrowserView: View {
     /// `index-format.js` `formatDateTimeForDisplay`: `YYYY年M月D日 周X HH:mm` in Chinese. Other languages use the locale date and time.
     private func feedTime(_ raw: String?, locale: Locale, zone: TimeZone) -> String? {
         guard let date = feedClock(raw, zone: zone) else { return nil }
-        if AppLanguage.interfaceIsChinese(locale) {
-            var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = zone
-            let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .weekday], from: date)
-            guard let year = parts.year, let month = parts.month, let day = parts.day,
-                  let hour = parts.hour, let minute = parts.minute, let weekday = parts.weekday else { return nil }
-            let weeks = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
-            let week = weeks[max(0, min(weeks.count - 1, weekday - 1))]
-            return String(format: "%d年%d月%d日 %@ %02d:%02d", year, month, day, week, hour, minute)
-        }
-        var style = Date.FormatStyle.dateTime.year().month(.abbreviated).day().hour().minute().locale(locale)
-        style.timeZone = zone
-        return date.formatted(style)
+        // Chinese: the zh_Hans day pattern (`y年M月d日`) plus the short weekday (`周X`) and 24-hour time.
+        let day = DateFormatter.dateFormat(fromTemplate: "yMMMd", options: 0, locale: Locale(identifier: "zh_Hans_CN")) ?? "yyyy-MM-dd"
+        return LocaleDisplay.date(date, zhPattern: day + " EEE HH:mm", template: "yMMMdjmm", locale: locale, timeZone: zone)
     }
 
     /// Wall-clock start as written (`yyyy-MM-dd` with an optional time). A bad value stays nil so the row reads 长期开放.
