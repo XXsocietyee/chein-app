@@ -30,7 +30,7 @@ struct DeregistrationExecuteAfterRow: View {
             ? "authEntry.deregister.coolingOffEndedAt"
             : "authEntry.deregister.executeAfter"
         let title = MemberPopupCopy.table(key, table: "AuthEntry", locale: locale)
-        return title + locale.pick("：", ": ") + clock
+        return appLocalized("g6a11y.labelValue \(title) \(clock)", locale: locale)
     }
 
     private var hasClock: Bool { clock != nil }
