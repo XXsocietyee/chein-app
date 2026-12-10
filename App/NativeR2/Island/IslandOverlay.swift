@@ -13,15 +13,28 @@ import UIKit
     /// Spec M4 morph spring.
     static let spring = CYMotion.morph
 
+    /// The hardware Dynamic Island cut-out a `compactStyle` pill wraps (Apple's compact leading / trailing regions).
+    static let hardwareIsland = CGSize(width: 126, height: 37)
+    static let hardwareIslandTop: CGFloat = 11
+    /// Width of each compact side, so the pill stays clear of the clock and the status icons (about 37 pt of room on the
+    /// right of the cut-out on a 402 pt iPhone).
+    static let compactSide: CGFloat = 28
+    /// Clear touch strip under a compact live island: from the pill (ends at 48 pt) to just below the status bar.
+    static let compactHitExtension: CGFloat = 22
+
     var body: some View {
         GeometryReader { proxy in
             let hasIsland = proxy.safeAreaInsets.top >= 51
+            // A live island (Maps / Timer style) sits around the hardware island while compact, so the screen's own
+            // title and HUD below stay visible.
+            let hugs = hasIsland && !center.isExpanded && center.current?.compactStyle != nil
             ZStack(alignment: .top) {
                 if let item = center.current {
-                    IslandCard(item: item, expanded: center.isExpanded, reduceMotion: reduceMotion,
+                    IslandCard(item: item, expanded: center.isExpanded, hugsHardware: hugs, reduceMotion: reduceMotion,
                                center: center)
                         .frame(maxWidth: center.isExpanded ? 420 : 360)
                         .padding(.horizontal, center.isExpanded ? 8 : 12)
+                        .padding(.top, hugs ? Self.hardwareIslandTop : max(proxy.safeAreaInsets.top, 20) + 4)
                         .offset(y: dragOffset)
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { center.interactiveFrame = $0 }
                         .gesture(drag)
@@ -30,13 +43,14 @@ import UIKit
                 }
             }
             .frame(maxWidth: .infinity)
-            // Always clear the status bar / Dynamic Island safe area so the capsule never collides with 9:41 or battery.
-            .padding(.top, max(proxy.safeAreaInsets.top, 20) + 4)
+            // Always clear the status bar / Dynamic Island safe area so the capsule never collides with 9:41 or battery
+            // (the card pads itself; a compact live island wraps the hardware island between the clock and battery).
             .ignoresSafeArea(edges: .top)
         }
         .animation(CYMotion.token(.morph, reduceMotion: reduceMotion), value: center.current?.id)
         .animation(CYMotion.token(.morph, reduceMotion: reduceMotion), value: center.isExpanded)
         .sensoryFeedback(.impact(weight: .light), trigger: center.presentationCount)
+        .sensoryFeedback(.impact(weight: .light), trigger: center.expansionCount)
         .onChange(of: center.presentationCount) { _, _ in announce() }
     }
 
@@ -84,6 +98,8 @@ import UIKit
 @MainActor private struct IslandCard: View {
     let item: IslandItem
     let expanded: Bool
+    /// Compact live island wrapped around the hardware island (`compactStyle` on a Dynamic Island iPhone).
+    let hugsHardware: Bool
     let reduceMotion: Bool
     let center: IslandCenter
 
@@ -96,8 +112,12 @@ import UIKit
         .foregroundStyle(.white)
         .frame(maxWidth: expanded ? .infinity : nil)
         .background(Color.black, in: RoundedRectangle(cornerRadius: expanded ? 32 : 22, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: expanded ? 32 : 22, style: .continuous))
+        // A pill around the hardware island sits in the status-bar band, where touches don't reach the app; a clear
+        // strip below it (same width, nothing drawn) takes the tap and long press. Other islands keep their own shape.
+        .padding(.bottom, hugsHardware ? IslandOverlay.compactHitExtension : 0)
+        .contentShape(hugsHardware ? AnyShape(Rectangle()) : AnyShape(RoundedRectangle(cornerRadius: expanded ? 32 : 22, style: .continuous)))
         .onTapGesture { center.tap() }
+        .modifier(IslandLongPress(enabled: item.autoCollapse != nil) { center.longPress() })
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: expanded ? .contain : .combine)
         .accessibilityLabel(accessibilityLabel)
@@ -122,7 +142,47 @@ import UIKit
 
     // MARK: Compact: icon + one line, 37 pt tall at rest.
 
-    private var compactBody: some View {
+    @ViewBuilder private var compactBody: some View {
+        if let style = item.compactStyle {
+            liveCompact(style)
+        } else {
+            plainCompact
+        }
+    }
+
+    /// Live island: leading mark, the hardware island (or the title on phones without one), trailing value.
+    private func liveCompact(_ style: IslandCompactStyle) -> some View {
+        HStack(spacing: 0) {
+            compactLeading(style)
+                .frame(width: IslandOverlay.compactSide, alignment: hugsHardware ? .leading : .center)
+            if hugsHardware {
+                Color.clear.frame(width: IslandOverlay.hardwareIsland.width)
+            } else {
+                item.title.text.font(.subheadline.weight(.semibold)).lineLimit(1).padding(.horizontal, 4)
+            }
+            Text(verbatim: style.trailing ?? "")
+                .font(.footnote.weight(.semibold).monospacedDigit())
+                .foregroundStyle(style.leadingColor ?? .white)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .contentTransition(.numericText())
+                .frame(width: IslandOverlay.compactSide, alignment: hugsHardware ? .trailing : .center)
+        }
+        .padding(.horizontal, hugsHardware ? 4 : 10)
+        .frame(height: IslandOverlay.hardwareIsland.height)
+    }
+
+    @ViewBuilder private func compactLeading(_ style: IslandCompactStyle) -> some View {
+        if let symbol = style.leadingSymbol {
+            Image(systemName: symbol).font(.subheadline.weight(.bold))
+                .foregroundStyle(style.leadingColor ?? item.kind.tint)
+                .accessibilityHidden(true)
+        } else {
+            Circle().fill(style.leadingColor ?? item.kind.tint).frame(width: 12, height: 12)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var plainCompact: some View {
         HStack(spacing: 8) {
             icon(size: 22)
             item.title.text
@@ -180,8 +240,11 @@ import UIKit
         }
         .frame(maxWidth: .infinity)
         if action.prominent {
-            Button(role: action.role) { center.perform(action) } label: { label }
+            // The island is always black and its body sets a white foreground, so the prominent pill pins its own
+            // pair: a white fill with black ink (the brand tint is near-white in dark mode and near-black in light).
+            Button(role: action.role) { center.perform(action) } label: { label.foregroundStyle(Color.black) }
                 .buttonStyle(.borderedProminent)
+                .tint(Color.white)
                 .buttonBorderShape(.capsule)
                 .controlSize(.large)
                 .accessibilityIdentifier("island.action.prominent")
@@ -227,6 +290,20 @@ import UIKit
             .buttonStyle(.borderless)
             .accessibilityLabel(toggle.title.text)
             .accessibilityIdentifier("island.media.toggle")
+        }
+    }
+}
+
+/// Long press reopens a live island; other islands keep no long-press at all.
+private struct IslandLongPress: ViewModifier {
+    let enabled: Bool
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.onLongPressGesture(minimumDuration: 0.4) { action() }
+        } else {
+            content
         }
     }
 }
