@@ -143,8 +143,17 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                                 .cyText(.cardTitle)
                                 .foregroundStyle(CYDS.Tone.text)
                                 .fixedSize(horizontal: false, vertical: true)
-                            let create = ClubOperationsEntryButton(target: .create, identity: reader.clubIdentity, access: operations.access, coordinator: operations.coordinator, hostApplication: management?.governance)
-                                .buttonStyle(.cy(.primary, fullWidth: typeSize.isAccessibilitySize))
+                            // pages/talent/list/index.js onClubApply: a player who is not a leader opens club/apply.
+                            // The same host-status page (`ClubGovernanceReadView` `.hostStatus`) submits become-leader.
+                            let create = Group {
+                                if page?.leader.isClubLeader == false, let governance = management?.governance {
+                                    ClubCreateHostApplicationLink(identity: reader.clubIdentity, governance: governance,
+                                                                  title: "club.ops.create", systemImage: "plus.circle")
+                                } else {
+                                    ClubOperationsEntryButton(target: .create, identity: reader.clubIdentity, access: operations.access, coordinator: operations.coordinator, hostApplication: management?.governance)
+                                }
+                            }
+                            .buttonStyle(.cy(.primary, fullWidth: typeSize.isAccessibilitySize))
                             if typeSize.isAccessibilitySize {
                                 VStack(alignment: .leading, spacing: CYDS.Space.x3) { prompt; create }
                             } else {
