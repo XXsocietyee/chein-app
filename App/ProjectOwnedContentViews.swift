@@ -197,8 +197,10 @@ import SwiftUI
 /// Join cards from `merchant-join-projects.js` mark a pending chapter invite with `projectTypeText` 受邀
 /// (`_pendingChapterInvite`). `onCardTap` then opens `merchantinfo?id=`, including when the date label is 已结束.
 private enum ProjectOwnedPendingChapterInvite {
+    /// The server's `projectTypeText` token 受邀 (U+53D7 U+9080), matched as data and never shown.
+    static let invitedToken = "\u{53D7}\u{9080}"
     static func topicID(_ project: CreatorContentProject) -> Int? {
-        guard project.bizType == "topic", project.ownerType == "merchant", project.projectTypeText == "受邀",
+        guard project.bizType == "topic", project.ownerType == "merchant", project.projectTypeText == invitedToken,
               project.sourceID > 0 else { return nil }
         return project.sourceID
     }
