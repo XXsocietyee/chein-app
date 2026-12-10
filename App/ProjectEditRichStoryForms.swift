@@ -17,7 +17,7 @@ import PhotosUI
     }
     private func value(_ key: String) -> Binding<ProjectEditJSON?> { Binding(get: { block.sourceFields?[key] }, set: { block.setField(key, $0) }) }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             switch block.kind {
             case .text, .voice, .reveal:
                 Section("projectEdit.rich.content") {

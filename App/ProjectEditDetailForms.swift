@@ -241,6 +241,7 @@ import UniformTypeIdentifiers
             .scrollDismissesKeyboard(.interactively)
             .cySheet(item: storyImages.binding(imagePresentation)) { original in
                 ProjectStoryImageAuthorView(original: original, picker: model.storyImagePicker?(), apply: { storyImages.apply($0) }, close: { storyImages.close(original) })
+                    .presentationDetents([.large]).presentationDragIndicator(.visible)
             }
             .cySheet(item: storyAudios.binding(audioPresentation)) { original in
                 Group {
@@ -480,7 +481,7 @@ import UniformTypeIdentifiers
                 }
             }
             .photosPicker(isPresented: $chapterVideoPicking, selection: $chapterVideoItem, matching: .videos)
-            .fullScreenCover(isPresented: $chapterVideoCamera) {
+            .cyFullScreenGlassCover(isPresented: $chapterVideoCamera) {
                 ChapterVideoCameraCapture(
                     onVideo: { url in
                         chapterVideoCamera = false

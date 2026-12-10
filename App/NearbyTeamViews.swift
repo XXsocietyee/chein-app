@@ -131,7 +131,7 @@ import SwiftUI
             .cySheet(item: model.review) { review in
                 NearbyTeamReviewView(model: model, snapshot: review)
                     .presentationDetents([.large])
-                    .presentationDragIndicator(.hidden)
+                    .presentationDragIndicator(.visible)
                     .presentationBackground(.clear)
             }
             .cySheet(isPresented: $showingRange) {
@@ -810,7 +810,7 @@ import SwiftUI
     /// and system buttons (MP subpackageRoam/my-teams/index.wxml review / handle modal).
     private var reviewSheetBody: some View {
         NavigationStack {
-            Form {
+            DiscoverLiquidForm(ground: .canvas) {
                 Section {
                     Text(verbatim: snapshot.team?.title ?? snapshot.application?.title ?? "")
                         .font(.headline)

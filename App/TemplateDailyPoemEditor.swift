@@ -82,7 +82,7 @@ import Combine
     @StateObject private var editor: TemplateDailyPoemController
     init(model: TemplateAuthoringModel) { self.model = model; _editor = StateObject(wrappedValue: .init(model: model)) }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             Section {
                 Text("templatePoems.instructions").cyText(.body)
                 if editor.needsReload {

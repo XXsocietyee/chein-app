@@ -38,7 +38,7 @@ import SwiftUI
     }
     var body: some View {
         NavigationStack {
-            Form {
+            DiscoverLiquidForm {
                 if controller.isCurrent(original), let document = original.document {
                     Section { text("scope"); text("minimum"); text("recheck").cyText(.meta).foregroundStyle(.secondary) }
                     if let intent = controller.review, intent.presentationID == original.id {

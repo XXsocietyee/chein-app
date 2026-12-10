@@ -104,7 +104,7 @@ import Combine
         self.model = model; _controller = StateObject(wrappedValue: .init(model: model))
     }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             Section {
                 NavigationLink("templateSampleCoverage.open") { TemplateAdditionalSampleBrowserView(model: model) }
                     .accessibilityIdentifier("templateSampleCoverage.open")
@@ -118,7 +118,7 @@ import Combine
                             Text(LocalizedStringKey(choice.labelKey)).font(.headline)
                             HStack {
                                 Button("templateSamples.preview", action: controller.openAction(choice))
-                                    .buttonStyle(.bordered)
+                                    .buttonStyle(.cy(.secondary, fullWidth: false))
                                     .disabled(!controller.canBrowse || controller.presentation != nil)
                                     .accessibilityIdentifier("templateSamples.preview." + choice.rawValue)
                                 Spacer()

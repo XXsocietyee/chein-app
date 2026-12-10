@@ -88,7 +88,7 @@ import SwiftUI
     }
     var body: some View {
         NavigationStack {
-            Form {
+            DiscoverLiquidForm {
                 if !controller.isCurrent(original) { text("stale") }
                 else if let buffer = controller.buffer {
                     if buffer.readOnly { text("unsupported") }

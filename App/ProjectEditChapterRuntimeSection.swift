@@ -117,7 +117,7 @@ private struct ChapterRuntimeErrorFooter: View {
     private var index: Int? { model.draft.chapters.firstIndex { $0.id == chapterID } }
 
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             if let index {
                 let state = ProjectEditChapterRuntime.ration(in: model.draft, chapterIndex: index)
                 let ration = state.ration
@@ -206,7 +206,7 @@ private struct ChapterRuntimeErrorFooter: View {
     private var index: Int? { model.draft.chapters.firstIndex { $0.id == chapterID } }
 
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             if let index {
                 let costs = ProjectEditChapterRuntime.costs(in: model.draft, chapterIndex: index)
                 let options = ProjectEditChapterRuntime.costOptions(in: model.draft, chapterIndex: index)
@@ -282,7 +282,7 @@ private struct ChapterRuntimeErrorFooter: View {
     private var index: Int? { model.draft.chapters.firstIndex { $0.id == chapterID } }
 
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             if let index {
                 let nodes = ProjectEditChapterRuntime.savedNodes(in: model.draft, chapterIndex: index)
                 ForEach(Array(groups.enumerated()), id: \.offset) { offset, group in
@@ -363,7 +363,7 @@ private struct ChapterRuntimeErrorFooter: View {
     private var index: Int? { model.draft.chapters.firstIndex { $0.id == chapterID } }
 
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             let bag = ProjectEditChapterRuntime.backpack(in: model.draft)
             let items = ProjectEditChapterRuntime.items(in: model.draft)
             Section {
@@ -458,7 +458,7 @@ private struct ChapterRuntimeErrorFooter: View {
     private var index: Int? { model.draft.chapters.firstIndex { $0.id == chapterID } }
 
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             if let index {
                 let eggs = ProjectEditChapterRuntime.eggs(in: model.draft, chapterIndex: index)
                 let items = ProjectEditChapterRuntime.items(in: model.draft)

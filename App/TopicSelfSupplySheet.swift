@@ -35,14 +35,19 @@ struct TopicSelfSupplyNode: Identifiable, Hashable {
 
     var body: some View {
         NavigationStack {
-            Form {
+            DiscoverLiquidForm(ground: .canvas) {
                 if !node.nodeName.isEmpty {
                     Section { Text(verbatim: node.nodeName).font(.headline) }
                 }
                 Section {
-                    TextField("topicSelfSupply.name", text: $name)
-                    TextField("topicSelfSupply.redeemRule", text: $redeemRule, axis: .vertical)
-                    TextField("topicSelfSupply.capacity", text: $capacity).keyboardType(.numberPad)
+                    // Liquid Dark (std-refs 12-10): every input is the CYField capsule with a floating label.
+                    CYField(label: appLocalized("topicSelfSupply.name", locale: locale), text: $name)
+                        .listRowBackground(Color.clear)
+                    CYField(label: appLocalized("topicSelfSupply.redeemRule", locale: locale), text: $redeemRule, multiline: true)
+                        .listRowBackground(Color.clear)
+                    CYField(label: appLocalized("topicSelfSupply.capacity", locale: locale), text: $capacity)
+                        .keyboardType(.numberPad)
+                        .listRowBackground(Color.clear)
                     DatePicker("topicSelfSupply.validEnd", selection: $validEnd, in: Date()..., displayedComponents: .date)
                 } footer: {
                     if let errorText { Text(verbatim: errorText).foregroundStyle(CYColor.dangerText) }

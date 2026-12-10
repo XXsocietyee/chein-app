@@ -72,14 +72,14 @@ import SwiftUI
     var body: some View {
         let flow = original.flow, review = flow.review
         NavigationStack {
-            Form {
+            DiscoverLiquidForm {
                 Section {
                     Text(verbatim: original.opening.chapterName).accessibilityIdentifier("projectStoryAudio.chapter")
                     Text(text("projectStoryAudio.scope", "Choose an mp3, m4a or aac file up to 10 MB. Nothing is uploaded until you tap Upload. If you cancel, the current audio stays."))
                     Text(verbatim: original.opening.savedReference).textSelection(.enabled).accessibilityIdentifier("projectStoryAudio.savedReference")
                     if let name = original.opening.savedFilename { Text(verbatim: name).accessibilityIdentifier("projectStoryAudio.savedFilename") }
                     Button { Task { await model.choose() } } label: { Text(verbatim: text("projectStoryAudio.choose", "Choose an audio file")) }
-                        .buttonStyle(.bordered).controlSize(.large)
+                        .buttonStyle(.cy(.secondary))
                         .disabled(!flow.canPick).accessibilityIdentifier("projectStoryAudio.choose")
                     if !flow.matchesCapturedDraft && !flow.alreadyApplied {
                         Text(text("projectStoryAudio.changed", "The story changed while this was open. Finish adding any uploaded audio, then close and reopen this block to choose another file."))
@@ -94,7 +94,7 @@ import SwiftUI
                         Text(text("projectStoryAudio.inspection", "Only the filename extension and measured byte count have been checked. Playback and duration have not been verified. This file has not been uploaded."))
                             .accessibilityIdentifier("projectStoryAudio.notUploaded")
                         Button { model.upload(review) } label: { Text(verbatim: text("projectStoryAudio.upload", "Upload")) }
-                            .buttonStyle(.borderedProminent).controlSize(.large)
+                            .buttonStyle(.cy(.secondary))
                             .disabled(!flow.canUpload(review)).accessibilityIdentifier("projectStoryAudio.upload")
                         Button { model.cancel(review) } label: { Text(verbatim: text("projectStoryAudio.cancelLocal", "Cancel this local selection")) }
                             .buttonStyle(.borderless).controlSize(.large)
@@ -105,7 +105,7 @@ import SwiftUI
                     Section {
                         Text(text("projectStoryAudio.unstored", "The upload returned a reference, but its receipt could not be saved on this device. Save that receipt before applying it. This recovery copy lasts only for the current app session."))
                         Button { model.persistReceipt() } label: { Text(verbatim: text("projectStoryAudio.saveReceipt", "Save the received audio receipt")) }
-                            .buttonStyle(.bordered).controlSize(.large)
+                            .buttonStyle(.cy(.secondary))
                             .disabled(!flow.canPersistReceipt).accessibilityIdentifier("projectStoryAudio.saveReceipt")
                     }
                 }
@@ -116,7 +116,7 @@ import SwiftUI
                         Text(text("projectStoryAudio.referenceScope", "This is the existing upload API's returned reference. It does not establish playback, media ownership, an immutable asset version, or release approval."))
                         if !flow.referenceFitsStory { Text(text("projectStoryAudio.referenceTooLong", "This audio link is too long to add to the story. Choose another file.")) }
                         Button { model.apply() } label: { Text(verbatim: text("projectStoryAudio.apply", "Add to story")) }
-                            .buttonStyle(.borderedProminent).controlSize(.large)
+                            .buttonStyle(.cy(.primary))
                             .disabled(!flow.canApply).accessibilityIdentifier("projectStoryAudio.apply")
                     }
                 }
@@ -131,7 +131,7 @@ import SwiftUI
                         Text(text("projectStoryAudio.unauthorized", "Sign in again to upload audio."))
                         if rootSignIn.isAvailable {
                             Button { signInFromSheet() } label: { Text("mp.common.signIn") }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.cy(.secondary))
                                 .accessibilityIdentifier("projectStoryAudio.signIn")
                         }
                     }

@@ -96,7 +96,7 @@ import SwiftUI
             if controller.isCurrent(original) {
                 switch original.kind {
                 case .edit:
-                    Form {
+                    DiscoverLiquidForm {
                         Section { Text("projectPending.localOnly") }
                         if controller.saveUnconfirmed { Section { Text("projectPending.saveUnconfirmed").accessibilityIdentifier("projectPending.saveUnconfirmed") } }
                         ProjectPendingNodePlacePickerEntry(model: model, pending: controller, destination: original)
@@ -112,7 +112,7 @@ import SwiftUI
                             Button("projectPending.saveMaterial") { controller.save(original) }.disabled(!controller.canSave(original)).accessibilityIdentifier("projectPending.save")
                         } }
                 case .remove:
-                    Form {
+                    DiscoverLiquidForm {
                         Section {
                             Text("projectPending.removeConfirm")
                             Text(verbatim: controller.candidate.name)

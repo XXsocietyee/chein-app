@@ -130,7 +130,7 @@ extension EnvironmentValues {
             if controller.returned != nil {
                 if selector.opening != nil, let returned = controller.returned {
                     NavigationStack {
-                        Form {
+                        DiscoverLiquidForm {
                             Text("projectNodeCreate.returnScope", tableName: "ProjectNodeTemplateCreation")
                             if let review = selector.review, review.source.row.id == returned.memberTemplateID {
                                 Text(verbatim: review.source.row.title)

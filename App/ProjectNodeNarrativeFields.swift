@@ -122,7 +122,7 @@ struct ProjectNodeNarrativeHostIdentity: Hashable {
         })) { value in
             Group {
                 NavigationStack {
-                    Form {
+                    DiscoverLiquidForm {
                         if controller.isCurrent(value) {
                             Section { Text(verbatim: value.name) }
                             Section("projectNodeNarrative.title") {

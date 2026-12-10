@@ -113,7 +113,7 @@ struct DiscoveryTemplateDetailView: View {
                     }
                 }
                 .ignoresSafeArea(edges: .top)
-                .cyPageBackground()
+                .cyLiquidCanvas()
                 .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tab)
                 .refreshable { await reload() }
                 .accessibilityIdentifier("discovery.detail.content")
@@ -784,7 +784,7 @@ struct DiscoveryTopicTemplatePreview: View {
                     }
                 }
                 .ignoresSafeArea(edges: .top)
-                .cyPageBackground()
+                .cyLiquidCanvas()
                 .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tab)
                 .refreshable { await detail.load() }
                 .accessibilityIdentifier("discovery.topicPreview.content")

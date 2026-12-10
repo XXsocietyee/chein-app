@@ -203,7 +203,7 @@ struct TemplateNodePreviewSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            DiscoverLiquidForm(ground: .canvas) {
                 switch state.preview {
                 case .text(let question):
                     if let question { Text(verbatim: question).font(.headline) }

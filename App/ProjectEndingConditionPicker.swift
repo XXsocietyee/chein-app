@@ -103,7 +103,7 @@ import SwiftUI
     }
     var body: some View {
         NavigationStack {
-            Form {
+            DiscoverLiquidForm {
                 if isCurrent {
                     LabeledContent(content: { Text(verbatim: originalText).textSelection(.enabled) },
                         label: { Text("projectEndingChoice.current", tableName: "ProjectEndingConditionPicker") })

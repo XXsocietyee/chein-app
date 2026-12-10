@@ -121,7 +121,7 @@ typealias TemplateTimerCancellation = @MainActor () -> Void
         self.model = model; _controller = StateObject(wrappedValue: .init(model: model, kind: kind, mode: mode))
     }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             Section {
                 if controller.mode == .sourceExample { Label("templateTimer.exampleOnly", systemImage: "info.circle").foregroundStyle(.secondary) }
             }
@@ -379,7 +379,7 @@ enum TemplateTimerOutcomeText: CaseIterable {
     }
     private func text(_ key: TemplateTimerOutcomeText) -> String { key.value(locale) }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             Section { Text(verbatim: text(.scope)) }
             if let value = controller.visibleDraft {
                 Section {

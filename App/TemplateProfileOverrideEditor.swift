@@ -92,7 +92,7 @@ import Combine
         self.model = model; _controller = StateObject(wrappedValue: .init(model: model, questionKey: questionKey))
     }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             if let config = controller.visibleConfiguration {
                 Section("templateProfileOverride.question") {
                     Text(verbatim: config.questionLabel); Text(verbatim: config.questionKey).cyText(.meta)

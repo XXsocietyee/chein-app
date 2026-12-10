@@ -144,7 +144,7 @@ import UIKit
                     }
                     .padding(.bottom, CYDS.Size.tabBarClearance + CYDS.Space.x6)
                 }
-                .background(CYDS.Tone.bg)
+                .cyLiquidCanvas()
                 .ignoresSafeArea(edges: hasHeroHeader ? .top : [])
                 .modifier(HomeFeedNavigationSearch(text: $keyword, enabled: !hasHeroHeader, usesDrawer: onOpenUnifiedSearch != nil))
                 .onSubmit(of: .search) { submitFeedSearch() }
@@ -2144,7 +2144,7 @@ struct CYThemeEntryDeckView: View {
                     .transition(.opacity)
             }
         }
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .cyTransparentEdgeNav()
         .accessibilityIdentifier("themeEntryDeck.root")
     }

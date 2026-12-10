@@ -119,7 +119,7 @@ import SwiftUI
     var body: some View {
         let intent = controller.removal
         NavigationStack {
-            Form {
+            DiscoverLiquidForm {
                 if !controller.isCurrent(original) { Text("projectStarter.stale") }
                 else if let buffer = controller.buffer, !buffer.readOnly {
                     Section {

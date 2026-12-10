@@ -5,7 +5,7 @@ import Combine
     @ObservedObject var model: TemplateAuthoringModel
     private var issues: [TemplateRootIssue] { model.draft.advanced.rootCreatorIssues }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             Section("creatorRoot.rules") {
                 Picker("creatorRoot.mistakeTier", selection: Binding(get: { model.draft.advanced.value["mistakeTier"]?.string ?? "" }, set: { model.draft.advanced.value["mistakeTier"] = $0.isEmpty ? nil : .string($0) })) {
                     Text("creatorRoot.defaultTier").tag("")
@@ -45,7 +45,7 @@ import Combine
     private var row: [String: TemplateAuthoringJSON] { let rows = model.draft.advanced.rootVariants; return rows.indices.contains(index) ? rows[index].object ?? [:] : [:] }
     private var relax: [String: TemplateAuthoringJSON] { row["relax"]?.object ?? [:] }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             Section("creatorRoot.when") {
                 TemplateConditionEditor(value: Binding(get: { row["when"]?.object ?? [:] }, set: { model.draft.advanced.setRootVariant(index, key: "when", entry: .object($0)) }))
             }
@@ -117,7 +117,7 @@ private struct TemplateConditionEditor: View {
     }
     private func binding(_ key: String) -> Binding<String> { Binding(get: { view[key]?.string ?? "" }, set: { write(key, .string($0)) }) }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             Section {
                 TextField("creatorRoot.roleLabel", text: Binding(get: {
                     (fields["roles"]?.array ?? []).first { $0.object?["id"]?.string == role }?.object?["label"]?.string ?? ""
@@ -358,7 +358,7 @@ enum TemplateLowHPPresetText: String, CaseIterable {
     }
     private func text(_ key: TemplateLowHPPresetText) -> String { key.value(locale) }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             Section { Text(verbatim: text(.scope)); Text(verbatim: text(.retained)).font(.subheadline) }
             if let config = controller.visibleConfiguration, config.isSupported {
                 Section {

@@ -63,12 +63,8 @@ struct DiscoveryTemplateBrowserView: View {
     var body: some View {
         Group {
             if !reader.isConfigured {
-                ContentUnavailableView {
-                    Label("discovery.unavailable", systemImage: "network.slash")
-                        .accessibilityIdentifier("discovery.unavailable")
-                } description: {
-                    Text("auth.notConfigured")
-                }
+                CYEmptyState(systemImage: "network.slash", "discovery.unavailable", detail: "auth.notConfigured",
+                             messageIdentifier: "discovery.unavailable")
             } else {
                 // MP shelf/index.wxml: featured rail, then tags. A tag replaces the shelves with that category.
                 // 全部主题 is a 3-row rail; named topic shelves are cover rails.
@@ -87,7 +83,7 @@ struct DiscoveryTemplateBrowserView: View {
                     }
                     .refreshable { await reloadCurrent() }
                 }
-                .cyPageBackground()
+                .cyLiquidCanvas()
                 // Next-round item 2: the 主题 / 玩法 segment, shelf tag chips, and featured carousel give selection haptics.
                 .cyHaptic(.selection, trigger: tab)
                 .cyHaptic(.selection, trigger: topicTag)

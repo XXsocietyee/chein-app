@@ -74,7 +74,7 @@ import Combine
         self.model = model; _controller = StateObject(wrappedValue: .init(model: model))
     }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             Section { Label("templateD6.sampleOnly", systemImage: "info.circle").foregroundStyle(.secondary) }
             if let configuration = controller.visibleConfiguration {
                 Section("templateD6.configuration") {

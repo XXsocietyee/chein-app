@@ -171,7 +171,7 @@ import SwiftUI
             .onDisappear { viewRequest = UUID(); coordinator.shelfReader.leave(); coordinator.leaveShelfScreen(); rows = []; review = nil; busy = false; rowStates = [:]; cardFacts = [:] }
             .cySheet(item: $review, onDismiss: { coordinator.cancelShelfReview() }) { value in
                 NavigationStack {
-                    Form {
+                    DiscoverLiquidForm {
                         Section {
                             if value.action == .remove {
                                 Text("templateOwnShelf.delete.title \(value.title)")

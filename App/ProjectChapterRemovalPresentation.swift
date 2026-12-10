@@ -123,7 +123,7 @@ import SwiftUI
         let original = controller.confirmation
         content.cySheet(item: controller.binding(original)) { value in
             NavigationStack {
-                Form {
+                DiscoverLiquidForm {
                     if controller.isCurrent(value) {
                         Section {
                             Text("projectChapterRemoval.warning")

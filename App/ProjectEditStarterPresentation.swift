@@ -29,7 +29,7 @@ import SwiftUI
                 case .story:
                     ProjectEditChapterView(model: model, chapterID: original.chapterID, starterLease: original)
                 case .firstNode:
-                    Form {
+                    DiscoverLiquidForm {
                         Section {
                             Text("projectPending.firstNodeScope").accessibilityIdentifier("projectStarter.firstNodeScope")
                             Text(verbatim: model.starterChapter(original).wrappedValue.name)

@@ -12,7 +12,7 @@ struct TemplateRootRehearsalView: View {
     private var tags: [String] { Set(conditions.filter { $0.op == "HAS_TAG" }.compactMap { $0.value["value"]?.string }).sorted() }
     private var nodes: [Int] { Set(conditions.filter { $0.op == "NODE_COMPLETED" }.compactMap { $0.value["nodeId"]?.integer }).sorted() }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             Section { Text("creator.localOnly").font(.headline); Text("creatorRoot.rehearsalLimit").font(.subheadline).foregroundStyle(.secondary) }
             if let tier = draft.value["mistakeTier"]?.string { Section("creatorRoot.mistakeTier") { Text(LocalizedStringKey("creator.choice." + tier)); Text("creatorRoot.damageServer").font(.subheadline).foregroundStyle(.secondary) } }
             if !draft.rootVariants.isEmpty {
@@ -64,7 +64,7 @@ struct TemplateD20RehearsalView: View {
     let draft: TemplateAdvancedDraft
     @State private var sample: TemplateD20Rehearsal?
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             Section { Text("creator.localOnly"); Text("creatorRoot.d20RuntimeLimit").font(.footnote).foregroundStyle(.secondary) }
             Section("creatorRoot.d20") {
                 LabeledContent("creatorRoot.dc", value: draft.text("diceRoll", "dc"))
