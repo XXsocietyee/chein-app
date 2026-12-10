@@ -11,6 +11,8 @@ enum DesignFixtureRegistry {
         case let name where name == "native-gallery" || name.hasPrefix("native-gallery-"):
             return AnyView(NativeGalleryFixture(route: name))
         case "design-kit": return AnyView(DesignKitFixture())
+        // cloud-1209 std-components: every Liquid Dark component (App/DesignFixtures/LiquidDarkGalleryFixture.swift).
+        case let liquid where liquid.hasPrefix("liquid-dark-gallery"): return AnyView(LiquidDarkGalleryFixture(route: liquid))
         // xfer-20261207: 圣诞寻树 and the prototype look palettes (App/DesignFixtures/XmasHuntFixtures.swift).
         case let xmas where xmas.hasPrefix("xmas-"): return XmasHuntFixtures.make(xmas)
         case let look where look.hasPrefix("look-"): return LookPaletteFixtures.make(look)

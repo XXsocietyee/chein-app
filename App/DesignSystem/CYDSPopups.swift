@@ -2110,11 +2110,9 @@ private struct CYFullScreenGlassCoverContainer<CoverContent: View>: View {
 
 // MARK: - V18 Revolut iOS 26 Popup Archetypes
 
-/// Revolut iOS 26 centered frosted dark glass confirm modal (`IMG_1686.PNG`):
-/// 28 pt continuous-corner dark frosted glass with subtle specular white hairline rim
-/// (`CYDS.Tone.text.opacity(0.16)`), centered bold title + gray body, and vertically stacked
-/// dual 52 pt full-width capsules (pure-white primary with in-place `isBusy` spinner + raised
-/// dark-gray secondary, 10 pt gap). No `✕` close button.
+/// Revolut iOS 26 centered confirm modal (`IMG_1686.PNG`). Liquid Dark (12-10): drawn by `CYFloatingDialog` (radius
+/// 36 dark glass, centred title and grey body, a full-width white primary with an in-place `isBusy` spinner over a
+/// grey secondary). No `✕`. Kept for its call sites; new code uses `CYFloatingDialog` + `.cyFloatingDialog`.
 struct CYRevolutConfirmModal: View {
     let title: String
     let message: String?
@@ -2123,8 +2121,6 @@ struct CYRevolutConfirmModal: View {
     let isBusy: Bool
     let onPrimary: () -> Void
     let onSecondary: () -> Void
-
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     init(
         title: String,
@@ -2145,86 +2141,21 @@ struct CYRevolutConfirmModal: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
-        return VStack(spacing: CYDS.Space.x5) {
-            copyBlock
-            actionStack
-        }
-        .padding(.horizontal, CYDS.Space.x5)
-        .padding(.top, CYDS.Space.x6)
-        .padding(.bottom, CYDS.Space.x5)
-        .frame(maxWidth: CYDS.Size.modalMaxWidth)
-        .foregroundStyle(CYDS.Tone.text)
-        .tint(CYDS.Tone.accent)
-        .background { modalBackground(in: shape) }
-        .overlay {
-            shape
-                .strokeBorder(CYDS.Tone.text.opacity(0.16), lineWidth: CYDS.Size.hairline * 2)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
-        .clipShape(shape)
-        .environment(\.colorScheme, .dark)
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
-    }
-
-    private var copyBlock: some View {
-        VStack(spacing: CYDS.Space.x2) {
-            Text(verbatim: title)
-                .cyText(CYDS.TypeRole.sheetTitle)
-                .foregroundStyle(CYDS.Tone.text)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            if let message, !message.isEmpty {
-                Text(verbatim: message)
-                    .cyText(CYDS.TypeRole.callout)
-                    .foregroundStyle(CYDS.Tone.text2)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private var actionStack: some View {
-        VStack(spacing: 10) {
-            Button {
-                CYHaptics.impactMedium.play()
-                onPrimary()
-            } label: {
-                Text(verbatim: primaryTitle)
-            }
-            .buttonStyle(CYDSButtonStyle(kind: .primary, size: .l, fullWidth: true, isLoading: isBusy))
-            .disabled(isBusy)
-
-            Button {
-                CYHaptics.selection.play()
-                onSecondary()
-            } label: {
-                Text(verbatim: secondaryTitle)
-            }
-            .buttonStyle(CYDSButtonStyle(kind: .secondary, size: .l, fullWidth: true))
-            .disabled(isBusy)
-        }
-    }
-
-    @ViewBuilder
-    private func modalBackground(in shape: RoundedRectangle) -> some View {
-        if reduceTransparency {
-            shape.fill(CYDS.Tone.card)
-        } else {
-            ZStack {
-                shape.fill(.ultraThinMaterial)
-                shape.fill(CYDS.Tone.card.opacity(0.62))
-            }
-        }
+        CYFloatingDialog(
+            verbatimTitle: title,
+            verbatimMessage: message,
+            verbatimPrimary: primaryTitle,
+            verbatimSecondary: secondaryTitle,
+            isBusy: isBusy,
+            onPrimary: onPrimary,
+            onSecondary: onSecondary
+        )
     }
 }
 
 extension View {
-    /// Presents `CYRevolutConfirmModal` centered over a dark dimmed scrim.
+    /// Presents `CYRevolutConfirmModal` as a Liquid floating dialog (`.cyFloatingDialog`): centred over a blurred,
+    /// dimmed page, springing in from scale 0.92 + blur. The backdrop and the VoiceOver escape close it unless busy.
     func cyRevolutConfirmModal(
         isPresented: Binding<Bool>,
         title: String,
@@ -2235,84 +2166,23 @@ extension View {
         onPrimary: @escaping () -> Void,
         onSecondary: (() -> Void)? = nil
     ) -> some View {
-        modifier(
-            CYRevolutConfirmModalModifier(
-                isPresented: isPresented,
+        cyFloatingDialog(isPresented: isPresented, dismissible: !isBusy) {
+            CYRevolutConfirmModal(
                 title: title,
                 message: message,
                 primaryTitle: primaryTitle,
                 secondaryTitle: secondaryTitle,
                 isBusy: isBusy,
                 onPrimary: onPrimary,
-                onSecondary: onSecondary
-            )
-        )
-    }
-}
-
-private struct CYRevolutConfirmModalModifier: ViewModifier {
-    @Binding var isPresented: Bool
-    let title: String
-    let message: String?
-    let primaryTitle: String
-    let secondaryTitle: String
-    let isBusy: Bool
-    let onPrimary: () -> Void
-    let onSecondary: (() -> Void)?
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        content
-            .overlay {
-                if isPresented {
-                    ZStack {
-                        CYDS.Tone.scrim
-                            .ignoresSafeArea()
-                            .onTapGesture { dismissIfIdle() }
-                            .accessibilityHidden(true)
-
-                        CYRevolutConfirmModal(
-                            title: title,
-                            message: message,
-                            primaryTitle: primaryTitle,
-                            secondaryTitle: secondaryTitle,
-                            isBusy: isBusy,
-                            onPrimary: onPrimary,
-                            onSecondary: handleSecondary
-                        )
-                        .padding(.horizontal, CYDS.Space.x6)
-                        .transition(modalTransition)
-                        .accessibilityAction(.escape) { dismissIfIdle() }
+                onSecondary: {
+                    if let onSecondary {
+                        onSecondary()
+                    } else {
+                        isPresented.wrappedValue = false
                     }
                 }
-            }
-            .cyHaptic(.impactLight, trigger: isPresented, where: CYHapticTransition.turnedOn)
-            .animation(animation, value: isPresented)
-    }
-
-    private var modalTransition: AnyTransition {
-        reduceMotion
-            ? .opacity
-            : .opacity.combined(with: .scale(scale: 0.94))
-    }
-
-    private var animation: Animation? {
-        let token: CYMotion.Token = isPresented ? .enter : .exit
-        return token.resolved(reduceMotion: reduceMotion)
-    }
-
-    private func handleSecondary() {
-        if let onSecondary {
-            onSecondary()
-        } else {
-            isPresented = false
+            )
         }
-    }
-
-    private func dismissIfIdle() {
-        guard !isBusy else { return }
-        isPresented = false
     }
 }
 
@@ -2344,67 +2214,22 @@ struct CYRevolutBottomInfoCard: View {
         self.onConfirm = onConfirm
     }
 
+    /// Liquid Dark (12-10): drawn by `CYInsetSheet` (radius 40, grabber, centred bold title, grey body, optional
+    /// blue text link, one white primary).
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.floatingSheet, style: .continuous)
-        return VStack(spacing: CYDS.Space.x4) {
-            copyBlock
+        CYInsetSheet(verbatimTitle: title, verbatimMessage: message, verbatimPrimary: confirmTitle, onPrimary: onConfirm) {
             if let linkTitle, !linkTitle.isEmpty, let onLink {
-                Button {
-                    CYHaptics.selection.play()
-                    onLink()
-                } label: {
+                Button(action: onLink) {
                     Text(verbatim: linkTitle)
                 }
                 .buttonStyle(CYDSButtonStyle(kind: .text, size: .l, fullWidth: false))
             }
-            Button {
-                CYHaptics.impactLight.play()
-                onConfirm()
-            } label: {
-                Text(verbatim: confirmTitle)
-            }
-            .buttonStyle(CYDSButtonStyle(kind: .primary, size: .l, fullWidth: true))
-            .padding(.top, CYDS.Space.x1)
         }
-        .padding(.horizontal, CYDS.Space.x5)
-        .padding(.top, CYDS.Space.x6)
-        .padding(.bottom, CYDS.Space.x5)
-        .frame(maxWidth: .infinity)
-        .foregroundStyle(CYDS.Tone.text)
-        .tint(CYDS.Tone.accent)
-        .background(CYDS.Tone.card, in: shape)
-        .overlay {
-            shape
-                .strokeBorder(CYDS.Tone.text.opacity(0.08), lineWidth: CYDS.Size.hairline)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
-        .clipShape(shape)
-        .environment(\.colorScheme, .dark)
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
-    }
-
-    private var copyBlock: some View {
-        VStack(spacing: CYDS.Space.x2) {
-            Text(verbatim: title)
-                .cyText(CYDS.TypeRole.sheetTitle)
-                .foregroundStyle(CYDS.Tone.text)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            Text(verbatim: message)
-                .cyText(CYDS.TypeRole.callout)
-                .foregroundStyle(CYDS.Tone.text2)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity)
     }
 }
 
 extension View {
-    /// Presents `CYRevolutBottomInfoCard` floating 12 pt inset from the screen edges over a dark dimmed scrim.
+    /// Presents `CYRevolutBottomInfoCard` as a Liquid inset sheet, 16 pt from the screen edges over a dimmed page.
     func cyRevolutBottomInfoCard(
         isPresented: Binding<Bool>,
         title: String,
@@ -2437,56 +2262,19 @@ private struct CYRevolutBottomInfoCardModifier: ViewModifier {
     let confirmTitle: String
     let onConfirm: (() -> Void)?
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
+    /// Liquid Dark (12-10): the compact inset sheet (`.cyInsetSheet`): 16 pt from the sides and the bottom, the page
+    /// dimmed to 45 %, drag down or tap outside to close.
     func body(content: Content) -> some View {
-        content
-            .overlay {
-                if isPresented {
-                    ZStack(alignment: .bottom) {
-                        CYDS.Tone.scrim
-                            .ignoresSafeArea()
-                            .onTapGesture { isPresented = false }
-                            .accessibilityHidden(true)
-
-                        CYRevolutBottomInfoCard(
-                            title: title,
-                            message: message,
-                            linkTitle: linkTitle,
-                            onLink: onLink,
-                            confirmTitle: confirmTitle,
-                            onConfirm: handleConfirm
-                        )
-                        .padding(.horizontal, CYDS.Space.x3)
-                        .padding(.bottom, CYDS.Space.x3)
-                        .gesture(swipeDownDismissGesture)
-                        .transition(cardTransition)
-                        .accessibilityAction(.escape) { isPresented = false }
-                    }
-                }
-            }
-            .cyHaptic(.impactLight, trigger: isPresented, where: CYHapticTransition.turnedOn)
-            .animation(animation, value: isPresented)
-    }
-
-    private var cardTransition: AnyTransition {
-        reduceMotion
-            ? .opacity
-            : .move(edge: .bottom).combined(with: .opacity)
-    }
-
-    private var animation: Animation? {
-        let token: CYMotion.Token = isPresented ? .smooth : .exit
-        return token.resolved(reduceMotion: reduceMotion)
-    }
-
-    private var swipeDownDismissGesture: some Gesture {
-        DragGesture(minimumDistance: 12)
-            .onEnded { value in
-                if value.translation.height > 44 {
-                    isPresented = false
-                }
-            }
+        content.cyInsetSheet(isPresented: $isPresented) {
+            CYRevolutBottomInfoCard(
+                title: title,
+                message: message,
+                linkTitle: linkTitle,
+                onLink: onLink,
+                confirmTitle: confirmTitle,
+                onConfirm: handleConfirm
+            )
+        }
     }
 
     private func handleConfirm() {

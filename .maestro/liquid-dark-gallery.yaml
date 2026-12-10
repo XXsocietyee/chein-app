@@ -1,0 +1,57 @@
+appId: invalid.example.questify.ios
+---
+# Liquid Dark gallery (design system v3 §11, cloud-1209 std-components) through the DEBUG fixture
+# liquid-dark-gallery (DesignFixtureRegistry.make -> LiquidDarkGalleryFixture). Screenshots only: no typed text,
+# payment or host URL. DEBUG builds only. Run once per language (-AppleLanguages "(en)" / "(zh-Hans)").
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      "--design-fixture": "liquid-dark-gallery"
+- extendedWaitUntil:
+    visible:
+      id: "liquid.gallery.back"
+    timeout: 20000
+- takeScreenshot: liquid-dark-gallery-01-top
+- scroll
+- takeScreenshot: liquid-dark-gallery-02
+- scroll
+- takeScreenshot: liquid-dark-gallery-03
+- scroll
+- takeScreenshot: liquid-dark-gallery-04
+- scroll
+- takeScreenshot: liquid-dark-gallery-05
+- scroll
+- takeScreenshot: liquid-dark-gallery-06
+- launchApp:
+    stopApp: true
+    arguments:
+      "--design-fixture": "liquid-dark-gallery-dialog"
+- extendedWaitUntil:
+    visible:
+      id: "liquid.gallery.back"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: liquid-dark-gallery-dialog
+- launchApp:
+    stopApp: true
+    arguments:
+      "--design-fixture": "liquid-dark-gallery-sheet"
+- extendedWaitUntil:
+    visible:
+      id: "liquid.gallery.back"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: liquid-dark-gallery-inset-sheet
+- launchApp:
+    stopApp: true
+    arguments:
+      "--design-fixture": "liquid-dark-gallery-search"
+- waitForAnimationToEnd
+- takeScreenshot: liquid-dark-gallery-search-sheet
+- launchApp:
+    stopApp: true
+    arguments:
+      "--design-fixture": "liquid-dark-gallery-keypad"
+- waitForAnimationToEnd
+- takeScreenshot: liquid-dark-gallery-keypad

@@ -4815,6 +4815,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "AB2F28F1134AA9B7D2A28CAE";
 		};
+		"6EC799632DCFDEBA552089ED" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/DesignFixtures/LiquidDarkGalleryFixture.swift";
+			"sourceTree" = "<group>";
+		};
+		"F903CDA96922746CE610A61A" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "6EC799632DCFDEBA552089ED";
+		};
 		"73139D21DCAF38FDE56E82E6" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -5804,6 +5814,46 @@
 		"34B07451BBD5665497DF6B16" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "B2D607A583630FE813CF9E91";
+		};
+		"348E606286D1EE65D675182C" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/DesignSystem/CYLiquidTokens.swift";
+			"sourceTree" = "<group>";
+		};
+		"0BF7701CF0D843366B090BD7" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "348E606286D1EE65D675182C";
+		};
+		"D222B47F35F01B1700DAA0EC" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/DesignSystem/CYLiquidSurfaces.swift";
+			"sourceTree" = "<group>";
+		};
+		"A2D3CFF1AE6BA914C0043B14" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "D222B47F35F01B1700DAA0EC";
+		};
+		"DBCE5772B63183CEFC8D802A" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/DesignSystem/CYLiquidPopups.swift";
+			"sourceTree" = "<group>";
+		};
+		"C813E3A876ED403FE5E49B98" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "DBCE5772B63183CEFC8D802A";
+		};
+		"C6407EC6A607959BDF1BAA42" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/DesignSystem/CYLiquidControls.swift";
+			"sourceTree" = "<group>";
+		};
+		"4D6FF51F3ABB32B5C2DB9B2F" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "C6407EC6A607959BDF1BAA42";
 		};
 		"FBEDF7F7BD7EF4557330170D" = {
 			"isa" = "PBXFileReference";
@@ -46454,6 +46504,7 @@
 				"0CB6B32D71516C0F00352677",
 				"68BA70D72F984BA796A11DFF",
 				"AB2F28F1134AA9B7D2A28CAE",
+				"6EC799632DCFDEBA552089ED",
 				"73139D21DCAF38FDE56E82E6",
 				"3FE5EE80EF2001B208EDCDF7",
 				"11191791AA1F7B03355CE949",
@@ -46553,6 +46604,10 @@
 				"5779DCAD604CCD292847057D",
 				"3EE2AD13294250DBCA446197",
 				"B2D607A583630FE813CF9E91",
+				"348E606286D1EE65D675182C",
+				"D222B47F35F01B1700DAA0EC",
+				"DBCE5772B63183CEFC8D802A",
+				"C6407EC6A607959BDF1BAA42",
 				"FBEDF7F7BD7EF4557330170D",
 				"DEE5CC5982E4628CD8156B5C",
 				"2786BF0E7B2FBE6C138009FD",
@@ -52387,6 +52442,7 @@
 				"7E20C58C75FE0A0D06714094",
 				"09E7E5BECF9903C0D1E5E2A2",
 				"F5F75EDEBBDCF86DC2C80F40",
+				"F903CDA96922746CE610A61A",
 				"BB381FE5A5D4B8745B3C083C",
 				"4B3A410FA9C13C48D2A20FAE",
 				"C0646B36E04A87E72F5A81E6",
@@ -52486,6 +52542,10 @@
 				"D3823A44976BDBD5280E89C7",
 				"D7D02A48340C871CF11B53E1",
 				"34B07451BBD5665497DF6B16",
+				"0BF7701CF0D843366B090BD7",
+				"A2D3CFF1AE6BA914C0043B14",
+				"C813E3A876ED403FE5E49B98",
+				"4D6FF51F3ABB32B5C2DB9B2F",
 				"C6B44FBE4E005B5CB7B306F3",
 				"584EFECB98791FE3DB9544F9",
 				"6A3489DE4F752A220CBE9916",
@@ -56842,7 +56902,7 @@
 				"CODE_SIGN_ENTITLEMENTS" = "$(QUESTIFY_APP_ENTITLEMENTS_$(QUESTIFY_ASSOCIATED_DOMAINS))";
 				"SWIFT_OPTIMIZATION_LEVEL" = "-O";
 				"DEBUG_INFORMATION_FORMAT" = "dwarf-with-dsym";
-				"EXCLUDED_SOURCE_FILE_NAMES" = "$(inherited) AppStoreReviewDemoAccountAndFixtureSectionView.swift ActivityListEmptyFixture.swift AlbumFixtures.swift AppStoreScreenshotHarness.swift CarouselFixtures.swift ChannelCloud1209Fixtures.swift CityKitFixtures.swift ClubCardFixtures.swift CoopInviteDesignFixtures.swift CoopInviteDetailDesignFixtures.swift CoopListDesignFixtures.swift CoopNearbyDesignFixtures.swift CoopSettlementDesignFixtures.swift Cur3UITestFixtures.swift Cur4Fixtures.swift Cur7Fixtures.swift Cur9Fixtures.swift CurFixtures2.swift CurFixtures3.swift CurFixtures5.swift CurFixtures6.swift CurFixtures8.swift D2Fixtures.swift D4Fixtures.swift D6Fixtures.swift DesignFixtureRegistry.swift DesignFixtureReleaseExclusionAudit.swift DesignKitFixture.swift E1BundleFixtures.swift E1Fixtures.swift E1TicketFixtures.swift E2CityFixtures.swift E2Fixtures.swift E2PermissionPrimerFixtures.swift E3Fixtures.swift E3ShareFixtures.swift E4CelebrationFixtures.swift E4LoadingFixtures.swift E4PurchaseFixtures.swift E5Fixtures.swift E5bFixtures.swift E5cFixtures.swift FixR3PlayRoamBFixtures.swift GParityFixtures.swift GameplayPiecesFixtures.swift HomeActivityListFixtures.swift IAFixtures.swift IMRecipientPreviewFixtures.swift KitGalleryFixture.swift MemberAreaPopupFixtures.swift MerchantAreaPopupCloseFixtures.swift MerchantAreaPopupFixtures.swift MerchantConsoleFixtures.swift MotionLabFixture.swift NewFeatureFixtures.swift OfficialDetailDesignFixtures.swift OfficialInboxDesignFixtures.swift OfficialOrganizerDesignFixtures.swift OfficialPublishedDesignFixtures.swift OnboardingFixtures.swift OrdersWalletFixtures.swift ParityShotsFixtures.swift PlayAreaPopupCloseFixtures.swift PlayAreaPopupFixtures.swift PopupsSocialFixtures.swift PremergeChineseFixtures.swift PublishDesignFixtures.swift QRScanFixtures.swift R3InPlaceKitFixtures.swift R4PlayFlowFixtures.swift RegistrationAppPayFixtures.swift RoamFixtures.swift RoamMapHomeFixture.swift RoamR3NearbyFixture.swift RoamR3PoiFixture.swift RoamR3RoutesFixture.swift RoamStampCollectedFixture.swift SnapshotGapFixtures.swift SquareDetailDesignFixtures.swift TeamDetailDesignFixtures.swift TeamJoinDesignFixtures.swift UGCSafetyFixtures.swift WaveFixtures.swift XmasHuntFixtures.swift";
+				"EXCLUDED_SOURCE_FILE_NAMES" = "$(inherited) AppStoreReviewDemoAccountAndFixtureSectionView.swift ActivityListEmptyFixture.swift AlbumFixtures.swift AppStoreScreenshotHarness.swift CarouselFixtures.swift ChannelCloud1209Fixtures.swift CityKitFixtures.swift ClubCardFixtures.swift CoopInviteDesignFixtures.swift CoopInviteDetailDesignFixtures.swift CoopListDesignFixtures.swift CoopNearbyDesignFixtures.swift CoopSettlementDesignFixtures.swift Cur3UITestFixtures.swift Cur4Fixtures.swift Cur7Fixtures.swift Cur9Fixtures.swift CurFixtures2.swift CurFixtures3.swift CurFixtures5.swift CurFixtures6.swift CurFixtures8.swift D2Fixtures.swift D4Fixtures.swift D6Fixtures.swift DesignFixtureRegistry.swift DesignFixtureReleaseExclusionAudit.swift DesignKitFixture.swift E1BundleFixtures.swift E1Fixtures.swift E1TicketFixtures.swift E2CityFixtures.swift E2Fixtures.swift E2PermissionPrimerFixtures.swift E3Fixtures.swift E3ShareFixtures.swift E4CelebrationFixtures.swift E4LoadingFixtures.swift E4PurchaseFixtures.swift E5Fixtures.swift E5bFixtures.swift E5cFixtures.swift FixR3PlayRoamBFixtures.swift GParityFixtures.swift GameplayPiecesFixtures.swift HomeActivityListFixtures.swift IAFixtures.swift IMRecipientPreviewFixtures.swift KitGalleryFixture.swift LiquidDarkGalleryFixture.swift MemberAreaPopupFixtures.swift MerchantAreaPopupCloseFixtures.swift MerchantAreaPopupFixtures.swift MerchantConsoleFixtures.swift MotionLabFixture.swift NewFeatureFixtures.swift OfficialDetailDesignFixtures.swift OfficialInboxDesignFixtures.swift OfficialOrganizerDesignFixtures.swift OfficialPublishedDesignFixtures.swift OnboardingFixtures.swift OrdersWalletFixtures.swift ParityShotsFixtures.swift PlayAreaPopupCloseFixtures.swift PlayAreaPopupFixtures.swift PopupsSocialFixtures.swift PremergeChineseFixtures.swift PublishDesignFixtures.swift QRScanFixtures.swift R3InPlaceKitFixtures.swift R4PlayFlowFixtures.swift RegistrationAppPayFixtures.swift RoamFixtures.swift RoamMapHomeFixture.swift RoamR3NearbyFixture.swift RoamR3PoiFixture.swift RoamR3RoutesFixture.swift RoamStampCollectedFixture.swift SnapshotGapFixtures.swift SquareDetailDesignFixtures.swift TeamDetailDesignFixtures.swift TeamJoinDesignFixtures.swift UGCSafetyFixtures.swift WaveFixtures.swift XmasHuntFixtures.swift";
 			};
 			"baseConfigurationReference" = "2DE2C287CCE985622F66EC30";
 		};
