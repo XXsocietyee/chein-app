@@ -738,13 +738,11 @@ extension EnvironmentValues {
                 }
             }
             else if !pointsLedgerUntrusted, hasLocalMore, model.pager.hasLoadedPage, reader.isConfigured, reader.scope != nil {
-                Button("wallet.loadMore") { shownCount += Self.pointsPageSize }
-                    .buttonStyle(.cy(.secondary))
+                Button("wallet.loadMore") { shownCount += Self.pointsPageSize }.buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("wallet.ledger.loadMore")
             }
             else if !pointsLedgerUntrusted, model.pager.hasLoadedPage, model.pager.hasMore, !model.pager.failed, reader.isConfigured, reader.scope != nil {
-                Button("wallet.loadMore") { Task { await model.load(reader, kind: kind) } }
-                    .buttonStyle(.cy(.secondary))
+                Button("wallet.loadMore") { Task { await model.load(reader, kind: kind) } }.buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("wallet.ledger.loadMore")
                     // R7-PC-D4-4 (MP income-detail.js:39-42 onReachBottom): the next page loads when the end scrolls in;
                     // the button stays as the fallback.
