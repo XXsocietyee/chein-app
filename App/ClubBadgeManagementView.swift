@@ -443,12 +443,15 @@ import SwiftUI
 /// G2 pages-ops: the Core draft returns the MP sentence (pages/club/utils/club-badge.js:59-61); show it in the reader's
 /// language through the catalog. An unknown sentence is shown as given.
 enum ClubBadgeValidationCopy {
+    /// Core sentence → catalog key (i18n r2 lookup table: the sentence is matched, never shown as is).
+    private static let keys: [String: String] = [
+        "请填写勋章名": "clubBadge.validation.nameRequired",
+        "勋章名最多 120 个字": "clubBadge.validation.nameTooLong",
+        "说明最多 255 个字": "clubBadge.validation.descTooLong",
+    ]
+
     static func localized(_ message: String, locale: Locale) -> String {
-        switch message {
-        case "请填写勋章名": return appLocalized("clubBadge.validation.nameRequired", locale: locale)
-        case "勋章名最多 120 个字": return appLocalized("clubBadge.validation.nameTooLong", locale: locale)
-        case "说明最多 255 个字": return appLocalized("clubBadge.validation.descTooLong", locale: locale)
-        default: return message
-        }
+        guard let key = keys[message] else { return message }
+        return appLocalized(String.LocalizationValue(stringLiteral: key), locale: locale)
     }
 }

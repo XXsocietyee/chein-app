@@ -187,7 +187,7 @@ import SwiftUI
                 CYFactRow(label: Text(verbatim: copy("每次到访租金（基础）", "Rent per visit (base)")),
                           value: points(card?.estimatedYield ?? CityMonopolyRules.rent(tier: tier, level: level, weathered: decay == .weathered)))
                 if let next = CityMonopolyRules.upgradeCost(tier: tier, fromLevel: level) {
-                    CYFactRow(label: Text(verbatim: copy("升到 " + CYLevelText.text(level + 1), "Upgrade to " + CYLevelText.text(level + 1))), value: points(next))
+                    CYFactRow(label: Text("city.territory.upgradeTo \(CYLevelText.text(level + 1))"), value: points(next))
                 }
                 CYFactRow(label: Text(verbatim: copy("挑战费", "Challenge fee")),
                           value: points(CityMonopolyRules.challengeFee(invested: card?.invested ?? CityMonopolyRules.invested(tier: tier, level: level),

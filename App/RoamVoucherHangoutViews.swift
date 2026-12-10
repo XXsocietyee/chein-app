@@ -45,14 +45,14 @@ enum CYHangoutTaxonomy: String, CaseIterable, Identifiable, Hashable, Sendable {
 
     var id: String { rawValue }
 
-    var title: String {
+    var title: LocalizedStringKey {
         switch self {
-        case .all: return "全部"
-        case .cafe: return "咖啡茶饮"
-        case .bar: return "小酒馆"
-        case .venue: return "展演空间"
-        case .bookstore: return "书店买手"
-        case .nightwalk: return "城市夜游"
+        case .all: return "roam.hangout.taxonomy.all"
+        case .cafe: return "roam.hangout.taxonomy.cafe"
+        case .bar: return "roam.hangout.taxonomy.bar"
+        case .venue: return "roam.hangout.taxonomy.venue"
+        case .bookstore: return "roam.hangout.taxonomy.bookstore"
+        case .nightwalk: return "roam.hangout.taxonomy.nightwalk"
         }
     }
 
@@ -67,14 +67,14 @@ enum CYHangoutTaxonomy: String, CaseIterable, Identifiable, Hashable, Sendable {
         }
     }
 
-    var subtitle: String {
+    var subtitle: LocalizedStringKey {
         switch self {
-        case .all: return "附近全部城市聚会"
-        case .cafe: return "手冲 · 特调 · 午后漫谈"
-        case .bar: return "精酿 · 爵士 · 微醺夜话"
-        case .venue: return "看展 · 演出 · 剧场同好"
-        case .bookstore: return "独立书店 · 选物 · 城市漫步"
-        case .nightwalk: return "滨江夜行 · 街头摄影 · 城市光影"
+        case .all: return "roam.hangout.taxonomy.all.subtitle"
+        case .cafe: return "roam.hangout.taxonomy.cafe.subtitle"
+        case .bar: return "roam.hangout.taxonomy.bar.subtitle"
+        case .venue: return "roam.hangout.taxonomy.venue.subtitle"
+        case .bookstore: return "roam.hangout.taxonomy.bookstore.subtitle"
+        case .nightwalk: return "roam.hangout.taxonomy.nightwalk.subtitle"
         }
     }
 }
@@ -92,7 +92,7 @@ struct CYHangoutTaxonomyBar: View {
                 HStack(spacing: CYDS.Space.x2) {
                     ForEach(CYHangoutTaxonomy.allCases) { category in
                         CYChip(
-                            verbatim: category.title,
+                            category.title,
                             systemImage: category.systemImage,
                             count: counts[category],
                             isSelected: selection == category
@@ -115,7 +115,7 @@ struct CYHangoutTaxonomyBar: View {
                     .imageScale(.small)
                     .foregroundStyle(CYDS.Tone.text)
                     .accessibilityHidden(true)
-                Text(verbatim: selection.subtitle)
+                Text(selection.subtitle)
                     .cyText(.meta)
                     .foregroundStyle(CYDS.Tone.text2)
                 Spacer(minLength: 0)
@@ -143,63 +143,69 @@ struct CYHangoutGatheringItem: Identifiable, Hashable, Sendable {
     var joinedCount: Int { participantNames.count }
     var remainingSlots: Int { max(0, capacity - joinedCount) }
 
-    static let curatedSamples: [CYHangoutGatheringItem] = [
-        CYHangoutGatheringItem(
-            id: "hangout-cafe-1",
-            taxonomy: .cafe,
-            title: "安福路手冲拼豆与胶片闲聊",
-            spotName: "永康路 · 独立咖啡馆",
-            distanceText: "320m",
-            timeText: "今天 15:30",
-            hostName: "林屿",
-            participantNames: ["林屿", "阿梨", "陈默"],
-            capacity: 5
-        ),
-        CYHangoutGatheringItem(
-            id: "hangout-bar-1",
-            taxonomy: .bar,
-            title: "黑胶爵士微醺拼桌局",
-            spotName: "巨鹿路 · 隐秘小酒馆",
-            distanceText: "680m",
-            timeText: "今晚 20:30",
-            hostName: "周骁",
-            participantNames: ["周骁", "苏白", "陆念", "嘉禾"],
-            capacity: 6
-        ),
-        CYHangoutGatheringItem(
-            id: "hangout-venue-1",
-            taxonomy: .venue,
-            title: "当代影像展同行导览与映后谈",
-            spotName: "西岸 · 艺术展演空间",
-            distanceText: "1.2km",
-            timeText: "明天 14:00",
-            hostName: "沈清",
-            participantNames: ["沈清", "言蹊"],
-            capacity: 4
-        ),
-        CYHangoutGatheringItem(
-            id: "hangout-bookstore-1",
-            taxonomy: .bookstore,
-            title: "独立书店盲选一本书交换计划",
-            spotName: "愚园路 · 书店买手集合店",
-            distanceText: "540m",
-            timeText: "周六 16:00",
-            hostName: "夏至",
-            participantNames: ["夏至", "南风", "清和"],
-            capacity: 6
-        ),
-        CYHangoutGatheringItem(
-            id: "hangout-nightwalk-1",
-            taxonomy: .nightwalk,
-            title: "苏州河沿岸城市夜游与霓虹扫街",
-            spotName: "北外滩 · 河畔步道起点",
-            distanceText: "850m",
-            timeText: "今晚 21:00",
-            hostName: "顾城",
-            participantNames: ["顾城", "北辰", "知秋"],
-            capacity: 8
-        )
-    ]
+    /// The Hangout v2 sample gatherings shown while hangouts are unavailable, in the reader's language.
+    static func curatedSamples(locale: Locale) -> [CYHangoutGatheringItem] {
+        func text(_ key: String) -> String { appLocalized(String.LocalizationValue(stringLiteral: key), locale: locale) }
+        func distance(_ meters: Double) -> String { LocaleDisplay.distance(meters: meters, locale: locale) ?? "" }
+        func names(_ keys: [String]) -> [String] { keys.map { text("roam.hangout.sample.name.\($0)") } }
+        return [
+            CYHangoutGatheringItem(
+                id: "hangout-cafe-1",
+                taxonomy: .cafe,
+                title: text("roam.hangout.sample.cafe.title"),
+                spotName: text("roam.hangout.sample.cafe.spot"),
+                distanceText: distance(320),
+                timeText: text("roam.hangout.sample.cafe.time"),
+                hostName: text("roam.hangout.sample.name.linyu"),
+                participantNames: names(["linyu", "ali", "chenmo"]),
+                capacity: 5
+            ),
+            CYHangoutGatheringItem(
+                id: "hangout-bar-1",
+                taxonomy: .bar,
+                title: text("roam.hangout.sample.bar.title"),
+                spotName: text("roam.hangout.sample.bar.spot"),
+                distanceText: distance(680),
+                timeText: text("roam.hangout.sample.bar.time"),
+                hostName: text("roam.hangout.sample.name.zhouxiao"),
+                participantNames: names(["zhouxiao", "subai", "lunian", "jiahe"]),
+                capacity: 6
+            ),
+            CYHangoutGatheringItem(
+                id: "hangout-venue-1",
+                taxonomy: .venue,
+                title: text("roam.hangout.sample.venue.title"),
+                spotName: text("roam.hangout.sample.venue.spot"),
+                distanceText: distance(1200),
+                timeText: text("roam.hangout.sample.venue.time"),
+                hostName: text("roam.hangout.sample.name.shenqing"),
+                participantNames: names(["shenqing", "yanxi"]),
+                capacity: 4
+            ),
+            CYHangoutGatheringItem(
+                id: "hangout-bookstore-1",
+                taxonomy: .bookstore,
+                title: text("roam.hangout.sample.bookstore.title"),
+                spotName: text("roam.hangout.sample.bookstore.spot"),
+                distanceText: distance(540),
+                timeText: text("roam.hangout.sample.bookstore.time"),
+                hostName: text("roam.hangout.sample.name.xiazhi"),
+                participantNames: names(["xiazhi", "nanfeng", "qinghe"]),
+                capacity: 6
+            ),
+            CYHangoutGatheringItem(
+                id: "hangout-nightwalk-1",
+                taxonomy: .nightwalk,
+                title: text("roam.hangout.sample.nightwalk.title"),
+                spotName: text("roam.hangout.sample.nightwalk.spot"),
+                distanceText: distance(850),
+                timeText: text("roam.hangout.sample.nightwalk.time"),
+                hostName: text("roam.hangout.sample.name.gucheng"),
+                participantNames: names(["gucheng", "beichen", "zhiqiu"]),
+                capacity: 8
+            )
+        ]
+    }
 }
 
 /// Shared host + participant avatar stack used across Hangout v2 and Nearby Teams cards.
@@ -231,11 +237,11 @@ struct CYHangoutAvatarStack: View {
                 }
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: "\(hostName) 发起")
+                Text("roam.hangout.hostedBy \(hostName)")
                     .cyText(.meta, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text)
-                    .lineLimit(1)
-                Text(verbatim: "\(displayCount)/\(capacity) 人在局")
+                    .lineLimit(2)
+                Text("roam.hangout.inCount \(displayCount) \(capacity)")
                     .cyText(.caption, monospacedDigit: true)
                     .foregroundStyle(CYDS.Tone.text2)
             }
@@ -264,7 +270,7 @@ struct CYHangoutCard: View {
             Divider()
             participantRow
             CYButton(variant: isJoined ? .secondary : .primary, action: onToggleJoin) {
-                Text(verbatim: isJoined ? "已加入 · 取消报名" : "报名入局")
+                Text(isJoined ? "roam.hangout.joined.cancel" : "roam.hangout.join")
             }
         }
         .padding(CYDS.Space.x4)
@@ -279,7 +285,7 @@ struct CYHangoutCard: View {
                 .imageScale(.small)
                 .foregroundStyle(CYDS.Tone.accent)
                 .accessibilityHidden(true)
-            Text(verbatim: item.taxonomy.title)
+            Text(item.taxonomy.title)
                 .cyText(.label, weight: .semibold)
                 .foregroundStyle(CYDS.Tone.text)
             Spacer(minLength: CYDS.Space.x2)
@@ -316,7 +322,7 @@ struct CYHangoutCard: View {
                 Text(verbatim: item.spotName)
                     .cyText(.bodyCompact)
                     .foregroundStyle(CYDS.Tone.text2)
-                    .lineLimit(1)
+                    .lineLimit(2)
             }
         }
     }
@@ -330,7 +336,7 @@ struct CYHangoutCard: View {
                 extraJoined: isJoined
             )
             Spacer(minLength: CYDS.Space.x2)
-            Text(verbatim: spotsLeft > 0 ? "余 \(spotsLeft) 位" : "已满员")
+            Text(spotsLeft > 0 ? "roam.hangout.spotsLeft \(spotsLeft)" : "roam.hangout.full")
                 .cyText(.meta, weight: .semibold, monospacedDigit: true)
                 .foregroundStyle(spotsLeft > 0 ? CYDS.Tone.success : CYDS.Tone.text2)
         }
@@ -341,8 +347,9 @@ struct RoamHangoutUnavailableView: View {
     @State private var selectedTaxonomy: CYHangoutTaxonomy = .all
     @State private var joinedIDs: Set<String> = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
 
-    private let items = CYHangoutGatheringItem.curatedSamples
+    private var items: [CYHangoutGatheringItem] { CYHangoutGatheringItem.curatedSamples(locale: locale) }
 
     private var filteredItems: [CYHangoutGatheringItem] {
         guard selectedTaxonomy != .all else { return items }

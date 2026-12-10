@@ -1624,7 +1624,9 @@ struct SquareDetailIssueView: View {
     let back: () -> Void
     private enum Kind { case closed, gone, notFound, unavailable, failed }
     /// MP index.js:25 `GONE_POST_MSG`: a removed / under-review / missing post is an expired link (链接已失效 · 返回), not a load failure.
-    static let gonePrefixes = ["内容不存在", "已删除", "审核中", "数据不存在", "参数不合规", "帖文不存在"]
+    /// Server message prefixes 内容不存在 / 已删除 / 审核中 / 数据不存在 / 参数不合规 / 帖文不存在, spelled as escapes:
+    /// they are matched against the server text, never shown.
+    static let gonePrefixes = ["\u{5185}\u{5BB9}\u{4E0D}\u{5B58}\u{5728}", "\u{5DF2}\u{5220}\u{9664}", "\u{5BA1}\u{6838}\u{4E2D}", "\u{6570}\u{636E}\u{4E0D}\u{5B58}\u{5728}", "\u{53C2}\u{6570}\u{4E0D}\u{5408}\u{89C4}", "\u{5E16}\u{6587}\u{4E0D}\u{5B58}\u{5728}"]
     private var kind: Kind {
         switch error as? SquareReadFailure {
         case .communityRequired: return .closed

@@ -27,10 +27,14 @@ extension View {
 /// Cinematic city-roam opening overlay: concentric radar / fog-parting pulse rings,
 /// city coordinate & title reveal, and smooth fade-out or tap-to-enter.
 @MainActor struct CYRoamOpeningIntroOverlay: View {
-    var cityName: String = "城市漫游"
+    /// nil shows the translated 城市漫游 / "City roam" title.
+    var cityName: String? = nil
     var coordinateText: String = "31.2304° N · 121.4737° E"
-    var subtitle: String = "拨开迷雾，记录你的每一步"
+    /// nil shows the translated default line.
+    var subtitle: String? = nil
     var autoDismiss: Bool = false
+    private var cityTitle: Text { cityName.map { Text(verbatim: $0) } ?? Text("roam.opening.cityFallback") }
+    private var subtitleText: Text { subtitle.map { Text(verbatim: $0) } ?? Text("roam.opening.subtitle") }
     let onDismiss: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -112,11 +116,11 @@ extension View {
             Text(verbatim: coordinateText)
                 .cyText(.caption, monospacedDigit: true)
                 .foregroundStyle(CYNight.lantern)
-            Text(verbatim: cityName)
+            cityTitle
                 .cyText(.display)
                 .foregroundStyle(CYDS.Tone.text)
                 .multilineTextAlignment(.center)
-            Text(verbatim: subtitle)
+            subtitleText
                 .cyText(.bodyCompact)
                 .foregroundStyle(CYDS.Tone.text2)
                 .multilineTextAlignment(.center)
@@ -131,12 +135,12 @@ extension View {
             Button {
                 triggerDismiss()
             } label: {
-                Text(verbatim: "进入漫游")
+                Text("roam.opening.enter")
             }
             .buttonStyle(.cy(.primary))
             .accessibilityIdentifier("roam.opening.enter")
 
-            Text(verbatim: "轻点任意处进入")
+            Text("roam.opening.tapHint")
                 .cyText(.meta)
                 .foregroundStyle(CYDS.Tone.text3)
         }

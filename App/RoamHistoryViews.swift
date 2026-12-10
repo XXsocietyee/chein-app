@@ -224,7 +224,7 @@ import SwiftUI
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: CYDS.Space.x2) {
                 CYChip(
-                    verbatim: "合并历史",
+                    "roam.history.merged.chip",
                     systemImage: "list.bullet.rectangle",
                     count: records.isEmpty ? nil : records.count,
                     isSelected: showMergedHistory
@@ -235,7 +235,7 @@ import SwiftUI
                 .accessibilityIdentifier("roam.history.merged.open")
 
                 CYChip(
-                    verbatim: "附近队伍地图",
+                    "roam.history.nearbyTeamsMap.chip",
                     systemImage: "map",
                     isSelected: showNearbyTeamsMap
                 ) {
@@ -252,7 +252,7 @@ import SwiftUI
         var localRows: [MergedRoamHistoryRow] = []
         var remoteRows: [MergedRoamHistoryRow] = []
         for record in records {
-            let title = record.meaningfulZone ?? record.dateLine ?? record.date ?? "城市漫游"
+            let title = record.meaningfulZone ?? record.dateLine ?? record.date ?? appLocalized("roam.history.fallbackTitle", locale: historyLocale)
             let row = MergedRoamHistoryRow(
                 id: "roam-\(record.ts)",
                 sessionID: record.serverSessionID.map(String.init),
@@ -282,8 +282,8 @@ import SwiftUI
                 pins.append(
                     NearbyTeamMapPin(
                         id: pins.count + 1,
-                        teamName: label.isEmpty ? "漫游小队" : "\(label) · 漫游小队",
-                        leaderName: "城瘾领队",
+                        teamName: label.isEmpty ? appLocalized("roam.history.pin.team", locale: historyLocale) : "\(label) · \(appLocalized("roam.history.pin.team", locale: historyLocale))",
+                        leaderName: appLocalized("roam.history.pin.leader", locale: historyLocale),
                         leaderAvatarURL: nil,
                         memberCount: 2,
                         capacity: 4,

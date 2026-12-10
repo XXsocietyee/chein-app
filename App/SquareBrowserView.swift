@@ -94,7 +94,7 @@ import SwiftUI
                         } label: {
                             HStack(spacing: CYDS.Space.x1) {
                                 Image(systemName: "trophy.fill")
-                                Text(verbatim: "达人榜")
+                                Text("square.talent.title")
                             }
                             .cyText(.label)
                             .foregroundStyle(CYDS.Tone.text)
@@ -690,13 +690,13 @@ private struct SquareBrowserStack<Content: View>: View {
 private enum CYTalentCategory: String, CaseIterable, Identifiable {
     case all, orienteering, freeExplore, mystery, roam
     var id: String { rawValue }
-    var title: String {
+    var title: LocalizedStringKey {
         switch self {
-        case .all: return "全部"
-        case .orienteering: return "城市定向"
-        case .freeExplore: return "自由探索"
-        case .mystery: return "剧情解谜"
-        case .roam: return "漫游集章"
+        case .all: return "square.talent.category.all"
+        case .orienteering: return "square.talent.category.orienteering"
+        case .freeExplore: return "square.talent.category.freeExplore"
+        case .mystery: return "square.talent.category.mystery"
+        case .roam: return "square.talent.category.roam"
         }
     }
     var systemImage: String {
@@ -739,56 +739,60 @@ private struct CYTalentCreator: Identifiable, Hashable {
         }
     }
 
-    static let curated: [CYTalentCreator] = [
-        CYTalentCreator(
-            id: 1001, rank: 1, name: "林深·城市夜行者", levelLabel: "L5 区域策划方",
-            city: "上海", clubName: "霓虹坐标俱乐部",
-            categories: [.orienteering, .mystery],
-            specialtyTags: ["夜行定向", "剧情解谜", "老建筑"],
-            bio: "专注上海梧桐区与外滩夜间实景解谜路线，累计策划 18 条城市定向剧本。",
-            routeCount: 18, playCount: 14620, featuredRoute: "《外滩午夜电报局》", coverAsset: .feNight
-        ),
-        CYTalentCreator(
-            id: 1002, rank: 2, name: "阿橘漫游记", levelLabel: "L4 城市运营者",
-            city: "成都", clubName: "巷子咖啡探索社",
-            categories: [.freeExplore, .roam],
-            specialtyTags: ["自由探索", "独立咖啡", "漫游集章"],
-            bio: "用脚步丈量成都玉林与望平街，把独立咖啡馆与街头风味串成随时可出发的漫游卡。",
-            routeCount: 14, playCount: 11280, featuredRoute: "《玉林手冲寻味图鉴》", coverAsset: .feCoffee
-        ),
-        CYTalentCreator(
-            id: 1003, rank: 3, name: "陈屿·档案室", levelLabel: "L4 城市运营者",
-            city: "北京", clubName: "胡同谜案社",
-            categories: [.mystery, .orienteering],
-            specialtyTags: ["剧情解谜", "历史考据", "双人合作"],
-            bio: "擅长将胡同历史与城市定向结合，每条路线都经过 5 轮实地步行校对。",
-            routeCount: 12, playCount: 9840, featuredRoute: "《鼓楼钟声失窃案》", coverAsset: .branchStory
-        ),
-        CYTalentCreator(
-            id: 1004, rank: 4, name: "苏禾集章局", levelLabel: "L3 成熟主理人",
-            city: "杭州", clubName: "西湖漫步联盟",
-            categories: [.roam, .freeExplore],
-            specialtyTags: ["漫游集章", "骑行散步", "小众书店"],
-            bio: "每周更新杭州运河与西湖隐秘打卡点，带你边走边点亮城市迷雾。",
-            routeCount: 11, playCount: 7530, featuredRoute: "《运河书店印记漫游》", coverAsset: .flavorStamp
-        ),
-        CYTalentCreator(
-            id: 1005, rank: 5, name: "陆鸣·定向实验室", levelLabel: "L3 成熟主理人",
-            city: "深圳", clubName: "湾区极客定向团",
-            categories: [.orienteering, .mystery],
-            specialtyTags: ["城市定向", "科技地标", "团队竞速"],
-            bio: "把深圳科技园与海岸线变成城市定向赛场，适合 4-8 人组队冲榜。",
-            routeCount: 9, playCount: 6490, featuredRoute: "《深湾异常坐标追踪》", coverAsset: .anomaly
-        ),
-        CYTalentCreator(
-            id: 1006, rank: 6, name: "白露骑行笔记", levelLabel: "L3 成熟主理人",
-            city: "广州", clubName: "珠江风物探索会",
-            categories: [.freeExplore, .roam],
-            specialtyTags: ["自由探索", "骑楼老街", "美食打卡"],
-            bio: "用一条轻松不赶路的自由探索路线，带你读懂东山口与永庆坊的烟火气。",
-            routeCount: 8, playCount: 5180, featuredRoute: "《东山口骑楼半日漫游》", coverAsset: .routeCity
-        )
-    ]
+    /// The curated creator list (MP talent/list sample), in the reader's language.
+    static func curated(locale: Locale) -> [CYTalentCreator] {
+        func text(_ key: String) -> String { appLocalized(String.LocalizationValue(stringLiteral: key), locale: locale) }
+        return [
+            CYTalentCreator(
+                id: 1001, rank: 1, name: text("square.talent.linshen.name"), levelLabel: text("square.talent.level.l5"),
+                city: text("square.talent.city.shanghai"), clubName: text("square.talent.linshen.club"),
+                categories: [.orienteering, .mystery],
+                specialtyTags: [text("square.talent.tag.nightOrienteering"), text("square.talent.tag.mystery"), text("square.talent.tag.oldBuildings")],
+                bio: text("square.talent.linshen.bio"),
+                routeCount: 18, playCount: 14620, featuredRoute: text("square.talent.linshen.route"), coverAsset: .feNight
+            ),
+            CYTalentCreator(
+                id: 1002, rank: 2, name: text("square.talent.ajyu.name"), levelLabel: text("square.talent.level.l4"),
+                city: text("square.talent.city.chengdu"), clubName: text("square.talent.ajyu.club"),
+                categories: [.freeExplore, .roam],
+                specialtyTags: [text("square.talent.tag.freeExplore"), text("square.talent.tag.indieCoffee"), text("square.talent.tag.roamStamps")],
+                bio: text("square.talent.ajyu.bio"),
+                routeCount: 14, playCount: 11280, featuredRoute: text("square.talent.ajyu.route"), coverAsset: .feCoffee
+            ),
+            CYTalentCreator(
+                id: 1003, rank: 3, name: text("square.talent.chenyu.name"), levelLabel: text("square.talent.level.l4"),
+                city: text("square.talent.city.beijing"), clubName: text("square.talent.chenyu.club"),
+                categories: [.mystery, .orienteering],
+                specialtyTags: [text("square.talent.tag.mystery"), text("square.talent.tag.history"), text("square.talent.tag.duo")],
+                bio: text("square.talent.chenyu.bio"),
+                routeCount: 12, playCount: 9840, featuredRoute: text("square.talent.chenyu.route"), coverAsset: .branchStory
+            ),
+            CYTalentCreator(
+                id: 1004, rank: 4, name: text("square.talent.suhe.name"), levelLabel: text("square.talent.level.l3"),
+                city: text("square.talent.city.hangzhou"), clubName: text("square.talent.suhe.club"),
+                categories: [.roam, .freeExplore],
+                specialtyTags: [text("square.talent.tag.roamStamps"), text("square.talent.tag.bikeStroll"), text("square.talent.tag.bookshops")],
+                bio: text("square.talent.suhe.bio"),
+                routeCount: 11, playCount: 7530, featuredRoute: text("square.talent.suhe.route"), coverAsset: .flavorStamp
+            ),
+            CYTalentCreator(
+                id: 1005, rank: 5, name: text("square.talent.luming.name"), levelLabel: text("square.talent.level.l3"),
+                city: text("square.talent.city.shenzhen"), clubName: text("square.talent.luming.club"),
+                categories: [.orienteering, .mystery],
+                specialtyTags: [text("square.talent.tag.orienteering"), text("square.talent.tag.techLandmarks"), text("square.talent.tag.teamRace")],
+                bio: text("square.talent.luming.bio"),
+                routeCount: 9, playCount: 6490, featuredRoute: text("square.talent.luming.route"), coverAsset: .anomaly
+            ),
+            CYTalentCreator(
+                id: 1006, rank: 6, name: text("square.talent.bailu.name"), levelLabel: text("square.talent.level.l3"),
+                city: text("square.talent.city.guangzhou"), clubName: text("square.talent.bailu.club"),
+                categories: [.freeExplore, .roam],
+                specialtyTags: [text("square.talent.tag.freeExplore"), text("square.talent.tag.arcades"), text("square.talent.tag.food")],
+                bio: text("square.talent.bailu.bio"),
+                routeCount: 8, playCount: 5180, featuredRoute: text("square.talent.bailu.route"), coverAsset: .routeCity
+            )
+        ]
+    }
 }
 
 @MainActor struct CYTalentListView: View {
@@ -801,10 +805,12 @@ private struct CYTalentCreator: Identifiable, Hashable {
     @State private var profileRouteID: Int?
     @State private var sheetCreator: CYTalentCreator?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
 
     private var filteredCreators: [CYTalentCreator] {
-        guard selectedCategory != .all else { return CYTalentCreator.curated }
-        return CYTalentCreator.curated.filter { $0.categories.contains(selectedCategory) }
+        let curated = CYTalentCreator.curated(locale: locale)
+        guard selectedCategory != .all else { return curated }
+        return curated.filter { $0.categories.contains(selectedCategory) }
     }
 
     var body: some View {
@@ -819,7 +825,7 @@ private struct CYTalentCreator: Identifiable, Hashable {
         }
         .scrollIndicators(.hidden)
         .background(CYDS.Tone.bg.ignoresSafeArea())
-        .navigationTitle(Text(verbatim: "达人榜"))
+        .navigationTitle(Text("square.talent.title"))
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
         .cyDomainScreen(.player)
@@ -848,12 +854,12 @@ private struct CYTalentCreator: Identifiable, Hashable {
                 .resizable()
                 .scaledToFill()
         } caption: {
-            Text(verbatim: "城市路线创作者榜单")
+            Text("square.talent.hero.title")
                 .cyText(.pageTitle)
-            Text(verbatim: "发掘正在编织城市定向、自由探索与实景解谜的俱乐部主理人")
+            Text("square.talent.hero.body")
                 .cyText(.meta)
                 .foregroundStyle(Color.white.opacity(0.85))
-                .lineLimit(2)
+                .lineLimit(3)
         }
         .padding(.horizontal, CYDS.Space.pageX)
     }
@@ -863,7 +869,7 @@ private struct CYTalentCreator: Identifiable, Hashable {
             HStack(spacing: CYDS.Space.x2) {
                 ForEach(CYTalentCategory.allCases) { category in
                     CYFilterChip(
-                        verbatim: category.title,
+                        category.title,
                         systemImage: category.systemImage,
                         isSelected: selectedCategory == category
                     ) {
@@ -1004,7 +1010,7 @@ private struct CYTalentCreatorCard: View {
                     Text(verbatim: "\(creator.routeCount)")
                         .cyText(.numericBody)
                         .foregroundStyle(CYDS.Tone.text)
-                    Text(verbatim: "路线")
+                    Text("square.talent.metric.routes")
                         .cyText(.caption)
                         .foregroundStyle(CYDS.Tone.text3)
                 }
@@ -1012,14 +1018,14 @@ private struct CYTalentCreatorCard: View {
                     Text(verbatim: "\(creator.playCount)")
                         .cyText(.numericBody)
                         .foregroundStyle(CYDS.Tone.text)
-                    Text(verbatim: "游玩人次")
+                    Text("square.talent.metric.plays")
                         .cyText(.caption)
                         .foregroundStyle(CYDS.Tone.text3)
                 }
             }
             Spacer(minLength: CYDS.Space.x2)
             Button(action: onOpenProfile) {
-                Text(verbatim: "查看主页")
+                Text("square.talent.viewProfile")
                     .cyText(.label)
                     .foregroundStyle(CYDS.Tone.link)
             }
@@ -1029,7 +1035,7 @@ private struct CYTalentCreatorCard: View {
             Button(action: onToggleFollow) {
                 HStack(spacing: CYDS.Space.x1) {
                     Image(systemName: isFollowed ? "checkmark" : "plus")
-                    Text(verbatim: isFollowed ? "已关注" : "关注")
+                    Text(isFollowed ? "square.talent.following" : "square.talent.follow")
                 }
                 .cyText(.label)
                 .foregroundStyle(isFollowed ? CYDS.Tone.success : CYDS.Tone.text)
@@ -1070,7 +1076,7 @@ private struct CYTalentCreatorSheet: View {
                     .cyText(.body)
                     .foregroundStyle(CYDS.Tone.text2)
                 VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                    Text(verbatim: "代表路线")
+                    Text("square.talent.featuredRoute")
                         .cyText(.caption)
                         .foregroundStyle(CYDS.Tone.text3)
                     HStack {
@@ -1080,7 +1086,7 @@ private struct CYTalentCreatorSheet: View {
                             .cyText(.cardTitle)
                             .foregroundStyle(CYDS.Tone.text)
                         Spacer()
-                        Text(verbatim: "\(creator.playCount) 人次玩过")
+                        Text("square.talent.playedCount \(creator.playCount)")
                             .cyText(.meta)
                             .foregroundStyle(CYDS.Tone.text2)
                     }
@@ -1088,7 +1094,7 @@ private struct CYTalentCreatorSheet: View {
                     .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                 }
                 Button(action: onToggleFollow) {
-                    Text(verbatim: isFollowed ? "已关注主理人" : "关注主理人")
+                    Text(isFollowed ? "square.talent.host.following" : "square.talent.host.follow")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.cy(isFollowed ? .secondary : .primary))

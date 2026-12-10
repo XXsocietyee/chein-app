@@ -103,6 +103,20 @@ public enum ClubPostImageUploadFailure: Error, Equatable, Sendable {
     case invalidResponse
     case outcomeUnknown
     case alreadyAttempted
+    /// cloud-1209 media receipt: the upload was received but the image is held for review (`reviewState` HOLD /
+    /// UNAVAILABLE), so it is not attached. MP upload-client.js accept(): 文件已提交审核，通过后请重试此文件.
+    case reviewPending
+    /// The upload's media review said REJECTED; the image is not attached. MP: 媒体审核未通过.
+    case reviewRejected
+
+    /// The draft status key shown for this failure.
+    public var statusKey: String {
+        switch self {
+        case .reviewPending: return "club.community.imageReviewPending"
+        case .reviewRejected: return "club.community.imageReviewRejected"
+        default: return "club.community.actionUnavailable"
+        }
+    }
 }
 
 /// Validates remote image references returned for Club Community post attachments.
@@ -300,6 +314,13 @@ public final class ClubPostImageUploadClient: ClubPostImageUploading {
         let rawReference = (object["url"] as? String)
             ?? ((object["data"] as? [String: Any])?["url"] as? String)
             ?? (object["data"] as? String)
+        // Media receipt (MP utils/transport/upload-client.js accept()): a 200 upload whose `reviewState` is not
+        // APPROVED is an ACK for an asset under review, never an image the post may carry.
+        let reviewState = (object["reviewState"] as? String)
+            ?? ((object["data"] as? [String: Any])?["reviewState"] as? String)
+        if code == 200, let reviewState, reviewState != "APPROVED" {
+            throw reviewState == "REJECTED" ? ClubPostImageUploadFailure.reviewRejected : ClubPostImageUploadFailure.reviewPending
+        }
         guard code == 200,
               let reference = rawReference?.trimmingCharacters(in: .whitespacesAndNewlines),
               ClubPostImageReferenceValidator.isValidReference(
@@ -464,7 +485,7 @@ public final class ClubPostImageDraftController: ObservableObject {
                 return false
             }
             isUploading = false
-            statusKey = "club.community.actionUnavailable"
+            statusKey = (error as? ClubPostImageUploadFailure)?.statusKey ?? "club.community.actionUnavailable"
             return false
         }
     }
@@ -573,7 +594,7 @@ public final class ClubPostImageDraftController: ObservableObject {
                 return false
             }
             isUploading = false
-            statusKey = "club.community.actionUnavailable"
+            statusKey = (error as? ClubPostImageUploadFailure)?.statusKey ?? "club.community.actionUnavailable"
             return false
         }
     }

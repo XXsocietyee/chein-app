@@ -97,8 +97,14 @@ struct CYNearbyTeamGatheringCard: View {
     let joinedCount: Int
     let capacity: Int
     let isJoined: Bool
-    let actionTitle: String
+    let actionTitle: LocalizedStringKey
     let onAction: () -> Void
+    @Environment(\.locale) private var locale
+
+    /// Display host: the caller's name, or the translated 队长 / "Captain" fallback.
+    private var shownHost: String {
+        hostName.isEmpty ? appLocalized("roam.nearbyTeam.hostFallback", locale: locale) : hostName
+    }
 
     init(
         title: String,
@@ -111,7 +117,7 @@ struct CYNearbyTeamGatheringCard: View {
         joinedCount: Int,
         capacity: Int,
         isJoined: Bool = false,
-        actionTitle: String = "加入队伍",
+        actionTitle: LocalizedStringKey = "roam.nearbyTeam.join",
         onAction: @escaping () -> Void
     ) {
         self.title = title
@@ -131,22 +137,22 @@ struct CYNearbyTeamGatheringCard: View {
     init(
         team: OwnedTeam,
         taxonomy: CYHangoutTaxonomy = .all,
-        spotName: String = "附近集合点",
+        spotName: String = "",
         distanceText: String? = nil,
-        hostName: String = "队长",
-        actionTitle: String = "查看队伍",
+        hostName: String = "",
+        actionTitle: LocalizedStringKey = "roam.nearbyTeam.view",
         onAction: @escaping () -> Void
     ) {
         let count = max(1, team.joinedCount ?? 1)
         let cap = max(count, team.maxMembers ?? count)
         self.init(
-            title: team.title.isEmpty ? "附近小队" : team.title,
+            title: team.title,
             spotName: spotName,
             taxonomy: taxonomy,
             distanceText: distanceText,
             timeText: team.expireTime,
             hostName: hostName,
-            participantNames: [hostName],
+            participantNames: hostName.isEmpty ? [] : [hostName],
             joinedCount: count,
             capacity: cap,
             isJoined: true,
@@ -177,7 +183,7 @@ struct CYNearbyTeamGatheringCard: View {
                 }
                 onAction()
             } label: {
-                Text(verbatim: actionTitle)
+                Text(actionTitle)
             }
         }
         .padding(CYDS.Space.x4)
@@ -195,7 +201,7 @@ struct CYNearbyTeamGatheringCard: View {
                 .imageScale(.small)
                 .foregroundStyle(CYDS.Tone.accent)
                 .accessibilityHidden(true)
-            Text(verbatim: taxonomy.title)
+            Text(taxonomy.title)
                 .cyText(.label, weight: .semibold)
                 .foregroundStyle(CYDS.Tone.text)
             Spacer(minLength: CYDS.Space.x2)
@@ -228,7 +234,7 @@ struct CYNearbyTeamGatheringCard: View {
 
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-            Text(verbatim: title)
+            Text(verbatim: title.isEmpty ? appLocalized("roam.nearbyTeam.titleFallback", locale: locale) : title)
                 .cyText(.cardTitle)
                 .foregroundStyle(CYDS.Tone.text)
                 .fixedSize(horizontal: false, vertical: true)
@@ -237,10 +243,10 @@ struct CYNearbyTeamGatheringCard: View {
                     .imageScale(.small)
                     .foregroundStyle(CYDS.Tone.text2)
                     .accessibilityHidden(true)
-                Text(verbatim: spotName)
+                Text(verbatim: spotName.isEmpty ? appLocalized("roam.nearbyTeam.spotFallback", locale: locale) : spotName)
                     .cyText(.bodyCompact)
                     .foregroundStyle(CYDS.Tone.text2)
-                    .lineLimit(1)
+                    .lineLimit(2)
             }
         }
     }
@@ -248,16 +254,16 @@ struct CYNearbyTeamGatheringCard: View {
     private var participantRow: some View {
         HStack(alignment: .center, spacing: CYDS.Space.x3) {
             CYHangoutAvatarStack(
-                hostName: hostName,
-                participantNames: participantNames.isEmpty ? [hostName] : participantNames,
+                hostName: shownHost,
+                participantNames: participantNames.isEmpty ? [shownHost] : participantNames,
                 capacity: capacity
             )
             Spacer(minLength: CYDS.Space.x2)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(verbatim: "\(joinedCount)/\(capacity) 人")
+                Text("roam.nearbyTeam.joined \(joinedCount) \(capacity)")
                     .cyText(.meta, weight: .semibold, monospacedDigit: true)
                     .foregroundStyle(CYDS.Tone.text)
-                Text(verbatim: spotsLeft > 0 ? "余 \(spotsLeft) 位" : "已满员")
+                Text(spotsLeft > 0 ? "roam.hangout.spotsLeft \(spotsLeft)" : "roam.hangout.full")
                     .cyText(.caption, monospacedDigit: true)
                     .foregroundStyle(spotsLeft > 0 ? CYDS.Tone.success : CYDS.Tone.text2)
             }

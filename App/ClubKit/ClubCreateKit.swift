@@ -135,24 +135,26 @@ struct ClubR1FieldError: View {
 
 /// The city list of the 选择城市 sheet: current location first, then the hot list, filtered by search.
 enum ClubCreateCityCatalog {
-    static let hot = ["上海", "北京", "杭州", "南京", "成都", "广州", "深圳", "武汉", "西安", "重庆"]
+    /// Backend city value (the Chinese name the server stores) → its DesignR1Club catalog key, in hot-list order.
+    private static let table: [(name: String, key: String)] = [
+        ("上海", "create.city.name.shanghai"),
+        ("北京", "create.city.name.beijing"),
+        ("杭州", "create.city.name.hangzhou"),
+        ("南京", "create.city.name.nanjing"),
+        ("成都", "create.city.name.chengdu"),
+        ("广州", "create.city.name.guangzhou"),
+        ("深圳", "create.city.name.shenzhen"),
+        ("武汉", "create.city.name.wuhan"),
+        ("西安", "create.city.name.xian"),
+        ("重庆", "create.city.name.chongqing"),
+    ]
+    static let hot = table.map { $0.name }
 
     /// Name shown to the player: the localized name for a hot city, otherwise the stored text as typed.
     /// The stored value stays the Chinese name the backend expects.
     static func displayName(_ city: String, _ locale: Locale) -> String {
-        switch city {
-        case "上海": return clubR1("create.city.name.shanghai", locale)
-        case "北京": return clubR1("create.city.name.beijing", locale)
-        case "杭州": return clubR1("create.city.name.hangzhou", locale)
-        case "南京": return clubR1("create.city.name.nanjing", locale)
-        case "成都": return clubR1("create.city.name.chengdu", locale)
-        case "广州": return clubR1("create.city.name.guangzhou", locale)
-        case "深圳": return clubR1("create.city.name.shenzhen", locale)
-        case "武汉": return clubR1("create.city.name.wuhan", locale)
-        case "西安": return clubR1("create.city.name.xian", locale)
-        case "重庆": return clubR1("create.city.name.chongqing", locale)
-        default: return city
-        }
+        guard let entry = table.first(where: { $0.name == city }) else { return city }
+        return clubR1(entry.key, locale)
     }
 
     static func filtered(current: String?, query: String, locale: Locale? = nil) -> (current: String?, others: [String]) {

@@ -117,10 +117,9 @@ struct NPCChatDataReadPresentation: Identifiable {
     /// MP `ai-chat-records` clear toast: the server-confirmed count, or 没有需要清除的对话 for a confirmed zero.
     static func clearedMessage(count: Int, locale: Locale) -> String {
         guard count > 0 else {
-            return MemberPopupCopy.text("没有需要清除的对话", "No chat records to clear", locale: locale)
+            return appLocalized("npcChat.records.cleared.none", locale: locale)
         }
-        let english = count == 1 ? "Cleared 1 chat record" : "Cleared \(count) chat records"
-        return MemberPopupCopy.text("已清除 \(count) 条对话", english, locale: locale)
+        return appLocalized("npcChat.records.cleared \(count)", locale: locale)
     }
 }
 /// The visible sheet independently observes identity; its hidden Settings parent is not the privacy fence.

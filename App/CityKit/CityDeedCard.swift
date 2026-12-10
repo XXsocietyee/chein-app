@@ -439,7 +439,7 @@ struct CityDeedCard: View {
         var parts = [copy.title(place)]
         if let district = copy.district(place) { parts.append(district) }
         if !unlit, place.ownership != .open { parts.append(copy.level(place.level)) }
-        if let rent = place.rentPerVisit, !unlit { parts.append(copy("每次到访 \(rent) 积分", rent == 1 ? "1 point per visit" : "\(rent) points per visit")) }
+        if let rent = place.rentPerVisit, !unlit { parts.append(appLocalized("city.deed.rentPerVisit.a11y \(Int(rent))", locale: locale)) }
         switch place.ownership {
         case .mine: parts.append(copy("你持有", "yours"))
         case .other: parts.append(copy("\(place.holderName ?? "玩家") 持有", "held by \(place.holderName ?? "a player")"))
@@ -447,6 +447,6 @@ struct CityDeedCard: View {
         case .fogged: parts.append(copy("未点亮", "unlit"))
         }
         if let tag = statusTag { parts.append(tag.text) }
-        return parts.joined(separator: copy("，", ", "))
+        return appJoinedList(parts, locale: locale)
     }
 }

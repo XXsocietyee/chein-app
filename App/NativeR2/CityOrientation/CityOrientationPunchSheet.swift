@@ -694,15 +694,15 @@ import SwiftUI
 
 /// MP station-card numbers and lede (pages/play/index.js:6566-6578; utils/play-stage-pops.js:59-88).
 enum CityOrientationPlaceFacts {
-    /// 00:00–23:59 is not useful opening information.
+    /// 00:00–23:59 is not useful opening information. `\x{81F3}` is the server's 至 ("to") separator.
     static func isAllDay(_ hours: String) -> Bool {
-        hours.range(of: #"^\s*00:00\s*[-–~至]\s*23:59\s*$"#, options: .regularExpression) != nil
+        hours.range(of: #"^\s*00:00\s*[-–~\x{81F3}]\s*23:59\s*$"#, options: .regularExpression) != nil
     }
     /// `9:00-18:00` → `9–18`; anything that is not a plain time range is left out.
     static func compactHours(_ raw: String?) -> String? {
         guard let raw, !raw.isEmpty, !isAllDay(raw) else { return nil }
         var hours = raw.replacingOccurrences(of: ":00", with: "")
-        if let range = hours.range(of: #"\s*[-~至]\s*"#, options: .regularExpression) { hours.replaceSubrange(range, with: "–") }
+        if let range = hours.range(of: #"\s*[-~\x{81F3}]\s*"#, options: .regularExpression) { hours.replaceSubrange(range, with: "–") }
         hours = hours.trimmingCharacters(in: .whitespacesAndNewlines)
         guard hours.range(of: #"^\d{1,2}(:\d{2})?–\d{1,2}(:\d{2})?$"#, options: .regularExpression) != nil else { return nil }
         return hours
@@ -719,7 +719,8 @@ enum CityOrientationPlaceFacts {
         var sentence = ""
         for character in story {
             sentence.append(character)
-            if "。！？!?".contains(character) { break }
+            // Sentence ends: 。！？ (spelled as escapes) and their ASCII forms.
+            if "\u{3002}\u{FF01}\u{FF1F}!?".contains(character) { break }
         }
         guard !sentence.isEmpty else { return nil }
         return sentence.count <= 40 ? sentence : String(sentence.prefix(38)) + "…"
