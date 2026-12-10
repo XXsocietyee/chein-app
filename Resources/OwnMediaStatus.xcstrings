@@ -28,7 +28,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "状态查询失败，请重试。"
+            "value": "状态查询失败，请重试"
           }
         }
       }
@@ -62,7 +62,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有重新提审，请重试"
+            "value": "重新提审失败，请重试"
           }
         }
       }

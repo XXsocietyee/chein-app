@@ -238,6 +238,10 @@ import SwiftUI
     private var showsSuggestions: Bool {
         reader.isConfigured && !loading && issue == nil && retainedResults.snapshot(in: resultContext) == nil
     }
+    /// MP `pages/search2/result` field placeholder includes 帖文. The landing field does not.
+    private var usesResultPrompt: Bool {
+        reader.isConfigured && (loading || issue != nil || retainedResults.snapshot(in: resultContext) != nil)
+    }
     private func showsRow(_ row: GlobalSearchRow) -> Bool {
         if hidesMerchants && row.kind == .merchant { return false }
         if let kind = selectedKind { return row.kind == kind }
@@ -324,7 +328,7 @@ import SwiftUI
                     get: { searchModel.keyword },
                     set: { searchModel.keyword = $0 }
                 ),
-                prompt: Text("searchMap.placeholder.player").foregroundStyle(CYDS.Tone.text2)
+                prompt: Text(LocalizedStringKey(SearchDiscoveryFilterParity.searchPromptKey(onResults: usesResultPrompt))).foregroundStyle(CYDS.Tone.text2)
             )
             .cyText(.bodyCompact)
             .foregroundStyle(CYDS.Tone.text)

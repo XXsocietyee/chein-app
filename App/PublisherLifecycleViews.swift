@@ -25,11 +25,20 @@ import SwiftUI
     @State private var generation = UUID()
     @State private var visible = false
     @State private var resultSession: PublishingSession?
-    /// R7-PC-B4-4 (MP pricing js:446-460): a confirmed price toasts and returns; a 支付资质 note is a modal first.
+    /// MP confirmPrice (index.js): a confirmed price toasts for 2.5s and returns; a 支付资质 note is a modal first.
     @State private var successToast: String?
+    @State private var noticeToast: String?
     @State private var paymentQualificationNote: String?
-    /// R7-PC-B4-3: MP `loadSaleStatus` / `loadPendingSettlements` (pages/topic/pricing/index.js:328-370). Read only.
+    /// MP `_teamTouched` / `_priceTouched` / `_floorStale`. The group-size error stays quiet until that field or the confirm button is used.
+    @State private var teamTouched = false
+    @State private var priceTouched = false
+    @State private var floorStale = false
+    @State private var priceConfirmed = false
+    @State private var submitError = ""
+    @State private var recalcStamp = UUID()
+    /// R7-PC-B4-3: MP `loadSaleStatus` message (index.js). Read only. Pending rows are `pendingRows`.
     @State private var pricingExtra = TopicPricingExtraStatus()
+    @State private var pendingRows: [PricingPendingRow] = []
     /// R7-PC-B4-3: MP per-ticket finals (pages/topic/pricing/index.wxml:45-86) → confirm `ticketPrices` when there is more than one ticket.
     @State private var ticketFields: [TopicPricingPerTicketField] = []
     @Environment(\.topicRouteGapService) private var makePricingGapService
@@ -53,38 +62,51 @@ import SwiftUI
         ScrollView {
             LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
                 statusSection
-                if topicID > 0 {
-                    // MP skeleton / 正在确认最新定价… while the preview is read (index.wxml:8, :14), with visible words (P10).
-                    if busy {
-                        CYSkeleton(variant: .card, label: "publisherPricing.checkingTheLatestPricing")
+                    if topicID > 0 {
+                    // First preview: skeleton only (index.wxml loading && !hasPreview). A failed read with nothing kept is the error card above.
+                    let awaitingFirstPreview = busy && (preview == nil || resultSession != client.session)
+                    if case .error = screen {
+                        EmptyView()
+                    } else if awaitingFirstPreview {
+                        CYSkeleton(variant: .card)
                             .padding(.horizontal, CYDS.Space.pageX)
                             .accessibilityIdentifier("publisher.pricing.loading")
-                    }
-                    // `productType == 2` is free explore. The page hides 有人带 / 无人带. Confirm still sends nothing.
-                    if preview?.productType != 2 {
-                        CYTextTabBar(
-                            [
-                                CYTabBarItem(PublisherPriceSubtype.guided, verbatim: text("publisherPricing.guided")),
-                                CYTabBarItem(PublisherPriceSubtype.selfPlay, verbatim: text("publisherPricing.selfGuided"))
-                            ],
-                            selection: $subtype
-                        )
-                        .padding(.horizontal, CYDS.Space.pageX)
-                        .accessibilityIdentifier("publisher.subtype")
-
-                        // MP 带队成本 card: 有人带 only, hidden once priced (index.wxml:19); 重新计算地板 sits inside it.
-                        if subtype == .guided, preview?.priced != true {
-                            leadCostSection
+                    } else {
+                        // A refresh keeps the cards and says 正在确认最新定价… (index.wxml).
+                        if busy, preview != nil, resultSession == client.session {
+                            Text(verbatim: checkingLatestPricing)
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, CYDS.Space.pageX)
+                                .accessibilityIdentifier("publisher.pricing.refreshing")
                         }
-                    }
-                    if let preview, resultSession == client.session {
-                        previewSections(preview)
+                        // `productType == 2` is free explore. The page hides 有人带 / 无人带.
+                        if preview?.productType != 2 {
+                            CYTextTabBar(
+                                [
+                                    CYTabBarItem(PublisherPriceSubtype.guided, verbatim: text("publisherPricing.guided")),
+                                    CYTabBarItem(PublisherPriceSubtype.selfPlay, verbatim: text("publisherPricing.selfGuided"))
+                                ],
+                                selection: $subtype
+                            )
+                            .padding(.horizontal, CYDS.Space.pageX)
+                            .accessibilityIdentifier("publisher.subtype")
+
+                            // MP 带队成本 card: 有人带 only, hidden once priced; 重新计算地板 sits inside it.
+                            if subtype == .guided, preview?.priced != true {
+                                leadCostSection
+                            }
+                        }
+                        if let preview, resultSession == client.session {
+                            previewSections(preview)
+                        }
                     }
                 }
                 if let review, review.session == client.session, review.action == currentAction {
                     reviewCard(review)
                 }
-                if !message.isEmpty, resultSession == client.session {
+                if !message.isEmpty, resultSession == client.session, !loadFailed {
                     CYGroupedSectionCard {
                         Text(verbatim: message)
                             .cyText(.bodyCompact)
@@ -98,29 +120,38 @@ import SwiftUI
         .scrollDismissesKeyboard(.interactively)
         .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyToast(verbatimMessage: $successToast, tone: .success)
+        .cyToast(verbatimMessage: $noticeToast, tone: .warning)
         .alert(Text("publisherPricing.confirmedTitle"), isPresented: Binding(
-            get: { paymentQualificationNote != nil }, set: { if !$0 { paymentQualificationNote = nil } })) {
-            Button("publisherPricing.gotIt") { paymentQualificationNote = nil; dismiss() }
+            get: { paymentQualificationNote != nil },
+            set: { shown in
+                // Only a real dismissal of this alert. A false write while the note is already nil must not pop the page.
+                guard !shown, paymentQualificationNote != nil else { return }
+                paymentQualificationNote = nil
+                dismiss()
+            })) {
+            Button("publisherPricing.gotIt") {}
         } message: { Text(verbatim: paymentQualificationNote ?? "") }
         // PC-B-4-7: the page title is drawn once, inline by the bar (no in-content hero header).
         .cyPageTitle(verbatim: text("publisherPricing.confirmFinalPrice"))
-        .cyPushedChrome(domain: .player)
+        .cyPushedChrome(domain: .merchant)
         .cyTransparentEdgeNav()
         .task(id: preview?.lineup.map(\.id) ?? []) { await loadPartnerNames() }
-        .task(id: topicID) { await loadPricingExtra() }
-        // Mini-program pages/topic/pricing calls preview() in onLoad: load the floor without a manual tap.
-        // PC-B-4-6: load the floor on open whenever the inputs allow it (guided needs a group size).
-        .task { visible = true; if preview == nil, !busy, subtype == .selfPlay || (Int(team) ?? 0) > 0 { beginLoad() } }
+        // Mini-program pages/topic/pricing calls preview() in onLoad. Empty guided cost and team size are sent as null.
+        .task { visible = true; if preview == nil, !busy { beginLoad() } }
         .onAppear { visible = true }
-        .onChange(of: topicID) { _, _ in invalidate() }
-        .onChange(of: client.session) { _, _ in invalidate() }
-        // MP chooseType re-reads the preview right away (index.js:262-271); 有人带 still needs a group size first.
-        .onChange(of: subtype) { _, value in
+        .onChange(of: topicID) { _, _ in resetEntry(); invalidate() }
+        .onChange(of: client.session) { _, _ in resetEntry(); invalidate() }
+        // MP chooseType re-reads the preview right away (index.js chooseType), including an empty guided team.
+        .onChange(of: subtype) { _, _ in
             invalidate()
-            if value == .selfPlay || (Int(team) ?? 0) > 0 { beginLoad() }
+            beginLoad()
         }
-        .onChange(of: cost) { _, _ in invalidate() }
-        .onChange(of: team) { _, _ in invalidate() }
+        // MP _markStale: cost or group size invalidates the floor, then previews again 0.6s after the last keystroke.
+        .onChange(of: cost) { _, _ in markFloorStale() }
+        .onChange(of: team) { _, _ in
+            teamTouched = true
+            markFloorStale()
+        }
         .onChange(of: price) { _, _ in invalidate(keepPreview: true) }
         .onChange(of: phase) { _, value in if value != .active { invalidate() } }
         .onDisappear { visible = false; invalidate() }
@@ -130,17 +161,24 @@ import SwiftUI
     private var statusSection: some View {
         switch screen {
         case .empty:
+            // MP cy-empty kind missing-param: title 链接已失效, no subtitle, cta 返回 (index.wxml empty branch).
             CYGroupedSectionCard {
                 ContentUnavailableView {
-                    Label("publisherPricing.missingTopic", systemImage: "link")
-                } description: { Text("publisherPricing.missingTopicDetail") }
-                    .accessibilityIdentifier("publisher.pricing.empty")
+                    Label("mp.common.linkExpired", systemImage: "link")
+                } actions: { CYStateActions {
+                    Button { dismiss() } label: { Text("common.back") }
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
+                        .accessibilityIdentifier("publisher.pricing.empty.back")
+                } }
+                .accessibilityIdentifier("publisher.pricing.empty")
             }
         case .error(let failure):
             CYGroupedSectionCard {
                 ContentUnavailableView {
                     Label(LocalizedStringKey(failure == .incomplete ? "publisherPricing.incomplete" : "publisherPricing.loadFailed"), systemImage: "exclamationmark.triangle")
                         .accessibilityIdentifier("publisher.pricing.error")
+                } description: {
+                    if !message.isEmpty { Text(verbatim: message) }
                 } actions: { CYStateActions {
                     Button { beginLoad() } label: { Text("topic.retry") }
                         .buttonStyle(.cy(.secondary, fullWidth: false))
@@ -148,17 +186,24 @@ import SwiftUI
                 } }
             }
         case .ready(let ready) where ready.refreshFailed:
-            // MP cy-inline-error 最新定价暂未取回 with its 重试 action (pages/topic/pricing/index.wxml:13).
+            // MP cy-inline-error 最新定价暂未取回, sub is the read error (index.wxml).
             CYGroupedSectionCard {
-                HStack {
-                    Label("publisherPricing.stalePreview", systemImage: "clock.arrow.circlepath")
-                        .cyText(.meta)
-                        .foregroundStyle(CYColor.warningText)
-                        .accessibilityIdentifier("publisher.pricing.stale")
-                    Spacer()
-                    Button { beginLoad() } label: { Text("topic.retry") }
-                        .buttonStyle(.cy(.link, fullWidth: false))
-                        .accessibilityIdentifier("publisher.pricing.staleRetry")
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    HStack {
+                        Label("publisherPricing.stalePreview", systemImage: "clock.arrow.circlepath")
+                            .cyText(.meta)
+                            .foregroundStyle(CYColor.warningText)
+                            .accessibilityIdentifier("publisher.pricing.stale")
+                        Spacer()
+                        Button { beginLoad() } label: { Text("topic.retry") }
+                            .buttonStyle(.cy(.link, fullWidth: false))
+                            .accessibilityIdentifier("publisher.pricing.staleRetry")
+                    }
+                    if !message.isEmpty {
+                        Text(verbatim: message)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
                 }
             }
         default:
@@ -180,13 +225,13 @@ import SwiftUI
                 keyboard: .decimalPad
             )
             CYRevolutField(
-                label: text("publisherPricing.groupSize"),
+                label: text("publisherPricing.groupSize") + "*",
                 text: $team,
                 placeholder: "0",
-                errorMessage: (Int(team) ?? 0) <= 0 ? text("publisherPricing.guidedPricingNeedsAGroupSize") : nil,
+                errorMessage: teamSizeError,
                 keyboard: .numberPad
             )
-            Button { beginLoad() } label: { Text(verbatim: text("publisherPricing.recalculateFloor")) }
+            Button { recalcStamp = UUID(); beginLoad() } label: { Text(verbatim: text("publisherPricing.recalculateFloor")) }
                 .buttonStyle(.cy(.secondary, fullWidth: true))
                 .disabled(busy)
                 .accessibilityIdentifier("publisher.preview")
@@ -196,24 +241,25 @@ import SwiftUI
 
     @ViewBuilder
     private func previewSections(_ preview: PublisherPricingPreview) -> some View {
-        // MP 最低价 card: not on free explore (index.wxml:38); no extra notes under the amount.
+        // MP 最低价 card: not on free explore; the amount is money.wxs (whole yuan, otherwise one or two decimals, empty is ¥0).
         if preview.productType != 2 {
             CYGroupedSectionCard("publisherPricing.costFloor") {
-                // Floor reads TopicPricingXcx money text: two decimals, em dash when unknown, literal 0 stays 0.00.
-                Text(verbatim: LocaleDisplay.money(text: TopicPricingXcx.moneyText(decimal: preview.minimum), locale: locale))
+                Text(verbatim: shown(PricingPageMoney.amount(preview.minimum)))
                     .cyText(.dataXL)
                     .foregroundStyle(CYDS.Tone.text)
                     .contentTransition(.numericText())
                     .accessibilityIdentifier("publisher.floor")
             }
         }
-        // MP: more than one ticket → the per-ticket 你的终价 card replaces the single price card (index.wxml:45-61).
-        if ticketFields.count <= 1 {
+        // MP: more than one guided ticket replaces the slider card (index.wxml). One ticket keeps the slider.
+        if ticketFields.count > 1 {
+            perTicketCard(preview)
+        } else {
             finalPriceCard(preview)
         }
-        // R7-PC-B4-3: MP per-ticket 你的终价 and 结算待处理 cards (pages/topic/pricing/index.wxml:45-86) before 合作阵容.
-        TopicPricingGapSection(ticketFields: $ticketFields, extraStatus: pricingExtra, canConfirmPricing: showsConfirm,
-                               platformRate: preview.platformRate, minimum: preview.minimum)
+        if preview.productType == 2, !pendingRows.isEmpty {
+            pendingCard
+        }
         if !preview.lineup.isEmpty {
             lineupCard(preview)
         }
@@ -222,42 +268,148 @@ import SwiftUI
 
     private func finalPriceCard(_ preview: PublisherPricingPreview) -> some View {
         let floorValue = TopicPricingXcx.initialPrice(floor: preview.minimum)
-        let maximum = TopicPricingXcx.sliderMax(floor: preview.minimum, reference: preview.reference)
-        return CYGroupedSectionCard(LocalizedStringKey(finalPriceTitleKey(preview))) {
-            TextField(text("publisherPricing.finalPrice"), text: $price)
-                .keyboardType(.decimalPad)
-                .cyText(.numericBody, monospacedDigit: true)
-                .foregroundStyle(CYDS.Tone.text)
-                .accessibilityIdentifier("publisher.finalPrice")
-            // R11-PC-B-2: MP selfPriceError under the final price (pages/topic/pricing/index.wxml:69; index.js:169), 无人带 only.
+        let offered = Decimal(string: price) ?? Decimal(floorValue)
+        let start = offered >= Decimal(floorValue) ? offered : Decimal(floorValue)
+        let maximum = TopicPricingXcx.sliderMax(floor: preview.minimum, reference: preview.reference, start: start)
+        return CYGroupedSectionCard {
+            // MP pg-price-row: the title and money.amount2(finalPrice). The slider is the only editor.
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: finalPriceTitle(preview))
+                    .cyText(.body, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                Spacer()
+                Text(verbatim: shown(PricingPageMoney.amount(offered)))
+                    .cyText(.dataXL, monospacedDigit: true)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .contentTransition(.numericText())
+                    .accessibilityIdentifier("publisher.finalPrice")
+            }
+            Slider(value: Binding(get: { Double(price) ?? Double(floorValue) }, set: { priceTouched = true; price = String(Int($0.rounded())) }),
+                   in: Double(floorValue)...Double(maximum), step: 1)
+                .accessibilityLabel(Text(text("publisherPricing.finalPrice")))
+                .accessibilityValue(Text(verbatim: shown(PricingPageMoney.amount(offered))))
+            if preview.productType != 2 || preview.minimum > 0 {
+                HStack {
+                    Text(verbatim: text("publisherPricing.floorShort") + " " + shown(PricingPageMoney.amount(preview.minimum)))
+                    Spacer()
+                    Text(verbatim: locale.pick("最高", "Highest") + " " + shown(PricingPageMoney.amount(Decimal(maximum))))
+                }
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
+            }
+            // MP selfPriceError under the slider, 无人带 only.
             if let error = selfPriceErrorText(preview) {
                 Text(verbatim: error)
                     .cyText(.meta)
                     .foregroundStyle(CYDS.Tone.danger)
                     .accessibilityIdentifier("publisher.selfPriceError")
             }
-            Slider(value: Binding(get: { Double(price) ?? Double(floorValue) }, set: { price = String(Int($0.rounded())) }),
-                   in: Double(floorValue)...Double(max(maximum, floorValue + 1)), step: 1)
-                .accessibilityLabel(Text(text("publisherPricing.finalPrice")))
-                .accessibilityValue(Text(verbatim: LocaleDisplay.yuanAmounts(in: "¥" + (Int(price).map(String.init) ?? String(floorValue)), locale: locale)))
-            if preview.productType != 2 || preview.minimum > 0 {
-                HStack {
-                    Text(verbatim: text("publisherPricing.floorShort") + " " + LocaleDisplay.money(text: TopicPricingXcx.moneyText(decimal: preview.minimum), locale: locale))
-                    Spacer()
-                    Text(verbatim: LocaleDisplay.yuanAmounts(in: "¥\(maximum)", locale: locale))
+            feeBlock(price: offered, rate: preview.platformRate)
+            referenceBlock(preview, price: offered)
+        }
+    }
+
+    /// MP per-ticket 你的终价 (index.wxml): each ticket, its error, then its fee. The city reference sits under the list, without the delta line.
+    private func perTicketCard(_ preview: PublisherPricingPreview) -> some View {
+        CYGroupedSectionCard("publisherPricing.yourFinalPrice") {
+            ForEach(Array(ticketFields.enumerated()), id: \.element.id) { index, field in
+                if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
+                let issue = ticketPriceIssue(field.priceText, floor: preview.minimum)
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x1) {
+                        Text(verbatim: ticketTitle(field, index: index))
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text)
+                        Text(verbatim: "*")
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.danger)
+                            .accessibilityHidden(true)
+                        Spacer()
+                    }
+                    TextField(text("publisherPricing.finalPrice"), text: ticketPriceBinding(field.id))
+                        .keyboardType(.numberPad)
+                        .cyText(.numericBody, monospacedDigit: true)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .accessibilityLabel(Text(verbatim: ticketTitle(field, index: index)))
+                    if let issue {
+                        Text(verbatim: issue)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.danger)
+                            .accessibilityIdentifier("publisher.ticketError.\(field.id)")
+                    }
+                    if let value = Decimal(string: field.priceText.trimmingCharacters(in: .whitespacesAndNewlines), locale: Locale(identifier: "en_US_POSIX")),
+                       value > 0 {
+                        feeBlock(price: value, rate: preview.platformRate)
+                    }
                 }
-                .cyText(.meta)
-                .foregroundStyle(CYDS.Tone.text2)
             }
-            if let reference = preview.reference, let count = preview.sampleSize, count > 0 {
-                let area = preview.referenceLabel ?? text("publisherPricing.local")
-                let average = TopicPricingXcx.twoDecimals(NSDecimalNumber(decimal: reference).stringValue) ?? "—"
-                Text("publisherPricing.reference \(area) \(average) \(count)")
+            if let reference = preview.reference, reference > 0, let count = preview.sampleSize, count > 0 {
+                let area = referenceArea(preview)
+                Text("publisherPricing.reference \(area) \(PricingPageMoney.decimal(reference)) \(count)")
                     .cyText(.meta)
                     .foregroundStyle(CYDS.Tone.text2)
             }
-            // MP k3 (p3 N11): no reference price → no reference row, no 样本不足 line.
-            switch TopicPricingXcx.delta(price: Decimal(string: price) ?? preview.minimum, reference: preview.reference, sampleSize: preview.sampleSize) {
+        }
+    }
+
+    private var pendingCard: some View {
+        CYGroupedSectionCard("topicPricing.pendingSettlement.title") {
+            ForEach(pendingRows) { row in
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(verbatim: row.name)
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .lineLimit(1)
+                        Spacer()
+                        if !row.money.isEmpty {
+                            Text(verbatim: shown(row.money))
+                                .cyText(.numericBody, monospacedDigit: true)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
+                    }
+                    if !row.reason.isEmpty {
+                        Text(verbatim: row.reason)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func feeBlock(price: Decimal, rate: Decimal?) -> some View {
+        if let texts = feeLine(price: price, rate: rate) {
+            Divider().overlay(CYDS.Tone.hairline)
+            LabeledContent("topicPricing.platformFee") {
+                Text(verbatim: texts.fee)
+                    .cyText(.numericBody, monospacedDigit: true)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+            .cyText(.bodyCompact)
+            .foregroundStyle(CYDS.Tone.text2)
+            .accessibilityIdentifier("publisher.platformFee")
+            LabeledContent("topicPricing.takeHome") {
+                Text(verbatim: texts.takeHome)
+                    .cyText(.numericBody, monospacedDigit: true)
+                    .foregroundStyle(CYDS.Tone.text)
+            }
+            .cyText(.bodyCompact)
+            .foregroundStyle(CYDS.Tone.text2)
+            .accessibilityIdentifier("publisher.takeHome")
+        }
+    }
+
+    @ViewBuilder
+    private func referenceBlock(_ preview: PublisherPricingPreview, price: Decimal) -> some View {
+        if let reference = preview.reference, reference > 0, let count = preview.sampleSize, count > 0 {
+            let area = referenceArea(preview)
+            Text("publisherPricing.reference \(area) \(PricingPageMoney.decimal(reference)) \(count)")
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
+            switch TopicPricingXcx.delta(price: price, reference: reference, sampleSize: count) {
             case .above(let percent)?:
                 Text("publisherPricing.aboveReference \(percent)")
                     .cyText(.meta)
@@ -269,32 +421,11 @@ import SwiftUI
             case nil:
                 EmptyView()
             }
-            // R7-PC-B4-3: MP 平台服务费 / 预计到手 under the single final (pages/topic/pricing/index.wxml:70-73, index.js:375-385).
-            if ticketFields.count <= 1, let texts = TopicPricingXcx.feeTexts(price: Decimal(string: price) ?? 0, rate: preview.platformRate) {
-                Divider().overlay(CYDS.Tone.hairline)
-                LabeledContent("topicPricing.platformFee") {
-                    Text(verbatim: texts.fee)
-                        .cyText(.numericBody, monospacedDigit: true)
-                        .foregroundStyle(CYDS.Tone.text2)
-                }
-                .cyText(.bodyCompact)
-                .foregroundStyle(CYDS.Tone.text2)
-                .accessibilityIdentifier("publisher.platformFee")
-                LabeledContent("topicPricing.takeHome") {
-                    Text(verbatim: texts.takeHome)
-                        .cyText(.numericBody, monospacedDigit: true)
-                        .foregroundStyle(CYDS.Tone.text)
-                }
-                .cyText(.bodyCompact)
-                .foregroundStyle(CYDS.Tone.text2)
-                .accessibilityIdentifier("publisher.takeHome")
-            }
         }
     }
 
     private func lineupCard(_ preview: PublisherPricingPreview) -> some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            CYGroupedSectionCard("publisherPricing.partnerLineup") {
+        CYGroupedSectionCard("publisherPricing.partnerLineup") {
                 ForEach(Array(preview.lineup.enumerated()), id: \.element.id) { index, row in
                     if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
                     NavigationLink {
@@ -327,12 +458,8 @@ import SwiftUI
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: locale.pick("查看\(lineupName(row))的结算条款", "Settlement terms for \(lineupName(row))")))
                 }
-            }
-            Text("publisherPricing.lineupLocked")
-                .cyText(.caption)
-                .foregroundStyle(CYDS.Tone.text3)
-                .padding(.horizontal, CYDS.Space.pageX + CYDS.Space.x1)
         }
     }
 
@@ -352,26 +479,53 @@ import SwiftUI
                         .foregroundStyle(CYColor.warningText)
                         .accessibilityIdentifier("publisher.phaseBlocked")
                 } else {
-                    Text("publisherPricing.phaseBlockedDetail")
+                    // MP index.wxml: non-free phase block is exactly 合作阵容锁定后可定价.
+                    Text("publisherPricing.youCanSetThePriceOnce")
                         .cyText(.meta)
                         .foregroundStyle(CYColor.warningText)
                         .accessibilityIdentifier("publisher.phaseBlocked")
                 }
             }
             if showsConfirm {
-                // MP topic/pricing/index.wxml:109: free explore confirms the price only (确认终价).
-                Button { beginPrepare() } label: {
-                    Text(verbatim: text(preview.productType == 2 ? "publisherPricing.confirmFinalPrice" : "publisherPricing.confirmFinalPriceAndSubmitFor"))
+                // MP index.wxml: free explore confirms the price only (确认终价). The button stays visible when it cannot submit; a tap explains why.
+                // `.disabled` also swallows an overlay, so the explanation sits beside the button.
+                ZStack {
+                    Button { beginPrepare() } label: {
+                        Text(verbatim: text(preview.productType == 2 ? "publisherPricing.confirmFinalPrice" : "publisherPricing.confirmFinalPriceAndSubmitFor"))
+                    }
+                    .buttonStyle(.cy(.primary, fullWidth: true))
+                    .disabled(busy || priceConfirmed || !canSubmit(preview))
+                    .accessibilityIdentifier("publisher.reviewPrice")
+                    if !busy, priceConfirmed || !canSubmit(preview) {
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .onTapGesture { explainDisabled(preview) }
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityIdentifier("publisher.reviewPrice.why")
+                    }
                 }
-                .buttonStyle(.cy(.primary, fullWidth: true))
-                .disabled(busy || preview.canConfirm == false || selfPriceErrorText(preview) != nil)
-                .accessibilityIdentifier("publisher.reviewPrice")
+                .frame(maxWidth: .infinity)
             } else {
                 // R7-PC-B4-1: the session issues the pricing grant; without one (no runtime config) the page is read-only — say so.
                 Text("publisherPricing.confirmNotOpen")
                     .cyText(.meta)
                     .foregroundStyle(CYDS.Tone.text2)
                     .accessibilityIdentifier("publisher.confirmNotOpen")
+            }
+            if !submitError.isEmpty {
+                // MP cy-inline-error 终价确认失败, sub is the receipt, 重试 hidden once the phase itself blocks confirm.
+                Text("publisherPricing.confirmFailed")
+                    .cyText(.bodyCompact, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.danger)
+                    .accessibilityIdentifier("publisher.submitError")
+                Text(verbatim: submitError)
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.danger)
+                if preview.canConfirm != false, !priceConfirmed {
+                    Button { beginPrepare() } label: { Text("topic.retry") }
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
+                        .accessibilityIdentifier("publisher.pricing.confirmRetry")
+                }
             }
         }
     }
@@ -403,9 +557,12 @@ import SwiftUI
         switch TopicPricingXcx.terms(row) {
         case .chapterPerk: return text("publisherPricing.chapterSupplyPerks")
         case .chapterTraffic: return text("publisherPricing.chapterSupplyReferral")
-        case .chapterRevshare(let fee): return appLocalized("publisherPricing.terms.chapterRevshare \(fee ?? "—")", locale: locale)
-        case .share(let rate): return appLocalized("publisherPricing.terms.share \(rate.map { $0 + "%" } ?? "—")", locale: locale)
-        case .fixed(let fee): return fee.map { appLocalized("publisherPricing.terms.fixed \($0)", locale: locale) } ?? appLocalized("publisherPricing.terms.fixedUnknown", locale: locale)
+        // MP termsText: unknown money is 0, and a missing share rate is 0% (index.js termsText).
+        case .chapterRevshare(let fee): return appLocalized("publisherPricing.terms.chapterRevshare \(PricingPageMoney.decimal(raw: fee))", locale: locale)
+        case .share(let rate):
+            let shown = (rate?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? "0"
+            return appLocalized("publisherPricing.terms.share \(shown + "%")", locale: locale)
+        case .fixed(let fee): return appLocalized("publisherPricing.terms.fixed \(PricingPageMoney.decimal(raw: fee))", locale: locale)
         case .traffic: return text("publisherPricing.referral")
         }
     }
@@ -417,27 +574,36 @@ import SwiftUI
     private func finalPriceTitle(_ preview: PublisherPricingPreview) -> String {
         text(finalPriceTitleKey(preview))
     }
+    /// MP `cityReferenceLabel || '同城'`. A blank label is the same as a missing one.
+    private func referenceArea(_ preview: PublisherPricingPreview) -> String {
+        let raw = preview.referenceLabel?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return raw.isEmpty ? text("publisherPricing.local") : raw
+    }
     /// MP index.js:169: `selfPriceError` only applies on 无人带 (subType self).
     private func selfPriceErrorText(_ preview: PublisherPricingPreview) -> String? {
         subtype == .selfPlay ? preview.selfPriceError : nil
     }
     private var isChinese: Bool { locale.language.languageCode?.identifier == "zh" }
     private func input() throws -> PublisherPricingInput {
-        try .init(topicID: topicID, subtype: subtype, leadCost: Decimal(string: cost), teamSize: Int(team), scope: pricingScope,
-                  ticketPrices: try ticketPriceRows())
+        let exploring = preview?.productType == 2
+        // Free explore confirms `guidedPrice` and omits lead cost and team size. The visible tab does not change that.
+        return try PublisherPricingInput(topicID: topicID, subtype: exploring ? .guided : subtype, leadCost: Decimal(string: cost), teamSize: Int(team), scope: pricingScope,
+                  ticketPrices: try ticketPriceRows(), freeExplore: exploring)
     }
     /// Preview ignores per-ticket finals, so a half-typed ticket price never blocks 重新计算.
+    /// Free explore (`productType == 2`) omits lead cost and team size. Guided sends them, null when empty.
     private func previewInput() throws -> PublisherPricingInput {
-        try .init(topicID: topicID, subtype: subtype, leadCost: Decimal(string: cost), teamSize: Int(team), scope: pricingScope)
+        let exploring = preview?.productType == 2
+        return try PublisherPricingInput(topicID: topicID, subtype: exploring ? .guided : subtype, leadCost: Decimal(string: cost), teamSize: Int(team), scope: pricingScope,
+                  freeExplore: exploring)
     }
-    /// R7-PC-B4-3: MP confirmPrice sends `ticketPrices` only when the page lists more than one ticket.
-    /// MP ticketPriceError (index.js:478-484): a ticket below the floor blocks confirm; the row shows 不能低于最低价 ¥X.
+    /// MP confirmPrice sends `ticketPrices` only when the page lists more than one ticket, and only when each row passes ticketPriceError.
     private func ticketPriceRows() throws -> [PublisherTicketPrice] {
         guard ticketFields.count > 1 else { return [] }
-        let floor = preview?.minimum
+        let floor = preview?.minimum ?? 0
         return try ticketFields.map { field in
-            guard let value = Decimal(string: field.priceText.trimmingCharacters(in: .whitespaces)) else { throw PublisherLifecycleError.incomplete }
-            if let floor, value < floor { throw PublisherLifecycleError.incomplete }
+            guard ticketPriceIssue(field.priceText, floor: floor) == nil,
+                  let value = Decimal(string: field.priceText.trimmingCharacters(in: .whitespaces)) else { throw PublisherLifecycleError.incomplete }
             return try PublisherTicketPrice(ticketID: field.id, price: value)
         }
     }
@@ -445,11 +611,17 @@ import SwiftUI
         guard let value = Decimal(string: price), let input = try? input() else { return nil }
         return .pricing(input, value)
     }
-    private var formKey: [String] { [String(topicID), String(describing: subtype), cost, team, price] + ticketFields.map(\.priceText) }
+    /// Preview depends on topic, type, cost, and group size. The final price does not, so a slider move must not drop the in-flight preview.
+    private var previewKey: [String] { [String(topicID), String(describing: subtype), cost, team] }
+    private var formKey: [String] { previewKey + [price] + ticketFields.map(\.priceText) }
     private func invalidate(keepPreview: Bool = false) {
-        generation = UUID(); review = nil; message = ""; busy = false; loadFailed = false
-        if !keepPreview { preview = nil; partnerNames = [:]; resultSession = nil; ticketFields = [] }
+        review = nil
         coordinator.invalidate()
+        guard !keepPreview else { return }
+        generation = UUID(); message = ""; busy = false; loadFailed = false
+        preview = nil; partnerNames = [:]; resultSession = nil; ticketFields = []
+        floorStale = false; recalcStamp = UUID(); pendingRows = []; submitError = ""
+        pricingExtra = TopicPricingExtraStatus()
     }
     private func isCurrent(_ stamp: UUID, _ session: PublishingSession, _ key: [String]) -> Bool {
         visible && phase == .active && generation == stamp && client.session == session && coordinator.currentSession == session && formKey == key
@@ -463,67 +635,85 @@ import SwiftUI
         } label: { Text(verbatim: label) }
     }
     private func beginLoad() {
-        guard visible, phase == .active, !busy, let session = client.session,
+        guard visible, phase == .active, let session = client.session,
               coordinator.currentSession == session else { return }
         let capturedInput: PublisherPricingInput
         do { capturedInput = try previewInput() }
-        catch { message = PublisherLifecycleCopy.error(error, zh: isChinese); resultSession = session; loadFailed = true; return }
-        invalidate()
-        let stamp = generation, key = formKey
-        busy = true
+        catch {
+            message = PublisherLifecycleCopy.error(error, zh: isChinese); resultSession = session
+            loadFailed = preview == nil
+            return
+        }
+        generation = UUID()
+        let stamp = generation, key = previewKey
+        busy = true; loadFailed = false; message = ""
         Task {
-            guard isCurrent(stamp, session, key), !Task.isCancelled else { return }
-            defer { if isCurrent(stamp, session, key) { busy = false } }
+            defer { if generation == stamp { busy = false } }
+            guard isPreviewCurrent(stamp, session, key), !Task.isCancelled else { return }
             do {
                 let value = try await client.pricing(capturedInput)
-                guard isCurrent(stamp, session, key), !Task.isCancelled else { return }
-                busy = false; preview = value; loadFailed = false; resultSession = session
-                // R11-PC-B-2 (MP index.js:146-149): start from the saved currentPrice when it is at or above the floor.
-                let floorStart = TopicPricingXcx.initialPrice(floor: value.minimum)
-                if let current = value.currentPrice, current >= Decimal(floorStart) {
-                    price = NSDecimalNumber(decimal: current).stringValue
-                } else {
-                    price = String(floorStart)
-                }
-                // MP ticketRows (index.js:469-476): per-ticket finals only on 有人带 (guided).
-                ticketFields = capturedInput.subtype == .guided && value.tickets.count > 1 ? value.tickets.map { ticket in
-                    TopicPricingPerTicketField(id: ticket.id, ticketName: ticket.name,
-                                               priceText: ticket.price.map { TopicPricingXcx.moneyText(decimal: $0) } ?? price)
-                } : []
+                guard isPreviewCurrent(stamp, session, key), !Task.isCancelled else { return }
+                preview = value; loadFailed = false; resultSession = session; floorStale = false
+                applyLoadedPrice(value)
+                // MP ticketRows: per-ticket finals only on 有人带, and never on free explore (subType becomes free).
+                ticketFields = capturedInput.subtype == .guided && value.productType != 2 && value.tickets.count > 1
+                    ? value.tickets.map { ticket in
+                        TopicPricingPerTicketField(id: ticket.id, ticketName: ticket.name,
+                                                   priceText: ticket.price.map { PricingPageMoney.decimal($0) } ?? "")
+                    } : []
+                if value.priced != true { pricingExtra = TopicPricingExtraStatus() }
+                if value.productType != 2 { pendingRows = [] }
+                await loadFollowUps(value, stamp: stamp)
             } catch {
-                guard isCurrent(stamp, session, key), !Task.isCancelled else { return }
+                guard isPreviewCurrent(stamp, session, key), !Task.isCancelled else { return }
                 loadFailed = true; message = PublisherLifecycleCopy.error(error, zh: isChinese); resultSession = session
             }
         }
     }
-    /// MP index.js:328-370: sale-status `message`, and settlement-pending rows filtered to this topic
-    /// (`activityName  ¥money` + reason). Failures leave the rows out (MP toasts and keeps the page).
-    private func loadPricingExtra() async {
-        guard topicID > 0, let service = makePricingGapService?() else { return }
-        let sale = await service.fetchTopicPricingSaleStatus(topicID: topicID, scope: pricingScope).data?["message"].text
-        let rows = await service.fetchTopicPricingSettlementPending(topicID: topicID, scope: pricingScope).data?.array ?? []
-        let pending = rows.filter { $0["topicId"].tolerantInteger == topicID }.map { row -> String in
-            let name = row["activityName"].text ?? (isChinese ? "场次" : "Session")
-            let amount = row["money"].double.map { " " + LocaleDisplay.money(text: String(format: "%.2f", $0), locale: locale) } ?? ""
-            let reason = row["reason"].text.map { $0.isEmpty ? "" : "\n" + $0 } ?? ""
-            return name + amount + reason
+    /// MP loadSaleStatus runs only once priced; loadPendingSettlements only for free explore. A failed read toasts and leaves the previous rows.
+    private func loadFollowUps(_ value: PublisherPricingPreview, stamp: UUID) async {
+        guard let service = makePricingGapService?() else { return }
+        if value.priced == true {
+            let reply = await service.fetchTopicPricingSaleStatus(topicID: topicID, scope: pricingScope)
+            guard generation == stamp, !Task.isCancelled else { return }
+            if let data = reply.data, data.object != nil {
+                let sale = data["message"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                pricingExtra = TopicPricingExtraStatus(saleStatusText: sale.isEmpty ? nil : sale)
+            } else {
+                noticeToast = reply.message ?? locale.pick("开售状态加载失败，请重试", "Couldn't load the sale status. Try again.")
+            }
         }
-        guard !Task.isCancelled else { return }
-        pricingExtra = TopicPricingExtraStatus(saleStatusText: sale?.isEmpty == false ? sale : nil,
-                                               settlementPendingText: pending.isEmpty ? nil : pending.joined(separator: "\n"))
+        guard value.productType == 2 else { return }
+        let reply = await service.fetchTopicPricingSettlementPending(topicID: topicID, scope: pricingScope)
+        guard generation == stamp, !Task.isCancelled else { return }
+        guard let rows = reply.data?.array else {
+            noticeToast = reply.message ?? locale.pick("待处理结算加载失败，请重试", "Couldn't load pending settlements. Try again.")
+            return
+        }
+        pendingRows = rows.enumerated().compactMap { index, row in
+            guard row["topicId"].tolerantInteger == topicID else { return nil }
+            let name = row["activityName"].text?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let reason = row["reason"].text ?? ""
+            return PricingPendingRow(id: row["activityId"].tolerantInteger.map(String.init) ?? "row-\(index)",
+                                     name: (name?.isEmpty == false ? name! : locale.pick("场次", "Session")),
+                                     money: pendingMoney(row["money"]),
+                                     reason: reason)
+        }
     }
     private func beginPrepare() {
-        guard visible, phase == .active, !busy, let session = client.session,
-              coordinator.currentSession == session else { return }
+        guard visible, phase == .active, !busy, !priceConfirmed, let session = client.session,
+              coordinator.currentSession == session, let preview, resultSession == session else { return }
+        guard canSubmit(preview) else { explainDisabled(preview); return }
         guard let action = currentAction else {
-            message = PublisherLifecycleCopy.error(PublisherLifecycleError.incomplete, zh: isChinese); resultSession = session; return
+            submitError = text("publisherPricing.confirmRetry"); return
         }
+        submitError = ""
         invalidate(keepPreview: true)
         let stamp = generation, key = formKey
         busy = true
         Task {
+            defer { if generation == stamp { busy = false } }
             guard isCurrent(stamp, session, key), !Task.isCancelled else { return }
-            defer { if isCurrent(stamp, session, key) { busy = false } }
             do {
                 let value = try await coordinator.prepare(action)
                 guard isCurrent(stamp, session, key), !Task.isCancelled,
@@ -531,7 +721,7 @@ import SwiftUI
                 review = value
             } catch {
                 guard isCurrent(stamp, session, key), !Task.isCancelled else { return }
-                message = PublisherLifecycleCopy.error(error, zh: isChinese); resultSession = session
+                submitError = PublisherLifecycleCopy.error(error, zh: isChinese)
             }
         }
     }
@@ -547,7 +737,7 @@ import SwiftUI
         busy = true
         Task {
             guard isCurrent(stamp, session, key), !Task.isCancelled else { return }
-            defer { if isCurrent(stamp, session, key) { busy = false } }
+            defer { if generation == stamp { busy = false } }
             let outcome = await coordinator.confirm(value, consequentialApproval: true)
             guard isCurrent(stamp, session, key), !Task.isCancelled else { return }
             review = nil; resultSession = session
@@ -556,16 +746,121 @@ import SwiftUI
     }
     private func applyConfirmOutcome(_ outcome: PublisherLifecycleOutcome) {
         guard case .acknowledged(let note, _) = outcome else {
-            message = PublisherLifecycleCopy.outcome(outcome, zh: isChinese); return
+            let line = PublisherLifecycleCopy.outcome(outcome, zh: isChinese)
+            submitError = line.isEmpty ? text("publisherPricing.confirmRetry") : line
+            return
         }
-        let text = note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if text.contains("支付资质") { paymentQualificationNote = text; return }
-        successToast = text.isEmpty ? PublisherLifecycleCopy.outcome(outcome, zh: isChinese) : text
-        // MP index.js:451 navigates back after the toast (1.5 s).
+        priceConfirmed = true
+        let noteText = note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if PublisherLifecycleOutcome.namesPaymentQualification(noteText) { paymentQualificationNote = noteText; return }
+        successToast = noteText.isEmpty ? text("publisherPricing.confirmedAwaitingReview") : noteText
+        // MP toast.success duration 2500, then goBack.
         Task {
-            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
             if visible { dismiss() }
         }
+    }
+    private var checkingLatestPricing: String { locale.pick("正在确认最新定价…", "Checking the latest pricing…") }
+    private var teamSizeError: String? {
+        guard teamTouched, subtype == .guided, preview?.productType != 2, (Int(team) ?? 0) <= 0 else { return nil }
+        return locale.pick("请填写大于 0 的成团人数", "Enter a group size greater than 0")
+    }
+    private func shown(_ yuan: String) -> String { LocaleDisplay.yuanAmounts(in: yuan, locale: locale) }
+    private func feeLine(price: Decimal, rate: Decimal?) -> (fee: String, takeHome: String)? {
+        guard let value = TopicPricingXcx.fee(price: price, rate: rate) else { return nil }
+        let percent = NSDecimalNumber(decimal: value.percent).stringValue
+        let fee = shown(PricingPageMoney.amount(value.fee))
+        return (appLocalized("publisherPricing.feeWithRate \(fee) \(percent)", locale: locale), shown(PricingPageMoney.amount(value.takeHome)))
+    }
+    private func lineupName(_ row: PublisherLineup) -> String {
+        partnerNames[row.id] ?? (row.type == "club" ? text("publisherPricing.partnerClub") : text("publisherPricing.hostingMerchant"))
+    }
+    private func ticketTitle(_ field: TopicPricingPerTicketField, index: Int) -> String {
+        let trimmed = field.ticketName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty || trimmed == "#\(field.id)" { return locale.pick("票种 \(index + 1)", "Ticket \(index + 1)") }
+        return trimmed
+    }
+    private func ticketPriceBinding(_ id: Int) -> Binding<String> {
+        Binding(get: { ticketFields.first { $0.id == id }?.priceText ?? "" }, set: { newValue in
+            guard let index = ticketFields.firstIndex(where: { $0.id == id }) else { return }
+            ticketFields[index].priceText = newValue
+            submitError = ""
+        })
+    }
+    /// MP ticketPriceError: empty, not a price, not whole yuan, then below the floor.
+    private func ticketPriceIssue(_ raw: String, floor: Decimal) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return locale.pick("请填写终价", "Enter a final price") }
+        guard let value = Decimal(string: trimmed, locale: Locale(identifier: "en_US_POSIX")), !value.isNaN, value >= 0 else {
+            return locale.pick("请填写正确的价格", "Enter a valid price")
+        }
+        if trimmed.range(of: #"^\d+(\.0{1,2})?$"#, options: .regularExpression) == nil {
+            return locale.pick("须为整数元，不能有小数", "Whole yuan only, no decimals")
+        }
+        if value < floor {
+            return String(format: text("topicPricing.belowFloor.amount %@"), locale: locale, arguments: [shown(PricingPageMoney.amount(floor))])
+        }
+        return nil
+    }
+    private func canSubmit(_ preview: PublisherPricingPreview) -> Bool {
+        guard !floorStale, preview.canConfirm != false, selfPriceErrorText(preview) == nil else { return false }
+        if preview.productType != 2, subtype == .guided, (Int(team) ?? 0) <= 0 { return false }
+        if ticketFields.count > 1 { return ticketFields.allSatisfy { ticketPriceIssue($0.priceText, floor: preview.minimum) == nil } }
+        guard let value = Decimal(string: price) else { return false }
+        return value >= preview.minimum
+    }
+    /// MP onConfirmDisabledTap. Field problems stay on the field; a phase or priced block is the 终价确认失败 line.
+    private func explainDisabled(_ preview: PublisherPricingPreview) {
+        if priceConfirmed || preview.priced == true {
+            submitError = text("publisherPricing.priceConfirmed"); return
+        }
+        if floorStale {
+            noticeToast = locale.pick("正在按新成本重算最低价", "Recalculating the minimum from the new cost"); return
+        }
+        if selfPriceErrorText(preview) != nil { submitError = ""; return }
+        if preview.productType != 2, subtype == .guided, (Int(team) ?? 0) <= 0 {
+            teamTouched = true; submitError = ""; return
+        }
+        if ticketFields.count > 1, ticketFields.contains(where: { ticketPriceIssue($0.priceText, floor: preview.minimum) != nil }) {
+            submitError = ""; return
+        }
+        if preview.canConfirm == false { submitError = text("publisherPricing.notInPricingPhase") }
+    }
+    private func markFloorStale() {
+        floorStale = true
+        review = nil
+        submitError = ""
+        let stamp = UUID()
+        recalcStamp = stamp
+        guard (try? previewInput()) != nil else { return }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            guard recalcStamp == stamp, visible, phase == .active else { return }
+            beginLoad()
+        }
+    }
+    private func resetEntry() {
+        teamTouched = false; priceTouched = false; priceConfirmed = false; floorStale = false
+        submitError = ""; pendingRows = []; noticeToast = nil; recalcStamp = UUID()
+    }
+    private func applyLoadedPrice(_ value: PublisherPricingPreview) {
+        let floorStart = TopicPricingXcx.initialPrice(floor: value.minimum)
+        let floorDecimal = Decimal(floorStart)
+        if priceTouched, let kept = Decimal(string: price), kept >= floorDecimal { return }
+        if let current = value.currentPrice, current >= floorDecimal {
+            price = PricingPageMoney.decimal(current)
+        } else {
+            price = String(floorStart)
+        }
+    }
+    private func pendingMoney(_ value: PlayWireValue) -> String {
+        if case .null = value { return "" }
+        if let number = value.double { return PricingPageMoney.amount(Decimal(number)) }
+        if let text = value.text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return PricingPageMoney.amount(text) }
+        return ""
+    }
+    private func isPreviewCurrent(_ stamp: UUID, _ session: PublishingSession, _ key: [String]) -> Bool {
+        visible && phase == .active && generation == stamp && client.session == session && coordinator.currentSession == session && previewKey == key
     }
 }
 @MainActor struct PublisherPartnerView: View {
@@ -599,7 +894,6 @@ import SwiftUI
                 // MP cy-empty 合作链接已失效 with cta 返回上一页 (partner/index.wxml:7-8).
                 VStack(alignment: .leading, spacing: 4) {
                     Text(text("publisherPricing.thisPartnerLinkIsNoLonger")).font(.headline).accessibilityAddTraits(.isHeader)
-                    Text(text("publisherPricing.goBackAndOpenItAgain")).foregroundStyle(.secondary)
                 }.accessibilityIdentifier("publisher.partner.invalid")
                 Button { dismiss() } label: { Text(text("publisherPricing.goBack")) }
                     .buttonStyle(.cy(.secondary))
@@ -644,8 +938,8 @@ import SwiftUI
                             if !description.isEmpty { Text(description).foregroundStyle(.secondary) }
                             if description.isEmpty && rows.isEmpty { Text(text("publisherPricing.noProfileYet")).foregroundStyle(.secondary) }
                             ForEach(rows, id: \.0) { key, value in
-                                // R7-PC-B5-2: MP address row opens the place in the map app.
-                                if key == text("publisherPricing.address"), let url = HomeFeedMapsLink.url(for: value) {
+                                // MP onDetailTap: the address opens the map only when the profile has latitude and longitude.
+                                if key == text("publisherPricing.address"), let url = partnerMapURL(profile) {
                                     Link(destination: url) { LabeledContent(key, value: value) }
                                         .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
                                         .accessibilityIdentifier("publisher.partner.address")
@@ -659,15 +953,19 @@ import SwiftUI
                 if resultKey == readKey, let terms = result?.terms {
                     Section {
                         LabeledContent(text("publisherPricing.settlement"), value: terms.mode == 1 ? text("publisherPricing.revenueShare") : terms.mode == 2 ? text("publisherPricing.fixed") : text("publisherPricing.referral"))
-                        // Unknown share / fee is a bare em dash (never "—%" or "¥—"); a literal 0 stays "0".
-                        if terms.mode == 1 { LabeledContent(text("publisherPricing.share"), value: partnerMoney(terms.shareRate, prefix: "", suffix: "%")) }
-                        if terms.mode == 2 { LabeledContent(text("publisherPricing.fixedFee"), value: LocaleDisplay.yuanAmounts(in: partnerMoney(terms.fixedFee, prefix: "¥", suffix: text("publisherPricing.perPerson")), locale: locale)) }
+                        // MP `shareRate || 0` paints 0%. A real 0 stays 0.
+                        if terms.mode == 1 {
+                            // MP `shareRate || 0`.
+                            let raw = terms.shareRate?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                            LabeledContent(text("publisherPricing.share"), value: (raw.isEmpty ? "0" : raw) + "%")
+                        }
+                        if terms.mode == 2 {
+                            LabeledContent(text("publisherPricing.fixedFee"), value: LocaleDisplay.yuanAmounts(in: PricingPageMoney.amount(terms.fixedFee), locale: locale) + text("publisherPricing.perPerson"))
+                        }
                         LabeledContent(text("publisherPricing.locked"), value: text("publisherPricing.whenSalesOpen"))
                     } header: { Text(text("publisherPricing.partnershipTerms")) } footer: {
-                        // MP pr-footnote termsFootnote is the only note under 合作条款 (partner/index.wxml:76).
-                        Text(terms.mode == 1 ? text("publisherPricing.termsFreezeWhenSalesOpenSettlement")
-                             : terms.mode == 2 ? text("publisherPricing.termsFreezeWhenSalesOpenSettlement44")
-                             : text("publisherPricing.theLineupFreezesWhenSalesOpen"))
+                        // MP termsFootnote (partner/index.js).
+                        Text(verbatim: partnerTermsFootnote(terms.mode))
                     }
                 }
             }
@@ -690,11 +988,13 @@ import SwiftUI
             NavigationLink { clubDestination(row.partnerID) } label: {
                 LabeledContent { Text("publisherPricing.viewPartner") } label: { Text(verbatim: name).font(.headline) }
             }
+            .accessibilityLabel(Text(verbatim: locale.pick("查看\(name)完整主页", "View \(name)'s full profile")))
             .accessibilityIdentifier("publisher.partner.view")
         } else if !isClub, let merchantDestination {
             NavigationLink { merchantDestination(row.partnerID) } label: {
                 LabeledContent { Text("publisherPricing.viewPartner") } label: { Text(verbatim: name).font(.headline) }
             }
+            .accessibilityLabel(Text(verbatim: locale.pick("查看\(name)完整主页", "View \(name)'s full profile")))
             .accessibilityIdentifier("publisher.partner.view")
         } else {
             Text(verbatim: name).font(.headline)
@@ -738,16 +1038,37 @@ import SwiftUI
             add(text("publisherPricing.capacity"), flat(profile["capacity"]).map { $0 + text("publisherPricing.people") })
             add(text("publisherPricing.suitableRoutes"), flat(profile["suitActivityTypes"]))
             add(text("publisherPricing.availableTimes"), flat(profile["availableTime"]))
-            if let charge = profile["chargeType"] { add(text("publisherPricing.charging"), flat(charge) == "1" ? text("publisherPricing.paidHosting") : text("publisherPricing.freeHosting")) }
+            if let charge = profile["chargeType"], charge != .null {
+                add(text("publisherPricing.charging"), flat(charge) == "1" ? text("publisherPricing.paidHosting") : text("publisherPricing.freeHosting"))
+            }
             add(text("publisherPricing.partnershipNeeds"), flat(profile["demand"]))
             add(text("publisherPricing.openingHours"), flat(profile["businessTime"]))
             add(text("publisherPricing.address"), flat(profile["address"]))
         }
         return rows
     }
-    private func partnerMoney(_ raw: String?, prefix: String, suffix: String) -> String {
-        let value = TopicPricingXcx.partnerMoneyText(raw)
-        return value == TopicPricingXcx.unknownMoney ? value : prefix + value + suffix
+    /// MP wx.openLocation: both coordinates must be present. 0 is treated as missing (`!latitude`).
+    private func partnerMapURL(_ profile: [String: ProjectEditJSON]) -> URL? {
+        func number(_ key: String) -> Double? {
+            let value = profile[key]
+            if case .number(let decimal)? = value {
+                let parsed = NSDecimalNumber(decimal: decimal).doubleValue
+                return parsed.isFinite ? parsed : nil
+            }
+            if let text = value?.text, let parsed = Double(text), parsed.isFinite { return parsed }
+            return nil
+        }
+        guard let latitude = number("latitude"), let longitude = number("longitude"), latitude != 0, longitude != 0 else { return nil }
+        var components = URLComponents(string: "https://maps.apple.com/")
+        components?.queryItems = [URLQueryItem(name: "ll", value: "\(latitude),\(longitude)")]
+        return components?.url
+    }
+    private func partnerTermsFootnote(_ mode: Int) -> String {
+        switch mode {
+        case 1: return text("publisherPricing.termsFreezeWhenSalesOpenSettlement")
+        case 2: return text("publisherPricing.termsFreezeWhenSalesOpenSettlement44")
+        default: return text("publisherPricing.theLineupFreezesWhenSalesOpen")
+        }
     }
     private func trimmed(_ value: String?) -> String {
         let text = (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -972,6 +1293,44 @@ enum PublisherLifecycleCopy {
         case .notSent: return zh ? "未发送。授权关闭或审阅已过期。" : "Not sent. Authorization is disabled or review expired."
         case .unknown: return zh ? "结果未知。请核对服务器状态，勿重复提交。" : "Outcome unknown. Check server state; do not resubmit."
         }
+    }
+}
+
+private struct PricingPendingRow: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let money: String
+    let reason: String
+}
+
+/// `money.wxs` `amount` / `decimal` at chengyin `de13d8e3`. Whole yuan has no decimals; a nonzero hundredth keeps two.
+/// Empty or non-numeric money is `¥0` (D-119), never an em dash.
+private enum PricingPageMoney {
+    static func amount(_ value: Decimal) -> String { "¥" + decimal(value) }
+    static func amount(_ raw: String?) -> String { "¥" + decimal(raw: raw) }
+    static func decimal(_ value: Decimal) -> String {
+        var scaled = value * 100
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &scaled, 0, .plain)
+        if rounded == 0 { return "0" }
+        let negative = rounded < 0
+        if negative { rounded = -rounded }
+        let cents = NSDecimalNumber(decimal: rounded).int64Value
+        let body: String
+        if cents % 100 == 0 {
+            body = String(cents / 100)
+        } else if cents % 10 == 0 {
+            body = "\(cents / 100).\(cents % 100 / 10)"
+        } else {
+            let fraction = cents % 100
+            body = "\(cents / 100).\(fraction < 10 ? "0" : "")\(fraction)"
+        }
+        return (negative ? "-" : "") + body
+    }
+    static func decimal(raw: String?) -> String {
+        let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !trimmed.isEmpty, let value = Decimal(string: trimmed, locale: Locale(identifier: "en_US_POSIX")), !value.isNaN else { return "0" }
+        return decimal(value)
     }
 }
 

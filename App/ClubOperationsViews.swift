@@ -134,6 +134,8 @@ struct ClubOperationsWorkspaceView: View {
     @State private var state: ClubOperationsState = .idle
     @State private var review: ClubOperationsReview?
     @State private var loading = false
+    /// MP create wxml:15: true only after the check has decided this account is not a host, while the page is still the loading shell and hostAutoOpen has not taken over.
+    @State private var hostRedirecting = false
     @State private var errorKey: String?
     @State private var serverMessage: String?
     @State private var generation: UInt64 = 0
@@ -226,17 +228,25 @@ struct ClubOperationsWorkspaceView: View {
             enteredManageDestination: enteredManageDestination
         )
     }
-    /// CLB-r9-create-02: the create check answered and this account is not a host (MP redirects to apply).
-    private var hostAutoOpenActive: Bool {
-        guard target == .create, !loading, let value = snapshot, !value.canCreate, value.accountRole != "club", hostApplication != nil else { return false }
+    /// CLB-r9-create-02: the create check answered and this account is not a host (MP `goApply` sets bootstrapState redirecting, then opens apply).
+    private func sendsToHostApplication(_ value: ClubOperationsSnapshot) -> Bool {
+        guard target == .create, !value.canCreate, value.accountRole != "club", hostApplication != nil else { return false }
         return ClubCreatePageModel.interpret(signedIn: identity != nil, configured: access.isConfigured, loading: false, gate: ClubCreationGate(access: access),
                                              snapshot: value, readback: .received(value), onPlayerFirstEntry: false).showsHostApplication
     }
+    private var hostAutoOpenActive: Bool {
+        guard !loading, let value = snapshot else { return false }
+        return sendsToHostApplication(value)
+    }
     var body: some View {
         Form {
-            // CLB-r9-create-01 (MP create wxml:12-15): the create check reads 正在确认创建资格 while it runs.
-            if loading {
-                if target == .create, snapshot == nil {
+            // MP create wxml:13-16: 正在确认创建资格 while the check runs. 正在前往主理人申请 once it is sending a non-host to apply.
+            if loading || (target == .create && hostRedirecting) {
+                if target == .create, hostRedirecting {
+                    ProgressView { Text("club.ops.create.redirectingHost") }
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("club.ops.loading").listRowBackground(Color.clear)
+                } else if target == .create, snapshot == nil {
                     // mp-club r3 pass 100 (P42): the first create check is the shared skeleton with the same words.
                     CYSkeleton(variant: .formSection, label: "club.ops.create.checking")
                         .accessibilityIdentifier("club.ops.loading").listRowBackground(Color.clear)
@@ -318,7 +328,7 @@ struct ClubOperationsWorkspaceView: View {
             if let serverMessage, !(target != .create && snapshot == nil && errorKey == "club.ops.readFailed") {
                 Text(verbatim: serverMessage).textSelection(.enabled)
             }
-            if let snapshot, !(target == .create && isCreateOutcomeUnknown) { content(snapshot) }
+            if let snapshot, !(target == .create && isCreateOutcomeUnknown), !hostRedirecting { content(snapshot) }
             if target == .create, case .outcomeUnknown = state, !loading, scenePhase == .active, let identity, access.identity == identity, access.isConfigured, case .outcomeUnknown = coordinator.state(target: .create), case .received = coordinator.readback(target: .create) {
                 let page = ClubCreatePageModel.interpret(signedIn: true, configured: true, loading: false, gate: ClubCreationGate(access: access), snapshot: nil, readback: coordinator.readback(target: .create), onPlayerFirstEntry: false)
                 ClubCreateCurrentRecordSection(countText: page.recordCountText)
@@ -344,11 +354,19 @@ struct ClubOperationsWorkspaceView: View {
         .animation(reduceMotion ? nil : CYMotion.fade, value: loading)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                // verify-r1 2.2 (Figma `204:24591`): a round ✕, not a grey 关闭 text pill; the system draws the glass.
-                Button("club.ops.close") {
-                    if dirty || state.locksForm { showDiscard = true } else { dismiss() }
+                // MP create index.js onBack: a wizard step returns to the previous step (step 1 returns to the intro).
+                // The intro's back leaves, and a filled intro asks 放弃创建俱乐部？ first.
+                if target == .create, let step = createStepBar.step, step > 0 {
+                    Button("club.ops.create.previousStep") {
+                        createStepBar.back()
+                    }
+                    .accessibilityIdentifier("club.ops.close")
+                } else {
+                    Button("club.ops.close") {
+                        if dirty || state.locksForm { showDiscard = true } else { dismiss() }
+                    }
+                    .accessibilityIdentifier("club.ops.close")
                 }
-                .accessibilityIdentifier("club.ops.close")
             }
             // CLB-r9-create-03 (MP create wxml:6-8): 「n / 4」 at the bar's trailing end while a wizard step shows.
             if target == .create, let step = createStepBar.step, (1...4).contains(step) {
@@ -361,20 +379,20 @@ struct ClubOperationsWorkspaceView: View {
                 }
             }
         }
-        .interactiveDismissDisabled(dirty || state.locksForm)
+        .interactiveDismissDisabled(dirty || state.locksForm || (target == .create && (createStepBar.step ?? 0) > 0))
         .modifier(ClubCreateHostAutoOpen(active: hostAutoOpenActive, identity: identity, governance: hostApplication))
-        .cyDialogSheet("club.ops.discardTitle", isPresented: $showDiscard, titleVisibility: .visible) {
+        .cyDialogSheet(target == .create ? "club.ops.create.discardTitle" : "club.ops.discardTitle", isPresented: $showDiscard, titleVisibility: .visible) {
             if !profileDraftEnabled {
-                Button("club.ops.discard", role: .destructive) { dismiss() }
+                Button(target == .create ? "club.ops.create.discard" : "club.ops.discard", role: .destructive) { dismiss() }
             } else {
                 Button { if !draftVisit.matches(target: target, identity: identity, access: access) || preserveDraftBeforeLeaving() { dismiss() } } label: { Text("localDraft.keepAndClose", tableName: "ClubProfileLocalDraft") }
                 if profileDraft.canDiscard && !originalBusy {
                     Button(role: .destructive) { if profileDraft.discard() { dismiss() } } label: { Text("localDraft.discardAndClose", tableName: "ClubProfileLocalDraft") }
                 }
             }
-            Button("club.ops.keepEditing", role: .cancel) {}
+            Button(target == .create ? "club.ops.create.keep" : "club.ops.keepEditing", role: .cancel) {}
         } message: {
-            if !profileDraftEnabled { Text("club.ops.discardMessage") }
+            if !profileDraftEnabled { Text(target == .create ? "club.ops.create.discardMessage" : "club.ops.discardMessage") }
             else { Text("localDraft.closeMessage", tableName: "ClubProfileLocalDraft") }
         }
         .cySheet(item: $review, onDismiss: cancelReview) { pending in Group {
@@ -445,10 +463,11 @@ struct ClubOperationsWorkspaceView: View {
                     LocalizedStringKey(value.accountRole != "club" ? "club.ops.leaderRequired.title" : "club.ops.clubLimit.title"),
                     systemImage: value.accountRole != "club" ? "person.badge.plus" : "person.3"
                 )
-                // verify-r1 2.3 / N-15: the limit state says the real count once, with no unrelated save warning.
+                // MP create wxml:27-28: 已达创建上限, then the fixed rule, then 管理我的俱乐部.
                 if value.accountRole != "club" { Text("club.ops.leaderRequired.apply") }
                 else {
-                    Text("club.ops.clubLimit.count \(value.ownedClubIDs.count)")
+                    // MP create wxml:27: the limit state says 每位主理人最多创建 2 个俱乐部, not the live count.
+                    Text("club.ops.clubLimit.rule")
                     // CLB-create-03 (MP create wxml:25-28, js:205 goManageClub): 管理我的俱乐部 opens the owner's club on
                     // its 管理 tab (one club → that id; otherwise the MP `owner=1` route resolves my club).
                     NavigationLink {
@@ -782,7 +801,27 @@ struct ClubOperationsWorkspaceView: View {
                   !profileDraftEnabled || draftVisit.matches(target: target, identity: identity, access: access) else { return }
             guard result.target == target else { throw ClubOperationsBlock.changed }
             artworkRevision = UUID(); snapshot = result; draft = result.profile.map(ClubOperationsDraft.init(profile:)) ?? .init(); baseline = draft
-            loading = false; state = coordinator.state(target: target)
+            // MP create index.js:194-198: retitle the loading shell, then let hostAutoOpen open apply. The shell stays up until that push is requested.
+            if sendsToHostApplication(result) {
+                hostRedirecting = true
+                await Task.yield()
+                guard generation == run, access.identity == identity, !Task.isCancelled,
+                      !profileDraftEnabled || draftVisit.matches(target: target, identity: identity, access: access) else {
+                    hostRedirecting = false
+                    loading = false
+                    return
+                }
+                loading = false; state = coordinator.state(target: target)
+                await Task.yield()
+                guard generation == run, access.identity == identity, !Task.isCancelled,
+                      !profileDraftEnabled || draftVisit.matches(target: target, identity: identity, access: access) else {
+                    hostRedirecting = false
+                    return
+                }
+                hostRedirecting = false
+            } else {
+                loading = false; state = coordinator.state(target: target)
+            }
             if let profile = result.profile, profileDraftEnabled {
                 let reconciled = profileDraft.begin(profile: profile, context: draftVisit.context)
                 if reconciled, let receiptID = profileDraft.reconciledReviewID { reportConfirmedReturn(identity: identity, clubID: profile.club.id, receiptID: receiptID) }
@@ -1394,7 +1433,8 @@ private struct ClubOperationsProfileForm: View {
             : ClubPlayerCopy.next(formLocale)
         createBar.backTitle = ChannelCopy.text("上一步", "Back", locale: formLocale)
         createBar.advance = { advanceCreate() }
-        createBar.back = { setCreateStep(max(1, createStep - 1)) }
+        // MP create index.js:239-249: step 1 returns to the intro; later steps return one step.
+        createBar.back = { setCreateStep(createStep <= 1 ? 0 : createStep - 1) }
         // CLB-r8-create-01 (r9, MP create js:481-483): 去改名称 → refreshStep(3).
         createBar.editName = { setCreateStep(3) }
     }
@@ -1766,14 +1806,9 @@ struct ClubCreateStepBarView: View {
     }
 
     var body: some View {
-        let step = bar.step ?? 0
+        // MP create wxml:139-143: the bottom bar is only the primary button. Back is the nav chevron.
         (dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: CYDS.Space.x3)) : AnyLayout(HStackLayout(spacing: CYDS.Space.x3))) {
-            if step > 1 {
-                Button { bar.back() } label: { Text(verbatim: bar.backTitle).frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.secondary))
-                    .accessibilityIdentifier("club.player.create.back")
-            }
-            if step == 4 {
+            if bar.step == 4 {
                 primary.accessibilityIdentifier("club.ops.reviewProfile")
             } else {
                 primary.accessibilityIdentifier("club.player.create.next")

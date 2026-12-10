@@ -265,9 +265,11 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
     let showsCloseButton: Bool
     @Environment(\.dismiss) private var dismiss
     @State private var agreement = false
-    /// a11y-dt r3: the initial grows with Dynamic Type instead of clipping in a fixed 36 pt tile.
-    @ScaledMetric(relativeTo: .body) private var merchantMarkSide: CGFloat = 36
+    /// a11y-dt r3: the initial grows with Dynamic Type. 44 pt is the live 88rpx circle.
+    @ScaledMetric(relativeTo: .body) private var merchantMarkSide: CGFloat = 44
     @State private var document: SettingsLegalDocument?
+    /// scene-settings-deregister opens 《账号注销须知》 in a sheet; the card itself stays the one-line consequence.
+    @State private var showCancellationNotice = false
     @State private var code = ""
     /// The cancellation lease was paused by a trip to the background (not a brief `.inactive`).
     @State private var cancellationPaused = false
@@ -292,43 +294,50 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
     var body: some View {
         Form {
             Group {
-                // B-MK-02: MP marketing/index.wxml:6 is the title and the merchant list, with no intro block.
-                if destination != .marketing {
+                // pages/deregister/index and pages/shezhi/marketing/index are shells: a nav title and the scene.
+                // The cancellation scene has no intro and no 1/3 progress. Roam still uses the header.
+                if destination == .roam {
                     Section {
                         ComplianceHeader(destination: destination, step: model.state.step)
                     }
-                }
-                if model.state.busy, model.state.status == nil {
-                    // k60 #97 (P42): the first status read is the form's own skeleton. The MP names what is loading
-                    // (cy-empty kind loading 正在核验注销条件) on the deregister page, 加载中… elsewhere.
-                    // G8 mine-settings: MP marketing-consent/index.wxml:2 says 正在加载… while the list loads.
-                    CYSkeleton(variant: .formSection, label: destination == .cancellation ? "fixr3.deregister.loading" : destination == .marketing ? "g8.marketing.loading" : "compliance.loading")
-                        .accessibilityIdentifier("compliance.loading").listRowBackground(Color.clear)
-                } else if model.state.busy {
-                    // B-DR-09-r7: later reads over a known status keep one labelled inline loader.
-                    ProgressView { Text("compliance.loading") }
-                        .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("compliance.loading").listRowBackground(Color.clear)
-                }
-                // B-DR-03: the missing-bound-phone message shows inline under 获取验证码, not twice.
-                if let error = model.state.error, error != DeregistrationBoundPhone.missingMessage {
-                    if destination == .cancellation {
-                        // mp-states r3 (MP scene-settings-deregister cy-error): one state with its title, the reason
-                        // as the description and 重试 inside it — 注销条件核验失败 / 验证码没有发送 / 注销申请没有提交 / 撤销没有完成.
-                        cancellationIssue(error)
-                    } else if destination == .marketing {
-                        // mp-states r3 (MP marketing-consent cy-inline-error): 营销同意状态加载失败 · sub · 重试 before the
-                        // list has loaded; 营销同意状态未更新 · sub (no action) once rows are on screen.
-                        marketingIssue(error)
-                    } else {
-                        Text(LocalizedStringKey(error), tableName: error == "compliance.impactChanged" ? "AccountDeregistrationPresentation" : nil)
-                            .foregroundStyle(CYColor.dangerText).accessibilityIdentifier("compliance.error")
+                    if model.state.busy {
+                        CYSkeleton(variant: .formSection, label: "compliance.loading")
+                            .accessibilityIdentifier("compliance.loading").listRowBackground(Color.clear)
                     }
                 }
-                switch destination {
-                case .cancellation: cancellation
-                case .roam: roam
-                case .marketing: marketing
+                if showsSceneSkeleton {
+                    // First read only. marketing-consent replaces the list with 正在加载…; the cancellation scene
+                    // uses cy-empty kind=loading 正在核验注销条件. A later save keeps the list (switches disabled).
+                    CYSkeleton(variant: .formSection, label: destination == .cancellation ? "fixr3.deregister.loading" : destination == .marketing ? "g8.marketing.loading" : "compliance.loading")
+                        .accessibilityIdentifier("compliance.loading").listRowBackground(Color.clear)
+                } else {
+                    if showsSceneLoader {
+                        // A later cancellation read over a known status. SMS send names itself 发送中… on the button.
+                        ProgressView { Text("compliance.loading") }
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("compliance.loading").listRowBackground(Color.clear)
+                    }
+                    // B-DR-03: the missing-bound-phone message shows inline under 获取验证码, not twice.
+                    if let error = model.state.error, error != DeregistrationBoundPhone.missingMessage {
+                        if destination == .cancellation {
+                            // scene-settings-deregister cy-error: 注销条件核验失败 replaces the card when status
+                            // never arrived; 验证码没有发送 / 注销申请没有提交 / 撤销没有完成 sit on the card.
+                            cancellationIssue(error)
+                        } else if destination == .marketing, !model.state.marketingLoaded {
+                            // marketing-consent wx:elif state === 'error': 营销同意状态加载失败 · sub · 重试 replaces the list.
+                            marketingIssue(error)
+                        } else if destination != .marketing {
+                            Text(LocalizedStringKey(error), tableName: error == "compliance.impactChanged" ? "AccountDeregistrationPresentation" : nil)
+                                .foregroundStyle(CYColor.dangerText).accessibilityIdentifier("compliance.error")
+                        }
+                    }
+                    if showsSceneBody {
+                        switch destination {
+                        case .cancellation: cancellation
+                        case .roam: roam
+                        case .marketing: marketing
+                        }
+                    }
                 }
             }
             .listRowBackground(CYDS.Tone.card)
@@ -358,13 +367,13 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
             }
         }
         .onDisappear {
-            code = ""; agreement = false; cancelReview = false; cancelIntent = nil
+            code = ""; agreement = false; showCancellationNotice = false; cancelReview = false; cancelIntent = nil
             marketingChange = nil
             model.endPresentation()
         }
         .onChange(of: model.coordinator.deregistrationOriginalRevision) { _, _ in
             guard destination == .cancellation else { return }
-            code = ""; agreement = false; cancelReview = false; cancelIntent = nil
+            code = ""; agreement = false; showCancellationNotice = false; cancelReview = false; cancelIntent = nil
             model.pauseCancellation()
         }
         .onChange(of: model.coordinator.marketingOriginalRevision) { _, _ in
@@ -384,7 +393,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
             // background pauses the lease-bound flow (fail-closed) and re-reads on return.
             if phase == .inactive { return }
             if phase == .active, !cancellationPaused { return }
-            code = ""; agreement = false; cancelReview = false; cancelIntent = nil
+            code = ""; agreement = false; showCancellationNotice = false; cancelReview = false; cancelIntent = nil
             if phase == .background { cancellationPaused = true; model.pauseCancellation() }
             else if let intent = model.cancellationIntent(resume: true) { cancellationPaused = false; Task { await loadCancellation(intent) } }
             else { cancellationPaused = false; model.coordinator.noteSignedOut() }
@@ -400,7 +409,50 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
             }
         }
         .onChange(of: cancelReview) { _, visible in if !visible { cancelIntent = nil } }
+        .cySheet(isPresented: $showCancellationNotice) {
+            NavigationStack {
+                Form {
+                    Section { cancellationNoticeDocument }
+                }
+                .scrollContentBackground(.hidden)
+                .background(CYDS.Tone.bg)
+                .cyPageTitle(verbatim: document?.title ?? "")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("compliance.close") { showCancellationNotice = false }
+                    }
+                }
+            }
+            .themeDomain(.player)
+        }
         .cyToast(message: $toastMessage, tone: toastTone)
+    }
+    /// marketing-consent `state === 'loading'` and the cancellation scene's first 正在核验注销条件.
+    /// A marketing save leaves `marketingLoaded` true, so the merchant groups stay on screen.
+    private var showsSceneSkeleton: Bool {
+        switch destination {
+        case .marketing:
+            return model.state.busy && !model.state.marketingLoaded
+        case .cancellation:
+            return model.state.busy && model.state.status == nil
+        case .roam:
+            return false
+        }
+    }
+    /// A later cancellation read over a card that is already on screen. SMS send uses 发送中… on the button.
+    private var showsSceneLoader: Bool {
+        guard model.state.busy, !showsSceneSkeleton, destination == .cancellation else { return false }
+        return model.state.step != .verify
+    }
+    /// Load-failure and signed-out empties replace the card (`wx:elif`), they do not sit above it.
+    private var showsSceneBody: Bool {
+        if destination == .cancellation, let error = model.state.error, error != DeregistrationBoundPhone.missingMessage, model.state.status == nil {
+            return false
+        }
+        if destination == .marketing, model.state.error != nil, !model.state.marketingLoaded {
+            return false
+        }
+        return true
     }
     private var designModeAllowsToggles: Bool {
 #if DEBUG
@@ -467,8 +519,8 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
     }
     private var marketingIssueTitle: String {
         model.state.marketingLoaded
-            ? MemberPopupCopy.text("营销同意状态未更新", "Marketing consent wasn't updated", locale: locale)
-            : MemberPopupCopy.text("营销同意状态加载失败", "Couldn't load marketing consent", locale: locale)
+            ? locale.pick("营销同意状态未更新", "Marketing consent wasn't updated")
+            : locale.pick("营销同意状态加载失败", "Couldn't load marketing consent")
     }
     @ViewBuilder private func marketingIssue(_ error: String) -> some View {
         ContentUnavailableView {
@@ -499,7 +551,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
         Task { await loadCancellation(intent) }
     }
     @ViewBuilder private var cancellation: some View {
-        if let request = model.state.originalApplicationRequestID {
+        if cancellationSceneIsCard, let request = model.state.originalApplicationRequestID {
             Section {
                 // B-DR-01: the request id is support detail, folded under 详情.
                 DisclosureGroup {
@@ -520,18 +572,9 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                 } else { Text("c08.display.40", tableName: "AccountDeregistrationPresentation") }
             } header: { Text("c08.display.36", tableName: "AccountDeregistrationPresentation") }
         }
-        if let status = model.state.status {
-            // B-DR-01: no impact list from the server shows nothing (the MP backend never sends one).
-            if let impact = status.impact { AccountDeregistrationImpactSection(impact: impact) }
-            Section("compliance.serverStatus") {
-                statusMark(status.status).accessibilityIdentifier("compliance.serverStatus")
-                if model.state.step != .blocked {
-                    ForEach(Array(status.blockers.enumerated()), id: \.offset) { _, blocker in Text(blocker) }
-                }
-                if status.executeAfter != nil || status.pending {
-                    DeregistrationExecuteAfterRow(raw: status.executeAfter, coolingOffEnded: model.coordinator.coolingOffHasPassed(now: Date()))
-                }
-            }
+        if let status = model.state.status, cancellationSceneIsCard, let impact = status.impact {
+            // The scene paints no impact list. A list the server actually sent still shows; nil shows nothing.
+            AccountDeregistrationImpactSection(impact: impact)
         }
         switch model.state.step {
         case .idle: EmptyView()
@@ -541,10 +584,8 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
             Section {
                 Text("fixr3.deregister.blocked.lead")
                 ForEach(Array((model.state.status?.blockers ?? []).enumerated()), id: \.offset) { _, blocker in
-                    Label { Text(verbatim: blocker) } icon: {
-                        Image(systemName: "exclamationmark.circle").foregroundStyle(CYColor.warningText)
-                    }
-                    .accessibilityIdentifier("compliance.blocker")
+                    Text(verbatim: "· " + blocker)
+                        .accessibilityIdentifier("compliance.blocker")
                 }
                 Button { requestCancellationRead() } label: { Text("fixr3.deregister.blocked.recheck") }
                     .accessibilityIdentifier("compliance.blocked.recheck")
@@ -553,63 +594,62 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
             if model.state.status?.cancellationConfirmed == true {
                 Text("compliance.cancellationConfirmed", tableName: "AccountDeregistrationPresentation").accessibilityIdentifier("compliance.cancellationConfirmed")
             }
-            if !model.entryBlockers.isEmpty {
-                // r8 B-DR-04b: blockers from the entry precheck, before the agreement (MP BLOCKED card).
-                Section {
-                    Text("fixr3.deregister.blocked.lead")
-                    ForEach(Array(model.entryBlockers.enumerated()), id: \.offset) { _, blocker in
-                        Label { Text(verbatim: blocker) } icon: {
-                            Image(systemName: "exclamationmark.circle").foregroundStyle(CYColor.warningText).accessibilityHidden(true)
+            Group {
+                if !model.entryBlockers.isEmpty {
+                    // r8 B-DR-04b: blockers from the entry precheck replace the eligible card (MP BLOCKED card).
+                    Section {
+                        Text("fixr3.deregister.blocked.lead")
+                        ForEach(Array(model.entryBlockers.enumerated()), id: \.offset) { _, blocker in
+                            Text(verbatim: "· " + blocker)
+                                .accessibilityIdentifier("compliance.entryBlocker")
                         }
-                        .accessibilityIdentifier("compliance.entryBlocker")
+                        Button { Task { await model.entryPrecheckOnContract() } } label: { Text("fixr3.deregister.blocked.recheck") }
+                            .disabled(model.entryPrecheckLoading)
+                            .accessibilityIdentifier("compliance.entryBlocked.recheck")
+                    } header: { Text("fixr3.deregister.blocked.title") }
+                } else {
+                    Section {
+                        // ELIGIBLE card: one consequence sentence, then the notice sheet. The full text is not inlined.
+                        eligibleSceneLead
+                        if document != nil {
+                            // Source content stays exact; availability is not release approval.
+                            Toggle("fixr3.deregister.agreeNotice", isOn: $agreement)
+                                .tint(nil)
+                                .disabled(!model.state.localCancellationConsent.allowsNewConsent)
+                                .accessibilityIdentifier("compliance.agreeNotice")
+                        } else { Text("compliance.legalMissing") }
+                        Button("compliance.precheck") {
+                            guard let intent = model.cancellationIntent() else { return }
+                            let displayedVersion = document?.version
+                            let documentWasRead = document != nil
+                            let explicitlyAgreed = agreement
+                            // B-DR-04: the notice step only reads the precheck; AGREE is recorded in apply(), after SMS (MP order).
+                            Task { await model.precheckOnContract(documentRead: documentWasRead, explicitAgreement: explicitlyAgreed, expectedConsentVersion: displayedVersion, intent: intent) }
+                        }
+                        .buttonStyle(.cy(.primary))
+                        .disabled(document?.version.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false
+                            || !agreement || !model.state.localCancellationConsent.allowsNewConsent)
+                        .accessibilityIdentifier("compliance.precheck")
                     }
-                    Button { Task { await model.entryPrecheckOnContract() } } label: { Text("fixr3.deregister.blocked.recheck") }
-                        .disabled(model.entryPrecheckLoading)
-                        .accessibilityIdentifier("compliance.entryBlocked.recheck")
-                } header: { Text("fixr3.deregister.blocked.title") }
-            }
-            Section {
-                if let document {
-                    Text(document.title).font(.headline).accessibilityAddTraits(.isHeader)
-                    Text(document.intro)
-                    ForEach(Array(document.sections.enumerated()), id: \.offset) { _, section in
-                        Text(section.heading).font(.headline).accessibilityAddTraits(.isHeader); Text(section.body)
-                    }
-                    // Source content stays exact; availability is not release approval.
-                    Toggle("fixr3.deregister.agreeNotice", isOn: $agreement)
-                        .tint(nil)
-                        .disabled(!model.state.localCancellationConsent.allowsNewConsent)
-                        .accessibilityIdentifier("compliance.agreeNotice")
-                } else { Text("compliance.legalMissing") }
-                Button("compliance.precheck") {
-                    guard let intent = model.cancellationIntent() else { return }
-                    let displayedVersion = document?.version
-                    let documentWasRead = document != nil
-                    let explicitlyAgreed = agreement
-                    // B-DR-04: the notice step only reads the precheck; AGREE is recorded in apply(), after SMS (MP order).
-                    Task { await model.precheckOnContract(documentRead: documentWasRead, explicitAgreement: explicitlyAgreed, expectedConsentVersion: displayedVersion, intent: intent) }
                 }
-                    .buttonStyle(.cy(.primary))
-                    .disabled(document?.version.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false
-                        || !agreement || !model.state.localCancellationConsent.allowsNewConsent
-                        || !model.entryBlockers.isEmpty)
-                    .accessibilityIdentifier("compliance.precheck")
             }
             .task { await model.entryPrecheckOnContract() }
         case .verify where model.state.status?.verifiesWithApple == true:
+            Section { eligibleSceneLead }
             DeregistrationAppleReauthSection(busy: model.state.busy, enabled: model.state.localCancellationConsent.allowsNewConsent,
                 onCredential: { token, authorizationCode in appleCredentialReceived(token: token, authorizationCode: authorizationCode) },
                 onFailure: { cancelled in model.coordinator.noteAppleReauthFailed(cancelled: cancelled) })
         case .verify:
             Section {
+                eligibleSceneLead
                 // B-DR-03 (MP deregister-flow sendSms): the code goes to the account's bound phone, read from
                 // `/api/user/info`; there is no number field. Core blocks a second send for 60 seconds.
-                // MP wave2 3b68bd58: greyed out (no countdown text) until 60 s after the last send.
+                // The button reads 发送中… / 重新发送 / 获取验证码, and stays greyed out for 60 s with no countdown.
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Button(LocalizedStringKey(model.state.smsSent ? "fixr3.deregister.resendSMS" : "fixr3.deregister.sendSMS")) {
+                    Button {
                         guard let intent = model.cancellationIntent() else { return }
                         Task { await model.sendBoundSMSOnContract(intent: intent) }
-                    }
+                    } label: { smsSendLabel }
                     .disabled(model.state.busy || !model.state.localCancellationConsent.allowsNewConsent || model.smsResendLocked(at: context.date))
                     .accessibilityIdentifier("compliance.sendSMS")
                 }
@@ -617,9 +657,9 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                     Text("deregister.sms.bindPhone").font(.subheadline).foregroundStyle(CYColor.dangerText)
                         .accessibilityIdentifier("compliance.boundPhoneMissing")
                 } else if let notice = model.state.smsNotice, model.state.smsSent {
-                    Text(verbatim: notice).font(.subheadline).foregroundStyle(.secondary)
+                    Text(verbatim: notice).font(.subheadline).foregroundStyle(CYColor.successText)
                         .accessibilityIdentifier("compliance.smsSent")
-                } else if model.state.smsSent { Text("compliance.smsSent").font(.subheadline).foregroundStyle(.secondary) }
+                } else if model.state.smsSent { Text("compliance.smsSent").font(.subheadline).foregroundStyle(CYColor.successText) }
                 TextField("fixr3.deregister.code", text: $code).textContentType(.oneTimeCode).keyboardType(.numberPad).accessibilityIdentifier("compliance.code")
                 Button("compliance.review") {
                     guard model.cancellationIntent() != nil else { return }
@@ -630,9 +670,11 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                 .disabled(!model.state.smsSent || !model.state.localCancellationConsent.allowsNewConsent).accessibilityIdentifier("compliance.review")
             }
         case .verificationUnavailable:
+            Section { eligibleSceneLead }
             DeregistrationVerificationUnavailableSection(method: model.state.status?.verificationMethod) { requestCancellationRead() }
         case .review:
             Section {
+                eligibleSceneLead
                 Label { Text("compliance.reviewWarning").fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(CYColor.warningText) }
                     .accessibilityIdentifier("compliance.reviewWarning")
                 Text("c08.display.42", tableName: "AccountDeregistrationPresentation").font(.subheadline).foregroundStyle(.secondary)
@@ -660,6 +702,9 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
         case .pending:
             Text("compliance.pending.submitted").font(.headline).accessibilityIdentifier("compliance.pending.submitted")
             pendingCoolingOffCopy.accessibilityIdentifier("compliance.pending")
+            if let status = model.state.status {
+                pendingExecuteAfter(status.executeAfter)
+            }
             Button("compliance.withdrawCancellation", role: .destructive) { cancelIntent = model.cancellationIntent(); cancelReview = cancelIntent != nil }
                 .accessibilityIdentifier("compliance.cancelApplication")
                 .accessibilityLabel(Text("compliance.withdrawCancellation"))
@@ -667,11 +712,11 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                 .accessibilityHint(Text(LocalizedStringKey(model.coordinator.coolingOffHasPassed(now: Date()) ? "compliance.pending.afterCoolingOff" : "compliance.pending.duringCoolingOff")))
         case .completed: Text("compliance.completed", tableName: "AccountDeregistrationPresentation").accessibilityIdentifier("compliance.completed")
         case .freshLogin:
-            // B-DR-06: the MP LOGIN_REQUIRED empty state. Close this sheet, then open sign-in.
+            // LOGIN_REQUIRED: title, empty sub, 登录. Close this sheet, then open sign-in.
             ContentUnavailableView {
                 Label { Text("fixr3.deregister.signedOut").accessibilityIdentifier("compliance.freshLogin") } icon: { Image(systemName: "person.crop.circle") }
             } description: {
-                Text("compliance.freshLogin")
+                EmptyView()
             } actions: { CYStateActions {
                 Button {
                     dismiss()
@@ -681,18 +726,30 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                 .accessibilityIdentifier("compliance.signIn")
             } }
         case .denied:
+            // DENIED: title, empty sub, 刷新 (loginToRead reloads the status).
             ContentUnavailableView {
                 Label { Text("compliance.denied.identity").accessibilityIdentifier("compliance.denied") } icon: { Image(systemName: "person.crop.circle.badge.exclamationmark") }
             } description: {
-                Text("compliance.denied.detail")
-            }
-        case .unknown: Text("compliance.unknown")
-            .accessibilityIdentifier("compliance.unknown")
+                EmptyView()
+            } actions: { CYStateActions {
+                Button { requestCancellationRead() } label: { Text("compliance.denied.detail") }
+                    .buttonStyle(.cy(.secondary))
+                    .accessibilityIdentifier("compliance.denied.refresh")
+            } }
+        case .unknown:
+            // wx:else cy-error: 账号状态待确认 + 重试. Not the longer unconfirmed-outcome sentence.
+            ContentUnavailableView {
+                Label { Text("compliance.status.unconfirmed").accessibilityIdentifier("compliance.unknown") } icon: { Image(systemName: "questionmark.circle") }
+            } description: {
+                EmptyView()
+            } actions: { CYStateActions {
+                Button { requestCancellationRead() } label: { Text("fixr3.common.retry") }
+                    .buttonStyle(.cy(.secondary))
+                    .accessibilityIdentifier("compliance.status.unconfirmed.retry")
+            } }
         }
-        if model.state.step != .blocked {
-            Button("compliance.refresh") { requestCancellationRead() }
-                .buttonStyle(.cy(.link))
-        }
+        // The scene has no standing 刷新状态 row. Retry lives on the error, denied, unknown, and blocked cards.
+        if cancellationSceneIsCard {
         // B-DR-01: the on-device consent record is support detail, folded under 详情 instead of a permanent section.
         Section {
             DisclosureGroup {
@@ -706,29 +763,68 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
             } label: { Text("cancellationConsent.title", tableName: "AccountDeregistrationConsent").font(.subheadline) }
         }
         .accessibilityElement(children: .combine)
+        }
+    }
+    /// LOGIN_REQUIRED, DENIED, and the unknown fallback replace the card. Everything else is a scene card.
+    private var cancellationSceneIsCard: Bool {
+        switch model.state.step {
+        case .freshLogin, .denied, .unknown, .idle: return false
+        default: return true
+        }
+    }
+    /// ELIGIBLE card lead from scene-settings-deregister/index.wxml. The notice opens as a sheet.
+    @ViewBuilder private var eligibleSceneLead: some View {
+        Text(verbatim: locale.pick(
+            "注销后账号无法恢复；公开内容将匿名化，依法需要留存的交易记录将停止用于其他目的。",
+            "After the account is closed it can't be restored. Public content is anonymized. Transaction records kept as required by law will stop being used for other purposes."))
+            .fixedSize(horizontal: false, vertical: true)
+        if document != nil {
+            Button { showCancellationNotice = true } label: {
+                Text(verbatim: locale.pick("查看《账号注销须知》", "View the Account Closure Notice"))
+                    .underline()
+            }
+            .buttonStyle(.cy(.link))
+            .accessibilityIdentifier("compliance.cancellationNotice")
+        }
+    }
+    @ViewBuilder private var cancellationNoticeDocument: some View {
+        if let document {
+            Text(document.title).font(.headline).accessibilityAddTraits(.isHeader)
+            Text(document.intro)
+            ForEach(Array(document.sections.enumerated()), id: \.offset) { _, section in
+                Text(section.heading).font(.headline).accessibilityAddTraits(.isHeader)
+                Text(section.body)
+            }
+        }
+    }
+    @ViewBuilder private var smsSendLabel: some View {
+        if model.state.busy {
+            Text(verbatim: locale.pick("发送中…", "Sending…"))
+        } else if model.state.smsSent {
+            Text("fixr3.deregister.resendSMS")
+        } else {
+            Text("fixr3.deregister.sendSMS")
+        }
+    }
+    /// scene-settings-deregister paints `(冷静期结束时间：|预计执行时间：) + executeAfter`, or `—` when it is missing.
+    @ViewBuilder private func pendingExecuteAfter(_ raw: String?) -> some View {
+        let value = raw ?? ""
+        if value.isEmpty {
+            Text(verbatim: "—")
+                .accessibilityIdentifier("authEntry.deregister.timePending")
+        } else {
+            let prefix = model.coordinator.coolingOffHasPassed(now: Date())
+                ? locale.pick("冷静期结束时间：", "Cooling-off ended: ")
+                : locale.pick("预计执行时间：", "Scheduled execution: ")
+            Text(verbatim: prefix + value)
+                .accessibilityIdentifier("authEntry.deregister.executeAfter")
+        }
     }
     @ViewBuilder private var pendingCoolingOffCopy: some View {
         if model.coordinator.coolingOffHasPassed(now: Date()) {
             Text("compliance.pending.afterCoolingOff")
         } else {
             Text("compliance.pending.duringCoolingOff")
-        }
-    }
-    /// Server status codes (PENDING / ELIGIBLE / BLOCKED) read as plain words, as the mini-program titles them.
-    @ViewBuilder private func statusMark(_ raw: String) -> some View {
-        switch raw.uppercased() {
-        case "PENDING": Label { Text("compliance.status.pending") } icon: { Image(systemName: "clock").foregroundStyle(CYColor.warningText) }
-        case "ELIGIBLE": Label { Text("compliance.status.eligible") } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(CYColor.successText) }
-        case "BLOCKED": Label { Text("compliance.status.blocked") } icon: { Image(systemName: "xmark.octagon.fill").foregroundStyle(CYColor.dangerText) }
-        default:
-            if DeregisterIndexPageModel.knownStatuses.contains(raw.trimmingCharacters(in: .whitespacesAndNewlines)) {
-                Text(verbatim: DeregisterIndexPageModel.statusText(raw))
-            } else {
-                // mp-settings r3: MP scene-settings-deregister fallback — 账号状态待确认 + 重试.
-                Label { Text("compliance.status.unconfirmed") } icon: { Image(systemName: "questionmark.circle").foregroundStyle(.secondary) }
-                Button("settingsNative.retry") { requestCancellationRead() }
-                    .accessibilityIdentifier("compliance.status.unconfirmed.retry")
-            }
         }
     }
     private var roam: some View {
@@ -819,29 +915,26 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
     }
     /// pages/shezhi/marketing/index read model over the coordinator state already on screen. No extra request.
     private var marketingPage: ShezhiMarketingIndexPageModel { ShezhiMarketingIndexPageModel(state: model.state) }
-    /// B-MK-06: a non-empty `merchantLogo` replaces the initial tile. `""` keeps the initial.
-    @ViewBuilder private func merchantMark(_ row: ComplianceMarketingConsent) -> some View {
-        let initial = Text(verbatim: String((row.merchantName ?? "?").prefix(1)))
-            .font(.body.weight(.bold)).foregroundStyle(.white)
-            .frame(width: merchantMarkSide, height: merchantMarkSide)
-            .background(SettingsTint.orange, in: .rect(cornerRadius: CYRadius.sm))
-            .accessibilityHidden(true)
-        // Only a safe (https) logo URL is fetched; "" or anything else keeps the initial tile.
-        if let logo = QuestifyCardArtwork.safeURL(row.merchantLogo) {
-            CYAsyncImage(url: logo) { phase in
-                switch phase {
-                case .success(let image):
-                    image.resizable().scaledToFill()
-                default:
-                    initial
+    /// marketing-consent shapeMerchant: blank name is 商家. The mark is a circle.
+    private func merchantDisplayName(_ row: ComplianceMarketingConsent) -> String {
+        let name = row.merchantName ?? ""
+        if name.isEmpty { return appLocalized("compliance.merchant", locale: locale) }
+        return name
+    }
+    /// B-MK-06: a non-empty https `merchantLogo` replaces the MP default logo `/images/d_logo.png`.
+    /// One fallback app-wide (design consistency `monogram avatar`): never a per-screen letter disc.
+    private func merchantMark(_ row: ComplianceMarketingConsent) -> some View {
+        ZStack {
+            MPAsset.BrandLogo.dLogo.resizable().scaledToFill()
+            if let logo = QuestifyCardArtwork.safeURL(row.merchantLogo) {
+                CYAsyncImage(url: logo) { phase in
+                    if let image = phase.image { image.resizable().scaledToFill() } else { Color.clear }
                 }
             }
-            .frame(width: merchantMarkSide, height: merchantMarkSide)
-            .clipShape(.rect(cornerRadius: CYRadius.inner))
-            .accessibilityHidden(true)
-        } else {
-            initial
         }
+        .frame(width: merchantMarkSide, height: merchantMarkSide)
+        .clipShape(Circle())
+        .accessibilityHidden(true)
     }
     private var marketing: some View {
         let page = marketingPage
@@ -857,20 +950,14 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
             ForEach(model.state.marketingOriginalResults) { receipt in
                 MarketingConsentOriginalReceiptView(receipt: receipt)
             }
-            if page.phase != .loading && !model.state.marketingLoaded && model.state.error == nil {
-                Text("marketingOriginal.current.unconfirmed", tableName: "MarketingConsentOriginalPresentation")
-            }
-
-            if page.unresolvedText != nil && !model.state.marketingUnresolved.isEmpty {
-                Text("compliance.marketing.unknown", tableName: "MarketingConsentOriginalPresentation").accessibilityIdentifier("compliance.marketing.unknown")
-            }
             ForEach(model.state.marketing) { row in
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 12) {
+                    HStack(spacing: CYSpacing.lg) {
                         merchantMark(row)
-                        // B-MK-06b: MP mc-name is body-medium, not a headline.
-                        Text(row.merchantName ?? appLocalized("compliance.merchant", locale: locale))
-                            .font(.body).accessibilityAddTraits(.isHeader)
+                        // mc--page .mc-name is the card title (semibold), not a body line.
+                        Text(verbatim: merchantDisplayName(row))
+                            .cyText(.cardTitle)
+                            .accessibilityAddTraits(.isHeader)
                     }
                     .padding(.bottom, 8)
                     ForEach(ComplianceMarketingChannel.allCases, id: \.rawValue) { channel in
@@ -879,15 +966,27 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                             guard scenePhase == .active, model.marketingRead() != nil else { return }
                             if let change = model.coordinator.reviewMarketing(row, channel: channel, optedIn: value) { sendMarketing(change) }
                         })) {
-                            // B-MK-02: MP rows are the channel name and the switch only.
+                            // The row is the channel name and the switch. The switches start under the name.
                             Text(LocalizedStringKey("compliance.channel." + channel.rawValue))
                         }
                         .tint(nil)
                         .disabled(!designModeAllowsToggles && model.coordinator.reviewMarketing(row, channel: channel, optedIn: !row.value(channel)) == nil)
                         .accessibilityIdentifier("compliance.marketing.\(row.id).\(channel.rawValue)")
+                        .padding(.leading, merchantMarkSide + CYSpacing.lg)
                     }
                 }
                 .padding(.vertical, 4)
+            }
+            // After the rows are on screen, a failed save is 营销同意状态未更新 · sub, with no retry button.
+            if model.state.marketingLoaded, let error = model.state.error, error != DeregistrationBoundPhone.missingMessage {
+                VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                    Text(verbatim: marketingIssueTitle).cyText(.bodyMedium)
+                    Text(LocalizedStringKey(error))
+                        .cyText(.meta)
+                        .accessibilityIdentifier("compliance.error")
+                }
+                .foregroundStyle(CYColor.dangerText)
+                .accessibilityElement(children: .combine)
             }
             // G8 mine-settings: MP has no standing refresh row (重试 lives in the failure state above, marketing-consent
             // /index.wxml:4); the read-only re-check stays only while an earlier change is unconfirmed.
@@ -1005,8 +1104,8 @@ extension EnvironmentValues {
 }
 
 
-/// Header for the privacy screens: the destination symbol and one calm sentence. Deregistration adds the three-step
-/// progress (read the notice, verify, confirm) as a system `ProgressView` so the person always knows how far along they are.
+/// Header for the roam screen. The cancellation scene does not mount this: pages/deregister/index is a shell
+/// into scene-settings-deregister, which has no intro and no step count. Marketing is the merchant list only.
 struct ComplianceHeader: View {
     let destination: ComplianceDestination
     let step: ComplianceStep

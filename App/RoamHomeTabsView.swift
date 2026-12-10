@@ -127,14 +127,13 @@ struct RoamHomeTabPicker: View {
     @State private var retryTask: Task<Void, Never>?
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 16) {
+            HStack(spacing: CYSpacing.sm) {
                 if let cityStrip, onOpenCityPlace != nil {
-                    // native-r3-b: the MP near/city strip tabs as a system segmented picker (was two plain text buttons).
-                    Picker(selection: $showsCityTab) {
-                        Text("roam.w208.entry.title").tag(false)
-                        cityTabLabel(cityStrip).tag(true)
-                    } label: { Text("roam.w208.entry.title") }
-                    .cyAdaptiveSegmented()
+                    // MP entry-peek tabs are plain text (`entry-peek__tab`), the same chip rail as the nearby filter.
+                    HStack(spacing: CYSpacing.sm) {
+                        CYFilterChip("roam.w208.entry.title", systemImage: "", isSelected: !showsCityTab) { showsCityTab = false }
+                        cityTabChip(cityStrip)
+                    }
                     .accessibilityIdentifier("roam.home.peek.tabs")
                 } else {
                     Text("roam.w208.entry.title").cyText(.cardTitle).accessibilityAddTraits(.isHeader)
@@ -171,8 +170,13 @@ struct RoamHomeTabPicker: View {
         .accessibilityIdentifier("roam.home.peek")
     }
     /// MP `entryCityLabel`: `<城市> · N 处推荐` when the map faces a catalog city, else 本城推荐.
-    private func cityTabLabel(_ strip: RoamCityGuideStrip) -> Text {
-        strip.inCity ? Text("roam.cityGuide.tab.inCity \(appLocalized(String.LocalizationValue(strip.city.name), locale: locale)) \(strip.items.count)") : Text("roam.cityGuide.tab.default")
+    @ViewBuilder private func cityTabChip(_ strip: RoamCityGuideStrip) -> some View {
+        if strip.inCity {
+            let name = appLocalized(String.LocalizationValue(strip.city.name), locale: locale)
+            CYFilterChip("roam.cityGuide.tab.inCity \(name) \(strip.items.count)", systemImage: "", isSelected: showsCityTab) { showsCityTab = true }
+        } else {
+            CYFilterChip("roam.cityGuide.tab.default", systemImage: "", isSelected: showsCityTab) { showsCityTab = true }
+        }
     }
     private var loadedCount: Int? {
         if case .loaded(let cards) = model.visibleState(reader: reader) { return cards.count }

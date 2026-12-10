@@ -92,6 +92,8 @@ public enum ProfileComplaintReadIssue: String, Equatable {
 @MainActor @Observable public final class ProfileComplaintPreparationController {
     public private(set) var topics: [ProfileComplaintTopic]?
     public private(set) var issue: ProfileComplaintReadIssue?
+    /// Server `msg` from the topics read. Empty or missing stays nil so the screen keeps its fallback sentence.
+    public private(set) var issueServerMessage: String?
     public private(set) var isNetworkFailure = false
     public private(set) var isLoading = false
     public private(set) var draft = ProfileComplaintDraft()
@@ -109,7 +111,21 @@ public enum ProfileComplaintReadIssue: String, Equatable {
     public var canEdit: Bool { contextMatches && topics?.isEmpty == false && !isLoading && issue == nil && review == nil }
     public var issueSourceSubtitle: String? {
         guard let issue else { return nil }
+        if let issueServerMessage, !issueServerMessage.isEmpty { return issueServerMessage }
         return ProfileComplaintTopicLoadFailureCopy.sourceSubtitle(issue: issue, isNetworkError: isNetworkFailure)
+    }
+    /// MP `getRequestErrorMessage` keeps a non-empty `msg`. Whitespace-only is empty, so the screen fallback stays.
+    static func serverSentence(_ error: Error) -> String? {
+        let raw: String?
+        switch error as? CoopFlowFailure {
+        case .server(_, let message), .inactiveMerchant(_, let message):
+            raw = message
+        default:
+            raw = nil
+        }
+        guard let raw else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
     public func change(_ update: (inout ProfileComplaintDraft) -> Void) {
         guard contextMatches else { retire(); return }
@@ -129,13 +145,13 @@ public enum ProfileComplaintReadIssue: String, Equatable {
     }
     public func retire() {
         active = false; generation &+= 1; isLoading = false
-        topics = nil; issue = nil; isNetworkFailure = false; draft = .init(); review = nil; validation = nil
+        topics = nil; issue = nil; issueServerMessage = nil; isNetworkFailure = false; draft = .init(); review = nil; validation = nil
     }
     public func load() async {
         guard contextMatches else { retire(); return }
         guard !isLoading, review == nil else { return }
         generation &+= 1; let stamp = generation
-        isLoading = true; issue = nil; isNetworkFailure = false; validation = nil
+        isLoading = true; issue = nil; issueServerMessage = nil; isNetworkFailure = false; validation = nil
         defer { if generation == stamp { isLoading = false } }
         func current() -> Bool { contextMatches && generation == stamp && !Task.isCancelled }
         func abandon() {
@@ -154,6 +170,7 @@ public enum ProfileComplaintReadIssue: String, Equatable {
             guard current() else { abandon(); return }
             let failure = ProfileComplaintReadIssue(error)
             isNetworkFailure = ProfileComplaintTopicLoadFailureCopy.isNetworkError(error)
+            issueServerMessage = Self.serverSentence(error)
             issue = failure
             if failure == .signIn || failure == .unavailable || failure == .denied {
                 topics = nil; draft = .init(); review = nil

@@ -57,7 +57,7 @@ enum CommunityMemberReportTaxonomy {
     /// `normalizeTaxonomy`: needs a non-empty `policyVersion` and at least one reason with code + label.
     static func decode(_ data: Data) -> (policyVersion: String, reasons: [CommunityMemberReportReason])? {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              (root["code"] as? Int) == 200,
+              communityReportBusinessOK(root),
               let body = root["data"] as? [String: Any] else { return nil }
         let policy = (body["policyVersion"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !policy.isEmpty, let raw = body["reasons"] as? [[String: Any]] else { return nil }
@@ -85,6 +85,28 @@ enum CommunityMemberReportTaxonomy {
     }
 }
 
+/// `isBizOk` (`utils/response-shape.js`): a business success is `code` 200, as a number or the string `"200"`.
+private func communityReportBusinessOK(_ root: [String: Any]?) -> Bool {
+    if let code = root?["code"] as? Int { return code == 200 }
+    if let code = root?["code"] as? String { return code == "200" }
+    return false
+}
+
+/// L09-093: the mini program keeps the sheet mounted, so closing on 提交结果未知 and opening the same
+/// person again stays on that result and replays the same request id.
+private struct CommunityMemberReportUnknownPending {
+    let memberID: Int
+    let requestID: String
+    let policyVersion: String
+    let reasons: [CommunityMemberReportReason]
+    let reason: CommunityMemberReportReason
+    let detail: String
+}
+
+@MainActor private enum CommunityMemberReportUnknownStore {
+    static var pending: CommunityMemberReportUnknownPending?
+}
+
 /// `index.wxml` of the MP report sheet: loading / loadfail / pick / form / busy / ok / fail / unknown.
 @MainActor struct CommunityMemberReportSheet: View {
     let memberID: Int
@@ -97,15 +119,29 @@ enum CommunityMemberReportTaxonomy {
     @State private var policyVersion = ""
     @State private var reasons: [CommunityMemberReportReason] = []
     @State private var reason: CommunityMemberReportReason?
+    /// Option-sheet radio (`cy-option-sheet`, not immediate). 下一步 stays disabled until a row is chosen.
+    /// Reopening the list (换个原因) clears it, the same way `show` resets `picked` to -1.
+    @State private var pickedCode: String?
     @State private var detail = ""
     @State private var detailError: String?
     /// `_requestId`: kept for a replay of the same content (unknown → 再试一次), cleared when reason or text changes.
     @State private var requestID = ""
     @State private var loadSequence = 0
 
-    // R9-PC-D9-2 (native r2): a grouped Form (reason section, 具体说明 section with the counter in its footer,
-    // 提交 in the toolbar) and ContentUnavailableView for the load-failed and result states. Same request flow
-    // (MP subpackageMember/components/cy/report-sheet/index.wxml).
+    init(memberID: Int) {
+        self.memberID = memberID
+        if let pending = CommunityMemberReportUnknownStore.pending, pending.memberID == memberID {
+            _stage = State(initialValue: .unknown)
+            _policyVersion = State(initialValue: pending.policyVersion)
+            _reasons = State(initialValue: pending.reasons)
+            _reason = State(initialValue: pending.reason)
+            _detail = State(initialValue: pending.detail)
+            _requestID = State(initialValue: pending.requestID)
+        }
+    }
+
+    // Same request flow as the MP report sheet. The reason list is a radio plus 下一步 (not an immediate tap).
+    // 提交 stays in the toolbar. Load-failed and result states stay ContentUnavailableView.
     var body: some View {
         NavigationStack {
             Form { content }
@@ -114,8 +150,17 @@ enum CommunityMemberReportTaxonomy {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Text("im.reportPeer.cancel") }
-                        .disabled(stage == .busy)
+                        .disabled(stage == .busy || stage == .loading)
                         .accessibilityIdentifier("im.reportPeer.close")
+                }
+                if stage == .pick {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button { confirmPickedReason() } label: {
+                            Text(verbatim: locale.pick("下一步", "Next"))
+                        }
+                        .disabled(pickedCode == nil)
+                        .accessibilityIdentifier("im.reportPeer.next")
+                    }
                 }
                 if stage == .form || stage == .busy {
                     ToolbarItem(placement: .confirmationAction) {
@@ -129,7 +174,7 @@ enum CommunityMemberReportTaxonomy {
                 }
             }
         }
-        .interactiveDismissDisabled(stage == .busy)
+        .interactiveDismissDisabled(stage == .busy || stage == .loading)
         .task { await loadTaxonomy() }
         .accessibilityIdentifier("im.reportPeer.sheet")
     }
@@ -137,9 +182,15 @@ enum CommunityMemberReportTaxonomy {
     @ViewBuilder private var content: some View {
         switch stage {
         case .loading:
-            CYSkeleton(variant: .formSection, label: "im.reportPeer.loading")
-                .listRowBackground(Color.clear)
-                .accessibilityIdentifier("im.reportPeer.loading")
+            VStack(alignment: .leading, spacing: 4) {
+                Text("im.reportPeer.loading")
+                CYSkeleton(variant: .formSection, label: "im.reportPeer.loading")
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .listRowBackground(Color.clear)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("im.reportPeer.loading")
         case .loadFailed(let why):
             result(title: "im.reportPeer.loadFailed.title", why: why, identifier: "im.reportPeer.loadFailed",
                    systemImage: "exclamationmark.triangle") {
@@ -149,16 +200,28 @@ enum CommunityMemberReportTaxonomy {
         case .pick:
             Section {
                 ForEach(reasons) { option in
-                    Button { select(option) } label: {
-                        Text(verbatim: option.label).foregroundStyle(.primary)
+                    let selected = pickedCode == option.code
+                    Button { pickedCode = option.code } label: {
+                        HStack {
+                            Text(verbatim: option.label).foregroundStyle(.primary)
+                            Spacer()
+                            if selected {
+                                Image(systemName: "checkmark")
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("im.reportPeer.reason." + option.code)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
-            } header: {
-                Text("im.reportPeer.pickHeader")
             }
-        case .form, .busy:
+        case .form:
             form
+        case .busy:
+            Text("im.reportPeer.busy")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("im.reportPeer.busy")
         case .ok(let receipt):
             result(title: "im.reportPeer.ok.title",
                    why: (receipt.isEmpty ? "" : appLocalized("im.reportPeer.ok.receiptPrefix", locale: locale) + receipt + appLocalized("im.reportPeer.ok.receiptSuffix", locale: locale))
@@ -184,8 +247,11 @@ enum CommunityMemberReportTaxonomy {
     @ViewBuilder private var form: some View {
         Section {
             Text(verbatim: appLocalized("im.reportPeer.reasonPrefix", locale: locale) + (reason?.label ?? ""))
-            Button("im.reportPeer.changeReason") { stage = .pick }
-                .disabled(stage == .busy)
+            Button("im.reportPeer.changeReason") {
+                pickedCode = nil
+                stage = .pick
+            }
+            .disabled(stage == .busy)
         } footer: {
             if let picked = reason, case let note = CommunityMemberReportTaxonomy.responseText(picked, locale: locale), !note.isEmpty {
                 Text(verbatim: note)
@@ -197,7 +263,12 @@ enum CommunityMemberReportTaxonomy {
             }
             .lineLimit(4...10)
             .disabled(stage == .busy)
-            .onChange(of: detail) { _, _ in requestID = ""; detailError = nil }
+            .onChange(of: detail) { _, _ in
+                // Restoring 提交结果未知 writes the saved text without minting a new request id.
+                guard stage == .form else { return }
+                requestID = ""
+                detailError = nil
+            }
             .accessibilityIdentifier("im.reportPeer.detail")
         } header: {
             Text("im.reportPeer.detailLabel")
@@ -225,15 +296,21 @@ enum CommunityMemberReportTaxonomy {
         .accessibilityIdentifier(identifier)
     }
 
-    private func select(_ option: CommunityMemberReportReason) {
+    /// 下一步 on the reason list. Choosing a different code drops the replay id (`onReasonSelect`).
+    private func confirmPickedReason() {
+        guard let code = pickedCode, let option = reasons.first(where: { $0.code == code }) else { return }
         if option.code != reason?.code { requestID = "" }
         reason = option
         detailError = nil
         stage = .form
     }
 
-    /// `loadTaxonomy` (index.js:56-82). A newer load wins (BL-218 sequence).
+    /// `loadTaxonomy` (index.js). A newer load wins (BL-218 sequence).
+    /// HTTP 200 with a bad body uses the taxonomy sentence. Any other status uses the network sentence,
+    /// because the request client sends non-200 to `successStatusAbnormal`.
     private func loadTaxonomy() async {
+        if stage == .unknown, CommunityMemberReportUnknownStore.pending?.memberID == memberID { return }
+        CommunityMemberReportUnknownStore.pending = nil
         loadSequence += 1
         let sequence = loadSequence
         guard memberID > 0 else { stage = .loadFailed(appLocalized("im.reportPeer.invalidTarget", locale: locale)); return }
@@ -241,11 +318,15 @@ enum CommunityMemberReportTaxonomy {
             stage = .loadFailed(appLocalized("im.reportPeer.loadFailed.network", locale: locale)); return
         }
         stage = .loading
+        pickedCode = nil
         do {
             let request = try client.taxonomyRequest(token: context.token())
             let (data, status) = try await transport.send(request)
             guard sequence == loadSequence else { return }
-            guard (200..<300).contains(status), let taxonomy = CommunityMemberReportTaxonomy.decode(data) else {
+            guard status == 200 else {
+                stage = .loadFailed(appLocalized("im.reportPeer.loadFailed.network", locale: locale)); return
+            }
+            guard let taxonomy = CommunityMemberReportTaxonomy.decode(data) else {
                 stage = .loadFailed(appLocalized("im.reportPeer.loadFailed.taxonomy", locale: locale)); return
             }
             policyVersion = taxonomy.policyVersion
@@ -257,8 +338,9 @@ enum CommunityMemberReportTaxonomy {
         }
     }
 
-    /// `submit` (index.js:98-150): business rejection → 举报没有提交成功 with the server message and a new key;
-    /// transport failure → 提交结果未知, same key so a retry replays the same report.
+    /// `submit`: HTTP 200 and a business code other than 200 → 举报没有提交成功, with the server message and a new key.
+    /// Any other HTTP status, and a transport failure, → 提交结果未知. The request client routes non-200 to
+    /// `successStatusAbnormal`, which this sheet treats as unknown, and the same key is kept for 再试一次.
     private func submit() async {
         guard stage != .busy, let reason else { return }
         let text = detail.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -267,6 +349,8 @@ enum CommunityMemberReportTaxonomy {
             detailError = appLocalized("im.reportPeer.detailTooLong", locale: locale); stage = .form; return
         }
         guard let context, let client = context.client(), let transport = context.transport(), let token = context.token() else {
+            // A replay that is still 提交结果未知 must keep its request id. The login gate does not replace that result.
+            if case .unknown = stage { return }
             stage = .failed(appLocalized("im.reportPeer.signInRequired", locale: locale)); return
         }
         if requestID.isEmpty {
@@ -278,6 +362,7 @@ enum CommunityMemberReportTaxonomy {
             draft = try CommunityMemberReportDraft(targetType: .member, targetID: memberID, reasonCode: reason.code,
                                                    policyVersion: policyVersion, description: text, requestID: requestID)
         } catch {
+            clearUnknownPending()
             requestID = ""
             stage = .failed(appLocalized("im.reportPeer.failed.default", locale: locale)); return
         }
@@ -288,19 +373,36 @@ enum CommunityMemberReportTaxonomy {
             // sends the client's own request through the session transport.
             let (data, status) = try await transport.send(request)
             let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-            if (200..<300).contains(status), (root?["code"] as? Int) == 200 {
+            if status == 200, communityReportBusinessOK(root) {
+                clearUnknownPending()
                 requestID = ""
                 let id = (root?["data"] as? [String: Any])?["id"]
                 stage = .ok(id.map { "\($0)" } ?? "")
-            } else if (200..<300).contains(status) || status == 400 || status == 403 {
+            } else if status == 200 {
+                clearUnknownPending()
                 requestID = ""
                 let message = (root?["msg"] as? String).flatMap { $0.isEmpty ? nil : $0 }
                 stage = .failed(message ?? appLocalized("im.reportPeer.failed.default", locale: locale))
             } else {
-                stage = .unknown
+                noteUnknown()
             }
         } catch {
-            stage = .unknown
+            noteUnknown()
+        }
+    }
+
+    private func noteUnknown() {
+        if let reason {
+            CommunityMemberReportUnknownStore.pending = CommunityMemberReportUnknownPending(
+                memberID: memberID, requestID: requestID, policyVersion: policyVersion,
+                reasons: reasons, reason: reason, detail: detail)
+        }
+        stage = .unknown
+    }
+
+    private func clearUnknownPending() {
+        if CommunityMemberReportUnknownStore.pending?.memberID == memberID {
+            CommunityMemberReportUnknownStore.pending = nil
         }
     }
 }

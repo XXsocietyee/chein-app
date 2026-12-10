@@ -12,21 +12,39 @@ import SwiftUI
     func search(_ keyword: String, latitude: Double, longitude: Double, localNames: Set<String>, client: PlayerCapabilityClient) async {
         token += 1
         let current = token
-        guard keyword.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2, latitude != 0, longitude != 0 else {
+        let trimmed = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 2, latitude != 0, longitude != 0 else {
             searching = false; remoteError = false; places = []; return
         }
         searching = true; remoteError = false
         try? await Task.sleep(nanoseconds: 350_000_000)
-        guard current == token, !Task.isCancelled else { return }
+        guard current == token else { return }
+        if Task.isCancelled { searching = false; return }
+        let service = MapSearchPlayerService(client: client)
+        var remoteFailed = false
+        var rows: [MapSearchPlayerService.Place] = []
         do {
-            let rows = try await MapSearchPlayerService(client: client)
-                .placeSearch(keyword: keyword, latitude: latitude, longitude: longitude, localNames: localNames)
-            guard current == token else { return }
-            places = Array(rows.prefix(Self.maxResults))
+            rows = try await service.placeSearch(keyword: trimmed, latitude: latitude, longitude: longitude, localNames: localNames)
         } catch {
             guard current == token else { return }
-            remoteError = true; places = []
+            remoteFailed = true
         }
+        guard current == token else { return }
+        if Task.isCancelled { searching = false; return }
+        // Live map-address-search: an empty Tencent list, or a failed place search, falls back to city nodes.
+        // A failed place search stays marked even when the node library still has rows.
+        if remoteFailed || rows.isEmpty {
+            do {
+                rows = try await service.cityNodePlaces(keyword: trimmed, latitude: latitude, longitude: longitude, localNames: localNames)
+            } catch {
+                guard current == token else { return }
+                rows = []
+                remoteFailed = true
+            }
+        }
+        guard current == token else { return }
+        places = Array(rows.prefix(Self.maxResults))
+        remoteError = remoteFailed
         searching = false
     }
 }
@@ -56,7 +74,14 @@ struct GeocodedAddressButton: View {
                 busy = false
             }
         } label: {
-            Label { Text(verbatim: missed ? PlayerCapabilityCopy.text("暂时无法定位", "Can't find this place right now", locale) : address) } icon: { Image(systemName: "mappin.and.ellipse") }
+            // open-address.js: a failed geocode toasts 暂时无法定位 and leaves the address in place.
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                Label { Text(verbatim: address) } icon: { Image(systemName: "mappin.and.ellipse") }
+                if missed {
+                    Text(verbatim: PlayerCapabilityCopy.text("暂时无法定位", "Can't find this place right now", locale))
+                        .foregroundStyle(CYColor.textSecondary)
+                }
+            }
         }
         .disabled(busy || address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         .accessibilityIdentifier("map.geocode.open")
@@ -75,7 +100,8 @@ struct UnifiedSearchResultsView: View {
     @State private var page = 0
     @State private var hasMore = false
     @State private var loading = false
-    @State private var error: String?
+    @State private var contentFailed = false
+    @State private var denied = false
     @State private var unavailable = false
     @State private var loaded = false
 
@@ -83,9 +109,8 @@ struct UnifiedSearchResultsView: View {
 
     var body: some View {
         List {
-            // k60-states #452: first load = redacted rows, zero results = the system search empty state,
-            // failure = the shared section failure with 重试 (MP search2/result states).
-            if loading && items.isEmpty && error == nil && !unavailable {
+            // pages/search2/result content leg: skeleton, 没有找到, inline 重试本页, 没有更多了 / 重新搜索.
+            if loading && items.isEmpty && !contentFailed && !denied && !unavailable {
                 CYSkeleton(variant: .row, label: "searchMap.loading")
                     .listRowBackground(Color.clear)
             }
@@ -99,28 +124,45 @@ struct UnifiedSearchResultsView: View {
                 }
                 .accessibilityIdentifier("search.unified.\(item.id)")
             }
-            if hasMore && error == nil {
+            if hasMore && !contentFailed && !denied {
                 CYLoadMoreRow("context.picker.more", isLoading: loading) { Task { await load(page + 1) } }
                     .accessibilityIdentifier("search.unified.more")
             }
-            if let error {
+            if denied {
                 CYSectionFailure {
-                    Text(verbatim: error)
+                    Text(verbatim: ChannelCopy.text("当前身份不能查看这些内容", "This role can't view these results", locale: locale))
                 } actions: {
-                    Button("action.retry") { Task { await load(max(page, 0) + 1) } }
+                    Button("searchMap.retryPage") { Task { await load(max(page, 0) + 1) } }
+                        .accessibilityIdentifier("search.unified.retry")
+                }
+                .accessibilityIdentifier("search.unified.failed")
+            } else if contentFailed {
+                CYSectionFailure {
+                    Text("searchMap.unified.failed")
+                } actions: {
+                    Button("searchMap.retryPage") { Task { await load(max(page, 0) + 1) } }
                         .accessibilityIdentifier("search.unified.retry")
                 }
                 .accessibilityIdentifier("search.unified.failed")
             }
-            if unavailable { Text(verbatim: PlayerCapabilityCopy.text("内容搜索暂未开放，可稍后重试", "Content search isn't open yet. Try again later.", locale)).foregroundStyle(CYColor.textSecondary) }
-        }
-        .overlay {
-            if loaded && items.isEmpty && error == nil && !unavailable {
-                ContentUnavailableView.search(text: keyword)
+            if unavailable {
+                Text(verbatim: PlayerCapabilityCopy.text("内容搜索暂未开放，可稍后重试", "Content search isn't open yet. Try again later.", locale))
+                    .foregroundStyle(CYColor.textSecondary)
+            }
+            if loaded && items.isEmpty && !contentFailed && !denied && !unavailable && !loading {
+                CYEmptyState(systemImage: "magnifyingglass", "globalSearch.empty")
                     .accessibilityIdentifier("search.unified.empty")
             }
+            if loaded && !hasMore && !contentFailed && !denied && !unavailable && !loading {
+                Text("searchMap.endOfResults").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                Button("searchMap.refreshResults") { Task { await load(1) } }
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
+            }
         }
-        .task(id: keyword + "|" + cityCode) { items = []; page = 0; loaded = false; await load(1) }
+        .task(id: keyword + "|" + cityCode) {
+            items = []; page = 0; loaded = false; contentFailed = false; denied = false; unavailable = false
+            await load(1)
+        }
     }
 
     private func typeLabel(_ type: String) -> String {
@@ -139,18 +181,23 @@ struct UnifiedSearchResultsView: View {
 
     private func load(_ next: Int) async {
         guard !loading else { return }
-        loading = true; error = nil
+        loading = true; contentFailed = false; denied = false
+        if next == 1 { unavailable = false }
         do {
             let result = try await MapSearchPlayerService(client: client).unifiedSearch(keyword: keyword, types: types, cityCode: cityCode, page: next)
-            var seen = Set(items.map(\.id))
-            items += result.items.filter { seen.insert($0.id).inserted }
+            if next == 1 { items = result.items }
+            else {
+                var seen = Set(items.map(\.id))
+                items += result.items.filter { seen.insert($0.id).inserted }
+            }
             page = next; hasMore = MapSearchPlayerService.hasMore(result, pageNumber: next)
+            unavailable = false
         } catch PlayerCapabilityFailure.rejected(let code, _) where code == 503 || code == 404 {
             unavailable = true; hasMore = false
         } catch PlayerCapabilityFailure.rejected(let code, _) where code == 403 {
-            items = []; self.error = PlayerCapabilityCopy.text("当前账号无法读取这些内容", "This account can't view these results", locale)
+            items = []; hasMore = false; denied = true; unavailable = false
         } catch {
-            self.error = PlayerCapabilityCopy.text("内容搜索未完成，重试本页", "Search didn't finish. Try this page again.", locale)
+            contentFailed = true; unavailable = false
         }
         loaded = true
         loading = false

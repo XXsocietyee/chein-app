@@ -66,18 +66,24 @@ import Observation
 }
 
 /// Reuses the original full detail and its chapter/activity children; only this selection reads.
+/// `goTopic` opens that topic. The detail skeleton's spoken line is 正在加载内容. A retired
+/// selection is not a second login wall: the public read has no signed-out sentence.
 @MainActor struct ProfileFavoriteTopicDestination: View {
     let selection: ProfileFavoriteTopicSelection
     @ObservedObject var session: AppSession
     var navigationOwner: ProfileFavoriteTopicNavigationOwner? = nil
     let makeReader: () -> ProfileFavoriteTopicReader
+    @Environment(\.locale) private var locale
     @State private var reader: ProfileFavoriteTopicReader?
     var body: some View {
         ZStack {
             if let reader, selection.isCurrent {
                 SessionTopicDetailView(id: selection.topicID, session: session, topicReaderOverride: reader).id(reader.scope)
-            } else if selection.isCurrent { CYSkeleton(variant: .detail, label: "topic.loading").padding(.horizontal, CYSpacing.md).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top) }
-            else { AccountCollectionIssueView(issue: .login) }
+            } else if selection.isCurrent {
+                CYSkeleton(variant: .detail, labelText: Text(verbatim: locale.pick("正在加载内容", "Loading content")))
+                    .padding(.horizontal, CYSpacing.md)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
         }
         .onAppear {
             guard reader == nil, selection.isCurrent else { return }

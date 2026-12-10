@@ -29,12 +29,6 @@ private enum ObjectBadgeWallColumns {
     }
 }
 
-private enum BadgeWallDisplayMode: String, CaseIterable, Identifiable {
-    case wall
-    case list
-    var id: String { rawValue }
-}
-
 /// Additive replacement for the old wall's unrestricted AsyncImage and static detail.
 /// Same ProfileService two-endpoint/partial-result reads; no new endpoint or model assets.
 @MainActor struct ObjectBadgeWallView: View {
@@ -45,20 +39,14 @@ private enum BadgeWallDisplayMode: String, CaseIterable, Identifiable {
     @Environment(\.objectCardMedia) private var envMedia
     @Environment(\.growthExploreHomeAction) private var onExploreHome
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.cyPalette) private var palette
     @QuestifyReduceMotion private var reduceMotion
     @Namespace private var hero
     @CYAlbumSeen private var seen
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.rootSignIn) private var rootSignIn
-    @Environment(\.locale) private var locale
-    /// Opened grid cell (slot identifier). Kept for compatibility with deep-link routes.
+    /// Opened grid cell (slot identifier). The cell opens the live detail sheet.
     @State private var openSlot: String?
-    @State private var selectedBadgeModal: CYBadgeStampItem?
-    @State private var badgeTapTick = 0
-    /// MP subpackageP3/pages/badge-wall/index/index.wxml:68-71: 墙 / 列表 display toggle.
-    @State private var displayMode: BadgeWallDisplayMode = .wall
-    /// Bumped by the partial-result 重试; `ProfileReadScreen` reads again and keeps the identity cards on screen.
+    /// Bumped by the partial-result retry; `ProfileReadScreen` reads the wall again.
     @State private var partialReloadToken = 0
     /// BWALL-3: two columns at the default text size, one column when Dynamic Type is an accessibility size.
     private var badgeWallColumns: [GridItem] {
@@ -74,21 +62,8 @@ private enum BadgeWallDisplayMode: String, CaseIterable, Identifiable {
                 VStack(alignment: .leading, spacing: CYDS.Space.section) {
                     ObjectBadgeWallParityHeader(wall: wall, focusBadgeCode: focusBadgeCode)
                         .padding(.horizontal, CYDS.Space.pageX)
-                    if !wall.isEmpty && !wall.isPartial {
-                        Picker(selection: $displayMode) {
-                            Label(ChannelCopy.text("徽章墙", "Wall", locale: locale), systemImage: "square.grid.2x2")
-                                .tag(BadgeWallDisplayMode.wall)
-                            Label(ChannelCopy.text("列表", "List", locale: locale), systemImage: "list.bullet")
-                                .tag(BadgeWallDisplayMode.list)
-                        } label: {
-                            Text(verbatim: ChannelCopy.text("展示方式", "Display mode", locale: locale))
-                        }
-                        .cyAdaptiveSegmented()
-                        .padding(.horizontal, CYDS.Space.pageX)
-                        .accessibilityIdentifier("profile.badges.displayMode")
-                    }
                     if wall.isPartial {
-                        // MP badge-wall cy-error partialFail: 部分勋章数据未到达，当前结果不完整 · 重试 (retryWall). Identity cards stay below.
+                        // MP badge-wall partial fail: the album head and this error stay, and the grid stays hidden.
                         CYGroupedSectionCard {
                             ContentUnavailableView {
                                 Label { Text("profile.badges.partial") } icon: { Image(systemName: "exclamationmark.triangle") }
@@ -116,25 +91,17 @@ private enum BadgeWallDisplayMode: String, CaseIterable, Identifiable {
                                 .accessibilityIdentifier("profile.badges.emptyState")
                         }
                     }
-                    // BWALL-3: the wall is 已点亮 then 未解锁. Supports Wall (grid) and List modes (MP badge-wall wxml:30-45, 68-71).
-                    // G8-C: MP badge-wall wxml:13, 48-50 — a partial result shows the album head and the error only, no list.
+                    // L09-132: the 徽章墙 / 列表 switch is gone. One grid, 已点亮 then 未解锁.
+                    // A partial result shows the album head and the error only, no list.
                     if !wall.isPartial, !groups.lit.isEmpty {
-                        CYGroupedSectionCard("profile.badges.unlocked") {
-                            if displayMode == .wall {
-                                badgeGrid(groups.lit, wall: wall)
-                            } else {
-                                badgeList(groups.lit, wall: wall)
-                            }
+                        Section("profile.badges.unlocked") {
+                            badgeGrid(groups.lit, wall: wall)
                         }
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     }
                     if !wall.isPartial, !groups.locked.isEmpty {
-                        CYGroupedSectionCard("profile.badges.notUnlocked") {
-                            if displayMode == .wall {
-                                badgeGrid(groups.locked, wall: wall)
-                            } else {
-                                badgeList(groups.locked, wall: wall)
-                            }
+                        Section("profile.badges.notUnlocked") {
+                            badgeGrid(groups.locked, wall: wall)
                         }
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     }
@@ -144,29 +111,11 @@ private enum BadgeWallDisplayMode: String, CaseIterable, Identifiable {
             }
             .background(CYDS.Tone.bg.ignoresSafeArea())
             .cyMotion(.smooth, value: wall.isPartial)
-            .cyMotion(.snappy, value: displayMode)
-            .cyHaptic(.selection, trigger: displayMode)
             .navigationDestination(item: $openSlot) { id in
                 if let slot = (groups.lit + groups.locked).first(where: { $0.identifier == id }) {
                     destination(slot.badge, albumID: slot.identifier, wall: wall)
                 }
             }
-            .sheet(item: $selectedBadgeModal) { item in
-                CYBadgeStampModal(
-                    item: item,
-                    detailTitle: ChannelCopy.text("查看完整详情", "View full details", locale: locale),
-                    onOpenDetail: {
-                        let slotID = item.id
-                        selectedBadgeModal = nil
-                        Task { @MainActor in
-                            try? await Task.sleep(for: .milliseconds(300))
-                            openSlot = slotID
-                        }
-                    }
-                )
-                .accessibilityIdentifier("objects.badge.detail")
-            }
-            .sensoryFeedback(.impact(weight: .light), trigger: badgeTapTick)
         }.cyPlainPlayer().modifier(ObjectBadgeWallTitleModifier(key: "profile.badges.title"))
             .cyHideTabBar()
             // MP badge-wall has no refresh control; the native wall refreshes by pull only (FIN-16-8), no toolbar ↻.
@@ -176,118 +125,23 @@ private enum BadgeWallDisplayMode: String, CaseIterable, Identifiable {
     }
     @ViewBuilder private func badgeGrid(_ slots: [ObjectBadgeWallColumns.Slot], wall: ProfileBadgeWall) -> some View {
         LazyVGrid(columns: badgeWallColumns, alignment: .leading, spacing: CYCollectionGrid.spacing) {
-            ForEach(Array(slots.enumerated()), id: \.offset) { offset, slot in
-                link(slot.badge, identifier: slot.identifier, albumID: slot.identifier, wall: wall, accentIndex: offset)
-                    .buttonStyle(.plain)
+            ForEach(Array(slots.enumerated()), id: \.offset) { _, slot in
+                link(slot.badge, identifier: slot.identifier, albumID: slot.identifier, wall: wall).buttonStyle(.plain)
             }
         }.padding(.vertical, 4)
     }
-    @ViewBuilder private func badgeList(_ slots: [ObjectBadgeWallColumns.Slot], wall: ProfileBadgeWall) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(slots.enumerated()), id: \.offset) { offset, slot in
-                listRow(slot.badge, identifier: slot.identifier, albumID: slot.identifier, wall: wall, accentIndex: offset)
-                if offset < slots.count - 1 {
-                    Divider().overlay(CYDS.Tone.hairline)
-                }
-            }
-        }
-    }
-    private func listRow(_ badge: ProfileBadgeSelection, identifier: String, albumID: String, wall: ProfileBadgeWall, accentIndex: Int) -> some View {
+    private func link(_ badge: ProfileBadgeSelection, identifier: String, albumID: String, wall _: ProfileBadgeWall) -> some View {
         let isNew = ObjectBadgeAlbumItem.isNew(badge) && !seen.contains(ObjectBadgeAlbumItem.seenKey(badge))
+        let accent = identifier.utf8.reduce(0) { partial, byte in (partial &* 31 &+ Int(byte)) % 6 }
         return Button {
             $seen.mark(ObjectBadgeAlbumItem.seenKey(badge))
-            badgeTapTick += 1
-            selectedBadgeModal = makeBadgeModalItem(badge, identifier: identifier, wall: wall, accentIndex: accentIndex)
+            openSlot = albumID
         } label: {
-            HStack(alignment: .center, spacing: CYDS.Space.x3) {
-                ObjectBadgeTileArtwork(url: badge.image, locked: badge.isLocked, accentIndex: accentIndex)
-                    .frame(width: 48, height: 48)
-                    .cyHeroSource(albumID, in: hero)
-                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                    Group {
-                        if badge.name.isEmpty { Text(badge.familyKey) } else { Text(verbatim: badge.name) }
-                    }
-                    .cyText(.cardTitle)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .lineLimit(1)
-                    Text(verbatim: ObjectBadgeWallBadgeLabel.meta(badge, locale: locale))
-                        .cyText(.meta)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: CYDS.Space.x2)
-                Text(verbatim: badge.isLocked ? ChannelCopy.text("查看条件", "Hint", locale: locale) : ChannelCopy.text("查看", "View", locale: locale))
-                    .cyText(.caption, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.text2)
-                Image(systemName: "chevron.right")
-                    .cyText(.caption, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.text3)
-                    .accessibilityHidden(true)
-            }
-            .padding(.vertical, CYDS.Space.x2)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityValue(Text(verbatim: isNew ? ChannelCopy.text("新获得", "New", locale: locale) : ""))
-        .accessibilityIdentifier(identifier)
-    }
-    private func link(_ badge: ProfileBadgeSelection, identifier: String, albumID: String, wall: ProfileBadgeWall, accentIndex: Int = 0) -> some View {
-        let isNew = ObjectBadgeAlbumItem.isNew(badge) && !seen.contains(ObjectBadgeAlbumItem.seenKey(badge))
-        return Button {
-            $seen.mark(ObjectBadgeAlbumItem.seenKey(badge))
-            badgeTapTick += 1
-            selectedBadgeModal = makeBadgeModalItem(badge, identifier: identifier, wall: wall, accentIndex: accentIndex)
-        } label: {
-            ObjectBadgeWallBadgeLabel(badge: badge, isNew: isNew, accentIndex: accentIndex)
+            ObjectBadgeWallBadgeLabel(badge: badge, isNew: isNew, accentIndex: accent)
                 .cyHeroSource(albumID, in: hero)
         }.accessibilityIdentifier(identifier)
     }
 
-    private func makeBadgeModalItem(_ badge: ProfileBadgeSelection, identifier: String, wall: ProfileBadgeWall, accentIndex: Int) -> CYBadgeStampItem {
-        let summary = ObjectBadgeWallSummary(wall: wall)
-        let title = badge.name.isEmpty ? ChannelCopy.text("徽章", "Badge", locale: locale) : badge.name
-        let subtitle: String
-        let story: String
-        let unlockedDate: String?
-        let symbolName: String
-        switch badge {
-        case .identity(let value):
-            let names: [(String, String)] = [("探索", "Explore"), ("创造", "Create"), ("组织", "Organize"), ("连接", "Connect"), ("共创", "Co-create")]
-            let track = ObjectBadgePresentation.track(category: value.category)
-            let pair = names[names.indices.contains(track) ? track : 0]
-            subtitle = ChannelCopy.text(pair.0, pair.1, locale: locale)
-            let desc = value.statement.trimmingCharacters(in: .whitespacesAndNewlines)
-            let hint = value.unlockHint.trimmingCharacters(in: .whitespacesAndNewlines)
-            story = value.unlocked ? (desc.isEmpty ? hint : desc) : (hint.isEmpty ? desc : hint)
-            unlockedDate = value.unlocked ? ObjectBadgePresentation.date(value.unlockTime) : nil
-            symbolName = "rosette"
-        case .medal(let value):
-            subtitle = value.isAchievement
-                ? ChannelCopy.text("成就徽章", "Achievement", locale: locale)
-                : ChannelCopy.text("城市纪念章", "City medal", locale: locale)
-            let cond = value.displayCondition.trimmingCharacters(in: .whitespacesAndNewlines)
-            story = cond.isEmpty ? ChannelCopy.text("城市节点点亮奖励", "Reward for lighting a city node", locale: locale) : cond
-            unlockedDate = ObjectBadgePresentation.date(value.getTime)
-            symbolName = value.isAchievement ? "crown.fill" : "medal.fill"
-        }
-        let progress: Double? = badge.isLocked && summary.total > 0
-            ? Double(summary.unlocked) / Double(summary.total)
-            : nil
-        return CYBadgeStampItem(
-            id: identifier,
-            title: title,
-            subtitle: subtitle,
-            story: story,
-            isUnlocked: !badge.isLocked,
-            unlockedDate: unlockedDate,
-            symbolName: symbolName,
-            imageURL: QuestifyCardArtwork.safeURL(badge.image),
-            accentIndex: accentIndex,
-            progress: progress,
-            progressLabel: badge.isLocked ? ChannelCopy.text("徽章墙进度", "Badge wall progress", locale: locale) : nil
-        )
-    }
     private func destination(_ badge: ProfileBadgeSelection, albumID: String, wall: ProfileBadgeWall) -> some View {
         let capturedIdentity = reader.identity
         let media = self.media ?? envMedia
@@ -334,8 +188,9 @@ struct ObjectBadgeWallBadgeLabel: View {
     @Environment(\.locale) private var locale
     var body: some View {
         VStack(spacing: CYSpacing.sm) {
-            // BWALL-2: server `badge.image` through the bounded loader; tactile metallic disc fallback.
-            ObjectBadgeTileArtwork(url: badge.image, locked: badge.isLocked, accentIndex: accentIndex)
+            // Server image when there is one. No glyph and no image: the name's first character, not the metallic disc.
+            ObjectBadgeTileArtwork(url: badge.image, locked: badge.isLocked, accentIndex: accentIndex,
+                                   monogram: ObjectBadgeMonogram.face(for: badge))
                 .frame(width: 76, height: 76)
             description.fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.center)
         }

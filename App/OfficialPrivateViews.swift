@@ -1,59 +1,15 @@
 import SwiftUI
 
-/// Leading 56×56 cover thumbnail for official invite/event/broadcast cards (remote cover with bundled MPAsset.BannerCover fallback).
-private struct OfficialCoverThumb: View {
-    let urlString: String?
-    let seed: String
-    let fallbackIndex: Int
-
-    private static let fallbacks: [Image] = [
-        MPAsset.BannerCover.event,
-        MPAsset.BannerCover.homeBanner2,
-        MPAsset.BannerCover.homeBannerClub,
-        MPAsset.BannerCover.homeBannerFriends,
-        MPAsset.BannerCover.feNight,
-        MPAsset.BannerCover.homeBannerMerchant
-    ]
-
-    private var coverURL: URL? { QuestifyCardArtwork.safeURL(urlString) }
-    private var fallbackImage: Image {
-        if let matched = TemplateShelfArt.topicCover(seed) ?? TemplateShelfArt.gameCover(seed) {
-            return matched
-        }
-        let hash = seed.utf8.reduce(fallbackIndex) { $0 &+ Int($1) }
-        return Self.fallbacks[abs(hash) % Self.fallbacks.count]
-    }
-
-    var body: some View {
-        Group {
-            if let coverURL {
-                CYAsyncImage(url: coverURL) { phase in
-                    if let image = phase.image {
-                        image.resizable().scaledToFill()
-                    } else {
-                        fallbackImage.resizable().scaledToFill()
-                    }
-                }
-            } else {
-                fallbackImage.resizable().scaledToFill()
-            }
-        }
-        .frame(width: 56, height: 56)
-        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-        .accessibilityHidden(true)
-    }
-}
-
 @MainActor struct OfficialInboxView: View {
     let reader: any OfficialEventReading
     var actions: OfficialActionCoordinator? = nil
     var publisher = false
     var onLogin: (() -> Void)? = nil
     @Environment(\.locale) private var locale
-    /// Source official-inbox load failure: "邀约没有加载出来" above the retryable issue.
+    /// pages/activity/official-inbox/index.wxml: the load-failure title is 邀约加载失败.
     nonisolated static func issueCopy(_ error: Error) -> OfficialIssueCopy? {
         guard case .failed = OfficialScreenIssue(error) else { return nil }
-        return OfficialIssueCopy(title: "official.w206.inbox.failed.title", detail: "official.w206.inbox.failed.detail",
+        return OfficialIssueCopy(title: "official.w206.inbox.failed.detail", detail: "official.w206.inbox.failed.detail",
                                  identifier: "official.inbox" + ".failed")
     }
     var body: some View {
@@ -68,46 +24,41 @@ private struct OfficialCoverThumb: View {
                     ContentUnavailableView("official.inbox.empty", systemImage: "tray")
                         .accessibilityIdentifier("official.inbox" + ".empty").listRowBackground(Color.clear)
                 }
-                ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                     // R7-PC-C5-3 (MP official-inbox/index.wxml:14-32): one card per invite, its buttons inside it;
                     // the invite title is plain text, not a tappable-looking row.
                     Section {
-                    HStack(alignment: .top, spacing: CYDS.Space.x3) {
-                        OfficialCoverThumb(urlString: nil, seed: row.eventTitle ?? row.title, fallbackIndex: index)
-                        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                            // Row 1: Title + status on one baseline (stacks at narrow/AX widths).
-                            ViewThatFits(in: .horizontal) {
-                                HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        // pages/activity/official-inbox/index.wxml: title + city · role, status on the right.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+                                VStack(alignment: .leading, spacing: 2) {
                                     inviteTitle(row)
-                                    Spacer(minLength: CYDS.Space.x2)
-                                    inviteStatus(row)
+                                    inviteCityRole(row)
                                 }
-                                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                                    inviteTitle(row)
-                                    inviteStatus(row)
-                                }
+                                Spacer(minLength: CYDS.Space.x2)
+                                inviteStatus(row)
                             }
-                            // Row 2: Concise location / role / window meta.
-                            inviteMetaLine(row)
-                            // Row 3: Concise summary (max 2 lines), paused warning if applicable.
-                            if row.isPaused {
-                                Text("official.inbox.paused")
-                                    .cyText(.caption)
-                                    .foregroundStyle(CYColor.warningText)
-                                    .lineLimit(1)
-                            } else if let summary = row.responsibilitySummary, !summary.isEmpty {
-                                Text(verbatim: summary)
-                                    .cyText(.caption)
-                                    .foregroundStyle(CYDS.Tone.text3)
-                                    .lineLimit(2)
-                            } else {
-                                Text(LocalizedStringKey(row.scopeKey))
-                                    .cyText(.caption)
-                                    .foregroundStyle(CYDS.Tone.text3)
-                                    .lineLimit(1)
+                            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                                inviteTitle(row)
+                                inviteCityRole(row)
+                                inviteStatus(row)
                             }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        inviteRoleNote(row)
+                        inviteScopeLine(row)
+                        if row.isPaused {
+                            Text("official.inbox.paused")
+                                .cyText(.caption)
+                                .foregroundStyle(CYColor.warningText)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        if let summary = row.responsibilitySummary, !summary.isEmpty {
+                            Text(verbatim: summary)
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.text3)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine).accessibilityIdentifier("official.invite.\(row.id)")
@@ -137,24 +88,40 @@ private struct OfficialCoverThumb: View {
         .lineLimit(1)
         .accessibilityAddTraits(.isHeader)
     }
-    /// Concise time / location / role meta line.
-    @ViewBuilder private func inviteMetaLine(_ row: OfficialPartyInvite) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Group {
-                if row.roleKey != nil { cityText(row) + Text(verbatim: " · ") + roleText(row) }
-                else { cityText(row) }
-            }
-            .cyText(.meta)
-            .foregroundStyle(CYDS.Tone.text2)
-            .lineLimit(1)
+    /// Source cityRole: city or 全国, then the role only when it is a known role (unknown stays "—" and is omitted).
+    private func inviteCityRole(_ row: OfficialPartyInvite) -> some View {
+        Group {
+            if row.roleKey != nil { cityText(row) + Text(verbatim: " · ") + roleText(row) }
+            else { cityText(row) }
+        }
+        .cyText(.meta)
+        .foregroundStyle(CYDS.Tone.text2)
+        .lineLimit(1)
+    }
+    /// `{role}：{note}` when invite-card.js has a note for this role.
+    @ViewBuilder private func inviteRoleNote(_ row: OfficialPartyInvite) -> some View {
+        if let note = row.roleNoteTuple, let key = row.roleKey {
+            Text(verbatim: appLocalized("g6a11y.labelValue \(appLocalized(String.LocalizationValue(stringLiteral: key), locale: locale)) \(locale.pick(note.zh, note.en))", locale: locale))
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+    /// Scope, service window, and 承接名额 N only when capacity is a positive count. Zero and blank stay hidden.
+    @ViewBuilder private func inviteScopeLine(_ row: OfficialPartyInvite) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+            Text(LocalizedStringKey(row.scopeKey))
             if let facts = row.windowFacts {
                 OfficialPrivateFactsText.window(facts.window)
-                    .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.text3)
-                    .lineLimit(1)
                     .accessibilityLabel(OfficialPrivateFactsText.spokenWindow(facts.window))
             }
+            if let capacity = row.capacity, capacity > 0 {
+                Text("official.inbox.capacity \(capacity)")
+            }
         }
+        .cyText(.caption)
+        .foregroundStyle(CYDS.Tone.text3)
+        .fixedSize(horizontal: false, vertical: true)
     }
     /// MP oi-status: 待你确认 / 已接受 / 履约中 / 状态待确认.
     private func inviteStatus(_ row: OfficialPartyInvite) -> some View {
@@ -173,7 +140,7 @@ private struct OfficialCoverThumb: View {
     private func roleText(_ row: OfficialPartyInvite) -> Text {
         if let key = row.roleKey { return Text(LocalizedStringKey(key)) }
         if let role = row.role, !role.isEmpty { return Text(verbatim: role) }
-        return Text("official.inbox.role.unknown")
+        return Text(verbatim: "—")
     }
 }
 @MainActor struct OfficialPublishedView: View {
@@ -194,7 +161,7 @@ private struct OfficialCoverThumb: View {
                 Section {
                     if events.isEmpty { emptyRow("official.published.eventsEmpty") }
                     ForEach(events) { event in
-                        // Source official-mine row: cover thumb + title + publisher-view status badge, then city.
+                        // pages/activity/official-mine/index.wxml: title + owner status, then city · category.
                         NavigationLink { OfficialEventDetailView(id: event.id, reader: reader, actions: actions, onLogin: onLogin) } label: { publishedEventRow(event) }
                             .accessibilityIdentifier("official.published.event.\(event.id)")
                         // MP om-organizer: every v2 row offers 主办控制台 · 发布 / 暂停 / 恢复; the console's own
@@ -215,42 +182,33 @@ private struct OfficialCoverThumb: View {
                 Section {
                     // R9-PC-C6-1: MP cy-empty title only (pages/activity/official-mine/index.wxml:23).
                     if broadcasts.isEmpty { emptyRow("official.published.broadcastsEmpty") }
-                        ForEach(Array(broadcasts.enumerated()), id: \.offset) { index, broadcast in
+                        ForEach(Array(broadcasts.enumerated()), id: \.offset) { _, broadcast in
                             if broadcast.id > 0 {
                                 // R7-PC-C6-3 (MP official-mine/index.wxml:25-29): tapping the card reads its 复盘 in place.
                                 OfficialBroadcastInlineStatsRow(id: broadcast.id, reader: reader) {
-                                    // MP om-card: leading thumb + title + status, "mode · 发给 audience · city", then reach.
-                                    HStack(alignment: .top, spacing: CYDS.Space.x3) {
-                                        OfficialCoverThumb(urlString: nil, seed: broadcast.title, fallbackIndex: index + 2)
-                                        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                                            titleWithStatus {
-                                                if broadcast.title.isEmpty { Text("activityR3.official.mine.untitledBroadcast") }
-                                                else { Text(verbatim: broadcast.title) }
-                                            } status: {
-                                                Text(OfficialPrivateFactsText.broadcastStatusKey(broadcast.facts?.status ?? .unknown))
-                                            }
-                                            if let facts = broadcast.facts {
-                                                OfficialPrivateFactsText.broadcastLine(facts)
-                                                    .cyText(.meta)
-                                                    .foregroundStyle(CYDS.Tone.text2)
-                                                    .lineLimit(1)
-                                            }
-                                            if let reach = broadcast.reach {
-                                                Text("official.published.reach \(reach)")
-                                                    .cyText(.caption)
-                                                    .foregroundStyle(CYDS.Tone.text3)
-                                                    .monospacedDigit()
-                                                    .lineLimit(1)
-                                            } else {
-                                                Text("official.published.reachUnknown")
-                                                    .cyText(.caption)
-                                                    .foregroundStyle(CYDS.Tone.text3)
-                                                    .lineLimit(1)
-                                            }
+                                    // pages/activity/official-mine: title + status, then mode · 发给 audience · city.
+                                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                                        titleWithStatus {
+                                            if broadcast.title.isEmpty { Text("activityR3.official.mine.untitledBroadcast") }
+                                            else { Text(verbatim: broadcast.title) }
+                                        } status: {
+                                            Text(OfficialPrivateFactsText.broadcastStatusKey(broadcast.facts?.status ?? .unknown))
                                         }
-                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        if let facts = broadcast.facts {
+                                            OfficialPrivateFactsText.broadcastLine(facts)
+                                                .cyText(.meta)
+                                                .foregroundStyle(CYDS.Tone.text2)
+                                                .lineLimit(1)
+                                        }
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
+                                } idle: {
+                                    // _reach paints 0 when reachedCount is missing. Stats text replaces this line.
+                                    Text("official.published.reach \(broadcast.reach ?? 0)")
+                                        .cyText(.caption)
+                                        .foregroundStyle(CYDS.Tone.text3)
+                                        .monospacedDigit()
+                                        .lineLimit(1)
                                 }.accessibilityIdentifier("official.broadcast.\(broadcast.id)")
                             }
                         }
@@ -267,46 +225,30 @@ private struct OfficialCoverThumb: View {
         .cyTransparentEdgeNav()
     }
     private func publishedEventRow(_ event: OfficialEvent) -> some View {
-        HStack(alignment: .top, spacing: CYDS.Space.x3) {
-            OfficialCoverThumb(
-                urlString: reader.isOfflineExample ? nil : event.coverImage,
-                seed: event.title,
-                fallbackIndex: event.id
-            )
-            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                // Row 1: title with the publisher-view status badge beside it.
-                titleWithStatus {
-                    if let title = OfficialPublishedPresentation.nonBlank(event.title) {
-                        Text(verbatim: title).foregroundStyle(CYDS.Tone.text)
-                    } else {
-                        Text("official.privateParity.published.untitledEvent").foregroundStyle(CYDS.Tone.text)
-                    }
-                } status: {
-                    OfficialEventStatusLabel(status: event.status, key: OfficialPublishedPresentation.ownerStatusKey(event.status))
-                        .accessibilityIdentifier("official.published.eventStatus.\(event.id)")
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            titleWithStatus {
+                if let title = OfficialPublishedPresentation.nonBlank(event.title) {
+                    Text(verbatim: title).foregroundStyle(CYDS.Tone.text)
+                } else {
+                    Text("official.privateParity.published.untitledEvent").foregroundStyle(CYDS.Tone.text)
                 }
-                // Row 2: city, then " · category" only when the server sent one.
-                let city = OfficialPublishedPresentation.nonBlank(event.city).map { Text(verbatim: $0) } ?? Text(verbatim: "—")
-                Group {
-                    if OfficialPublishedPresentation.nonBlank(event.category) != nil {
-                        city + Text(verbatim: " · ") + Text(LocalizedStringKey(event.categoryKey))
-                    } else {
-                        city
-                    }
-                }
-                .cyText(.meta)
-                .foregroundStyle(CYDS.Tone.text2)
-                .lineLimit(1)
-                .accessibilityLabel(publishedEventSourceSpoken(event))
-                // Row 3: optional concise subtitle.
-                if let subtitle = OfficialPublishedPresentation.nonBlank(event.subtitle) {
-                    Text(verbatim: subtitle)
-                        .cyText(.caption)
-                        .foregroundStyle(CYDS.Tone.text3)
-                        .lineLimit(2)
+            } status: {
+                OfficialEventStatusLabel(status: event.status, key: OfficialPublishedPresentation.ownerStatusKey(event.status))
+                    .accessibilityIdentifier("official.published.eventStatus.\(event.id)")
+            }
+            // city, then " · category" only when the server sent one. A missing city is "—".
+            let city = OfficialPublishedPresentation.nonBlank(event.city).map { Text(verbatim: $0) } ?? Text(verbatim: "—")
+            Group {
+                if OfficialPublishedPresentation.nonBlank(event.category) != nil {
+                    city + Text(verbatim: " · ") + Text(LocalizedStringKey(event.categoryKey))
+                } else {
+                    city
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .cyText(.meta)
+            .foregroundStyle(CYDS.Tone.text2)
+            .lineLimit(1)
+            .accessibilityLabel(publishedEventSourceSpoken(event))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -410,17 +352,19 @@ private extension Decimal {
     }
 }
 
-/// R7-PC-C6-3: one 我发的通知 card. A tap reads `GET /api/official/broadcast/{id}/stats` and shows the line
-/// inside the card (MP `_statsText`); a failure says so with 点一下重试 and the next tap reads again.
-@MainActor struct OfficialBroadcastInlineStatsRow<Content: View>: View {
+/// One 我发的通知 card. A tap reads `GET /api/official/broadcast/{id}/stats` and replaces the reach line
+/// (`_statsText || _reach`). A failure says so with 点一下重试 and the next tap reads again.
+@MainActor struct OfficialBroadcastInlineStatsRow<Content: View, Idle: View>: View {
     let id: Int
     let reader: any OfficialEventReading
     @ViewBuilder let label: () -> Content
+    @ViewBuilder let idle: () -> Idle
     private enum Phase: Equatable { case idle, loading, loaded(OfficialBroadcastStats), failed(String?) }
     @State private var phase: Phase = .idle
     @State private var confirmsRecover = false
     @State private var recovering = false
     @State private var recoverError: String?
+    @State private var recoverToast: String?
     @Environment(\.locale) private var locale
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -428,7 +372,8 @@ private extension Decimal {
                 VStack(alignment: .leading, spacing: 4) {
                     label()
                     switch phase {
-                    case .idle: EmptyView()
+                    case .idle:
+                        idle()
                     case .loading:
                         Text("official.published.statsLoading").font(.caption).foregroundStyle(.secondary)
                     case .loaded(let stats):
@@ -438,6 +383,11 @@ private extension Decimal {
                         } else if let counts = OfficialBroadcastStatsText.counts(stats) {
                             Text("official.published.statsLine \(counts.reached) \(counts.clicked)").font(.caption).monospacedDigit()
                                 .foregroundStyle(.secondary)
+                        } else {
+                            // A 200 with no recap sentence still replaces the reach line (复盘没读到，点一下重试).
+                            Text(verbatim: OfficialBroadcastStats.failureLine(serverMessage: nil, locale: locale))
+                                .font(.caption)
+                                .foregroundStyle(CYColor.dangerText)
                         }
                     case .failed(let note):
                         Text(verbatim: OfficialBroadcastStats.failureLine(serverMessage: note, locale: locale))
@@ -451,7 +401,7 @@ private extension Decimal {
             .buttonStyle(.plain)
             .disabled(phase == .loading)
             .accessibilityHint(Text("official.published.statsHint"))
-            // R10-PC-C6-2: MP official-mine/index.wxml:30 `安全恢复原投递` when the stats say `canRecoverInapp`.
+            // pages/activity/official-mine/index.wxml: 安全恢复原投递 when the stats say canRecoverInapp.
             if case .loaded(let stats) = phase, stats.canRecoverInapp {
                 Button("official.broadcast.recover") { confirmsRecover = true }
                     .buttonStyle(.cy(.secondary))
@@ -459,7 +409,7 @@ private extension Decimal {
                     .accessibilityIdentifier("official.broadcast.recover")
             }
             if let recoverError {
-                // MP wave2 0701a18d (official-mine wxml:31): title 这次恢复没有完成, reason underneath.
+                // official-mine wxml: title 这次恢复没有完成, reason underneath.
                 VStack(alignment: .leading, spacing: 2) {
                     Text("official.broadcast.recoverFailed").font(.caption.weight(.semibold))
                     Text(verbatim: recoverError).font(.caption)
@@ -470,12 +420,15 @@ private extension Decimal {
             }
         }
         .confirmationDialog(Text("official.broadcast.recover"), isPresented: $confirmsRecover, titleVisibility: .visible) {
-            Button("official.broadcast.recover.confirm") { recover() }
+            // cy-modal-host default confirmText is 确定. The page does not pass its own.
+            Button(locale.pick("确定", "OK")) { recover() }
         } message: {
             Text("official.broadcast.recover.message")
         }
+        .cyToast(verbatimMessage: $recoverToast)
     }
-    /// MP index.js:181-197: one request per broadcast at a time; a refusal says why, then the stats are read again.
+    /// pages/activity/official-mine/index.js recoverBroadcast: one POST `/api/official/broadcast/{id}/recover`
+    /// at a time (PlayerContentOfficialReader.recoverBroadcast). A refusal toasts the reason, shows it inline, then re-reads stats.
     private func recover() {
         guard !recovering else { return }
         recovering = true; recoverError = nil
@@ -490,6 +443,7 @@ private extension Decimal {
                 guard reader.scope == scope else { return }
                 recoverError = OfficialBroadcastStats.serverNote(error)
                     ?? OfficialReadCopy.text("网络连接失败", "Network connection failed", locale: locale)
+                recoverToast = recoverError
             }
             guard reader.scope == scope else { return }
             phase = .idle
@@ -506,6 +460,8 @@ private extension Decimal {
                 // R8-PC-C6-1 (MP official-mine/index.js:150-178 drops a stale reply): the row goes back to idle,
                 // so it is not left disabled on 正在读取复盘….
                 guard reader.scope == scope else { phase = .idle; return }
+                // A readable payload stays loaded even when the recap sentence is empty, so canRecoverInapp
+                // can still show 安全恢复原投递 beside 复盘没读到，点一下重试.
                 if stats.summaryLine != nil || OfficialBroadcastStatsText.counts(stats) != nil || stats.canRecoverInapp {
                     phase = .loaded(stats)
                 } else { phase = .failed(nil) }

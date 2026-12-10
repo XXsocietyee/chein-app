@@ -64,6 +64,14 @@ public enum FreeExploreCancelState: Equatable {
 
     public init(canceler: FreeExploreReservationCanceling) { self.canceler = canceler }
 
+    /// The fallback sentences `requestQuote` sets (both languages), so a view can recognise and reword them.
+    public static let closedFallbacks: Set<String> = [
+        "当前不可取消，请刷新预约状态", "This reservation can't be canceled right now. Refresh its status.",
+    ]
+    public static let quoteFailedFallbacks: Set<String> = [
+        "取消试算失败，未发送取消", "Could not get a cancellation quote. Nothing was canceled.",
+    ]
+
     public func requestQuote(reservationID: String, useWaiver: Bool) async {
         switch state {
         case .quoting, .cancelling, .awaitingServerConfirmation: return

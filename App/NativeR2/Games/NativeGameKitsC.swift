@@ -824,17 +824,12 @@ extension PlayKitScreen {
         }
         if let suspect {
             Section {
-                // MP: tap the card for the next suspect; swipe left / right (≥ 40 pt, mostly horizontal) for next / previous.
+                // Tap the card (or 再想想) for the next suspect. No swipe (owner rule: buttons, not swipes).
                 suspectCard(suspect)
                     .id(suspect.id)
                     .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.push(from: .trailing))
                     .contentShape(Rectangle())
                     .onTapGesture { next() }
-                    .gesture(DragGesture(minimumDistance: 20).onEnded { value in
-                        let dx = value.translation.width, dy = value.translation.height
-                        guard abs(dx) >= 40, abs(dx) > abs(dy) * 1.5 else { return }
-                        flip(by: dx < 0 ? 1 : -1)
-                    })
                 if projection.suspects.count > 1 {
                     // MP ghost button 再想想 next to 指认 X: look at the next suspect.
                     Button(action: next) {

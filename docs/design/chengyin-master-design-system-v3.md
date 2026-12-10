@@ -151,6 +151,7 @@
      `xcrun simctl launch <UDID> invalid.example.questify.ios --design-fixture <name> --uitesting-reset-language -AppleLanguages "(en)" -AppleLocale "en_US"`（中文用 `"(zh-Hans)"` / `"zh_CN"`）
    - 每次提交前必跑全套门禁：
      `python3 tools/check_design_lint.py && python3 tools/check_scaffold.py && python3 tools/check_design_consistency.py && python3 tools/current_ci.py refresh --base HEAD && python3 tools/current_ci.py check`
+   - 中英双语门禁（2026-12-09 起必跑，计数只降不升）：`python3 tools/check_l10n.py` 与 `python3 tools/check_locale_format.py`，以当前计数为上限；任何新增硬编码中文或手拼日期/距离/计数的提交都不能合入。翻译规则与术语表见仓库根目录 `TRANSLATION.md`（Xcode 27 代理翻译读取）。
 
 ---
 

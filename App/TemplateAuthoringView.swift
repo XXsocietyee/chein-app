@@ -80,12 +80,27 @@ import Combine
     }
     /// Cleanly switches the primary gameplay from `TemplateGameplayPickerSheet`, disabling competing game sections.
     private func disableCompetingGameSections() {
+        // 外部游戏 is a gameplay too: choosing any other one drops the imported game.
+        draft.externalGame = nil
         for section in TemplateAdvancedDraft.gameSections where draft.advanced.enabled(section) {
             draft.advanced.set(section, "enabled", .bool(false))
         }
         for family in TemplateCreatorFamily.allCases where draft.advanced.enabled(family.rawValue) {
             draft.advanced.setCreatorEnabled(family, false)
         }
+        for section in ["barter", "mixer"] where draft.advanced.enabled(section) {
+            draft.advanced.set(section, "enabled", .bool(false))
+        }
+    }
+    func selectCatalogSection(_ section: String) {
+        guard canEdit, ["barter", "mixer"].contains(section) else { return }
+        disableCompetingGameSections()
+        if draft.advanced.value[section] == nil {
+            draft.advanced.value[section] = section == "barter" ? TemplateBarterMixer.barterDefault : TemplateBarterMixer.mixerDefault
+        }
+        draft.advanced.set(section, "enabled", .bool(true))
+        draft.validationMethod = .manual
+        changed()
     }
     func selectCatalogMethod(_ method: TemplateAuthoringMethod) {
         guard canEdit else { return }
@@ -99,6 +114,25 @@ import Combine
         draft.advanced.setGameEnabled(game, true)
         if game == .dice { draft.advanced.setDiceMode("d6") }
         draft.validationMethod = .manual
+        changed()
+    }
+    /// 外部游戏 chosen on 选择玩法; an earlier import is kept.
+    func selectCatalogExternal() {
+        guard canEdit else { return }
+        draft.selectExternalGameplay()
+        changed()
+    }
+    /// The import card's 完成: 外部游戏 becomes the gameplay with this game.
+    func landExternalGame(_ game: TemplateExternalGameDraft.Game) {
+        guard canEdit else { return }
+        draft.selectExternalGameplay()
+        draft.externalGame?.game = game
+        changed()
+    }
+    func updateExternalGame(_ edit: (inout TemplateExternalGameDraft) -> Void) {
+        guard canEdit, var value = draft.externalGame else { return }
+        edit(&value)
+        draft.externalGame = value
         changed()
     }
     func selectCatalogD20() {
@@ -120,6 +154,12 @@ import Combine
             draft.advanced.value[family.rawValue] = .object(fields)
         }
         draft.validationMethod = method
+        changed()
+    }
+    /// MP bingo `section` is empty: clear node games and do not open a settings section.
+    func selectCatalogBingo() {
+        guard canEdit else { return }
+        disableCompetingGameSections()
         changed()
     }
     func restore() {
@@ -311,6 +351,17 @@ extension EnvironmentValues {
     @StateObject private var undoCenter = ProjectEditUndoCenter()
     @Environment(\.undoManager) private var undoManager
     @State private var gameplayPicker = false
+    /// Where the gameplay card opens: 选择玩法, or straight on 导入游戏 from the 游戏 row.
+    @State private var gameplayCardStart = TemplateExternalGameImportMachine.picker(selection: nil)
+    /// Set by the card's 完成; the cover flies once the card has gone.
+    @State private var pendingCoverFlight: TemplateExternalGameImportCard.Finish?
+    @State private var coverFlight: TemplateExternalGameImportCard.Finish?
+    @State private var coverFlightLanded = false
+    @State private var gameRowCoverFrame: CGRect = .zero
+    @State private var externalTryPlay = false
+    @State private var addModuleSheet = false
+    /// 九宫格 is selected. The live section is empty, so this is page state, not a node game.
+    @State private var bingoSettings = false
     @State private var participationSheet = false
     @State private var venueSheet = false
     @State private var categorySheet = false
@@ -380,6 +431,68 @@ extension EnvironmentValues {
     }
     private var outline: EditorOutline {
         EditorOutline(current: outlineCurrent, errors: EditorOutline.errors(forIssues: model.draft.publishIssues))
+    }
+    /// What still blocks publishing. An external game is checked by its own rule (`TemplateExternalGamePublishRoute`).
+    private var editorIssues: [String] {
+        guard let external = model.draft.externalGame else { return model.draft.publishIssues }
+        return external.issues + model.draft.externalGamePublishIssues
+    }
+    private func openGameplayCard(_ start: TemplateExternalGameImportMachine) {
+        gameplayCardStart = start
+        gameplayPicker = true
+    }
+    /// 发布玩法 for an external game. LOCAL STUB: there is no server route for an external-game template yet, so a
+    /// ready draft is saved on this device and the author is told it went to review.
+    private func publishExternal(_ proxy: ScrollViewProxy) {
+        switch TemplateExternalGamePublishRoute.route(for: model.draft) {
+        case .regular:
+            model.prepare(.publish)
+        case .blocked(let first):
+            if first.hasPrefix("templateExternalGame.") {
+                errorJumps += 1
+                jump(to: .gameplay, proxy)
+            } else {
+                jumpToFirstError(proxy)
+            }
+        case .submitForReview:
+            model.save()
+            toastMessage = appLocalized("templateExternalGame.publish.submitted", locale: locale)
+        }
+    }
+    /// 保存草稿 for an external game: the draft (game included) is kept on this device only.
+    private func saveExternalDraft() {
+        model.save()
+        toastMessage = appLocalized("templateExternalGame.draft.saved", locale: locale)
+    }
+    private func applyCatalogItem(_ item: TemplateGameplayPickerSheet.CatalogItem) {
+        bingoSettings = item.payload == .themeBingo
+        switch item.payload {
+        case .method(let method): model.selectCatalogMethod(method)
+        case .advancedGame(let game): model.selectCatalogGame(game)
+        case .d20: model.selectCatalogD20()
+        case .creatorFamily(let family, let mode, let method): model.selectCatalogCreatorFamily(family, mode: mode, method: method)
+        case .externalGame: model.selectCatalogExternal()
+        case .infoOnly: break
+        case .namedSection(let section): model.selectCatalogSection(section)
+        case .themeBingo: model.selectCatalogBingo()
+        }
+    }
+    /// After the card has gone, its cover flies into the 游戏 row. Reduce Motion: the row's cover just appears.
+    private func flyCoverIfNeeded() {
+        guard let flight = pendingCoverFlight else { return }
+        pendingCoverFlight = nil
+        guard !reduceMotion, flight.coverFrame != .zero, gameRowCoverFrame != .zero else { return }
+        coverFlightLanded = false
+        coverFlight = flight
+        Task { @MainActor in
+            await Task.yield()
+            withAnimation(CYMotion.morph, completionCriteria: .logicallyComplete) {
+                coverFlightLanded = true
+            } completion: {
+                coverFlight = nil
+                CYHaptic.success()
+            }
+        }
     }
     private func jump(to section: EditorOutlineSection, _ proxy: ScrollViewProxy) {
         outlineCurrent = section
@@ -559,6 +672,8 @@ extension EnvironmentValues {
             .padding(.bottom, CYDS.Space.x8)
         }
         .background(CYDS.Tone.bg.ignoresSafeArea())
+        // Multi-line fields (玩法规则, 成功反馈 / 失败反馈) have no return-to-dismiss: dragging the page ends editing.
+        .scrollDismissesKeyboard(.interactively)
         .cyTransparentEdgeNav()
         .environment(\.configUndoCenter, undoCenter)
         .environment(\.templateMediaReviewController, media)
@@ -588,7 +703,9 @@ extension EnvironmentValues {
                         .overlay(CYDS.Tone.hairline.opacity(0.45))
                     HStack(spacing: CYDS.Space.x2) {
                         Button {
-                            if model.draft.publishIssues.isEmpty { preview = true } else { previewMissing = true }
+                            if let external = model.draft.externalGame {
+                                if external.game != nil { externalTryPlay = true } else { openGameplayCard(.importing()) }
+                            } else if model.draft.publishIssues.isEmpty { preview = true } else { previewMissing = true }
                         } label: {
                             HStack(spacing: CYDS.Space.x1) {
                                 Image(systemName: "play.circle")
@@ -609,7 +726,9 @@ extension EnvironmentValues {
 
                         // C-T5 (MP temp wxml:1479): 保存草稿 is hidden for citynode/fabu.
                         if from != "citynode" && from != "fabu" {
-                            Button { model.prepare(.saveDraft) } label: {
+                            Button {
+                                if model.draft.externalGame != nil { saveExternalDraft() } else { model.prepare(.saveDraft) }
+                            } label: {
                                 Text("templateAuthor.reviewDraft")
                                     .lineLimit(1)
                             }
@@ -620,7 +739,9 @@ extension EnvironmentValues {
                         if onSavedDraft == nil {
                             // CF-17: the primary stays enabled for missing data and jumps to the first problem.
                             Button {
-                                if model.draft.publishIssues.isEmpty { model.prepare(.publish) } else { jumpToFirstError(proxy) }
+                                if model.draft.externalGame != nil {
+                                    publishExternal(proxy)
+                                } else if model.draft.publishIssues.isEmpty { model.prepare(.publish) } else { jumpToFirstError(proxy) }
                             } label: {
                                 Text(publishLabelKey)
                                     .lineLimit(1)
@@ -669,19 +790,34 @@ extension EnvironmentValues {
         .background { RetainedImagePresenterHost(host: cover.pickerHost).frame(width: 0, height: 0) }
         .background { ActivityCoverLifetime(owner: questionImage, departure: {}).frame(width: 0, height: 0) }
         .background { RetainedImagePresenterHost(host: questionImage.pickerHost).frame(width: 0, height: 0) }
-        // Categorized Gameplay Picker exposing all 5 MP categories and 37 game types.
-        .editorSheet(isPresented: $gameplayPicker, family: .gameplayPicker) {
-            TemplateGameplayPickerSheet(
-                current: model.draft.validationMethod,
+        .cySheet(isPresented: $addModuleSheet) {
+            addModuleSheetContent
+                .cyCreatorAuthoringRoot()
+        }
+        // 选择玩法 → 导入游戏 → 可以用了 in one floating card (all MP categories plus 外部游戏).
+        .cyCardSheet(isPresented: $gameplayPicker, onDismiss: flyCoverIfNeeded) {
+            TemplateExternalGameImportCard(
+                isPresented: $gameplayPicker,
+                machine: $gameplayCardStart,
                 locked: !model.canEdit,
-                commit: { picked in model.selectCatalogMethod(picked) },
-                commitGame: { game in model.selectCatalogGame(game) },
-                commitCreatorFamily: { family, mode, method in model.selectCatalogCreatorFamily(family, mode: mode, method: method) },
-                commitD20: { model.selectCatalogD20() },
-                activeKey: TemplateGameplayPickerSheet.activeItem(for: model.draft).id
+                current: model.draft.validationMethod,
+                hasImportedGame: model.draft.externalGame?.game != nil,
+                applyItem: { item in applyCatalogItem(item) },
+                keepExternal: { model.selectCatalogExternal() },
+                finish: { result in
+                    model.landExternalGame(result.game)
+                    pendingCoverFlight = result
+                }
             )
             .cyCreatorAuthoringRoot()
         }
+        .cyFullScreen(isPresented: $externalTryPlay) {
+            if let external = model.draft.externalGame, let game = external.game {
+                TemplateExternalGameStubPlay(game: game, passScore: external.passScore, feedback: { external.feedback(for: $0) }) { externalTryPlay = false }
+                    .cyCreatorAuthoringRoot()
+            }
+        }
+        .overlay { coverFlightOverlay }
         .cySheet(isPresented: $participationSheet) {
             participationPickerSheet
                 .cyCreatorAuthoringRoot()
@@ -729,6 +865,19 @@ extension EnvironmentValues {
             if let key { toastMessage = appLocalized(String.LocalizationValue(stringLiteral: key), locale: locale) }
         }
         .cyToast(verbatimMessage: $toastMessage)
+    }
+    /// The imported game's cover on its way from the card to the 游戏 row.
+    @ViewBuilder private var coverFlightOverlay: some View {
+        if let flight = coverFlight {
+            GeometryReader { proxy in
+                let origin = proxy.frame(in: .global).origin
+                let frame = coverFlightLanded ? gameRowCoverFrame : flight.coverFrame
+                TemplateExternalGameCover(size: frame.width)
+                    .position(x: frame.midX - origin.x, y: frame.midY - origin.y)
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+        }
     }
     @ViewBuilder private var restoreSection: some View {
         if model.coordinator.restore != .missing {
@@ -878,7 +1027,9 @@ extension EnvironmentValues {
     }
 
     private var hasToolsConfigured: Bool {
-        model.draft.advanced.enabled("timer")
+        // 外部游戏 keeps its 存档/震动, 适合年龄 and 所需材料 in this sheet.
+        model.draft.externalGame != nil
+            || model.draft.advanced.enabled("timer")
             || model.draft.advanced.hasRootAuthoringConfiguration
             || !TemplateCreatorAnswerRules.families(model.draft.advanced).isEmpty
             || !(model.draft.hint1 ?? "").isEmpty
@@ -941,11 +1092,15 @@ extension EnvironmentValues {
             }
             #endif
 
-            if !model.draft.publishIssues.isEmpty {
+            if !editorIssues.isEmpty {
                 TemplateGlassModuleCard(titleKey: "templateAuthor.validationTitle") {
                     VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                        ForEach(Array(Set(model.draft.publishIssues)).sorted(), id: \.self) { key in
-                            Label(LocalizedStringKey(key), systemImage: "exclamationmark.circle")
+                        ForEach(Array(Set(editorIssues)).sorted(), id: \.self) { key in
+                            Label {
+                                if key.contains(".") { Text(LocalizedStringKey(key)) } else { Text(verbatim: key) }
+                            } icon: {
+                                Image(systemName: "exclamationmark.circle")
+                            }
                                 .cyText(.caption)
                                 .foregroundStyle(CYDS.Tone.danger)
                         }
@@ -1021,6 +1176,8 @@ extension EnvironmentValues {
 
                 // 2-column row: 所需材料 + 商铺类型
                 HStack(alignment: .top, spacing: CYDS.Space.x3) {
+                    // 外部游戏 keeps 所需材料 in 工具与高级设置.
+                    if model.draft.externalGame == nil {
                     VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                         Text(verbatim: locale.pick("所需材料", "Materials"))
                             .cyText(.bodyMedium, weight: .semibold)
@@ -1039,6 +1196,7 @@ extension EnvironmentValues {
                         .accessibilityIdentifier("templateAuthor.field.requiredMaterials")
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    }
 
                     VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                         Text(verbatim: locale.pick("商铺类型", "Venue type"))
@@ -1232,6 +1390,79 @@ extension EnvironmentValues {
 
     // MARK: - 4. 玩法模块 Section
 
+    /// 九宫格 is the chosen gameplay and no node section is open.
+    private var bingoSelected: Bool {
+        bingoSettings && model.draft.externalGame == nil && model.draft.advanced.enabledGames.isEmpty && model.draft.advanced.enabledCreatorFamilies.isEmpty
+    }
+
+    /// `moduleList.length === 0`. A new template already includes 玩法 and 完成奖励, so this card stays hidden until those are off.
+    private var gameplayModulesEmpty: Bool {
+        !model.draft.finishEnabled && !model.draft.rewardEnabled && !model.draft.storyEnabled && !model.draft.voiceEnabled
+    }
+
+    private var addModuleSheetContent: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    if model.draft.finishEnabled && model.draft.rewardEnabled {
+                        Text(verbatim: locale.pick("全部模块已添加", "Every module is already added"))
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                    if !model.draft.finishEnabled {
+                        addModuleCard(title: "玩法", detail: "") { model.draft.finishEnabled = true }
+                    }
+                    if !model.draft.rewardEnabled {
+                        addModuleCard(title: appLocalized("templateAuthor.reward", locale: locale), detail: appLocalized("templateAuthor.addModule.rewardDetail", locale: locale)) { model.draft.rewardEnabled = true }
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x4)
+            }
+            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .cyTransparentEdgeNav()
+            .navigationTitle(Text(verbatim: locale.pick("添加模块", "Add a module")))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { addModuleSheet = false } label: { Text(verbatim: locale.pick("退出", "Leave")) }
+                        .accessibilityLabel(Text("templateAuthor.addModule.leave.a11y"))
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button { addModuleSheet = false } label: { Text(verbatim: locale.pick("完成", "Done")) }
+                        .accessibilityLabel(Text("templateAuthor.addModule.done.a11y"))
+                }
+            }
+        }
+        .cySheet()
+    }
+
+    private func addModuleCard(title: String, detail: String, add: @escaping () -> Void) -> some View {
+        Button(action: add) {
+            HStack(spacing: CYDS.Space.x3) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: title)
+                        .cyText(.bodyMedium, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                    if !detail.isEmpty {
+                        Text(verbatim: detail)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "plus")
+                    .cyText(.bodyMedium, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .accessibilityHidden(true)
+            }
+            .padding(CYDS.Space.x4)
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+    }
+
     @ViewBuilder
     private func gameplayModulesSection(activeCatalog: TemplateGameplayPickerSheet.CatalogItem) -> some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
@@ -1240,6 +1471,22 @@ extension EnvironmentValues {
                 .foregroundStyle(CYDS.Tone.text)
                 .padding(.top, CYDS.Space.x1)
                 .accessibilityAddTraits(.isHeader)
+
+            if gameplayModulesEmpty {
+                TemplateGlassModuleCard {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                        Text(verbatim: locale.pick("还没有添加玩法模块", "No gameplay module yet"))
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                        Button { addModuleSheet = true } label: { Text(verbatim: locale.pick("添加模块", "Add a module")) }
+                            .buttonStyle(.cy(.secondary))
+                            .accessibilityIdentifier("templateAuthor.emptyModules")
+                    }
+                }
+            }
+            if model.draft.advanced.enabled("barter") || model.draft.advanced.enabled("mixer") {
+                TemplateBarterMixerCard(model: model)
+            }
 
             // 4a. Participation White Card (`玩家怎么参与`)
             TemplateGlassModuleCard {
@@ -1321,7 +1568,9 @@ extension EnvironmentValues {
                             .overlay(CYDS.Tone.hairline.opacity(0.35))
 
                         HStack(spacing: CYDS.Space.x3) {
-                            Image(systemName: activeCatalog.systemImage)
+                            Group {
+                                if bingoSelected { Image(systemName: "square.grid.3x3") } else { Image(systemName: activeCatalog.systemImage) }
+                            }
                                 .cyText(.bodyMedium, weight: .semibold)
                                 .foregroundStyle(CYDS.Tone.text)
                                 .frame(width: 36, height: 36)
@@ -1329,10 +1578,10 @@ extension EnvironmentValues {
                                 .accessibilityHidden(true)
 
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: activeCatalog.title)
+                                Text(verbatim: bingoSelected ? appLocalized("templateAuthor.bingo.title", locale: locale) : activeCatalog.title)
                                     .cyText(.bodyMedium, weight: .semibold)
                                     .foregroundStyle(CYDS.Tone.text)
-                                Text(verbatim: activeCatalog.summary)
+                                Text(verbatim: bingoSelected ? appLocalized("templateAuthor.bingo.summary", locale: locale) : activeCatalog.summary)
                                     .cyText(.caption)
                                     .foregroundStyle(CYDS.Tone.text2)
                                     .lineLimit(1)
@@ -1340,7 +1589,7 @@ extension EnvironmentValues {
 
                             Spacer(minLength: CYDS.Space.x2)
 
-                            Button { gameplayPicker = true } label: {
+                            Button { openGameplayCard(.picker(selection: bingoSelected ? "bingo" : activeCatalog.id)) } label: {
                                 Text(verbatim: locale.pick("更换", "Change"))
                                     .cyText(.caption, weight: .semibold)
                                     .foregroundStyle(CYDS.Tone.text)
@@ -1352,6 +1601,21 @@ extension EnvironmentValues {
                             .accessibilityIdentifier("templateAuthor.method")
                         }
 
+                        if let external = model.draft.externalGame {
+                            Divider()
+                                .overlay(CYDS.Tone.hairline.opacity(0.35))
+                            TemplateExternalGameplaySection(
+                                external: external,
+                                editable: model.canEdit,
+                                coverHidden: coverFlight != nil,
+                                setPassScore: { score in model.updateExternalGame { $0.passScore = score } },
+                                importGame: { openGameplayCard(.importing()) },
+                                tryPlay: { externalTryPlay = true },
+                                setFeedbackOn: { outcome, on in model.updateExternalGame { $0.setFeedback(outcome, on: on) } },
+                                setFeedbackText: { outcome, text in model.updateExternalGame { $0.setFeedbackText(outcome, text) } },
+                                coverFrame: { gameRowCoverFrame = $0 }
+                            )
+                        }
                         // Inline selected game config parameters directly inside the core card
                         ForEach(model.draft.advanced.enabledGames) { activeGame in
                             Divider()
@@ -1363,7 +1627,14 @@ extension EnvironmentValues {
                                 .overlay(CYDS.Tone.hairline.opacity(0.35))
                             TemplateCreatorConfigurationView(model: model, family: activeFamily, embedded: true)
                         }
-                        if model.draft.advanced.enabledGames.isEmpty && model.draft.advanced.enabledCreatorFamilies.isEmpty {
+                        if bingoSelected {
+                            Divider()
+                                .overlay(CYDS.Tone.hairline.opacity(0.35))
+                            Text("templateAuthor.bingo.settings")
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .accessibilityIdentifier("templateAuthor.bingoSettings")
+                        } else if model.draft.externalGame == nil && model.draft.advanced.enabledGames.isEmpty && model.draft.advanced.enabledCreatorFamilies.isEmpty {
                             Divider()
                                 .overlay(CYDS.Tone.hairline.opacity(0.35))
                             TemplateAuthoringCompletionFields(model: model)
@@ -1573,8 +1844,13 @@ extension EnvironmentValues {
                         TemplateAuthoringOutcomeFeedbackSection(model: model)
                         TemplateAuthoringGapRound4Section(model: model, part: .afterSettings)
                     case .tools:
-                        TemplateAuthoringAnswerRuleFields(model: model)
-                        TemplateAuthoringAdvancedHintFields(model: model)
+                        if model.draft.externalGame != nil {
+                            // 外部游戏: the game's own settings; answer rules and hints belong to built-in gameplays.
+                            TemplateExternalGameAdvancedFields(model: model)
+                        } else {
+                            TemplateAuthoringAnswerRuleFields(model: model)
+                            TemplateAuthoringAdvancedHintFields(model: model)
+                        }
                         TemplateGlassModuleCard {
                             VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                                 NavigationLink {
@@ -2259,5 +2535,43 @@ struct TemplateGlassModuleCard<Content: View>: View {
         .padding(CYDS.Space.x4)
         .background(CYDS.Tone.card, in: shape)
         .overlay(shape.strokeBorder(CYDS.Tone.hairline.opacity(0.35), lineWidth: CYDS.Size.hairline))
+    }
+}
+
+/// `temp/index` barter and mixer sections. Secret `fb` / `answer` / `wrongReply` stay on the stored object.
+@MainActor struct TemplateBarterMixerCard: View {
+    @ObservedObject var model: TemplateAuthoringModel
+    var body: some View {
+        if model.draft.advanced.enabled("barter") { section("barter", title: "templateAuthor.barter.title", field: "title", prompt: "templateAuthor.barter.titlePrompt") }
+        if model.draft.advanced.enabled("mixer") { section("mixer", title: "templateAuthor.mixer.title", field: "title", prompt: "templateAuthor.mixer.titlePrompt") }
+    }
+    @ViewBuilder private func section(_ key: String, title: LocalizedStringKey, field: String, prompt: LocalizedStringKey) -> some View {
+        TemplateGlassModuleCard {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                Text(title).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text)
+                TextField(prompt, text: Binding(get: { model.draft.advanced.text(key, field) }, set: { value in
+                    model.draft.advanced.set(key, field, .string(value)); model.changed()
+                }))
+                .accessibilityIdentifier("templateAuthor." + key + ".title")
+                if key == "barter" {
+                    ForEach(model.draft.advanced.rows("barter", "items").indices, id: \.self) { index in
+                        TextField("templateAuthor.barter.itemName", text: Binding(get: { model.draft.advanced.rows("barter", "items")[index].object?["name"]?.string ?? "" }, set: { value in
+                            model.draft.advanced.setRow("barter", "items", index: index, key: "name", text: value); model.changed()
+                        }))
+                    }
+                    Button("templateAuthor.barter.addItem.title") {
+                        var rows = model.draft.advanced.rows("barter", "items")
+                        guard rows.count < 10 else { return }
+                        rows.append(.object(["id": .string("item_\(rows.count + 1)"), "name": .string(""), "icon": .string("")]))
+                        model.draft.advanced.set("barter", "items", .array(rows))
+                        model.changed()
+                    }
+                    .accessibilityIdentifier("templateAuthor.barter.addItem")
+                }
+                ForEach(TemplateBarterMixer.issues(model.draft.advanced), id: \.self) { issue in
+                    Text(verbatim: issue).cyText(.caption).foregroundStyle(CYDS.Tone.danger)
+                }
+            }
+        }
     }
 }

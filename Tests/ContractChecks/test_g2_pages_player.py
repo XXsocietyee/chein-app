@@ -41,6 +41,7 @@ class G2PagesPlayerParity(unittest.TestCase):
     def test_search_and_map_copy(self):
         self.assertCopy({
             'searchMap.placeholder.player': '搜索主题、活动、俱乐部、商家',
+            'searchMap.placeholder.results': '搜索主题、活动、帖文、俱乐部、商家',
             'searchMap.allFailed': '搜索服务暂不可用，请重试',
             'searchMap.partialFailure': '部分搜索没有完成，结果可能不全',
             'searchMap.w208.capsule.failed': '加载失败，点这里重试',

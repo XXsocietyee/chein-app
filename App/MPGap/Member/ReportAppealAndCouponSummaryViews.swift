@@ -94,13 +94,12 @@ public struct ReportAppealSheetView: View {
                     }
 
                 case .fail(let message):
+                    // MP report-detail fail sheet: failText and one primary 知道了. No 再试一次.
                     Section {
                         Text(message)
                             .cyText(.body)
-                        Button("reportAppeal.retry", action: onSubmit)
+                        Button("reportAppeal.gotIt", action: onClose)
                             .buttonStyle(.cyPrimary)
-                            .frame(maxWidth: .infinity)
-                        Button("reportAppeal.gotIt", action: onClose) // MP report-detail/index.wxml:81,85 知道了
                             .frame(maxWidth: .infinity)
                     }
 

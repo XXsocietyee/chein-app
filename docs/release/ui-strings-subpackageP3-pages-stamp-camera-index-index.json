@@ -88,6 +88,14 @@
       "en": "Retake",
       "zh-Hans": "重拍"
     },
+    "media.stamp.saving": {
+      "en": "Saving…",
+      "zh-Hans": "存入中…"
+    },
+    "media.stamp.saving.accessibility": {
+      "en": "Saving to the stamp album",
+      "zh-Hans": "正在存入集邮册"
+    },
     "media.stamp.title": {
       "en": "Stamp camera",
       "zh-Hans": "集邮相机"
@@ -111,10 +119,6 @@
     "roam.experience.captionLimit": {
       "en": "Caption is too long",
       "zh-Hans": "配文超出字数限制"
-    },
-    "roam.poi.location.openSettings": {
-      "en": "Open Settings",
-      "zh-Hans": "打开设置"
     },
     "roam.stamp.exchange.button": {
       "en": "Swap for another traveler's stamp",

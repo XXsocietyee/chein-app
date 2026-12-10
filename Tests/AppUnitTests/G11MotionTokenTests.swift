@@ -167,6 +167,7 @@ import SwiftUI
         XCTAssertEqual(CYRouteProgress.litCount(fill: 1, total: 1), 0)
     }
 
+
     /// cloud-1205 sheet-height: a pop-up fits its content.
     func testFittedSheetHeightIsTheContentHeightUpToTheCap() {
         XCTAssertNil(CYSheetFit.target(measured: 0, cap: 700), "nothing measured yet")

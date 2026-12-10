@@ -8,7 +8,7 @@ import UIKit
 @MainActor final class OfficialOrganizerConsoleModel: ObservableObject {
     enum Phase: Equatable { case loading, signedOut, denied(String?), error, ready }
     struct Intent: Codable, Equatable { var requestId: String; var action: String; var fields: [String: String] }
-    enum Outcome: Equatable { case applied(OfficialOrganizerAction), rejected(String), cancelled, notConfirmed(OfficialOrganizerAction) }
+    enum Outcome: Equatable { case applied(OfficialOrganizerAction, String), rejected(String), cancelled, notConfirmed(OfficialOrganizerAction) }
 
     let eventID: Int
     private let access: any OfficialOrganizerAccess
@@ -28,6 +28,12 @@ import UIKit
     @Published var recoveryRequestID: String?
     /// True when the event-state read returned no event (page-ready empty phase).
     @Published var eventMissing = false
+    /// A refresh failed after a snapshot was already on screen. The view toasts and clears this.
+    @Published var staleSnapshotNotice = false
+    /// The request this page just sent is still in flight, so the recovery card stays hidden.
+    @Published var freshSubmit = false
+    /// The signed-in account changed during a read. The error sub is 账号状态已变化，请重新加载.
+    @Published var accountChanged = false
     private var loadSeq = 0
 
     init(eventID: Int, access: any OfficialOrganizerAccess, defaults: UserDefaults = .standard) {
@@ -64,33 +70,50 @@ import UIKit
     func load() async {
         loadSeq += 1; let seq = loadSeq
         let hadSnapshot = phase == .ready
-        if access.accountID == nil {
+        let capturedAccount = access.accountID
+        if capturedAccount == nil {
             // k60-states #110: a signed-out player gets the sign-in state, not the organizer denial.
-            state = nil; phase = .signedOut; return
+            state = nil; accountChanged = false; phase = .signedOut; return
         }
         if hadSnapshot { refreshing = true } else { phase = .loading }
         defer { if seq == loadSeq { refreshing = false } }
+        // pages/activity/official-organizer/index.js `_sameAccount`: a changed account drops the snapshot.
+        // The access protocol exposes account id only; a token-only change stays in OfficialOrganizerHTTPAccess.
+        func accountStillMatches() -> Bool {
+            guard access.accountID == capturedAccount else {
+                state = nil; accountChanged = true; phase = .error
+                return false
+            }
+            return true
+        }
         do {
             switch try await access.publishCheck(eventID: eventID) {
             case .denied(let message):
-                guard seq == loadSeq else { return }
-                state = nil; phase = .denied(message); return
+                guard seq == loadSeq, accountStillMatches() else { return }
+                state = nil; accountChanged = false; phase = .denied(message); return
             case .allowed(let result):
-                guard seq == loadSeq else { return }
+                guard seq == loadSeq, accountStillMatches() else { return }
                 check = result
             }
             let s = try await access.eventState(eventID: eventID)
-            guard seq == loadSeq else { return }
+            guard seq == loadSeq, accountStillMatches() else { return }
             eventMissing = s == nil
             state = s ?? OfficialOrganizerEventState(status: nil, control: nil)
             phase = .ready
+            accountChanged = false
+            staleSnapshotNotice = false
         } catch is CancellationError {
         } catch OfficialOrganizerFailure.unauthorized {
             guard seq == loadSeq else { return }
-            state = nil; phase = .signedOut
+            if !accountStillMatches() { return }
+            state = nil; accountChanged = false; phase = .signedOut
         } catch {
             guard seq == loadSeq else { return }
-            if !hadSnapshot { phase = .error }
+            if !accountStillMatches() { return }
+            accountChanged = false
+            // pages/activity/official-organizer/index.js: a later read that fails keeps the snapshot and toasts.
+            if hadSnapshot { staleSnapshotNotice = true }
+            else { phase = .error }
         }
     }
 
@@ -117,7 +140,9 @@ import UIKit
         let requestID = OfficialOrganizerCommand.newRequestID()
         recoveryRequestID = requestID
         saveIntent(Intent(requestId: requestID, action: action.rawValue, fields: fields))
+        freshSubmit = true
         await send(.submit)
+        freshSubmit = false
     }
     /// Terminal card (`APPLIED` / `REJECTED` / `CANCELLED`, and a read-back that still disagrees).
     /// An unknown request stays; only the result card goes away.
@@ -138,7 +163,7 @@ import UIKit
         unconfirmedMessage = nil
         switch receipt.state {
         case .applied:
-            outcome = .applied(action)
+            outcome = .applied(action, receipt.message)
             saveIntent(nil)
             clearForm(action)
             await load()
@@ -160,6 +185,7 @@ struct OfficialOrganizerConsoleView: View {
     @StateObject private var model: OfficialOrganizerConsoleModel
     @Environment(\.locale) private var locale
     @State private var confirming: OfficialOrganizerAction?
+    @State private var staleToast: String?
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
     @Environment(\.dismiss) private var dismissConsole
     @Environment(\.rootSignIn) private var rootSignIn
@@ -208,7 +234,11 @@ struct OfficialOrganizerConsoleView: View {
                 ContentUnavailableView {
                     Label { Text("activityR3.official.organizer.errorTitle") } icon: { Image(systemName: "exclamationmark.triangle") }
                 } description: {
-                    Text("activityR3.official.organizer.errorDetail")
+                    if model.accountChanged {
+                        Text(verbatim: locale.pick("账号状态已变化，请重新加载", "The account changed. Load it again."))
+                    } else {
+                        Text("activityR3.official.organizer.errorDetail")
+                    }
                 } actions: { CYStateActions {
                     Button { Task { await model.load() } } label: { Text("action.retry") }
                         .buttonStyle(.cy(.secondary, fullWidth: false))
@@ -233,12 +263,18 @@ struct OfficialOrganizerConsoleView: View {
             Text(verbatim: ([confirmMessage(action)] + confirmConsequences(for: action).map(\.text)).joined(separator: "\n"))
         }
         .modifier(OfficialOrganizerOutcomeHaptics(outcome: model.outcome))
+        .onChange(of: model.staleSnapshotNotice) { _, show in
+            guard show else { return }
+            staleToast = locale.pick("网络没连上，显示上次读到的状态", "The network didn't connect. Showing the last status we read.")
+            model.staleSnapshotNotice = false
+        }
+        .cyToast(verbatimMessage: $staleToast)
     }
 
     private var content: some View {
         List {
             // MP order: the command-recovery card sits at the top of the page, above the head card.
-            if model.hasPendingIntent { recoverySection }
+            if model.hasPendingIntent, !(model.freshSubmit && model.busy) { recoverySection }
             // PC-C-7-3: say why controls are locked while the platform record is re-read (MP oo-sync line).
             if model.refreshing {
                 Label("official.organizer.refreshing", systemImage: "arrow.triangle.2.circlepath")
@@ -328,8 +364,8 @@ struct OfficialOrganizerConsoleView: View {
     @ViewBuilder private func outcomeSection(_ outcome: OfficialOrganizerConsoleModel.Outcome) -> some View {
         Section {
             switch outcome {
-            case .applied(let a):
-                Label(appliedText(a), systemImage: "checkmark.circle.fill").foregroundStyle(CYColor.successText)
+            case .applied(let action, let message):
+                Label(appliedTitle(action, message: message), systemImage: "checkmark.circle.fill").foregroundStyle(CYColor.successText)
             case .notConfirmed(let a):
                 Label(String(format: appLocalized("activityR3.official.organizer.result.notConfirmed %@", locale: locale), actionName(a)),
                       systemImage: "exclamationmark.triangle.fill").foregroundStyle(CYColor.warningText)
@@ -339,7 +375,7 @@ struct OfficialOrganizerConsoleView: View {
             case .cancelled:
                 Label(appLocalized("activityR3.official.organizer.result.cancelled", locale: locale), systemImage: "minus.circle")
             }
-            if let id = model.recoveryRequestID { requestIDRow(id) }
+            if let id = model.recoveryRequestID { requestIDRow(id, showsIdentifier: true) }
             Button(appLocalized("activityR3.official.organizer.recovery.acknowledge", locale: locale)) { model.acknowledgeRecovery() }.frame(minHeight: 44)
                 .accessibilityIdentifier("official.organizer.recovery.acknowledge")
         }
@@ -348,30 +384,33 @@ struct OfficialOrganizerConsoleView: View {
 
     private var recoverySection: some View {
         Section {
-            Text(appLocalized("activityR3.official.organizer.recovery.intro", locale: locale))
+            // team-event-command.js default message. The request id is not printed; only 复制请求号.
+            Text(verbatim: locale.pick(
+                "原请求结果待确认；输入已保留，请查询或按原请求重试",
+                "The original request is still unconfirmed. What you entered is kept. Query it, or retry that same request."))
                 .font(.subheadline)
-            if let id = model.intent?.requestId ?? model.recoveryRequestID { requestIDRow(id) }
-            if model.unconfirmedMessage != nil {
-                Text(appLocalized("activityR3.official.organizer.recovery.unconfirmed", locale: locale)).font(.subheadline).foregroundStyle(.secondary)
-            }
+                .fixedSize(horizontal: false, vertical: true)
+            if let id = model.intent?.requestId ?? model.recoveryRequestID { requestIDRow(id, showsIdentifier: false) }
             Button(appLocalized("activityR3.official.organizer.recovery.query", locale: locale)) { Task { await model.send(.query) } }.frame(minHeight: 44)
             Button(appLocalized("activityR3.official.organizer.recovery.retry", locale: locale)) { Task { await model.send(.submit) } }.frame(minHeight: 44)
             Button(appLocalized("activityR3.official.organizer.recovery.cancel", locale: locale), role: .destructive) { Task { await model.send(.cancel) } }.frame(minHeight: 44)
             Text(appLocalized("activityR3.official.organizer.recovery.cancelNote", locale: locale))
                 .font(.footnote).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-        } header: { Text(appLocalized("activityR3.official.organizer.recovery.header", locale: locale)) }
+        } header: { Text(verbatim: recoveryLabel) }
         .disabled(model.busy)
         .accessibilityIdentifier("official.organizer.recovery")
     }
 
-    /// The kept request id, and a local-only copy. Shown for an unknown request and a terminal result.
-    @ViewBuilder private func requestIDRow(_ id: String) -> some View {
+    /// Pending card: copy only (PG-086). Result card: `原请求号：` plus the id.
+    @ViewBuilder private func requestIDRow(_ id: String, showsIdentifier: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: id)
-                .font(.footnote.monospaced())
-                .textSelection(.enabled)
-                .accessibilityIdentifier("official.organizer.recovery.request")
+            if showsIdentifier {
+                Text(verbatim: locale.pick("原请求号：\(id)", "Original request ID: \(id)"))
+                    .font(.footnote)
+                    .textSelection(.enabled)
+                    .accessibilityIdentifier("official.organizer.recovery.request")
+            }
             Button {
                 UIPasteboard.general.setItems([["public.utf8-plain-text": id]],
                                               options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
@@ -509,12 +548,24 @@ struct OfficialOrganizerConsoleView: View {
         case .resume: return appLocalized("activityR3.official.organizer.applied.resume", locale: locale)
         }
     }
+    /// Result title is the server receipt. An empty receipt falls back to the existing applied sentence.
+    private func appliedTitle(_ action: OfficialOrganizerAction, message: String) -> String {
+        let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? appliedText(action) : trimmed
+    }
+    /// Recovery card label: the action name, or 原操作 when the stored action is not one of the three.
+    private var recoveryLabel: String {
+        guard let raw = model.intent?.action, let action = OfficialOrganizerAction(rawValue: raw) else {
+            return locale.pick("原操作", "Original action")
+        }
+        return actionName(action)
+    }
     private func confirmTitle(for action: OfficialOrganizerAction) -> String {
-        let name = model.state?.title.isEmpty == false ? model.state!.title : appLocalized("activityR3.official.organizer.thisEvent", locale: locale)
+        let name = model.state?.title.isEmpty == false ? model.state!.title : appLocalized("activityR3.official.organizer.untitled", locale: locale)
         switch action {
-        case .schedule: return String(format: appLocalized("activityR3.official.organizer.confirm.schedule %@", locale: locale), name)
-        case .pause: return String(format: appLocalized("activityR3.official.organizer.confirm.pause %@", locale: locale), name)
-        case .resume: return String(format: appLocalized("activityR3.official.organizer.confirm.resume %@", locale: locale), name)
+        case .schedule: return locale.pick("发布「\(name)」？", "Publish “\(name)”?")
+        case .pause: return locale.pick("暂停「\(name)」？", "Pause “\(name)”?")
+        case .resume: return locale.pick("恢复「\(name)」？", "Resume “\(name)”?")
         }
     }
     private func confirmConsequences(for action: OfficialOrganizerAction) -> [CYConfirmConsequence] {
@@ -528,12 +579,18 @@ struct OfficialOrganizerConsoleView: View {
         case .pause:
             return [
                 CYConfirmConsequence(systemImage: "person.crop.circle.badge.xmark", text: appLocalized("official.organizer.pause.c1", locale: locale)),
-                CYConfirmConsequence(systemImage: "megaphone", text: appLocalized("official.organizer.pause.c2", locale: locale)),
-                CYConfirmConsequence(systemImage: "clock", text: appLocalized("official.organizer.pause.c3", locale: locale))
+                CYConfirmConsequence(systemImage: "megaphone", text: locale.pick(
+                    "填写的通知策略不会自动群发，状态记为「待执行」，需要按策略另行通知",
+                    "The notice plan is not sent automatically. It is marked pending and has to be sent separately.")),
+                CYConfirmConsequence(systemImage: "clock", text: locale.pick(
+                    "恢复前平台会重新检查主办、履约覆盖和时间窗口；到结束时间仍未恢复会直接转入待结算",
+                    "Before resuming, the platform rechecks the organizer, fulfillment coverage, and the time window. If it is still paused at the end time, it goes straight to settlement."))
             ]
         case .resume:
             return [
-                CYConfirmConsequence(systemImage: "checkmark.shield", text: appLocalized("official.organizer.resume.c1", locale: locale)),
+                CYConfirmConsequence(systemImage: "checkmark.shield", text: locale.pick(
+                    "恢复后活动按当前时间回到对应阶段(已排期/报名中/进行中)",
+                    "After resuming, the event returns to the stage that matches the current time (scheduled, registration, or live).")),
                 CYConfirmConsequence(systemImage: "hourglass", text: appLocalized("official.organizer.resume.c2", locale: locale))
             ]
         }
@@ -541,9 +598,9 @@ struct OfficialOrganizerConsoleView: View {
     private func confirmButton(_ a: OfficialOrganizerAction) -> String { actionName(a) }
     private func confirmMessage(_ a: OfficialOrganizerAction) -> String {
         switch a {
-        case .schedule: return appLocalized("activityR3.official.organizer.confirmMessage.schedule", locale: locale)
-        case .pause: return appLocalized("activityR3.official.organizer.confirmMessage.pause", locale: locale)
-        case .resume: return appLocalized("activityR3.official.organizer.confirmMessage.resume", locale: locale)
+        case .schedule: return appLocalized("official.organizer.schedule.body", locale: locale)
+        case .pause: return appLocalized("official.organizer.pause.body", locale: locale)
+        case .resume: return appLocalized("official.organizer.resume.body", locale: locale)
         }
     }
     private func hintCopy(_ h: OfficialOrganizerHint) -> String {

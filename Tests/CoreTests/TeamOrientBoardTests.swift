@@ -54,6 +54,12 @@ import XCTest
         XCTAssertEqual(detail.summaryText, "全队已完成 1 / 3 个节点")
         XCTAssertEqual(detail.requiredPerTask, 2)
         XCTAssertTrue(detail.hasTeamFooter)
+        let blank = try XCTUnwrap(TeamOrientBoardRules.decodeDetail([
+            "tasks": [["taskId": 1, "name": "  "]],
+            "members": [["memberId": 9, "name": " "]]
+        ]))
+        XCTAssertEqual(blank.tasks.first?.title, "")
+        XCTAssertEqual(blank.members.first?.name, "")
         XCTAssertNil(detail.footerFraction(for: detail.tasks[0]))
         XCTAssertEqual(detail.footerFraction(for: detail.tasks[1]), "1/2")
     }
@@ -81,6 +87,7 @@ import XCTest
         XCTAssertTrue(rows[0].isMyTeam(currentTeamID: 88))
         XCTAssertFalse(rows[1].isMyTeam(currentTeamID: 88))
         XCTAssertEqual(rows[1].durationText, "18m 00s")
+        XCTAssertEqual(rows[0].paintedScore, "5 / 5")
         XCTAssertEqual(rows[0].rankText, "1")
         XCTAssertEqual(rows[0].progressText, "5 / 5")
         XCTAssertEqual(rows[1].progressText, "3 / 5")
@@ -121,5 +128,14 @@ import XCTest
         ]])
         XCTAssertEqual(negative[0].rankText, "—")
         XCTAssertEqual(negative[0].progressText, "—")
+
+        // MP ranking row paints teamDoneCount, not a missing completedCount as 0, and reads mine.
+        let live = TeamOrientBoardRules.decodeRanking([[
+            "rank": 1, "teamId": 88, "title": "", "teamDoneCount": 3, "totalTasks": 4, "mine": true
+        ]])
+        XCTAssertEqual(live[0].paintedScore, "3 / 4")
+        XCTAssertEqual(live[0].completedCount, 0)
+        XCTAssertTrue(live[0].mine)
+        XCTAssertEqual(live[0].teamName, "")
     }
 }

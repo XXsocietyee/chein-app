@@ -117,6 +117,12 @@ import SwiftUI
     @State private var dirty = false
     @State private var locked = false
     @State private var showDiscard = false
+    /// MP notify index.js:86-93: leaving an unsent notice asks 放弃未发送的通知？ Other commands keep the shared draft copy.
+    private var leavingUnsentNotice: Bool { route.operation == .sendNotification && !locked }
+    private var discardTitleKey: String.LocalizationValue { leavingUnsentNotice ? "club.notify.leaveTitle" : "club.gov.discardTitle" }
+    private var discardActionKey: String.LocalizationValue { leavingUnsentNotice ? "club.notify.leave" : "club.gov.discard" }
+    private var discardKeepKey: String.LocalizationValue { leavingUnsentNotice ? "club.notify.keep" : "action.cancel" }
+    private var discardBodyKey: String.LocalizationValue { leavingUnsentNotice ? "club.notify.leaveMessage" : "club.gov.discardBody" }
     @State private var cancelConfirmReview: ClubGovernanceReview?
     /// verify-r1 3.8 / MC-33: the heavy club commands (封禁, 转让, 撤销身份, 解散) confirm in `ClubConsequenceSheet`,
     /// which replaces the plain confirm, so the organiser is asked once, with the consequences in front of them.
@@ -223,13 +229,13 @@ import SwiftUI
             }
         } }
         .interactiveDismissDisabled(dirty || busy || locked)
-        .cyDialogSheet(Text(verbatim: appLocalized("club.gov.discardTitle", locale: locale)), isPresented: $showDiscard, titleVisibility: .visible) {
+        .cyDialogSheet(Text(verbatim: appLocalized(discardTitleKey, locale: locale)), isPresented: $showDiscard, titleVisibility: .visible) {
             Button(role: .destructive) {
                 showDiscard = false; retirePresentation(); coordinator.cancelReview(); dismiss()
-            } label: { Text(verbatim: appLocalized("club.gov.discard", locale: locale)) }
-            Button(role: .cancel) { showDiscard = false } label: { Text("action.cancel") }
+            } label: { Text(verbatim: appLocalized(discardActionKey, locale: locale)) }
+            Button(role: .cancel) { showDiscard = false } label: { Text(verbatim: appLocalized(discardKeepKey, locale: locale)) }
         } message: {
-            Text(verbatim: locked ? appLocalized("club.gov.unknown", locale: locale) : appLocalized("club.gov.discardBody", locale: locale))
+            Text(verbatim: locked ? appLocalized("club.gov.unknown", locale: locale) : appLocalized(discardBodyKey, locale: locale))
         }
         .cySheet(item: $scheduleSession) { session in Group {
             NavigationStack {
@@ -488,6 +494,24 @@ import SwiftUI
                             .buttonStyle(.cy(.secondary, fullWidth: true))
                             .disabled(busy || identity == nil || !notificationAudienceReady)
                             .accessibilityIdentifier("club.notify.previewRetry")
+                    }
+                }
+            } else if let failure, route.operation == .cancelOccurrence {
+                // MP event-ops wxml: danger 重试取消本场 only when cancellationState === 'error', beside 本场取消未完成.
+                // readback-error stays 刷新 on the receipt. The confirm action stays 取消本场.
+                CYGroupedSectionCard {
+                    Text("clubOpsEvent.cancel.incomplete", tableName: "ClubOpsEvent")
+                        .cyText(.cardTitle).foregroundStyle(CYDS.Tone.danger)
+                        .accessibilityIdentifier("clubOpsEvent.cancel.incomplete")
+                    if let message = failure.message { Text(verbatim: message).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2) }
+                    else { Text(LocalizedStringKey(failure.localizationKey)).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2) }
+                    if !locked {
+                        Button { Task { await retryCancelOccurrence() } } label: {
+                            Text(verbatim: locale.pick("重试取消本场", "Retry cancelling this occurrence"))
+                        }
+                        .buttonStyle(.cy(.destructive, fullWidth: true))
+                        .disabled(busy || identity == nil)
+                        .accessibilityIdentifier("clubOpsEvent.cancel.retry")
                     }
                 }
             } else if let failure {
@@ -1092,6 +1116,12 @@ import SwiftUI
         draft = .init(operation: route.operation, scope: route.scope)
         await submitDirectly()
     }
+    /// MP event-ops `cancelCurrentOccurrence` after a failed cancel write. The confirm dialog action stays 取消本场.
+    private func retryCancelOccurrence() async {
+        guard route.operation == .cancelOccurrence, !busy, !locked else { return }
+        if review == nil { await prepare() }
+        if let pending = review { cancelConfirmReview = pending }
+    }
     private func prepare() async {
         guard !Task.isCancelled, draft.operation == route.operation, draft.scope == route.scope,
               roleAssignmentReady && seriesScheduleReady && seriesLeadReady && hostMaterialsReady && notificationAudienceReady,
@@ -1200,5 +1230,28 @@ import SwiftUI
                 }
             }
         }
+    }
+}
+
+/// MP apply/index.wxml done error only: bootstrap is ready, mode is done, and doneState is neither ready nor loading.
+/// Title 主理人状态未确认, retry 重新确认. The bootstrap error stays 主理人资格未确认 / 重新检查, and 提交没有完成 stays on the form.
+struct ClubHostStatusUnconfirmedState: View {
+    @Environment(\.locale) private var locale
+    let retry: () -> Void
+    var body: some View {
+        ContentUnavailableView {
+            Label {
+                Text(verbatim: locale.pick("主理人状态未确认", "Host status not confirmed"))
+                    .accessibilityIdentifier("club.host.status.unconfirmed")
+            } icon: {
+                Image(systemName: "person.crop.circle.badge.exclamationmark")
+            }
+        } actions: { CYStateActions {
+            Button(action: retry) {
+                Text(verbatim: locale.pick("重新确认", "Confirm again"))
+            }
+            .buttonStyle(.cy(.primary))
+            .accessibilityIdentifier("club.host.status.reconfirm")
+        } }
     }
 }

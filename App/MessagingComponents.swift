@@ -67,6 +67,25 @@ struct MessagingIssueView: View {
     }
 }
 
+/// MP im/list index.wxml `正在刷新消息`: only while a refresh keeps the rows already on screen.
+struct MessagingKeptRefreshStatus: View {
+    let identifier: String
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "clock")
+                .accessibilityHidden(true)
+            Text(verbatim: IMRefreshPill.text)
+        }
+        .cyText(.meta)
+        .foregroundStyle(CYDS.Tone.text2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
 /// MP im/list index.wxml:25-26 `cy-inline-error kind="network"` + 重试: under the tabs, above every row, while the
 /// earlier rows stay on screen.
 struct MessagingRefreshKeptNotice: View {
@@ -130,6 +149,8 @@ struct MessagingReadScreenToken: Equatable {
     /// MP im/list index.js:172-174 `refreshError`: a pull-to-refresh that fails (not sign-in / access) keeps the
     /// loaded rows and says 没刷新成功，显示的是之前的消息 above them.
     @Published private(set) var refreshIssue: MessagingLoadIssue?
+    /// MP im/list index.wxml `refreshing`: a refresh that keeps the loaded rows paints 正在刷新消息 until it ends.
+    @Published private(set) var isRefreshingKeptRows = false
     private var keptRefresh: MessagingReadScreenToken?
     private(set) var input: MessagingReadScreenInput?
     private var reader: (any MessagingReading)?
@@ -181,10 +202,16 @@ struct MessagingReadScreenToken: Equatable {
         let token = MessagingReadScreenToken(id: UUID(), appearance: expected, input: expectedInput)
         queued = token; currentRequest = token; keptRefresh = token
         refreshIssue = nil
+        isRefreshingKeptRows = true
         return token
     }
     func perform(_ token: MessagingReadScreenToken, load: () async throws -> Value) async {
-        guard queued == token, hasCurrentBinding(token) else { return }
+        guard queued == token, hasCurrentBinding(token) else {
+            // Drop the line only when this kept refresh is no longer the in-flight request.
+            // A second perform of the token already running still has currentRequest set.
+            if keptRefresh == token, currentRequest != token { endKeptRowRefresh() }
+            return
+        }
         queued = nil
         guard matchesLiveReader(token.input) else {
             clearSnapshot(); currentRequest = nil; return
@@ -194,10 +221,14 @@ struct MessagingReadScreenToken: Equatable {
         }
         do {
             let result = try await load()
-            guard isCurrent(token) else { return }
+            guard isCurrent(token) else {
+                if keptRefresh == token { endKeptRowRefresh() }
+                return
+            }
             if Task.isCancelled { finishFailure(CancellationError(), token: token); return }
             value = result; loadedInput = token.input; issue = nil; isLoading = false
-            refreshIssue = nil; keptRefresh = nil
+            refreshIssue = nil
+            endKeptRowRefresh()
             snapshotToken &+= 1
             currentRequest = nil
         } catch { finishFailure(error, token: token) }
@@ -214,12 +245,19 @@ struct MessagingReadScreenToken: Equatable {
         return true
     }
     func disappear() {
-        appearance = nil; queued = nil; currentRequest = nil; isLoading = false; keptRefresh = nil
+        appearance = nil; queued = nil; currentRequest = nil; isLoading = false
+        endKeptRowRefresh()
         // Completed data remains scoped to loadedInput for Back navigation only.
     }
     private func clearSnapshot() {
         value = nil; loadedInput = nil; issue = nil; isLoading = false
-        refreshIssue = nil; keptRefresh = nil
+        refreshIssue = nil
+        endKeptRowRefresh()
+    }
+    /// Drops the in-flight kept-row refresh and its 正在刷新消息 line. A later refresh sets both again.
+    private func endKeptRowRefresh() {
+        keptRefresh = nil
+        if isRefreshingKeptRows { isRefreshingKeptRows = false }
     }
     private func matchesLiveReader(_ expected: MessagingReadScreenInput) -> Bool {
         guard let reader else { return false }
@@ -237,12 +275,14 @@ struct MessagingReadScreenToken: Equatable {
         let failure = MessagingLoadIssue(error)
         // MP im/list _setConversationError: sign-in / access failures still clear the list; others keep it.
         if keptRefresh == token, value != nil, loadedInput == token.input, !failure.isTerminal {
-            keptRefresh = nil; currentRequest = nil
+            currentRequest = nil
+            endKeptRowRefresh()
             if !(error is CancellationError) { refreshIssue = failure }
             return
         }
         value = nil; loadedInput = nil; issue = failure; isLoading = false
         currentRequest = nil
+        endKeptRowRefresh()
     }
 }
 
@@ -324,7 +364,10 @@ struct MessagingReadScreen<Value, Content: View>: View {
                 }
             } else if let value = model.value, model.loadedInput == input {
                 VStack(spacing: 0) {
-                    if model.refreshIssue != nil {
+                    if model.isRefreshingKeptRows {
+                        // MP im/list index.wxml: the clock line is only while `refreshing` keeps the rows.
+                        MessagingKeptRefreshStatus(identifier: accessibilityPrefix + ".refreshing")
+                    } else if model.refreshIssue != nil {
                         MessagingRefreshKeptNotice(identifier: accessibilityPrefix + ".refreshError") {
                             queue(model.preparePullRefresh(appearance: appearance, input: input))
                         }

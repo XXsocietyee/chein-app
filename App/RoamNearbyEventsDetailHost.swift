@@ -1,30 +1,24 @@
 import SwiftUI
 import Combine
 
-/// Reuses the real detail readers and screens. Topics keep the exact-target facade; activities use the session detail
-/// so 报名 works from this entry like the MP (R7-PC-C1-10).
-/// The entry card keeps its existing topic-first route; a map activity keeps its activity ID.
+/// What the player opens from a nearby event or topic.
+/// Live `subpackageRoam/nearby` (de13d8e3 `openPinCard` / `onPoiPrimary`): a missing local row
+/// and a signed-out viewer both go straight to the topic or activity page. That open has no 登录 cover;
+/// a failed public read retries, and 登录 stays on the detail's own write actions.
+/// Topics keep the exact-target facade so this entry does not turn purchases on. Activities use the
+/// session detail so 报名 works from this entry (R7-PC-C1-10).
 @MainActor struct RoamNearbyEventsDetailHost: View {
     let target: RoamEventDestination
     @ObservedObject var session: AppSession
     var body: some View {
         Group {
-            if session.account == nil {
-                TopicIssueView(issue: .unauthorized)
-            } else if let message = session.contentDetailReadAvailability.messageKey {
-                ContentUnavailableView("roam.detail", systemImage: "network.slash",
-                    description: Text(LocalizedStringKey(message)))
-            } else {
-                switch target {
-                case .activity(let id):
-                    // R7-PC-C1-10 MP-first: pages/activity/detail offers 报名 from every entry, roam-nearby included,
-                    // so this entry uses the same session-backed detail as search (SessionGlobalSearchView).
-                    ActivityDetailView(id: id, reader: session, playReaderForActivity: { session.playReader(for: .activity($0)) }, registrationEnabled: true)
-                        .id(session.activityPresentationIdentity)
-                case .topic(let id):
-                    RoamNearbyEventsTopicDetail(id: id, base: session.topicReader)
-                        .id(session.topicReader.scope)
-                }
+            switch target {
+            case .activity(let id):
+                ActivityDetailView(id: id, reader: session, playReaderForActivity: { session.playReader(for: .activity($0)) }, registrationEnabled: true)
+                    .id(session.activityPresentationIdentity)
+            case .topic(let id):
+                RoamNearbyEventsTopicDetail(id: id, base: session.topicReader)
+                    .id(session.topicReader.scope)
             }
         }
         .accessibilityIdentifier("roam.nearbyEvent.readOnlyDetail")

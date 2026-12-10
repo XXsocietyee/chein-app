@@ -29,15 +29,17 @@ extension EnvironmentValues {
         let appearance = viewPresentation
         let presentation = appearance.permit
         return List {
-                if model.ownerIsCurrent {
-                    // Source coupon-qr head card (index.wxml:82-89): name over its usage note, on the used / expired /
-                    // revoked results only. While the code is live the MP voucher carries no description.
-                    if model.phase == .used || model.phase == .expired || model.phase == .invalid || model.phase == .unavailable,
-                       model.couponName != nil || model.couponDescription != nil {
+                    if model.ownerIsCurrent {
+                    // coupon-qr result card: name (or 优惠券) and description, on used / expired / revoked only.
+                    // A live code and a revoked (410) error do not repeat the description.
+                    if model.phase == .used || model.phase == .expired || model.phase == .invalid {
                         Section {
                             VStack(alignment: .leading, spacing: 4) {
-                                if let name = model.couponName { Text(verbatim: name).font(.headline) }
-                                if let description = model.couponDescription { Text(verbatim: description).font(.subheadline).foregroundStyle(.secondary) }
+                                AccountCollectionTitle(value: model.couponName, fallback: "accountCollection.coupon.untitled")
+                                    .font(.headline)
+                                if let description = model.couponDescription, !description.isEmpty {
+                                    Text(verbatim: description).font(.subheadline).foregroundStyle(.secondary)
+                                }
                             }
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityElement(children: .combine)
@@ -46,7 +48,10 @@ extension EnvironmentValues {
                     // Source parity: validity is shown on the expired result only.
                     if model.phase == .expired, let end = AccountCollectionCoupon.calendarDay(model.endTime) {
                         Section {
-                            LabeledContent("accountCollection.coupon.validUntil") { Text(verbatim: end) }
+                            // coupon-qr: 有效期至 {day} on the expired result only.
+                            Text("couponWallet.validUntil \(end)")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -55,9 +60,9 @@ extension EnvironmentValues {
                         // MP coupon-qr missing-param (index.wxml:31-39): 链接已失效 · 返回.
                         MemberMissingLinkState(identifier: "couponCode.missing")
                     } else { content(presentation: presentation, appearance: appearance) }
-                    // mp-states r3: MP scene-qr-coupon/index.wxml:7 cy-inline-error kind network 核销状态暂未同步 (no action;
-                    // polling keeps running), shown only while the code is on screen.
-                    if model.pollDelayed {
+                    // coupon-qr cy-inline-error: 核销状态暂未更新 while a ready code is on screen. No action;
+                    // polling keeps running. The coordinator only exposes that the poll slipped, not the server sub.
+                    if model.phase == .ready, model.canDisplay, model.pollDelayed {
                         Label("couponCode.pollDelayed", systemImage: "wifi.exclamationmark")
                             .font(.footnote).foregroundStyle(.secondary)
                             .accessibilityIdentifier("couponCode.pollDelayed")
@@ -125,22 +130,19 @@ extension EnvironmentValues {
                 .accessibilityIdentifier("couponCode.loading").listRowBackground(Color.clear)
         case .ready:
             if model.canDisplay {
-                // mp-mine r3: MP scene-qr-coupon voucher head (index.wxml:6): coupon name, then 出示给商家扫码核销.
-                VStack(spacing: 4) {
-                    if let name = model.couponName { Text(verbatim: name).font(.headline) }
-                    Text("couponCode.presentToMerchant").font(.subheadline).foregroundStyle(.secondary)
-                }
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("couponCode.voucherHead")
+                // coupon-qr cy-qr-voucher title is the coupon name, or 优惠券. This page does not pass desc.
+                AccountCollectionTitle(value: model.couponName, fallback: "accountCollection.coupon.untitled")
+                    .font(.headline)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("couponCode.voucherHead")
                 if let token = model.displayToken { CouponLocalQRImage(token: token).frame(maxWidth: .infinity) }
                 else if let bytes = model.imageBytes, let image = qrBytesMemo.image(for: bytes) {
                     Image(uiImage: image).resizable().interpolation(.none).scaledToFit().frame(width: 240, height: 240)
                         .overlay { CouponQRLogoMark() }
-                        .padding(24).background(CYDS.Tone.accent, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner)).accessibilityLabel("couponCode.image")
+                        .padding(24).cyQRQuietZone(cornerRadius: CYDS.Radius.inner).accessibilityLabel("couponCode.image")
                         .frame(maxWidth: .infinity)
-                } else { CouponQRRenderFailed() }
+                } else { CouponQRErrorCard() }
                 // Source: 二维码 Ns 后自动刷新 under the code. Page model countdown: hidden or unknown is an em dash, a displayed 0 stays 0.
                 Group {
                     if model.remainingText == "—" {
@@ -163,9 +165,9 @@ extension EnvironmentValues {
             CYSkeleton(variant: .ticket, label: "couponCode.loading") // k60 #84, P42
                 .accessibilityIdentifier("couponCode.loading").listRowBackground(Color.clear)
         case .waiting:
-            Label("couponCode.waiting", systemImage: "clock")
+            // cy-state-shell not-started: 还没到可用时间, then `{start} 起可用`, then 重新获取.
+            Text("couponCode.waiting").font(.headline).multilineTextAlignment(.center).frame(maxWidth: .infinity)
             if let start = AccountCollectionCoupon.calendarDay(model.receipt?.startTime) {
-                // MP sub line: `{start} 起可用`.
                 Text("couponWallet.validFrom \(start)").font(.footnote).foregroundStyle(.secondary)
                     .accessibilityIdentifier("couponCode.waiting.start")
             }
@@ -183,38 +185,34 @@ extension EnvironmentValues {
             } }
                 .accessibilityIdentifier("couponCode.notMine")
         case .failed:
-            // Source: 二维码暂时没能生成，请稍后重试 with one 重试 pill.
-            ContentUnavailableView {
-                Label("u9cde.coupon.failed", systemImage: "exclamationmark.triangle")
-            } actions: { CYStateActions {
-                Button("action.retry") {
-                    guard let offer = model.offerRetry(presentation: presentation) else { return }
-                    appearance.actionTask?.cancel()
-                    appearance.actionTask = Task { await model.retry(permit: offer) }
-                }
-                .buttonStyle(.cy(.secondary))
-                .accessibilityIdentifier("couponCode.retry")
-            } }
-            .accessibilityIdentifier("couponCode.failed")
+            // cy-qr-voucher error: no_data, 二维码暂时没能生成，请稍后重试, and 重试.
+            CouponQRErrorCard(message: "u9cde.coupon.failed")
+                .accessibilityIdentifier("couponCode.failed")
+            retryButton("action.retry", identifier: "couponCode.retry", presentation: presentation, appearance: appearance)
         case .used:
-            // Source used state: a large success disc, 已核销, then the redemption time.
+            // Result: a 120rpx success disc with a check, 已核销, then the redemption minute.
             VStack(spacing: 8) {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.largeTitle)
-                    .foregroundStyle(CYColor.successText)
-                    .accessibilityHidden(true)
+                CouponRedeemedMark()
                 Text("u9cde.coupon.used").font(.headline)
-                if let time = model.useTime { Text(verbatim: LocaleDisplay.civil(time, locale: locale)).font(.footnote).monospacedDigit().foregroundStyle(.secondary) }
+                if let time = model.useTime {
+                    Text(verbatim: couponRedemptionClock(time, locale: locale))
+                        .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+                }
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical)
             .accessibilityElement(children: .combine)
-        case .expired: Label("couponCode.expired", systemImage: "clock.badge.xmark")
-        case .invalid: Label("couponCode.invalid", systemImage: "xmark.seal")
-        case .unavailable: Label("couponCode.unavailable", systemImage: "nosign")
+        case .expired: Text("couponCode.expired").font(.headline).foregroundStyle(CYDS.Tone.text2).frame(maxWidth: .infinity)
+        case .invalid: Text("couponCode.invalid").font(.headline).foregroundStyle(CYDS.Tone.text2).frame(maxWidth: .infinity)
+        case .unavailable:
+            AccountCollectionTitle(value: model.couponName, fallback: "accountCollection.coupon.untitled")
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+            Label("couponCode.unavailable", systemImage: "nosign")
         case .disabled: Text("couponCode.disabled")
         case .serviceDisabled:
-            ContentUnavailableView("couponCode.serviceDisabled", systemImage: "qrcode", description: Text("couponCode.serviceDisabled.detail"))
+            // One sentence: 优惠券出示码暂不可用，请联系管理员, then 重试.
+            CouponQRErrorCard(message: "couponCode.serviceDisabled.detail")
                 .accessibilityIdentifier("couponCode.serviceDisabled")
             retryButton("action.retry", identifier: "couponCode.serviceDisabled.retry", presentation: presentation, appearance: appearance)
         case .login:
@@ -241,8 +239,22 @@ extension CouponCodeView {
             guard let offer = model.offerRetry(presentation: presentation) else { return }
             appearance.actionTask?.cancel()
             appearance.actionTask = Task { await model.retry(permit: offer) }
-        }.accessibilityIdentifier(identifier)
+        }
+        .buttonStyle(.cy(.secondary))
+        .accessibilityIdentifier(identifier)
     }
+}
+
+/// Chinese redemption time matches `formatMinuteDots` (`2026.09.20 08:00`). Other locales keep `LocaleDisplay.civil`.
+private func couponRedemptionClock(_ raw: String, locale: Locale) -> String {
+    guard LocaleDisplay.isChinese(locale), let day = AccountCollectionCoupon.calendarDay(raw) else {
+        return LocaleDisplay.civil(raw, locale: locale)
+    }
+    let text = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "T", with: " ")
+    guard text.count >= 16 else { return day }
+    let clock = text.dropFirst(11).prefix(5)
+    guard clock.count == 5, clock.dropFirst(2).first == ":" else { return day }
+    return day + " " + clock
 }
 /// Tasks belong to this single appearance. Old disappearance callbacks can cancel only
 /// their own tasks, and cannot borrow the coordinator's newly installed presentation.
@@ -284,8 +296,8 @@ extension CouponCodeView {
         if let image {
             Image(uiImage: image).resizable().interpolation(.none).scaledToFit().frame(width: 240, height: 240)
                 .overlay { CouponQRLogoMark() }
-                .padding(24).background(CYDS.Tone.accent, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner)).accessibilityLabel("couponCode.image").accessibilityIdentifier("couponCode.qr")
-        } else { CouponQRRenderFailed() }
+                .padding(24).cyQRQuietZone(cornerRadius: CYDS.Radius.inner).accessibilityLabel("couponCode.image").accessibilityIdentifier("couponCode.qr")
+        } else { CouponQRErrorCard() }
     }
 }
 
@@ -305,8 +317,9 @@ private struct CouponQRLogoMark: View {
     }
 }
 
-/// MP `qr__error`: `/images/no_data.svg` above 二维码未加载.
-private struct CouponQRRenderFailed: View {
+/// MP `qr__error`: `/images/no_data.svg` above the error sentence. Default copy is 二维码未加载.
+private struct CouponQRErrorCard: View {
+    var message: LocalizedStringKey = "couponCode.renderFailed"
     var body: some View {
         VStack(spacing: 8) {
             MPAsset.EmptyState.noData
@@ -314,8 +327,26 @@ private struct CouponQRRenderFailed: View {
                 .scaledToFit()
                 .accessibilityHidden(true)
                 .frame(width: 64, height: 64)
-            Text("couponCode.renderFailed").font(.subheadline).foregroundStyle(.secondary)
+            Text(message).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// coupon-qr used result: 120rpx success disc, check, then the words. Reduced motion shows it in place.
+private struct CouponRedeemedMark: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+    var body: some View {
+        Image(systemName: "checkmark")
+            .font(.title.weight(.semibold))
+            .foregroundStyle(CYColor.textInverse)
+            .frame(width: 60, height: 60)
+            .background(Circle().fill(CYColor.successText))
+            .scaleEffect(reduceMotion || shown ? 1 : 0.4)
+            .opacity(reduceMotion || shown ? 1 : 0)
+            .animation(reduceMotion ? nil : CYMotion.enter, value: shown)
+            .onAppear { shown = true }
+            .accessibilityHidden(true)
     }
 }

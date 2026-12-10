@@ -1,40 +1,31 @@
 import SwiftUI
 
-/// Source 邀请记录 failure states. Server messages stay with the generic social issue view;
-/// this view only chooses the page's own title and hint and offers retry for ordinary failures.
+/// 邀请记录 failure. Live `cy-scene-member-invite-history` paints one `cy-error` while no row is loaded:
+/// a title, no hint, and 登录 or 重试. Signed out is 登录后查看邀请记录 · 登录 (`auth.signIn`).
+/// Denied is 当前身份不能查看邀请记录 · 重试. Every other load failure is 邀请记录加载失败 · 重试.
 struct ProfileInviteHistoryIssueView: View {
     let error: Error
     var retry: (() -> Void)? = nil
-    @Environment(\.inviteHistoryIssueFullPage) private var fullPage
     @Environment(\.inviteHistorySignIn) private var signIn
     var body: some View {
         let kind = ProfileInviteHistoryIssueKind(error)
-        if fullPage { page(kind) } else { inline(kind) }
-    }
-    /// FIN-20-4: MP cy-error fill size lg while no row is loaded: 登录 for signed-out, 重试 for ordinary failures.
-    private func page(_ kind: ProfileInviteHistoryIssueKind) -> some View {
-        let action: (() -> Void)? = kind == .signIn ? signIn : (kind.canRetry ? retry : nil)
+        // A missing client is not a second page. The live error's else branch is the ordinary load failure.
+        let titleKey = kind == .unavailable ? ProfileInviteHistoryIssueKind.failed.titleKey : kind.titleKey
+        let signedOut = kind == .signIn
+        let action: (() -> Void)? = signedOut ? signIn : retry
         return VStack(spacing: CYDS.Space.x4) {
-            Image(systemName: kind == .signIn ? "person.crop.circle.badge.exclamationmark" : "exclamationmark.triangle")
+            Image(systemName: signedOut ? "person.crop.circle.badge.exclamationmark" : "exclamationmark.triangle")
                 .cyText(.pageTitle)
-                .foregroundStyle(kind == .signIn ? CYDS.Tone.text2 : CYDS.Tone.warning)
+                .foregroundStyle(signedOut ? CYDS.Tone.text2 : CYDS.Tone.warning)
                 .accessibilityHidden(true)
-            VStack(spacing: CYDS.Space.x2) {
-                Text(LocalizedStringKey(kind.titleKey))
-                    .cyText(.sectionTitle)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .multilineTextAlignment(.center)
-                if let detail = kind.detailKey {
-                    Text(LocalizedStringKey(detail))
-                        .cyText(.bodyCompact)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .multilineTextAlignment(.center)
-                }
-            }
+            Text(LocalizedStringKey(titleKey))
+                .cyText(.sectionTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .multilineTextAlignment(.center)
             if let action {
                 CYStateActions {
                     Button(action: action) {
-                        Text(LocalizedStringKey(kind == .signIn ? "auth.signIn" : "action.retry"))
+                        Text(LocalizedStringKey(signedOut ? "auth.signIn" : "action.retry"))
                     }
                     .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("profile.inviteHistory.issue.action")
@@ -52,39 +43,9 @@ struct ProfileInviteHistoryIssueView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("profile.inviteHistory.issue")
     }
-    private func inline(_ kind: ProfileInviteHistoryIssueKind) -> some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            HStack(alignment: .center, spacing: CYDS.Space.x2) {
-                Image(systemName: "exclamationmark.circle")
-                    .cyText(.cardTitle)
-                    .foregroundStyle(CYDS.Tone.warning)
-                    .accessibilityHidden(true)
-                Text(LocalizedStringKey(kind.titleKey))
-                    .cyText(.cardTitle)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if let detail = kind.detailKey {
-                Text(LocalizedStringKey(detail))
-                    .cyText(.bodyCompact)
-                    .foregroundStyle(CYDS.Tone.text2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if kind.canRetry, let retry {
-                Button(action: retry) { Text("action.retry") }
-                    .buttonStyle(.cy(.secondary))
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(CYDS.Space.x4)
-        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-        .listRowBackground(CYDS.Tone.bg)
-        .listRowSeparator(.hidden)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("profile.inviteHistory.issue")
-    }
 }
 
+/// The list still sets this. This view paints only the one full-page failure, so the flag does not switch layouts.
 private struct InviteHistoryIssueFullPageKey: EnvironmentKey { static let defaultValue = false }
 private struct InviteHistorySignInKey: EnvironmentKey { static let defaultValue: (() -> Void)? = nil }
 extension EnvironmentValues {

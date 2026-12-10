@@ -25,12 +25,12 @@ import SwiftUI
 
     func testLookStringFromNodesPaintsTheStorySurface() throws {
         let paper = try surface(#","look":"{\"style\":\"PAPER\"}""#)
-        XCTAssertEqual(paper.bg, CYRGB(hex: 0x1D1B18))
-        XCTAssertEqual(paper.ink, CYRGB(hex: 0xECE6D8))
-        XCTAssertEqual(paper.mute, CYRGB(hex: 0x9A927F))
-        XCTAssertEqual(paper.accent, CYRGB(hex: 0xD0503C))
-        XCTAssertEqual(paper.card, CYRGB(hex: 0x2E2B27))
-        XCTAssertEqual(paper.control, CYRGB(hex: 0x42403B))
+        XCTAssertEqual(paper.bg, CYRGB(hex: 0x1C1A18))
+        XCTAssertEqual(paper.ink, CYRGB(hex: 0xEEE6D2))
+        XCTAssertEqual(paper.mute, CYRGB(hex: 0xBDB299))
+        XCTAssertEqual(paper.accent, CYRGB(hex: 0xD9A93F))
+        XCTAssertEqual(paper.card, CYRGB(hex: 0x2A2724))
+        XCTAssertEqual(paper.control, CYRGB(hex: 0x3A3631))
         XCTAssertEqual(paper.scheme, .dark)
         XCTAssertEqual(paper.face, .hand)
     }
@@ -55,10 +55,10 @@ import SwiftUI
 
     func testLightPalettesFlipTheSchemeAndInk() throws {
         let paper = try surface(#","look":"{\"style\":\"PAPER\",\"palette\":\"YELLOW\",\"storyFont\":\"SONG\"}""#)
-        XCTAssertEqual(paper.bg, CYRGB(hex: 0xE6DCC4))
-        XCTAssertEqual(paper.ink, CYRGB(hex: 0x2B241A))
-        XCTAssertEqual(paper.accent, CYRGB(hex: 0xA3281D))
-        XCTAssertEqual(paper.card, CYRGB(hex: 0xD7CDB6))
+        XCTAssertEqual(paper.bg, CYRGB(hex: 0xE4D0A6))
+        XCTAssertEqual(paper.ink, CYRGB(hex: 0x2E2416))
+        XCTAssertEqual(paper.accent, CYRGB(hex: 0x8A2B1C))
+        XCTAssertEqual(paper.card, CYRGB(hex: 0xEAD8B2))
         XCTAssertEqual(paper.scheme, .light)
         XCTAssertEqual(paper.face, .song)
         let white = try surface(#","look":{"style":"stardust","palette":"white"}"#)

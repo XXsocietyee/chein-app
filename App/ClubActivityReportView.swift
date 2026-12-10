@@ -42,7 +42,14 @@ import SwiftUI
         guard source.matches(club: club, snapshot: topics) else { throw ClubGovernanceFailure.targetChanged }
         let topic = try await access.read(.topicOverview, scope: source.scope, options: [:], check: check)
         try check()
-        return try source.activities(topic)
+        let rows = try source.activities(topic)
+        try check()
+        // MP listGroupCodeActivities drops self-host shells; reportTopicActivity keeps viewerCanReport !== false.
+        let listed = topic.value["activityList"].array ?? []
+        return rows.filter { choice in
+            guard let activity = listed.first(where: { $0["id"].int == choice.id }) else { return false }
+            return activity["selfHostShell"].bool != true && activity["viewerCanReport"].bool != false
+        }
     }
     func load() async {
         guard isCurrent, !loading, target == nil else { return }
@@ -95,18 +102,75 @@ import SwiftUI
     let coordinator: ClubGovernanceCoordinator
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @State private var cases: ClubOpsCaseList?
+    @State private var pageFailure: ClubGovernanceFailure?
+    @State private var pageLoading = false
+    @State private var pageGeneration: UInt64 = 0
+    @State private var submitting = false
+    @State private var reportDraft: ClubGovernanceFormDraft?
+    @State private var factOpen = false
+    @State private var factDraft = ""
+    @State private var factError = false
+    @State private var restoreFact = false
+    @State private var toastText: String?
+    @State private var toastTone: CYToastTone = .info
+    @State private var loadStarted = false
     var body: some View {
         Group {
             if !flow.isCurrent { changedScreen }
             else if let target = flow.target { targetScreen(target) }
-            else { choiceScreen }
+            else { unresolvedScreen }
         }
-        .navigationTitle(Text("club.activityReport.title"))
+        // Report mode sets pageTitle to 活动 + 举报 before the form is ready, including missing-param.
+        .navigationTitle(Text("clubOpsGov.caseType.REPORT_ACTIVITY", tableName: "ClubOpsGovernance"))
         .navigationBarTitleDisplayMode(.inline)
-        .task { await flow.load() }
+        .toolbar { ToolbarItem(placement: .cancellationAction) {
+            Button { dismiss() } label: { Text("clubOpsGov.back", tableName: "ClubOpsGovernance") }
+        } }
+        .task { loadStarted = true; await flow.load() }
+        .task(id: flow.target?.id) { if let target = flow.target { await loadCases(target) } }
         .onChange(of: flow.isCurrent) { _, current in if !current { close() } }
         .onChange(of: scenePhase) { _, phase in if phase != .active { close() } }
+        .onChange(of: factOpen) { _, open in
+            guard !open, restoreFact else { return }
+            restoreFact = false
+            factError = true
+            factOpen = true
+        }
         .onDisappear { flow.close(); coordinator.cancelReview() }
+        .interactiveDismissDisabled(submitting)
+        .cyToast(verbatimMessage: $toastText, tone: toastTone)
+        .cyDialogSheet(Text(verbatim: locale.pick("举报这场活动", "Report this activity")), isPresented: $factOpen, titleVisibility: .visible) {
+            Button(locale.pick("提交平台", "Submit to the platform")) {
+                let reason = factDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard ClubGovernanceReportPort.reasonIsValid(reason), let target = flow.target else {
+                    restoreFact = true
+                    return
+                }
+                factError = false
+                Task { await submit(reason, target: target) }
+            }
+            .disabled(submitting)
+            Button("action.cancel", role: .cancel) { factDraft = ""; factError = false }
+        } message: {
+            VStack(alignment: .leading, spacing: 4) {
+                if let target = flow.target {
+                    Text(verbatim: reportLabel(target.choice))
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                TextField("", text: $factDraft, prompt: Text(verbatim: locale.pick("说明具体事实（必填）", "Describe the specific facts (required)")))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                if factError {
+                    Text("clubOpsGov.reasonRequired.report", tableName: "ClubOpsGovernance")
+                        .font(.footnote)
+                }
+            }
+        }
         .accessibilityIdentifier("club.activityReport.flow")
         .themeDomain(.player)
     }
@@ -115,126 +179,237 @@ import SwiftUI
             Label("club.gov.changed", systemImage: "arrow.triangle.2.circlepath")
         }
     }
+    /// Governance `mode=report` + `targetType=ACTIVITY` for one activity the card already chose.
     private func targetScreen(_ target: ClubActivityReportTarget) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // The chosen activity, shown once above the system report form.
-            VStack(alignment: .leading, spacing: 4) {
-                Text("club.activityReport.target")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                choiceTitle(target.choice.name)
-                    .font(.headline)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let when = schedule(target.choice.startDate, target.choice.startTime) {
-                    Text(verbatim: when)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                        .fixedSize(horizontal: false, vertical: true)
+        Group {
+            if let pageFailure {
+                List { Section { failureBody(pageFailure, retry: { Task { await loadCases(target) } }) } }
+            } else if cases == nil {
+                List { CYSkeleton(variant: .row, label: "club.loading").listRowBackground(Color.clear) }
+            } else {
+                List {
+                    Section {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(verbatim: locale.pick("举报目标", "Report target"))
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            Text(verbatim: reportLabel(target.choice))
+                                .font(.headline)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("club.activityReport.target")
+                        Button {
+                            factDraft = ""
+                            factError = false
+                            restoreFact = false
+                            factOpen = true
+                        } label: { Text("club.gov.action.report") }
+                            .disabled(submitting || pageLoading || flow.loading)
+                            .buttonStyle(.cy(.primary, fullWidth: false))
+                            .accessibilityIdentifier("club.activityReport.submit")
+                    } header: { Text("clubOpsGov.report.title", tableName: "ClubOpsGovernance") }
+                    Section {
+                        if cases?.rows.isEmpty != false {
+                            Text("clubOpsGov.cases.empty", tableName: "ClubOpsGovernance")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("club.activityReport.cases.empty")
+                        }
+                        if let cases {
+                            ForEach(cases.rows) { row in caseRow(row) }
+                        }
+                    } header: { Text("club.gov.cases") }
                 }
-                Text("club.activityReport.platformHint")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal)
-            .padding(.vertical, 12)
-            .accessibilityElement(children: .combine)
-            ClubGovernanceCommandForm(route: .init(operation: .report, scope: target.scope,
-                seed: target.seed.merging(ClubGovernanceReportPort.displayName(target.choice.name).map { ["targetName": ClubGovernanceValue.string($0)] } ?? [:]) { current, _ in current }),
-                identity: target.source.context.identity, access: flow.access, coordinator: coordinator,
-                validateTarget: { try await flow.validate(target) })
-                .id(target.id)
         }
     }
-    private var choiceScreen: some View {
+    /// No `targetId` is the live `missing-param` empty state. The session list stays on the activity card.
+    private var unresolvedScreen: some View {
         List {
-            if flow.loading && flow.choices.isEmpty && flow.failure == nil {
+            if !loadStarted || (flow.loading && flow.failure == nil) {
                 CYSkeleton(variant: .row, label: "club.loading").listRowBackground(Color.clear)
-            }
-            if let failure = flow.failure {
+            } else if let failure = flow.failure {
                 Section {
-                    ContentUnavailableView {
-                        Label(LocalizedStringKey(failure.localizationKey), systemImage: "exclamationmark.triangle")
-                    } actions: { CYStateActions {
-                        Button("club.activityReport.retry") { Task { await flow.load() } }
-                            .buttonStyle(.cy(.primary, fullWidth: false))
-                    } }
-                }
-            }
-            if !flow.loading && flow.failure == nil && flow.choices.isEmpty {
-                Section {
-                    ContentUnavailableView {
-                        Label("club.activityReport.empty", systemImage: "flag")
-                    } actions: { CYStateActions {
-                        Button("club.activityReport.retry") { Task { await flow.load() } }
-                            .buttonStyle(.cy(.primary, fullWidth: false))
-                    } }
-                }
-            }
-            if !flow.choices.isEmpty {
-                Section {
-                    ForEach(flow.choices) { choice in
-                        Button { Task { await flow.select(choice) } } label: { choiceRow(choice) }
-                            .disabled(flow.loading)
-                            .accessibilityIdentifier("club.activityReport.choose.\(choice.id)")
+                    if failure == .signedOut || failure == .forbidden || ClubOpsNetworkFailureClassifier.kind(failure) == .network {
+                        failureBody(failure, retry: { Task { await flow.load() } })
+                    } else if failure == .targetChanged || failure == .staleReview {
+                        ContentUnavailableView {
+                            Label("club.gov.changed", systemImage: "arrow.triangle.2.circlepath")
+                        } actions: { CYStateActions {
+                            Button { dismiss() } label: { Text("clubOpsGov.back", tableName: "ClubOpsGovernance") }
+                                .buttonStyle(.cy(.primary, fullWidth: false))
+                        } }
+                    } else {
+                        failureBody(failure, retry: { Task { await flow.load() } })
                     }
-                } header: { Text("club.activityReport.chooseHint") }
-            }
-            if flow.failure == nil && (!flow.choices.isEmpty || flow.loading) {
-                Section {
-                    Button("club.activityReport.retry") { Task { await flow.load() } }
-                        .disabled(flow.loading)
                 }
+            } else {
+                Section { missingTarget }
             }
         }
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.cancel") { dismiss() } } }
     }
-    private func choiceRow(_ choice: ClubActivityReportChoice) -> some View {
-        LabeledContent {
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
-        } label: {
-            Label {
-                VStack(alignment: .leading, spacing: 2) {
-                    choiceTitle(choice.name)
-                        .foregroundStyle(.primary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let when = schedule(choice.startDate, choice.startTime) {
-                        Text(verbatim: when)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    HStack(spacing: 4) {
-                        Text("club.gov.field.activityId")
-                        Text(verbatim: String(choice.id)).monospacedDigit()
-                    }
+    /// `cy-empty kind=missing-param`: title 链接已失效, cta 返回.
+    private var missingTarget: some View {
+        ContentUnavailableView {
+            Label("mp.common.linkExpired", systemImage: "link")
+        } actions: { CYStateActions {
+            Button { dismiss() } label: { Text("clubOpsGov.back", tableName: "ClubOpsGovernance") }
+                .buttonStyle(.cy(.primary, fullWidth: false))
+        } }
+        .accessibilityIdentifier("club.activityReport.missing")
+    }
+    @ViewBuilder private func failureBody(_ failure: ClubGovernanceFailure, retry: @escaping () -> Void) -> some View {
+        if failure == .signedOut {
+            // cy-access-gate kind=login: title 登录后查看, button 登录.
+            ContentUnavailableView {
+                Label("nearby.mine.signInTitle", systemImage: "person.crop.circle")
+            } actions: { CYStateActions {
+                if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                    Button("auth.signIn", action: signIn).buttonStyle(.cy(.primary, fullWidth: false))
+                }
+            } }
+        } else if failure == .forbidden {
+            ContentUnavailableView {
+                Label { Text("clubOpsGov.denied.title", tableName: "ClubOpsGovernance") } icon: { Image(systemName: "lock") }
+            } actions: { CYStateActions {
+                Button { dismiss() } label: { Text("clubOpsGov.back", tableName: "ClubOpsGovernance") }
+                    .buttonStyle(.cy(.primary, fullWidth: false))
+            } }
+        } else if ClubOpsNetworkFailureClassifier.kind(failure) == .network {
+            ContentUnavailableView {
+                Label { Text(verbatim: locale.pick("网络连接失败", "Network connection failed")) } icon: { Image(systemName: "exclamationmark.triangle") }
+            } description: {
+                Text(verbatim: locale.pick("网络没有连上", "Not connected"))
+            } actions: { CYStateActions {
+                Button(action: retry) { Text("clubOpsGov.retry", tableName: "ClubOpsGovernance") }
+                    .buttonStyle(.cy(.primary, fullWidth: false))
+            } }
+        } else {
+            ContentUnavailableView {
+                Label { Text("clubOpsGov.failed", tableName: "ClubOpsGovernance") } icon: { Image(systemName: "exclamationmark.triangle") }
+            } description: {
+                Text(verbatim: failure.message ?? locale.pick("治理工单暂时不可用", "Governance cases are temporarily unavailable"))
+            } actions: { CYStateActions {
+                Button(action: retry) { Text("clubOpsGov.retry", tableName: "ClubOpsGovernance") }
+                    .buttonStyle(.cy(.primary, fullWidth: false))
+            } }
+        }
+    }
+    private func caseRow(_ row: ClubOpsCaseRow) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 4) {
+                caseType(row.kind).font(.headline)
+                if let reason = row.reason {
+                    Text(verbatim: reason).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                }
+                Text("clubOpsGov.submittedAt \(caseTime(row.submittedAt))", tableName: "ClubOpsGovernance")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                if let decision = row.decisionReason {
+                    Text("clubOpsGov.decision \(decision)", tableName: "ClubOpsGovernance")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-            } icon: { Image(systemName: "flag") }
+            }
+            Spacer()
+            Text(LocalizedStringKey("clubOpsGov.caseStatus." + row.status.rawValue), tableName: "ClubOpsGovernance")
+                .font(.subheadline)
+                .foregroundStyle(row.status == .pending ? CYColor.warningText : Color.secondary)
         }
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("club.activityReport.case.\(row.id)")
     }
-    @ViewBuilder private func choiceTitle(_ name: String?) -> some View {
-        if let name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            Text(verbatim: name)
-        } else {
-            Text("club.activityReport.unnamed")
+    private func caseType(_ kind: ClubOpsCaseKind) -> Text {
+        switch kind {
+        case .appeal: return Text("clubOpsGov.caseType.APPEAL", tableName: "ClubOpsGovernance")
+        case .report(let target): return ClubOpsGovernanceCopy.text("clubOpsGov.caseType.REPORT_" + target)
         }
     }
-    private func schedule(_ date: String?, _ time: String?) -> String? {
-        let parts = [date, time].compactMap { value -> String? in
-            guard let value else { return nil }
-            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.isEmpty ? nil : trimmed
+    private func caseTime(_ value: String?) -> String {
+        if let value, !value.isEmpty { return value }
+        return String(localized: LocalizedStringResource("clubOpsGov.timeUnknown", table: "ClubOpsGovernance", locale: locale))
+    }
+    /// MP `entryName` + `reportTargetLabel`: 活动「name」, or 活动 when the name is empty.
+    /// The name is trimmed, whitespace-collapsed, and at most 40 characters. The session date is not part of it.
+    private func reportLabel(_ choice: ClubActivityReportChoice) -> String {
+        let chinese = AppLanguage.interfaceIsChinese(locale)
+        let type = ClubGovernanceEntryRoute.targetText(.activity, chinese: chinese)
+        let name = ClubGovernanceEntryRoute.displayName(choice.name)
+        guard !name.isEmpty else { return type }
+        return type + (chinese ? "" : " ") + appQuoted(name, locale: locale)
+    }
+    private func loadCases(_ target: ClubActivityReportTarget) async {
+        guard flow.isCurrent, flow.target == target else { return }
+        pageGeneration &+= 1
+        let revision = pageGeneration
+        pageLoading = true
+        pageFailure = nil
+        cases = nil
+        defer { if pageGeneration == revision { pageLoading = false } }
+        do {
+            let snapshot = try await flow.access.read(.cases, scope: target.scope, options: [:])
+            guard flow.isCurrent, flow.target == target, pageGeneration == revision else { return }
+            cases = try ClubOpsCaseList(snapshot: snapshot)
+        } catch {
+            guard flow.isCurrent, pageGeneration == revision else { return }
+            pageFailure = error as? ClubGovernanceFailure ?? .unknown(message: nil)
+            cases = nil
         }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+    private func submit(_ reason: String, target: ClubActivityReportTarget) async {
+        guard flow.isCurrent, flow.target == target, !submitting, ClubGovernanceReportPort.reasonIsValid(reason) else { return }
+        submitting = true
+        defer { submitting = false }
+        do {
+            try await flow.validate(target)
+            guard flow.isCurrent, flow.target == target else { return }
+            var draft = reportDraft ?? ClubGovernanceFormDraft(operation: .report, scope: target.scope, seed: target.seed)
+            if draft.scope != target.scope || draft.anchors["targetId"]?.int != target.choice.id {
+                draft = ClubGovernanceFormDraft(operation: .report, scope: target.scope, seed: target.seed)
+            }
+            draft.text["reason"] = reason
+            reportDraft = draft
+            let review = try await coordinator.prepare(try draft.command())
+            guard flow.isCurrent, flow.target == target else { coordinator.cancelReview(); return }
+            try await flow.validate(target)
+            guard coordinator.canDispatch(review.command) else { throw ClubGovernanceFailure.notConfigured }
+            _ = try await coordinator.confirm(review)
+            guard flow.isCurrent, flow.target == target else { return }
+            reportDraft = nil
+            factDraft = ""
+            toastTone = .success
+            toastText = String(localized: LocalizedStringResource("clubOpsGov.success.case", table: "ClubOpsGovernance", locale: locale))
+            await loadCases(target)
+        } catch {
+            coordinator.cancelReview()
+            guard flow.isCurrent else { return }
+            // A dropped network keeps the same request id; any answered refusal starts a new one.
+            if (error as? ClubGovernanceFailure).map({ ClubOpsNetworkFailureClassifier.kind($0) == .network }) != true {
+                reportDraft = nil
+            }
+            if let failure = error as? ClubGovernanceFailure, failure == .signedOut {
+                pageFailure = .signedOut
+                cases = nil
+                return
+            }
+            toastTone = .warning
+            toastText = submitFailureText(error)
+        }
+    }
+    private func submitFailureText(_ error: Error) -> String {
+        guard let failure = error as? ClubGovernanceFailure else {
+            return locale.pick("提交失败", "Could not submit")
+        }
+        if ClubOpsNetworkFailureClassifier.kind(failure) == .network {
+            return locale.pick("网络异常，请重试", "Network error. Try again.")
+        }
+        if let message = failure.message?.trimmingCharacters(in: .whitespacesAndNewlines), !message.isEmpty {
+            return message
+        }
+        return locale.pick("提交失败", "Could not submit")
     }
     private func close() { flow.close(); coordinator.cancelReview(); dismiss() }
 }

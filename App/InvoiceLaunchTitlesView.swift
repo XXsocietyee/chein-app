@@ -3,6 +3,7 @@ import SwiftUI
 @MainActor struct InvoiceLaunchTitlesView: View {
     @ObservedObject var model: InvoiceLaunchPresentation
     var onSignIn: (() -> Void)? = nil
+    @Environment(\.locale) private var locale
     @State private var deleteID: Int64?
     @State private var adding = false
     @State private var toast: String?
@@ -92,29 +93,51 @@ import SwiftUI
     @ViewBuilder private func titleRow(_ title: InvoiceLaunchTitlesPage.Row) -> some View {
         let source = model.overview?.titles.first(where: { $0.id == title.id })
         let name = title.titleName.isEmpty ? InvoiceLaunchTitlesPage.unknownDisplay : title.titleName
-        HStack {
-            if title.canEdit, let source {
-                NavigationLink { InvoiceLaunchTitleEditor(model: model, title: source) } label: { titleLabel(title, name: name) }
-                    .accessibilityIdentifier("invoice.title.edit.\(title.id)")
-            } else {
-                titleLabel(title, name: name)
-            }
+        // Source dz_li: name + line, then underlined 编辑 and the d_close image.
+        HStack(alignment: .center, spacing: CYDS.Space.x2) {
+            titleLabel(title, name: name)
+            editControl(title, source: source, name: name)
             if title.canDelete {
                 Button { deleteID = title.id } label: {
-                    Image(systemName: "trash").foregroundStyle(.red)
+                    MPAsset.FeatureIcon.subpackageMemberImagesDClose
+                        .resizable().scaledToFit()
+                        .frame(width: 24, height: 24)
                         .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                // a11y-dt r3: a space between the verb and the title, so English reads "Delete Acme Ltd", not "DeleteAcme Ltd".
-                .accessibilityLabel(Text(verbatim: invoiceString("delete") + " " + name))
+                .accessibilityLabel(Text(verbatim: actionLabel("delete", name: name)))
                 .accessibilityIdentifier("invoice.title.delete.\(title.id)")
             }
         }
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            if title.canDelete {
-                Button(role: .destructive) { deleteID = title.id } label: { invoiceText("delete") }
+    }
+
+    /// Source `编辑{{titleName}}` with no space in Chinese; English keeps a space so it reads "Edit Acme Ltd".
+    private func actionLabel(_ key: String, name: String) -> String {
+        let verb = invoiceString(key)
+        return locale.pick(verb + name, verb + " " + name)
+    }
+
+    @ViewBuilder private func editControl(_ title: InvoiceLaunchTitlesPage.Row, source: InvoiceLaunchTitle?, name: String) -> some View {
+        let label = actionLabel("edit", name: name)
+        if title.canEdit, let source {
+            NavigationLink { InvoiceLaunchTitleEditor(model: model, title: source) } label: {
+                invoiceText("edit")
+                    .underline()
+                    .foregroundStyle(CYDS.Tone.text)
+                    .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(verbatim: label))
+            .accessibilityIdentifier("invoice.title.edit.\(title.id)")
+        } else {
+            invoiceText("edit")
+                .underline()
+                .foregroundStyle(.secondary)
+                .opacity(0.5)
+                .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                .accessibilityLabel(Text(verbatim: label))
+                .accessibilityIdentifier("invoice.title.edit.\(title.id)")
         }
     }
 

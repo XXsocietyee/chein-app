@@ -34,9 +34,10 @@ import QuestifyCore
             }
 
             // R7-MEM-24-2: MP character/index.wxml has no 此刻环境 or 掷骰, so neither is shown here.
+            // The RPG card has no section title. Momentum is a value line; only clocks have a meter.
 
             if let rpg = rpgSheet {
-                Section("characterCard.rpgStatus") { rpgRows(rpg) }
+                Section { rpgRows(rpg) }
             }
 
             if let refreshAction {
@@ -79,8 +80,7 @@ import QuestifyCore
     @ViewBuilder
     private func rpgRows(_ rpg: CharacterRpgSheet) -> some View {
         if let momentum = rpg.momentum {
-            meterRow(label: Text("characterCard.momentum"), valueText: "\(momentum.value) / \(momentum.max)",
-                     percent: momentum.percent)
+            valueRow(label: Text("characterCard.momentum"), valueText: "\(momentum.value) / \(momentum.max)")
         }
         ForEach(rpg.clocks) { clock in
             meterRow(label: Text(clock.label), valueText: "\(clock.value) / \(clock.segments)",
@@ -90,20 +90,23 @@ import QuestifyCore
         ForEach(rpg.aspects) { traitRow($0) }
     }
 
-    private func meterRow(label: Text, valueText: String, percent: Int) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            LabeledContent {
-                Text(valueText).monospacedDigit()
-            } label: {
-                label
-            }
-            ProgressView(value: Double(percent), total: 100)
-                .accessibilityHidden(true)
+    private func valueRow(label: Text, valueText: String) -> some View {
+        LabeledContent {
+            Text(valueText).monospacedDigit()
+        } label: {
+            label
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityValue(Text(verbatim: valueText.isEmpty ? "—" : valueText))
-        .accessibilityHint(label)
+    }
+
+    private func meterRow(label: Text, valueText: String, percent: Int) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            valueRow(label: label, valueText: valueText)
+            ProgressView(value: Double(percent), total: 100)
+                .accessibilityHidden(true)
+        }
     }
 
     private func traitRow(_ trait: CharacterRpgTrait) -> some View {
@@ -141,6 +144,8 @@ import QuestifyCore
     }
 
     private var percent: Double {
+        // user-character.js: a point range fills the meter (`max === min ? 100`).
+        if attribute.max == attribute.min { return 100 }
         guard attribute.max > attribute.min else { return 0 }
         let raw = Double(attribute.value - attribute.min) / Double(attribute.max - attribute.min) * 100.0
         return Swift.max(0, Swift.min(100, raw))
@@ -155,12 +160,6 @@ import QuestifyCore
             HStack(spacing: 8) {
                 Text(attribute.label)
                 Spacer(minLength: 8)
-                // Native r2: the level is secondary text, not a tinted capsule.
-                if !levelText.isEmpty {
-                    Text(levelText)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
                 Text(String(attribute.value))
                     .monospacedDigit()
             }
@@ -186,6 +185,13 @@ import QuestifyCore
             }
             .font(.footnote)
             .foregroundStyle(.secondary)
+            // character/index.wxml paints levelLabel under the range, only when the rules produce one.
+            if !levelText.isEmpty {
+                Text(levelText)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(attribute.label)

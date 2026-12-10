@@ -115,6 +115,7 @@ import SwiftUI
 }
 @MainActor private struct RoamOfficialTasksContent: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
     let reader: any OfficialEventReading
     var actions: OfficialActionCoordinator?
     var onLogin: (() -> Void)?
@@ -133,17 +134,28 @@ import SwiftUI
         _viewModel = StateObject(wrappedValue: .init(roam: roamReader, official: reader))
     }
     private var model: RoamOfficialTasksModel { viewModel.model }
-    /// MP `tabs: ['进行中', '即将', '我的']`.
+    /// MP `tabs: ['进行中', '即将', '我的']`. The shared upcoming bucket title is 即将上线; this list says 即将.
     private static let tabs: [OfficialEventBucket] = [.live, .upcoming, .mine]
-    /// MP `summary`: `<tab> · 共 N 个活动`, or the keyword result line while searching.
+    /// MP `summary`: `<tab> · 共 N 个活动`, including zero, or the keyword result line while searching.
     private func summary(count: Int) -> Text {
         if query.isSearching { return Text("official.summary.search \(query.trimmedKeyword) \(count)") }
         switch bucket {
         case .live: return Text("official.summary.live \(count)")
-        case .upcoming: return Text("official.summary.upcoming \(count)")
+        case .upcoming: return Text(verbatim: locale.pick("即将 · 共 \(count) 个活动", "Coming soon · \(count) events"))
         case .ended: return Text("official.summary.ended \(count)")
         case .mine: return Text("official.summary.mine \(count)")
         }
+    }
+    /// Live tab chip. English stays "Upcoming" so the segmented control keeps that name.
+    private func tabTitle(_ value: OfficialEventBucket) -> Text {
+        if value == .upcoming { return Text(verbatim: locale.pick("即将", "Upcoming")) }
+        return Text(LocalizedStringKey(value.tabTitleKey))
+    }
+    /// Unsigned 我的: the live list asks to sign in instead of showing an empty participation list.
+    private var mineNeedsSignIn: Bool { bucket == .mine && !reader.isAuthenticated }
+    /// Card skeletons before the first snapshot. A resolved error keeps the failure, not another skeleton.
+    private var showsFirstSkeleton: Bool {
+        !mineNeedsSignIn && model.snapshot == nil && (model.isLoading || model.error == nil)
     }
     private var query: OfficialEventBrowseQuery { .init(bucket: bucket, keyword: keyword) }
     var body: some View {
@@ -164,38 +176,50 @@ import SwiftUI
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
                 if viewModel.isVisible {
+                    // MP order: task-search (system field above), task-tabs, task-summary, then one state.
                     VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                        // MP scene-roam-task-list `task-tabs`: 进行中 / 即将 / 我的 (no 已结束 tab), shown as one segmented row.
                         Picker("official.filter", selection: $bucket) {
-                            ForEach(Self.tabs) { value in Text(LocalizedStringKey(value.tabTitleKey)).tag(value) }
+                            ForEach(Self.tabs) { value in tabTitle(value).tag(value) }
                         }.cyAdaptiveSegmented().accessibilityIdentifier("roam.tasks.filter")
-                        OfficialReadOnlyNotice(offline: reader.isOfflineExample)
                     }
                     .padding(.horizontal, CYDS.Space.pageX)
                     .padding(.top, CYDS.Space.x2)
-                    if let snapshot = model.snapshot {
-                        let rows = snapshot.visible(query)
-                        // MP order: `task-summary` (进行中 · 共 N 个活动), then the stale / refreshing line, then the list.
-                        // MP f5e68c10 B5: the summary line only with visible rows; the empty state carries the copy.
-                        if !rows.isEmpty {
-                            summary(count: rows.count)
-                                .cyText(.meta)
-                                .foregroundStyle(CYDS.Tone.text2)
-                                .padding(.horizontal, CYDS.Space.pageX)
-                                .accessibilityIdentifier("roam.tasks.results")
+                    if mineNeedsSignIn {
+                        // MP selectTab: 我的 calls ensureLoginFor('登录后查看自己参与的活动') and does not list signups.
+                        CYGroupedSectionCard {
+                            CYSignInRequiredState(
+                                identifier: "roam.tasks.signIn",
+                                title: Text(verbatim: locale.pick("登录后查看自己参与的活动", "Sign in to see the activities you joined"))
+                            )
                         }
-                        if let error = model.error, OfficialScreenIssue(error).isFailed {
-                            // MP wxml:11 `task-stale`: one line 活动列表更新失败，请稍后重试 · 重试 above the kept list.
-                            if !rows.isEmpty {
+                    } else if let snapshot = model.snapshot {
+                        let rows = snapshot.visible(query)
+                        // de13d8e3 wxml: the summary line is always present, including 共 0 个活动.
+                        summary(count: rows.count)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .padding(.horizontal, CYDS.Space.pageX)
+                            .accessibilityIdentifier("roam.tasks.results")
+                        if let error = model.error {
+                            if rows.isEmpty {
+                                // wxml:10 cy-error 活动列表暂时无法更新 · sub staleError · 重试.
+                                CYGroupedSectionCard {
+                                    CYEmptyState(
+                                        systemImage: "exclamationmark.triangle",
+                                        "roam.tasks.staleTitle",
+                                        detail: "roam.tasks.staleLine",
+                                        messageIdentifier: "roam.tasks.staleEmpty",
+                                        actionTitle: "official.retry",
+                                        actionIdentifier: "roam.tasks.staleRetry",
+                                        kind: .failure,
+                                        action: retry
+                                    )
+                                }
+                            } else {
+                                // wxml:11 task-stale: 活动列表更新失败，请稍后重试 · 重试 above the kept list.
                                 CYGroupedSectionCard { RoamTasksStaleLine(retry: retry) }
                                     .accessibilityIdentifier("roam.tasks.stale")
                             }
-                        } else if let error = model.error {
-                            CYGroupedSectionCard {
-                                Text("roam.tasks.stale").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-                                OfficialIssueView(issue: .init(error), retry: retry)
-                            }
-                            .accessibilityIdentifier("roam.tasks.stale")
                         } else if model.isLoading {
                             Text("official.refreshing")
                                 .cyText(.meta)
@@ -203,55 +227,56 @@ import SwiftUI
                                 .padding(.horizontal, CYDS.Space.pageX)
                                 .accessibilityIdentifier("roam.tasks.refreshing")
                         }
-                        if rows.isEmpty, let error = model.error, OfficialScreenIssue(error).isFailed {
-                            // MP wxml:10 cy-error 活动列表暂时无法更新 · sub staleError · 重试 (refresh failed, nothing to keep).
-                            CYGroupedSectionCard {
-                                RoamTasksStaleEmpty(retry: retry)
-                                    .accessibilityIdentifier("roam.tasks.staleEmpty")
-                            }
-                        } else if rows.isEmpty {
-                            // MP `cy-empty size="lg"`: tab title (暂无进行中的活动 / 暂无即将开始的活动 / 还没有参与的活动),
-                            // sub only while searching (没有找到相关活动 · 换个关键词试试).
-                            CYGroupedSectionCard {
-                                ContentUnavailableView {
-                                    Label(LocalizedStringKey(query.emptyTitleKey), systemImage: query.isSearching ? "magnifyingglass" : "flag")
-                                } description: {
-                                    if query.isSearching { Text(LocalizedStringKey(query.emptyDetailKey)) }
+                        if model.error == nil || !rows.isEmpty {
+                            if rows.isEmpty {
+                                // cy-empty: 暂无进行中的活动 / 暂无即将开始的活动 / 还没有参与的活动.
+                                // Search sub is only 换个关键词试试.
+                                CYGroupedSectionCard { emptyState }
+                            } else {
+                                ForEach(rows) { event in
+                                    Button {
+                                        guard viewModel.isVisible, target == nil else { return }
+                                        target = model.select(eventID: event.id, query: query, renderedSnapshotID: snapshot.id)
+                                    } label: {
+                                        RoamOfficialTaskPhotoCard(event: event, fromSignup: bucket == .mine)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .padding(.horizontal, CYDS.Space.pageX)
+                                    .disabled(model.isLoading)
+                                    .accessibilityIdentifier("roam.tasks.event.\(event.id)")
                                 }
-                                .accessibilityIdentifier("roam.tasks.empty")
-                            }
-                        } else {
-                            ForEach(rows) { event in
-                                Button {
-                                    guard viewModel.isVisible, target == nil else { return }
-                                    target = model.select(eventID: event.id, query: query, renderedSnapshotID: snapshot.id)
-                                } label: {
-                                    RoamOfficialTaskPhotoCard(event: event)
-                                }
-                                .buttonStyle(.plain)
-                                .padding(.horizontal, CYDS.Space.pageX)
-                                .disabled(model.isLoading)
-                                .accessibilityIdentifier("roam.tasks.event.\(event.id)")
                             }
                         }
-                    } else if let error = model.error {
-                        // MP scene-roam-task-list wxml:6 cy-error 活动列表没能打开 · 重试.
-                        let issue = OfficialScreenIssue(error)
+                    } else if model.error != nil {
+                        // wxml:6 cy-error 活动列表没能打开 · 重试. _filter still writes 共 0 个活动 above it.
+                        summary(count: 0)
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .padding(.horizontal, CYDS.Space.pageX)
+                            .accessibilityIdentifier("roam.tasks.results")
                         CYGroupedSectionCard {
-                            OfficialIssueView(issue: issue, retry: retry, label: issue.isFailed ? "roam.tasks.failed" : nil)
+                            CYEmptyState(
+                                systemImage: "exclamationmark.triangle",
+                                "roam.tasks.failed",
+                                messageIdentifier: "roam.tasks.error",
+                                actionTitle: "official.retry",
+                                actionIdentifier: "official.retry",
+                                kind: .failure,
+                                action: retry
+                            )
                         }
                         .accessibilityIdentifier("roam.tasks.error")
                     }
-                    if model.snapshot == nil, model.isLoading || model.error == nil {
-                        // MP `cy-skeleton type="card" count="3"` before the first snapshot: the shared loading state with words.
+                    if showsFirstSkeleton {
+                        // MP cy-skeleton type="card" before the first snapshot. The words stay on VoiceOver only.
                         CYGroupedSectionCard {
-                            CYLoadingStateView(rows: 3, label: "official.loading")
+                            CYSkeleton(variant: .card, label: "official.loading")
                                 .accessibilityIdentifier("roam.tasks.loading")
                         }
                     }
                 } else {
                     CYGroupedSectionCard {
-                        CYLoadingStateView(rows: 3, label: "official.loading")
+                        CYSkeleton(variant: .card, label: "official.loading")
                             .accessibilityIdentifier("roam.tasks.loading")
                     }
                 }
@@ -272,14 +297,49 @@ import SwiftUI
             .cyAnimation(CYMotion.smooth, value: bucket)
             .cyHaptic(.selection, trigger: bucket)
             .onChange(of: model.owner) { _, _ in bucket = .live; keyword = ""; target = nil; viewModel.ownerChanged() }
-            // MP `task-search` keyword box, always visible above the tabs: the system search field.
+            // MP `task-search` sits above the tabs. The system search field is that box.
             .searchable(text: $keyword, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("official.search"))
+    }
+    /// Live empty titles. Upcoming is 暂无即将开始的活动, not the shared 即将上线 line.
+    /// Search detail is only 换个关键词试试.
+    @ViewBuilder private var emptyState: some View {
+        if query.isSearching {
+            CYEmptyState(
+                systemImage: "magnifyingglass",
+                "official.empty.search",
+                detail: "context.route.empty.hint",
+                messageIdentifier: "roam.tasks.empty",
+                kind: .search
+            )
+        } else if bucket == .upcoming {
+            CYStateView(
+                content: CYStateContent(
+                    kind: .empty,
+                    glyph: "flag",
+                    title: locale.pick("暂无即将开始的活动", "No upcoming events yet"),
+                    body: "",
+                    primaryTitle: nil,
+                    linkTitle: nil
+                ),
+                compact: true
+            )
+            .accessibilityIdentifier("roam.tasks.empty")
+        } else {
+            CYEmptyState(
+                systemImage: "flag",
+                LocalizedStringKey(bucket.emptyTitleKey),
+                messageIdentifier: "roam.tasks.empty"
+            )
+        }
     }
 }
 /// Progressive-blur `CYPhotoCard` for an official task/route row matching MP `scene-roam-task-list` `task-card`.
 private struct RoamOfficialTaskPhotoCard: View {
     let event: OfficialEvent
+    /// Mine rows come from `/api/official/my-events` and read 来自你的报名.
+    var fromSignup = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
     private var coverURL: URL? {
         guard let raw = event.coverImage?.trimmingCharacters(in: .whitespacesAndNewlines),
               let url = URL(string: raw), url.scheme?.lowercased() == "https",
@@ -304,7 +364,7 @@ private struct RoamOfficialTaskPhotoCard: View {
             HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
                 Group {
                     if event.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Text("official.untitled")
+                        Text(verbatim: locale.pick("活动名称待补充", "Activity name to be added"))
                     } else {
                         Text(verbatim: event.title)
                     }
@@ -313,9 +373,12 @@ private struct RoamOfficialTaskPhotoCard: View {
                 .foregroundStyle(Color.white)
                 .lineLimit(2)
                 Spacer(minLength: CYDS.Space.x1)
-                if event.status != 0 {
-                    OfficialEventStatusLabel(status: event.status, key: event.statusKey)
-                }
+                statusBadge
+            }
+            if fromSignup {
+                Text(verbatim: locale.pick("来自你的报名", "From your signup"))
+                    .cyText(.meta)
+                    .foregroundStyle(Color.white.opacity(0.84))
             }
             if let subtitle = event.subtitle?.trimmingCharacters(in: .whitespacesAndNewlines), !subtitle.isEmpty {
                 Text(verbatim: subtitle)
@@ -323,64 +386,81 @@ private struct RoamOfficialTaskPhotoCard: View {
                     .foregroundStyle(Color.white.opacity(0.84))
                     .lineLimit(2)
             }
-            if event.paused {
-                Label("official.status.paused", systemImage: "pause.circle")
-                    .cyText(.caption)
-                    .foregroundStyle(CYColor.warningText)
-            }
-            if event.recruitmentBlocked == true {
-                VStack(alignment: .leading, spacing: 2) {
-                    Label("official.informationIncomplete", systemImage: "exclamationmark.triangle")
-                        .cyText(.caption, weight: .semibold)
-                    if let reason = event.recruitmentWarningReason { Text(verbatim: reason).cyText(.caption) }
-                    else { Text("official.informationReasonUnknown").cyText(.caption) }
-                }
-                .foregroundStyle(CYColor.warningText)
-                .accessibilityElement(children: .combine)
-            }
-            metaStrip
-            if event.collectivePercentShown {
-                collectiveBar
-            }
-        }
-    }
-    private var metaStrip: some View {
-        HStack(spacing: CYDS.Space.x2) {
-            if let countdown = event.countdown(now: Date()) {
-                OfficialCountdownText(value: countdown, target: event.countdownTarget)
-                    .cyText(.caption, weight: .semibold)
-                    .foregroundStyle(CYColor.warningText)
-            }
-            if let city = event.city, !city.isEmpty {
-                Label(city, systemImage: "mappin")
-                    .cyText(.caption)
-                    .foregroundStyle(Color.white.opacity(0.82))
-            }
-            Group {
-                if let participants = event.participants { Text("official.card.participants \(participants)") }
-                else { Text("official.card.participantsUnknown") }
-            }
-            .cyText(.caption)
-            .foregroundStyle(Color.white.opacity(0.82))
-        }
-        .lineLimit(1)
-    }
-    @ViewBuilder private var collectiveBar: some View {
-        if let percent = event.collective?.percent {
-            let clamped = min(100, max(0, percent))
-            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                ProgressView(value: Double(clamped), total: 100)
-                    .tint(Color.white)
-                    .accessibilityHidden(true)
-                Text("official.card.collective \(clamped)")
-                    .cyText(.caption)
-                    .foregroundStyle(Color.white.opacity(0.85))
-            }
-        } else {
-            Text("official.card.collectiveUnknown")
+            metaLine
                 .cyText(.caption)
-                .foregroundStyle(Color.white.opacity(0.85))
+                .foregroundStyle(Color.white.opacity(0.82))
+                .lineLimit(1)
+            if let percent = litPercent {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    ProgressView(value: Double(percent), total: 100)
+                        .tint(Color.white)
+                        .accessibilityHidden(true)
+                    Text("official.card.collective \(percent)")
+                        .cyText(.caption)
+                        .foregroundStyle(Color.white.opacity(0.85))
+                }
+            }
         }
+    }
+    /// Known status uses the shared badge. Status 0's public text is empty, so the list says 尚未开放.
+    /// A status outside the table says 状态待确认.
+    @ViewBuilder private var statusBadge: some View {
+        if let status = event.status, event.hasKnownListStatus, status != 0 {
+            OfficialEventStatusLabel(status: status, key: event.statusKey)
+        } else if event.status == 0 {
+            Text(verbatim: locale.pick("尚未开放", "Not open yet"))
+                .cyText(.meta)
+                .foregroundStyle(Color.white.opacity(0.84))
+        } else {
+            Text(verbatim: locale.pick("状态待确认", "Status to be confirmed"))
+                .cyText(.meta)
+                .foregroundStyle(Color.white.opacity(0.84))
+        }
+    }
+    /// MP `timeText`: hour countdown, then 即将开始 / 即将结束 / 已结束, else the status words or —.
+    private var timeFragment: Text {
+        guard let status = event.status, event.hasKnownListStatus else { return Text(verbatim: "—") }
+        let now = Date().timeIntervalSince1970 * 1000
+        if status == 1, let start = event.activityStart?.displayMilliseconds, start > 0 {
+            if start > now, let hours = Self.wholeHours(from: start - now) {
+                return Text("official.countdown.start") + Text(verbatim: " ") + Text("official.countdown.hours \(hours)")
+            }
+            return Text("official.countdown.startingSoon")
+        }
+        if (status == 2 || status == 3), let end = event.activityEnd?.displayMilliseconds, end > 0 {
+            if end > now, let hours = Self.wholeHours(from: end - now) {
+                return Text("official.countdown.end") + Text(verbatim: " ") + Text("official.countdown.hours \(hours)")
+            }
+            return Text("official.countdown.endingSoon")
+        }
+        if status >= 5 { return Text("official.status.ended") }
+        if status == 0 { return Text(verbatim: "—") }
+        return Text(LocalizedStringKey(event.statusKey))
+    }
+    /// One line: `time · city · N 人参与`. A missing count is —, not 0 and not —参与.
+    private var metaLine: Text {
+        var line = timeFragment
+        if let city = event.city?.trimmingCharacters(in: .whitespacesAndNewlines), !city.isEmpty {
+            line = line + Text(verbatim: " · \(city)")
+        }
+        line = line + Text(verbatim: " · ")
+        if let participants = event.participants {
+            line = line + Text("official.card.participants \(participants)")
+        } else {
+            line = line + Text(verbatim: "—")
+        }
+        return line
+    }
+    /// MP `Math.max(1, Math.floor(ms / 3600000))`. A duration that does not fit an Int stays unset.
+    private static func wholeHours(from milliseconds: Double) -> Int? {
+        guard milliseconds.isFinite, milliseconds > 0,
+              let whole = Int(exactly: (milliseconds / 3_600_000).rounded(.towardZero)) else { return nil }
+        return max(1, whole)
+    }
+    /// Shown only when collective progress is enabled and the percent is inside 0...100.
+    private var litPercent: Int? {
+        guard event.collective?.enabled == true, let percent = event.collective?.percent, (0...100).contains(percent) else { return nil }
+        return percent
     }
 }
 /// MP scene-roam-task-list `task-stale`: 活动列表更新失败，请稍后重试 with 重试 beside it.
@@ -395,27 +475,9 @@ private struct RoamTasksStaleLine: View {
         }
     }
     private var retryButton: some View {
-        Button(action: retry) {
-            Text("official.retry")
-                .contentShape(Rectangle())
-        }
+        CYPillButton("official.retry", style: .tertiary, fullWidth: false, action: retry)
             .accessibilityLabel(Text("roam.tasks.staleRetryLabel"))
             .accessibilityIdentifier("roam.tasks.staleRetry")
-    }
-}
-/// MP scene-roam-task-list wxml:10 cy-error 活动列表暂时无法更新 · sub · 重试.
-private struct RoamTasksStaleEmpty: View {
-    let retry: () -> Void
-    var body: some View {
-        ContentUnavailableView {
-            Label("roam.tasks.staleTitle", systemImage: "exclamationmark.triangle")
-        } description: {
-            Text("roam.tasks.staleLine")
-        } actions: { CYStateActions {
-            Button("official.retry", action: retry)
-                .buttonStyle(.cy(.secondary, fullWidth: false))
-                .accessibilityIdentifier("roam.tasks.staleRetry")
-        } }
     }
 }
 #if DEBUG

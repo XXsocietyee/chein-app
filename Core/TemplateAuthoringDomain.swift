@@ -135,6 +135,9 @@ public struct TemplateAuthoringDraft: Codable, Equatable {
     public var preferenceJson: String?
     /// Optional local-only sensor configuration. Old envelopes decode without it.
     public var sensorDraft: TemplateSensorDraft?
+    /// Local-only 外部游戏 gameplay (see `TemplateExternalGameDraft`). Old envelopes decode without it; it is never
+    /// sent on the template wire. Present means the template's gameplay is an imported external game.
+    public var externalGame: TemplateExternalGameDraft?
     /// Local-only explicit-edit marker; absent in historical envelopes and never sent on the wire.
     public var storyTimelineEdited: Bool?
     public var storyText: String?

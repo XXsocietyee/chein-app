@@ -92,8 +92,10 @@ public struct TeamOrientRankingRow: Equatable, Identifiable {
     public let reportedTotalTasks: Int?
     /// MP team/detail ranking row `teamDoneCount` (`本场队伍排名` list field). Nil when the row omitted it or it is negative.
     public let teamDoneCount: Int?
+    /// MP ranking row `mine === true` appends ` · 我的队伍`. Absent stays false.
+    public let mine: Bool
 
-    public init(rank: Int, teamID: Int, teamName: String, completedCount: Int, totalTasks: Int, durationText: String?, reportedRank: Int? = nil, reportedCompletedCount: Int? = nil, reportedTotalTasks: Int? = nil, teamDoneCount: Int? = nil) {
+    public init(rank: Int, teamID: Int, teamName: String, completedCount: Int, totalTasks: Int, durationText: String?, reportedRank: Int? = nil, reportedCompletedCount: Int? = nil, reportedTotalTasks: Int? = nil, teamDoneCount: Int? = nil, mine: Bool = false) {
         self.id = teamID > 0 ? teamID : rank
         self.rank = rank
         self.teamID = teamID
@@ -105,7 +107,11 @@ public struct TeamOrientRankingRow: Equatable, Identifiable {
         self.reportedCompletedCount = reportedCompletedCount.flatMap { $0 >= 0 ? $0 : nil }
         self.reportedTotalTasks = reportedTotalTasks.flatMap { $0 >= 0 ? $0 : nil }
         self.teamDoneCount = teamDoneCount.flatMap { $0 >= 0 ? $0 : nil }
+        self.mine = mine
     }
+
+    /// MP wxml:142 `teamDoneCount / (totalTasks || 0)`. `teamDoneCount` wins; an older `completedCount` fills in only when it was omitted.
+    public var paintedScore: String { "\(teamDoneCount ?? completedCount) / \(totalTasks)" }
 
     public var rankText: String { TeamOrientBoardRules.metricText(reportedRank) }
     public var progressText: String { TeamOrientBoardRules.fractionText(done: reportedCompletedCount, total: reportedTotalTasks) }
@@ -168,7 +174,8 @@ public enum TeamOrientBoardRules {
             let rawTitle = (item["name"] as? String) ?? (item["title"] as? String) ?? ""
             let trimmed = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
             let teamDone = item["teamDone"] as? Bool
-            return TeamOrientTask(id: id, title: trimmed.isEmpty ? "#\(idx + 1)" : trimmed,
+            // MP index.js:329 `t.name || '未命名任务'`. Empty stays empty so the board paints 未命名任务.
+            return TeamOrientTask(id: id, title: trimmed,
                                   completedCount: intValue(item["completedCount"]), teamDone: teamDone)
         }
         let rawMembers = (map["members"] as? [[String: Any]]) ?? []
@@ -221,9 +228,16 @@ public enum TeamOrientBoardRules {
                 reportedRank: explicitRank,
                 reportedCompletedCount: explicitCompleted,
                 reportedTotalTasks: explicitTotal,
-                teamDoneCount: intValue(item["teamDoneCount"])
+                teamDoneCount: intValue(item["teamDoneCount"]),
+                mine: flag(item["mine"])
             )
         }
+    }
+
+    private static func flag(_ raw: Any?) -> Bool {
+        if let value = raw as? Bool { return value }
+        if let number = raw as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() { return number.boolValue }
+        return false
     }
 
     private static func intValue(_ raw: Any?) -> Int? {

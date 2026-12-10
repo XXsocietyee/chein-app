@@ -297,6 +297,8 @@ struct UGCReportSheet: View {
     @Environment(\.ugcSafetyContext) private var safety
 
     let presentation: UGCReportPresentationTarget
+    /// Omitted title stays 举报与安全. The public profile passes 举报这位用户.
+    var title: LocalizedStringKey = "ugc.safety.sheet.title"
     var onBlocked: (() -> Void)? = nil
     var onSubmitted: (() -> Void)? = nil
 
@@ -318,7 +320,7 @@ struct UGCReportSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: CYSpacing.lg) {
                     CYHeroHeader(
-                        "ugc.safety.sheet.title",
+                        title,
                         subtitle: "ugc.safety.sheet.subtitle",
                         tableName: "UGCSafety"
                     ) {

@@ -14,8 +14,9 @@ import UIKit
 //   4 action list         `.cyOptionDialog(...)` (`confirmationDialog`) or `CYOptionMenu` (`Menu`)
 //   5 centred decision    `.alert`; `CYModalPanel` / `CYModal` for the richer centred panel
 //   6 toast               `CYToast` via `.cyToast(...)`
-//   7 theme play pop-up   the same `CYSheet` inside `cyThemePlay(_:)`: STARDUST native glass, PAPER aged paper,
-//                         SURVIVAL brushed metal, CYBER panel (`CYPopSurface`). No strokes.
+//   7 theme play pop-up   the same `CYSheet` inside `cyThemePlay(_:)`: STARDUST native glass, PAPER the palette's
+//                         real paper with a deckled edge, SURVIVAL frosted weather glass, CYBER (城市) a transit card
+//                         with a line-colour stripe (`CYPopSurface`, prototype popskin). No strokes, no outlines.
 
 // MARK: - Pop-up surface
 
@@ -43,8 +44,12 @@ struct CYPopSurface: View {
 
     /// The outline of the pop-up: rounded (or the look's cut); PAPER has uneven deckle edges.
     static func shape(form: CYPopForm, surface: CYDSSurface) -> AnyShape {
-        if surface.popKind == .paper {
-            return AnyShape(CYDeckleShape())
+        switch surface.popKind {
+        case .paper: return AnyShape(CYDeckleShape())
+        // popskin: the frosted glass and the transit card are rounded, never cut.
+        case .survivalFrost: return AnyShape(RoundedRectangle(cornerRadius: form == .sheet ? 34 : 30, style: .continuous))
+        case .transitCard: return AnyShape(RoundedRectangle(cornerRadius: form == .sheet ? 22 : 16, style: .continuous))
+        case .plain, .stardustGlass: break
         }
         switch form {
         case .sheet: return AnyShape(surface.sheetShape)
@@ -61,51 +66,34 @@ struct CYPopSurface: View {
             // STARDUST: Apple's native glass, no rim, no hand-drawn sheen.
             Color.clear.cyGlass(in: shape)
         case .paper:
-            CYPaperSurface(shape: shape, paper: popColor(surface), ink: surface.text)
-        case .survivalPlate:
-            CYMetalSurface(shape: shape, base: popColor(surface), ink: surface.text)
-        case .cyberPanel:
-            CYCyberSurface(shape: shape, base: popColor(surface), neon: look?.colors.a.swiftUIColor ?? surface.accent)
+            CYPaperSurface(shape: shape, paper: look?.paper ?? .xuan)
+        case .survivalFrost:
+            CYFrostSurface(shape: shape, sky: look?.sky ?? .storm)
+        case .transitCard:
+            CYTransitCardSurface(shape: shape, stripe: look?.colors.a.swiftUIColor ?? surface.accent, sheet: form == .sheet)
         }
-    }
-
-    private func popColor(_ surface: CYDSSurface) -> Color {
-        look?.colors.pop.swiftUIColor ?? surface.card
     }
 }
 
-/// PAPER: aged paper. Yellowed ground, two stains, fibres, uneven deckle edges, and a slight curl at the
-/// bottom-trailing corner with a soft shadow.
+/// PAPER: a sheet of the palette's own real paper (`CYPaperTexture`, tile mode) inside the deckled edge, a faint
+/// fold across the middle, the folded corner. No outline.
 private struct CYPaperSurface: View {
     let shape: AnyShape
-    let paper: Color
-    let ink: Color
+    let paper: CYThemeLook.Paper
 
     var body: some View {
-        let stain = CYRGB(hex: 0x8A6A3A).swiftUIColor
+        let dark = paper == .wujin
         return ZStack {
-            shape.fill(paper)
-            shape.fill(RadialGradient(colors: [stain.opacity(0.16), .clear], center: .topLeading, startRadius: 0, endRadius: 160))
-            shape.fill(RadialGradient(colors: [stain.opacity(0.12), .clear], center: UnitPoint(x: 0.8, y: 0.7), startRadius: 0, endRadius: 110))
-            shape.fill(LinearGradient(colors: [.clear, stain.opacity(0.10)], startPoint: .top, endPoint: .bottom))
-            fibres.clipShape(shape)
-            CYPaperCurl(paper: paper)
+            CYPaperTexture(paper: paper, tile: true).clipShape(shape)
+            shape.fill(RadialGradient(colors: [.clear, (dark ? Color.black : CYRGB(hex: 0x6E4614).swiftUIColor).opacity(dark ? 0.22 : 0.06)],
+                                      center: UnitPoint(x: 0.5, y: 0.45), startRadius: 80, endRadius: 320))
+            shape.fill(LinearGradient(stops: [.init(color: .clear, location: 0.46),
+                                              .init(color: (dark ? Color.black : CYRGB(hex: 0x5A3C14).swiftUIColor).opacity(dark ? 0.22 : 0.07), location: 0.495),
+                                              .init(color: Color.white.opacity(dark ? 0.05 : 0.2), location: 0.505),
+                                              .init(color: .clear, location: 0.54)],
+                                      startPoint: .top, endPoint: .bottom))
+            CYPaperCurl(paper: CYPaperTexture.spec(paper).base.swiftUIColor)
         }
-    }
-
-    private var fibres: some View {
-        Canvas { context, size in
-            var seed: UInt64 = 0x9E3779B9
-            for _ in 0..<180 {
-                seed = seed &* 6364136223846793005 &+ 1442695040888963407
-                let x = CGFloat(seed >> 40 & 0xFFFF) / 65535 * size.width
-                seed = seed &* 6364136223846793005 &+ 1442695040888963407
-                let y = CGFloat(seed >> 40 & 0xFFFF) / 65535 * size.height
-                let fibre = CGRect(x: x, y: y, width: 7, height: 0.5)
-                context.fill(Path(fibre), with: .color(ink.opacity(0.07)))
-            }
-        }
-        .allowsHitTesting(false)
     }
 }
 
@@ -173,58 +161,74 @@ struct CYDeckleShape: Shape {
     }
 }
 
-/// SURVIVAL: minimal brushed metal. A flat metallic gradient and fine horizontal brush lines. No rust.
-private struct CYMetalSurface: View {
+/// SURVIVAL: frosted weather glass, one tint per sky (popskin `--wx`): 雷暴 storm slate, 雪 cold blue frost,
+/// 晴 clear-day blue with a sun glare, 沙尘暴 wet blue-grey, 雾 warm haze. Condensation specks on the pane. The tint is
+/// dense enough that the look's ink keeps 4.5:1 over any scene; Reduce Transparency draws the tint solid.
+private struct CYFrostSurface: View {
     let shape: AnyShape
-    let base: Color
-    let ink: Color
+    let sky: CYThemeLook.Sky
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    var body: some View {
-        ZStack {
-            shape.fill(base)
-            shape.fill(
-                LinearGradient(
-                    stops: [
-                        .init(color: ink.opacity(0.10), location: 0),
-                        .init(color: ink.opacity(0.02), location: 0.45),
-                        .init(color: ink.opacity(0.07), location: 1)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            )
-            brush.clipShape(shape)
+    static func tint(_ sky: CYThemeLook.Sky) -> CYRGB {
+        switch sky {
+        case .storm: return CYRGB(hex: 0x1E2630)
+        case .sand: return CYRGB(hex: 0x263442)
+        case .snow: return CYRGB(hex: 0x344862)
+        case .clear: return CYRGB(hex: 0x164C92)
+        case .fog: return CYRGB(hex: 0xF8F2E8)
         }
     }
 
-    private var brush: some View {
-        Canvas { context, size in
-            var y: CGFloat = 0
-            while y < size.height {
-                let line = CGRect(x: 0, y: y, width: size.width, height: 0.5)
-                context.fill(Path(line), with: .color(ink.opacity(0.035)))
-                y += 3
+    var body: some View {
+        let tint = Self.tint(sky).swiftUIColor
+        ZStack {
+            if reduceTransparency {
+                shape.fill(tint)
+            } else {
+                shape.fill(.ultraThinMaterial)
+                shape.fill(tint.opacity(sky == .fog ? 0.82 : 0.78))
             }
+            shape.fill(LinearGradient(colors: [Color.white.opacity(sky == .fog ? 0.2 : 0.05), .clear], startPoint: .top, endPoint: .center))
+            if sky == .clear {
+                shape.fill(RadialGradient(colors: [CYRGB(hex: 0xFFE2AA).swiftUIColor.opacity(0.3), .clear],
+                                          center: UnitPoint(x: 0.88, y: -0.06), startRadius: 0, endRadius: 220))
+            }
+            if sky != .fog, sky != .clear { condensation.clipShape(shape) }
+        }
+    }
+
+    private var condensation: some View {
+        Canvas { context, size in
+            var drops = Path()
+            let count = Int(size.width * size.height / 900)
+            for n in 0..<count {
+                let w = sky == .snow ? 1.0 + CYTextureNoise.unit(n, 61) : 0.9 + CYTextureNoise.unit(n, 61) * 0.9
+                let h = sky == .snow ? w : w * 1.45
+                drops.addEllipse(in: CGRect(x: CYTextureNoise.unit(n, 62) * size.width, y: CYTextureNoise.unit(n, 63) * size.height, width: w, height: h))
+            }
+            context.fill(drops, with: .color(Color.white.opacity(0.18)))
         }
         .allowsHitTesting(false)
     }
 }
 
-/// CYBER: the look's panel colour in its cut-corner shape, with one short neon bar at the top. No outline.
-private struct CYCyberSurface: View {
+/// CYBER (城市): a transit card — matte dark stock and the line colour (the look accent) as a stripe on the leading
+/// edge (a sheet carries it along the top). No outline.
+private struct CYTransitCardSurface: View {
     let shape: AnyShape
-    let base: Color
-    let neon: Color
+    let stripe: Color
+    let sheet: Bool
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            shape.fill(base)
-            shape.fill(LinearGradient(colors: [neon.opacity(0.08), .clear], startPoint: .top, endPoint: .center))
+        ZStack(alignment: sheet ? .top : .leading) {
+            shape.fill(LinearGradient(colors: [CYRGB(hex: 0x1C1D22).swiftUIColor, CYRGB(hex: 0x131418).swiftUIColor],
+                                      startPoint: .top, endPoint: .bottom))
             Rectangle()
-                .fill(neon)
-                .frame(width: 44, height: 2)
-                .padding(.leading, CYDS.Space.x5)
+                .fill(stripe)
+                .frame(width: sheet ? nil : 7, height: sheet ? 5 : nil)
+                .clipShape(shape)
         }
+        .clipShape(shape)
     }
 }
 
@@ -250,7 +254,7 @@ private struct CYPopSurfaceModifier: ViewModifier {
 
 extension View {
     /// The surface of a native sheet. Player / merchant and STARDUST: the system sheet itself (Liquid Glass on
-    /// iOS 26, a material before it). PAPER / SURVIVAL / CYBER: the look's surface as the sheet background.
+    /// iOS 26, a material before it). PAPER / SURVIVAL / CYBER: the look's surface (paper, frost, transit card).
     /// The grab bar is the system drag indicator.
     func cyNativeSheetSurface() -> some View {
         modifier(CYNativeSheetSurface())
@@ -263,7 +267,7 @@ private struct CYNativeSheetSurface: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         let kind = CYDSSurface(look: look).popKind
-        if kind == .paper || kind == .survivalPlate || kind == .cyberPanel {
+        if kind == .paper || kind == .survivalFrost || kind == .transitCard {
             content
                 .presentationDragIndicator(.visible)
                 .presentationBackground { CYPopSurface(form: .sheet).ignoresSafeArea() }
@@ -311,7 +315,7 @@ struct CYPopCloseButton: View {
 /// and glides to the new height whenever the content changes (a tab, a step, an expanding section); the body
 /// scrolls past 85 % of the screen. Pass `[.peek]`, `[.half, .full]` … only for a sheet the player resizes by
 /// hand (a long list, a map panel). Tabbed content goes in `CYPopupTabs` / `CYPopupSwap`. Inside theme play the surface is the
-/// look's (STARDUST the system glass, PAPER aged paper, SURVIVAL brushed metal, CYBER panel), with no stroke.
+/// look's (STARDUST the system glass, PAPER real paper, SURVIVAL frosted glass, CYBER transit card), with no stroke.
 struct CYSheet<Content: View, Footer: View>: View {
     private let title: LocalizedStringKey?
     private let verbatimTitle: String?
@@ -608,7 +612,7 @@ private struct CYSheetSchemeScope: ViewModifier {
 
 /// The native sheet surface for a sheet root that keeps its own layout (a `List`, a `NavigationStack` drill-down,
 /// the persistent station panel over the play map). Inside theme play the sheet takes the look: its surface through
-/// `cyNativeSheetSurface` (STARDUST the system glass, PAPER aged paper, SURVIVAL brushed metal, CYBER panel; no
+/// `cyNativeSheetSurface` (STARDUST the system glass, PAPER real paper, SURVIVAL frosted glass, CYBER transit card; no
 /// stroke), its ink and its scheme, and the scroll background is cleared so the surface shows. Outside theme play
 /// the sheet is left as it is; `material` asks for the native sheet surface there too (the map panel).
 /// A sheet with a title and pinned buttons uses `CYSheet` instead.
@@ -1502,11 +1506,13 @@ private struct CYCardPagerLayout: Layout {
 /// content changes, never per frame, and never from the card's height. VoiceOver: three-finger swipe turns the page
 /// (when `swipes`), and every change announces "page N of M". Callers still give every switch a button.
 /// Reduce Motion: no slide and no glide; the new page cross-fades in 0.15 s and the height is taken at once.
-/// `swipes: false` for steps that only a button may advance (a form and its receipt).
+/// `swipes: false` for steps that only a button may advance (a form and its receipt). `canSwipe(from, to)` narrows
+/// it per move: a refused neighbour resists like an end page, and the release settles back.
 struct CYCardPager<ID: Hashable, Page: View>: View {
     private let pages: [ID]
     @Binding private var selection: ID
     private let swipes: Bool
+    private let canSwipe: ((ID, ID) -> Bool)?
     private let page: (ID) -> Page
 
     @QuestifyReduceMotion private var reduceMotion
@@ -1518,10 +1524,12 @@ struct CYCardPager<ID: Hashable, Page: View>: View {
     @State private var heights: [Int: CGFloat] = [:]
     @State private var width: CGFloat = 0
 
-    init(_ pages: [ID], selection: Binding<ID>, swipes: Bool = true, @ViewBuilder page: @escaping (ID) -> Page) {
+    init(_ pages: [ID], selection: Binding<ID>, swipes: Bool = true, canSwipe: ((ID, ID) -> Bool)? = nil,
+         @ViewBuilder page: @escaping (ID) -> Page) {
         self.pages = pages
         self._selection = selection
         self.swipes = swipes
+        self.canSwipe = canSwipe
         self.page = page
         self._position = State(initialValue: CGFloat(pages.firstIndex(of: selection.wrappedValue) ?? 0))
     }
@@ -1589,7 +1597,12 @@ struct CYCardPager<ID: Hashable, Page: View>: View {
                     dragStart = CGFloat(index)
                 }
                 guard axis == .horizontal, !reduceMotion, width > 0, let start = dragStart else { return }
-                position = CYCardSheetMetrics.resisted(start - value.translation.width / width, count: pages.count)
+                let raw = start - value.translation.width / width
+                if !allowed(from: Int(start.rounded()), to: Int(start.rounded()) + (raw > start ? 1 : -1)) {
+                    position = start + (raw - start) * CYCardSheetMetrics.edgeResistance
+                } else {
+                    position = CYCardSheetMetrics.resisted(raw, count: pages.count)
+                }
             }
             .onEnded { value in
                 let wasHorizontal = axis == .horizontal
@@ -1599,7 +1612,8 @@ struct CYCardPager<ID: Hashable, Page: View>: View {
                 guard wasHorizontal, width > 0, let start else { return }
                 let from = Int(start.rounded())
                 let projected = start - value.predictedEndTranslation.width / width
-                let target = CYCardSheetMetrics.targetPage(start: from, projected: projected, count: pages.count)
+                var target = CYCardSheetMetrics.targetPage(start: from, projected: projected, count: pages.count)
+                if !allowed(from: from, to: target) { target = from }
                 go(to: target, velocity: -value.velocity.width / width)
                 if target != from { CYHaptic.select() }
             }
@@ -1611,9 +1625,16 @@ struct CYCardPager<ID: Hashable, Page: View>: View {
         go(to: index, velocity: 0)
     }
 
+    /// Whether a swipe may move from page `from` to page `to` (same page is always allowed).
+    private func allowed(from: Int, to: Int) -> Bool {
+        guard from != to else { return true }
+        guard pages.indices.contains(from), pages.indices.contains(to) else { return false }
+        return canSwipe?(pages[from], pages[to]) ?? true
+    }
+
     private func step(_ delta: Int) {
         let target = min(max(index + delta, 0), pages.count - 1)
-        guard target != index else { return }
+        guard target != index, allowed(from: index, to: target) else { return }
         go(to: target, velocity: 0)
     }
 

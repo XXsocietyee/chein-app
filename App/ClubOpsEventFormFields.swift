@@ -174,6 +174,8 @@ enum ClubOpsEventFormCopy {
         if route.operation == .assignRole { return Text("clubOpsGov.roles.assign.title", tableName: "ClubOpsGovernance") }
         // CLB-group-code-04 (fix-r3-club-b): MP sheet title 活动核验团码.
         if route.operation == .issueGroupCode { return Text("clubR3b.groupCode.title") }
+        // pages/club/notify cy-page-title is 群发通知 (de13d8e3), catalog club.gov.audienceCounts.
+        if route.operation == .sendNotification { return Text("club.gov.audienceCounts") }
         return Text(LocalizedStringKey("club.gov.action." + route.operation.rawValue))
     }
 }

@@ -22,6 +22,10 @@ public struct SettingsSourceAttribution: Identifiable, Equatable {
     public let title: String
     public let detail: String
     public let sourceURL: String
+    /// When set, the about page paints this line and does not offer 复制来源地址.
+    /// Lucide at pages/shezhi/about/index.wxml (de13d8e3) is plain text, not a copy control.
+    public var plainLine: String? = nil
+    public var offersCopy: Bool { plainLine == nil }
     public var copyTitleKey: String { "settingsNative.attribution.copy.\(id)" }
     /// Exact Flutter settings-page attribution; retain offline. No third-party artwork is imported.
     public static let all: [Self] = [
@@ -29,11 +33,27 @@ public struct SettingsSourceAttribution: Identifiable, Equatable {
               detail: "作者：Delapouite、Lorc、Skoll、Sbed、Quoting、Lord Berandas", sourceURL: "https://game-icons.net/"),
         .init(id: "ansimuz", title: "像素城市场景 · Luis Zuno（ansimuz）· CC0 1.0",
               detail: "底图：Synth Cities、Warped City、Warped Miami Synth", sourceURL: "https://ansimuz.itch.io/"),
-        // MP pages/shezhi/about/index.wxml:39-43: the app ships the Lucide feature icons (icon_lc_*), so the ISC credit stays.
+        // MP pages/shezhi/about/index.wxml: the Lucide block keeps its name and copyright body,
+        // then a plain source line. No copy control.
         .init(id: "lucide", title: "Lucide 图标 · ISC License",
               detail: "Lucide Contributors；部分图形源自 Feather · Cole Bemis · MIT License。完整版权与许可声明随图标文件保留。",
-              sourceURL: "https://lucide.dev/license")
+              sourceURL: "https://lucide.dev/license",
+              plainLine: "来源：lucide.dev · 许可：lucide.dev/license")
     ]
+}
+
+/// Credits that are plain lines on pages/shezhi/about. Kept off `SettingsSourceAttribution.all`
+/// so the three copyable source rows stay the offline game-icons / ansimuz / Lucide records.
+public struct SettingsPlainCreditLine: Identifiable, Equatable {
+    public let id: String
+    public let title: String
+    public let detail: String
+    /// pages/shezhi/about/index.wxml long-cang block (de13d8e3). No source address and no copy control.
+    public static let longCang = Self(
+        id: "longcang",
+        title: "龙藏体 Long Cang · SIL Open Font License 1.1",
+        detail: "Copyright 2018 The LongCang Project Authors · 设计：ZhongQi。故事正文所用字体。"
+    )
 }
 public enum SettingsSourceContact {
     /// CN source only. Do not silently advertise this contact as a US support service.

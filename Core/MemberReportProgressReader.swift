@@ -30,6 +30,9 @@ import FoundationNetworking
     public static let maximumBytes = 8_388_608
     public static let maximumRecords = 10_000
     public let approval: MemberReportProgressApproval
+    /// Non-empty server `msg` from the latest read whose business code was not 200, 0, 401, or 403.
+    /// Nil when that sentence was absent, so the page keeps its catalog subtitle.
+    public private(set) var failureMessage: String?
     private let transport: any HTTPTransport
     private let current: () -> RuntimeDependencyContext?
     private let selected: (RuntimeDependencyContext) -> MemberReportProgressApproval?
@@ -61,6 +64,7 @@ import FoundationNetworking
     }
     private func read<T: Decodable>(_ route: MemberReportProgressRoute) async throws -> T {
         try Task.checkCancellation()
+        failureMessage = nil
         guard route.isValid, allows(route.capability) else { throw MemberReportProgressFailure.disabled }
         var request = URLRequest(url: approval.context.baseURL.appendingPathComponent(route.path))
         request.httpMethod = "GET"; request.httpShouldHandleCookies = false; request.cachePolicy = .reloadIgnoringLocalCacheData
@@ -83,11 +87,34 @@ import FoundationNetworking
         guard (200..<300).contains(response.1) else { throw MemberReportProgressFailure.unavailable }
         guard response.0.count <= Self.maximumBytes else { throw MemberReportProgressFailure.oversized }
         guard let text = String(data: response.0, encoding: .utf8), (try? ContentDraftJSON.parse(text)) != nil,
-              let status = try? JSONDecoder().decode(Status.self, from: response.0) else { throw MemberReportProgressFailure.malformed }
+              let status = try? JSONDecoder().decode(Status.self, from: response.0) else {
+            failureMessage = serverSentence(in: response.0)
+            throw MemberReportProgressFailure.malformed
+        }
         if status.code == 401 || status.code == 403 { throw denied() }
-        guard status.code == 200 else { throw MemberReportProgressFailure.unavailable }
+        guard status.code == 200 else {
+            failureMessage = serverSentence(in: response.0)
+            throw MemberReportProgressFailure.unavailable
+        }
         guard let value = try? JSONDecoder().decode(Envelope<T>.self, from: response.0).data else { throw MemberReportProgressFailure.malformed }
+        failureMessage = nil
         return value
+    }
+    /// Page `errorSub`: the server `msg` only when the business code is a real failure.
+    /// Code 200 keeps “操作成功” off the error line. 401/403 stay the no-permission state. A blank msg stays nil.
+    private func serverSentence(in data: Data) -> String? {
+        guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let raw = object["code"], let code = integerCode(raw),
+              code != 0, code != 200, code != 401, code != 403,
+              let msg = object["msg"] as? String else { return nil }
+        let text = msg.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
+    }
+    private func integerCode(_ value: Any) -> Int? {
+        if let text = value as? String { return Int(text) }
+        guard let number = value as? NSNumber else { return nil }
+        if CFGetTypeID(number) == CFBooleanGetTypeID() { return nil }
+        return number.intValue
     }
     public func history() async throws -> [MemberReportProgressRecord] {
         let result: [MemberReportProgressRecord] = try await read(.history)

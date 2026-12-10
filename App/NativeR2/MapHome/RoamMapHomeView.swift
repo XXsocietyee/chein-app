@@ -42,6 +42,12 @@ struct RoamMapHomeDependencies {
     /// MP pages/roam/index `unfinishedRoam` / `recoveryError`: the local journal read that turns 开始漫游 into
     /// 继续漫游 and shows 上次漫游需要确认. nil hides both, as before.
     var experienceReader: (any RoamExperienceReading)? = nil
+    /// 圣诞寻树 (wave 2): the route's topic page (`SessionTopicDetailView` → `TopicDetailView`). Nil hides the entry.
+    var xmasTopicDestination: ((Int) -> AnyView)? = nil
+    /// True once the hunt's topics are published (the MP shows its card only then).
+    var xmasHuntLive: (() async -> Bool)? = nil
+    /// Account key for this device's 继续 row and 我的圣诞卡.
+    var xmasAccount: String = ""
 }
 
 /// Native r2 漫游 tab root: a full-screen MapKit `Map` and one persistent bottom panel (Apple Maps detents).

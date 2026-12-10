@@ -26,6 +26,18 @@ extension EnvironmentValues {
     }
 }
 
+/// Talent list `interactive-club`: the club name opens `pages/club/detail/index?id=`.
+/// The session host supplies the club page. A host without it leaves the key nil.
+private struct SquareClubDestinationKey: EnvironmentKey {
+    static let defaultValue: ((Int) -> AnyView)? = nil
+}
+extension EnvironmentValues {
+    var squareClubDestination: ((Int) -> AnyView)? {
+        get { self[SquareClubDestinationKey.self] }
+        set { self[SquareClubDestinationKey.self] = newValue }
+    }
+}
+
 /// Pushes the play page for a selected related topic (試玩), fenced by the same read scopes as the topic push.
 @MainActor struct SquarePlayPushModifier: ViewModifier {
     @Binding var selection: SquareRelatedTopicSelection?

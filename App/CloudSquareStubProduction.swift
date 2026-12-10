@@ -83,7 +83,7 @@ enum SquarePublicLinkCopy {
 
     func record(_ post: SquarePost) {
         adoptOwner()
-        guard owner != nil, post.memberID > 0, let flag = post.isFollowTheUser else { return }
+        guard owner != nil, post.memberID > 0, let flag = post.followsAuthor else { return }
         let previous = serverFlag[post.memberID]
         serverFlag[post.memberID] = flag
         if previous != Optional(flag) || displayFlag[post.memberID] == nil { displayFlag[post.memberID] = flag }

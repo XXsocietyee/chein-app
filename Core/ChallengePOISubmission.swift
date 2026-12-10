@@ -3,8 +3,9 @@ import Foundation
 // MARK: - POI challenge submit (injected writer, gated by default)
 // Request shape matches pages/play/poi-challenge/index.js `_submit`:
 // POST /api/city/nodes/{id}/complete  { lat, lng, answer, photoUrl, code }.
-// Success needs `data.needRedeem` (Bool) in the response, exactly like the mini; anything else is
-// "not confirmed" and keeps the duplicate-submit lock. The default writer sends nothing.
+// Success needs `data.needRedeem` (Bool) in the response, exactly like the mini.
+// A `REJECTIONS` message settles a wrong answer. Anything else is unconfirmed and can be sent again.
+// The default writer sends nothing.
 
 public struct ChallengePOICompleteRequest: Equatable {
     public let path: String
@@ -38,20 +39,6 @@ public struct GatedChallengePOIWriter: ChallengePOIWriting {
 
 /// Live HTTP writer for `POST /api/city/nodes/{id}/complete`, ported from `pages/play/poi-challenge/index.js`.
 public struct ChallengePOIHTTPWriter: ChallengePOIWriting {
-    private static let prewriteRejectionMessages: Set<String> = [
-        "离据点太远,请到店后再完成",
-        "离据点太远，请到店后再完成",
-        "答案不正确",
-        "请上传拍照打卡照片",
-        "照片地址不合法,请重新上传",
-        "照片地址不合法，请重新上传",
-        "照片未上传成功或不属于当前账号，请重新拍摄上传",
-        "照片校验暂不可用，请稍后重试",
-        "据点未开放或已下线",
-        "节点未上线",
-        "缺少定位",
-    ]
-
     private let configuration: @Sendable () async -> APIConfiguration?
     private let transport: any HTTPTransport
     private let tokenProvider: @Sendable () async -> String?
@@ -106,26 +93,29 @@ public struct ChallengePOIHTTPWriter: ChallengePOIWriting {
             let (data, httpStatus) = try await transport.send(urlRequest)
             return Self.classifyHTTPResult(statusCode: httpStatus, data: data)
         } catch {
-            return .unconfirmed(message: W8Text.t("网络异常，请重试", "Network error. Please retry."))
+            return .unconfirmed(message: ChallengePOIRules.networkFailureNotice)
         }
     }
 
+    /// Live `sendRequest` split: HTTP 200 is `success`; any other status is `successStatusAbnormal`; a thrown
+    /// transport error is `fail` (handled by `complete`). A receipt is code 200 and a boolean `needRedeem`.
+    /// A real rejection is a `REJECTIONS` message. Other success-callback bodies use the fixed unconfirmed sentence.
     public static func classifyHTTPResult(statusCode httpStatus: Int, data: Data) -> ChallengePOIWriteOutcome {
-        guard let root = try? JSONDecoder().decode(PlayWireValue.self, from: data) else {
-            return .unconfirmed(message: W8Text.t("结果还没确认，请稍后重试", "Result is not confirmed yet. Please try again."))
-        }
+        let root = (try? JSONDecoder().decode(PlayWireValue.self, from: data)) ?? .null
         let code = root["code"].tolerantInteger
-        let msg = root["msg"].text?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rawMsg = root["msg"].text?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanMsg = (rawMsg?.isEmpty == false) ? rawMsg : nil
         let payload = root["data"]
-        if (200...299).contains(httpStatus), code == 200, payload["needRedeem"].bool != nil {
+        let rejection = cleanMsg.flatMap { ChallengePOIRules.rejectionMessages.contains($0) ? $0 : nil }
+        if httpStatus != 200 {
+            if let rejection { return .rejected(message: rejection) }
+            return .unconfirmed(message: cleanMsg ?? ChallengePOIRules.unconfirmedNotice)
+        }
+        if code == 200, payload["needRedeem"].bool != nil {
             return .success(data: payload)
         }
-        let cleanMsg = msg?.isEmpty == false ? msg! : nil
-        if code.map(ChallengePOIRules.isPrewriteRejection) == true
-            || (cleanMsg.map { prewriteRejectionMessages.contains($0) } == true) {
-            return .rejected(message: cleanMsg ?? W8Text.t("未通过挑战，请核对后重试", "Challenge not passed. Check and try again."))
-        }
-        return .unconfirmed(message: cleanMsg ?? W8Text.t("结果还没确认，请稍后重试", "Result is not confirmed yet. Please try again."))
+        if let rejection { return .rejected(message: rejection) }
+        return .unconfirmed(message: ChallengePOIRules.unconfirmedNotice)
     }
 }
 
@@ -173,8 +163,9 @@ public enum ChallengePOIRequestBuilder {
         switch await writer.complete(request) {
         case .success(let data):
             guard data["needRedeem"].bool != nil else {
-                coordinator.applyCompletionResult(code: 500, data: data, message: nil)
-                state = .unconfirmed(coordinator.errorMessage)
+                let notice = ChallengePOIRules.unconfirmedNotice
+                coordinator.applyCompletionResult(code: 500, data: data, message: notice)
+                state = .unconfirmed(notice)
                 return
             }
             coordinator.applyCompletionResult(code: 200, data: data, message: nil)
@@ -190,7 +181,7 @@ public enum ChallengePOIRequestBuilder {
             }
         case .unconfirmed(let message):
             coordinator.applyCompletionResult(code: 500, data: .null, message: message)
-            state = .unconfirmed(coordinator.errorMessage)
+            state = .unconfirmed(message)
         case .unavailable:
             state = .unavailable
         }

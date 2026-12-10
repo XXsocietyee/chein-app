@@ -12,11 +12,10 @@ import SwiftUI
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.couponCodeFactory) private var makeCode
     @State private var filter = AccountCollectionCouponFilter.all
-    @State private var searchText = ""
-    @State private var submittedQuery = ""
     @State private var needsReturnRefresh = false
-    private var key: AccountCollectionLoadKey { AccountCollectionLoadKey(reader: reader, query: submittedQuery) }
-    private var request: OwnedCouponReadRequest { .list(ownerScope: key.scope, keyword: submittedQuery.isEmpty ? nil : submittedQuery) }
+    /// The live wallet always posts `keyword: ''`. There is no search field on the page.
+    private var key: AccountCollectionLoadKey { AccountCollectionLoadKey(reader: reader, query: "") }
+    private var request: OwnedCouponReadRequest { .list(ownerScope: key.scope, keyword: nil) }
     private func activePermit(foreground: Bool) -> OwnedCouponReadLifetime? {
         viewPresentation.permit ?? viewPresentation.begin(model: model, request: request, foreground: foreground)
     }
@@ -34,7 +33,6 @@ import SwiftUI
         let offeredRequest = request
         return ScrollView {
             VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                headerSection
                 if !reader.isAuthenticated {
                     AccountCollectionIssueView(issue: .login, couponWallet: true)
                         .frame(maxWidth: .infinity)
@@ -46,7 +44,9 @@ import SwiftUI
                 } else {
                     filterPillsRow
                     if model.isLoading || model.loadedRequest != offeredRequest {
+                        // scene-game-coupon-wallet: cy-skeleton type="card" count="3".
                         VStack(spacing: CYDS.Space.x3) {
+                            CYSkeleton(variant: .card, label: "accountCollection.loading")
                             CYSkeleton(variant: .card, label: "accountCollection.loading")
                             CYSkeleton(variant: .card, label: "accountCollection.loading")
                         }
@@ -61,7 +61,7 @@ import SwiftUI
                     } else if let coupons = model.rows(for: offeredRequest) {
                         let rows = coupons.filter { filter.includes($0) }
                         if rows.isEmpty {
-                            emptyStateView(isUnfiltered: filter == .all && submittedQuery.isEmpty)
+                            emptyStateView(isUnfiltered: filter == .all)
                         } else {
                             let selections = model.selections(for: offeredRequest, filter: filter)
                             LazyVStack(spacing: CYDS.Space.x3) {
@@ -82,21 +82,6 @@ import SwiftUI
         .cyDomainScreen(.player)
         .cyPageTitle("accountCollection.coupons.title")
         .cyHideTabBar()
-        .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("accountCollection.coupons.search"))
-        .onSubmit(of: .search) { submittedQuery = searchText }
-        .onChange(of: searchText) { _, text in
-            if text.isEmpty, !submittedQuery.isEmpty { submittedQuery = "" }
-        }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    let permit = activePermit(foreground: scenePhase == .active)
-                    model.schedule(request: offeredRequest, reader: reader, presentation: permit)
-                } label: { Label("accountCollection.refresh", systemImage: "arrow.clockwise") }
-                    .disabled(model.isLoading || !reader.isAuthenticated || !reader.isConfigured)
-                    .accessibilityIdentifier("accountCollection.coupons.refresh")
-            }
-        }
         .onAppear {
             guard let permit = appearance.begin(model: model, request: offeredRequest, foreground: scenePhase == .active) else { return }
             if needsReturnRefresh {
@@ -138,13 +123,6 @@ import SwiftUI
         }
     }
 
-    private var headerSection: some View {
-        Text("accountCollection.coupons.title")
-            .cyText(.pageTitle)
-            .foregroundStyle(CYDS.Tone.text)
-            .accessibilityAddTraits(.isHeader)
-    }
-
     private var filterPillsRow: some View {
         HStack(spacing: CYDS.Space.x1) {
             ForEach(AccountCollectionCouponFilter.allCases) { option in
@@ -176,14 +154,11 @@ import SwiftUI
 
     @ViewBuilder
     private func emptyStateView(isUnfiltered: Bool) -> some View {
+        // cy-empty title only: 这里还没有优惠券 / 当前筛选暂无优惠券. No subtitle.
         VStack(spacing: CYDS.Space.x2) {
             Text(isUnfiltered ? "accountCollection.coupons.empty" : "accountCollection.coupons.filteredEmpty")
                 .cyText(.sectionTitle)
                 .foregroundStyle(CYDS.Tone.text)
-                .multilineTextAlignment(.center)
-            Text(isUnfiltered ? "accountCollection.coupons.emptyHint" : "accountCollection.coupons.filteredEmptyHint")
-                .cyText(.bodyCompact)
-                .foregroundStyle(CYDS.Tone.text2)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -202,13 +177,13 @@ import SwiftUI
                 NavigationLink {
                     OwnedCouponCodeDestinationView(destination: destination, reader: reader, factory: makeCode).id(destination.id)
                 } label: {
-                    AccountCollectionCouponRow(coupon: coupon, showsCodeFooter: true)
+                    AccountCollectionCouponRow(coupon: coupon, showsCodeFooter: true, walletList: true)
                 }
             } else {
                 NavigationLink {
                     AccountCollectionCouponDetailView(selection: selection, reader: reader).id(selection.id)
                 } label: {
-                    AccountCollectionCouponRow(coupon: coupon)
+                    AccountCollectionCouponRow(coupon: coupon, walletList: true)
                 }
             }
         }
@@ -220,7 +195,8 @@ import SwiftUI
         )
         .overlay(
             RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-                .strokeBorder(coupon.status == .unused ? CYDS.Tone.hairline : Color.clear, lineWidth: CYDS.Size.hairline * 2)
+                // `_isUsable` is unused and already started. A future coupon keeps the plain card border.
+                .strokeBorder(coupon.status == .unused && coupon.futureStartDay(relativeTo: Date()) == nil ? CYDS.Tone.hairline : Color.clear, lineWidth: CYDS.Size.hairline * 2)
         )
         .overlay(alignment: Alignment(horizontal: .trailing, vertical: .couponShopLine)) {
             AccountCollectionCouponNavigateButton(coupon: coupon)
@@ -234,7 +210,10 @@ struct AccountCollectionCouponRow: View {
     let coupon: AccountCollectionCoupon
     /// MKT-8-1: list rows that open the code directly say so (出示核销码 / 查看可用时间).
     var showsCodeFooter = false
+    /// The wallet card (scene-game-coupon-wallet). The detail reuses this row and keeps its own date block.
+    var walletList = false
     @Environment(\.locale) private var locale
+    @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
     /// a11y-dt r3: at accessibility sizes the badge goes under the name instead of squeezing it to a few letters a line.
     private var head: AnyLayout {
@@ -262,7 +241,11 @@ struct AccountCollectionCouponRow: View {
                     .foregroundStyle(CYDS.Tone.text)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                CYSemanticStatusBadge(statusKind, title: statusTitle)
+                if walletList {
+                    WalletCouponStatusBadge(status: coupon.status, title: statusTitle)
+                } else {
+                    CYSemanticStatusBadge(statusKind, title: statusTitle)
+                }
             }
             if let description = coupon.displayDescription, !description.isEmpty {
                 Text(verbatim: description)
@@ -272,12 +255,14 @@ struct AccountCollectionCouponRow: View {
             }
             // mp-mine r3: MP wallet-card order — head, description, shop address (导航 on the same line), then the date foot.
             if coupon.shopAddress != nil {
-                AccountCollectionCouponShopLine(coupon: coupon)
-                    .padding(.trailing, coupon.hasShopNavigation ? 96 : 0)
-                    .frame(minHeight: coupon.hasShopNavigation ? CYDS.Size.touch : 0)
+                AccountCollectionCouponShopLine(coupon: coupon, plain: walletList, open: walletList ? { openShop() } : nil)
+                    .padding(.trailing, walletList && coupon.hasShopNavigation ? 96 : 0)
+                    .frame(minHeight: walletList && coupon.hasShopNavigation ? CYDS.Size.touch : 0)
                     .alignmentGuide(.couponShopLine) { d in d[VerticalAlignment.center] }
             }
-            if let day = coupon.futureStartDay(relativeTo: Date()) {
+            if walletList {
+                walletFoot
+            } else if let day = coupon.futureStartDay(relativeTo: Date()) {
                 Text("accountCollection.coupon.startsLater")
                     .cyText(.meta)
                     .foregroundStyle(CYDS.Tone.warning)
@@ -286,43 +271,92 @@ struct AccountCollectionCouponRow: View {
                 QuestifyMetadataLine(label: "accountCollection.coupon.validFrom", value: appLocalized("couponWallet.validFrom \(day)", locale: locale),
                                      systemImage: "calendar.badge.clock")
             }
-            // MP: an invalid coupon replaces the date line with 该券已被平台手动失效.
-            if coupon.status == .invalid {
-                Text("accountCollection.coupon.invalidHint")
-                    .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.text2)
-            }
-            // Otherwise an unknown end date is an em dash, as in the mini-program.
-            if coupon.status != .invalid {
-                HStack(alignment: .center, spacing: CYDS.Space.x2) {
-                    // MP `有效期至 {day}`; an unknown end date stays the bare em dash.
-                    QuestifyMetadataLine(label: "accountCollection.coupon.validUntil",
-                                         value: AccountCollectionCoupon.calendarDay(coupon.endTime).map { appLocalized("couponWallet.validUntil \($0)", locale: locale) } ?? "—",
-                                         systemImage: "calendar")
-                    if showsCodeFooter {
-                        Spacer(minLength: 0)
-                        HStack(spacing: CYDS.Space.x1) {
-                            Label(coupon.futureStartDay(relativeTo: Date()) != nil ? "accountCollection.coupon.viewAvailability" : "couponCode.show",
-                                  systemImage: coupon.futureStartDay(relativeTo: Date()) != nil ? "calendar" : "qrcode")
-                                .cyText(.label)
-                                .foregroundStyle(CYDS.Tone.text)
-                            Image(systemName: "chevron.right")
-                                .cyText(.caption)
-                                .foregroundStyle(CYDS.Tone.text2)
-                                .accessibilityHidden(true)
-                        }
-                        .accessibilityIdentifier("accountCollection.coupon.codeFooter")
-                    }
+            if !walletList {
+                // MP: an invalid coupon replaces the date line with 该券已被平台手动失效.
+                if coupon.status == .invalid {
+                    Text("accountCollection.coupon.invalidHint")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
                 }
-            } else if showsCodeFooter {
-                Label(coupon.futureStartDay(relativeTo: Date()) != nil ? "accountCollection.coupon.viewAvailability" : "couponCode.show",
-                      systemImage: coupon.futureStartDay(relativeTo: Date()) != nil ? "calendar" : "qrcode")
-                    .cyText(.label)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .accessibilityIdentifier("accountCollection.coupon.codeFooter")
+                // Otherwise an unknown end date is an em dash, as in the mini-program.
+                if coupon.status != .invalid {
+                    HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                        // MP `有效期至 {day}`; an unknown end date stays the bare em dash.
+                        QuestifyMetadataLine(label: "accountCollection.coupon.validUntil",
+                                             value: AccountCollectionCoupon.calendarDay(coupon.endTime).map { appLocalized("couponWallet.validUntil \($0)", locale: locale) } ?? "—",
+                                             systemImage: "calendar")
+                        if showsCodeFooter {
+                            Spacer(minLength: 0)
+                            codeFooter
+                        }
+                    }
+                } else if showsCodeFooter {
+                    codeFooter
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// scene-game-coupon-wallet `_dateText`: invalid replaces the line; a future start is
+    /// `{day} 起可用 · 有效期至 {day}`; a missing end date is an em dash, never 0.
+    private var walletDateLine: String {
+        if coupon.status == .invalid {
+            return appLocalized("accountCollection.coupon.invalidHint", locale: locale)
+        }
+        let end = AccountCollectionCoupon.calendarDay(coupon.endTime)
+            .map { appLocalized("couponWallet.validUntil \($0)", locale: locale) } ?? "—"
+        if let day = coupon.futureStartDay(relativeTo: Date()) {
+            return appLocalized("couponWallet.validFrom \(day)", locale: locale) + " · " + end
+        }
+        return end
+    }
+
+    private var walletFoot: some View {
+        HStack(alignment: .center, spacing: CYDS.Space.x2) {
+            Text(verbatim: walletDateLine)
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+                .fixedSize(horizontal: false, vertical: true)
+            if showsCodeFooter {
+                Spacer(minLength: 0)
+                HStack(spacing: CYDS.Space.x1) {
+                    Text(coupon.futureStartDay(relativeTo: Date()) != nil ? "accountCollection.coupon.viewAvailability" : "couponCode.show")
+                        .cyText(.label)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                    Image(systemName: "chevron.right")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .accessibilityHidden(true)
+                }
+                .accessibilityIdentifier("accountCollection.coupon.codeFooter")
+            }
+        }
+    }
+
+    private var codeFooter: some View {
+        HStack(spacing: CYDS.Space.x1) {
+            Label(coupon.futureStartDay(relativeTo: Date()) != nil ? "accountCollection.coupon.viewAvailability" : "couponCode.show",
+                  systemImage: coupon.futureStartDay(relativeTo: Date()) != nil ? "calendar" : "qrcode")
+                .cyText(.label)
+                .foregroundStyle(CYDS.Tone.text)
+            Image(systemName: "chevron.right")
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+                .accessibilityHidden(true)
+        }
+        .accessibilityIdentifier("accountCollection.coupon.codeFooter")
+    }
+
+    /// Address opens Maps. Coordinates pin the place; an address alone is a search, as in open-address.
+    private func openShop() {
+        guard let address = coupon.shopAddress else { return }
+        if let destination = AccountCollectionCouponNavigateButton.destination(for: coupon) {
+            Task { _ = await NativePlatformMapOpener().open(destination) }
+            return
+        }
+        MyProjectAddressLink.open(address: address, name: coupon.shopName, openURL: openURL)
     }
 }
 
@@ -338,19 +372,67 @@ extension VerticalAlignment {
 /// Public shop on a received coupon. Unknown name or address is left out, never an empty place.
 struct AccountCollectionCouponShopLine: View {
     let coupon: AccountCollectionCoupon
+    /// Wallet card: the address text only. The detail keeps the storefront mark.
+    var plain = false
+    var open: (() -> Void)? = nil
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Image(systemName: "storefront").foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+            if !plain {
+                Image(systemName: "storefront").foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 // MP wallet-card__shop draws the address only; the shop name is in the 导航 label.
                 if let address = coupon.shopAddress {
-                    Text(verbatim: address).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
-                        .fixedSize(horizontal: false, vertical: true)
+                    addressText(address)
                 }
             }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: plain ? .contain : .combine)
         .accessibilityIdentifier("accountCollection.coupon.shop")
+    }
+    @ViewBuilder private func addressText(_ address: String) -> some View {
+        let text = Text(verbatim: address).cyText(plain ? .caption : .bodyCompact).foregroundStyle(CYDS.Tone.text2)
+            .fixedSize(horizontal: false, vertical: true)
+        if let open {
+            Button(action: open) { text }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("accountCollection.coupon.openInMaps") + Text(verbatim: " ") + Text(verbatim: coupon.shopName ?? address))
+        } else {
+            text
+        }
+    }
+}
+
+/// cy-badge status pill. Unused is info + an info mark, invalid is danger + a warning mark,
+/// and used / expired / unknown are a neutral word with no icon (the badge forbids a status dot).
+private struct WalletCouponStatusBadge: View {
+    let status: AccountCollectionCouponStatus
+    let title: String
+    @Environment(\.cyPalette) private var palette
+    var body: some View {
+        let tone: CYStatusTone = switch status {
+        case .unused: .info
+        case .invalid: .danger
+        default: .neutral
+        }
+        let colors = CYStatusChip.tokens(for: tone, in: palette)
+        HStack(spacing: CYDS.Space.x1) {
+            if let symbol {
+                Image(systemName: symbol).imageScale(.small).accessibilityHidden(true)
+            }
+            Text(verbatim: title).cyText(.label)
+        }
+        .foregroundStyle(colors.foreground)
+        .padding(.horizontal, CYDS.Space.x2)
+        .padding(.vertical, CYDS.Space.x1)
+        .background(Capsule().fill(colors.background))
+    }
+    private var symbol: String? {
+        switch status {
+        case .unused: return "info.circle"
+        case .invalid: return "exclamationmark.triangle"
+        default: return nil
+        }
     }
 }
 
@@ -359,12 +441,13 @@ struct AccountCollectionCouponShopLine: View {
 struct AccountCollectionCouponNavigateButton: View {
     let coupon: AccountCollectionCoupon
     @Environment(\.dynamicTypeSize) private var typeSize
-    private var destination: PlatformMapDestination? {
+    static func destination(for coupon: AccountCollectionCoupon) -> PlatformMapDestination? {
         guard coupon.hasShopNavigation else { return nil }
         let value = PlatformMapDestination(name: coupon.shopName ?? coupon.shopAddress ?? "", address: coupon.shopAddress,
                                            latitude: coupon.shopLatitude, longitude: coupon.shopLongitude)
         return value.hasCoordinates ? value : nil
     }
+    private var destination: PlatformMapDestination? { Self.destination(for: coupon) }
     var body: some View {
         if let destination {
             Button {
@@ -372,19 +455,26 @@ struct AccountCollectionCouponNavigateButton: View {
             } label: {
                 navigateLabel
             }
-            .buttonStyle(.cy(.link))
-            .padding(.vertical, 8)
+            .buttonStyle(.plain)
+            .foregroundStyle(CYDS.Tone.text)
+            .padding(.horizontal, CYDS.Space.x3)
+            .frame(minHeight: CYDS.Size.touch)
+            .background(Capsule().fill(CYDS.Tone.raised))
             .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
             .accessibilityIdentifier("accountCollection.coupon.list.navigate")
         }
     }
     /// G6-a11y: at accessibility sizes the capsule keeps to its icon so it fits the row's reserved trailing space
     /// instead of covering the shop address; VoiceOver still reads the full label.
+    /// The live control is a pin + 导航.
     @ViewBuilder private var navigateLabel: some View {
         if typeSize.isAccessibilitySize {
-            Label("accountCollection.coupon.navigate", systemImage: "arrow.triangle.turn.up.right.diamond").labelStyle(.iconOnly)
+            Label("accountCollection.coupon.navigate", systemImage: "mappin").labelStyle(.iconOnly)
         } else {
-            Label("accountCollection.coupon.navigate", systemImage: "arrow.triangle.turn.up.right.diamond")
+            Label("accountCollection.coupon.navigate", systemImage: "mappin")
+                .cyText(.caption)
+                .fontWeight(.semibold)
+                .foregroundStyle(CYDS.Tone.text)
         }
     }
 }

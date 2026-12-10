@@ -597,7 +597,6 @@ struct ProfileEditView: View {
     }
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.locale) private var locale
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -637,7 +636,7 @@ struct ProfileEditView: View {
     }
     /// A3-09: names for the route-preference chips (`discoveryCategories(type: 1)`, the picker's own read).
     @State private var preferenceNames: [Int: String] = [:]
-    /// Nil when the stored `tagIds` is unreadable: the count is then an em dash, never a stand-in 0.
+    /// Nil when the stored `tagIds` is unreadable. The row paints 未填写, the same as an empty list, never a count of 0.
     private var selectedPreferences: [Int]? {
         model.draft.routePreferenceIDs ?? ProfilePreferenceRemoval.parse(model.coordinator.snapshot?.tagIds ?? "")
     }
@@ -716,10 +715,6 @@ struct ProfileEditView: View {
         .background(CYDS.Tone.bg)
     }
 
-    private var citySignatureTitle: Text {
-        Text("profile.edit.citySignature")
-    }
-
     private var rowDivider: some View {
         Divider().overlay(CYDS.Tone.hairline)
     }
@@ -738,14 +733,19 @@ struct ProfileEditView: View {
     }
 
     @ViewBuilder private var loadedProfileSections: some View {
-        // Mini-program pages/gerenziliao 1:1 order: centered avatar hero, then borderless divider rows
-        // (昵称, 手机号, 城市签名, 探索作品, 联系二维码, 路线偏好).
+        // Mini-program pages/gerenziliao order: centered avatar and name, then 更换背景, then the rows
+        // (昵称, 手机号, 个人介绍, 探索作品, 联系二维码, 路线偏好).
         ProfileAvatarHeroView(model: model, reader: savedMedia?.avatar)
         if let avatarDependencies {
             ProfileAvatarDraftSection(model: model, dependencies: avatarDependencies)
                 .padding(.horizontal, CYDS.Space.pageX)
         }
         ProfileCurrentReviewNotice(model: model, reader: currentReviewReader, owner: currentReviewNotice)
+        if let owner = localCoverOwner, let reader = localCoverReader {
+            // gerenziliao.wxml:35-37: 更换背景 sits under the name. Other hosts keep their own cover label.
+            ProfileLocalCoverSection(owner: owner, reader: reader, editTitle: "profile.edit.changeBackground", showsHeading: false)
+                .frame(maxWidth: .infinity)
+        }
 
         VStack(alignment: .leading, spacing: 0) {
             // 1. 昵称
@@ -757,8 +757,8 @@ struct ProfileEditView: View {
             phoneRow
             rowDivider
 
-            // 3. 城市签名
-            dividerTextFieldRow(.introduction, title: citySignatureTitle, value: model.displayedIntroduction)
+            // 3. 个人介绍 (gerenziliao.wxml:45,49)
+            dividerTextFieldRow(.introduction, title: Text("profile.edit.introduction"), value: model.displayedIntroduction)
                 .disabled(!model.canBeginTextEdit)
             rowDivider
 
@@ -990,6 +990,13 @@ struct ProfileEditView: View {
                         .foregroundStyle(CYDS.Tone.text2)
                         .accessibilityIdentifier("profile.edit.saving")
                 }
+                if savingProfile || saveSucceeded {
+                    // gerenziliao.wxml:81-82: the save progress keeps this line under 正在保存资料 and 资料已保存.
+                    Text("profile.edit.stayOnPage")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("profile.edit.stayOnPage")
+                }
                 if let remote = model.coordinator.remoteMessage {
                     Text(verbatim: remote).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                 }
@@ -1020,7 +1027,8 @@ struct ProfileEditView: View {
             .padding(.horizontal, CYDS.Space.pageX)
         }
         if model.busy, model.coordinator.snapshot != nil {
-            CYLoadingState(messageIdentifier: "profile.edit.busy")
+            // gerenziliao.wxml:16 / js getUserData: a refresh of an already loaded profile paints this line and keeps the form.
+            CYLoadingState("profile.edit.confirming", messageIdentifier: "profile.edit.busy")
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, CYDS.Space.pageX)
         }
@@ -1031,13 +1039,27 @@ struct ProfileEditView: View {
         .cyPushedChrome(domain: .player)
         .cyFloatingPrimary {
             if model.coordinator.identity != nil, model.coordinator.isConfigured, model.coordinator.snapshot != nil {
-                CYSubmitButton("profile.edit.review", doneTitle: "profile.edit.saved", phase: submitPhase, kind: .primary, fullWidth: true) {
-                    Task { await saveProfile() }
+                // gerenziliao.wxml:94-95: the bar reads 保存, and 保存中… while saveInfo is in flight.
+                if savingProfile {
+                    Button {} label: {
+                        HStack(spacing: CYDS.Space.x2) {
+                            ProgressView()
+                            Text("profile.edit.savingButton")
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.cy(.primary, fullWidth: true))
+                    .disabled(true)
+                    .accessibilityIdentifier("profile.edit.review")
+                } else {
+                    CYSubmitButton("profile.edit.review", doneTitle: "profile.edit.saved", phase: submitPhase, kind: .primary, fullWidth: true) {
+                        Task { await saveProfile() }
+                    }
+                    .disabled(model.busy || model.coordinator.isLocked || !model.draft.isValid
+                              || model.textEdit != nil || !(model.coordinator.snapshot.map { model.draft.hasChanges(comparedTo: $0) } ?? false))
+                    .accessibilityIdentifier("profile.edit.review")
+                    .sensoryFeedback(.selection, trigger: model.confirmation?.id)
                 }
-                .disabled(model.busy || model.coordinator.isLocked || !model.draft.isValid
-                          || model.textEdit != nil || !(model.coordinator.snapshot.map { model.draft.hasChanges(comparedTo: $0) } ?? false))
-                .accessibilityIdentifier("profile.edit.review")
-                .sensoryFeedback(.selection, trigger: model.confirmation?.id)
             }
         }
         .background(ProfileAvatarOwnerAnchor(model: model).frame(width: 0, height: 0))
@@ -1278,7 +1300,8 @@ struct ProfileEditView: View {
 
     var body: some View {
         let load = Load(key: key, lifetime: visibility.lifetime)
-        VStack(spacing: 0) {
+        let shownName = model.displayedName.trimmingCharacters(in: .whitespacesAndNewlines)
+        VStack(spacing: CYDS.Space.x3) {
             Group {
                 if let stagedPreview {
                     Image(uiImage: stagedPreview)
@@ -1298,12 +1321,24 @@ struct ProfileEditView: View {
             .clipShape(Circle())
             .overlay(Circle().strokeBorder(CYDS.Tone.warning, lineWidth: 2))
             .overlay(alignment: .bottomTrailing) { editBadge }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("profile.currentAvatar.saved", tableName: "ProfileCurrentMediaUI"))
+            .accessibilityIdentifier("profile.avatar.current")
+            // gerenziliao.wxml:31 `userInfo.name || '城瘾玩家'`.
+            Group {
+                if shownName.isEmpty {
+                    Text("member.card.defaultName", tableName: "MemberProfile")
+                } else {
+                    Text(verbatim: shownName)
+                }
+            }
+            .cyText(.sectionTitle, weight: .semibold)
+            .foregroundStyle(CYDS.Tone.text)
+            .multilineTextAlignment(.center)
+            .accessibilityIdentifier("profile.avatar.current.name")
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, CYDS.Space.x5)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("profile.currentAvatar.saved", tableName: "ProfileCurrentMediaUI"))
-        .accessibilityIdentifier("profile.avatar.current")
         .privacySensitive()
         .task(id: load) {
             guard !Task.isCancelled, visibility.matches(load.lifetime), self.key == load.key else { return }

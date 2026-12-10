@@ -57,7 +57,7 @@ public struct OfficialEventService {
     }
     public func partyInbox(token: String) async throws -> [OfficialPartyInvite] {
         try requireToken(token)
-        let value: InboxPayload = try await get("api/official/v2/party-inbox", token: token)
+        let value: InboxPayload = try await get("api/official/v2/party-inbox", token: token, explainInbox: true)
         var seen = Set<Int>()
         return value.rows.filter { $0.id > 0 && seen.insert($0.id).inserted }
     }
@@ -85,7 +85,7 @@ public struct OfficialEventService {
         var seen = Set<Int>()
         return rows.filter { $0.isCompleteRecord && seen.insert($0.id).inserted }
     }
-    private func get<T: Decodable>(_ path: String, city: String? = nil, token: String?, missingEvent: Bool = false, missingBroadcast: Bool = false) async throws -> T {
+    private func get<T: Decodable>(_ path: String, city: String? = nil, token: String?, missingEvent: Bool = false, missingBroadcast: Bool = false, explainInbox: Bool = false) async throws -> T {
         if let token { try requireToken(token) }
         guard var components = URLComponents(url: configuration.baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false) else { throw APIError.invalidRequest }
         if let city { components.queryItems = [URLQueryItem(name: "city", value: city)] }
@@ -105,6 +105,8 @@ public struct OfficialEventService {
         if missingEvent && (status == 404 || status == 410) { throw OfficialReadFailure.unavailable }
         guard (200..<300).contains(status) else {
             if missingBroadcast, let note = Self.trimmedServerNote(envelope?.msg) { throw OfficialReadFailure.explained(status, note) }
+            // Inbox only. A non-empty server msg is the load-failure subtitle; no msg stays httpStatus.
+            if explainInbox, let note = Self.trimmedServerNote(envelope?.msg) { throw OfficialReadFailure.explained(status, note) }
             throw APIError.httpStatus(status)
         }
         guard let code = envelope?.code else { throw APIError.malformedResponse }
@@ -114,6 +116,8 @@ public struct OfficialEventService {
             // The stats source intentionally hides ownership behind “not found”. Do not infer deletion.
             if missingBroadcast && envelope?.msg == "通知不存在" { throw OfficialReadFailure.unavailable }
             if missingBroadcast, let note = Self.trimmedServerNote(envelope?.msg) { throw OfficialReadFailure.explained(code, note) }
+            // Inbox only. Other official reads still throw rejected and drop msg.
+            if explainInbox, let note = Self.trimmedServerNote(envelope?.msg) { throw OfficialReadFailure.explained(code, note) }
             throw OfficialReadFailure.rejected(code)
         }
         do { return try JSONDecoder().decode(Envelope<T>.self, from: data).data }

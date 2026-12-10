@@ -100,13 +100,17 @@ public struct ContextualReviewStarAndPhotoComposerView: View {
 public struct MerchantApplySuccessSummaryView: View {
     /// MP `registrationId` set: 修改已保存; otherwise 报名已提交.
     public let saved: Bool
+    /// Edit of a rejected application (MP `isRejectedRegistration`): 已重新提交审核. Nil keeps 已保存.
+    public var resubmitted: Bool = false
     /// Route · chapter · stop names the link carried (MP summary card); empty hides the card.
     public let lines: [String]
     public var onViewProgress: (() -> Void)?
     public var onBackHome: (() -> Void)?
+    @Environment(\.locale) private var locale
 
-    public init(saved: Bool, lines: [String], onViewProgress: (() -> Void)?, onBackHome: (() -> Void)?) {
+    public init(saved: Bool, lines: [String], resubmitted: Bool = false, onViewProgress: (() -> Void)?, onBackHome: (() -> Void)?) {
         self.saved = saved
+        self.resubmitted = resubmitted
         self.lines = lines
         self.onViewProgress = onViewProgress
         self.onBackHome = onBackHome
@@ -114,25 +118,42 @@ public struct MerchantApplySuccessSummaryView: View {
 
     public var body: some View {
         ContentUnavailableView {
-            Label(saved ? "merchantApply.success.saved" : "merchantApply.success.title", systemImage: "checkmark.circle")
+            // MP success body (index.wxml:176): 修改已保存 / 报名已提交. The catalog key
+            // merchantApply.success.title is 你的申请已提交, which this page does not say.
+            Label {
+                Text(saved ? "merchantApply.success.saved" : "registration.result.submitted")
+            } icon: {
+                Image(systemName: "checkmark.circle")
+            }
         } description: {
             VStack(spacing: 4) {
-                // MP index.wxml:177-185: 已保存 after an edit; 主理人确认后生效，预计 1–3 天 after a create.
-                Text(saved ? "merchantApply.success.savedDetail" : "merchantApply.success.pending")
+                // MP index.wxml:177-183: rejected edit → 已重新提交审核; other edits → 已保存;
+                // a new application → 主理人确认后生效，预计 1–3 天.
+                if saved, resubmitted {
+                    Text(verbatim: locale.pick("已重新提交审核", "Sent for review again"))
+                } else if saved {
+                    Text("merchantApply.success.savedDetail")
+                } else {
+                    Text("merchantApply.success.pending")
+                }
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                     Text(verbatim: line).foregroundStyle(.secondary)
                 }
             }
         } actions: { CYStateActions {
             if let onViewProgress {
-                Button("merchantApply.success.viewProgress", action: onViewProgress)
-                    .buttonStyle(.cy(.primary, fullWidth: false))
-                    .accessibilityIdentifier("merchantApply.success.viewProgress")
+                Button(action: onViewProgress) {
+                    Text(verbatim: locale.pick("查看承接进度", "View hosting progress"))
+                }
+                .buttonStyle(.cy(.primary, fullWidth: false))
+                .accessibilityIdentifier("merchantApply.success.viewProgress")
             }
             if let onBackHome {
-                Button("merchantApply.success.backHome", action: onBackHome)
-                    .buttonStyle(.cy(.secondary, fullWidth: false))
-                    .accessibilityIdentifier("merchantApply.success.backHome")
+                Button(action: onBackHome) {
+                    Text(verbatim: locale.pick("返回商家首页", "Back to merchant home"))
+                }
+                .buttonStyle(.cy(.secondary, fullWidth: false))
+                .accessibilityIdentifier("merchantApply.success.backHome")
             }
         } }
     }

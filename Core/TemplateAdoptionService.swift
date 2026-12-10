@@ -16,6 +16,7 @@ public struct TemplateAdoptionService {
     public static let detailPath = "api/template/adoption-detail"
     public static let authorMyInfoPath = "api/template/author-myinfo"
     public static let authorInfoPath = "api/template/author-info"
+    public static let draftPath = "api/template/draft"
     public static let bindingStatusPath = "api/template/topic-template/binding-status"
     public static let bindingPath = "api/template/topic-template/binding"
     public static let saveAsPath = "api/template/topic-template/save-as"
@@ -160,6 +161,11 @@ public struct TemplateAdoptionService {
     }
 
     // MARK: Author detail (`temp/index.js`)
+
+    /// `POST /api/template/draft` with the JSON body. The same path the authoring client uses; this one sends the body as given.
+    public func postDraft(_ body: [String: SquareGovernanceJSON]) async throws -> SquareGovernanceJSON {
+        try await client.write(try client.jsonRequest(Self.draftPath, body: body))
+    }
 
     /// `author-myinfo` for my scope (owner edit), `author-info` with an empty scope otherwise.
     public func authorDetail(templateID: Int, myScope: String?) async throws -> SquareGovernanceJSON {

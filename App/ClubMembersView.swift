@@ -70,21 +70,8 @@ struct ClubMembersView<Reader: ClubReading & ObservableObject>: View {
                            return directory
                        }) { directory in
             List {
-                Section {
-                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                        ClubName(value: directory.club.name)
-                            .font(.headline)
-                            .fixedSize(horizontal: false, vertical: true)
-                        // verify-r1 2.6 / N-14: the role counts are the subtitle; the roster card moved to 报名名册.
-                        if !directory.members.isEmpty {
-                            Text(verbatim: ClubRosterCardModel.roleSummary(directory, locale: locale))
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .monospacedDigit()
-                                .accessibilityIdentifier("club.members.roleSummary")
-                        }
-                    }
-                }
+                // MP detail wxml:295-303: the expanded list is the rows (or 暂无成员). The club name and
+                // 邀请成员 stay on the overview head (wxml:258-263), which already paints them.
                 if directory.members.isEmpty {
                     ContentUnavailableView {
                         Label {
@@ -94,15 +81,13 @@ struct ClubMembersView<Reader: ClubReading & ObservableObject>: View {
                             Image(systemName: "person.3")
                         }
                     } description: {
-                        Text(directory.isReportedListUnavailable ? LocalizedStringKey("club.membersUnavailableHint") : LocalizedStringKey("club.emptyMembersHint"))
+                        // wxml:303 is a title-only empty. The unavailable hint stays when the count says members exist but the list did not arrive.
+                        if directory.isReportedListUnavailable {
+                            Text(LocalizedStringKey("club.membersUnavailableHint"))
+                        }
                     }.listRowBackground(Color.clear)
                 } else {
                     Section {
-                        // Figma 223:3698: 邀请成员 is the first row. Clubs have no invite link yet, so it shares a
-                        // text invitation (club name + how to find it in the app) through the system share sheet.
-                        if directory.club.isOwner || directory.club.viewerIsAdmin {
-                            ClubMemberInviteRow(clubName: directory.club.name, clubID: directory.club.id)
-                        }
                         ForEach(Array(directory.members.enumerated()), id: \.offset) { _, member in
                             memberLine(member, directory: directory)
                         }
@@ -346,22 +331,3 @@ enum ClubJoinDateDisplay {
     }
 }
 
-/// 邀请成员 (Figma 223:3698): a row with a plus disc that opens the system share sheet with a text invitation.
-/// CLB-detail-30: the invite carries the club link (same as 分享) and the MP invitation; a plain system row.
-struct ClubMemberInviteRow: View {
-    let clubName: String
-    var clubID: Int? = nil
-
-    var body: some View {
-        ClubInviteShareLink(clubID: clubID, clubName: clubName) {
-            Label {
-                OpsR3Text.text("r3club.invite.title")
-            } icon: {
-                Image(systemName: "person.badge.plus")
-                    .accessibilityHidden(true)
-            }
-        }
-        .accessibilityHint(OpsR3Text.text("r3club.invite.hint"))
-        .accessibilityIdentifier("club.members.invite")
-    }
-}

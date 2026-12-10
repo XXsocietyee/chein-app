@@ -12,7 +12,10 @@ struct RoamFinishReport: Equatable {
     let explorePct: Int?
     let stamps: Int?
     let xp: Int?
-    let medals: Int
+    /// Nil when this settlement did not include medal facts. A known zero stays 0.
+    let medals: Int?
+    /// MP `finish.resultIncomplete`: medals and the review are not a measured zero.
+    let historyIncomplete: Bool
     let story: String?
     let track: [RoamHistoryPoint]
     let record: RoamHistoryRecord?
@@ -31,9 +34,15 @@ struct RoamFinishReport: Equatable {
         explorePct = record?.explorePct
         stamps = record.map { $0.photos.count }
         xp = result.totalXp
-        let names = [result.medal, result.shopMedal?.name].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
-        medals = names.filter { !$0.isEmpty }.count
-        story = result.routeStory
+        let complete = controller.settlement?.hasCompleteSettlement == true
+        historyIncomplete = !complete
+        if complete {
+            let names = [result.medal, result.shopMedal?.name].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            medals = names.filter { !$0.isEmpty }.count
+        } else {
+            medals = nil
+        }
+        story = complete ? result.routeStory : nil
         track = controller.finishedRouteTrack ?? record?.track ?? []
         self.record = record
     }
@@ -54,6 +63,9 @@ private struct RoamFinishReportHaptic: ViewModifier {
 @MainActor struct RoamFinishReportView: View {
     let report: RoamFinishReport
     let history: RoamFinishedHistoryReader
+    /// MP `retryEventReport`. Nil, or an unknown report, shows no retry.
+    var onRetryEventReport: (() -> Void)? = nil
+    @ObservedObject private var eventHandoff = RoamOfficialEventHandoff.shared
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @State private var showShare = false
@@ -81,6 +93,14 @@ private struct RoamFinishReportHaptic: ViewModifier {
                 head
                 routeCard.padding(.top, CYSpacing.lg)
                 grid.padding(.top, CYSpacing.xl)
+                if report.historyIncomplete {
+                    Text("roam.finish.resultIncomplete")
+                        .cyText(.bodyCompact).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, CYSpacing.lg)
+                        .accessibilityIdentifier("roam.finishReport.incomplete")
+                }
+                eventProgress
                 if let story = report.story {
                     VStack(alignment: .leading, spacing: CYSpacing.xs) {
                         Text("u10.roamFinish.story").cyText(.caption).foregroundStyle(CYColor.textTertiary)
@@ -93,7 +113,7 @@ private struct RoamFinishReportHaptic: ViewModifier {
                 }
                 RoamFinishStampStrip(photos: report.record?.photos ?? [])
                 stampPrinterAction
-                medalsStrip
+                if !report.historyIncomplete { medalsStrip }
                 reachedPlaces
             }
             .padding(.horizontal, CYSpacing.lg)
@@ -216,6 +236,34 @@ private struct RoamFinishReportHaptic: ViewModifier {
             Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
         }
     }
+    /// MP `finish.eventErr`. Unknown copy has no number and no retry. A failed report can be sent again.
+    @ViewBuilder private var eventProgress: some View {
+        switch eventHandoff.eventReport {
+        case .unknown:
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                Text("roam.finish.eventUnknown.title").cyText(.bodyMedium)
+                Text("roam.finish.eventUnknown.body").cyText(.bodyCompact).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("roam.finishReport.eventUnknown")
+            .padding(.top, CYSpacing.lg)
+        case .failed:
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                Text("roam.finish.eventFailed.title").cyText(.bodyMedium)
+                Text("roam.finish.eventFailed.body").cyText(.bodyCompact).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let onRetryEventReport {
+                    Button("roam.finish.eventFailed.retry", action: onRetryEventReport)
+                        .accessibilityIdentifier("roam.finishReport.eventRetry")
+                }
+            }
+            .accessibilityIdentifier("roam.finishReport.eventFailed")
+            .padding(.top, CYSpacing.lg)
+        case .idle, .confirmed:
+            EmptyView()
+        }
+    }
     /// MP settle__big: 处到达 (`finish.footprints`, pages/roam/index.wxml:900-901), the archived record's unique reached
     /// places (`RoamHistoryRecord.footprintCount`). On the route card it rolls up from 0 once (P2); an unarchived record
     /// shows an em dash.
@@ -228,7 +276,7 @@ private struct RoamFinishReportHaptic: ViewModifier {
             cell(report.explorePct.map { "\($0)%" }, "u10.roamFinish.explore", id: "explore")
             cell(report.stamps.map(String.init), "u10.roamFinish.stamps", id: "stamps")
             cell(report.xp.map { $0 > 0 ? "+\($0)" : "0" }, "u10.roamFinish.xp", id: "xp")
-            cell(String(report.medals), "u10.roamFinish.medals", id: "medals")
+            cell(report.medals.map(String.init), "u10.roamFinish.medals", id: "medals")
         }
     }
     /// Design pass roam (P8 rewards are objects you keep): each medal of this walk is a tile with its name; a tap
@@ -328,7 +376,7 @@ private struct RoamFinishReportHaptic: ViewModifier {
                 cardStat(report.record?.durationText, "roam.live.stat.time", id: "time")
                 cardStat(footprints.map { String(revealed ? $0 : 0) }, "design.roam.footprints", id: "footprints",
                          spoken: footprints.map(String.init))
-                    .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(revealed ? (footprints ?? 0) : 0)))
+                    .contentTransition(reduceMotion ? .opacity : .numericText(value: footprints.map { Double(revealed ? $0 : 0) } ?? 0))
             }
             .padding(CYSpacing.lg)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -371,7 +419,7 @@ private struct RoamFinishReportHaptic: ViewModifier {
     private var actions: some View {
         VStack(spacing: CYSpacing.sm) {
             if history.identity != nil {
-                if report.medals > 0 {
+                if (report.medals ?? 0) > 0 {
                     NavigationLink { RoamBadgeWallDestination(roamReader: history).cyPushedChrome() } label: {
                         Label("design.roam.medals.collection", systemImage: "square.grid.2x2")
                             .cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)

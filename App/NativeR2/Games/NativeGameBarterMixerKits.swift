@@ -19,6 +19,7 @@ import SwiftUI
     @State private var restored = false
     /// MP `onPick` toast on a card that cannot be used: 这一步已经换过了 / 背包里还没有「X」.
     @State private var hint: Text?
+    @Environment(\.locale) private var locale
 
     private var plan: PlayKitBarterPlan { PlayKitBarterPlan(segment) }
     private var locked: Bool { segment["passed"].bool == true || segment["finished"].bool == true || !enabled }
@@ -146,10 +147,15 @@ import SwiftUI
         guard segment["passed"].bool != true else { return nil }
         let payload: [String: PlayWireValue] = ["order": .array(order.map(PlayWireValue.string))]
         let cooling = cooldownLeft > 0
-        return NativeGameSubmit(title: cooling ? Text("playkit.cooldown.retryShort \(cooldownLeft)") : Text("playkit.barter.submit"),
-                                enabled: !locked && view.canSubmit && !cooling, busy: busy,
+        // MP `submitting`: the button stays 提交中… and is spoken as 提交中. The shell's busy flag
+        // would replace that title with a spinner and speak 正在判定….
+        let submitting = busy
+        return NativeGameSubmit(title: submitting ? Text(verbatim: locale.pick("提交中…", "Submitting…"))
+                                    : (cooling ? Text("playkit.cooldown.retryShort \(cooldownLeft)") : Text("playkit.barter.submit")),
+                                enabled: !locked && view.canSubmit && !cooling && !submitting, busy: false,
                                 identifier: "playkit.submit.barter", action: { requestReview("SUBMIT_BARTER", payload, {}) },
-                                accessibilityLabel: cooling ? Text("playkit.cooldown.a11ySubmit \(cooldownLeft)") : nil)
+                                accessibilityLabel: submitting ? Text(verbatim: locale.pick("提交中", "Submitting"))
+                                    : (cooling ? Text("playkit.cooldown.a11ySubmit \(cooldownLeft)") : nil))
     }
 }
 
@@ -198,6 +204,7 @@ import SwiftUI
     /// MP `mx__edge`: a soft red glow for half a second after a wrong answer (opacity only, no shake).
     @State private var edgeOn = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
 
     private var passed: Bool { segment["passed"].bool == true }
     private var locked: Bool { passed || segment["finished"].bool == true || !enabled }
@@ -266,7 +273,8 @@ import SwiftUI
                     }
                     .labelsHidden()
                     .disabled(locked)
-                    .accessibilityLabel(Text(verbatim: track.label))
+                    // MP switch aria: the track name plus ，开着 or ，静音.
+                    .accessibilityLabel(Text(verbatim: track.label + (track.on ? locale.pick("，开着", ", on") : locale.pick("，静音", ", muted"))))
                 }
                 .listRowBackground(edgeOn ? CYColor.dangerSoft : (selected == track.id ? Color.primary.opacity(0.08) : nil))
                 .accessibilityIdentifier("playkit.mixer.track." + track.id)
@@ -303,10 +311,14 @@ import SwiftUI
         guard !passed, segment["finished"].bool != true else { return nil }
         let payload: [String: PlayWireValue] = ["trackId": .string(selected), "unmuted": .array(mixer.unmuted.map(PlayWireValue.string))]
         let cooling = cooldownLeft > 0
+        // MP submitting: the button stays 就是这一轨 and is spoken 提交中. The shell's busy flag
+        // would replace that title with a spinner and speak 正在判定….
+        let submitting = busy
         return NativeGameSubmit(title: cooling ? Text("playkit.cooldown.retryShort \(cooldownLeft)") : Text("playkit.mixer.submit"),
-                                enabled: !locked && mixer.canConfirm(selected) && !cooling, busy: busy,
+                                enabled: !locked && mixer.canConfirm(selected) && !cooling && !submitting, busy: false,
                                 identifier: "playkit.submit.mixer", action: { requestReview("SUBMIT_MIXER", payload, {}) },
-                                accessibilityLabel: cooling ? Text("playkit.cooldown.a11ySubmit \(cooldownLeft)") : nil)
+                                accessibilityLabel: submitting ? Text(verbatim: locale.pick("提交中", "Submitting"))
+                                    : (cooling ? Text("playkit.cooldown.a11ySubmit \(cooldownLeft)") : nil))
     }
 
     private func flashEdge() {

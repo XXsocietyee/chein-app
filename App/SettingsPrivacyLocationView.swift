@@ -261,9 +261,8 @@ import SwiftUI
                 ForEach(controller.rows) { row in
                     Group {
                         OwnMediaRow(asset: row).accessibilityIdentifier("member.media.row.\(row.id)")
+                        // wxml:66-70 order: 本人预览, 查询状态, 重新提审, 复制已审链接.
                         OwnMediaImagePreviewButton(asset: row, access: imagePreview,
-                            currentAsset: { controller.rows.first { $0.id == row.id } })
-                        OwnMediaApprovedLinkCopyButton(asset: row, access: approvedLink,
                             currentAsset: { controller.rows.first { $0.id == row.id } })
                         OwnMediaAudioPreviewButton(asset: row, access: audioPreview,
                             currentAsset: { controller.rows.first { $0.id == row.id } })
@@ -275,6 +274,8 @@ import SwiftUI
                         if let retryReader = statusReader as? any OwnMediaRetryWriting {
                             OwnMediaRetryButton(reader: retryReader, asset: row) { _ = controller.refresh() }
                         }
+                        OwnMediaApprovedLinkCopyButton(asset: row, access: approvedLink,
+                            currentAsset: { controller.rows.first { $0.id == row.id } })
                     }
                     .listRowBackground(CYDS.Tone.card)
                 }
@@ -302,7 +303,12 @@ import SwiftUI
         .themeDomain(.player)
         .privacySensitive()
         .toolbar {
-            if controller.phase == .ready || controller.phase == .failed || controller.phase == .denied {
+            // wxml:59 paints 刷新媒体状态 on the open list. wxml:60 error action stays 刷新.
+            if controller.phase == .ready {
+                Button { _ = controller.refresh() } label: { Text("member.media.refreshStatus", tableName: "MemberProfile") }
+                    .disabled(controller.isLoading && !controller.loadingMore)
+                    .accessibilityIdentifier("member.media.refresh")
+            } else if controller.phase == .failed || controller.phase == .denied {
                 Button { _ = controller.refresh() } label: { Text("member.media.refresh", tableName: "MemberProfile") }
                     .disabled(controller.isLoading && !controller.loadingMore)
                     .accessibilityIdentifier("member.media.refresh")
@@ -331,11 +337,15 @@ struct OwnMediaRow: View {
     let asset: OwnMediaAsset
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
+            // wxml:63 `typeLabel · uploadTimeText · stateLabel`. An unreadable date is omitted, not shown as 0 or an em dash.
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
                 type
-                Text(verbatim: "#\(asset.id)").foregroundStyle(.secondary).monospacedDigit()
-                Spacer()
-                state.font(.subheadline.weight(.medium))
+                if !asset.uploadDate.isEmpty {
+                    Text(verbatim: " · ")
+                    Text(verbatim: asset.uploadDate).monospacedDigit()
+                }
+                Text(verbatim: " · ")
+                state
             }
             if !asset.reviewReason.isEmpty { Text(verbatim: asset.reviewReason).font(.subheadline).foregroundStyle(.secondary) }
         }.accessibilityElement(children: .combine)

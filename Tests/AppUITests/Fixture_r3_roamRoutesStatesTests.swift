@@ -22,7 +22,8 @@ final class Fixture_r3_roamRoutesStatesTests: XCTestCase {
     func testRoutesEmptyShowsMPEmptyState() {
         let app = launch("r3-roam-routes-empty", language: "zh-Hans")
         XCTAssertTrue(app.descendants(matching: .any)["officialRoute.list.empty"].firstMatch.waitForExistence(timeout: 20))
-        XCTAssertTrue(app.buttons["返回地图"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["还没有上架的官方线路"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["返回地图"].exists)
     }
 
     func testRoutesErrorShowsRetry() {
@@ -35,6 +36,7 @@ final class Fixture_r3_roamRoutesStatesTests: XCTestCase {
     func testRouteDetailShowsStops() {
         let app = launch("r3-roam-route", language: "zh-Hans")
         XCTAssertTrue(app.descendants(matching: .any)["officialRoute.detail"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["外滩夜色步行线"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["外滩源庭院"].firstMatch.waitForExistence(timeout: 5))
     }
 

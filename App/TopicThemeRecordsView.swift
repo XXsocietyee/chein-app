@@ -141,6 +141,23 @@ import SwiftUI
                         }
                     }
                 }
+                if !card.exhibits.isEmpty {
+                    Section {
+                        ForEach(Array(card.exhibits.enumerated()), id: \.offset) { _, line in
+                            Text(verbatim: line)
+                        }
+                    }
+                    .accessibilityIdentifier("topic.records.exhibits")
+                }
+                // MP theme-records/index.wxml: the heading shows whenever `card.unlocks` is present.
+                if card.showsDiscoveredEndings {
+                    Section("playx.themeRecords.knownEndings") {
+                        ForEach(Array(card.knownEndings.enumerated()), id: \.offset) { _, ending in
+                            Text(verbatim: ending)
+                        }
+                    }
+                    .accessibilityIdentifier("topic.records.knownEndings")
+                }
                 if let next = card.nextScene { Text("topicXcx.records.nextScene \(next)").foregroundStyle(.secondary) }
                 if topicID > 0 { runActions }
             } else if failed {
