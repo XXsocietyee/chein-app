@@ -14,3 +14,5 @@ Config/Local.*.xcconfig
 
 __pycache__/
 *.pyc
+build/fixture-shots/
+artifacts/shots/
