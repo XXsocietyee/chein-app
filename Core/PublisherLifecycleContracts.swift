@@ -166,6 +166,10 @@ public struct PublisherLifecycleReview: Equatable, Identifiable {
     let createdAt: Date
 }
 public enum PublisherLifecycleOutcome: Equatable { case acknowledged(message: String?, newTopicID: Int?), rejected(String), notSent, unknown }
+public extension PublisherLifecycleOutcome {
+    /// MP confirmPrice: an acknowledged server note naming 支付资质 opens the 终价已确认 modal before the toast.
+    static func namesPaymentQualification(_ note: String) -> Bool { note.contains("支付资质") }
+}
 enum PublisherValue {
     static func number(_ value: ProjectEditJSON?) -> Decimal? { if case .number(let n)? = value { return n }; return nil }
     static func integer(_ value: ProjectEditJSON?) -> Int? { value?.integer ?? value?.text.flatMap(Int.init) }

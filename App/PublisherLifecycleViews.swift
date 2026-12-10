@@ -119,7 +119,7 @@ import SwiftUI
         }
         .scrollDismissesKeyboard(.interactively)
         .background(CYDS.Tone.bg.ignoresSafeArea())
-        .cyToast(verbatimMessage: $successToast, tone: .success, duration: 2.5)
+        .cyToast(verbatimMessage: $successToast, tone: .success)
         .cyToast(verbatimMessage: $noticeToast, tone: .warning)
         .alert(Text("publisherPricing.confirmedTitle"), isPresented: Binding(
             get: { paymentQualificationNote != nil },
@@ -165,11 +165,11 @@ import SwiftUI
             CYGroupedSectionCard {
                 ContentUnavailableView {
                     Label("mp.common.linkExpired", systemImage: "link")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { dismiss() } label: { Text("common.back") }
                         .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("publisher.pricing.empty.back")
-                }
+                } }
                 .accessibilityIdentifier("publisher.pricing.empty")
             }
         case .error(let failure):
@@ -752,7 +752,7 @@ import SwiftUI
         }
         priceConfirmed = true
         let noteText = note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if noteText.contains("支付资质") { paymentQualificationNote = noteText; return }
+        if PublisherLifecycleOutcome.namesPaymentQualification(noteText) { paymentQualificationNote = noteText; return }
         successToast = noteText.isEmpty ? text("publisherPricing.confirmedAwaitingReview") : noteText
         // MP toast.success duration 2500, then goBack.
         Task {
@@ -769,7 +769,8 @@ import SwiftUI
     private func feeLine(price: Decimal, rate: Decimal?) -> (fee: String, takeHome: String)? {
         guard let value = TopicPricingXcx.fee(price: price, rate: rate) else { return nil }
         let percent = NSDecimalNumber(decimal: value.percent).stringValue
-        return (shown(PricingPageMoney.amount(value.fee)) + "（" + percent + "%）", shown(PricingPageMoney.amount(value.takeHome)))
+        let fee = shown(PricingPageMoney.amount(value.fee))
+        return (appLocalized("publisherPricing.feeWithRate \(fee) \(percent)", locale: locale), shown(PricingPageMoney.amount(value.takeHome)))
     }
     private func lineupName(_ row: PublisherLineup) -> String {
         partnerNames[row.id] ?? (row.type == "club" ? text("publisherPricing.partnerClub") : text("publisherPricing.hostingMerchant"))
@@ -1064,9 +1065,9 @@ import SwiftUI
     }
     private func partnerTermsFootnote(_ mode: Int) -> String {
         switch mode {
-        case 1: return locale.pick("开售后条款锁定，按实际票款分成结算", text("publisherPricing.termsFreezeWhenSalesOpenSettlement"))
-        case 2: return locale.pick("开售后条款锁定，按实际核销人数结算", text("publisherPricing.termsFreezeWhenSalesOpenSettlement44"))
-        default: return locale.pick("开售后阵容锁定，引流型合作不产生现金分成", text("publisherPricing.theLineupFreezesWhenSalesOpen"))
+        case 1: return text("publisherPricing.termsFreezeWhenSalesOpenSettlement")
+        case 2: return text("publisherPricing.termsFreezeWhenSalesOpenSettlement44")
+        default: return text("publisherPricing.theLineupFreezesWhenSalesOpen")
         }
     }
     private func trimmed(_ value: String?) -> String {
