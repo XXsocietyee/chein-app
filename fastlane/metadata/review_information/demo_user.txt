@@ -1,0 +1,1 @@
+TODO(owner): APP_REVIEW_PHONE (11-digit number set on the production server). Do not commit the real value; pass it via fastlane env or enter it in App Store Connect.

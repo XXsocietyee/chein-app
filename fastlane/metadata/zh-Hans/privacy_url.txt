@@ -1,0 +1,1 @@
+TODO(owner): no hosted privacy policy exists in the repo. Host the in-app 《隐私保护指引》 text (Core/SettingsSourceLegalCatalog.swift) on https://www.chengyinhub.com and put its HTTPS URL here.
