@@ -244,7 +244,7 @@ import UIKit
     @State private var rendering = true
     @State private var copied = false
     @State private var shareImage = false
-    @State private var stamped = CYShareCardContent(kind: .activity, eyebrow: "", title: "", artSeed: "", artSymbol: "square.and.arrow.up", brand: "")
+    @State private var stamped = CYShareCardContent(kind: .activity, eyebrow: "", title: "", artSeed: "", artSymbol: "", brand: "")
 
     var body: some View {
         NavigationStack {
@@ -268,8 +268,11 @@ import UIKit
                     Button {
                         saver.save(image)
                     } label: {
-                        Label(saveKey, systemImage: saver.notice == .saved ? "checkmark" : "square.and.arrow.down")
-                            .frame(maxWidth: .infinity)
+                        Group {
+                            if saver.notice == .saved { Label(saveKey, systemImage: "checkmark") }
+                            else { Label(saveKey, systemImage: "square.and.arrow.down") }
+                        }
+                        .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.cy(.primary, fullWidth: true))
                     .disabled(image == nil || saver.busy || saver.notice == .saved)

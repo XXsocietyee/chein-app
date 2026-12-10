@@ -495,7 +495,7 @@ struct TopicShareScanMark: View {
                 .scaledToFit()
                 .padding(4)
                 .frame(width: 72, height: 72)
-                .background(Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .cyQRQuietZone(cornerRadius: CYRadius.sm)
                 .accessibilityLabel(Text("playerShare.qr"))
         }
     }
