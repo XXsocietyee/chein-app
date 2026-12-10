@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Hosts supply a session/region-scoped reader. Default construction cannot access the backend or media.
 @MainActor struct PublicMerchantHomeContext {
@@ -18,6 +21,8 @@ import SwiftUI
 
 @MainActor struct PublicMerchantHomeView: View {
     @Environment(\.locale) private var locale
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.memberPopupActions) private var popupActions
     let target: PublicMerchantHomeTarget?
     var context = PublicMerchantHomeContext()
@@ -34,6 +39,8 @@ import SwiftUI
     @State private var showsCoopInviteSheet = false
     @State private var toastMessage: LocalizedStringKey?
     @State private var toastTone: CYToastTone = .info
+    /// Live `canBack`: the page stack has a screen underneath. Unknown until the navigation controller reports it.
+    @State private var canPop = false
     private var gameFactsBinding: Binding<MerchantGameFactsSelection?> {
         let captured = gameFactsSelection?.id
         return Binding(get: { gameFactsSelection }, set: { next in
@@ -65,6 +72,14 @@ import SwiftUI
         .navigationTitle("merchant.publicHome.title")
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
+        #if canImport(UIKit)
+        .background {
+            MerchantProfileCanPopProbe(canPop: $canPop)
+                .frame(width: 0, height: 0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        #endif
         .toolbar {
             // MC8-03-2: share the canonical public home once it is loaded (real name, memberId).
             if let home, loadedKey == key, failure == nil {
@@ -154,12 +169,54 @@ import SwiftUI
             }
         }
     }
+    /// `pages/merchant/profile` shell (index.wxml:10-26, index.js `onBack` / `canBack`).
+    /// Invalid is one line, 链接已失效, and one 返回: pop when a screen is underneath, otherwise home.
+    /// A closed store is 商家不存在或未开放 · 回首页. A failed read is 资料加载失败 · 重试 · 回首页,
+    /// with no invented subtitle (`PublicMerchantHomeFailure` carries no request message).
+    /// 返回上一页 is the separate exit, and only while this screen can pop.
     @ViewBuilder private func issue(_ failure: PublicMerchantHomeFailure) -> some View {
-        Text(LocalizedStringKey(failure.localizationKey)).accessibilityIdentifier(failure.localizationKey)
-        if failure == .retryable {
+        switch failure {
+        case .notConfigured:
+            Text(LocalizedStringKey(failure.localizationKey)).accessibilityIdentifier(failure.localizationKey)
+        case .invalid:
+            Text(verbatim: locale.pick("链接已失效", "This link is no longer valid"))
+                .accessibilityIdentifier("merchant.publicHome.invalid")
+            shellExit("userinfo.missing.back", id: "merchant.publicHome.back", action: onBack)
+        case .unavailable:
+            Text("merchant.publicHome.unavailable").accessibilityIdentifier("merchant.publicHome.unavailable")
+            shellExit(verbatim: locale.pick("回首页", "Back to home"), id: "merchant.publicHome.home", action: goHome)
+            if canPop { previousExit }
+        case .retryable:
+            Text(verbatim: locale.pick("资料加载失败", "Couldn’t load this profile"))
+                .accessibilityIdentifier("merchant.publicHome.failed")
             CYPillButton("merchant.publicHome.retry") { Task { await load() } }
                 .accessibilityIdentifier("merchant.publicHome.retry")
+            shellExit(verbatim: locale.pick("回首页", "Back to home"), id: "merchant.publicHome.home", action: goHome)
+            if canPop { previousExit }
         }
+    }
+
+    private var previousExit: some View {
+        shellExit("merchant.gate.backToPrevious", id: "merchant.publicHome.previous", action: { dismiss() })
+    }
+
+    private func shellExit(_ title: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
+        CYPillButton(title, style: .secondary, fullWidth: false, action: action)
+            .accessibilityIdentifier(id)
+    }
+
+    private func shellExit(verbatim title: String, id: String, action: @escaping () -> Void) -> some View {
+        CYPillButton(verbatim: title, style: .secondary, fullWidth: false, action: action)
+            .accessibilityIdentifier(id)
+    }
+
+    /// Live `onBack`: pop when `canBack`, otherwise the home tab.
+    private func onBack() {
+        if canPop { dismiss() } else { goHome() }
+    }
+
+    private func goHome() {
+        if rootTabSwitch.isAvailable { rootTabSwitch(.home) } else { dismiss() }
     }
     @ViewBuilder private func profile(_ value: PublicMerchantHome) -> some View {
         if context.reader.isOfflineExample {
@@ -416,3 +473,44 @@ struct PublicMerchantOwnerProfileSelection: Hashable, Identifiable {
         }
     }
 }
+
+#if canImport(UIKit)
+/// Live `getCurrentPages().length > 1`. Reports whether this screen's navigation stack can pop.
+private struct MerchantProfileCanPopProbe: UIViewControllerRepresentable {
+    @Binding var canPop: Bool
+
+    func makeUIViewController(context: Context) -> Probe {
+        let probe = Probe()
+        probe.onChange = { [binding = $canPop] value in
+            if binding.wrappedValue != value { binding.wrappedValue = value }
+        }
+        return probe
+    }
+
+    func updateUIViewController(_ probe: Probe, context: Context) {
+        probe.onChange = { [binding = $canPop] value in
+            if binding.wrappedValue != value { binding.wrappedValue = value }
+        }
+        probe.publish()
+    }
+
+    final class Probe: UIViewController {
+        var onChange: ((Bool) -> Void)?
+
+        override func didMove(toParent parent: UIViewController?) {
+            super.didMove(toParent: parent)
+            publish()
+        }
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            publish()
+        }
+
+        func publish() {
+            let canPop = (navigationController?.viewControllers.count ?? 0) > 1
+            onChange?(canPop)
+        }
+    }
+}
+#endif
