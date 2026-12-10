@@ -269,14 +269,7 @@ import QuestifyCore
                 .cyText(.bodyCompact).foregroundStyle(palette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             // MP medal screen: primary 写一张城市签 (citystamp kind=sign), secondary 查看徽章墙.
-            if let onWriteCitySlip {
-                CYPillButton("playx.poi.writeCitySlip", style: .primary, systemImage: "signature", action: onWriteCitySlip)
-                    .accessibilityIdentifier("playx.poi.writeCitySlip")
-            }
-            if let onOpenBadgeWall {
-                CYPillButton("playx.poi.openBadgeWall", style: .secondary, systemImage: "medal", action: onOpenBadgeWall)
-                    .accessibilityIdentifier("playx.poi.openBadgeWall")
-            }
+            ChallengePOIDoneActions(onWriteCitySlip: onWriteCitySlip, onOpenBadgeWall: onOpenBadgeWall)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -513,6 +506,24 @@ import QuestifyCore
             return (gcj.coordinate.latitude, gcj.coordinate.longitude)
         }
         return raw
+    }
+}
+
+/// The done state's actions. The done case replaces the submit area (`switch coordinator.state`), so this is the
+/// done screen's one primary: 写一张城市签, with 查看徽章墙 secondary.
+private struct ChallengePOIDoneActions: View {
+    let onWriteCitySlip: (() -> Void)?
+    let onOpenBadgeWall: (() -> Void)?
+
+    var body: some View {
+        if let onWriteCitySlip {
+            CYPillButton("playx.poi.writeCitySlip", style: .primary, systemImage: "signature", action: onWriteCitySlip)
+                .accessibilityIdentifier("playx.poi.writeCitySlip")
+        }
+        if let onOpenBadgeWall {
+            CYPillButton("playx.poi.openBadgeWall", style: .secondary, systemImage: "medal", action: onOpenBadgeWall)
+                .accessibilityIdentifier("playx.poi.openBadgeWall")
+        }
     }
 }
 

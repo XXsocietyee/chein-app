@@ -177,6 +177,8 @@ import SwiftUI
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .navigationTitle(Text(LocalizedStringKey(flow.peerID == 0 ? "friendMeta.recoveryEntry" : "friendMeta.title"), tableName: "NativeFriendMetadata"))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("friendMeta.editor").privacySensitive()

@@ -353,14 +353,14 @@
       "extra primary": 3
     },
     "App/JourneyLandingViews.swift": {
-      "raw sheet": 2
+      "raw sheet": 1
     },
     "App/JourneyNarrativeView.swift": {
       "raw sheet": 1
     },
     "App/JourneyReportViews.swift": {
       "extra primary": 2,
-      "raw sheet": 2,
+      "raw sheet": 1,
       "switch popup": 2
     },
     "App/JourneyRoleViewSection.swift": {
@@ -851,7 +851,7 @@
       "raw sheet": 1
     },
     "App/PlayerGapViews.swift": {
-      "raw sheet": 2
+      "raw sheet": 1
     },
     "App/PlayerJourneyViews.swift": {
       "extra primary": 2

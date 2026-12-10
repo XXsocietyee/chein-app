@@ -51,7 +51,7 @@ import SwiftUI
                             Label { text("bundle.review.failed") } icon: { Image(systemName: "exclamationmark.triangle") }
                         } actions: { CYStateActions {
                             Button { Task { await model.load() } } label: { Text("action.retry") }
-                                .buttonStyle(.cy(.primary, fullWidth: false))
+                                .buttonStyle(.cy(.secondary, fullWidth: false))
                         } }
                         .accessibilityIdentifier("bundleReview.failed")
                     }
@@ -71,7 +71,7 @@ import SwiftUI
             .padding(.vertical, CYDS.Space.x4)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .cyFloatingPrimary {
             if showsComposeControls {
                 submitButton

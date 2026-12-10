@@ -433,7 +433,7 @@ public struct TeamDetailGapSaveInviteImageRow: View {
         } label: {
             Label("fixr8.team.saveImage", systemImage: "square.and.arrow.down")
         }
-        .alert(Text("fixr8.team.saveImage"), isPresented: $showPrivacyAlert) {
+        .cyDialogSheet(Text("fixr8.team.saveImage"), isPresented: $showPrivacyAlert) {
             Button("common.cancel", role: .cancel) {}
             Button("fixr8.team.saveImage.allow") { onSaveConfirmed() }
         } message: {

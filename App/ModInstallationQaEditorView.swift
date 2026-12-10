@@ -29,7 +29,7 @@ import SwiftUI
         .task { await editor.open() }
         .cySheet(item: $review) { original in
             Group {
-                NavigationStack { reviewSheet(original) }
+                NavigationStack { ModInstallationQaReviewSheet(original: original, editor: editor) { review = nil } }
             }
             .presentationDetents([.large]).presentationDragIndicator(.visible)
         }
@@ -146,7 +146,18 @@ import SwiftUI
         }
     }
 
-    private func reviewSheet(_ original: ModInstallationQaEditPending) -> some View {
+    private func text(_ key: String, option: Int? = nil) -> Binding<String> {
+        .init(get: { editor.text(key, option: option) }, set: { editor.setText(key, value: $0, option: option) })
+    }
+}
+
+/// The review sheet: its own presentation, so its 确认 is that sheet's one primary (the editor's is 审阅).
+@MainActor private struct ModInstallationQaReviewSheet: View {
+    let original: ModInstallationQaEditPending
+    let editor: ModInstallationQaEditor
+    let close: () -> Void
+
+    var body: some View {
         Form {
             Section {
                 CYHeroHeader("modInstallation.qaEdit.review", tableName: "ModInstallation")
@@ -175,7 +186,7 @@ import SwiftUI
             }
             Section {
                 CYPillButton("modInstallation.qaEdit.confirm", tableName: "ModInstallation") {
-                    review = nil; Task { await editor.confirm(original) }
+                    close(); Task { await editor.confirm(original) }
                 }
                 .disabled(!editor.canEdit || editor.review != original)
                 .listRowBackground(Color.clear)
@@ -183,10 +194,6 @@ import SwiftUI
         }
         .cyGroupedSurface()
         .cyHeroScreen()
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button { editor.cancelReview(); review = nil } label: { Text("modInstallation.back", tableName: "ModInstallation") } } }
-    }
-
-    private func text(_ key: String, option: Int? = nil) -> Binding<String> {
-        .init(get: { editor.text(key, option: option) }, set: { editor.setText(key, value: $0, option: option) })
+        .toolbar { ToolbarItem(placement: .cancellationAction) { Button { editor.cancelReview(); close() } label: { Text("modInstallation.back", tableName: "ModInstallation") } } }
     }
 }

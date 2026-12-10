@@ -80,7 +80,7 @@ import UIKit
                         } actions: { CYStateActions {
                             if original.flow.isCurrent {
                                 Button(String(localized: LocalizedStringResource("ownedCover.retryImage", defaultValue: "Retry", locale: locale))) { Task { await model.load() } }
-                                    .buttonStyle(.bordered)
+                                    .buttonStyle(.cy(.secondary))
                                     .accessibilityIdentifier("ownedCover.image.retry")
                             }
                         } }

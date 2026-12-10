@@ -221,6 +221,8 @@ private struct OwnMediaAudioPreviewViewIdentity: Hashable {
                 } else { Text("unavailable", tableName: "OwnMediaAudioPreview") }
                 Text("limits", tableName: "OwnMediaAudioPreview").cyText(.bodyCompact).foregroundStyle(.secondary)
             }
+            .scrollContentBackground(.hidden)
+            .cyLiquidCanvas()
             .navigationTitle(Text("title", tableName: "OwnMediaAudioPreview")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) {
                 Button { model.close(offered) } label: { Text("close", tableName: "OwnMediaAudioPreview") }.frame(minWidth: 44, minHeight: 44)
