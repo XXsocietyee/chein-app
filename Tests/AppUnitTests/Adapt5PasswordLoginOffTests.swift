@@ -66,7 +66,9 @@ import XCTest
         let loginView = try source("App/LoginView.swift")
         XCTAssertTrue(loginView.contains("auth.otherChannels"))
         XCTAssertTrue(loginView.contains("auth.channels.phoneTitle"))
-        XCTAssertTrue(loginView.contains("WeChatAppAuthSection("))
+        // B: PR #198 (77fef10e1) aligned the sign-in sheet with the live mini-program: 登录 (phone) + Sign in with
+        // Apple only, no WeChat sign-in on this sheet.
+        XCTAssertFalse(loginView.contains("WeChatAppAuthSection("))
         XCTAssertTrue(loginView.contains("AuthChannelView("))
         let channels = try source("App/AuthChannelView.swift")
         XCTAssertTrue(channels.contains("auth.channels.phoneSignIn"))

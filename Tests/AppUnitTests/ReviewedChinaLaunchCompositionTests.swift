@@ -209,9 +209,13 @@ import XCTest
         // fix-1128b #5/#19 (planning audit gaps J-06d, J-06f/J-09d/J-09e): photo upload, preference and tag writes join the grant.
         XCTAssertEqual(try XCTUnwrap(admitted.sessionDependencies(player).configuration).play, [
             .reads, .classicCompletion, .hints, .advanced, .playerCommands, .runPersistence, .journeyOpening, .actionContextBinding,
-            .mediaUpload, .preference, .tags
+            .mediaUpload, .preference, .tags,
+            // B: mp-club r3 J-18 (4a96d2701) adds `.leader` for the club-lead tools (asserted above).
+            .leader
         ])
-        XCTAssertEqual(try XCTUnwrap(admitted.roamLiveApproval(player)).presence, false)
+        // B: mp-roam r3 P1-18 (95a2f76d7) leases MP `_reportPresence` (POST api/roam/presence); it still runs only
+        // after the separate presence consent.
+        XCTAssertEqual(try XCTUnwrap(admitted.roamLiveApproval(player)).presence, true)
         let roleAssign = try XCTUnwrap(admitted.clubRoleAssignmentApproval(player))
         XCTAssertTrue(roleAssign.permits(player, scope: .init(clubID: 9), writing: true))
         XCTAssertFalse(roleAssign.permits(player, scope: .init(), writing: true))
@@ -768,7 +772,9 @@ import XCTest
         }
         // (3) P2-6 (11-28): r3 production serves publish-status and the edit-request receipts, so they are granted.
         XCTAssertTrue(granted.contains(TopicPublicationPath.status))
-        XCTAssertTrue(granted.contains(ProjectEditRequestContract.submitPath))
+        // B: G7-routes (a1fc77109, bd5b8a63c) marks the edit-request routes `.missing` on production (no controller);
+        // only the TEST host below still grants them.
+        XCTAssertFalse(granted.contains(ProjectEditRequestContract.submitPath))
         let test = ReviewedProductionGateLeases.projectEditorRoutes(baseURL: try XCTUnwrap(URL(string: "http://127.0.0.1:8120/test-api")))
         XCTAssertTrue(test[.projectPublicationRead]?.contains(where: { $0.path == TopicPublicationPath.status }) == true)
         XCTAssertTrue(test[.projectWrite]?.contains(where: { $0.path == ProjectEditRequestContract.submitPath }) == true)

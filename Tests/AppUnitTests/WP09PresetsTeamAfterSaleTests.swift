@@ -166,7 +166,8 @@ import FoundationNetworking
 
     func testOWN_U07_03_workshopInstallStaysClosedOnProduction() {
         XCTAssertEqual(WorkshopPaidInstallAuthority.reason, "PAID_INSTALL_AUTHORITY_UNAVAILABLE")
-        XCTAssertTrue(WorkshopPaidInstallAuthority.confirmSends(host: "www.chengyinhub.com"))
+        // B: 393f50f3c (ReleaseCommerce.v1NoPurchase) closes payment on the production host, so paid install stays closed.
+        XCTAssertFalse(WorkshopPaidInstallAuthority.confirmSends(host: "www.chengyinhub.com"))
         XCTAssertFalse(WorkshopPaidInstallAuthority.confirmSends(host: nil))
         XCTAssertTrue(WorkshopPaidInstallAuthority.confirmSends(host: "8120.example.test"))
         XCTAssertFalse(WorkshopPaidInstallAuthority.notice(chinese: true).contains(WorkshopPaidInstallAuthority.reason))
@@ -226,7 +227,8 @@ import FoundationNetworking
         XCTAssertTrue(TeamSharedOutcome.merchantAssetWrites.isEmpty)
         XCTAssertEqual(CreatorAccrualProjection.unknown(reason: nil).showsAmounts, false)
         XCTAssertNil(try order(#"{"id":9,"delivery":{"ticketName":"场次票"}}"#).delivery?.refundLine(chinese: true))
-        XCTAssertTrue(WorkshopPaidInstallAuthority.confirmSends(host: ReviewedAreaSwitch.productionAPIHost))
+        // B: 393f50f3c (ReleaseCommerce.v1NoPurchase): no paid install on the production host in v1.
+        XCTAssertFalse(WorkshopPaidInstallAuthority.confirmSends(host: ReviewedAreaSwitch.productionAPIHost))
         XCTAssertFalse(WorkshopPaidInstallAuthority.confirmSends(host: nil))
     }
 

@@ -5133,7 +5133,7 @@ final class AppSession: ObservableObject {
             approvals: { [weak self] context in
                 guard let self, self.currentRuntimeDependencyContext == context else { return [] }
                 return self.runtimeDependencies.socialMemberActionApprovals
-            }, issue: { [weak self] context, operation, member in self?.issueSocialMemberApproval(context, operation, member) }, community: { [weak self] context in self?.squareCommunityWriteApproval(context) }, onUnauthorized: { [weak self] captured in
+            }, issue: socialMemberIssuer, community: { [weak self] context in self?.squareCommunityWriteApproval(context) }, onUnauthorized: { [weak self] captured in
                 guard let self, self.currentRuntimeDependencyContext == captured else { return }
                 self.expireIfMatching(error: APIError.unauthorized, stamp: captured.session.epoch, credential: captured.session.token)
             })

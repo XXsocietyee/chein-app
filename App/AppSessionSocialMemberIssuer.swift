@@ -13,6 +13,13 @@ import Foundation
         return SocialMemberActionReleaseIssuer.approval(context, operation: operation, memberID: memberID)
     }
 
+    /// Nil unless this deployment issues. A wired issuer makes `availability` report `.approved`, so a deployment that
+    /// never issues must not wire one (an entry intent or role change must not read as a member-action grant).
+    var socialMemberIssuer: SocialMemberActionIssuer? {
+        guard let reviewed = composition.reviewed, Self.releaseIssuesSocialMemberActions(reviewed) else { return nil }
+        return { [weak self] context, operation, member in self?.issueSocialMemberApproval(context, operation, member) }
+    }
+
     /// Only the reviewed China deployment with production gates and player writes issues member actions.
     nonisolated static func releaseIssuesSocialMemberActions(_ reviewed: ReviewedAppDeployment) -> Bool {
         reviewed.productionGatesEnabled && reviewed.playerWritesEnabled && reviewed.regional.market == .china
