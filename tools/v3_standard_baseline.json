@@ -146,8 +146,7 @@
       "raw button": 1
     },
     "App/ClubAIDesignView.swift": {
-      "bare alert": 1,
-      "extra primary": 3
+      "extra primary": 2
     },
     "App/ClubActionPanel.swift": {
       "bare form": 1,
@@ -159,9 +158,6 @@
     },
     "App/ClubBadgeManagementView.swift": {
       "bare form": 1,
-      "raw sheet": 2
-    },
-    "App/ClubChannelMessagingView.swift": {
       "raw sheet": 1
     },
     "App/ClubContextualViews.swift": {
@@ -169,9 +165,6 @@
     },
     "App/ClubCustomerInlineEditor.swift": {
       "extra primary": 1
-    },
-    "App/ClubDetailQuickActions.swift": {
-      "raw sheet": 1
     },
     "App/ClubDetailView.swift": {
       "extra primary": 2,
@@ -191,16 +184,7 @@
       "extra primary": 2,
       "switch popup": 1
     },
-    "App/ClubInvitationFeedbackView.swift": {
-      "raw sheet": 1
-    },
-    "App/ClubKit/ClubWorkbenchKit.swift": {
-      "raw sheet": 1
-    },
     "App/ClubManagedProjectsSection.swift": {
-      "raw sheet": 1
-    },
-    "App/ClubManagementReviewOwner.swift": {
       "raw sheet": 1
     },
     "App/ClubManagementView.swift": {
@@ -216,9 +200,6 @@
     "App/ClubOperationsViews.swift": {
       "extra primary": 1,
       "switch popup": 1
-    },
-    "App/ClubOwnerFundsView.swift": {
-      "raw sheet": 1
     },
     "App/ClubOwnerRefundPanel.swift": {
       "raw sheet": 1
@@ -253,14 +234,13 @@
     },
     "App/ClubTopicDirectorOpsSections.swift": {
       "bare form": 1,
-      "raw sheet": 2
+      "raw sheet": 1
     },
     "App/ClubTopicGenericOpsSheet.swift": {
       "bare form": 1
     },
     "App/ClubWelcomeNoteEditor.swift": {
-      "extra primary": 1,
-      "raw sheet": 1
+      "extra primary": 1
     },
     "App/CollectSetAuthorView.swift": {
       "extra primary": 1
@@ -459,12 +439,6 @@
       "bare form": 2,
       "raw sheet": 1
     },
-    "App/MPGap/XmasHunt/XmasHuntEntry.swift": {
-      "raw sheet": 1
-    },
-    "App/MPGap/XmasHunt/XmasHuntRewardViews.swift": {
-      "raw sheet": 1
-    },
     "App/MPParityAccountLinks.swift": {
       "raw sheet": 1
     },
@@ -535,14 +509,13 @@
       "bare form": 2
     },
     "App/NativeChannelMessageConversationHost.swift": {
-      "bare form": 1,
-      "raw sheet": 2
+      "bare form": 1
     },
     "App/NativeChannelMessageEntry.swift": {
       "raw sheet": 1
     },
     "App/NativeChannelMessageHostDestination.swift": {
-      "raw sheet": 2
+      "raw sheet": 1
     },
     "App/NativeChannelModerationEntry.swift": {
       "bare form": 1
@@ -701,8 +674,7 @@
       "hand close": 1
     },
     "App/NativeR2/MapHome/RoamMapHomeSheet.swift": {
-      "extra primary": 2,
-      "hand close": 1,
+      "extra primary": 1,
       "raw cover": 2,
       "raw sheet": 1
     },
@@ -806,7 +778,6 @@
       "switch popup": 1
     },
     "App/PlayAreaPopupCloseSurfaces.swift": {
-      "hand close": 2,
       "raw sheet": 2
     },
     "App/PlayAudioClipView.swift": {
@@ -1184,18 +1155,10 @@
       "raw button": 2
     },
     "App/SocialActionViews.swift": {
-      "bare form": 1,
-      "raw sheet": 1
-    },
-    "App/SocialGuideViews.swift": {
-      "raw sheet": 1
-    },
-    "App/SocialInviteHistoryView.swift": {
-      "raw sheet": 1
+      "bare form": 1
     },
     "App/SocialPublicProfileView.swift": {
       "raw cover": 1,
-      "raw sheet": 1,
       "switch popup": 1
     },
     "App/SocialRoamMounts.swift": {
@@ -1225,8 +1188,7 @@
       "raw sheet": 2
     },
     "App/TeamHomeView.swift": {
-      "extra primary": 4,
-      "raw sheet": 1
+      "extra primary": 4
     },
     "App/TeamReportReasonSheet.swift": {
       "extra primary": 1
