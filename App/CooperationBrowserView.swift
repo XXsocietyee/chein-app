@@ -79,8 +79,17 @@ import SwiftUI
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("cooperation.partial")
                 }
+                // MP coop/list wxml order: chapter records → invites → applications → registrations → official → one empty state.
+                if !inboxAllEmpty(snapshot) {
+                invitationSection(snapshot.invitations, direction: snapshot.direction)
+                    .accessibilityValue(Text(verbatim: listPage.invitationCountText))
+                applicationSection(snapshot.applications, direction: snapshot.direction, sentInvites: { () -> [CooperationInvite] in if case .content(let list) = snapshot.invitations { return list.sent }; return [] }())
+                    .accessibilityValue(Text(verbatim: listPage.applicationCountText))
+                if let registrations = snapshot.registrations { registrationSection(registrations) }
+                }
+                if direction == .received, let peerReader { CoopOfficialInviteSection(reader: peerReader) }
                 if inboxAllEmpty(snapshot) {
-                    // MC8-30-11 (wxml:178,262): one empty state for the whole box instead of one per section.
+                    // MC8-30-11 (wxml:178,262): one empty state for the whole box instead of one per section, last like the MP.
                     Section {
                         CYEmptyState(systemImage: "tray", direction == .received ? "merchantCoop.list.allEmpty.received" : "merchantCoop.list.allEmpty.sent",
                                      actionTitle: peerReader != nil && listPage.showsNewInvite ? "merchantCoop.list.allEmpty.compose" : nil,
@@ -90,14 +99,7 @@ import SwiftUI
                             .accessibilityIdentifier("cooperation.list.allEmpty")
                             .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     }
-                } else {
-                invitationSection(snapshot.invitations, direction: snapshot.direction)
-                    .accessibilityValue(Text(verbatim: listPage.invitationCountText))
-                applicationSection(snapshot.applications, direction: snapshot.direction, sentInvites: { () -> [CooperationInvite] in if case .content(let list) = snapshot.invitations { return list.sent }; return [] }())
-                    .accessibilityValue(Text(verbatim: listPage.applicationCountText))
-                if let registrations = snapshot.registrations { registrationSection(registrations) }
                 }
-                if direction == .received, let peerReader { CoopOfficialInviteSection(reader: peerReader) }
                 Section { CooperationReadOnlyNotice() }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
@@ -290,8 +292,9 @@ import SwiftUI
                         }
                         .frame(maxWidth: .infinity, alignment: .trailing)
                     }
-                    if direction == .received, row.status == 1, !row.legacyReadonly {
-                        // MP wxml:92-95: an accepted received card offers 查看合作 (secondary) under the card.
+                    if row.status == 1, !row.legacyReadonly {
+                        // MP wxml:92-95 (收到的) and 232-234 (我发出的): an accepted card offers 查看合作 (secondary) under the card.
+                        // 缴纳保证金 stays out: the app has no deposit payment path (the owed strip is on the card).
                         NavigationLink {
                             inviteDetail(row, direction: direction)
                         } label: {
@@ -299,7 +302,14 @@ import SwiftUI
                         }
                         .buttonStyle(.cy(.secondary))
                         .frame(maxWidth: .infinity, alignment: .trailing)
-                        .accessibilityIdentifier("cooperation.invite.received.view.\(row.id).\(index)")
+                        .accessibilityIdentifier("cooperation.invite.\(direction.rawValue).view.\(row.id).\(index)")
+                    }
+                    if row.depositRefundPending, !row.legacyReadonly {
+                        // MP wxml:97-99 / 237-239 重试保证金退款: the app has no refund route, so the card states the pending refund.
+                        Label("cooperation.refundPending", systemImage: "clock")
+                            .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("cooperation.invite.refundPending.\(row.id).\(index)")
                     }
                     if direction == .sent, case .withdraw = CooperationInvitePresentation(invite: row, direction: direction).footer {
                         // MP wxml:222-224: a pending sent card offers 撤回邀约 (secondary only).
