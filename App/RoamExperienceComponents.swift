@@ -404,7 +404,7 @@ struct RoamRecordedStats: View {
     /// Live scene distance unit is `km`. A miles locale keeps that row's road unit.
     private var distanceUnit: Text {
         if LocaleDisplay.usesMiles(locale) { Text("unit.mile.abbr") }
-        else { Text(verbatim: "km") }
+        else { Text("roam.session.kmUnit") }
     }
     /// Unreadable duration only. VoiceOver says Unknown / 未知.
     private var missingDuration: some View {

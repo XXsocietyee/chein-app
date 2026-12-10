@@ -403,7 +403,7 @@ struct RoamShareLinkDormantNotice: View {
     }
     @ViewBuilder private var distanceUnit: some View {
         if LocaleDisplay.usesMiles(locale) { Text("unit.mile.abbr") }
-        else { Text(verbatim: "km") }
+        else { Text("roam.session.kmUnit") }
     }
     /// MP `footprintCount`: a place without an id counts by row. Snapshots carry no id, so every place counts.
     static func footprintCount(_ snapshot: RoamShareSnapshot) -> Int {

@@ -271,7 +271,7 @@ private func passportDuration(_ seconds: Int, locale: Locale) -> String {
             } else {
                 RoamPassportTrackView(track: model.track, places: places.map(\.point))
             }
-            sessionStat("roam.experience.distance", fact.distanceKM.map { LocaleDisplay.walkedKilometers($0, locale: locale) } ?? locale.pick("0 km", "0 km"))
+            sessionStat("roam.experience.distance", fact.distanceKM.map { LocaleDisplay.walkedKilometers($0, locale: locale) } ?? appLocalized("roam.session.zeroKm", locale: locale))
             sessionStat("roam.experience.duration", fact.durationSeconds.map { passportDuration(Int($0), locale: locale) } ?? "—")
             LabeledContent { Text("roamSub.w208.session.shopsValue \(Int(fact.shops ?? 0))") } label: { Text("roam.experience.shops") }
             LabeledContent { Text("roam.session.arrivedValue \(model.supplement?.footprintCount ?? 0)") } label: { Text("roam.session.arrived") }

@@ -314896,6 +314896,23 @@
         }
       }
     },
+    "roam.session.kmUnit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "km"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "km"
+          }
+        }
+      }
+    },
     "roam.session.loading" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -314926,6 +314943,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这次漫游无法打开"
+          }
+        }
+      }
+    },
+    "roam.session.zeroKm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 km"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 km"
           }
         }
       }
