@@ -441,14 +441,31 @@ enum MerchantContentEnumCopy {
     let service: any MerchantContentServing
     let snapshot: MerchantContentSnapshot
     let topicID: Int
+    /// pq-merchant 12-10: MP browse view `browseTabs` — 0 详情 (name, 节点介绍, 主题介绍 / 活动内容), 1 任务向导.
+    @State private var browseTab = 0
     var body: some View {
-        Text(verbatim: snapshot.value["topic"]["name"].text ?? "—").font(.title2)
+        // MP browse order: cover → stat bar → 详情 / 任务向导 tabs → the apply targets below.
+        CYPhotoCard(aspectRatio: 16 / 9) {
+            MerchantTopicRemoteImage(url: MerchantInfoFacts.firstImage(snapshot.value["topic"]["imgUrl"]) ?? MerchantInfoFacts.firstImage(snapshot.value["topic"]["imgArr"]))
+        } caption: {
+            (snapshot.value["topic"]["productType"].integer == 2 ? Text("mp.library.kind.free") : Text("mp.library.kind.city")).cyText(.meta, weight: .medium)
+        }
+        .listRowInsets(EdgeInsets())
+        .accessibilityIdentifier("pqm.merchantinfo.browse.cover")
         if let message = snapshot.value["message"].text { Text(verbatim: message) }
         let wire2Facts = MerchantTopicDetailFacts(topic: snapshot.value["topic"])
         MerchantTopicStatBarView(cells: wire2Facts.statBar)
-        MerchantTopicTemplateShelfView(templates: wire2Facts.nodeTemplates)
-        MerchantTopicIntroSection(intro: MerchantTopicIntro(topic: snapshot.value["topic"]), topicName: snapshot.value["topic"]["name"].text)
-        MerchantTopicGuideChaptersView(chapters: wire2Facts.chapters)
+        CYSegmented([CYSegment(0, "pqm.merchantinfo.browse.detail"), CYSegment(1, "pqm.merchantinfo.browse.guide")], selection: $browseTab)
+            .accessibilityIdentifier("pqm.merchantinfo.browse.tabs")
+        if browseTab == 0 {
+            Text(verbatim: snapshot.value["topic"]["name"].text ?? "—").font(.title2)
+            MerchantTopicTemplateShelfView(templates: wire2Facts.nodeTemplates)
+            MerchantTopicIntroSection(intro: MerchantTopicIntro(topic: snapshot.value["topic"]), topicName: snapshot.value["topic"]["name"].text)
+        } else if wire2Facts.chapters.isEmpty {
+            CYEmptyState(systemImage: "map", "merchant.content.noTaskGuide")
+        } else {
+            MerchantTopicGuideChaptersView(chapters: wire2Facts.chapters)
+        }
         if snapshot.value["mode"].text == "chapters" {
             let rows = snapshot.value["chapters"].array ?? []
             if rows.isEmpty { Text("merchant.content.noChapters") }
@@ -534,8 +551,8 @@ enum MerchantContentEnumCopy {
             recruitRows(value["host"]["recruit"])
             hostClubRow
             } header: {
-                MerchantInfoSectionHeader(title: "pp7.merchantInfo.sales", actionTitle: readOnly ? nil : "pqm.merchantinfo.sales.settle",
-                                          action: readOnly ? nil : { workspace.open(.finance) })
+                if readOnly { Text("pp7.merchantInfo.sales") }
+                else { MerchantInfoSectionHeader(title: "pp7.merchantInfo.sales", actionTitle: "pqm.merchantinfo.sales.settle", action: { workspace.open(.finance) }) }
             }
             // MP showVerify: 核销 (待核销 / 已核销) once the topic is on sale (lifecycle 3–6).
             if let lifecycle = value["topic"]["lifecycle"].integer, (3...6).contains(lifecycle) {
@@ -543,8 +560,8 @@ enum MerchantContentEnumCopy {
                     hostMetric("pp7.merchantInfo.verify.pending", max(0, hostPaidCount - hostArrivedCount))
                     hostMetric("pp7.merchantInfo.verify.done", hostArrivedCount)
                 } header: {
-                    MerchantInfoSectionHeader(title: "pp7.merchantInfo.verify", actionTitle: readOnly ? nil : "pqm.merchantinfo.ledger",
-                                              action: readOnly ? nil : { workspace.open(.ledger) })
+                    if readOnly { Text("pp7.merchantInfo.verify") }
+                    else { MerchantInfoSectionHeader(title: "pp7.merchantInfo.verify", actionTitle: "pqm.merchantinfo.ledger", action: { workspace.open(.ledger) }) }
                 }
             }
             // MP 主题 card: cover, name, structure, 打开剧情与玩法 (the existing topic guide read).
@@ -627,27 +644,30 @@ enum MerchantContentEnumCopy {
         let topic = value["topic"]
         let name = (topic["name"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
-                if name.isEmpty { Text("pp7.merchantInfo.unnamedRoute").cyText(.cardTitle) }
-                else { Text(verbatim: name).cyText(.cardTitle) }
-                Spacer(minLength: CYDS.Space.x2)
-                CYStatusChip(LocalizedStringKey(hostStatusKey), tone: hostStatusTone)
+            // pq-merchant 12-10: the status word moved onto the hero (MP `.hero-status`); the name keeps the read-field id.
+            Group {
+                if name.isEmpty { Text("pp7.merchantInfo.unnamedRoute") } else { Text(verbatim: name) }
             }
+            .cyText(.cardTitle)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("merchant.content.field.name"))
+            .accessibilityValue(name.isEmpty ? Text("pp7.merchantInfo.unnamedRoute") : Text(verbatim: name))
+            .accessibilityIdentifier("merchant.content.readField.name")
             HStack(spacing: CYDS.Space.x2) {
                 Label {
                     if let schedule = hostSchedule { Text(verbatim: schedule) } else { Text("pp7.merchantInfo.scheduleTBD") }
-                } icon: { Image(systemName: "calendar") }
+                } icon: { Image(systemName: "calendar").accessibilityHidden(true) }
                     .cyText(.meta)
                     .foregroundStyle(.secondary)
                 CYStatusChip("myProject.role.host", tone: .info)
             }
+            .accessibilityElement(children: .combine)
             if hostPaidCount > 0 {
                 Text("pp7.merchantInfo.soldCount \(hostPaidCount)")
                     .cyText(.meta)
                     .foregroundStyle(.secondary)
             }
         }
-        .accessibilityElement(children: .combine)
     }
     /// MP project-host 售卖 metrics in MP order: 已售份数, 已招节点 (`recruitRows`), then 合作俱乐部 for a merchant host.
     @ViewBuilder private var hostSalesRows: some View {

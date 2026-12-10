@@ -5,6 +5,8 @@ import SwiftUI
     @ObservedObject var document: MerchantOperationsViewModel
     @Binding var route: MerchantCoopFieldSession?
     let fieldID: String
+    /// pq-merchant 12-10: MP coop-setting rows are read-only (no arrow, no tap) until 编辑.
+    var readOnly: Bool = false
     @Environment(\.scenePhase) private var scenePhase
     private var editable: Bool { MerchantCoopFieldSession.canOpen(document) }
     var body: some View {
@@ -24,9 +26,9 @@ import SwiftUI
                             else if field == .capacity { Text("pqm.coop.capacityValue \(value)").foregroundStyle(.secondary) }
                             else { Text(verbatim: value).lineLimit(2).foregroundStyle(.secondary) }
                         }
-                        Image(systemName: "chevron.right").accessibilityHidden(true)
+                        if !readOnly { Image(systemName: "chevron.right").accessibilityHidden(true) }
                     }.frame(minHeight: 44).contentShape(Rectangle())
-                }.buttonStyle(.plain).disabled(!editable)
+                }.buttonStyle(.plain).disabled(!editable || readOnly)
                     .accessibilityIdentifier("merchant.coopField.open." + field.rawValue)
             }
         }

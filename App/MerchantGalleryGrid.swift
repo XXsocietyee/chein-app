@@ -26,6 +26,9 @@ struct MerchantGalleryGrid: View {
     let gallery: [String]
     let isExample: Bool
     let remove: (Int) -> Void
+    /// pq-merchant 12-10: MP gallery/index.wxml `dg-add` — one add tile right after the photos while under 9.
+    var onAdd: (() -> Void)? = nil
+    var addEnabled: Bool = true
     var body: some View {
         let layout = MerchantGalleryGridLayout(gallery: gallery)
         VStack(spacing: 8) {
@@ -52,12 +55,26 @@ struct MerchantGalleryGrid: View {
             .aspectRatio(MerchantGalleryGridLayout.cellAspectRatio, contentMode: .fit)
             .accessibilityIdentifier("merchant.operations.gallery.slot." + String(index))
         case .empty(let index):
-            RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous)
-                .fill(CYColor.bgSurfaceSubtle)
-                .frame(maxWidth: .infinity, minHeight: 96)
+            if let onAdd, index == MerchantGalleryGridLayout(gallery: gallery).imageCount {
+                Button(action: onAdd) {
+                    RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous)
+                        .fill(CYColor.bgSurfaceSubtle)
+                        .frame(maxWidth: .infinity, minHeight: 96)
+                        .overlay { Image(systemName: "plus").font(.title2).foregroundStyle(CYColor.textSecondary).accessibilityHidden(true) }
+                }
+                .buttonStyle(.plain)
+                .disabled(!addEnabled)
                 .aspectRatio(MerchantGalleryGridLayout.cellAspectRatio, contentMode: .fit)
-                .accessibilityHidden(true)
-                .accessibilityIdentifier("merchant.operations.gallery.empty." + String(index))
+                .accessibilityLabel(Text("pqm.gallery.addTile"))
+                .accessibilityIdentifier("merchant.operations.gallery.add")
+            } else {
+                // MP draws no empty slots; the slot keeps the 3-column rhythm without a visible box.
+                Color.clear
+                    .frame(maxWidth: .infinity, minHeight: 96)
+                    .aspectRatio(MerchantGalleryGridLayout.cellAspectRatio, contentMode: .fit)
+                    .accessibilityHidden(true)
+                    .accessibilityIdentifier("merchant.operations.gallery.empty." + String(index))
+            }
         }
     }
 }

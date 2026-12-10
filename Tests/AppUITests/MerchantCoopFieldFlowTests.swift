@@ -52,7 +52,9 @@ final class MerchantCoopFieldFlowTests: XCTestCase {
     private func launch(chinese: Bool = false) -> XCUIApplication {
         let app = XCUIApplication(); app.launchArguments = ["--uitesting-merchant-operations-fixture", "--uitesting-reset-language", "-AppleLanguages", chinese ? "(zh-Hans)" : "(en)"]
         if chinese { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
-        runningApp = app; app.launch(); tap("merchant.operations.entry.merchant.operations.cooperation", app); return app
+        runningApp = app; app.launch(); tap("merchant.operations.entry.merchant.operations.cooperation", app)
+        // pq-merchant 12-10: MP coop-setting (pages/merchant/decor/coop-setting/index.wxml, M-30) is read-only until 编辑.
+        tap("merchant.operations.cooperation.edit", app); return app
     }
     private func tap(_ id: String, _ app: XCUIApplication) {
         let button = app.buttons[id]

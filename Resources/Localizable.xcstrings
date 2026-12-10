@@ -216549,6 +216549,78 @@
         }
       }
     },
+    "pqm.coop.edit": {
+      "comment": "comment: Merchant hosting settings, bottom primary that turns the read-only rows editable",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑"
+          }
+        }
+      }
+    },
+    "pqm.coop.chargeChoose": {
+      "comment": "comment: Merchant hosting settings, 收费方式 picker option when no fee type is chosen",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择"
+          }
+        }
+      }
+    },
+    "pqm.gallery.save": {
+      "comment": "comment: Merchant store gallery, bottom primary that opens the save review",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save gallery"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存相册"
+          }
+        }
+      }
+    },
+    "pqm.gallery.addTile": {
+      "comment": "comment: Merchant store gallery, VoiceOver label of the + tile in the photo grid",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add gallery photo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加相册图片"
+          }
+        }
+      }
+    },
     "npcQuick.publicRules.title": {
       "extractionState": "manual",
       "localizations": {

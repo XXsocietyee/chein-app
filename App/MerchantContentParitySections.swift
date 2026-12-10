@@ -645,7 +645,7 @@ struct MerchantInfoTimeline: View {
             }
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                 HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
-                    Text(item.title).cyText(.body, weight: item.mark == .now ? .semibold : .regular)
+                    Text(item.title).cyText(.body, weight: item.mark == .now ? Font.Weight.semibold : Font.Weight.regular)
                     if let time = item.time { time.cyText(.meta, monospacedDigit: true).foregroundStyle(.secondary) }
                     Spacer(minLength: CYDS.Space.x2)
                     if let status = item.status {
@@ -796,8 +796,8 @@ struct MerchantInfoMetricRow: View {
                     .accessibilityIdentifier("pqm.merchantinfo.join.showQr")
             }
         } header: {
-            MerchantInfoSectionHeader(title: "pp7.merchantInfo.verify", actionTitle: readOnly ? nil : "pqm.merchantinfo.ledger",
-                                      action: readOnly ? nil : { workspace.open(.ledger) })
+            if readOnly { Text("pp7.merchantInfo.verify") }
+            else { MerchantInfoSectionHeader(title: "pp7.merchantInfo.verify", actionTitle: "pqm.merchantinfo.ledger", action: { workspace.open(.ledger) }) }
         }
     }
 
@@ -1622,7 +1622,7 @@ struct MerchantInfoBroadcastSheet: View {
     private func chip(_ id: String, _ title: LocalizedStringKey) -> some View {
         Button { scope = id } label: {
             Text(title)
-                .cyText(.meta, weight: scope == id ? .semibold : .regular)
+                .cyText(.meta, weight: scope == id ? Font.Weight.semibold : Font.Weight.regular)
                 .padding(.horizontal, CYDS.Space.x3)
                 .frame(minHeight: 44)
                 .background(scope == id ? CYDS.Tone.raised : Color.clear, in: Capsule())
