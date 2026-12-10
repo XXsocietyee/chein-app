@@ -99,7 +99,8 @@ import FoundationNetworking
         let composition = shipped(Fix1128bRecorder())
         let player = try playerContext(composition)
         let order = try XCTUnwrap(composition.sessionDependencies(player).orderLifecycleConfiguration)
-        XCTAssertTrue(order.devicePaymentApproved)
+        // B: v1 without IAP (393f50f3c, owner 2026-12-01): device payment follows `ReleaseCommerce` and is off on production.
+        XCTAssertFalse(order.devicePaymentApproved)
         XCTAssertTrue(order.allowsReviewedCancellationAndRefund)
         XCTAssertFalse(order.externalCheckoutApproved, "the review-sheet checkout stays closed; re-pay uses the pay section")
         XCTAssertTrue(order.matches(player))

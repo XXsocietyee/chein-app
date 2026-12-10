@@ -34,10 +34,13 @@ import XCTest
 
     func testTestHostOpensPayoutAndMoneyButNotVirtualGoods() {
         ReviewedAreaSwitch.installReleaseMoneyDerivation(host: "8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech")
-        for path in payoutPaths + moneyWrites + ["/api/registration/payment-readiness"] {
+        // B: G7-routes (a1fc77109) marks /api/asset/withdraw and /api/pay/create `.missing` (no backend controller),
+        // so no money switch opens them on any host.
+        let backendMissing: Set<String> = ["/api/asset/withdraw", "/api/pay/create"]
+        for path in payoutPaths + moneyWrites + ["/api/registration/payment-readiness"] where !backendMissing.contains(path) {
             XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
         }
-        for path in ["/api/cart/add", "/api/cart/order/settlement", "/api/mod-commerce/orders", "/api/login"] {
+        for path in ["/api/cart/add", "/api/cart/order/settlement", "/api/mod-commerce/orders", "/api/login"] + backendMissing.sorted() {
             XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
         }
     }

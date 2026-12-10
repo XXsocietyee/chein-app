@@ -108,9 +108,10 @@ import Core
                 .contains(where: { $0.path == ProjectEditRequestContract.submitPath }) == true
         }
         TestHostOnlyRouteAdmission.testHostActive = false
-        // P2-6 (11-28): r3 production serves the edit-request routes, so they are granted without the TEST host too.
-        XCTAssertTrue(submitGranted())
-        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + ProjectEditRequestContract.submitPath))
+        // B: G7-routes (a1fc77109, bd5b8a63c) marks the edit-request routes `.missing` (no controller on the production
+        // jar), so without the TEST host they are closed again; only the E2E admission opens them.
+        XCTAssertFalse(submitGranted())
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + ProjectEditRequestContract.submitPath))
         TestHostOnlyRouteAdmission.testHostActive = true
         XCTAssertTrue(submitGranted())
         for path in [ProjectEditRequestContract.submitPath, ProjectEditRequestContract.readPath,

@@ -62,7 +62,7 @@ S = {
     'mpd.look.style.stardust': ('Stardust', '星尘'),
     'mpd.look.style.paper': ('Paper', '纸本'),
     'mpd.look.style.survival': ('Wasteland', '末世'),
-    'mpd.look.style.cyber': ('Night city', '夜城'),
+    'mpd.look.style.cyber': ('City', '城市'),
     'mpd.look.palette.default': ('Black', '黑'),
     'mpd.look.palette.blue': ('Blue', '蓝'),
     'mpd.look.palette.red': ('Red', '红'),

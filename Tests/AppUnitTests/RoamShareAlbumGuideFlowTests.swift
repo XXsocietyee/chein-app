@@ -78,11 +78,16 @@ import UIKit
     func testCopyOmitsUnknownsAndPrivateRecordFields() throws {
         let selection = try selection(["ts": 0, "zone": "SECRET-ZONE", "photos": ["https://example.com/secret.jpg"], "medal": "SECRET-MEDAL"])
         let text = RoamShareAlbumGuideCopy.text(.init(record: selection.record), locale: Locale(identifier: "en_US"))
-        XCTAssertEqual(text, "#城瘾CityFog")
+        // B: PR #196 (6f9888a06) aligned the line with the live mini-program `_shareCopy` (catalog key roam.share.square.copy):
+        // a missing metric reads 0 there. Zone, photos and medal names still never enter the line.
+        XCTAssertEqual(text, "Today · Shops lit up: 0 · 0 km · 0% explored #CityFog")
+        for secret in ["SECRET-ZONE", "SECRET-MEDAL", "secret.jpg", "example.com"] { XCTAssertFalse(text.contains(secret), secret) }
     }
     func testCopyFormatsKnownZeroAndLocaleDecimal() throws {
         let selection = try selection(["ts": 0, "shops": 0, "distance": 1.5, "explorePct": 0])
         let text = RoamShareAlbumGuideCopy.text(.init(record: selection.record), locale: Locale(identifier: "de_DE"))
-        XCTAssertTrue(text.contains("1,5 km")); XCTAssertTrue(text.contains("0%")); XCTAssertTrue(text.hasSuffix("#城瘾CityFog"))
+        // B: PR #196 (6f9888a06) prints the distance like the mini-program `formatDistance` (one decimal, POSIX point) in every
+        // locale, and the hashtag comes from roam.share.square.copy (`#城瘾CityFog` in Chinese, `#CityFog` in English).
+        XCTAssertTrue(text.contains("1.5")); XCTAssertFalse(text.contains("1,5")); XCTAssertTrue(text.contains("0%")); XCTAssertTrue(text.hasSuffix("CityFog"))
     }
 }

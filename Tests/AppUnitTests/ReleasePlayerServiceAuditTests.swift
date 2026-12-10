@@ -258,7 +258,8 @@ import XCTest
         let order = try XCTUnwrap(runtime.orderLifecycleConfiguration)
         XCTAssertTrue(order.approvals.isEmpty)
         XCTAssertFalse(order.externalCheckoutApproved)
-        XCTAssertTrue(order.devicePaymentApproved)
+        // B: 393f50f3c (ReleaseCommerce.v1NoPurchase) closes device payment on the production host.
+        XCTAssertFalse(order.devicePaymentApproved)
         XCTAssertNil(runtime.selfPlayPayment)
         XCTAssertNil(runtime.bankDocument)
         XCTAssertNil(runtime.signupDocument)
@@ -405,9 +406,9 @@ import XCTest
             Row(service: "Bank withdrawal document", kind: off) { $0.sessionDependencies($1).bankDocument != nil },
             Row(service: "Signup payment document", kind: off) { $0.sessionDependencies($1).signupDocument != nil },
             Row(service: "Workshop paid install", kind: off) { $0.workshopPaidInstallApproval($1) != nil },
-            Row(service: "Workshop purchased packages", kind: off) { root, context in
-                root.workshopPurchasedReadApproval(context) != nil && !ReviewedAreaSwitch.moneyPayments(apiHost: context.baseURL.host)
-            },
+            // B: f3c8ef282 (owner 2026-12-01, v1 without IAP) keeps reading already-bought packages on while payment
+            // is closed (`ReviewedAreaSwitch.ownedPurchaseReads`); purchase itself stays off.
+            Row(service: "Workshop purchased packages", kind: on) { $0.workshopPurchasedReadApproval($1) != nil },
             Row(service: "Bundle approvals", kind: off) { $0.bundleApprovals.read($1) != nil },
             Row(service: "Account deletion source", kind: off) { $0.reviewed?.accountDeregistrationOriginalSource != nil },
             Row(service: "Password login", kind: off) { $0.reviewed?.regional.availability(of: .usernamePassword) == .available },

@@ -19,7 +19,9 @@ import XCTest
             // Stale expectation: Handover 23 (owner correction 2026-11-13, docs/release/receipts/cur-be-gap-play.md)
             // admits `/api/free-explore/bundle/shelf` as a non-money read in
             // `ChinaReviewedRouteCapability.playGapOwnerGrant` (landed in 7623036a3), so the shelf entry is admitted too.
-            [.shelf, .orderStatus, .refundQuote, .cancel, .exitSwap, .review]
+            // B: G7-routes (82eda3a66) lists `/api/free-explore/bundle/shelf` in `backendAbsentGrantPaths` (no controller on the
+            // production jar), so the shelf is hidden again on production.
+            [.orderStatus, .refundQuote, .cancel, .exitSwap, .review]
         )
     }
 
@@ -27,7 +29,8 @@ import XCTest
         let fixture = try XCTUnwrap(URL(string: "https://example.test"))
         XCTAssertEqual(
             BundleCommerceCatalog.visible(baseURL: fixture, capabilityAvailable: true),
-            BundleCommerceEntry.allCases
+            // B: owner 2026-12-01 v1 without IAP (07edb0114): 续期意向 is hidden while payment is closed.
+            BundleCommerceEntry.allCases.filter { $0 != .renewal }
         )
     }
 

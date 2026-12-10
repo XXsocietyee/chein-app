@@ -29,16 +29,18 @@ import XCTest
     func testBothPermissionsExposeOnlyExactNonNullAmount() throws {
         let grant = try access(["merchant:crm:read", "merchant:crm:sensitive:read"])
         let populated = MerchantCustomerDetailSections(detail: try detail(), access: grant) { _ in EmptyView() }
-        XCTAssertEqual(populated.paidAmount, "CNY 42.00")
-        XCTAssertEqual(populated.paidCardState, .amount("CNY 42.00"))
+        // B: owner decision #9 (2026-11-24) shows CNY with the yuan sign, two decimals, via `MerchantBusinessMoney.yuanDisplay`
+        // (App/MerchantMoneyText.swift, landed in 02c68098f); exactness (null stays unknown, zero stays ¥0.00) is unchanged.
+        XCTAssertEqual(populated.paidAmount, "¥42.00")
+        XCTAssertEqual(populated.paidCardState, .amount("¥42.00"))
         XCTAssertFalse(populated.paidCardState.isUnrecorded)
         let absent = MerchantCustomerDetailSections(detail: try detail(amount: .null), access: grant) { _ in EmptyView() }
         XCTAssertNil(absent.paidAmount)
         XCTAssertEqual(absent.paidCardState, .unknown)
         XCTAssertTrue(absent.paidCardState.isUnrecorded)
         let zero = MerchantCustomerDetailSections(detail: try detail(amount: .string("0.00")), access: grant) { _ in EmptyView() }
-        XCTAssertEqual(zero.paidAmount, "CNY 0.00")
-        XCTAssertEqual(zero.paidCardState, .amount("CNY 0.00"))
+        XCTAssertEqual(zero.paidAmount, "¥0.00")
+        XCTAssertEqual(zero.paidCardState, .amount("¥0.00"))
     }
 
     @MainActor private final class Reader: MerchantBusinessReading {

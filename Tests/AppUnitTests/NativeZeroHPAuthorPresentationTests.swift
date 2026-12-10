@@ -28,7 +28,8 @@ import XCTest
     func testNodeNamesAndDiagnosticPathsAreNotFormatStrings() {
         let name = "我的：%@ e\u{301}"
         let reason = "这种玩法不能用作归零挑战"
-        XCTAssertEqual(en.message(name + "：" + reason), name + ": This gameplay cannot be used as a zero-health challenge.")
+        // B: English copy contracted "cannot" to "can't" in 90663aed1 (shorten English past the Chinese layout budget).
+        XCTAssertEqual(en.message(name + "：" + reason), name + ": This gameplay can't be used as a zero-health challenge.")
         XCTAssertEqual(en.message("请先在原玩法编辑器修正结果或工具配置：outcomeRules.%@"), "Correct the outcome or tool settings in the original gameplay editor: outcomeRules.%@")
         XCTAssertEqual(en.format("zeroHP.node", "9007199254740993"), "Node 9007199254740993")
     }

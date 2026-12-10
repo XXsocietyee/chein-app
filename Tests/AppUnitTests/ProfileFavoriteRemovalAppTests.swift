@@ -24,16 +24,22 @@ import XCTest
     }
     func testConfirmedRemovalRequiresPostwriteReadback() async throws {
         let(c,w,_,p,s)=try make();let id=try XCTUnwrap(c.begin(post:p,collectionScope:s));await c.prepare(id);await c.confirm(try XCTUnwrap(c.review))
-        XCTAssertEqual(c.phase,.removed);XCTAssertEqual(w.writes,1);XCTAssertEqual(w.reads,3)
+        // B: PR #219 (94f850130, 5876b8686) matches live mylike postUnlike: bookmark 0 is sent at once, code 200 drops the card, no /api/creativesquare/info read before or after.
+        XCTAssertEqual(c.phase,.removed);XCTAssertEqual(w.writes,1);XCTAssertEqual(w.reads,0)
     }
     func testUnknownThenReadOnlyResolveDoesNotResend() async throws {
         let(c,w,_,p,s)=try make("unknown");let id=try XCTUnwrap(c.begin(post:p,collectionScope:s));await c.prepare(id);await c.confirm(try XCTUnwrap(c.review))
         XCTAssertEqual(c.phase,.unknown);w.marked=false;w.scenario="success";await c.reconcile(id)
-        XCTAssertEqual(c.phase,.removed);XCTAssertEqual(w.writes,1)
+        // B: PR #219 (5876b8686) keeps no lock after a lost write: reconcile has nothing to read back (no resend, no read),
+        // and the next 取消收藏 sends bookmark 0 again.
+        XCTAssertEqual(c.phase,.unknown);XCTAssertEqual(w.writes,1);XCTAssertEqual(w.reads,0)
+        c.retire(id);let next=try XCTUnwrap(c.begin(post:p,collectionScope:s));await c.prepare(next);await c.confirm(try XCTUnwrap(c.review))
+        XCTAssertEqual(c.phase,.removed);XCTAssertEqual(w.writes,2)
     }
     func testAcknowledgedButUnreadableDoesNotClaimRemoval() async throws {
         let(c,w,_,p,s)=try make("ackUnreadable");let id=try XCTUnwrap(c.begin(post:p,collectionScope:s));await c.prepare(id);await c.confirm(try XCTUnwrap(c.review))
-        XCTAssertEqual(c.phase,.unknown);XCTAssertFalse(w.marked);XCTAssertEqual(w.writes,1)
+        // B: PR #219 (5876b8686) - code 200 drops the card with no list read-back, so an unreadable info endpoint no longer matters.
+        XCTAssertEqual(c.phase,.removed);XCTAssertFalse(w.marked);XCTAssertEqual(w.writes,1);XCTAssertEqual(w.reads,0)
     }
     func testRetiredAccountCannotSubmitReviewedAction() async throws {
         let(c,w,context,p,s)=try make();let id=try XCTUnwrap(c.begin(post:p,collectionScope:s));await c.prepare(id);let review=try XCTUnwrap(c.review)

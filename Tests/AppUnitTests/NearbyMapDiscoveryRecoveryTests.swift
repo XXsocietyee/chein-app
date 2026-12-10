@@ -102,7 +102,8 @@ import UIKit
         let sources = NearbyMapDiscoverySources(places: reader, events: reader, selectManualArea: { _ in }, destination: { _ in AnyView(EmptyView()) })
         model.load(sources: sources, query: NearbyTeamSyntheticFixtures.context, active: true)
         try await waitFor("Both independent original reads") { model.placesPhase == .loaded && model.eventsPhase == .loaded }
-        XCTAssertEqual(model.visibleItems.map(\.id), ["event-activity-71", "event-topic-81", "place-7", "place-8"])
+        // B: 300fa7867 (PR #208) keeps city-orientation topics (productType 1) on the map with activities and free exploration.
+        XCTAssertEqual(model.visibleItems.map(\.id), ["event-activity-71", "event-topic-81", "event-topic-82", "place-7", "place-8"])
         XCTAssertEqual(NearbyMapDiscoveryFilter.options(items: model.visibleItems, layer: .place), ["活动", "主题", "walk"])
         XCTAssertEqual(NearbyMapDiscoveryFilter.options(items: model.visibleItems, layer: .shop), ["coffee", "walk"])
         XCTAssertEqual(model.visibleItems.filter(NearbyMapDiscoveryFilter(layer: .shop, tag: "coffee").includes).map(\.id), ["place-8"])
@@ -115,7 +116,7 @@ import UIKit
         let sources = NearbyMapDiscoverySources(places: reader, events: reader, selectManualArea: { _ in }, destination: { _ in AnyView(EmptyView()) })
         model.load(sources: sources, query: NearbyTeamSyntheticFixtures.context, active: true)
         try await waitFor("One failed and one successful independent layer") { model.placesPhase == .failed && model.eventsPhase == .loaded }
-        XCTAssertEqual(model.visibleItems.count, 2)
+        XCTAssertEqual(model.visibleItems.count, 3) // B: 300fa7867 (PR #208) adds the productType 1 topic 82
         let selection = try XCTUnwrap(model.select(try XCTUnwrap(model.visibleItems.first), rendered: model.snapshotID, active: true))
         reader.holdEvents = true
         let noPlaces = NearbyMapDiscoverySources(places: nil, events: reader, selectManualArea: { _ in }, destination: { _ in AnyView(EmptyView()) })
@@ -129,7 +130,7 @@ import UIKit
         reader.holdEvents = false
         model.load(sources: noPlaces, query: NearbyTeamSyntheticFixtures.context, active: true)
         try await waitFor("Current original event read") { model.eventsPhase == .loaded }
-        XCTAssertEqual(model.visibleItems.count, 2); XCTAssertEqual(reader.placeReads, 1)
+        XCTAssertEqual(model.visibleItems.count, 3); XCTAssertEqual(reader.placeReads, 1) // B: 300fa7867 (PR #208)
     }
     private func revealDiscoveryRow(in window: UIWindow) async throws {
         func scroll(_ view: UIView) -> UIScrollView? {
@@ -162,6 +163,8 @@ import UIKit
         try await waitFor("Nearby still reads while my-teams source is failed") { !coordinator.teams.isEmpty && reader.placeReads > 0 && reader.eventReads > 0 }
         try await revealDiscoveryRow(in: window)
         try await tap("nearby.discovery.row.place-7", in: window)
+        // B: 7a8ab0a13 (PR #133) opens a place on the collapsed 上滑展开 card; expanding shows the same sheet's detail.
+        try await tap("nearby.poi.expand", in: window)
         try await waitFor("Original node detail reads the exact POI, not merchant or array index") { reader.nodeIDs == [7] }
         let before = reader.placeReads
         try await tap(label: appLocalized("roam.close", locale: Locale(identifier: "en_US")), in: window)
@@ -273,7 +276,7 @@ import UIKit
         let query = NearbyTeamSyntheticFixtures.context, offered = sources(reader, reader)
         model.load(sources: offered, query: query, active: true)
         try await waitFor("Original supplied source settles") { model.placesPhase == .loaded && model.eventsPhase == .loaded }
-        XCTAssertEqual(model.currentItems(sources: offered, query: query).count, 4)
+        XCTAssertEqual(model.currentItems(sources: offered, query: query).count, 5) // B: 300fa7867 (PR #208) adds topic 82
         XCTAssertTrue(model.currentItems(sources: sources(replacement, replacement), query: query).isEmpty)
         XCTAssertTrue(model.currentItems(sources: nil, query: query).isEmpty)
         XCTAssertTrue(model.currentItems(sources: offered, query: .init(latitude: 37.78, longitude: -122.42, radius: 1000)).isEmpty)

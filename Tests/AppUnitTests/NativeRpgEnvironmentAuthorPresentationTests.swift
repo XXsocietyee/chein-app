@@ -14,7 +14,8 @@ final class NativeRpgEnvironmentAuthorPresentationTests: XCTestCase {
     }
     func testUnsupportedCapabilitiesRemainExplicit() {
         let boundary = en.text("rpgEnvironment.copy.014")
-        XCTAssertTrue(boundary.contains("not connected"))
+        // B: the English layout pass contracted "are not" to "aren't" (90663aed1, kept by 089b71d84); still explicitly unconnected.
+        XCTAssertTrue(boundary.contains("aren't connected"))
         XCTAssertTrue(boundary.contains("neither live observations nor location authorization"))
         XCTAssertTrue(en.text("rpgEnvironment.copy.013").contains("remain unknown without a source"))
         XCTAssertTrue(en.text("rpgEnvironment.copy.013").contains("Do not enter player coordinates or credentials"))

@@ -26,7 +26,10 @@ import FoundationNetworking
         }
         XCTAssertNil(composition.sessionDependencies(try playerContext(composition, role: "merchant")).officialActionApproval)
         let grant = try XCTUnwrap(composition.playerWriteGrant(player))
-        XCTAssertTrue(grant.roamExtras.paths.contains(RoamPlayerExtrasService.sessionRecordsPath))
+        // B: `api/roam/session/records` is a reviewed G4/G5 path on the play grant (`playPaths`, admitted by
+        // `covers(relative, grant.play)`); `roamExtraPaths` never carried it (7623036a3 .. b91045ad2).
+        XCTAssertTrue(grant.play.paths.contains(RoamPlayerExtrasService.sessionRecordsPath))
+        XCTAssertFalse(grant.roamExtras.paths.contains(RoamPlayerExtrasService.sessionRecordsPath))
         XCTAssertNil(composition.playerWriteGrant(try playerContext(composition, role: "merchant")))
         let us = RegionalLaunchConfiguration.shippedComposition(build: .init(
             market: "US", baseURL: ReviewedMarketLaunch.chinaProductionBaseURL, bundleIdentifier: bundle, realm: realm),

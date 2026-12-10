@@ -243,7 +243,15 @@ import UIKit
         for _ in 0..<100 where !h.wire.paths.contains("list") { try await Task.sleep(for: .milliseconds(20)) }
         XCTAssertTrue(h.wire.paths.contains("list"))
         trace.record("test.post.open.request")
-        XCTAssertTrue(owner.openPost(.init(id: 101, generation: .legacySquare), from: route, current: .current(h.session)))
+        // C: "list" only proves the request left; the saved row is accepted after the reply lands on the main actor.
+        // Retry the same original open until the reader has accepted post 101 (fails exactly as before if it never does).
+        var opened = owner.openPost(.init(id: 101, generation: .legacySquare), from: route, current: .current(h.session))
+        for _ in 0..<100 where !opened {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.002))
+            try await Task.sleep(for: .milliseconds(20))
+            opened = owner.openPost(.init(id: 101, generation: .legacySquare), from: route, current: .current(h.session))
+        }
+        XCTAssertTrue(opened)
         trace.record("test.post.selected")
         let selection = try XCTUnwrap(owner.posts.selection)
         for _ in 0..<100 where !h.wire.paths.contains("info") { try await Task.sleep(for: .milliseconds(20)) }

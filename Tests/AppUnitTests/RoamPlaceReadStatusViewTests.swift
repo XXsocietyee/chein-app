@@ -963,13 +963,12 @@ import UIKit
         defer { window.isHidden = true; window.rootViewController = nil }
         host.loadViewIfNeeded(); host.view.layoutIfNeeded()
         for _ in 0..<10 { try await Task.sleep(for: .milliseconds(20)) }
-        // Since a1519ed20 (P-040) the live session view presents one persistent system sheet on mount and every
-        // other presentation, this browse target included, hangs off that sheet. The target is therefore the
-        // sheet's presented controller; the persistent session sheet itself stays up.
-        let browseSheet = { host.presentedViewController?.presentedViewController }
-        for _ in 0..<100 where host.presentedViewController == nil { try await Task.sleep(for: .milliseconds(20)) }
-        XCTAssertNotNil(host.presentedViewController, "persistent session sheet")
-        XCTAssertNil(model.target); XCTAssertNil(browseSheet())
+        // B: acb869544 (merged via 591bfdfec) dropped the on-mount session sheet that a1519ed20 (P-040) presented; the
+        // 更多 sheet now opens only on demand, so nothing is presented on mount and the browse target is the first
+        // controller the hosted tree presents.
+        let browseSheet = { hostedPresented(host) }
+        XCTAssertNil(browseSheet(), "no session sheet on mount")
+        XCTAssertNil(model.target)
         let context = try XCTUnwrap(RoamPausedBrowseContext.capture(kind: .history, owner: owner, reader: reader))
         let calls = service.calls, fixes = location.calls, bytes = storage.bytes
         model.open(context, entryID: model.entryID, owner: owner, reader: reader)
@@ -1237,10 +1236,9 @@ import UIKit
         defer { window.isHidden = true; window.rootViewController = nil }
         host.loadViewIfNeeded(); host.view.layoutIfNeeded()
         for _ in 0..<10 { try await Task.sleep(for: .milliseconds(20)) }
-        // Since a1519ed20 (P-040) the live session view presents one persistent system sheet on mount and every
-        // other presentation, this browse target included, hangs off that sheet. The target is therefore the
-        // sheet's presented controller; the persistent session sheet itself stays up.
-        let browseSheet = { host.presentedViewController?.presentedViewController }
+        // B: acb869544 (merged via 591bfdfec) dropped the on-mount session sheet that a1519ed20 (P-040) presented, so
+        // the browse target is the first controller the hosted tree presents.
+        let browseSheet = { hostedPresented(host) }
         XCTAssertNil(browseSheet())
         let context = try XCTUnwrap(RoamPausedBrowseContext.capture(kind: .album, owner: owner, reader: reader))
         let calls = service.calls, fixes = location.calls, bytes = storage.bytes

@@ -51,7 +51,8 @@ final class DesignR1ClubKitTests: XCTestCase {
         XCTAssertEqual(ClubCreateCityCatalog.displayName("上海", english), "Shanghai")
         XCTAssertEqual(ClubCreateCityCatalog.displayName("上海", Locale(identifier: "zh-Hans")), "上海")
         XCTAssertEqual(ClubCreateCityCatalog.displayName("苏州", english), "苏州")
-        let search = ClubCreateCityCatalog.filtered(current: nil, query: "hang", locale: english)
+        // Test fix: "hang" is also a substring of "Shanghai" (substring match since f082144ab), so query a unique English name.
+        let search = ClubCreateCityCatalog.filtered(current: nil, query: "hangzhou", locale: english)
         XCTAssertEqual(search.others, ["杭州"])
     }
 
