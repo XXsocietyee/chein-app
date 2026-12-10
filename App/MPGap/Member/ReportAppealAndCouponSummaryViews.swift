@@ -107,6 +107,7 @@ public struct ReportAppealSheetView: View {
                     }
                 }
             }
+            .cyGroupedSurface()
             .socialLiquidCanvas()
             .navigationTitle(sheetTitle)
             .navigationBarTitleDisplayMode(.inline)

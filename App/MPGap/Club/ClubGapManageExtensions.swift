@@ -53,6 +53,7 @@ public struct ClubGapCoopPoolSection: View {
                             .lineLimit(3...6)
                     }
                 }
+                .cyGroupedSurface()
                 .socialLiquidCanvas()
                 .cyPageTitle(verbatim: ClubCoopPoolCopy.applyModalTitle(topicName: item.name))
                 .toolbar {

@@ -75,7 +75,7 @@ struct AuthChannelView: View {
             VStack(spacing: 8) {
                 AuthChannelAppleButton(model: model)
                     .id(colorScheme)
-                    .frame(minHeight: 50)
+                    .frame(height: CYDS.Size.button).clipShape(Capsule())
                     .accessibilityIdentifier("auth.channels.appleSignIn")
                 if model.state.work == .appleAuthorization || model.state.work == .appleExchange {
                     ProgressView("auth.channels.appleWorking")

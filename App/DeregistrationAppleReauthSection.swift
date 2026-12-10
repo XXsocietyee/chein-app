@@ -22,7 +22,7 @@ struct DeregistrationAppleReauthSection: View {
                 .accessibilityIdentifier("compliance.apple.lead")
             SignInWithAppleButton(.continue, onRequest: configure, onCompletion: complete)
                 .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-                .frame(minHeight: 50)
+                .frame(height: CYDS.Size.button).clipShape(Capsule())
                 .clipShape(Capsule())
                 .disabled(busy || !enabled)
                 .opacity(busy || !enabled ? 0.5 : 1)

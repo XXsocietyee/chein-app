@@ -407,8 +407,8 @@ struct E4AuthPhoneFixture: View {
                             cooldown: stage == .codeSent ? 42 : 0, canStart: false, hasSentBefore: true, showsApple: true,
                             onAgreement: {}, onPrivacy: {}) {
                 SignInWithAppleButton(.signIn, onRequest: { _ in }, onCompletion: { _ in })
-                    .signInWithAppleButtonStyle(.white).frame(minHeight: 50)
-                    .clipShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
+                    .signInWithAppleButtonStyle(.white).frame(height: CYDS.Size.button)
+                    .clipShape(Capsule())
             }
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") {} } }
         }

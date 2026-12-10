@@ -27,9 +27,9 @@ struct QuestifyApp: App {
                 if let designFixture = AppStoreScreenshotHarness.mountedFixtureID(arguments: ProcessInfo.processInfo.arguments) ?? fixtureArgument("--design-fixture") {
                     // Shared views inside fixtures (wallet, club me pages) read `@EnvironmentObject AppSession`.
                     if let session = sessionContainer.session {
-                        DesignFixtureRegistry.make(designFixture).environmentObject(session).cyFixtureAppearance(nil)
+                        DesignFixtureRegistry.make(designFixture).environmentObject(session).cyFixtureAppearance(designFixtureScheme(designFixture))
                     } else {
-                        DesignFixtureRegistry.make(designFixture).cyFixtureAppearance(nil)
+                        DesignFixtureRegistry.make(designFixture).cyFixtureAppearance(designFixtureScheme(designFixture))
                     }
                 } else if ProcessInfo.processInfo.arguments.contains("--owner-draft-fixture") {
                     OwnerDraftFixtureHost(mode: fixtureArgument("--owner-draft-fixture") ?? "ready")
@@ -1266,3 +1266,12 @@ private struct CYGlobalDynamicIslandToastHost: ViewModifier {
             }
     }
 }
+
+#if DEBUG
+/// Player fixtures render dark like the shipping player root (`roleTheme(.player)`); merchant / organizer fixtures
+/// keep the device appearance (their root is light). Sweep r1 12-10: 93 player fixtures showed light.
+func designFixtureScheme(_ id: String) -> ColorScheme? {
+    let lightPrefixes = ["merchant", "business", "ops", "admin", "t12-", "t13-"]
+    return lightPrefixes.contains(where: { id.hasPrefix($0) || id.contains("-" + $0) }) ? nil : .dark
+}
+#endif

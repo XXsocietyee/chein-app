@@ -268,7 +268,10 @@ struct LoginView: View {
         VStack(spacing: 8) {
             AuthChannelAppleButton(model: model, needsConsent: !consentGranted, onConsentNeeded: askConsent)
                 .id(colorScheme)
-                .frame(minHeight: 50)
+                // A fixed 52 pt capsule: the system button is a UIKit view that otherwise grows to fill the pinned
+                // CTA area (sweep r1 12-10: e4-login showed a full-screen white button).
+                .frame(height: CYDS.Size.button)
+                .clipShape(Capsule())
                 .accessibilityIdentifier("auth.channels.appleSignIn")
             if model.state.work == .appleAuthorization || model.state.work == .appleExchange {
                 ProgressView("auth.channels.appleWorking")
