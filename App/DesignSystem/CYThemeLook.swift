@@ -7,7 +7,7 @@ import SwiftUI
 /// A topic with no look (or an unreadable one) renders `legacy`, exactly as before.
 struct CYThemeLook: Equatable, Hashable {
     enum Style: String, CaseIterable { case stardust = "STARDUST", paper = "PAPER", survival = "SURVIVAL", cyber = "CYBER" }
-    enum Palette: String, CaseIterable { case black = "DEFAULT", blue = "BLUE", red = "RED", yellow = "YELLOW", white = "WHITE" }
+    enum Palette: String, CaseIterable { case black = "DEFAULT", blue = "BLUE", red = "RED", yellow = "YELLOW", white = "WHITE", xmas = "XMAS" }
     /// Cyber only (`params.neon`). Explicit non-default palettes still win, as in the wxss order.
     enum Neon: String { case yellowCyan = "YELLOW_CYAN", cyanPink = "CYAN_PINK", redCyan = "RED_CYAN" }
 
@@ -34,7 +34,9 @@ struct CYThemeLook: Equatable, Hashable {
         self.style = style
         if let transition { self.transition = transition }
         if let storyFont { self.storyFont = storyFont }
-        let given = palette.flatMap { Palette(rawValue: $0.uppercased()) }
+        var given = palette.flatMap { Palette(rawValue: $0.uppercased()) }
+        // 圣诞 (XMAS) is STARDUST + the xmas palette only (prototype panel.js `restyle`); elsewhere it is DEFAULT.
+        if given == .xmas, style != .stardust { given = .black }
         self.palette = given ?? .black
         self.paletteSet = given != nil
         self.neon = neon.flatMap { Neon(rawValue: $0.uppercased()) } ?? .yellowCyan
@@ -45,7 +47,8 @@ struct CYThemeLook: Equatable, Hashable {
     func resolved(chapterPalette raw: String?) -> CYThemeLook {
         guard !paletteSet else { return self }
         var next = self
-        next.palette = raw.flatMap { Palette(rawValue: $0) } ?? .black
+        let chapter = raw.flatMap { Palette(rawValue: $0) } ?? .black
+        next.palette = chapter == .xmas && style != .stardust ? .black : chapter
         return next
     }
 
@@ -54,17 +57,65 @@ struct CYThemeLook: Equatable, Hashable {
         StoryClimate(style: style.rawValue, climate: climate, volatility: volatility)
     }
     init(style: Style, palette: Palette = .black, neon: Neon = .yellowCyan) {
-        self.style = style; self.palette = palette; self.neon = neon
+        self.style = style; self.palette = palette == .xmas && style != .stardust ? .black : palette; self.neon = neon
         // A look built in code (fixtures, previews) takes the motion signature of its style (CYThemeMotion, §6.4).
         self.transition = CYThemeMotion.transition(for: style).rawValue
     }
 
     /// Mini-program 外观目录 label, e.g. 星尘 · 黑.
     var styleTitleKey: LocalizedStringKey { LocalizedStringKey("mpd.look.style." + style.rawValue.lowercased()) }
-    var paletteTitleKey: LocalizedStringKey { LocalizedStringKey("mpd.look.palette." + palette.rawValue.lowercased()) }
+    /// 纸本 names the paper, 末世 the sky, 城市 the time of day (prototype `PAL_LABELS`); 星尘 names the colour.
+    var paletteTitleKey: LocalizedStringKey { LocalizedStringKey(Self.paletteTitleKeyName(style: style, palette: palette)) }
+    static func paletteTitleKeyName(style: Style, palette: Palette) -> String {
+        switch style {
+        case .stardust: return "mpd.look.palette." + palette.rawValue.lowercased()
+        case .paper, .survival, .cyber: return "mpd.look.palette." + style.rawValue.lowercased() + "." + palette.rawValue.lowercased()
+        }
+    }
+    /// 圣诞: STARDUST + XMAS (owner decision 4). It keeps the 星尘 card system; the background, snow and gate are its own.
+    var isXmas: Bool { style == .stardust && palette == .xmas }
+
+    /// 纸本 palettes are real papers (`paper.js` PAPER).
+    enum Paper: Equatable { case wujin, kraft, ruled, aged, xuan }
+    var paper: Paper? {
+        guard style == .paper else { return nil }
+        switch palette {
+        case .black, .xmas: return .wujin
+        case .blue: return .kraft
+        case .red: return .ruled
+        case .yellow: return .aged
+        case .white: return .xuan
+        }
+    }
+
+    /// 末世 palettes are the sky (`PAL_LABELS.survival`): 晴 / 雪 / 雷暴 / 沙尘暴 / 雾.
+    enum Sky: String, Equatable { case clear, snow, storm, sand, fog }
+    var sky: Sky? {
+        guard style == .survival else { return nil }
+        switch palette {
+        case .yellow: return .clear
+        case .blue: return .snow
+        case .black, .xmas: return .storm
+        case .red: return .sand
+        case .white: return .fog
+        }
+    }
+
+    /// 城市 palettes are the time of day (`PAL_LABELS.cyber`): 白天 / 阴天 / 黎明 / 黄昏 / 夜晚.
+    enum DayTime: String, Equatable { case day, overcast, dawn, dusk, night }
+    var dayTime: DayTime? {
+        guard style == .cyber else { return nil }
+        switch palette {
+        case .white: return .day
+        case .blue: return .overcast
+        case .red: return .dawn
+        case .yellow: return .dusk
+        case .black, .xmas: return .night
+        }
+    }
 
     var colors: CYThemeLookColors {
-        var base = Self.table(style, palette)
+        var base = Self.table(style, palette == .xmas && style != .stardust ? .black : palette)
         if style == .cyber, palette == .black {
             switch neon {
             case .cyanPink: base.a = CYRGB(hex: 0x2DE2E6); base.b = CYRGB(hex: 0xFF3B6B)
@@ -120,29 +171,39 @@ struct CYThemeLook: Equatable, Hashable {
     /// Stardust is the only look with glass cards (l-icons 2026-11-11).
     var usesGlass: Bool { style == .stardust }
 
-    /// MP pages/play/look-tokens.wxss:18-46 (2026-11-24 owner: 「不用蓝,BLUE 槽改松绿」; paper light palettes higher-contrast mute).
+    /// Owner decision 1 (2026-12-06): the prototype palettes (`web/src/world/palettes.css`), one row per look × palette:
+    /// `--bg --ink --mute --acc --acc2 --card --popc --ctl --dim`. The keys stay (DEFAULT/BLUE/RED/YELLOW/WHITE), what they
+    /// look like changed: 纸本 = five real papers, 末世 = the sky (weather), 城市 = the time of day. XMAS = the 圣诞 look.
+    /// `CYThemeLookPaletteTests` checks every text pair against WCAG 4.5:1.
     private static func table(_ style: Style, _ palette: Palette) -> CYThemeLookColors {
         switch (style, palette) {
         case (.stardust, .black): return .init(bg: 0x0A0A0A, ink: 0xF2F2F0, mute: 0x9AA0AA, a: 0xE9E2D0, b: 0x9AA0AA, card: 0x1D1D1C, pop: 0x2A2A2A, ctl: 0x343433, dim: 0xB1B1B0)
         case (.stardust, .blue): return .init(bg: 0x0E1914, ink: 0xF2F4EF, mute: 0xA6B4AB, a: 0xDCE8D2, b: 0xA6B4AB, card: 0x202B26, pop: 0x2D3732, ctl: 0x37413C, dim: 0xB5C1B9)
         case (.stardust, .red): return .init(bg: 0x2A0E12, ink: 0xFFF4F5, mute: 0xE0AAB1, a: 0xFFB8AC, b: 0xE0AAB1, card: 0x3B2024, pop: 0x482E32, ctl: 0x50373B, dim: 0xC3B4B5)
         case (.stardust, .yellow): return .init(bg: 0x2A2208, ink: 0xFFFBEF, mute: 0xDFCD9A, a: 0xF2D58A, b: 0xDFCD9A, card: 0x3B331A, pop: 0x484028, ctl: 0x504932, dim: 0xC3BEAE)
-        case (.stardust, .white): return .init(bg: 0xF5F6F8, ink: 0x111318, mute: 0x5B6270, a: 0x111318, b: 0x5B6270, card: 0xE3E4E6, pop: 0xD5D6D9, ctl: 0xCCCDD0, dim: 0x515357)
-        case (.paper, .black): return .init(bg: 0x1D1B18, ink: 0xECE6D8, mute: 0x9A927F, a: 0xD0503C, b: 0x9A927F, card: 0x2E2B27, pop: 0x3A3733, ctl: 0x42403B, dim: 0xB2ADA2)
-        case (.paper, .blue): return .init(bg: 0x1A2620, ink: 0xEEEBDF, mute: 0xA9B3A6, a: 0xE8C66A, b: 0xA9B3A6, card: 0x2B362F, pop: 0x37413A, ctl: 0x404A43, dim: 0xB7BEB1)
-        case (.paper, .red): return .init(bg: 0x3A1A17, ink: 0xF4E6DC, mute: 0xC9A596, a: 0xE8C66A, b: 0xC9A596, card: 0x492A27, pop: 0x543733, ctl: 0x5B3F3A, dim: 0xC0ADA5)
-        case (.paper, .yellow): return .init(bg: 0xE6DCC4, ink: 0x2B241A, mute: 0x5F5544, a: 0xA3281D, b: 0x5F5544, card: 0xD7CDB6, pop: 0xCCC2AC, ctl: 0xC4BBA5, dim: 0x5F584A)
-        case (.paper, .white): return .init(bg: 0xF4F1EA, ink: 0x1E1C19, mute: 0x66615A, a: 0xB0302A, b: 0x66615A, card: 0xE3E0D9, pop: 0xD6D3CD, ctl: 0xCDCBC4, dim: 0x5A5854)
-        case (.survival, .black): return .init(bg: 0x0E1012, ink: 0xE4E7E9, mute: 0x8A9196, a: 0xFF8A3D, b: 0x8A9196, card: 0x1F2123, pop: 0x2C2E30, ctl: 0x353739, dim: 0xA8ABAD)
-        case (.survival, .blue): return .init(bg: 0x111A14, ink: 0xEAF0E6, mute: 0x95A392, a: 0xFFB35C, b: 0x95A392, card: 0x232B25, pop: 0x2F3831, ctl: 0x38413A, dim: 0xA6B2A3)
-        case (.survival, .red): return .init(bg: 0x1C0A0A, ink: 0xF3E3E0, mute: 0xB08A86, a: 0x7FE6C4, b: 0xB08A86, card: 0x2D1B1B, pop: 0x3A2828, ctl: 0x433131, dim: 0xB7A6A4)
-        case (.survival, .yellow): return .init(bg: 0x2A1D0C, ink: 0xFFF2DC, mute: 0xCDB38A, a: 0x8FD3FF, b: 0xCDB38A, card: 0x3B2E1D, pop: 0x483B29, ctl: 0x504331, dim: 0xC3B6A2)
-        case (.survival, .white): return .init(bg: 0xE3E9EE, ink: 0x14202B, mute: 0x5D6D7B, a: 0xD4561E, b: 0x5D6D7B, card: 0xD2D9DE, pop: 0xC6CDD3, ctl: 0xBEC5CB, dim: 0x4E5862)
-        case (.cyber, .black): return .init(bg: 0x0B0B0F, ink: 0xECEBE4, mute: 0x8A8C96, a: 0xF3E600, b: 0x24E0E8, card: 0x1D1D20, pop: 0x2B2A2D, ctl: 0x343335, dim: 0xADACA8)
-        case (.cyber, .blue): return .init(bg: 0x06120D, ink: 0xE4F4EA, mute: 0x7FA08E, a: 0x2DE2E6, b: 0xFF3B6B, card: 0x18241F, pop: 0x25312B, ctl: 0x2E3B35, dim: 0x93B1A0)
-        case (.cyber, .red): return .init(bg: 0x12060A, ink: 0xFFE8EA, mute: 0xA88088, a: 0xFF2E4C, b: 0x2DE2E6, card: 0x25181C, pop: 0x332629, ctl: 0x3D2F32, dim: 0xBDA9AB)
-        case (.cyber, .yellow): return .init(bg: 0x100E04, ink: 0xFFF6CC, mute: 0xA99E6E, a: 0xFCEE0A, b: 0xFF2E4C, card: 0x232114, pop: 0x312E20, ctl: 0x3B3828, dim: 0xBCB594)
-        case (.cyber, .white): return .init(bg: 0xE6E7EA, ink: 0x101216, mute: 0x5E636E, a: 0xE0002B, b: 0x008C99, card: 0xD5D6D9, pop: 0xC8C9CC, ctl: 0xBFC1C4, dim: 0x4C4E51)
+        case (.stardust, .white): return .init(bg: 0xF5F6F8, ink: 0x111318, mute: 0x575E6C, a: 0x111318, b: 0x575E6C, card: 0xE3E4E6, pop: 0xD5D6D9, ctl: 0xCCCDD0, dim: 0x515357)
+        // 圣诞: winter-blue night, snow white, warm gold light (xmas.js; no red or green ground).
+        case (.stardust, .xmas): return .init(bg: 0x1A2550, ink: 0xF4F6FC, mute: 0xAEB8D6, a: 0xF2E6CF, b: 0xD9545B, card: 0x131D40, pop: 0x1A2650, ctl: 0x22305C, dim: 0xC6CEE6)
+        // 纸本: 乌金笺 / 牛皮纸 / 红格信笺 / 旧纸 / 宣纸.
+        case (.paper, .black): return .init(bg: 0x1C1A18, ink: 0xEEE6D2, mute: 0xBDB299, a: 0xD9A93F, b: 0xA89C80, card: 0x2A2724, pop: 0x302C28, ctl: 0x3A3631, dim: 0xC8BFA8)
+        case (.paper, .blue): return .init(bg: 0xB08C62, ink: 0x2A1E12, mute: 0x2A1E12, a: 0x8E2A1E, b: 0x2A1E12, card: 0xBC9A70, pop: 0xC2A27A, ctl: 0xA5845C, dim: 0x2A1E12)
+        case (.paper, .red): return .init(bg: 0xF2EAD8, ink: 0x2A2420, mute: 0x5D524C, a: 0xB02C24, b: 0x5D524C, card: 0xF6F0E2, pop: 0xF7F1E4, ctl: 0xE4DCCB, dim: 0x5E554E)
+        case (.paper, .yellow): return .init(bg: 0xE4D0A6, ink: 0x2E2416, mute: 0x47381F, a: 0x8A2B1C, b: 0x55442B, card: 0xEAD8B2, pop: 0xEDDDBA, ctl: 0xD6C196, dim: 0x55462E)
+        case (.paper, .white): return .init(bg: 0xF4F0E6, ink: 0x1F1C18, mute: 0x5F5950, a: 0xB0302A, b: 0x5F5950, card: 0xF8F5EE, pop: 0xFAF7F1, ctl: 0xE6E1D6, dim: 0x5A554D)
+        // 末世: 雷暴 / 雪 / 沙尘暴 / 晴 / 雾.
+        case (.survival, .black): return .init(bg: 0x0E1012, ink: 0xE4E7E9, mute: 0xCACED2, a: 0xFF8A3D, b: 0x8E959A, card: 0x1F2123, pop: 0x2C2E30, ctl: 0x353739, dim: 0xD2D5D7)
+        case (.survival, .blue): return .init(bg: 0x111A14, ink: 0xEAF0E6, mute: 0xD1D9CD, a: 0xFFB35C, b: 0x95A392, card: 0x232B25, pop: 0x2F3831, ctl: 0x38413A, dim: 0xD6DDD2)
+        case (.survival, .red): return .init(bg: 0x1C0A0A, ink: 0xF3E3E0, mute: 0xEAD9D6, a: 0x7FE6C4, b: 0xB08A86, card: 0x2D1B1B, pop: 0x3A2828, ctl: 0x433131, dim: 0xEAD9D6)
+        case (.survival, .yellow): return .init(bg: 0x2A1D0C, ink: 0xFFF2DC, mute: 0xF0DFC3, a: 0x8FD3FF, b: 0xCDB38A, card: 0x3B2E1D, pop: 0x483B29, ctl: 0x504331, dim: 0xEDE0CB)
+        case (.survival, .white): return .init(bg: 0xE3E9EE, ink: 0x14202B, mute: 0x3B4753, a: 0xD4561E, b: 0x475663, card: 0xD2D9DE, pop: 0xC6CDD3, ctl: 0xBEC5CB, dim: 0x4B555F)
+        // 城市: 夜晚 / 阴天 / 黎明 / 黄昏 / 白天.
+        case (.cyber, .black): return .init(bg: 0x0B0B0F, ink: 0xECEBE4, mute: 0xBEBEBF, a: 0xF3E600, b: 0x24E0E8, card: 0x1D1D20, pop: 0x2B2A2D, ctl: 0x1D1D20, dim: 0xBEBEBF)
+        case (.cyber, .blue): return .init(bg: 0x1C2128, ink: 0xEEF2F6, mute: 0xC9D0D8, a: 0x9FD0FF, b: 0x99A2AD, card: 0x262C34, pop: 0x2E353E, ctl: 0x262C34, dim: 0xC9D0D8)
+        case (.cyber, .red): return .init(bg: 0x2A2442, ink: 0xFFF1EC, mute: 0xE4D2D8, a: 0xFF9E7A, b: 0x8FB8FF, card: 0x352E52, pop: 0x3F3860, ctl: 0x352E52, dim: 0xE4D2D8)
+        case (.cyber, .yellow): return .init(bg: 0x2A1712, ink: 0xFFEBDD, mute: 0xE9C8B6, a: 0xFFB347, b: 0xFF6583, card: 0x3A231C, pop: 0x462C24, ctl: 0x3A231C, dim: 0xE9C8B6)
+        case (.cyber, .white): return .init(bg: 0x1A2230, ink: 0xFFFFFF, mute: 0xE1E6EC, a: 0xFF3B4E, b: 0x00C2D1, card: 0x243042, pop: 0x2C384B, ctl: 0x243042, dim: 0xE1E6EC)
+        // XMAS exists for 星尘 only (panel.js restyle); `init` never builds it for another style, this is a safe fallback.
+        case (_, .xmas): return table(style, .black)
         }
     }
 }
@@ -155,6 +216,11 @@ struct CYThemeLookColors: Equatable {
         self.b = CYRGB(hex: b); self.card = CYRGB(hex: card); self.pop = CYRGB(hex: pop); self.ctl = CYRGB(hex: ctl); self.dim = CYRGB(hex: dim)
     }
     static let ok = CYRGB(hex: 0x22C55E)
+    /// The minimum contrast of any text colour on its ground (WCAG AA body text).
+    static let minimumTextContrast = 4.5
+    /// The accent when it reads as text on the page (prototype `ink.js`: ≥ 4.5:1), else the ink. Two papers / skies
+    /// (牛皮纸 seal red, 雾 orange) have an accent that is only a mark colour, never a text colour.
+    var readableAccent: CYRGB { a.contrastRatio(against: bg) >= Self.minimumTextContrast ? a : ink }
     /// MP play-help.wxss:113-114: the hint charge orb gold `rgba(229,194,122,…)`.
     static let hintOrb = CYRGB(hex: 0xE5C27A)
 }

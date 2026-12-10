@@ -241,6 +241,9 @@ enum RoamMapHomeRoute: Hashable {
     case event(RoamEventDestination)
     case officialRoutes
     case officialRoute(String)
+    /// 圣诞寻树 (wave 2): the city list over the route maps, and one route's topic (继续 / 选择这条路线).
+    case xmasHunt
+    case xmasTopic(Int)
     /// mp-nav r3: MP navigateTo subpackageRoam/nearby, subpackageRoam/my-teams and the team page are pages: pushed in the panel.
     case nearbyTeams
     case myTeams

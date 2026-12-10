@@ -129,7 +129,8 @@ extension PlayKitScreen {
 
     /// MP `playkit-sort`: prompt (shell header) → numbered rows (picture when the item has one; all rows turn green only
     /// once the whole order passed, never per row) → one feedback line → 就这个顺序 on the bottom bar. No how-to line and no
-    /// attempt rows (MP shows neither; a capped kit keeps the HUD 还能错 pill). System drag handles, MP tap-to-swap, VoiceOver move actions.
+    /// attempt rows (MP shows neither; a capped kit keeps the HUD 还能错 pill). ↑ / ↓ buttons on every row (no drag, owner
+    /// rule buttons-not-swipes), the same moves as VoiceOver actions.
     @ViewBuilder var nativeSortSection: some View {
         let ids = nativeSortIDs
         let items = nativeItems
@@ -157,40 +158,44 @@ extension PlayKitScreen {
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundStyle(CYDS.Tone.success)
                             .accessibilityHidden(true)
-                    } else if presentation == .inline || !enabled {
-                        Image(systemName: "line.3.horizontal")
-                            .cyText(.label)
-                            .foregroundStyle(CYDS.Tone.text3)
-                            .accessibilityHidden(true)
+                    } else {
+                        // Owner rule (buttons, not swipes; prototype games.js `sort`): ↑ / ↓ move the row one place.
+                        HStack(spacing: CYDS.Space.x1) {
+                            nativeSortArrow("chevron.up", label: "playkit.sort.up", disabled: !enabled || index == 0) { nativeMove(index, by: -1) }
+                                .accessibilityIdentifier("playkit.sort.up." + id)
+                            nativeSortArrow("chevron.down", label: "playkit.sort.down", disabled: !enabled || index == ids.count - 1) { nativeMove(index, by: 1) }
+                                .accessibilityIdentifier("playkit.sort.down." + id)
+                        }
                     }
                 }
                 .frame(minHeight: 58)
                 .padding(.vertical, CYDS.Space.x1)
-                .contentShape(Rectangle())
-                .onTapGesture { nativeSortTap(index) }
                 // Tactile standalone slot card (`12-game-sort`): rounded card fill + crisp hairline/selection border.
                 .listRowBackground(nativeSortRowBackground(passed: passed, picked: picked))
                 .listRowSeparator(.hidden)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(Text("playkit.sort.rowLabel \(index + 1) \(item?.label ?? id)"))
-                .accessibilityHint(passed ? Text(verbatim: "") : Text("playkit.sort.tapHint"))
-                .accessibilityAddTraits(nativeIndex == index ? [.isButton, .isSelected] : .isButton)
                 .accessibilityAction(named: Text("playkit.sort.up")) { nativeMove(index, by: -1) }
                 .accessibilityAction(named: Text("playkit.sort.down")) { nativeMove(index, by: 1) }
                 .accessibilityIdentifier("playkit.sort.row." + id)
-            }
-            .onMove { from, to in
-                guard enabled, !passed else { return }
-                var next = nativeSortIDs
-                next.move(fromOffsets: from, toOffset: to)
-                nativeOrder = next
-                nativeIndex = nil
-                nativeReasoningEdited()
             }
         } footer: {
             nativeReasoningFeedbackLine
         }
         .sensoryFeedback(.selection, trigger: nativeIndex)
+    }
+
+    func nativeSortArrow(_ symbol: String, label: LocalizedStringKey, disabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .cyText(.label, weight: .bold)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.cy(.text, fullWidth: false))
+        .foregroundStyle(disabled ? CYDS.Tone.text3 : CYDS.Tone.text)
+        .disabled(disabled)
+        .accessibilityLabel(Text(label))
     }
 
     @ViewBuilder func nativeSortNumberBadge(index: Int, passed: Bool, picked: Bool) -> some View {

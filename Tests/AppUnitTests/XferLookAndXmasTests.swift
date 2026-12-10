@@ -1,0 +1,185 @@
+import XCTest
+import SwiftUI
+import CoreLocation
+@testable import Questify
+
+/// xfer-20261207 (owner decisions 1 and 4): the prototype palettes, the 圣诞 look (STARDUST + XMAS), the 末世 sky
+/// mapping, and every text pair at WCAG 4.5:1.
+@MainActor final class CYThemeLookPaletteTests: XCTestCase {
+    private var allLooks: [CYThemeLook] {
+        CYThemeLook.Style.allCases.flatMap { style in
+            CYThemeLook.Palette.allCases.compactMap { palette in
+                palette == .xmas && style != .stardust ? nil : CYThemeLook(style: style, palette: palette)
+            }
+        }
+    }
+
+    func testEveryTextPairReadsAtFourAndAHalf() {
+        XCTAssertEqual(allLooks.count, 21)
+        for look in allLooks {
+            let c = look.colors
+            let name = "\(look.style.rawValue)/\(look.palette.rawValue)"
+            let pairs: [(String, CYRGB, CYRGB)] = [
+                ("ink/bg", c.ink, c.bg), ("mute/bg", c.mute, c.bg), ("ink/card", c.ink, c.card), ("ink/pop", c.ink, c.pop),
+                ("mute/card", c.mute, c.card), ("ink/ctl", c.ink, c.ctl), ("dim/bg", c.dim, c.bg),
+                ("link/bg", c.readableAccent, c.bg),
+            ]
+            for (label, fg, bg) in pairs {
+                XCTAssertGreaterThanOrEqual(fg.contrastRatio(against: bg), CYThemeLookColors.minimumTextContrast, "\(name) \(label)")
+            }
+        }
+    }
+
+    func testStoryTextReadsOnEachPaperTexture() {
+        for palette in CYThemeLook.Palette.allCases where palette != .xmas {
+            let look = CYThemeLook(style: .paper, palette: palette)
+            let paper = CYPaperTexture.spec(try! XCTUnwrap(look.paper)).base
+            XCTAssertGreaterThanOrEqual(look.colors.ink.contrastRatio(against: paper), 7, "paper \(palette)")
+        }
+    }
+
+    func testPrototypePaletteValues() {
+        let kraft = CYThemeLook(style: .paper, palette: .blue).colors
+        XCTAssertEqual(kraft.bg, CYRGB(hex: 0xB08C62))
+        XCTAssertEqual(kraft.ink, CYRGB(hex: 0x2A1E12))
+        let fog = CYThemeLook(style: .survival, palette: .white).colors
+        XCTAssertEqual(fog.mute, CYRGB(hex: 0x3B4753))
+        let dawn = CYThemeLook(style: .cyber, palette: .red).colors
+        XCTAssertEqual(dawn.bg, CYRGB(hex: 0x2A2442))
+        XCTAssertEqual(dawn.a, CYRGB(hex: 0xFF9E7A))
+        XCTAssertEqual(CYThemeLook(style: .stardust, palette: .white).colors.mute, CYRGB(hex: 0x575E6C))
+        // A mark-only accent never becomes link text: 牛皮纸 seal red falls back to the ink.
+        XCTAssertEqual(kraft.readableAccent, kraft.ink)
+        XCTAssertEqual(dawn.readableAccent, dawn.a)
+    }
+
+    func testXmasIsStardustOnly() throws {
+        let xmas = CYThemeLook(style: .stardust, palette: .xmas)
+        XCTAssertTrue(xmas.isXmas)
+        XCTAssertEqual(xmas.colors.bg, CYRGB(hex: 0x1A2550))
+        XCTAssertEqual(xmas.colorScheme, .dark)
+        XCTAssertEqual(CYThemeLook(style: .paper, palette: .xmas).palette, .black)
+        let tokens = try XCTUnwrap(PlayThemeLookTokens(style: "STARDUST", palette: "xmas", neon: nil))
+        XCTAssertEqual(tokens.palette, "XMAS")
+        XCTAssertTrue(try XCTUnwrap(CYThemeLook(tokens: tokens)).isXmas)
+        let paper = try XCTUnwrap(CYThemeLook(tokens: try XCTUnwrap(PlayThemeLookTokens(style: "PAPER", palette: "XMAS", neon: nil))))
+        XCTAssertEqual(paper.palette, .black)
+        XCTAssertFalse(paper.isXmas)
+        XCTAssertEqual(xmas.weatherScene?.kind, .snow)
+    }
+
+    func testPaletteMeaningsPerLook() {
+        XCTAssertEqual(CYThemeLook(style: .paper, palette: .red).paper, .ruled)
+        XCTAssertEqual(CYThemeLook(style: .paper, palette: .white).paper, .xuan)
+        XCTAssertEqual(CYThemeLook(style: .survival, palette: .blue).sky, .snow)
+        XCTAssertEqual(CYThemeLook(style: .survival, palette: .yellow).sky, .clear)
+        XCTAssertEqual(CYThemeLook(style: .cyber, palette: .yellow).dayTime, .dusk)
+        XCTAssertNil(CYThemeLook(style: .stardust).sky)
+        XCTAssertEqual(CYThemeLook.paletteTitleKeyName(style: .paper, palette: .yellow), "mpd.look.palette.paper.yellow")
+        XCTAssertEqual(CYThemeLook.paletteTitleKeyName(style: .stardust, palette: .black), "mpd.look.palette.default")
+    }
+
+    func testSurvivalSkyDrivesTheWeather() throws {
+        XCTAssertEqual(CYThemeLook(style: .survival, palette: .blue).weatherScene?.kind, .snow)
+        XCTAssertEqual(CYThemeLook(style: .survival, palette: .white).weatherScene?.kind, .fog)
+        XCTAssertNotNil(CYThemeLook(style: .survival, palette: .black).weatherScene?.story)
+        XCTAssertNil(CYThemeLook(style: .cyber, palette: .black).weatherScene)
+        // No palette set: the author's params.climate stays.
+        let unset = try XCTUnwrap(CYThemeLook(style: "SURVIVAL", palette: nil, climate: "SAND", volatility: "CALM"))
+        XCTAssertEqual(unset.weatherScene?.story, unset.storyClimate)
+    }
+
+    func testPopSurfaceKindsHaveNoOutlineForms() {
+        XCTAssertEqual(CYDSSurface(look: CYThemeLook(style: .survival)).popKind, .survivalFrost)
+        XCTAssertEqual(CYDSSurface(look: CYThemeLook(style: .cyber)).popKind, .transitCard)
+        XCTAssertEqual(CYDSSurface(look: CYThemeLook(style: .stardust, palette: .xmas)).popKind, .stardustGlass)
+    }
+}
+
+/// 圣诞寻树 client logic: serial / 领取码, card layout, card store, route facts.
+@MainActor final class XmasHuntLogicTests: XCTestCase {
+    private struct Fixed: RandomNumberGenerator {
+        var values: [UInt64]
+        mutating func next() -> UInt64 { values.isEmpty ? 0 : values.removeFirst() }
+    }
+
+    func testSerialIsDeterministicAndWellFormed() {
+        var a = Fixed(values: [0x1234_5678_9ABC_DEF0, 0x0FED_CBA9_8765_4321, 7, 8])
+        var b = Fixed(values: [0x1234_5678_9ABC_DEF0, 0x0FED_CBA9_8765_4321, 7, 8])
+        let first = XmasCardSerial.make(using: &a)
+        XCTAssertEqual(first, XmasCardSerial.make(using: &b))
+        XCTAssertTrue(first.number.hasPrefix("No."))
+        let number = Int(first.number.dropFirst(3))!
+        XCTAssertTrue((10_000...99_999).contains(number))
+        XCTAssertTrue(XmasCardSerial.isValidCode(first.code), first.code)
+        for _ in 0..<200 {
+            let serial = XmasCardSerial.make()
+            XCTAssertTrue(XmasCardSerial.isValidCode(serial.code), serial.code)
+            XCTAssertFalse(serial.code.contains { "IO01".contains($0) })
+        }
+    }
+
+    func testCodeValidation() {
+        XCTAssertTrue(XmasCardSerial.isValidCode("K7QD-3MZP"))
+        XCTAssertFalse(XmasCardSerial.isValidCode("K7QD3MZP"))
+        XCTAssertFalse(XmasCardSerial.isValidCode("K7QO-3MZP"))
+        XCTAssertFalse(XmasCardSerial.isValidCode("K7Q-D3MZP"))
+    }
+
+    func testCardRows() {
+        XCTAssertEqual(XmasCardLayout.rows(0), [])
+        XCTAssertEqual(XmasCardLayout.rows(1), [1])
+        XCTAssertEqual(XmasCardLayout.rows(4), [2, 2])
+        XCTAssertEqual(XmasCardLayout.rows(5), [2, 3])
+        XCTAssertEqual(XmasCardLayout.rows(7), [3, 3, 1])
+        for n in 0...12 { XCTAssertEqual(XmasCardLayout.rows(n).reduce(0, +), n) }
+    }
+
+    func testStoreIsPerAccountNewestFirstAndDeduplicated() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "xmas-test-\(UUID().uuidString)"))
+        let mine = XmasCardStore(account: "42", defaults: defaults)
+        let other = XmasCardStore(account: "7", defaults: defaults)
+        func card(_ n: Int) -> XmasCardRecord {
+            XmasCardRecord(serial: XmasCardSerial(number: "No.\(10_000 + n)", code: "AAAA-BBBB"), city: "c", route: "r",
+                           date: "2026.12.24", ending: nil, tiles: [], prize: "p")
+        }
+        mine.add(card(1)); mine.add(card(2)); mine.add(card(1))
+        XCTAssertEqual(mine.all().map(\.serial.number), ["No.10001", "No.10002"])
+        XCTAssertTrue(other.all().isEmpty)
+        for n in 0..<50 { mine.add(card(100 + n)) }
+        XCTAssertEqual(mine.all().count, XmasCardStore.limit)
+        XCTAssertEqual(XmasCardRecord.dateText(Date(timeIntervalSince1970: 1_798_070_400)).count, 10)
+    }
+
+    func testRouteFactsAndRestHints() {
+        let city = XmasHuntFixtures.city
+        let route = city.routes[0]
+        XCTAssertEqual(city.trees(of: route).count, 5)
+        XCTAssertEqual(XmasRouteFacts.paidTrees(city: city, route: route).map(\.id), ["demo-4"])
+        let hints = XmasRouteFacts.restHints(city: city, route: route)
+        XCTAssertFalse(hints.isEmpty)
+        XCTAssertTrue(hints.allSatisfy { Double($0.meters) > XmasRouteFacts.longStretch })
+        XCTAssertEqual(route.line(in: city).count, 6)
+        XCTAssertEqual(XmasRouteStyle.letter(at: 2), "C")
+        XCTAssertEqual(XmasRouteStyle.duration(minutes: 99), "1.5 小时")
+        XCTAssertEqual(XmasRouteStyle.duration(minutes: 120), "2 小时")
+        XCTAssertEqual(XmasRouteStyle.duration(minutes: 45), "45 分钟")
+    }
+
+    func testNearestRouteTap() {
+        let a = [CLLocationCoordinate2D(latitude: 0, longitude: 0), CLLocationCoordinate2D(latitude: 0, longitude: 1)]
+        let b = [CLLocationCoordinate2D(latitude: 1, longitude: 0), CLLocationCoordinate2D(latitude: 1, longitude: 1)]
+        let project: (CLLocationCoordinate2D) -> CGPoint? = { CGPoint(x: $0.longitude * 100, y: $0.latitude * 100) }
+        XCTAssertEqual(PlayXmasRoutePicker.nearestRoute(to: CGPoint(x: 50, y: 95), routes: [a, b], slop: 16, project: project), 1)
+        XCTAssertEqual(PlayXmasRoutePicker.nearestRoute(to: CGPoint(x: 50, y: 4), routes: [a, b], slop: 16, project: project), 0)
+        XCTAssertNil(PlayXmasRoutePicker.nearestRoute(to: CGPoint(x: 50, y: 50), routes: [a, b], slop: 16, project: project))
+    }
+
+    func testCatalogDecodes() throws {
+        let json = #"{"cities":[{"id":"sh","name":"上海","trees":[{"id":"t","name":"树 · 地点","lat":31.2,"lng":121.4,"kind":"mall"}],"routes":[{"id":"sh-a","name":"A","km":4,"mins":99,"start":{"name":"s","lat":31.2,"lng":121.4},"stops":["t"],"topicId":12}]}]}"#
+        let catalog = try XmasHuntCatalog.decode(Data(json.utf8))
+        XCTAssertEqual(catalog.cities.first?.routes.first?.topicId, 12)
+        XCTAssertEqual(catalog.cities.first?.trees.first?.shortName, "树")
+        XCTAssertTrue(catalog.cities.first?.trees.first?.isRestPlace == true)
+    }
+}
