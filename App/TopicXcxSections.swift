@@ -1159,7 +1159,7 @@ struct TopicXcxRouteSection: View {
                     .clipped()
                     .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                 if imageCount > 1 {
-                    Text(verbatim: "\(imageCount)图")
+                    Text("contentGaps.stop.photos \(imageCount)")
                         .cyText(.micro, weight: .semibold)
                         .monospacedDigit()
                         .foregroundStyle(CYDS.Tone.text)

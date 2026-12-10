@@ -2128,7 +2128,7 @@ import UIKit
                         TextField("publishModes.price", text: Binding(
                             get: { model.rewards.wrappedValue.selfPlayPrice },
                             set: { model.rewards.wrappedValue.selfPlayPrice = ProjectEditValidation.typingPrice($0) }
-                        ), prompt: Text(verbatim: isChinese ? "如 19.9" : "e.g. 19.9"))
+                        ), prompt: Text("contentGaps.price.example"))
                         .keyboardType(.decimalPad)
                         .multilineTextAlignment(.trailing)
                         .accessibilityIdentifier("projectEdit.ticketSettings.selfPlayPrice")

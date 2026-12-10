@@ -815,12 +815,14 @@ struct TopicDetailView: View {
             }
         }
         if let mileage = value.totalMileage, mileage.isFinite, mileage > 0 {
-            let formatted = mileage == mileage.rounded() ? String(Int(mileage)) : String(format: "%.1f", mileage)
+            // i18n: the number and unit follow the app language (km in Chinese, mi for US English) via LocaleDisplay.
+            let road = LocaleDisplay.roadNumber(kilometers: mileage, locale: locale)
+            let formatted = road.formatted(.number.precision(.fractionLength(0...1)).locale(locale))
             items.append(TopicStatCellItem(
                 id: "mileage",
                 label: PlayCloseCopy.text("总里程", "Distance", locale),
                 value: formatted,
-                unit: "km"
+                unit: (LocaleDisplay.usesMiles(locale) ? UnitLength.miles : UnitLength.kilometers).symbol
             ))
         }
         if let merchants = value.merchantCount, merchants > 0 {

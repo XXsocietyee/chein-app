@@ -1427,6 +1427,9 @@ import UniformTypeIdentifiers
                         }
                     }
                     .id("project-issue-anchor-gameplay")
+                    if allowExtensions && model.draft.owner == .personal && (currentNode.templateID ?? 0) > 0 {
+                        ProjectEditSharedTemplateCard(model: model, chapterID: chapterID, nodeID: nodeID)
+                    }
 
                     nodeResourceAndEndingCard
 
