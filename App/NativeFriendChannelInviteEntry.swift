@@ -200,6 +200,8 @@ import SwiftUI
             }
         }
         .formStyle(.grouped)
+        // Liquid Dark (std-refs): the section rows float as dark cards on the black glow canvas (nativeChannelScreen).
+        .scrollContentBackground(.hidden)
         .nativeChannelScreen()
         .appNavigationTitle(key: titleKey).navigationBarTitleDisplayMode(.inline)
         .privacySensitive()
@@ -212,7 +214,7 @@ import SwiftUI
                 if flow.isCurrent, let destination = conversation?(target.kind, target.channel, target.space) { destination }
                 else { RouteUnavailableState(identifier: "channel.invite.closed", title: Text("d7.channelInvite.channelClosed")) }
             }
-            .presentationDragIndicator(.visible)
+            .cySheet(detents: [.large])
         }
         .onDisappear { message = ""; checked = []; selectedChannel = nil; flow.deactivate() }
         .tint(Theme.Color.accent(in: domain))

@@ -70,6 +70,9 @@ struct NativeChannelNotificationGlobalNavigation {
                 } header: { ChannelNotifyHeading(title: c("global.savedOverrides")) }
             }
         }
+        // The status / unread children are `Section`s, so the Form stays; its rows float as dark cards on the
+        // Liquid glow canvas (nativeChannelScreen) with the system form ground hidden.
+        .scrollContentBackground(.hidden)
         .nativeChannelScreen()
         .navigationTitle(Text(verbatim: NativeChannelNotificationPresentation.localized("notification.global.title", locale: locale)))
         .navigationBarTitleDisplayMode(.inline)

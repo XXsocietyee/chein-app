@@ -91,7 +91,7 @@ private struct CYLiveCounterPreviewBody: View {
             } label: {
                 Text(verbatim: "+36")
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cy(.secondary, fullWidth: false))
         }
         .padding(CYSpacing.pageHorizontal)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

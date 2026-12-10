@@ -5,6 +5,7 @@ import SwiftUI
     @State private var explanation = ""
     @State private var retryConfirmation = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
     private var explanationCount: Int { explanation.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count }
     private var validExplanation: Bool { explanationCount > 0 && explanationCount <= 500 }
     private var reading: Bool { flow.state == .loading || flow.state == .submitting || flow.readingCurrent }
@@ -72,11 +73,26 @@ import SwiftUI
             if phase == .active { Task { await flow.activate() } }
             else { retryConfirmation = false; flow.deactivate() }
         }
-        .cyDialogSheet(Text("retry.confirmation", tableName: "NativeChannelAppealDetails"), isPresented: $retryConfirmation, titleVisibility: .visible) {
-            Button { Task { await flow.retryOriginal() } } label: { Text("retry.confirm", tableName: "NativeChannelAppealDetails") }
-            Button(role: .cancel) { } label: { Text("action.cancel", tableName: "NativeChannelAppealDetails") }
+        // Liquid Dark (std-refs §7): the non-destructive retry confirm is the tier-1 floating dialog.
+        .cyFloatingDialog(isPresented: $retryConfirmation) {
+            CYFloatingDialog(
+                systemImage: "arrow.clockwise",
+                verbatimTitle: appealText("retry.confirmation"),
+                verbatimPrimary: appealText("retry.confirm"),
+                verbatimSecondary: appealText("action.cancel"),
+                onPrimary: {
+                    retryConfirmation = false
+                    Task { await flow.retryOriginal() }
+                },
+                onSecondary: { retryConfirmation = false }
+            )
         }
         .privacySensitive()
+    }
+
+    /// Copy from the appeal table in the app's chosen language (the floating dialog takes resolved strings).
+    private func appealText(_ key: String) -> String {
+        String(localized: LocalizedStringResource(String.LocalizationValue(key), table: "NativeChannelAppealDetails", locale: locale))
     }
 
     @ViewBuilder private var floatingPrimaryAction: some View {

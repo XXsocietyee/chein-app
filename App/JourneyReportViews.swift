@@ -532,14 +532,17 @@ struct JourneyReportView: View {
         .background(CYDS.Tone.bg)
         .navigationTitle(Text(title))
         .navigationBarTitleDisplayMode(.inline)
-        .cySheet(isPresented: $rankShown) {
-            NavigationStack {
-                ScrollView { JourneyRankBoardView(state: rank, onScope: onRankScope, onPeriod: onRankPeriod, onRetry: onLoadRank).padding(CYSpacing.pageHorizontal) }
-                    .background(CYNight.ink0)
-                    .navigationTitle(Text("mp.rank.title"))
-                    .navigationBarTitleDisplayMode(.inline)
+        // burn6 (std-refs §10.1): the board switches scope / period tabs, so it is a floating card, not a sheet.
+        .cyCardSheet(isPresented: $rankShown, expandable: true) {
+            CYFloatingCard("mp.rank.title") {
+                ScrollView {
+                    JourneyRankBoardView(state: rank, onScope: onRankScope, onPeriod: onRankPeriod, onRetry: onLoadRank)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            } footer: {
+                EmptyView()
             }
-            .cySheet()
             .cyPlainPlayer()
             .onAppear(perform: onLoadRank)
         }
@@ -560,14 +563,21 @@ struct JourneyReportView: View {
                                      onRecheck: onRecheckFeedback, onReset: onResetFeedback, onClose: { feedbackShown = false })
             }
         }.cyPlainPlayer() }
-        .cySheet(item: $nodePhoto) { photo in
+        .cyCardSheet(isPresented: nodePhotoShown, expandable: true) {
             // JREPORT-2 (MP `previewNodePhoto` → wx.previewImage over every node photo): paged, opened on the tapped one.
-            JourneyNodePhotoPages(photos: nodePhotos, selected: photo.id, onClose: { nodePhoto = nil })
-                .cySheet()
-                .cyPlainPlayer()
+            // burn6 (std-refs §10.1): a paging pop-up is a floating card.
+            if let photo = nodePhoto {
+                JourneyNodePhotoPages(photos: nodePhotos, selected: photo.id, onClose: { nodePhoto = nil })
+                    .cyPlainPlayer()
+            }
         }
         .cyDomainScreen(.player)
         .cyPlainPlayer()
+    }
+
+    /// The photo pager's card is up while a node photo is picked.
+    private var nodePhotoShown: Binding<Bool> {
+        Binding(get: { nodePhoto != nil }, set: { if !$0 { nodePhoto = nil } })
     }
 
     /// Every https node photo of this run, in node order (the pager's pages).
@@ -834,7 +844,7 @@ struct JourneyNodePhotoPages: View {
     let onClose: () -> Void
 
     var body: some View {
-        NavigationStack {
+        CYFloatingCard("mp.report.photos.title") {
             TabView(selection: $selected) {
                 ForEach(photos) { photo in
                     AsyncImage(url: photo.url) { phase in
@@ -852,9 +862,10 @@ struct JourneyNodePhotoPages: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: photos.count > 1 ? .automatic : .never))
-            .background(CYNight.ink0)
-            .navigationTitle(Text("mp.report.photos.title"))
-            .navigationBarTitleDisplayMode(.inline)
+            .aspectRatio(3.0 / 4.0, contentMode: .fit)
+            .frame(maxWidth: .infinity)
+        } footer: {
+            EmptyView()
         }
         .cyPlainPlayer()
     }
@@ -1158,12 +1169,9 @@ struct JourneySettleView: View {
         }
         // Owner rule 2: the MP `st-pop` popup is a native sheet with a detent. The MP mask does not close it, so
         // neither does a swipe; 去分享 moves to the share step (`go` clears `thanksPop`).
-        .cySheet(isPresented: $thanksPop) {
+        // burn6 (std-refs §8): a compact inset sheet with the one primary; still not dismissible by drag or tap.
+        .cyInsetSheet(isPresented: $thanksPop, dismissible: false) {
             thanksCard
-                .cyPlainPlayer()
-                .presentationDetents([.medium])
-                .presentationDragIndicator(.hidden)
-                .interactiveDismissDisabled()
         }
         // wave2 `_resolveHeroMedal` / `_loadMedal` then `_paintCard`: the poster is painted once the medal read settles.
         .task(id: posterKey(report)) { await paintTicket(report) }
@@ -1193,31 +1201,24 @@ struct JourneySettleView: View {
         }
     }
 
-    /// MP settle wxml `st-pop` (proto pop-rated): the star, 谢谢 and the one 去分享, in a medium-detent sheet.
+    /// MP settle wxml `st-pop` (proto pop-rated): the star, 谢谢 and the one 去分享, in a Liquid inset sheet.
     private var thanksCard: some View {
-        VStack(spacing: 0) {
-            VStack(spacing: 16) {
+        CYInsetSheet(primaryTitle: "mp.settle.toShare", onPrimary: { go(.share) }) {
+            VStack(spacing: CYDS.Space.x4) {
                 Image(systemName: "star.fill")
                     .font(.largeTitle).imageScale(.large)
-                    .foregroundStyle(.yellow)
+                    .foregroundStyle(CYDS.Tone.warning)
                     .cySuccessBounce(trigger: thanksPop)
                     .accessibilityHidden(true)
                 Text("mp.settle.thanks")
-                    .font(.title2.weight(.bold))
+                    .cyText(.sectionTitle, weight: .bold)
+                    .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
-                Button {
-                    go(.share)
-                } label: {
-                    Text("mp.settle.toShare").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.cy(.primary))
-                .accessibilityIdentifier("journeySettle.thanks.share")
             }
-            .padding(24)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("journeySettle.thanks")
+            .padding(.top, CYDS.Space.x2)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("journeySettle.thanks")
     }
 
     private var rateSubmitPhase: CYSubmitPhase {
@@ -1915,6 +1916,7 @@ struct JourneyShareCard: View {
                 backKey: "action.done",
                 showsCopy: true
             )
+            .cySheet()
         }
     }
 

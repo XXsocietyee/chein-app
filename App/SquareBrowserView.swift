@@ -261,8 +261,9 @@ import SwiftUI
             .cySheet(item: $actionPost) { post in Group {
                 SquareCloudPostActions(owner: post.memberID == actions?.identity.accountID, bookmarkable: post.generation == .communityV1 && actions != nil, bookmarked: false, summary: post.contents ?? "", onEdit: editAction(post), onBookmark: bookmarkAction(post), onDelete: deleteAction(post), onReport: reportAction(post), onClose: { actionPost = nil })
             }.cySheet(detents: [.large]) }
-            .cySheet(item: $cloudReport) { item in
-                NavigationStack { SquareReportView(target: item.target, context: reportContext) }.presentationDetents([.large])
+            // burn6 (std-refs §10.1): 举报 steps confirm → reasons, so it is a pushed page, not a sheet.
+            .navigationDestination(isPresented: cloudReportShown) {
+                if let item = cloudReport { SquareReportView(target: item.target, context: reportContext) }
             }
             .cySheet(isPresented: $showsWorkspace) { Group {
                 if let workspace { NavigationStack { SquareWorkspaceView(coordinator: workspace) }.id(workspace.session) }
@@ -531,6 +532,11 @@ import SwiftUI
             onCopyLink: { SquarePublicLinkCopy.copyIfPublic($0) },
             onActions: actions == nil ? nil : { self.presentActions($0) })
     }
+    /// The pushed 举报 page is up while a report route is set.
+    private var cloudReportShown: Binding<Bool> {
+        Binding(get: { cloudReport != nil }, set: { if !$0 { cloudReport = nil } })
+    }
+
     private func dismissCloudSheets() {
         showsComposer = false
         showsWorkspace = false
