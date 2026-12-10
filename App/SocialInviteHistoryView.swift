@@ -8,7 +8,6 @@ import SwiftUI
     var onSignIn: (() -> Void)? = nil
     @StateObject private var model = SocialInviteHistoryModel()
     @State private var showInviteCard = false
-    @State private var inviteCopied = false
     /// A2-03: re-applied on each pushed profile so 发消息 opens the chat in place.
     @Environment(\.socialConversationDestination) private var conversationDestination
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -58,34 +57,9 @@ import SwiftUI
                 ProfileInviteHistoryIssueView(error: error)
             }
             else {
-                if let card = personalInviteCard {
-                    // MP `subpackageJourney/pages/promo/index.wxml` 我的邀请链接, and myinvite `onShareAppMessage`
-                    // (`/pages/index/index?inviter=`). The affiliate list has no plaintext token, so this row is the
-                    // link the player can copy. The https URL opens in Safari until the association file is hosted.
-                    Section {
-                        Button {
-                            LocalPasteboard.copy(card.scan.absoluteString)
-                            inviteCopied = true
-                        } label: {
-                            Label {
-                                Text(LocalizedStringKey(inviteCopied ? "playerShare.copied" : "playerShare.copy"))
-                            } icon: {
-                                Image(systemName: inviteCopied ? "checkmark" : "doc.on.doc")
-                            }
-                        }
-                        .accessibilityIdentifier("social.invites.copy")
-                        Button { showInviteCard = true } label: {
-                            Label("playerShare.shareImage", systemImage: "square.and.arrow.up")
-                        }
-                        .accessibilityIdentifier("social.invites.card")
-                    } header: {
-                        Text("playerShare.inviteLink")
-                    }
-                }
-                // FIN-20-4: with no rows the failure is the full-page state at the top; a next-page failure sits below the rows.
-                if let error = model.error, model.pagination.members.isEmpty {
-                    inviteHistoryIssue(error, permit: permit)
-                }
+                // pp9 (12-10): MP scene-member-invite-history order: hero (首购奖励积分 · 已邀请 N 人 · 已到账 M 人), latest
+                // earn card, then skeleton / error / empty, then the month groups and 加载更多. The invite link is the
+                // toolbar share (MP onShareAppMessage); its sheet keeps 复制链接 and the share image.
                 // FIN-20-2: one hero (首购奖励积分 / 已邀请 N 人 · 已到账 M 人); no duplicate 累计邀请 row.
                 // mp-mine r3: MP myinvite shows the hero only once there are invitees (`groups.length`); none = the empty state alone.
                 if !groups.isEmpty {
@@ -97,6 +71,13 @@ import SwiftUI
                 }
                 // R7-MEM-20-1: the latest real first-purchase reward (MP ir-earn), without the scan animation.
                 if let latest = latestEarn { ProfileInviteLatestEarnCard(member: latest.0, reward: latest.1) }
+                // MP order: cy-skeleton (first load) → cy-error (no rows) → cy-empty, above where the groups sit.
+                if model.loading && model.pagination.members.isEmpty { CYSkeleton(variant: .row, label: "social.loading").listRowBackground(Color.clear) }
+                // FIN-20-4: with no rows the failure is the full-page state; a next-page failure sits below the rows.
+                else if let error = model.error, model.pagination.members.isEmpty {
+                    inviteHistoryIssue(error, permit: permit)
+                }
+                else if model.pagination.members.isEmpty { ProfileInviteHistoryEmptyView() }
                 ForEach(groups, id: \.0) { group in
                     Section {
                         ForEach(group.1) { member in
@@ -116,9 +97,8 @@ import SwiftUI
                         }
                     }
                 }
-                if !model.loading && model.pagination.members.isEmpty && model.error == nil { ProfileInviteHistoryEmptyView() }
-                if model.loading && model.pagination.members.isEmpty { CYSkeleton(variant: .row, label: "social.loading").listRowBackground(Color.clear) }
-                else if model.loading { ProgressView { Text("social.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+                // MP 正在加载… row while a further page reads under the groups.
+                if model.loading && !model.pagination.members.isEmpty { ProgressView { Text("social.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
                 if model.pagination.continuationInvalid { Label("social.invites.continuationInvalid", systemImage: "exclamationmark.triangle").foregroundStyle(CYColor.dangerText) }
                 // K50 myinvite (MP scene-member-invite-history wxml:57-59): a next-page failure is one row where 加载更多
                 // sat, 没加载出来 · 重试, which reads the same page again (no second error card above it).
@@ -127,12 +107,12 @@ import SwiftUI
                 }
             }
         }
-            // FIN-20-3: inline bar title, no second title in the content (type-and-chrome §2).
+            // pp9 (12-10): MP cy-page-title 邀请记录 is the Liquid large title (std-refs CYLargeTitleHeader).
             // FIN-20-4: with no rows the issue view becomes the MP full-page cy-error (登录 / 重试); with rows it stays inline.
             .environment(\.inviteHistoryIssueFullPage, model.pagination.members.isEmpty)
             .environment(\.inviteHistorySignIn, onSignIn)
             .socialLiquidCanvas()
-            .cyPageTitle("social.invites.title").cyPushedChrome(domain: .player).privacySensitive()
+            .cyLargeTitle("social.invites.title").cyPushedChrome(domain: .player).privacySensitive()
             .toolbar {
                 if personalInviteCard != nil {
                     ToolbarItem(placement: .topBarTrailing) {
