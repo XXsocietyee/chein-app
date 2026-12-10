@@ -540,23 +540,24 @@ import SwiftUI
             }
             CoopInviteSupplyStationSection(reader: reader, topicID: model.topic?.id, merchants: stationMerchants,
                                            required: $stationsRequired, lists: $stationLists, picks: $stationPicks)
-            if model.topic == nil {
-                // MP cta-bar hint 请先选择主题 (wxml:138).
-                Text("mpr3.coop.invite.needTopic").cyText(.meta).foregroundStyle(CYColor.textTertiary)
-                    .listRowBackground(Color.clear)
-            }
-            if !model.selected.isEmpty, model.isCurrent {
-                // Mini `.cta-bar`: one solid action for the whole screen, 发送邀约(N).
-                CYPillButton("mpr3.coop.invite.send \(model.selected.count)") {
-                    guard stationsReady, let contexts = model.contexts(permit: permit),
-                          let withStations = CoopInviteSupplyStations.attach(contexts, required: stationsRequired, picks: stationPicks) else { return }
-                    editing = withStations; showEditor = true
-                }
-                .listRowBackground(Color.clear)
-                .disabled(model.contexts(permit: permit) == nil || !termsReady || !stationsReady)
-            }
             CoopFlowSafetyNotice()
         }.cyMiniListScreen().cyDomainScreen(.merchant).navigationTitle("context.coop.new").navigationBarTitleDisplayMode(.inline).scrollDismissesKeyboard(.interactively)
+            .cyBottomCTA {
+                // Mini `.cta-bar` (wxml:137-140): pinned at the bottom once a recipient is chosen — the 请先选择主题 hint,
+                // then the screen's one solid action, 发送邀约(N).
+                if !model.selected.isEmpty, model.isCurrent {
+                    if model.topic == nil {
+                        Text("mpr3.coop.invite.needTopic").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                            .frame(maxWidth: .infinity)
+                    }
+                    CYPillButton("mpr3.coop.invite.send \(model.selected.count)") {
+                        guard stationsReady, let contexts = model.contexts(permit: permit),
+                              let withStations = CoopInviteSupplyStations.attach(contexts, required: stationsRequired, picks: stationPicks) else { return }
+                        editing = withStations; showEditor = true
+                    }
+                    .disabled(model.contexts(permit: permit) == nil || !termsReady || !stationsReady)
+                }
+            }
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("action.done") { feeFocused = false } }
             }
@@ -662,7 +663,6 @@ import SwiftUI
     var topicName: String? = nil
     @State private var message = ""
     @State private var discard = false
-    @FocusState private var typing: Bool
     /// MC8-31-7 (coop/invite index.js:952-959): with several recipients each draft keeps its own reviewed submit,
     /// and the page shows one result summary after the last one is sent, then ends on 我发出的.
     @Environment(\.coopInviteSent) private var finishSend
@@ -722,9 +722,12 @@ import SwiftUI
                 .accessibilityElement(children: .combine)
                 Text("mpr3.coop.invite.receivedHint").cyText(.meta).foregroundStyle(CYColor.textTertiary)
             }
-            Section("mpr3.coop.invite.messageTitle") {
-                TextField("cooperation.invite.messagePlaceholder", text: $message, axis: .vertical).lineLimit(3...8).focused($typing)
-                    .onChange(of: message) { _, value in if value.count > 100 { message = String(value.prefix(100)) } }
+            Section {
+                // MP `.iv-message`: 邀请语 title over the 100-character textarea (写下想对对方说的话).
+                CYField(label: appLocalized("mpr3.coop.invite.messageTitle", locale: locale),
+                        placeholder: appLocalized("cooperation.invite.messagePlaceholder", locale: locale),
+                        text: $message, maxLength: 100, multiline: true)
+                    .accessibilityIdentifier("cooperation.invite.message")
                 Text(verbatim: "\(message.count) / 100").cyText(.meta).monospacedDigit().foregroundStyle(CYColor.textTertiary).accessibilityLabel(Text("a11y.value.characters \(Int(message.count)) \(Int(100))"))
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
@@ -783,7 +786,6 @@ import SwiftUI
         }.scrollContentBackground(.hidden).cyGroupedBackground().cyMiniListScreen().navigationTitle("mpr3.coop.invite.editorTitle").navigationBarTitleDisplayMode(.inline).scrollDismissesKeyboard(.interactively)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("action.cancel") { if dirty { discard = true } else { dismiss() } } }
-                ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("action.done") { typing = false } }
             }
             .interactiveDismissDisabled(dirty)
             .cySheet(isPresented: $discard) {

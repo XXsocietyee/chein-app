@@ -374,64 +374,86 @@ struct MerchantCoopCenterRouteCard: View {
             card
         }
     }
+    /// MP 2026-10-22 card: a big cover with the type / seat chips on top and the title, open slots, "city · dates ·
+    /// terms", the stop / deadline facts and 看详情 laid on its progressive blur. No cover: the same text on a dark backing
+    /// that hugs the text (MP M-17 `cc-route-cover--bare`).
     private var card: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
+        let shape = RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)
+        let hasCover = QuestifyCardArtwork.safeURL(route.cover) != nil
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top) {
                 if let mode = modeText {
-                    Text(mode).cyText(.meta, weight: .semibold).padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Color.accentColor.opacity(0.12), in: Capsule())
+                    Text(mode).cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text)
+                        .padding(.horizontal, CYDS.Space.x3).padding(.vertical, CYDS.Space.x1)
+                        .cyGlass(in: Capsule())
                 }
-                Spacer()
+                Spacer(minLength: CYDS.Space.x2)
                 if let seat = seatText {
-                    Text(seat.text).cyText(.meta, weight: .semibold).foregroundStyle(seat.tight ? Color.orange : Color.green)
+                    CYStatusChip(verbatim: seat.text, tone: seat.tight ? .warning : .success).singleLine()
+                        .padding(.horizontal, CYDS.Space.x3).padding(.vertical, CYDS.Space.x1)
+                        .cyGlass(in: Capsule())
                         .accessibilityIdentifier("merchantCoopCenter.route.seat." + route.id)
                 }
             }
-            HStack(alignment: .top, spacing: 12) {
-                cover
-                VStack(alignment: .leading, spacing: 4) {
-                    if let date = dateText { Text(date).cyText(.meta).foregroundStyle(.secondary) }
-                    Text(route.title).cyText(.cardTitle).fixedSize(horizontal: false, vertical: true)
-                    if let meta = metaText {
-                        Text("◎  " + meta).cyText(.meta).foregroundStyle(.secondary)
-                            .accessibilityLabel(Text(verbatim: meta))
+            Spacer(minLength: hasCover ? 112 : CYDS.Space.x6)
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                Text(route.title).cyText(.sectionTitle).foregroundStyle(CYDS.Tone.onMedia)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let slots = slotText {
+                    Text(verbatim: slots).cyText(.meta).foregroundStyle(CYDS.Tone.onMedia2)
+                }
+                if let line = dateLine {
+                    Text(verbatim: line).cyText(.meta).foregroundStyle(CYDS.Tone.onMedia2)
+                }
+                HStack(alignment: .center, spacing: CYDS.Space.x3) {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        if let stations = stationText {
+                            Label(stations, systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                                .cyText(.label, weight: .semibold).foregroundStyle(CYDS.Tone.onMedia)
+                        }
+                        if let deadline = deadlineText {
+                            Label(deadline, systemImage: "clock")
+                                .cyText(.label, weight: .semibold).foregroundStyle(CYDS.Tone.onMedia)
+                                .accessibilityIdentifier("merchantCoopCenter.route.deadline." + route.id)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    if route.topicID != nil {
+                        Text(mcc("merchantCoopCenter.detail", locale))
+                            .cyText(.label, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.onAccent)
+                            .padding(.horizontal, CYSpacing.md).padding(.vertical, CYSpacing.xs)
+                            .background(CYDS.Tone.accent, in: Capsule())
+                            .accessibilityHidden(true)
+                            .accessibilityIdentifier("merchantCoopCenter.route.detail." + route.id)
                     }
                 }
-            }
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 2) {
-                    if let terms = termsText { Text(terms).font(.subheadline) }
-                    if let deadline = deadlineText {
-                        Text(deadline).cyText(.meta).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("merchantCoopCenter.route.deadline." + route.id)
-                    }
-                }
-                Spacer()
-                if route.topicID != nil {
-                    Text(mcc("merchantCoopCenter.detail", locale))
-                        .cyText(.label, weight: .semibold)
-                        .foregroundStyle(CYDS.Tone.onAccent)
-                        .padding(.horizontal, CYSpacing.md).padding(.vertical, CYSpacing.xs)
-                        .background(CYDS.Tone.accent, in: Capsule())
-                        .accessibilityHidden(true)
-                        .accessibilityIdentifier("merchantCoopCenter.route.detail." + route.id)
-                }
+                .padding(.top, CYDS.Space.x2)
             }
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CYColor.bgSurface, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
-        .overlay { if focused { RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous).stroke(Color.accentColor, lineWidth: 2) } }
+        .padding(CYDS.Space.x4)
+        .frame(maxWidth: .infinity, minHeight: hasCover ? 260 : nil, alignment: .leading)
+        .background { cover }
+        .clipShape(shape)
+        .overlay { if focused { shape.stroke(Color.accentColor, lineWidth: 2) } }
+        .contentShape(shape)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("merchantCoopCenter.route." + route.id + (focused ? ".focused" : ""))
     }
     @ViewBuilder private var cover: some View {
-        let shape = RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous)
         if let url = QuestifyCardArtwork.safeURL(route.cover) {
-            CYAsyncImage(url: url) { phase in
-                if let image = phase.image { image.resizable().scaledToFill() } else { shape.fill(.quaternary) }
-            }.frame(width: 72, height: 72).clipShape(shape).accessibilityHidden(true)
-        } else { shape.fill(.quaternary).frame(width: 72, height: 72).accessibilityHidden(true) }
+            let photo = CYAsyncImage(url: url) { phase in
+                if let image = phase.image { image.resizable().scaledToFill() } else { CYDS.Tone.mediaScrim }
+            }
+            ZStack {
+                CYDS.Tone.mediaScrim
+                photo
+                CYProgressiveCardBlur(start: 0.30, scrimOpacity: 0.78, darkScrim: true) { photo }
+            }
+            .accessibilityHidden(true)
+        } else {
+            CYDS.Tone.mediaScrim.accessibilityHidden(true)
+        }
     }
     private var modeText: String? {
         switch route.mode {
@@ -455,10 +477,14 @@ struct MerchantCoopCenterRouteCard: View {
         guard let end = range.1 else { return monthDay(range.0) }
         return String(format: mcc("merchantCoopCenter.date.range", locale), monthDay(range.0), monthDay(end))
     }
-    private var metaText: String? {
-        let parts = [route.city, route.stationCount.map { String(format: mcc("merchantCoopCenter.meta.stations", locale), $0) }].compactMap { $0 }
+    /// MP P0-4: the still-open slot names of a free-exploration route.
+    private var slotText: String? { route.slots.isEmpty ? nil : route.slots.joined(separator: " · ") }
+    /// MP `cityText · dateText · termsText`.
+    private var dateLine: String? {
+        let parts = [route.city, dateText, termsText].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
+    private var stationText: String? { route.stationCount.map { String(format: mcc("merchantCoopCenter.meta.stations", locale), $0) } }
     private func shortTerms(_ mode: MerchantCoopCenterRoute.TermsMode) -> String {
         switch mode {
         case .perk: return mcc("merchantCoopCenter.terms.perk", locale)

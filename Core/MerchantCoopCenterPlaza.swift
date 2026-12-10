@@ -130,6 +130,8 @@ public struct MerchantCoopCenterRoute: Equatable, Identifiable {
     public let terms: Terms
     public let deadline: Deadline?
     public let seat: Seat?
+    /// Source P0-4 `slotNames`: the still-open slot names of a free-exploration route (blank names dropped).
+    public let slots: [String]
     /// Source: `start && end && start !== end ? start – end : start`.
     public var dateRange: (MerchantCoopCenterMonthDay, MerchantCoopCenterMonthDay?)? {
         guard let start else { return nil }
@@ -166,6 +168,7 @@ public struct MerchantCoopCenterRoute: Equatable, Identifiable {
         if let remaining = Self.decimal(item["remainingMerchantCount"]) {
             seat = remaining <= 0 ? .full : .remaining(NSDecimalNumber(decimal: remaining).stringValue, tight: remaining == 1)
         } else { seat = nil }
+        slots = (item["slotNames"].array ?? []).compactMap { Self.present($0) }
     }
     /// Source hasValue: non-blank string or number, shown as sent.
     static func present(_ value: MerchantContentValue) -> String? {

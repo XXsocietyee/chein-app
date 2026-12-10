@@ -48,6 +48,10 @@ import SwiftUI
                             if let chapter = row.chapterName {
                                 Text(verbatim: row.leg == .owner && row.merchantName != nil ? chapter + " · " + (row.merchantName ?? "") : chapter).cyText(.meta).foregroundStyle(CYColor.textSecondary)
                             }
+                            // MP `.inv-acts` secondary label: 查看退出记录 / 查看承接 / 查看与补供给.
+                            Text(LocalizedStringKey("cooperation.list.chapter.action." + row.action.rawValue))
+                                .cyText(.label, weight: .semibold).foregroundStyle(CYColor.infoText)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
                             // MC7-30-3 / MC8-30-7: the whole row is the link when the host supplies the topic screen.
                         }.padding(.vertical, CYSpacing.xs).accessibilityElement(children: .combine)
                             .accessibilityIdentifier("cooperation.list.chapter.\(row.id)")
@@ -90,20 +94,28 @@ import SwiftUI
                         }
                     }
                     ForEach(rows) { row in
-                        VStack(alignment: .leading, spacing: 6) {
+                        // MP `.inv` (official): status badge + 来自 平台, title, deadline sub line, terms.
+                        VStack(alignment: .leading, spacing: CYSpacing.xs) {
                             Text(LocalizedStringKey("cooperation.list.official.stage." + row.stage.rawValue)).cyText(.meta, weight: .semibold).foregroundStyle(row.actionable ? CYColor.warningText : CYColor.textSecondary)
-                            Text("cooperation.list.official.from").cyText(.bodyCompact).foregroundStyle(.secondary)
-                            Text(verbatim: row.title).cyText(.cardTitle)
-                            Text(verbatim: deadline(row.deadline)).font(.subheadline)
-                            Text(verbatim: reward(row.reward)).font(.subheadline)
-                            if row.actionable {
-                                NavigationLink { CoopFlowRequestPreview(operation: .handle(inviteID: row.id, action: .accept, reason: "")) } label: { Text("cooperation.detail.accept") }
-                                    .accessibilityIdentifier("cooperation.list.official.accept.\(row.id)")
-                                NavigationLink { CoopFlowHandleEditor(inviteID: row.id, action: .reject, currentStatus: 0) } label: { Text("cooperation.detail.reject") }
-                                    .accessibilityIdentifier("cooperation.list.official.reject.\(row.id)")
-                            }
-                        }.padding(.vertical, 4)
+                            Text("cooperation.list.official.from").cyText(.bodyCompact).foregroundStyle(CYColor.textTertiary)
+                            Text(verbatim: row.title).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                            Text(verbatim: deadline(row.deadline)).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                            Text(verbatim: reward(row.reward)).cyText(.label).foregroundStyle(CYColor.textSecondary)
+                        }.padding(.vertical, CYSpacing.xxs)
+                            .opacity(row.actionable ? 1 : 0.6)
+                            .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("cooperation.list.official.\(row.id)")
+                        if row.actionable {
+                            // MP `.inv-acts--official` (wxml:166-169): 拒绝 (secondary) then 接受合作, the card's one solid action.
+                            NavigationLink { CoopFlowHandleEditor(inviteID: row.id, action: .reject, currentStatus: 0) } label: { Text("cooperation.detail.reject") }
+                                .buttonStyle(.cy(.secondary))
+                                .listRowBackground(Color.clear)
+                                .accessibilityIdentifier("cooperation.list.official.reject.\(row.id)")
+                            NavigationLink { CoopFlowRequestPreview(operation: .handle(inviteID: row.id, action: .accept, reason: "")) } label: { Text("cooperation.detail.accept") }
+                                .buttonStyle(.cy(.primary))
+                                .listRowBackground(Color.clear)
+                                .accessibilityIdentifier("cooperation.list.official.accept.\(row.id)")
+                        }
                     }
                 }
             }

@@ -125,77 +125,102 @@ enum SocialGuideTemplateRows {
         let presented = scenePhase == .active ? model.destination(reader: reader) : nil
         let catalogPermit = model.catalogPermit(reader: reader)
         let retryPermit = model.reloadPermit(reader: reader)
-        Section("social.guideTemplates.title") {
-            if !reader.isConfigured { Text("social.guideTemplates.unavailable") }
+        // MP infomation.wxml `gl-sec` 现成玩法: a section title on the canvas, then one state or the Liquid card of rows.
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            Text("social.guideTemplates.title")
+                .cyText(.sectionTitle).foregroundStyle(CYDS.Tone.text)
+                .accessibilityAddTraits(.isHeader)
+            if !reader.isConfigured {
+                CYGroupedCard {
+                    Text("social.guideTemplates.unavailable").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
+                        .padding(.horizontal, CYDS.Space.x4).padding(.vertical, CYDS.Space.x2)
+                }
+            }
             else if scenePhase == .active, let snapshot = model.visibleSnapshot(reader: reader) {
                 if snapshot.rows.isEmpty {
                     // Mini-program empty: 还没有上架的现成玩法 with 去发布广场 (the template square).
-                    ContentUnavailableView {
-                        Label { Text("social.guideTemplates.empty").accessibilityIdentifier("social.guideTemplates.empty") } icon: {
-                            Image(systemName: "tray")
-                        }
-                    } actions: { CYStateActions {
-                        Button("social.guideTemplates.toSquare") {
-                            guard scenePhase == .active else { return }
-                            openSquare(catalogPermit)
-                        }
-                        .buttonStyle(.cy(.secondary, fullWidth: false))
-                    } }
-                }
-                ForEach(Array(snapshot.rows.enumerated()), id: \.offset) { index, item in
-                    Button {
-                        guard scenePhase == .active else { return }
-                        model.openDetail(index: index, snapshotID: snapshot.id, reader: reader)
-                    } label: {
-                        // Mini-program `gl-tpl`: cover tile, name, description, then 已玩 N 次 and the 开始 pill.
-                        HStack(alignment: .top, spacing: 12) {
-                            let title = SocialGuideTemplateRows.text(item.title)
-                            Color.clear.frame(width: 72, height: 72)
-                                .overlay { E1CoverArt(seed: title, symbol: "map", imageURL: item.imgUrl, debugLabel: false) }
-                                .clipShape(RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous))
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(verbatim: title).font(.headline).lineLimit(2)
-                                let description = SocialGuideTemplateRows.text(item.description)
-                                if !description.isEmpty { Text(verbatim: description).font(.subheadline).foregroundStyle(.secondary).lineLimit(2) }
-                                HStack {
-                                    // Mini-program `_usedText`: 已玩 N 次, only when it has been played.
-                                    if let count = SocialGuideTemplateRows.useCount(item), count > 0 {
-                                        Text("social.guideTemplates.playedTimes \(count)").font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    Spacer(minLength: 0)
-                                    Text("social.guideTemplates.start").font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(.tint)
-                                }
+                    // Section-level state in the section's own card, like the failure below.
+                    CYGroupedCard {
+                        ContentUnavailableView {
+                            Label { Text("social.guideTemplates.empty").accessibilityIdentifier("social.guideTemplates.empty") } icon: {
+                                Image(systemName: "tray")
                             }
+                        } actions: { CYStateActions {
+                            Button("social.guideTemplates.toSquare") {
+                                guard scenePhase == .active else { return }
+                                openSquare(catalogPermit)
+                            }
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
+                        } }
+                    }
+                } else {
+                    CYGroupedCard {
+                        ForEach(Array(snapshot.rows.enumerated()), id: \.offset) { index, item in
+                            Button {
+                                guard scenePhase == .active else { return }
+                                model.openDetail(index: index, snapshotID: snapshot.id, reader: reader)
+                            } label: {
+                                // Mini-program `gl-tpl`: cover tile, name, description, then 已玩 N 次 and 开始.
+                                HStack(alignment: .top, spacing: CYDS.Space.x3) {
+                                    let title = SocialGuideTemplateRows.text(item.title)
+                                    Color.clear.frame(width: 72, height: 72)
+                                        .overlay { E1CoverArt(seed: title, symbol: "map", imageURL: item.imgUrl, debugLabel: false) }
+                                        .clipShape(RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous))
+                                        .accessibilityHidden(true)
+                                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                                        Text(verbatim: title).cyText(.body, weight: .semibold).foregroundStyle(CYDS.Tone.text)
+                                            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                                        let description = SocialGuideTemplateRows.text(item.description)
+                                        if !description.isEmpty {
+                                            Text(verbatim: description).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                                                .multilineTextAlignment(.leading).lineLimit(2)
+                                        }
+                                        HStack {
+                                            // Mini-program `_usedText`: 已玩 N 次, only when it has been played.
+                                            if let count = SocialGuideTemplateRows.useCount(item), count > 0 {
+                                                Text("social.guideTemplates.playedTimes \(count)").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                                            }
+                                            Spacer(minLength: 0)
+                                            Text("social.guideTemplates.start").cyText(.bodyCompact, weight: .semibold)
+                                                .foregroundStyle(CYDS.Tone.link)
+                                        }
+                                    }
+                                }
+                                .padding(.horizontal, CYDS.Space.x4).padding(.vertical, CYDS.Space.x2)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(CYGroupedRowPressStyle())
+                            .accessibilityIdentifier("social.guideTemplates.detail.\(item.id)")
                         }
-                        .foregroundStyle(Color.primary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }.accessibilityIdentifier("social.guideTemplates.detail.\(item.id)")
+                    }
                 }
             } else if model.phase == .failed {
                 // R7-PC-D2-3 (MP infomation.wxml:33-34): the failure is a state with its 重新加载 action (K50: MP retry copy, not 重试).
-                ContentUnavailableView {
-                    Label { Text("social.guideTemplates.failed").accessibilityIdentifier("social.guideTemplates.failed") } icon: {
-                        Image(systemName: "exclamationmark.triangle")
-                    }
-                } actions: { CYStateActions {
-                    Button("action.reload") {
-                        guard scenePhase == .active else { return }
-                        Task { await model.reload(reader: reader, permit: retryPermit) }
-                    }
-                    .buttonStyle(.cy(.secondary, fullWidth: false))
-                    .accessibilityIdentifier("social.guideTemplates.retry")
-                } }
+                CYGroupedCard {
+                    ContentUnavailableView {
+                        Label { Text("social.guideTemplates.failed").accessibilityIdentifier("social.guideTemplates.failed") } icon: {
+                            Image(systemName: "exclamationmark.triangle")
+                        }
+                    } actions: { CYStateActions {
+                        Button("action.reload") {
+                            guard scenePhase == .active else { return }
+                            Task { await model.reload(reader: reader, permit: retryPermit) }
+                        }
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
+                        .accessibilityIdentifier("social.guideTemplates.retry")
+                    } }
+                }
             } else {
-                CYSkeleton(variant: .card, label: "guideXcx.templatesLoading").listRowBackground(Color.clear)
+                CYSkeleton(variant: .card, label: "guideXcx.templatesLoading")
             }
-            // 更多玩法 follows the rows only (MP infomation.wxml wx:else block); not while loading, failed or empty.
+            // 更多玩法 follows the rows only (MP infomation.wxml wx:else block `gl-more`); not while loading, failed or empty.
             if scenePhase == .active, let rows = model.visibleSnapshot(reader: reader)?.rows, !rows.isEmpty {
                 Button("social.guideTemplates.browse") {
                     guard scenePhase == .active else { return }
                     openSquare(catalogPermit)
                 }
+                    .buttonStyle(.cy(.text, fullWidth: true))
                     .disabled(!reader.isConfigured || scenePhase != .active)
                     .accessibilityIdentifier("social.guideTemplates.browse")
             }

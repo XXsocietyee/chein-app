@@ -366,9 +366,10 @@ import SwiftUI
 
     @ViewBuilder private var suggestions: some View {
         let context = categoryRecovery.context(for: categoryOwner)
-        // Mini-program 搜索历史: recent keywords with 清空 on the header line.
+        // Mini-program 搜索历史 (`hot-keys` block, search2 wxml:19-34): recent keywords as the same wrapping chips as
+        // 推荐搜索, with 清空 on the header line. A single keyword is removed from its chip's context menu / VoiceOver action.
         if !history.isEmpty {
-            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                 HStack {
                     sectionTitle("search.r3.recent")
                     Spacer()
@@ -377,35 +378,26 @@ import SwiftUI
                         .accessibilityIdentifier("searchMap.clearHistory")
                         .accessibilityLabel(Text("searchMap.clearHistory.a11y"))
                 }
-                .padding(.horizontal, CYDS.Space.pageX)
-                CYGroupedSectionCard {
+                capsuleLayout {
                     ForEach(Array(history.enumerated()), id: \.element) { index, keyword in
-                        if index > 0 {
-                            Divider().overlay(CYDS.Tone.hairline)
+                        Button { setKeyword(keyword); Task { await search() } } label: {
+                            keywordChip(keyword)
                         }
-                        HStack(spacing: CYDS.Space.x2) {
-                            Button { setKeyword(keyword); Task { await search() } } label: {
-                                Label { Text(verbatim: keyword).cyText(.body).foregroundStyle(CYDS.Tone.text) } icon: {
-                                    Image(systemName: "clock.arrow.circlepath").foregroundStyle(CYDS.Tone.text2)
-                                }
-                                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
-                                .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+                        .disabled(!reader.isConfigured)
+                        .cyFluidSearchBead(index: index, isVisible: isVisible)
+                        .contextMenu {
+                            Button(role: .destructive) { removeHistory(keyword) } label: {
+                                Label { Text("search.r3.history.remove.a11y \(keyword)") } icon: { Image(systemName: "trash") }
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityAction(named: Text("search.r3.history.remove.a11y \(keyword)")) { removeHistory(keyword) }
-                            Button { removeHistory(keyword) } label: {
-                                Image(systemName: "xmark")
-                                    .cyText(.meta)
-                                    .foregroundStyle(CYDS.Tone.text3)
-                                    .frame(width: CYDS.Size.touch, height: CYDS.Size.touch)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(Text("search.r3.history.remove.a11y \(keyword)"))
                         }
+                        .accessibilityLabel(Text(verbatim: keyword))
+                        .accessibilityAction(named: Text("search.r3.history.remove.a11y \(keyword)")) { removeHistory(keyword) }
+                        .accessibilityIdentifier("searchMap.history.\(index)")
                     }
                 }
             }
+            .padding(.horizontal, CYDS.Space.pageX)
         }
         if !recommendedKeywords.isEmpty {
             VStack(alignment: .leading, spacing: CYDS.Space.x3) {
@@ -416,18 +408,7 @@ import SwiftUI
                         Button {
                             setKeyword(keyword); Task { await search() }
                         } label: {
-                            Text(verbatim: keyword)
-                                .cyText(.bodyCompact)
-                                .foregroundStyle(CYDS.Tone.text)
-                                .lineLimit(1)
-                                .padding(.horizontal, CYDS.Space.x4)
-                                .padding(.vertical, CYDS.Space.x2 + 2)
-                                .background(CYDS.Tone.bg, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
-                                        .strokeBorder(CYDS.Tone.hairline, lineWidth: 1)
-                                )
-                                .contentShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                            keywordChip(keyword)
                         }
                         .buttonStyle(.plain)
                         .disabled(!reader.isConfigured)
@@ -611,30 +592,21 @@ import SwiftUI
         list.insert(route.rawValue, at: 0)
         UserDefaults.standard.set(Array(list.prefix(4)), forKey: globalSearchRecentRoutesKey)
     }
-    /// Mini-program `search-actions__map` (在地图上找活动与主题节点) as one pill; the native nearby and
-    /// shop entries are demoted into a single menu row and stay reachable.
+    /// Mini-program `search-actions` (search2 wxml:82-87): one ghost capsule 在地图上找 as the page's last block.
+    /// Liquid Dark: the stroked dark secondary capsule; the native nearby / shops / map-explorer entries stay reachable
+    /// from the compact 更多查找方式 circle beside it (no card, no divider).
     private var mapSection: some View {
-        CYGroupedSectionCard {
+        HStack(spacing: CYDS.Space.x2) {
             Button { mapRoute = .city } label: {
-                HStack(spacing: CYDS.Space.x2) {
-                    Label("searchMap.citySearch", systemImage: "location.north.line")
-                        .cyText(.body)
-                        .foregroundStyle(CYDS.Tone.text)
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .cyText(.meta, weight: .semibold)
-                        .foregroundStyle(CYDS.Tone.text3)
-                        .accessibilityHidden(true)
-                }
-                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
-                .contentShape(Rectangle())
+                Label("searchMap.citySearch", systemImage: "location.north.line")
+                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cy(.secondary))
             .pageTemplateControl(label: Text("searchMap.citySearch"), traits: .isButton)
             .accessibilityIdentifier("searchMap.citySearch")
-            Divider().overlay(CYDS.Tone.hairline)
             moreWaysMenu(includesNearby: true)
         }
+        .padding(.horizontal, CYDS.Space.pageX)
     }
     private func moreWaysMenu(includesNearby: Bool) -> some View {
         Menu {
@@ -650,22 +622,13 @@ import SwiftUI
                     .accessibilityIdentifier("merchant.discover.entry")
             }
         } label: {
-            HStack(spacing: CYDS.Space.x2) {
-                Label {
-                    Text(LocalizedStringResource("searchMap.moreWays", defaultValue: "More ways to find"))
-                } icon: {
-                    Image(systemName: "ellipsis.circle")
-                }
-                .cyText(.body)
+            Image(systemName: "ellipsis")
+                .cyText(.body, weight: .medium)
                 .foregroundStyle(CYDS.Tone.text)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.up.chevron.down")
-                    .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.text3)
-                    .accessibilityHidden(true)
-            }
-            .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
-            .contentShape(Rectangle())
+                .frame(width: CYDS.Size.button, height: CYDS.Size.button)
+                .background(CYDS.Tone.card, in: Circle())
+                .overlay(Circle().strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+                .contentShape(Circle())
         }
         .pageTemplateControl(
             label: Text(LocalizedStringResource("searchMap.moreWays", defaultValue: "More ways to find")),
@@ -706,6 +669,21 @@ import SwiftUI
     private func removeHistory(_ keyword: String) {
         history = historyStore.remove(keyword, namespace: historyNamespace, current: history)
         historyFailure = historyStore.failed
+    }
+    /// MP `hot-keys .li`: one outlined dark chip, shared by 搜索历史 and 推荐搜索 (user data, so verbatim).
+    private func keywordChip(_ keyword: String) -> some View {
+        Text(verbatim: keyword)
+            .cyText(.bodyCompact)
+            .foregroundStyle(CYDS.Tone.text)
+            .lineLimit(1)
+            .padding(.horizontal, CYDS.Space.x4)
+            .padding(.vertical, CYDS.Space.x2 + 2)
+            .background(CYDS.Tone.bg, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+                    .strokeBorder(CYDS.Tone.hairline, lineWidth: 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
     }
     private func sectionTitle(_ key: LocalizedStringKey) -> some View {
         Text(key)

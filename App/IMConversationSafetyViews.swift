@@ -62,10 +62,12 @@ struct IMSafetyCopy {
     }
     var body: some View {
         NavigationStack {
-            List {
-                content
+            // pp8 (std-refs §6): grouped dark cards on the Liquid canvas, no inset-grouped list chrome.
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.x4) { content }
+                    .padding(.horizontal, CYDS.Space.x4)
+                    .padding(.vertical, CYDS.Space.x2)
             }
-            .listStyle(.insetGrouped)
             .socialLiquidCanvas()
             .navigationTitle(Text("im.safety.title"))
             .navigationBarTitleDisplayMode(.inline)
@@ -103,13 +105,12 @@ struct IMSafetyCopy {
     @ViewBuilder private var content: some View {
         switch model.state {
         case .idle:
-            CYEmptyState(systemImage: "checkmark.shield", "im.safety.idle")
-                .listRowBackground(Color.clear)
+            CYLiquidEmptyState(systemImage: "checkmark.shield", title: "im.safety.idle")
                 .accessibilityIdentifier("im.safety.idle")
         case .resolving:
             loadingBlock("im.safety.resolving").accessibilityIdentifier("im.safety.resolving")
         case .unavailable(let message):
-            Section {
+            safetyCard {
                 statusLabel("im.safety.unavailable", systemImage: "exclamationmark.circle", tint: .orange)
                     .accessibilityIdentifier("im.safety.unavailable")
                 if let message, !message.isEmpty { serverMessage(message) }
@@ -119,7 +120,7 @@ struct IMSafetyCopy {
             let isDestructive: Bool = {
                 switch action { case .block, .hide, .report, .reportWithReason: return true; case .unblock: return false }
             }()
-            Section {
+            safetyCard {
                 Text(LocalizedStringKey(copy.titleKey))
                     .font(.headline)
                     .accessibilityIdentifier("im.safety.reviewTitle")
@@ -134,15 +135,16 @@ struct IMSafetyCopy {
                     .foregroundStyle(.secondary)
                 }
             }
-            Section {
+            safetyCard {
                 Button(role: isDestructive ? .destructive : nil) { run { await model.owner.confirm() } } label: {
                     Text(LocalizedStringKey(copy.confirmKey))
                         .frame(maxWidth: .infinity)
                 }
+                .buttonStyle(CYDSButtonStyle(kind: isDestructive ? .destructive : .primary))
                 .accessibilityLabel(Text(LocalizedStringKey(copy.confirmKey)))
                 .accessibilityIdentifier("im.safety.confirm")
                 Button("action.cancel", role: .cancel) { close() }
-                    .frame(maxWidth: .infinity)
+                    .buttonStyle(CYDSButtonStyle(kind: .secondary))
                     .accessibilityLabel(Text("action.cancel"))
                     .accessibilityIdentifier("im.safety.cancel")
             }
@@ -152,12 +154,12 @@ struct IMSafetyCopy {
             loadingBlock("im.safety.verifying").accessibilityIdentifier("im.safety.verifying")
         case .acknowledged(let action):
             let copy = IMSafetyCopy(action)
-            Section {
+            safetyCard {
                 statusLabel(LocalizedStringKey(copy.doneKey), systemImage: "checkmark.circle", tint: .green)
                     .accessibilityIdentifier("im.safety.done")
                 if let key = copy.doneDetailKey { bodyText(LocalizedStringKey(key)) }
             }
-            Section {
+            safetyCard {
                 Button(action: close) {
                     Text("action.close").frame(maxWidth: .infinity)
                 }
@@ -165,19 +167,19 @@ struct IMSafetyCopy {
                 .accessibilityIdentifier("im.safety.doneClose")
             }
         case .rejected(let action, let message):
-            Section {
+            safetyCard {
                 statusLabel(LocalizedStringKey(IMSafetyCopy(action).failureKey), systemImage: "xmark.octagon", tint: .red)
                     .accessibilityIdentifier("im.safety.rejected")
                 if let message, !message.isEmpty { serverMessage(message) }
             }
-            Section { retryButton(primary: true) }
+            safetyCard { retryButton(primary: true) }
         case .outcomeUnknown(let action):
             let isReport: Bool = {
                 if case .report = action { return true }
                 if case .reportWithReason = action { return true }
                 return false
             }()
-            Section {
+            safetyCard {
                 statusLabel("im.safety.unknown", systemImage: "questionmark.circle", tint: .orange)
                     .accessibilityIdentifier("im.safety.unknown")
                 if isReport {
@@ -186,7 +188,7 @@ struct IMSafetyCopy {
                     bodyText("im.safety.unknownHint")
                 }
             }
-            Section {
+            safetyCard {
                 if !isReport {
                     Button { run { await model.owner.verify() } } label: {
                         Label("im.safety.verify", systemImage: "checkmark.shield").frame(maxWidth: .infinity)
@@ -197,11 +199,19 @@ struct IMSafetyCopy {
                 retryButton(primary: isReport)
             }
         case .notApplied:
-            Section {
+            safetyCard {
                 statusLabel("im.safety.notApplied", systemImage: "arrow.uturn.backward.circle", tint: .secondary)
                     .accessibilityIdentifier("im.safety.notApplied")
             }
-            Section { retryButton(primary: true) }
+            safetyCard { retryButton(primary: true) }
+        }
+    }
+    /// One Liquid Dark grouped card per former list section (rows separated by spacing, no dividers).
+    private func safetyCard<C: View>(@ViewBuilder _ rows: () -> C) -> some View {
+        CYGroupedCard {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) { rows() }
+                .padding(.horizontal, CYDS.Space.x4)
+                .padding(.vertical, CYDS.Space.x2)
         }
     }
     private func statusLabel(_ key: LocalizedStringKey, systemImage: String, tint: Color) -> some View {

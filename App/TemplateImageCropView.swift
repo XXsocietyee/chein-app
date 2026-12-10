@@ -27,22 +27,24 @@ import SwiftUI
     }
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.md) {
-            Text("template.imageCrop.title").font(.headline).accessibilityAddTraits(.isHeader)
+            // MP pages/crop: title bar / stage / bottom bar 取消 · 还原 · 选取.
+            Text("template.imageCrop.title").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                .accessibilityAddTraits(.isHeader)
             if let rect, let preview = try? TemplateImageCropRenderer.preview(draft.source, rect: rect) {
                 Image(uiImage: preview).resizable()
                     .aspectRatio(CGFloat(draft.source.width) / CGFloat(draft.source.height), contentMode: .fit)
                     .frame(maxHeight: 240)
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel("image.crop.preview")
-                Text("image.crop.horizontal").font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
+                Text("image.crop.horizontal").cyText(.label).foregroundStyle(CYColor.textSecondary).accessibilityHidden(true)
                 Slider(value: $horizontal, in: 0...1).disabled(zoom == 1)
                     .accessibilityLabel("image.crop.horizontal")
                     .accessibilityIdentifier("template.imageCrop.horizontal")
-                Text("image.crop.vertical").font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
+                Text("image.crop.vertical").cyText(.label).foregroundStyle(CYColor.textSecondary).accessibilityHidden(true)
                 Slider(value: $vertical, in: 0...1).disabled(zoom == 1)
                     .accessibilityLabel("image.crop.vertical")
                     .accessibilityIdentifier("template.imageCrop.vertical")
-                Text("image.crop.zoom").font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
+                Text("image.crop.zoom").cyText(.label).foregroundStyle(CYColor.textSecondary).accessibilityHidden(true)
                 Slider(value: $zoom, in: 1...4).accessibilityLabel("image.crop.zoom")
                     .accessibilityValue(Text(verbatim: zoom.formatted(.percent.precision(.fractionLength(0)))))
                     .accessibilityIdentifier("template.imageCrop.zoom")
@@ -58,25 +60,29 @@ import SwiftUI
                     )
                     .accessibilityIdentifier("template.imageCrop.exportFailed")
                 }
-                if page.canConfirm {
-                    Button {
-                        exportFailed = false
-                        if (try? TemplateImageCropRenderer.render(draft.source, rect: rect)) != nil {
-                            confirm(draft.id, rect)
-                        } else {
-                            exportFailed = true
-                        }
-                    } label: { Text("template.imageCrop.confirm").frame(maxWidth: .infinity) }
-                        .buttonStyle(.cy(.primary))
-                        .accessibilityIdentifier("template.imageCrop.confirm")
-                }
-                if page.canReset {
-                    Button {
-                        exportFailed = false
-                        horizontal = 0.5; vertical = 0.5; zoom = 1
-                    } label: { Label("template.imageCrop.reset", systemImage: "arrow.counterclockwise") }
-                        .buttonStyle(.cy(.link))
-                        .accessibilityIdentifier("template.imageCrop.reset")
+                // MP bar: 取消 · 还原 · 选取 in one row (stacked at accessibility sizes); 选取 reads 重试裁剪 after a failed export.
+                bar {
+                    cancelButton
+                    if page.canReset {
+                        Button {
+                            exportFailed = false
+                            horizontal = 0.5; vertical = 0.5; zoom = 1
+                        } label: { Label("fixr8.crop.reset", systemImage: "arrow.counterclockwise") }
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
+                            .accessibilityIdentifier("template.imageCrop.reset")
+                    }
+                    if page.canConfirm {
+                        Button {
+                            exportFailed = false
+                            if (try? TemplateImageCropRenderer.render(draft.source, rect: rect)) != nil {
+                                confirm(draft.id, rect)
+                            } else {
+                                exportFailed = true
+                            }
+                        } label: { Text(LocalizedStringKey(exportFailed ? CropPageModel.Copy.retry : CropPageModel.Copy.confirm)) }
+                            .buttonStyle(.cy(.primary, fullWidth: false))
+                            .accessibilityIdentifier("template.imageCrop.confirm")
+                    }
                 }
             } else {
                 // Unreadable source or unrenderable preview. Title is the live 图片没能打开.
@@ -84,22 +90,37 @@ import SwiftUI
                 let page = CropPageModel.facts(hasOpener: true, paths: [draft.id.uuidString],
                                                width: Double(draft.source.width), height: Double(draft.source.height),
                                                failed: true)
-                Text("pages.crop.openFailed").foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("template.imageCrop.failed")
-                if page.canUseOriginal,
-                   let original = try? TemplateImageCropRect(sourceWidth: draft.source.width, sourceHeight: draft.source.height,
-                                                             horizontal: 0.5, vertical: 0.5, zoom: 1) {
-                    Button { confirm(draft.id, original) } label: { Text("publishParity.crop.useOriginal").frame(maxWidth: .infinity) }
-                        .buttonStyle(.cy(.secondary))
-                        .accessibilityIdentifier("template.imageCrop.useOriginal")
+                // MP cy-error 图片没能打开 · sub; the bar keeps 取消 · 使用原图.
+                CYEmptyState(systemImage: "photo.badge.exclamationmark", "pages.crop.openFailed",
+                             detail: LocalizedStringKey(CropPageModel.Copy.error),
+                             messageIdentifier: "template.imageCrop.failed", kind: .failure)
+                bar {
+                    cancelButton
+                    if page.canUseOriginal,
+                       let original = try? TemplateImageCropRect(sourceWidth: draft.source.width, sourceHeight: draft.source.height,
+                                                                 horizontal: 0.5, vertical: 0.5, zoom: 1) {
+                        Button { confirm(draft.id, original) } label: { Text("publishParity.crop.useOriginal") }
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
+                            .accessibilityIdentifier("template.imageCrop.useOriginal")
+                    }
                 }
             }
-            Button("image.retained.cancel", role: .cancel) { cancel(draft.id) }
-                .buttonStyle(.cy(.link))
-                .accessibilityIdentifier("template.imageCrop.cancel")
         }
         .onDisappear { cancel(draft.id) }
+    }
+
+    private var cancelButton: some View {
+        Button("image.retained.cancel", role: .cancel) { cancel(draft.id) }
+            .buttonStyle(.cy(.secondary, fullWidth: false))
+            .accessibilityIdentifier("template.imageCrop.cancel")
+    }
+
+    /// MP crop__bar: one row of small capsules, stacked when long labels or large type would clip them.
+    private func bar<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: CYSpacing.sm) { content() }.frame(maxWidth: .infinity, alignment: .trailing)
+            VStack(alignment: .trailing, spacing: CYSpacing.sm) { content() }.frame(maxWidth: .infinity, alignment: .trailing)
+        }
     }
 
     /// MP `onUseOriginal`: the identity rect keeps the original bytes.

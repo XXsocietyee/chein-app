@@ -67,9 +67,8 @@ private func t(_ key: LocalizedStringKey) -> Text { Text(key, tableName: "StoreC
             .onChange(of: isReady, initial: true) { _, ready in
                 if ready, !introSeen { introPresented = true }
             }
-            .cySheet(isPresented: $introPresented, onDismiss: { introSeen = true }) {
+            .cyCardSheet(isPresented: $introPresented, onDismiss: { introSeen = true }) {
                 StoreCharacterIntroSheet { introSeen = true; introPresented = false }
-                    .cyDomainSheet(detents: [.full])
                     .themeDomain(.merchant)
             }
             .cySheet(isPresented: voicePresented) {
@@ -859,7 +858,7 @@ private struct StoreCharacterReformSection: View {
 }
 
 /// MP `pages/merchant/decor/ai-npc` first-visit intro (`introSteps`): four pages, each with the two MP npc-intro
-/// images (`MPAsset.FeatureIcon.*`), a title and a line. Paged `TabView`; 跳过 in the toolbar, 下一步 / 知道了 below.
+/// images (`MPAsset.FeatureIcon.*`), a title and a line. Paged floating card; 跳过 in the top bar, 下一步 / 知道了 below.
 @MainActor struct StoreCharacterIntroSheet: View {
     static let seenKey = "cy_ai_npc_intro_seen"
     let onDone: () -> Void
@@ -882,33 +881,54 @@ private struct StoreCharacterReformSection: View {
     private var isLast: Bool { step >= steps.count - 1 }
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: CYSpacing.lg) {
-                TabView(selection: $step) {
-                    ForEach(steps.indices, id: \.self) { index in
-                        page(steps[index]).tag(index)
-                    }
+        // pp4 12-10: MP intro is a paged inset card (返回 · 分段进度 · 跳过 on top, 下一步 / 知道了 fixed in the footer);
+        // v3 §10.1 switching pop-up = CYFloatingCard + CYCardPager inside `.cyCardSheet`.
+        CYFloatingCard {
+            VStack(spacing: CYSpacing.md) {
+                header
+                CYCardPager(Array(steps.indices), selection: $step) { index in
+                    page(steps[index])
                 }
-                .tabViewStyle(.page(indexDisplayMode: .always))
-                .indexViewStyle(.page(backgroundDisplayMode: .always))
-                CYPillButton(isLast ? "merchantCoop.aiNpc.intro.done" : "merchantCoop.aiNpc.intro.next") {
-                    if isLast { onDone() } else if reduceMotion { step += 1 } else { withAnimation(CYMotion.smooth) { step += 1 } }
-                }
-                .padding(.horizontal, CYSpacing.pageHorizontal)
-                .padding(.bottom, CYSpacing.lg)
-                .accessibilityIdentifier("aiNPC.intro.next")
+                .layoutPriority(1)
             }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if !isLast {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("merchantCoop.aiNpc.intro.skip", action: onDone)
-                            .accessibilityIdentifier("aiNPC.intro.skip")
-                    }
-                }
+        } footer: {
+            CYPillButton(isLast ? "merchantCoop.aiNpc.intro.done" : "merchantCoop.aiNpc.intro.next") {
+                if isLast { onDone() } else if reduceMotion { step += 1 } else { withAnimation(CYMotion.smooth) { step += 1 } }
             }
+            .accessibilityIdentifier("aiNPC.intro.next")
         }
         .accessibilityIdentifier("aiNPC.intro")
+    }
+
+    /// MP `ni-bar`: round back (hidden on the first page), one segment per step, 跳过 (hidden on the last page).
+    private var header: some View {
+        HStack(spacing: CYSpacing.sm) {
+            CYGlassIconButton(systemImage: "arrow.left", label: "merchantCoop.aiNpc.intro.back") {
+                guard step > 0 else { return }
+                if reduceMotion { step -= 1 } else { withAnimation(CYMotion.smooth) { step -= 1 } }
+            }
+            .opacity(step > 0 ? 1 : 0)
+            .disabled(step == 0)
+            .accessibilityHidden(step == 0)
+            .accessibilityIdentifier("aiNPC.intro.back")
+            Spacer(minLength: 0)
+            HStack(spacing: CYSpacing.xs) {
+                ForEach(steps.indices, id: \.self) { index in
+                    Capsule(style: .continuous)
+                        .fill(index == step ? CYColor.textPrimary : CYColor.textTertiary.opacity(0.4))
+                        .frame(width: index == step ? 20 : 8, height: 6)
+                }
+            }
+            .accessibilityHidden(true)
+            Spacer(minLength: 0)
+            Button("merchantCoop.aiNpc.intro.skip", action: onDone)
+                .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                .opacity(isLast ? 0 : 1)
+                .disabled(isLast)
+                .accessibilityHidden(isLast)
+                .accessibilityIdentifier("aiNPC.intro.skip")
+        }
+        .padding(.horizontal, CYSpacing.pageHorizontal)
     }
 
     private func page(_ item: Step) -> some View {
@@ -927,7 +947,6 @@ private struct StoreCharacterReformSection: View {
                 .foregroundStyle(CYColor.textSecondary)
                 .multilineTextAlignment(.center)
         }
-        .padding(.horizontal, CYSpacing.pageHorizontal)
         .accessibilityElement(children: .combine)
     }
 }

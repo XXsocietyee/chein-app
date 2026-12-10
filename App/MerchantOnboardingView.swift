@@ -201,8 +201,8 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
                 .accessibilityIdentifier("merchant.onboarding.loading")
                 .accessibilityLabel(Text("merchant.onboarding.checking"))
         case .unavailable:
+            // pp4 (apply/index.wxml:47-54): the bootstrap error is a state shell only, no wizard head.
             Form {
-                onboardingHero
                 submissionSection
                 Section {
                     CYEmptyState(systemImage: "exclamationmark.triangle", "merchant.onboarding.stateUnavailable")
@@ -212,15 +212,18 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
         case .loaded(let snapshot):
             if model.coordinator.submission.isLocked && model.coordinator.submission != .awaitingConfirmation {
                 Form {
-                    onboardingHero
+                    // pp4 (apply/index.wxml:7): the wizard head shows only while the form is open, not on 提交成功.
+                    if model.coordinator.submission != .acknowledged { onboardingHero }
                     submissionSection
                     if case .application(let application) = snapshot { statusSection(application) }
                     else { Section { CYEmptyState("merchant.onboarding.noApplicationReadback") } }
                     Section { refreshButton }
                 }
             } else if case .application(let application) = snapshot, (!model.isEditing || !application.canReapply) {
+                // pp4 (apply/index.wxml:61-109): status mode = 主理人身份处理 (when clubs are owned), the status card,
+                // the timeline and one action: 重新申请 / 进入经营台 / 返回. No wizard head.
                 Form {
-                    onboardingHero
+                    ownedClubSection
                     submissionSection
                     statusSection(application)
                     Section {
@@ -230,6 +233,9 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
                         }
                         if application.status == 1 && application.accountStatus == 1, let openMerchant {
                             CYPillButton("merchant.onboarding.openMerchant", style: application.canReapply ? .secondary : .primary, action: openMerchant)
+                        } else if !application.canReapply {
+                            CYPillButton("action.back") { dismiss() }
+                                .accessibilityIdentifier("merchant.onboarding.status.back")
                         }
                         refreshButton
                     }
@@ -267,13 +273,23 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
     private var onboardingHero: some View {
         Section {
             VStack(alignment: .leading, spacing: CYSpacing.md) {
-                // Parity apply P1: one title. The bar keeps 商家入驻申请; the form shows only the step headline.
+                // pp4 (apply/index.wxml:7-21): wizard head = 商家入驻 · n / N, the segment bar, then the step headline.
+                HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+                    Text("merchant.onboarding.wizardMeta")
+                    Spacer(minLength: CYSpacing.sm)
+                    Text("merchant.onboarding.stepCount \(min(model.step, MerchantOnboardingSteps.count)) \(MerchantOnboardingSteps.count)")
+                        .monospacedDigit()
+                }
+                .cyText(.meta)
+                .foregroundStyle(CYColor.textSecondary)
+                .accessibilityHidden(true)
+                // Figma 182:7693: a five-segment bar; the current and earlier segments are filled.
+                MerchantOnboardingProgressBar(step: model.step, count: MerchantOnboardingSteps.count)
                 Text(heroSubtitle)
                     .cyText(.sectionTitle)
                     .foregroundStyle(CYColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                // Figma 182:7693: a five-segment bar; the current and earlier segments are filled.
-                MerchantOnboardingProgressBar(step: model.step, count: MerchantOnboardingSteps.count)
             }
             .listRowInsets(EdgeInsets(top: CYSpacing.md, leading: CYSpacing.pageHorizontal, bottom: CYSpacing.sm, trailing: CYSpacing.pageHorizontal))
             .listRowBackground(Color.clear)
@@ -281,11 +297,12 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
     }
     private var heroSubtitle: LocalizedStringKey {
         switch model.step {
-        case 1: return "merchant.onboarding.step.1"
-        case 2: return "merchant.onboarding.step.2"
-        case 3: return "merchant.onboarding.step.3"
-        case MerchantOnboardingSteps.identity: return "merchant.onboarding.step.identity"
-        default: return "merchant.onboarding.step.review"
+        // pp4: the source STEP_HEADLINES (apply/index.js:13); the native identity step uses the 经营者实名 label.
+        case 1: return "merchant.onboarding.headline.1"
+        case 2: return "merchant.onboarding.headline.2"
+        case 3: return "merchant.onboarding.headline.3"
+        case MerchantOnboardingSteps.identity: return "merchant.onboarding.headline.identity"
+        default: return "merchant.onboarding.headline.review"
         }
     }
     /// Source 主理人身份处理: 商家账号生效前，须完成俱乐部移交 · 仅已生效的俱乐部可移交; 前往移交 opens that club's governance.
@@ -413,7 +430,7 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
                 .accessibilityIdentifier("merchant.onboarding.phone")
         }
     }
-    private var businessSection: some View {
+    @ViewBuilder private var businessSection: some View {
         Section("merchant.onboarding.step.2") {
             // MC8-02-1 (apply/index.js:509-540, index.wxml:140-142): the address is picked on the map, not typed.
             Button { showsAddressPicker = true } label: {
@@ -434,13 +451,23 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
                 }
                 .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
             }
-            CYListRow("merchant.onboarding.hours", trailing: .value(model.draft.businessTime.isEmpty ? "—" : displayHours(model.draft.businessTime)))
-            Button("merchant.onboarding.chooseHours") {
+            // pp4 (apply/index.wxml:144-148): 经营时间 is one tappable row that opens 设置经营时间.
+            Button {
                 hoursEditor = MerchantOnboardingHoursSession(model: model)
                 showHours = hoursEditor != nil
+            } label: {
+                LabeledContent("merchant.onboarding.hours") {
+                    if model.draft.businessTime.isEmpty { Text("merchant.onboarding.hoursPlaceholder").foregroundStyle(CYColor.textTertiary) }
+                    else { Text(verbatim: displayHours(model.draft.businessTime)).foregroundStyle(CYColor.textPrimary).multilineTextAlignment(.trailing) }
+                }
+                .frame(minHeight: CYSpacing.minTouchTarget)
             }
-                .accessibilityIdentifier("merchant.onboarding.hours")
-            TextField("merchant.onboarding.description", text: $model.draft.description, axis: .vertical).lineLimit(3...8)
+            .disabled(model.isBusy || model.coordinator.submission.isLocked)
+            .accessibilityIdentifier("merchant.onboarding.hours")
+        }
+        // pp4 (apply/index.wxml:151-158): 店铺介绍 sits in its own card under the address/hours card.
+        Section("merchant.onboarding.description") {
+            TextField("merchant.onboarding.descriptionPlaceholder", text: $model.draft.description, axis: .vertical).lineLimit(3...8)
                 .onChange(of: model.draft.description) { old, new in
                     // Only user edits are clamped; a loaded reapplication is never rewritten on display.
                     if new.count > MerchantOnboardingDescriptionLimit.maximum, old.count <= MerchantOnboardingDescriptionLimit.maximum {
@@ -505,14 +532,15 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
                         .foregroundStyle(CYColor.dangerText)
                 }
             } header: { reviewHeader(group: 3) }
+            // pp4 (apply/index.wxml:213-219): 品牌形象图 follows 营业执照, before 经营者实名.
+            if model.draft.brandImages?.urls.isEmpty == false {
+                Section("merchant.onboardingBrand.title") { MerchantOnboardingBrandImageRows(images: model.draft.brandImages) }
+            }
             // Owner 2026-11-16: the identity group, with the ID number masked (110***********1234).
             Section {
                 reviewRow("merchant.onboarding.identity.realName", model.draft.realName)
                 reviewRow("merchant.onboarding.identity.idCard", model.draft.idCardNumber.masked)
             } header: { reviewHeader(group: MerchantOnboardingSteps.identity) }
-            if model.draft.brandImages?.urls.isEmpty == false {
-                Section("merchant.onboardingBrand.title") { MerchantOnboardingBrandImageRows(images: model.draft.brandImages) }
-            }
             identitySection
         }
         .task { if model.coordinator.identityGate == .unchecked { await model.checkIdentity() } }

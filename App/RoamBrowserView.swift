@@ -405,24 +405,10 @@ struct RoamBrowserView: View {
         .accessibilityLabel(Text("roam.toolbar.more"))
         .accessibilityIdentifier("roam.more")
     }
+    /// Liquid Dark search pill (refs 1698 / 1699). The MP start tab has no search above its tickets, so on the map
+    /// panel this filter sits inside the native 附近 browser section below the MP sections (see `resultsList`).
     private var searchField: some View {
-        HStack(spacing: CYSpacing.sm) {
-            Image(systemName: "magnifyingglass").foregroundStyle(CYColor.textTertiary).accessibilityHidden(true)
-            TextField("roam.search", text: $query).textFieldStyle(.plain).submitLabel(.search)
-                .autocorrectionDisabled().textInputAutocapitalization(.never)
-                .accessibilityIdentifier("roam.search")
-            if !query.isEmpty {
-                Button { query = "" } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(CYColor.textTertiary)
-                        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                }
-                    .buttonStyle(.plain).accessibilityLabel(Text("roam.search.clear"))
-            }
-        }
-        .padding(.horizontal, CYSpacing.lg).frame(minHeight: 44)
-        // N-ROAM-MAP (r10): system search-field fill (same as UISearchBar) instead of a white-alpha capsule.
-        .background(CYColor.bgSurfaceSubtle, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
-        .padding(.horizontal, CYSpacing.lg).padding(.bottom, CYSpacing.sm)
+        CYSearchPill("roam.search", text: $query, identifier: "roam.search")
     }
     /// Collapsed sheet line: "Nearby activities N" (em dash while the count is unknown).
     private func peekLine(count: Int?) -> some View {
@@ -448,7 +434,6 @@ struct RoamBrowserView: View {
             if homeTab == .passport {
                 passportView
             } else {
-                searchField
                 resultsList(renderedKey: renderedKey, renderedItems: renderedItems)
             }
         }
@@ -456,13 +441,9 @@ struct RoamBrowserView: View {
     private var hasStartHeader: Bool { nearbyTeamsDestination != nil || entryReader != nil || recoveryBanner != nil || locationSettings != nil }
     /// 开始漫游 tab body above the browser: intro cards, recovery notice and the 附近活动 peek.
     @ViewBuilder private var startHeader: some View {
-        // Mini-program order: the permission shell sits above the intro cards.
+        // Mini-program order (pages/roam/index.wxml:91-99): the permission shell (需要定位才能开始漫游), then the
+        // recovery card (上次漫游需要确认), then the three intro tickets, then the 附近活动 peek.
         if let locationSettings { RoamHomeLocationNotice(provider: locationSettings) }
-        if nearbyTeamsDestination != nil || liveDestination != nil {
-            // MP intro: three tickets (NO.01–03). 官方路线 lives on the 漫游护照 tab as a play card (MP _loadOfficialRoutes).
-            RoamHomeIntroCards(start: startDestination, nearby: nearbyTeamsDestination, myTeams: myTeamsDestination ?? nearbyTeamsDestination,
-                               teamsLive: introTeamsLive)
-        }
         if let recoveryBanner, let experienceReader {
             let rendered = recoveryEntry.revision
             RoamHomeRecoveryBannerView(banner: recoveryBanner, onContinue: liveDestination == nil ? nil : {
@@ -471,6 +452,11 @@ struct RoamBrowserView: View {
                 if let sessionFactReader { return AnyView(RoamRecoveryView(reader: sessionFactReader).id(sessionFactReader.scope)) }
                 return AnyView(RoamRecoveryView(reader: experienceReader))
             }
+        }
+        if nearbyTeamsDestination != nil || liveDestination != nil {
+            // MP intro: three tickets (NO.01–03). 官方路线 lives on the 漫游护照 tab as a play card (MP _loadOfficialRoutes).
+            RoamHomeIntroCards(start: startDestination, nearby: nearbyTeamsDestination, myTeams: myTeamsDestination ?? nearbyTeamsDestination,
+                               teamsLive: introTeamsLive)
         }
         if let entryReader {
             RoamEntryPeekView(reader: entryReader, teams: entryTeams, onSignIn: onOpenAccount, onOpenMap: nearbyTeamsDestination,
@@ -605,7 +591,10 @@ struct RoamBrowserView: View {
         List {
             // Mini-program order: intro tickets and 附近活动 first, then the nearby map browser.
             if hasStartHeader { Section { startHeader } }
-            Section { controls } header: {
+            Section {
+                if mapMode { searchField }
+                controls
+            } header: {
                 Text("roam.browse.header")
                     .cyShimmer(active: loading || loadedKey != requestKey)
             }
