@@ -757,6 +757,12 @@ struct PlayJournalListView: View {
 struct PlayJournalStoryView: View {
     let row: PlayJournalRow
 
+    private var paragraphs: [String] {
+        (row.story ?? "").components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -776,9 +782,12 @@ struct PlayJournalStoryView: View {
                     .clipShape(.rect(cornerRadius: CYRadius.card))
                     .accessibilityHidden(true)
                 }
-                Text(verbatim: row.story ?? "")
-                    .font(.body)
-                    .textSelection(.enabled)
+                // MP story-sheet `sts__p`: one block per paragraph.
+                ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
+                    Text(verbatim: paragraph)
+                        .font(.body)
+                        .textSelection(.enabled)
+                }
             }
             .padding()
         }
