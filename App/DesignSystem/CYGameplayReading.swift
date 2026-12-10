@@ -191,6 +191,15 @@ struct CYGameplayParagraph: View {
     static let lineHeight: CGFloat = 33
 }
 
+extension CYGameplayParagraph {
+    /// A story string: Chinese in the look's reading face (`.rd .ln`: 星尘 Noto Serif SC, 纸本 CY WenKai), the rest in
+    /// the look's body face, through `CYCJKText`.
+    init(look: CYThemeLook?, string: String, revealed: Bool, speed: Double = 1) {
+        self.init(look: look, text: CYCJKText.text(string, look: look, role: .reading, style: .body),
+                  characters: string.count, revealed: revealed, speed: speed)
+    }
+}
+
 /// The page ground of a look for the opening and the fixtures: the look's own ground colour, or #151's knitted 圣诞
 /// page (`CYKnitTexture`) for the 圣诞 look. A topic without a look keeps the legacy dark.
 struct CYGameplayLookGround: View {

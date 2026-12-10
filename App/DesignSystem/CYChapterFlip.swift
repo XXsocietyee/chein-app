@@ -29,6 +29,9 @@ struct CYChapterGate: View {
     @State private var landed = false
 
     private var resolvedLook: CYThemeLook? { look ?? environmentLook }
+    /// 纸本 sets the gate title and line in its reading face (prototype `[data-look=paper] .gate__t, .gate__d`:
+    /// CY WenKai, then Noto Serif SC); the other looks keep the system face (`.gate__c` is `--ui`).
+    private var gateTextLook: CYThemeLook? { resolvedLook?.style == .paper ? resolvedLook : nil }
     private var isXmas: Bool { resolvedLook?.isXmas == true }
     private var variant: CYChapterGateVariant { CYChapterGateVariant.variant(for: resolvedLook) }
     /// Looks with their own gate paint in the look's ink; the numeral gate and the knit keep white on dark.
@@ -79,11 +82,15 @@ struct CYChapterGate: View {
                 .cyText(.caption)
                 .foregroundStyle(ink.opacity(0.66))
                 if let title, !title.isEmpty {
-                    Text(verbatim: title).cyText(.pageTitle).foregroundStyle(ink)
+                    CYCJKText.text(title, look: gateTextLook, role: .reading, style: .pageTitle)
+                        .fontDesign(gateTextLook?.titleDesign ?? .default)
+                        .cyText(.pageTitle).foregroundStyle(ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let subtitle, !subtitle.isEmpty {
-                    Text(verbatim: subtitle).cyText(.body).foregroundStyle(ink.opacity(0.78))
+                    CYCJKText.text(subtitle, look: gateTextLook, role: .reading, style: .body)
+                        .fontDesign(gateTextLook?.titleDesign ?? .default)
+                        .cyText(.body).foregroundStyle(ink.opacity(0.78))
                         .lineLimit(4).fixedSize(horizontal: false, vertical: true)
                 }
                 if number > 0, total > 1 {
@@ -477,11 +484,13 @@ enum CYStoryFont {
     }
 
     /// Font names tried in order (MP index.wxss:1878-1941 font-family lists). HEI and BOLD are the system face.
+    /// iOS has none of the Chinese system faces, so each list ends on a bundled face (`CYCJKFace`, prototype
+    /// `--story-font` / `games.css:812`): CY WenKai for the hand and Kai, Noto Serif SC for Song.
     static func candidates(_ face: Face) -> [String] {
         switch face {
-        case .hand: return ["LongCang-Regular"]
-        case .song: return ["Songti SC", "STSongti-SC-Regular", "STSong"]
-        case .kai: return ["Kaiti SC", "STKaitiSC-Regular", "STKaiti"]
+        case .hand: return ["LongCang-Regular", CYCJKFace.wenKai]
+        case .song: return ["Songti SC", "STSongti-SC-Regular", "STSong", CYCJKFace.serifRegular]
+        case .kai: return ["Kaiti SC", "STKaitiSC-Regular", "STKaiti", CYCJKFace.wenKai]
         case .hei, .bold: return []
         }
     }

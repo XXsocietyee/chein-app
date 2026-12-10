@@ -319,7 +319,8 @@ struct CYGameplayChapterCube: View {
                 Text("gameplay.cube.kicker \(chapter)")
                     .cyText(.caption)
                     .foregroundStyle(colors.mute.swiftUIColor)
-                Text(verbatim: title)
+                // `.chh__t`: Chinese in the look's reading face (星尘 Noto Serif SC, 纸本 CY WenKai), Latin in its serif.
+                CYCJKText.text(title, look: look, role: .reading, style: .pageTitle)
                     .fontDesign(look?.titleDesign ?? .default)
                     .cyText(.pageTitle)
                     .foregroundStyle(colors.ink.swiftUIColor)

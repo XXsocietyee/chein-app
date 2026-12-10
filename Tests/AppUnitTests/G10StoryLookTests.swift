@@ -1,5 +1,6 @@
 import XCTest
 import SwiftUI
+import UIKit
 @testable import Questify
 
 /// G10-looks: `/api/play/nodes` `look` → `PlayThemeLookTokens` → `CYThemeLook` → the story surface tokens
@@ -160,6 +161,22 @@ import SwiftUI
         XCTAssertNil(CYStoryFont.installedName(.kai, available: { _ in false }))
         XCTAssertNil(CYStoryFont.installedName(.hei, available: { _ in true }))
         XCTAssertNil(CYStoryFont.installedName(.bold, available: { _ in true }))
+    }
+
+    /// cloud-1209 cjk-serif: the bundled CJK faces are registered (UIAppFonts) and close the story-font lists.
+    func testBundledCJKFacesLoadAndCascade() {
+        for name in [CYCJKFace.serifRegular, CYCJKFace.serifBold, CYCJKFace.wenKai] {
+            XCTAssertNotNil(UIFont(name: name, size: 17), name)
+        }
+        XCTAssertEqual(CYStoryFont.installedName(.hand, available: { $0 == CYCJKFace.wenKai }), CYCJKFace.wenKai)
+        XCTAssertEqual(CYStoryFont.installedName(.song, available: { $0 == CYCJKFace.serifRegular }), CYCJKFace.serifRegular)
+        let runs = CYCJKText.runs("\u{7B2C} 2 \u{7AE0}")
+        XCTAssertEqual(runs.map { $0.text }, ["\u{7B2C}", " 2 ", "\u{7AE0}"])
+        XCTAssertEqual(runs.map { $0.cjk }, [true, false, true])
+        let paper = CYThemeLook(style: "PAPER")
+        XCTAssertEqual(paper?.cjkFace(.reading, bold: false), CYCJKFace.wenKai)
+        XCTAssertEqual(paper?.cjkFace(.title, bold: true), CYCJKFace.serifBold)
+        XCTAssertNil(CYThemeLook(style: "CYBER")?.cjkFace(.title, bold: true))
     }
 
     // MARK: Story column (index.wxss:445, 1685-1689)
