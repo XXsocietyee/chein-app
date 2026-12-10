@@ -27,7 +27,7 @@ import SwiftUI
     var body: some View {
         content(ProfileOrderMeetingPointEntry(order: order, model: model, current: { context },
             open: open, coordinateToast: $coordinateToast))
-        .cyToast(verbatimMessage: $coordinateToast, tone: .info, duration: 2)
+        .cyToast(verbatimMessage: $coordinateToast, tone: .info)
         .onAppear { model.appear(current: context, sceneActive: scenePhase == .active) }
         .onDisappear { model.disappear() }
         .onChange(of: context) { _, _ in model.retire() }
@@ -61,7 +61,7 @@ import SwiftUI
                 .padding(.vertical, CYDS.Space.x3)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(ProfileOrderMeetingPointPress())
+            .buttonStyle(.cyPressable)
             .accessibilityIdentifier("profile.orderMap.open")
         }
     }
@@ -106,13 +106,6 @@ private struct ProfileOrderMeetingPointRow {
     private static func usable(_ value: Double?) -> Bool {
         guard let value, value.isFinite, value != 0 else { return false }
         return true
-    }
-}
-
-/// Live `.cy-pressed { opacity: .88 }`: fade only, no shift.
-private struct ProfileOrderMeetingPointPress: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.opacity(configuration.isPressed ? 0.88 : 1)
     }
 }
 
