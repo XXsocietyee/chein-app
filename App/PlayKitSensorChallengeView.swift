@@ -390,6 +390,13 @@ import UIKit
 
 // MARK: - V11 Fullscreen Interactive Sensor & Reflex Mini-Games
 
+/// Kit fallback copy in the in-app language, for places that can't read `\.locale` (init defaults,
+/// `PlayKitScreen` form fallbacks passed to these views as plain strings).
+enum PlayKitFallbackCopy {
+    static var locale: Locale { AppLanguageRuntime.active?.locale ?? .current }
+    static func text(_ key: String.LocalizationValue) -> String { appLocalized(key, locale: locale) }
+}
+
 /// OLED-dark Liquid Glass fortune shaker / 8-ball mini-game.
 @MainActor struct CYPlayKitBallShakeView: View {
     let title: String
@@ -404,24 +411,29 @@ import UIKit
     @State private var revealedFortune: String?
     @State private var shakeTask: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
+
+    nonisolated static var defaultFortunes: [String] {
+        [
+            PlayKitFallbackCopy.text("playkit.v11.ballShake.fortune1"),
+            PlayKitFallbackCopy.text("playkit.v11.ballShake.fortune2"),
+            PlayKitFallbackCopy.text("playkit.v11.ballShake.fortune3"),
+            PlayKitFallbackCopy.text("playkit.v11.ballShake.fortune4"),
+            PlayKitFallbackCopy.text("playkit.v11.ballShake.fortune5"),
+            PlayKitFallbackCopy.text("playkit.v11.ballShake.fortune6")
+        ]
+    }
 
     init(
-        title: String = "摇一摇 · 灵感签球",
-        subtitle: String = "轻点或摇动签球，揭晓这一站的线索",
-        fortunes: [String] = [
-            "向东走 50 步，留意拐角的招牌",
-            "在最近的咖啡香气里找到隐藏数字",
-            "拍一张抬头可见的天空与屋檐",
-            "向同行伙伴交换一个今日关键词",
-            "听十秒环境声，记下最清晰的一种",
-            "寻找身边带有圆弧线条的物件"
-        ],
+        title: String = PlayKitFallbackCopy.text("playkit.v11.ballShake.title"),
+        subtitle: String = PlayKitFallbackCopy.text("playkit.v11.ballShake.subtitle"),
+        fortunes: [String] = CYPlayKitBallShakeView.defaultFortunes,
         targetShakes: Int = 3,
         onComplete: ((String) -> Void)? = nil
     ) {
         self.title = title
         self.subtitle = subtitle
-        self.fortunes = fortunes.isEmpty ? ["继续前行，线索就在前方"] : fortunes
+        self.fortunes = fortunes.isEmpty ? [PlayKitFallbackCopy.text("playkit.v11.ballShake.fallbackFortune")] : fortunes
         self.targetShakes = max(1, targetShakes)
         self.onComplete = onComplete
     }
@@ -495,7 +507,7 @@ import UIKit
                     Image(systemName: revealedFortune == nil ? "sparkles" : "checkmark.seal.fill")
                         .cyText(.pageTitle)
                         .foregroundStyle(revealedFortune == nil ? CYDS.Tone.text : CYDS.Tone.success)
-                    Text(verbatim: revealedFortune == nil ? "\(shakeCount) / \(targetShakes)" : "已出签")
+                    Text(verbatim: revealedFortune == nil ? "\(shakeCount) / \(targetShakes)" : appLocalized("playkit.v11.ballShake.drawn", locale: locale))
                         .cyText(.numericTitle, monospacedDigit: true)
                         .foregroundStyle(CYDS.Tone.text)
                 }
@@ -503,7 +515,7 @@ import UIKit
             .offset(reduceMotion ? .zero : shakeOffset)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: revealedFortune == nil ? "摇动签球" : "已揭晓线索"))
+        .accessibilityLabel(Text(revealedFortune == nil ? "playkit.v11.ballShake.orbA11y" : "playkit.v11.ballShake.revealedA11y"))
         .accessibilityIdentifier("playkit.v11.ballShake.orb")
     }
 
@@ -522,7 +534,7 @@ import UIKit
     private func fortuneCard(_ fortune: String) -> some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
             Label {
-                Text(verbatim: "本轮灵感签")
+                Text("playkit.v11.ballShake.fortuneLabel")
                     .cyText(.caption, weight: .semibold)
             } icon: {
                 Image(systemName: "wand.and.stars")
@@ -551,12 +563,16 @@ import UIKit
                     .accessibilityIdentifier("playkit.v11.ballShake.confirm")
             }
         } else {
-            Button(shakeCount == 0 ? "轻摇签球" : "继续摇动 (\(shakeCount)/\(targetShakes))") {
+            Button(shakeButtonTitle) {
                 triggerShake()
             }
             .buttonStyle(.cy(.primary))
             .accessibilityIdentifier("playkit.v11.ballShake.trigger")
         }
+    }
+
+    private var shakeButtonTitle: LocalizedStringKey {
+        shakeCount == 0 ? "playkit.v11.ballShake.shake" : "playkit.v11.ballShake.keepShaking \(shakeCount) \(targetShakes)"
     }
 
     private func triggerShake() {
@@ -612,10 +628,11 @@ import UIKit
     @State private var notice: String?
     @State private var holdTask: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
 
     init(
-        title: String = "别出声 · 静默蓄力",
-        subtitle: String = "按住中央圆环并保持安静，直到倒计时归零",
+        title: String = PlayKitFallbackCopy.text("playkit.v11.quietHold.title"),
+        subtitle: String = PlayKitFallbackCopy.text("playkit.v11.quietHold.subtitle"),
         durationSeconds: Double = 8,
         onComplete: ((String) -> Void)? = nil
     ) {
@@ -660,7 +677,7 @@ import UIKit
                 HStack(spacing: CYDS.Space.x2) {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(CYDS.Tone.success)
-                    Text(verbatim: "整整 \(Int(durationSeconds)) 秒，一声没出")
+                    Text("playkit.v11.quietHold.done \(Int(durationSeconds))")
                         .cyText(.cardTitle)
                         .foregroundStyle(CYDS.Tone.text)
                 }
@@ -710,7 +727,7 @@ import UIKit
                 Text(verbatim: String(format: "%.1f", remaining))
                     .cyText(.data2XL, monospacedDigit: true)
                     .foregroundStyle(completed ? CYDS.Tone.success : CYDS.Tone.text)
-                Text(verbatim: completed ? "完成" : isHolding ? "安静中…" : "长按开始")
+                Text(completed ? "common.done" : isHolding ? "playkit.v11.quietHold.holding" : "playkit.v11.quietHold.start")
                     .cyText(.meta)
                     .foregroundStyle(CYDS.Tone.text2)
             }
@@ -727,7 +744,7 @@ import UIKit
                     if isHolding && !completed { cancelHold(interrupted: true) }
                 }
         )
-        .accessibilityLabel(Text(verbatim: completed ? "静默挑战已完成" : "长按圆环保持安静"))
+        .accessibilityLabel(Text(completed ? "playkit.v11.quietHold.doneA11y" : "playkit.v11.quietHold.ringA11y"))
         .accessibilityIdentifier("playkit.v11.quietHold.ring")
     }
 
@@ -740,7 +757,7 @@ import UIKit
                     .buttonStyle(.cy(.primary))
             }
         } else {
-            Text(verbatim: isHolding ? "保持按住，不要松手" : "按住上方圆环开始计时")
+            Text(isHolding ? "playkit.v11.quietHold.keepHolding" : "playkit.v11.quietHold.holdHint")
                 .cyText(.meta)
                 .foregroundStyle(CYDS.Tone.text3)
                 .frame(minHeight: CYDS.Size.button)
@@ -778,7 +795,7 @@ import UIKit
             CYHaptics.warning.play()
             CYMotion.animate(.snappy, reduceMotion: reduceMotion) {
                 elapsed = 0
-                notice = "中途松手了，请重新长按保持安静"
+                notice = appLocalized("playkit.v11.quietHold.released", locale: locale)
             }
         }
     }
@@ -812,9 +829,10 @@ import UIKit
     @State private var lastMs: Int = 0
     @State private var waitTask: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
 
     init(
-        title: String = "变绿就点",
+        title: String = PlayKitFallbackCopy.text("playkit.reaction.kicker"),
         totalRounds: Int = 3,
         onComplete: ((String) -> Void)? = nil
     ) {
@@ -837,9 +855,9 @@ import UIKit
     private var headlineText: String {
         switch phase {
         case .idle: return "—"
-        case .waiting: return "等"
-        case .ready: return "点!"
-        case .early: return "抢跑"
+        case .waiting: return appLocalized("playkit.reaction.big.wait", locale: locale)
+        case .ready: return appLocalized("playkit.reaction.big.go", locale: locale)
+        case .early: return appLocalized("playkit.reaction.big.early", locale: locale)
         case .roundResult: return "\(lastMs) ms"
         case .done: return "\(bestMs ?? lastMs) ms"
         }
@@ -847,12 +865,12 @@ import UIKit
 
     private var subText: String {
         switch phase {
-        case .idle: return "轻点屏幕开始第 \(results.count + 1) 轮"
-        case .waiting: return "变绿再点，早点了算抢跑"
-        case .ready: return "立刻点击屏幕！"
-        case .early: return "绿了才能点，点一下重来"
-        case .roundResult: return "不错 · 点一下进入下一轮"
-        case .done: return "三轮里最快的一次"
+        case .idle: return appLocalized("playkit.v11.reaction.idle \(results.count + 1)", locale: locale)
+        case .waiting: return appLocalized("playkit.reaction.sub.wait", locale: locale)
+        case .ready: return appLocalized("playkit.v11.reaction.tapNow", locale: locale)
+        case .early: return appLocalized("playkit.reaction.sub.early", locale: locale)
+        case .roundResult: return appLocalized("playkit.v11.reaction.nice", locale: locale)
+        case .done: return appLocalized("playkit.v11.reaction.best", locale: locale)
         }
     }
 
@@ -889,7 +907,7 @@ import UIKit
                         .buttonStyle(.cy(.primary))
                 }
             } else {
-                Text(verbatim: "整屏均为判定区")
+                Text("playkit.v11.reaction.fullScreen")
                     .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.text3)
                     .frame(minHeight: CYDS.Size.button)
@@ -917,7 +935,7 @@ import UIKit
             ForEach(0..<totalRounds, id: \.self) { index in
                 let value = results.indices.contains(index) ? results[index] : nil
                 let isBest = value != nil && value == bestMs && results.count == totalRounds
-                Text(verbatim: value.map { "\($0) ms" } ?? "第 \(index + 1) 轮")
+                Text(verbatim: value.map { "\($0) ms" } ?? appLocalized("playkit.v11.reaction.round \(index + 1)", locale: locale))
                     .cyText(.caption, weight: .semibold, monospacedDigit: true)
                     .foregroundStyle(isBest ? CYDS.Tone.success : CYDS.Tone.text)
                     .padding(.horizontal, CYDS.Space.x3)

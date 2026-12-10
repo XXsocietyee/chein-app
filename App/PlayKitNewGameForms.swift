@@ -174,7 +174,7 @@ extension PlayKitScreen {
             || raw["gameCode"].text?.lowercased() == "stickerbook"
             || stickerNode.object != nil
         if isStickerBook {
-            let titleText = stickerNode["title"].text ?? raw["title"].text ?? "我的城市贴纸"
+            let titleText = stickerNode["title"].text ?? raw["title"].text ?? PlayKitFallbackCopy.text("playkit.sticker.defaultTitle")
             let rawStickers = stickerNode["stickers"].array ?? raw["stickers"].array ?? []
             let parsed: [CYPlayKitStickerBookView.StickerItem] = rawStickers.enumerated().compactMap { idx, item in
                 let label = item["title"].text ?? item["label"].text ?? item.text ?? ""
@@ -198,13 +198,13 @@ extension PlayKitScreen {
         let board = PlayKitBingoBoard(raw)
         let customCells = (0..<9).map { board.title(at: $0).trimmingCharacters(in: .whitespacesAndNewlines) }
         let hasCustom = customCells.contains { !$0.isEmpty }
-        let titleText = projection.title.isEmpty ? "城市九宫格" : projection.title
+        let titleText = projection.title.isEmpty ? PlayKitFallbackCopy.text("playkit.bingo.defaultTitle") : projection.title
         let reward = (raw["lineReward"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let lineReward = reward.isEmpty ? "连成一线即可打卡解锁" : reward
+        let lineReward = reward.isEmpty ? PlayKitFallbackCopy.text("playkit.bingo.defaultLineReward") : reward
         if hasCustom {
             CYPlayKitBingoView(
                 title: titleText,
-                cells: customCells.enumerated().map { $1.isEmpty ? "格 \($0 + 1)" : $1 },
+                cells: customCells.enumerated().map { $1.isEmpty ? PlayKitFallbackCopy.text("playkit.bingo.cellDefault \($0 + 1)") : $1 },
                 lineReward: lineReward
             ) { _ in
                 dirty = true
@@ -221,9 +221,9 @@ extension PlayKitScreen {
 
     /// High-contrast OLED-dark silent ordering display card for café/bar gameplay.
     @ViewBuilder var interactiveSilentOrderForm: some View {
-        let eyebrow = raw["eyebrow"].text ?? "沉默点单 · 店员见证制"
-        let orderTitle = raw["orderTitle"].text ?? (projection.title.isEmpty ? "请给我一杯冰美式 · 少冰" : projection.title)
-        let detail = raw["rule"].text ?? raw["orderDetail"].text ?? "全程不出声，把这张高对比卡片举给店员看并配合手势点单"
+        let eyebrow = raw["eyebrow"].text ?? PlayKitFallbackCopy.text("playkit.silent.eyebrow")
+        let orderTitle = raw["orderTitle"].text ?? (projection.title.isEmpty ? PlayKitFallbackCopy.text("playkit.silent.defaultOrder") : projection.title)
+        let detail = raw["rule"].text ?? raw["orderDetail"].text ?? PlayKitFallbackCopy.text("playkit.silent.defaultDetail")
         let presets = (raw["presetOrders"].array ?? raw["presets"].array ?? []).compactMap(\.text).filter { !$0.isEmpty }
         if presets.isEmpty {
             CYPlayKitSilentOrderView(
@@ -247,16 +247,17 @@ extension PlayKitScreen {
 
     /// OLED-dark sensory blind-taste note picker wired to `SUBMIT_BLIND_TASTE`.
     @ViewBuilder var interactiveBlindTasteForm: some View {
-        let eyebrow = raw["eyebrow"].text ?? "闭眼味觉师 · 盲品挑战"
-        let titleText = projection.title.isEmpty ? "凭第一口直觉，勾选你尝到的风味" : projection.title
+        let eyebrow = raw["eyebrow"].text ?? PlayKitFallbackCopy.text("playkit.blind.defaultEyebrow")
+        let titleText = projection.title.isEmpty ? PlayKitFallbackCopy.text("playkit.blind.defaultTitle") : projection.title
         let optionLabels = projection.options.map(\.label).filter { !$0.isEmpty }
         let rawNotes = (raw["notes"].array ?? []).compactMap(\.text).filter { !$0.isEmpty }
         let notes = !rawNotes.isEmpty ? rawNotes : optionLabels
-        let mystery = raw["mysteryAnswer"].text ?? raw["answer"].text ?? "埃塞俄比亚 · 水洗白花与柑橘调"
+        let mystery = raw["mysteryAnswer"].text ?? raw["answer"].text ?? PlayKitFallbackCopy.text("playkit.blind.defaultMystery")
         let options = projection.options
         let handleComplete: (String) -> Void = { summary in
             dirty = true
-            let firstChoice = summary.split(separator: "、").first.map(String.init) ?? summary
+            // U+3001 is the separator CYPlayKitBlindTasteView joins the picked notes with (data, not copy).
+            let firstChoice = summary.split(separator: "\u{3001}").first.map(String.init) ?? summary
             let matchedKey = options.first(where: { $0.label == firstChoice || $0.id == firstChoice })?.id ?? firstChoice
             guard enabled else { return }
             prepare("SUBMIT_BLIND_TASTE", ["key": .string(matchedKey)])
@@ -281,10 +282,10 @@ extension PlayKitScreen {
 
     /// OLED-dark ambient audio / vinyl mood card for music corner stations.
     @ViewBuilder var interactiveMusicCornerForm: some View {
-        let eyebrow = raw["eyebrow"].text ?? "治愈音乐角"
-        let track = raw["trackName"].text ?? raw["trackTitle"].text ?? (projection.title.isEmpty ? "雨夜街角电台" : projection.title)
-        let artist = raw["artist"].text ?? raw["artistLine"].text ?? "店主私藏歌单"
-        let lyric = raw["lyricPrompt"].text ?? raw["prompt"].text ?? "戴上耳机，在窗边听完这一段旋律"
+        let eyebrow = raw["eyebrow"].text ?? PlayKitFallbackCopy.text("playkit.music.eyebrow")
+        let track = raw["trackName"].text ?? raw["trackTitle"].text ?? (projection.title.isEmpty ? PlayKitFallbackCopy.text("playkit.music.defaultStation") : projection.title)
+        let artist = raw["artist"].text ?? raw["artistLine"].text ?? PlayKitFallbackCopy.text("playkit.music.defaultArtist")
+        let lyric = raw["lyricPrompt"].text ?? raw["prompt"].text ?? PlayKitFallbackCopy.text("playkit.music.defaultLyric")
         let duration = raw["durationSeconds"].integer ?? 168
         CYPlayKitMusicCornerView(
             eyebrow: eyebrow,
@@ -299,8 +300,8 @@ extension PlayKitScreen {
 
     /// OLED-dark Liquid Glass fortune shaker mini-game wired to `SUBMIT_BALL_SHAKE`.
     @ViewBuilder var interactiveBallShakeForm: some View {
-        let titleText = projection.title.isEmpty ? "摇一摇 · 灵感签球" : projection.title
-        let subtitle = raw["subtitle"].text ?? raw["prompt"].text ?? "轻点或摇动签球，揭晓这一站的线索"
+        let titleText = projection.title.isEmpty ? PlayKitFallbackCopy.text("playkit.v11.ballShake.title") : projection.title
+        let subtitle = raw["subtitle"].text ?? raw["prompt"].text ?? PlayKitFallbackCopy.text("playkit.v11.ballShake.subtitle")
         let fortunes = (raw["fortunes"].array ?? []).compactMap(\.text).filter { !$0.isEmpty }
         let goal = max(1, raw["goal"].integer ?? raw["targetShakes"].integer ?? 3)
         let handleComplete: (String) -> Void = { _ in
@@ -328,8 +329,8 @@ extension PlayKitScreen {
 
     /// OLED-dark zen press-and-hold quiet progress ring mini-game wired to `SUBMIT_QUIET_HOLD`.
     @ViewBuilder var interactiveQuietHoldForm: some View {
-        let titleText = projection.title.isEmpty ? "别出声 · 静默蓄力" : projection.title
-        let subtitle = raw["subtitle"].text ?? raw["prompt"].text ?? "按住中央圆环并保持安静，直到倒计时归零"
+        let titleText = projection.title.isEmpty ? PlayKitFallbackCopy.text("playkit.v11.quietHold.title") : projection.title
+        let subtitle = raw["subtitle"].text ?? raw["prompt"].text ?? PlayKitFallbackCopy.text("playkit.v11.quietHold.subtitle")
         let rawSeconds = raw["seconds"].double ?? 0
         let duration = rawSeconds > 0 ? rawSeconds : 8
         CYPlayKitQuietHoldView(
@@ -345,7 +346,7 @@ extension PlayKitScreen {
 
     /// OLED-dark 3-state reflex test mini-game wired to `SUBMIT_REACTION`.
     @ViewBuilder var interactiveReactionForm: some View {
-        let titleText = projection.title.isEmpty ? "变绿就点" : projection.title
+        let titleText = projection.title.isEmpty ? PlayKitFallbackCopy.text("playkit.reaction.kicker") : projection.title
         let rounds = max(1, raw["rounds"].integer ?? raw["totalRounds"].integer ?? 3)
         CYPlayKitReactionView(
             title: titleText,
@@ -362,12 +363,12 @@ extension PlayKitScreen {
     /// Tactile 3D coin flip form wired to `FLIP_COIN` action and server-authoritative side.
     @ViewBuilder var tactileCoinFlipForm: some View {
         let side = (raw["side"].text ?? "").uppercased()
-        let key = ["HEADS", "H", "正面"].contains(side) ? "heads" : ["TAILS", "T", "反面"].contains(side) ? "tails" : ""
+        let key = ["H", "HEADS", "正面"].contains(side) ? "heads" : ["T", "TAILS", "反面"].contains(side) ? "tails" : ""
         CYPlayKitCoinFlipView(
-            eyebrow: raw["eyebrow"].text ?? "抛一次，认结果",
-            headsLabel: raw["heads"]["label"].text ?? "正面",
+            eyebrow: raw["eyebrow"].text ?? PlayKitFallbackCopy.text("playkit.coin.kicker"),
+            headsLabel: raw["heads"]["label"].text ?? PlayKitFallbackCopy.text("playkit.coin.heads"),
             headsAction: raw["heads"]["action"].text ?? "",
-            tailsLabel: raw["tails"]["label"].text ?? "反面",
+            tailsLabel: raw["tails"]["label"].text ?? PlayKitFallbackCopy.text("playkit.coin.tails"),
             tailsAction: raw["tails"]["action"].text ?? "",
             settledSide: key,
             enabled: enabled
@@ -384,7 +385,7 @@ extension PlayKitScreen {
         let targetDC = raw["dc"].integer ?? raw["target"].integer
         let passed: Bool? = projection.complete ? raw["success"].bool : nil
         CYPlayKitDiceRollView(
-            eyebrow: raw["eyebrow"].text ?? (isD20 ? "检定投掷" : "掷到几就做第几件事"),
+            eyebrow: raw["eyebrow"].text ?? (isD20 ? PlayKitFallbackCopy.text("playkit.dice.d20Kicker") : PlayKitFallbackCopy.text("playkit.dice.kicker")),
             values: values,
             isD20: isD20,
             targetDC: targetDC,
@@ -529,8 +530,8 @@ private struct CYWoodfishParticle: Identifiable, Equatable {
 /// Electronic woodfish mini-game (`cy-playkit-woodfish`): tap-to-merit stage with animated mallet,
 /// floating "+1" / custom text particles, counter progress bar, and crisp haptic feedback.
 @MainActor struct CYPlayKitWoodfishView: View {
-    static let defaultCaption = "今晚的烦恼，敲一下少一个"
-    static let defaultFloatingText = "功德 +1"
+    nonisolated static var defaultCaption: String { PlayKitFallbackCopy.text("playkit.woodfish.defaultCaption") }
+    nonisolated static var defaultFloatingText: String { PlayKitFallbackCopy.text("playkit.woodfish.defaultFloatingText") }
 
     var caption: String = defaultCaption
     var floatingText: String = defaultFloatingText
@@ -569,7 +570,7 @@ private struct CYWoodfishParticle: Identifiable, Equatable {
                         .cyText(.bodyCompact)
                         .foregroundStyle(CYDS.Tone.text2)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(verbatim: "剧情氛围件 · 不判定通关")
+                    Text("playkit.woodfish.ambientNote")
                         .cyText(.caption)
                         .foregroundStyle(CYDS.Tone.text3)
                 }
@@ -578,7 +579,7 @@ private struct CYWoodfishParticle: Identifiable, Equatable {
 
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                 HStack {
-                    Text(verbatim: "功德进度")
+                    Text("playkit.woodfish.progressLabel")
                         .cyText(.caption)
                         .foregroundStyle(CYDS.Tone.text2)
                     Spacer(minLength: 0)
@@ -655,7 +656,7 @@ private struct CYWoodfishParticle: Identifiable, Equatable {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: "敲一下木鱼，当前功德 \(displayedCount)"))
+        .accessibilityLabel(Text("playkit.woodfish.knockA11y \(displayedCount)"))
         .accessibilityIdentifier("playkit.woodfish.stage")
     }
 
@@ -709,16 +710,17 @@ private struct CYWoodfishParticle: Identifiable, Equatable {
 /// Tactile 3D metallic coin flip (`cy-playkit-coinflip`): horizontal-axis `rotation3DEffect`,
 /// burst landing ring, heads/tails outcome card, shake-to-flip, and haptic landing.
 @MainActor struct CYPlayKitCoinFlipView: View {
-    var eyebrow: String = "抛一次，认结果"
-    var headsLabel: String = "正面"
+    var eyebrow: String = PlayKitFallbackCopy.text("playkit.coin.kicker")
+    var headsLabel: String = PlayKitFallbackCopy.text("playkit.coin.heads")
     var headsAction: String = ""
-    var tailsLabel: String = "反面"
+    var tailsLabel: String = PlayKitFallbackCopy.text("playkit.coin.tails")
     var tailsAction: String = ""
     var settledSide: String = ""
     var enabled: Bool = true
     var onFlip: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
     @State private var flipDegrees: Double = 0
     @State private var isSpinning = false
     @State private var burstActive = false
@@ -731,10 +733,10 @@ private struct CYWoodfishParticle: Identifiable, Equatable {
     }
 
     private var outcomeTitle: String {
-        if isSpinning { return "翻着…" }
+        if isSpinning { return appLocalized("playkit.coin.waiting", locale: locale) }
         if settledSide == "heads" { return headsLabel }
         if settledSide == "tails" { return tailsLabel }
-        return "正面还是反面？"
+        return appLocalized("playkit.coin.idle", locale: locale)
     }
 
     private var outcomeDetail: String {
@@ -875,7 +877,7 @@ private struct CYWoodfishParticle: Identifiable, Equatable {
                     Text(verbatim: headsLabel)
                         .cyText(.caption)
                         .foregroundStyle(CYDS.Tone.bg.opacity(0.72))
-                    Text(verbatim: "城")
+                    Text("playkit.coin.headsMark")
                         .cyText(.display)
                         .foregroundStyle(CYDS.Tone.bg.opacity(0.82))
                 }
@@ -957,7 +959,7 @@ private struct CYWoodfishParticle: Identifiable, Equatable {
 /// Tactile 3D tumbling pip die (`cy-playkit-diceroll`): 1...6 pip grid with 3D tumble animation,
 /// roll history pills, and target-check feedback.
 @MainActor struct CYPlayKitDiceRollView: View {
-    var eyebrow: String = "掷到几就做第几件事"
+    var eyebrow: String = PlayKitFallbackCopy.text("playkit.dice.kicker")
     var values: [Int]
     var isD20: Bool = false
     var targetDC: Int? = nil
@@ -1150,7 +1152,7 @@ private struct CYWoodfishParticle: Identifiable, Equatable {
                 .foregroundStyle(toneColor)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                Text(verbatim: "目标检定 DC \(dc)")
+                Text("playkit.dice.targetDC \(dc)")
                     .cyText(.label)
                     .foregroundStyle(CYDS.Tone.text)
                 if let resolvedPass {
