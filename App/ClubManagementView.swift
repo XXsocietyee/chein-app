@@ -64,15 +64,12 @@ struct ClubManagementView: View {
             // X1 (parity r2): inline bar title, no hero in the content.
             if identity == nil {
                 // mp-states r3: MP join-requests wxml:5 cy-access-gate (kind club) asks a guest to 登录 first, not a dead end.
-                ContentUnavailableView {
-                    Label("club.management.signin", systemImage: "person.crop.circle.badge.exclamationmark")
-                } actions: { CYStateActions {
-                    if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
-                        Button("mp.common.signIn", action: signIn)
-                            .buttonStyle(.cy(.primary))
-                            .accessibilityIdentifier("club.management.signIn")
-                    }
-                } }
+                // Liquid Dark empty state (std-refs 1685): outlined card + capsule action.
+                let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch)
+                CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "club.management.signin",
+                             actionTitle: signIn == nil ? nil : "mp.common.signIn",
+                             actionIdentifier: "club.management.signIn",
+                             action: signIn)
                 .listRowBackground(Color.clear)
             } else if !access.isConfigured {
                 CYEmptyState(systemImage: "network.slash", "club.management.unconfigured").listRowBackground(Color.clear)
@@ -197,7 +194,7 @@ struct ClubManagementView: View {
             // MP join-requests wxml: the float is only while refreshing a ready list. First load stays 正在加载入会申请.
             if joinRequestsOnly, loading, snapshot != nil, contextMatches {
                 ProgressView {
-                    Text(verbatim: locale.pick("正在更新入会申请…", "Updating join requests…"))
+                    Text(verbatim: appLocalized("club.management.refreshing", locale: locale))
                 }
                 .accessibilityIdentifier("club.joinRequests.refreshing")
                 .padding(8)
@@ -302,11 +299,11 @@ struct ClubManagementView: View {
     }
     private func workbenchOverviewStrip(_ snapshot: ClubManagementSnapshot) -> some View {
         HStack(spacing: CYDS.Space.x3) {
-            overviewStatCell(value: "\(snapshot.requests.count)", label: locale.pick("待审批", "Pending"))
-            overviewStatCell(value: "\(snapshot.club.memberCount)", label: locale.pick("成员", "Members"))
+            overviewStatCell(value: "\(snapshot.requests.count)", label: appLocalized("club.management.stat.pending", locale: locale))
+            overviewStatCell(value: "\(snapshot.club.memberCount)", label: appLocalized("club.management.stat.members", locale: locale))
             overviewStatCell(
-                value: snapshot.club.needsApproval ? locale.pick("需审核", "Review") : locale.pick("公开", "Open"),
-                label: locale.pick("入会方式", "Policy")
+                value: appLocalized(snapshot.club.needsApproval ? "club.management.stat.review" : "club.management.stat.open", locale: locale),
+                label: appLocalized("club.management.stat.policy", locale: locale)
             )
         }
         .padding(.vertical, CYDS.Space.x1)
@@ -358,7 +355,8 @@ struct ClubManagementView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("club.management.row.failed.\(request.id)")
     }
-    /// MC-21 row buttons: 拒绝 (secondary) and 通过 (primary), equal-width 52 pt pill pair.
+    /// MC-21 row buttons: 拒绝 (raised) and 通过 (stroked secondary), equal-width capsule pair; the white primary lives on
+    /// the detail page and the confirmation sheet.
     private func requestRowActions(_ request: ClubManagementRequest) -> some View {
         let attachment = reviewOwner.attachment, source = reviewContext
         let busy = loading || state == .checking || state == .awaitingConfirmation || state == .submitting
@@ -366,12 +364,13 @@ struct ClubManagementView: View {
             Button {
                 Task { await prepare(.reject, memberID: request.id, attachment: attachment, source: source) }
             } label: { Text(verbatim: clubR1("request.reject", locale)) }
-            .buttonStyle(.cy(.secondary))
+            // One white primary per screen: a list of requests shows no per-row primaries (std-common §5).
+            .buttonStyle(.cyLiquid(.raised))
             .accessibilityIdentifier("club.management.row.reject.\(request.id)")
             Button {
                 Task { await prepare(.approve, memberID: request.id, attachment: attachment, source: source) }
             } label: { Text(verbatim: clubR1("request.approve", locale)) }
-            .buttonStyle(.cy(.primary))
+            .buttonStyle(.cyLiquid(.secondary))
             .accessibilityIdentifier("club.management.row.approve.\(request.id)")
         }
         .disabled(busy)
@@ -616,6 +615,8 @@ struct ClubManagementView: View {
                     confirmControl(pending, item: item)
                         .cyHaptic(.impactMedium, trigger: state == .submitting, where: CYHapticTransition.turnedOn)
                 }
+                .scrollContentBackground(.hidden)
+                .socialLiquidCanvas()
                 // CLB-join-requests-09 (fix-r3-club-b): a sheet title, not a 34 pt hero.
                 .navigationTitle(Text(LocalizedStringKey("club.management." + pending.action.rawValue)))
                 .navigationBarTitleDisplayMode(.inline)

@@ -7,6 +7,12 @@
     "App/ChannelRedeemSheet.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
+    "App/ClubManagementView.swift": {
+      "extra primary": "one primary per surface: the pushed request detail's 通过 opens the confirmation sheet, whose 确认 is that sheet's primary; list rows use secondary capsules"
+    },
+    "App/ClubTerminalSessionView.swift": {
+      "switch popup": "full-page governance browsers (NavigationStack with pushes, toolbar Close) presented as large sheets; the segmented control is the page's list filter, not pop-up steps"
+    },
     "App/JourneyNarrativeView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
@@ -20,14 +26,26 @@
       "raw cover": "cloud-1209 liquid-rest1: full-screen pinch-zoom photo pager; check_media_destinations.py requires cyFullScreenCover(item:) and a glass-cover drag would fight pan/zoom.",
       "switch popup": "cloud-1209 liquid-rest1: photo paging inside a full-screen viewer is not a floating-card switch; same viewer as raw cover."
     },
+    "App/NativeR2/Games/CameraKits.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 去设置 (denied) · 使用 / 上传 (captured, if/else)"
+    },
+    "App/NativeR2/Games/NativeGameShell.swift": {
+      "extra primary": "the result sheet owns one primary (继续 or 完成, exclusive branches) over the game page's submit bar"
+    },
     "App/OrderCenterEntryView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
     "App/PlayAudioClipView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
+    "App/PlayKitPersonalForms.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 完成 (final step) vs 下一步"
+    },
     "App/TicketPassPresentView.swift": {
       "hand close": "full-height cover: the 48 pt glass ✕ is the std-refs §1 chrome for covers"
+    },
+    "App/TopicSessionSelectionView.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): the bottom inset shows the club gate bar or the checkout bar"
     }
   },
   "baseline": {

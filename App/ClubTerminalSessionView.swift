@@ -238,12 +238,13 @@ extension EnvironmentValues {
     }
     var body: some View {
         Color.clear
-            .cySheet(isPresented: presentationBinding) { Group {
+            // Tier 2 layered sheet (grabber, glass). A full-page browser: its segmented control is the page's list
+            // filter, not pop-up steps (baseline "allowed").
+            .cyLayeredSheet(isPresented: presentationBinding, detents: [.large]) {
                 NavigationStack {
                     ClubTerminalSessionBrowser(flow: item.flow, identity: item.source.context.identity,
                                                access: access, coordinator: coordinator)
                 }
-            }.presentationDetents([.large])
             }
             .onChange(of: presentation.isCurrent(item), initial: true) { _, current in
                 if !current { presentation.close(item.id) }

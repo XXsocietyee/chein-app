@@ -116,7 +116,7 @@ import UniformTypeIdentifiers
                         Button { showsActivityPicker = true } label: { Label { Text("activityPicker.entry", tableName: "SocialParity") } icon: { Image(systemName: "flag.checkered") } }
                             .disabled(!coordinator.grants.live)
                             .accessibilityIdentifier("squareWorkspace.activityPicker")
-                            .cySheet(isPresented: $showsActivityPicker) {
+                            .cyLayeredSheet(isPresented: $showsActivityPicker) {
                                 CYSquareActivityPicker(provider: completedActivities) { draft.reference = .init(type: "ACTIVITY", id: $0.id) }
                             }
                     }
@@ -208,6 +208,7 @@ import UniformTypeIdentifiers
             }.disabled(coordinator.busy || (initialPostID != nil && !editReady))
         }
         .cyPageTitle("squareWorkspace.title")
+        .scrollContentBackground(.hidden)
         .socialLiquidCanvas()
         .toolbar {
             // Mini `cy-post-drafts` entry on the composer.
@@ -218,7 +219,7 @@ import UniformTypeIdentifiers
                 .accessibilityIdentifier("squareWorkspace.draftsSheet")
             }
         }
-        .cySheet(isPresented: $showsDrafts) {
+        .cyLayeredSheet(isPresented: $showsDrafts) {
             CYSquarePostDraftsSheet(
                 loading: false,
                 drafts: coordinator.local.map { .init(id: $0.id, summary: $0.draft.body, updatedAt: $0.updatedAt, locked: $0.pending) },
@@ -290,7 +291,10 @@ import UniformTypeIdentifiers
                             run { try await coordinator.confirm(review, unchangedDraft: draft, acceptCurrentGuideline: acceptsGuideline); showsReview = false }
                         }.disabled(review.lane == .communityV1 && (!acceptsGuideline || !coordinator.grants.legal)).accessibilityIdentifier("squareWorkspace.confirm")
                         Button("squareWorkspace.cancel", role: .cancel) { showsReview = false; coordinator.cancelReview() }
-                    }.navigationTitle("squareWorkspace.review").navigationBarTitleDisplayMode(.inline)
+                    }
+                    .scrollContentBackground(.hidden)
+                    .cyLiquidCanvas()
+                    .navigationTitle("squareWorkspace.review").navigationBarTitleDisplayMode(.inline)
                 }
             } else { Text("squareWorkspace.staleReview") }
         }.cySheet() }

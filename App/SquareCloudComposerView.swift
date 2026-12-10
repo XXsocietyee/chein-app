@@ -124,6 +124,7 @@ import SwiftUI
             previews
             tools
         }
+        .scrollContentBackground(.hidden)
         .onChange(of: contents) { _, value in
             if value.count > SquareComposeRules.maxLength { contents = SquareComposeRules.clip(value) }
         }
@@ -182,10 +183,10 @@ import SwiftUI
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: asAnnouncement
                              ? appLocalized("square.compose.postAsAnAnnouncement", locale: locale)
-                             : locale.pick("普通动态", "Regular post"))
+                             : appLocalized("square.cloud.announce.regular", locale: locale))
                         Text(verbatim: asAnnouncement
-                             ? locale.pick("已开启", "On")
-                             : locale.pick("设为公告", "Post as an announcement"))
+                             ? appLocalized("square.cloud.announce.on", locale: locale)
+                             : appLocalized("square.cloud.announce.set", locale: locale))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
@@ -364,6 +365,7 @@ import SwiftUI
                 if let text = notice { Text(verbatim: text) }
             }
         }
+        .scrollContentBackground(.hidden)
         .task { await prepareReview() }
         .accessibilityIdentifier("square.cloud.review")
     }
