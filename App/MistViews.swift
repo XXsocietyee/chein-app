@@ -645,44 +645,43 @@ struct MistOverlays: ViewModifier {
     let blocked: Bool
     @QuestifyReduceMotion private var reduceMotion
 
+    /// One structure whether or not Mist is on. `enabled` flips when the finish report appears; an `if/else` here gave
+    /// `content` (the whole live session) a new identity at that moment, so its `onDisappear` paused the finished owner
+    /// and retired the finished route and place memory. Only the Mist layers are gated now.
     func body(content: Content) -> some View {
-        if enabled {
-            content
-                .overlay(alignment: .top) {
-                    if let prompt = mist.prompt, mist.reveal == nil {
-                        MistPromptView(prompt: prompt)
-                            .id(prompt.id)
-                            .padding(.top, CYDS.Space.x2)
-                            .transition(.cyEnter(reduceMotion: reduceMotion))
-                            .allowsHitTesting(false)
-                    }
+        content
+            .overlay(alignment: .top) {
+                if enabled, let prompt = mist.prompt, mist.reveal == nil {
+                    MistPromptView(prompt: prompt)
+                        .id(prompt.id)
+                        .padding(.top, CYDS.Space.x2)
+                        .transition(.cyEnter(reduceMotion: reduceMotion))
+                        .allowsHitTesting(false)
                 }
-                .overlay {
-                    if let stamp = mist.stamp {
-                        MistStampView(moment: stamp)
-                            .id(stamp.id)
-                            .transition(.cyMistStamp(reduceMotion: reduceMotion))
-                            .onTapGesture { mist.dismissStamp() }
-                            .task(id: stamp.id) {
-                                try? await Task.sleep(for: .seconds(CYMist.Time.stamp))
-                                guard !Task.isCancelled else { return }
-                                mist.dismissStamp()
-                            }
-                    }
+            }
+            .overlay {
+                if enabled, let stamp = mist.stamp {
+                    MistStampView(moment: stamp)
+                        .id(stamp.id)
+                        .transition(.cyMistStamp(reduceMotion: reduceMotion))
+                        .onTapGesture { mist.dismissStamp() }
+                        .task(id: stamp.id) {
+                            try? await Task.sleep(for: .seconds(CYMist.Time.stamp))
+                            guard !Task.isCancelled else { return }
+                            mist.dismissStamp()
+                        }
                 }
-                .overlay { MistRevealView(mist: mist) }
-                .sheet(isPresented: $mist.riddlesShown) { MistRiddleSheet(mist: mist) }
-                .sheet(isPresented: $mist.atlasShown) { MistAtlasSheet(mist: mist) }
-                .task(id: walking) {
-                    guard walking else { return }
-                    while !Task.isCancelled {
-                        try? await Task.sleep(for: .seconds(1))
-                        guard !Task.isCancelled else { return }
-                        mist.tick(blocked: blocked || mist.riddlesShown || mist.atlasShown)
-                    }
+            }
+            .overlay { if enabled { MistRevealView(mist: mist) } }
+            .sheet(isPresented: enabled ? $mist.riddlesShown : Binding<Bool>.constant(false)) { MistRiddleSheet(mist: mist) }
+            .sheet(isPresented: enabled ? $mist.atlasShown : Binding<Bool>.constant(false)) { MistAtlasSheet(mist: mist) }
+            .task(id: enabled && walking) {
+                guard enabled && walking else { return }
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1))
+                    guard !Task.isCancelled else { return }
+                    mist.tick(blocked: blocked || mist.riddlesShown || mist.atlasShown)
                 }
-        } else {
-            content
-        }
+            }
     }
 }
