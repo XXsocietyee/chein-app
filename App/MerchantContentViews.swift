@@ -454,7 +454,7 @@ enum MerchantContentEnumCopy {
                 }, uniquingKeysWith: { first, _ in first })
                 let routeName = snapshot.value["topic"]["name"].text ?? ""
                 // G2 pages-ops (merchantinfo.wxml:299): a route without chapters shows 暂无任务向导.
-                if chapters.isEmpty { ContentUnavailableView("merchant.content.noTaskGuide", systemImage: "map") }
+                if chapters.isEmpty { CYEmptyState(systemImage: "map", "merchant.content.noTaskGuide") }
                 ForEach(Array(nodes.enumerated()), id: \.offset) { _, node in
                     if let id = node["id"].integer, id > 0 {
                         let route = [routeName, chapterNames[id] ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
@@ -488,15 +488,15 @@ enum MerchantContentEnumCopy {
     var body: some View {
         // R10-PC-B-N9 / N10: system Sections and rows (no custom row-link style); each NavigationLink gets the list disclosure.
         Group {
-        Section { MerchantContentFields(value: value["topic"], names: ["name", "title", "city"]) }
+        // pp7: the host view has its own head (MP project-host); a joining merchant keeps the topic facts first.
+        if value["host"].object == nil { Section { MerchantContentFields(value: value["topic"], names: ["name", "title", "city"]) } }
         // Host and participant are independent source projections; both can be present.
         if value["host"].object != nil {
+            // pp7: MP project-host order — head (name · 开放时间 · 主办 · 已售), relation entries, 售卖, 核销, 30天供给复核.
+            Section { hostHead }
+                .accessibilityIdentifier("merchant.project.host.head")
+            if !readOnly || participantsDestination != nil {
             Section {
-            recruitRows(value["host"]["recruit"])
-            if !readOnly, let topicID { openNodeRows(value["host"]["recruit"], topicID: topicID) }
-            if readOnly, !(value["topic"]["circleThemeCode"].text ?? "").isEmpty {
-                MerchantContentFields(value: value["topic"], names: ["circleReviewedAt"])
-            }
             if readOnly, let participantsDestination {
                 NavigationLink("merchant.content.players") { participantsDestination() }
                     .accessibilityIdentifier("merchant.project.participants.read")
@@ -507,13 +507,31 @@ enum MerchantContentEnumCopy {
                 NavigationLink("merchant.content.reviews") { MerchantContentDocumentView(service: service, query: .ownerApplications(topicID: topicID)) }
                 NavigationLink("merchant.content.nodeReviews") { MerchantContentDocumentView(service: service, query: .pendingNodes(topicID: topicID)) }
                 NavigationLink("merchant.content.invitable") { MerchantContentDocumentView(service: service, query: .invitable(topicID: topicID)) }
-                if !(value["topic"]["circleThemeCode"].text ?? "").isEmpty {
-                    MerchantContentFields(value: value["topic"], names: ["circleReviewedAt"])
-                    Button("merchant.content.reviewCircle") { model.prepare(.reviewCircle(topicID: topicID, scope: "MERCHANT")) }
-                }
             }
             }
             } header: { Text("merchant.content.hosting") }
+            }
+            Section {
+            hostSalesRows
+            recruitRows(value["host"]["recruit"])
+            if !readOnly, let topicID { openNodeRows(value["host"]["recruit"], topicID: topicID) }
+            } header: { Text("pp7.merchantInfo.sales") }
+            // MP showVerify: 核销 (待核销 / 已核销) once the topic is on sale (lifecycle 3–6).
+            if let lifecycle = value["topic"]["lifecycle"].integer, (3...6).contains(lifecycle) {
+                Section {
+                    hostMetric("pp7.merchantInfo.verify.pending", max(0, hostPaidCount - hostArrivedCount))
+                    hostMetric("pp7.merchantInfo.verify.done", hostArrivedCount)
+                } header: { Text("pp7.merchantInfo.verify") }
+            }
+            if !(value["topic"]["circleThemeCode"].text ?? "").isEmpty {
+                Section {
+                    MerchantContentFields(value: value["topic"], names: ["circleReviewedAt"])
+                    Text("pp7.merchantInfo.circleReview.note").cyText(.meta).foregroundStyle(.secondary)
+                    if !readOnly, let topicID {
+                        Button("merchant.content.reviewCircle") { model.prepare(.reviewCircle(topicID: topicID, scope: "MERCHANT")) }
+                    }
+                } header: { Text("parityB.circle.review") }
+            }
         }
         if value["join"].object != nil {
             Section {
@@ -537,7 +555,7 @@ enum MerchantContentEnumCopy {
             } header: { Text("merchant.content.joining") }
         }
         if value["host"].object == nil && value["join"].object == nil {
-            ContentUnavailableView("merchant.content.noWorkspace", systemImage: "tray")
+            CYEmptyState(systemImage: "tray", "merchant.content.noWorkspace")
         }
         }
         .cySheet(item: $selfSupplyNode) { node in
@@ -545,6 +563,86 @@ enum MerchantContentEnumCopy {
                 TopicSelfSupplySheet(topicID: topicID, node: node, chapterID: chapterID, makeService: selfSupplyService,
                                      onDone: { Task { await model.load() } })
             }
+        }
+    }
+    private var hostPaidCount: Int { value["host"]["players"]["paidCount"].integer ?? 0 }
+    private var hostArrivedCount: Int { value["host"]["players"]["arrivedCount"].integer ?? 0 }
+    /// pp7 (MP project-host head): route name, its status, 开放时间 (start – end or 开放时间待定), the 主办 role and 已售 N 份.
+    @ViewBuilder private var hostHead: some View {
+        let topic = value["topic"]
+        let name = (topic["name"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+                if name.isEmpty { Text("pp7.merchantInfo.unnamedRoute").cyText(.cardTitle) }
+                else { Text(verbatim: name).cyText(.cardTitle) }
+                Spacer(minLength: CYDS.Space.x2)
+                CYStatusChip(LocalizedStringKey(hostStatusKey), tone: hostStatusTone)
+            }
+            HStack(spacing: CYDS.Space.x2) {
+                Label {
+                    if let schedule = hostSchedule { Text(verbatim: schedule) } else { Text("pp7.merchantInfo.scheduleTBD") }
+                } icon: { Image(systemName: "calendar") }
+                    .cyText(.meta)
+                    .foregroundStyle(.secondary)
+                CYStatusChip("myProject.role.host", tone: .info)
+            }
+            if hostPaidCount > 0 {
+                Text("pp7.merchantInfo.soldCount \(hostPaidCount)")
+                    .cyText(.meta)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+    /// MP project-host 售卖 metrics: 已售份数 and, for a merchant host, 合作俱乐部 (已招节点 is `recruitRows`).
+    @ViewBuilder private var hostSalesRows: some View {
+        hostMetric("pp7.merchantInfo.sold", hostPaidCount)
+        if value["host"]["ownerType"].text != "club" {
+            hostMetric("publisherPricing.partnerClub", value["host"]["clubs"].array?.count ?? 0)
+        }
+    }
+    private func hostMetric(_ title: LocalizedStringKey, _ count: Int) -> some View {
+        LabeledContent(title) { Text(verbatim: LocaleDisplay.number(count, locale: locale)).monospacedDigit() }
+    }
+    /// MP formatShortDate over topic startDate / endDate; nil when either is missing.
+    private var hostSchedule: String? {
+        guard let start = Self.chinaDay(value["topic"]["startDate"].text), let end = Self.chinaDay(value["topic"]["endDate"].text) else { return nil }
+        let zone = TimeZone(secondsFromGMT: 8 * 3600)
+        return appLocalized("pp7.merchantInfo.schedule \(LocaleDisplay.monthDay(start, locale: locale, timeZone: zone)) \(LocaleDisplay.monthDay(end, locale: locale, timeZone: zone))", locale: locale)
+    }
+    private static func chinaDay(_ raw: String?) -> Date? {
+        guard let raw, raw.count >= 10 else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 8 * 3600)
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.date(from: String(raw.prefix(10)))
+    }
+    /// MP project-host hostStatusText: lifecycle word (招募中 reads 已招满 when every city stop is taken), else the review status.
+    private var hostStatusKey: String {
+        let topic = value["topic"]
+        let recruit = value["host"]["recruit"]
+        let total = recruit["nodeTotal"].integer ?? 0
+        let done = total > 0 && (recruit["nodeFilled"].integer ?? 0) >= total
+        let freeExplore = topic["productType"].integer == 2
+        if let lifecycle = topic["lifecycle"].integer, (0...7).contains(lifecycle) {
+            if lifecycle == 1, done, !freeExplore { return "pp7.merchantInfo.status.full" }
+            return "pp7.merchantInfo.status.lifecycle" + String(lifecycle)
+        }
+        if freeExplore { return "pp7.merchantInfo.status.unknown" }
+        switch topic["status"].integer {
+        case 1?: return done ? "pp7.merchantInfo.status.full" : "pp7.merchantInfo.status.lifecycle1"
+        case 0?: return "pp7.merchantInfo.status.pending"
+        case 2?: return "pp7.merchantInfo.status.rejected"
+        default: return "pp7.merchantInfo.status.unknown"
+        }
+    }
+    private var hostStatusTone: CYStatusTone {
+        switch hostStatusKey {
+        case "pp7.merchantInfo.status.rejected": return .danger
+        case "pp7.merchantInfo.status.pending", "pp7.merchantInfo.status.lifecycle7", "pp7.merchantInfo.status.unknown": return .warning
+        case "pp7.merchantInfo.status.lifecycle3", "pp7.merchantInfo.status.lifecycle4": return .success
+        default: return .neutral
         }
     }
     /// R11-PC-B-3 (MP project-host/index.wxml:383; merchantinfo.js:3232-3249): 自己承接 per unclaimed node. A free-explore
