@@ -232,13 +232,16 @@ private struct MemberScoreReputationRow: View {
     let reputation: MemberScoreReputation
 
     var body: some View {
-        LabeledContent {
-            memberScoreText(reputation == .normal ? "score.reputation.sheet.normal" : "score.reputation.sheet.restricted")
-                .foregroundStyle(reputation == .normal ? CYColor.successText : Color.secondary)
-        } label: {
+        // MP appeal-mine rp-row: 账号信誉 + cy-tag (正常 green / 受限 mono).
+        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
             memberScoreText("score.reputation.sheet.title")
-                .foregroundStyle(.primary)
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text)
                 .fixedSize(horizontal: false, vertical: true)
+            CYStatusChip(LocalizedStringKey(reputation == .normal ? "score.reputation.sheet.normal" : "score.reputation.sheet.restricted"),
+                         tone: reputation == .normal ? .success : .neutral, tableName: "MemberScoreAppealList")
+                .singleLine()
+            Spacer(minLength: 0)
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -267,14 +270,14 @@ private struct MemberScoreAppealMineRow: View {
                 }
                 if let sub = memberScoreAppealSub(topicName: row.title, createTime: row.createTime, chinese: AppLanguage.interfaceIsChinese(locale)) {
                     Text(verbatim: sub)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .cyText(.label, weight: .regular)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Image(systemName: "chevron.forward")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.tertiary)
+            Image(systemName: "chevron.right")
+                .cyText(.meta, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text3)
                 .accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -291,25 +294,27 @@ private struct MemberScoreAppealMineRow: View {
                 memberScoreText("score.kind.\(row.kind.rawValue)")
             }
         }
-            .foregroundStyle(.primary)
+            .cyText(.bodyCompact)
+            .foregroundStyle(CYDS.Tone.text)
             .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// view.js tagTone: 处理中 blue, accepted 已有结论 green, rejected 已有结论 mono — the shared status chip tones.
     private var tag: some View {
-        let tone: Color
+        let tone: CYStatusTone
         let key: LocalizedStringKey
         switch row.status {
         case .open:
-            tone = .blue
+            tone = .info
             key = "score.status.open"
         case .accepted:
-            tone = .green
+            tone = .success
             key = "score.status.accepted"
         case .rejected:
-            tone = .secondary
+            tone = .neutral
             key = "score.status.rejected"
         }
-        return Text(key, tableName: "MemberScoreAppealList").font(.footnote).foregroundStyle(tone)
+        return CYStatusChip(key, tone: tone, tableName: "MemberScoreAppealList").singleLine()
     }
 }
 
