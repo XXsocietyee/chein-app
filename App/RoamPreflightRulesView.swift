@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Reuses the accepted native live rules. Mini-only radius, exchange and presence promises
-/// are deliberately not inferred from merely opening the pre-roam guide.
+/// Step identity for `RoamFirstRoamChecklist`. The live 怎么玩 sheet does not show these four lines,
+/// so this screen does not draw them.
 enum RoamPreflightRule: String, CaseIterable, Identifiable {
     case explore, arrival, finish, privacy
     var id: String { rawValue }
@@ -30,34 +30,103 @@ enum RoamPreflightRule: String, CaseIterable, Identifiable {
     }
 }
 
-/// Pure reading destination, reachable before entering live roaming. No service/device access,
-/// permission request, location collection, consent mutation or start/finish action.
+/// Rules the player opens from 查看玩法说明 / 玩法说明.
+/// Live sheet: `chengyinhub-xcx/pages/roam/index.wxml` scene `roam-rules` — 怎么玩, one lede, three rows, one footnote.
+/// The metre count is `REVEAL_M` (`pages/roam/index.js`). Reading does not start a roam or change permissions.
 @MainActor struct RoamPreflightRulesView: View {
+    /// MP `REVEAL_M`. The sheet prints this count; the prototype's 30 is not what the player sees.
+    static let revealMeters = 55
+
     var body: some View {
-        List {
-            Section {
-                Label("roam.preflightRules.availability", systemImage: "info.circle")
+        RoamPreflightHowToContent(revealMeters: Self.revealMeters)
+            .cyPageTitle("roam.howto.title")
+            .accessibilityIdentifier("roam.preflightRules.screen")
+            .cyDomainScreen(.player)
+    }
+}
+
+/// Sheet surface for the three live rows. Pushed from the hub, so the title stays the system inline title
+/// and the only exit is the system back button (the mini program's ✕).
+@MainActor private struct RoamPreflightHowToContent: View {
+    @Environment(\.cyPalette) private var palette
+    let revealMeters: Int
+
+    var body: some View {
+        let sheet = CYSheetModalTokens.sheet(in: palette)
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYSpacing.lg) {
+                Text("roam.howto.lede")
                     .cyText(.body)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(CYColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("roam.preflightRules.availability")
-            }
-            RoamFirstRoamChecklist() // R-steps
-            ForEach(RoamPreflightRule.allCases) { rule in
-                Section {
-                    ForEach(rule.bodyKeys, id: \.self) { key in
-                        RoamPreflightRule.bodyText(key)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("roam.preflightRules.body." + key)
-                    }
-                } header: {
-                    Text(LocalizedStringKey(rule.titleKey))
-                        .accessibilityIdentifier("roam.preflightRules.section." + rule.id)
+                    .accessibilityIdentifier("roam.preflightRules.lede")
+
+                VStack(alignment: .leading, spacing: 0) {
+                    rule(
+                        Text("roam.howto.reveal \(revealMeters)"),
+                        detail: "roam.howto.revealDetail",
+                        symbol: "figure.walk",
+                        id: "reveal",
+                        titleColor: sheet.title
+                    )
+                    separator(sheet.divider)
+                    rule(
+                        Text("roam.howto.photo"),
+                        detail: "roam.howto.photoDetail",
+                        symbol: "camera",
+                        id: "photo",
+                        titleColor: sheet.title
+                    )
+                    separator(sheet.divider)
+                    rule(
+                        Text("roam.howto.colors"),
+                        detail: "roam.howto.colorsDetail",
+                        symbol: "person.2",
+                        id: "colors",
+                        titleColor: sheet.title
+                    )
                 }
+                .background(sheet.card, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+
+                Text("roam.howto.mini")
+                    .cyText(.meta)
+                    .foregroundStyle(CYColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("roam.preflightRules.footnote")
             }
-        }.cyGroupedSurface()
-        .cyPageTitle("roam.live.rules")
-        .accessibilityIdentifier("roam.preflightRules.screen")
-        .cyDomainScreen(.player)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CYSpacing.pageHorizontal)
+            .padding(.vertical, CYSpacing.lg)
+        }
+    }
+
+    private func separator(_ color: Color) -> some View {
+        color
+            .frame(height: 1)
+            .frame(maxWidth: .infinity)
+            .accessibilityHidden(true)
+    }
+
+    private func rule(_ title: Text, detail: LocalizedStringKey, symbol: String, id: String, titleColor: Color) -> some View {
+        HStack(alignment: .top, spacing: CYSpacing.md) {
+            Image(systemName: symbol)
+                .cyText(.body)
+                .foregroundStyle(CYColor.textSecondary)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: CYSpacing.xxs) {
+                title
+                    .cyText(.bodyMedium)
+                    .foregroundStyle(titleColor)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(detail)
+                    .cyText(.meta)
+                    .foregroundStyle(CYColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(CYSpacing.md)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("roam.preflightRules.rule." + id)
     }
 }
