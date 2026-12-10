@@ -146,7 +146,7 @@ struct VideoBountyView: View {
                 // PC-D-7-1: a permission problem is not a retryable error; 登录 opens the sign-in sheet over this page (mp-states r3).
                 ContentUnavailableView {
                     // cy-access-gate kind=login paints 登录后查看. The longer signed-out sentence is not on this page.
-                    Label("mp.vb.gate.login", systemImage: "person.crop.circle")
+                    Label { Text("mp.vb.gate.login", tableName: "VideoBounty") } icon: { Image(systemName: "person.crop.circle") }
                         .accessibilityIdentifier("videoBounty.signedOut")
                 } actions: { CYStateActions {
                     if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
@@ -208,7 +208,7 @@ struct VideoBountyView: View {
                 hideSubmitError = true
                 toastMessage = error
             } else {
-                toastMessage = appLocalized(write.successKey, locale: locale)
+                toastMessage = MemberPopupCopy.table(write.successKey, table: "VideoBounty", locale: locale)
             }
         }
         .onChange(of: state.submitRevision) { _, _ in
@@ -353,7 +353,7 @@ struct VideoBountyView: View {
                 // Amount and the plays line on the left; each row paints 已记录（未开放兑付）. Payout stays off.
                 ForEach(rows) { row in
                     LabeledContent {
-                        Text("mp.vb.accrual.state")
+                        Text("mp.vb.accrual.state", tableName: "VideoBounty")
                             .accessibilityIdentifier("videoBounty.payoutOff")
                     } label: {
                         VStack(alignment: .leading, spacing: CYSpacing.xs) {
