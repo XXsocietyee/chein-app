@@ -47,19 +47,21 @@ import SwiftUI
                 }
                 PlayRewardSection(reward: submission.progress)
                 if let tag = model.pendingTag {
-                    Section("playx.preference.tag") {
-                        Text(verbatim: tag.code + " · " + tag.value)
-                        if let purpose = submission.disclosure["purpose"].text { LabeledContent { Text(verbatim: purpose) } label: { Text("playx.preference.purpose") } }
-                        if let recipient = submission.disclosure["recipientLabel"].text { LabeledContent { Text(verbatim: recipient) } label: { Text("playx.preference.recipient") } }
-                        if tag.status == 1 { CYStatusChip("playx.preference.confirmed", tone: .success, systemImage: "checkmark.seal") }
-                        else { Button("playx.preference.confirmTag") { correctedValue = ""; tagConfirm = true }.disabled(model.phase != "completed" || !submission.canDiscloseTag) }
+                    // MP index.wxml `.pref-consent`: 保存为我的主题标签？ · value · purpose · 传给：… · 保存后仍可在完局页随时撤回。
+                    Section("playx.preference.saveTagAsk") {
+                        Text(verbatim: tag.code + " · " + tag.value).cyText(.cardTitle)
+                        if let purpose = submission.disclosure["purpose"].text { Text(verbatim: purpose).cyText(.bodyCompact) }
+                        if let recipient = submission.disclosure["recipientLabel"].text { Text("playx.preference.sendTo \(recipient)").cyText(.bodyCompact) }
+                        if submission.disclosure["revocable"].bool == true { Text("playx.preference.revocable").cyText(.meta).foregroundStyle(.secondary) }
+                        if tag.status == 1 { CYStatusChip("playx.preference.confirmedShort", tone: .success, systemImage: "checkmark.seal") }
+                        else { Button("playx.preference.saveTag") { correctedValue = ""; tagConfirm = true }.disabled(model.phase != "completed" || !submission.canDiscloseTag) }
                         if submission.availableTagValues.count >= 2 {
                             // G8 tools_popups #24 (MP index.wxml:1328): one entry 结果不准？改一下标签档位 opens 改成哪个结果;
                             // the option sheet is the only path (no second inline picker).
                             Button {
                                 tagSheetShow = true
                             } label: {
-                                Text(verbatim: PlayCloseCopy.text("结果不准？改一下标签档位", "Result off? Change the tag", locale))
+                                Text("playx.preference.correctAsk")
                             }
                             .disabled(model.phase != "completed" || !submission.canDiscloseTag)
                             .accessibilityIdentifier("playx.preference.tagSheetButton")
@@ -69,13 +71,14 @@ import SwiftUI
             } else if model.phase == "completed" { Section { Text("playx.preference.completedNoResult") } }
             else if !model.steps.isEmpty || !model.inheritedTags.isEmpty {
                 if !model.inheritedTags.isEmpty && useExisting {
-                    Section("playx.preference.inherit") {
-                        Text("playx.preference.inherit.detail")
+                    // MP `.pref-inherit`: 已沿用上一站选择 / 沿用你确认过的条件 / 沿用，直接生成本站建议 / 情况变了，现场重新答.
+                    Section("playx.preference.inheritEyebrow") {
+                        Text("playx.preference.inheritTitle").cyText(.cardTitle)
                         Picker("playx.preference.tag", selection: $selectedTagID) {
                             Text("playx.choose").tag(0)
                             ForEach(model.inheritedTags) { tag in Text(verbatim: tag.code + " · " + tag.value).tag(tag.id) }
                         }
-                        Button("playx.preference.reuse") { prepare(reuse: selectedTagID) }.disabled(selectedTagID <= 0 || model.phase != "ready")
+                        Button("playx.preference.reuseGenerate") { prepare(reuse: selectedTagID) }.disabled(selectedTagID <= 0 || model.phase != "ready")
                         Button("playx.preference.answerAgain") { useExisting = false }.disabled(model.phase != "ready" || model.steps.isEmpty)
                     }
                 } else {
