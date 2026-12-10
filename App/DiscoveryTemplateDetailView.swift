@@ -1042,12 +1042,12 @@ struct DiscoveryTopicTemplatePreview: View {
                 VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                     Text(verbatim: title)
                         .cyText(.cardTitle)
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(CYDS.Tone.text)
                         .lineLimit(2)
                     if let subtitle, !subtitle.isEmpty {
                         Text(verbatim: subtitle)
                             .cyText(.meta)
-                            .foregroundStyle(Color.white.opacity(0.82))
+                            .foregroundStyle(CYDS.Tone.text.opacity(0.82))
                             .lineLimit(1)
                     }
                 }
@@ -1057,7 +1057,7 @@ struct DiscoveryTopicTemplatePreview: View {
             .overlay(alignment: .topTrailing) {
                 Image(systemName: "arrow.trianglehead.2.clockwise.rotate.90")
                     .cyText(.caption)
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(CYDS.Tone.text)
                     .padding(CYDS.Space.x2)
                     .cyGlass(in: Circle())
                     .padding(CYDS.Space.x3)

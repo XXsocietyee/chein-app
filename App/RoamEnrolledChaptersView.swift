@@ -153,7 +153,10 @@ import SwiftUI
                 if tickets.isOfflineExample { Text("ticketWallet.offlineExample").cyText(.meta) }
             }
             if let issue = model.issue {
+                // Container: a plain identifier on the ContentUnavailableView is pushed onto every child and replaced
+                // `ticketWallet.retry` (same family as 87ee71b9d / the peek containers).
                 TicketWalletIssueView(issue: issue, retry: retry)
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("roam.chapters.error")
             }
             if let snapshot = model.snapshot {

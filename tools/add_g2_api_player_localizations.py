@@ -10,7 +10,7 @@ S = {
     'ticketSeat.picker': ('Seat for this scan', '本次核销席位号'),
     'ticketSeat.number %lld': ('Seat %lld', '第 %lld 席'),
     'ticketSeat.confirm': ('Confirm seat and create code', '确认席位并生成码'),
-    'ticketSeat.verified': ('This seat was already scanned. Do not grant its benefits again.', '此席已核销，请勿重复提供权益'),
+    'ticketSeat.verified': ('This seat was already scanned. Don\'t give its perks again.', '此席已核销，请勿重复提供权益'),
     'ticketSeat.change': ('Choose another seat', '重新选择席位'),
 }
 

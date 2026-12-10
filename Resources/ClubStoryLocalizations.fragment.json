@@ -482,13 +482,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This question has no answer configured"
+            "value": "This question doesn't have an answer yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这道题没有配答案"
+            "value": "这道题还没有设置答案"
           }
         }
       }

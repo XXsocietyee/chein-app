@@ -67,7 +67,7 @@ enum RoamFixtures {
     }
 
     @MainActor private static func wrap<V: View>(_ view: V) -> AnyView {
-        AnyView(view.preferredColorScheme(.dark).background(Color.black.ignoresSafeArea()))
+        AnyView(view.cyFixtureAppearance(.dark).background(Color.black.ignoresSafeArea()))
     }
 }
 

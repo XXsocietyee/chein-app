@@ -159,8 +159,8 @@ struct LiquidDarkGalleryFixture: View {
                 CYPillField("liquid.gallery.field.year", text: $year, kind: .number)
             }
             CYPillField("liquid.gallery.field.amount", text: $amount, kind: .money, valueTrailing: true, prefix: "¥")
-            CYCodeField(code: $code)
-            CYCodeField(code: .constant("4821"), error: "liquid.gallery.code.error")
+            CYCodeField(code: $code, autoFocus: false)
+            CYCodeField(code: .constant("4821"), error: "liquid.gallery.code.error", autoFocus: false)
         }
     }
 

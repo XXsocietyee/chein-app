@@ -13,6 +13,7 @@ struct D2Fixture: View {
             .themeDomain(.player)
             .cyDomainPageBackground()
             .themeDomain(.player)
+            .cyFixtureAppearance(.dark)
     }
 
     @ViewBuilder private var host: some View {

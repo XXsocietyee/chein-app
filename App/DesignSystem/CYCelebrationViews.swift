@@ -472,6 +472,8 @@ struct CYStampSlamView: View {
                 }
             }
         }
+        // A dark stage in both appearances (the overlay sits on whatever page hosts it; its pills read the scheme).
+        .environment(\.colorScheme, .dark)
         .cySheet(isPresented: $sharing) {
             CYCelebrationShareSheet(content: CYCelebrationShare.stamp(payload, locale: locale))
         }
@@ -593,10 +595,10 @@ struct CYStampSlamView: View {
         return VStack(spacing: CYSpacing.xs) {
             Text(verbatim: copy.stampLine)
                 .cyText(.sheetTitle)
-                .foregroundStyle(.white)
+                .foregroundStyle(CYDS.Tone.onMedia)
                 .multilineTextAlignment(.center)
             if let place = payload.place?.trimmingCharacters(in: .whitespacesAndNewlines), !place.isEmpty {
-                Text(verbatim: place).cyText(.bodyCompact).foregroundStyle(.white.opacity(0.8))
+                Text(verbatim: place).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.onMedia.opacity(0.8))
             }
         }
         .offset(y: 18 * (1 - u))
@@ -613,7 +615,7 @@ struct CYStampSlamView: View {
                 HStack(spacing: CYSpacing.xs) {
                     Text(verbatim: countText)
                         .cyText(.cardTitle).monospacedDigit()
-                        .foregroundStyle(.white)
+                        .foregroundStyle(CYDS.Tone.onMedia)
                         .contentTransition(reduceMotion ? .opacity : .numericText())
                     Image(systemName: "book.closed.fill")
                         .font(.system(.title2, weight: .semibold))
@@ -780,6 +782,7 @@ struct CYBadgeUnlockCover: View {
         }
         .accessibilityIdentifier("cy.celebration.badge")
         .task { await play() }
+        .cyDarkOnlyScreen()
     }
 
     private func ground(at e: Double) -> some View {
@@ -828,7 +831,7 @@ struct CYBadgeUnlockCover: View {
                 .foregroundStyle(CYNight.lantern)
             Text(verbatim: CYUnknown.text(payload.name))
                 .font(nameFont)
-                .foregroundStyle(.white)
+                .foregroundStyle(CYDS.Tone.onMedia)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
         }

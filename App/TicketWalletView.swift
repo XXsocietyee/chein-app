@@ -561,14 +561,14 @@ private struct TicketWalletRow: View {
     private var coverBand: some View {
         let shape = RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
         return coverArt
-            .overlay { CYProgressiveBlur(start: 0.32) { coverArt } }
+            .overlay { CYProgressiveBlur(start: 0.32, darkScrim: true) { coverArt } }
             .overlay { coverScrim }
             .overlay(alignment: .topLeading) { headerBadges }
             .overlay(alignment: .bottomLeading) {
                 if !typeSize.isAccessibilitySize {
                     TicketWalletTitle(title: ticket.title, untitledKey: ticket.untitledKey)
                         .cyText(.cardTitle)
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(CYDS.Tone.onMedia)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(CYDS.Space.x3)
@@ -587,7 +587,7 @@ private struct TicketWalletRow: View {
                     Image(systemName: kindSymbol).accessibilityHidden(true)
                 }
                 .cyText(.caption)
-                .foregroundStyle(Color.white)
+                .foregroundStyle(CYDS.Tone.onMedia)
                 .padding(.horizontal, CYDS.Space.x2)
                 .padding(.vertical, CYDS.Space.x1)
                 .cyGlass(in: Capsule())

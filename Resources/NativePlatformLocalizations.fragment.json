@@ -228,13 +228,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Read cumulative steps measured by this iPhone from the start of the service day. You can review the number before sending it. The first accepted sample establishes a baseline; no reward is granted."
+          "value": "Reads the steps this iPhone has counted since the start of the day. You can check the number before sending it. Your first reading sets the starting point and doesn't earn a reward."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "读取此 iPhone 从服务日期开始累计的步数。发送前可查看数据。首个接受的样本用于建立基准，不发放奖励。"
+          "value": "读取这台 iPhone 当天累计的步数，发送前可以先查看。第一次读取用作起点，不发放奖励。"
         }
       }
     }

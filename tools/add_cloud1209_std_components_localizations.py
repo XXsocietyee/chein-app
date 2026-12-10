@@ -167,7 +167,8 @@ def main():
     text = path.read_text(encoding='utf-8')
     catalog = json.loads(text)
     wanted = entries()
-    missing = {k: v for k, v in wanted.items() if catalog['strings'].get(k) != v}
+    # A key another lane already added keeps its value (for example the Liquid contract's `liquid.search.empty`).
+    missing = {k: v for k, v in wanted.items() if k not in catalog['strings']}
     if not missing:
         print('0 std-components strings written (already present)')
         return

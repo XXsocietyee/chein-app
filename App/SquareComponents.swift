@@ -275,7 +275,7 @@ struct SquareThreadsHairline: View {
 struct SquareThreadsConnectorLine: View {
     var body: some View {
         Rectangle()
-            .fill(Color.white.opacity(0.14))
+            .fill(CYDS.Tone.text.opacity(0.14))
             .frame(width: 1.5)
             .frame(maxHeight: .infinity)
             .clipShape(Capsule())
@@ -339,7 +339,7 @@ struct SquareThreadsConnectorLine: View {
                                     .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                                     .overlay(
                                         RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
-                                            .strokeBorder(Color.white.opacity(0.08), lineWidth: CYDS.Size.hairline)
+                                            .strokeBorder(CYDS.Tone.text.opacity(0.08), lineWidth: CYDS.Size.hairline)
                                     )
                             }
                             .buttonStyle(.plain)

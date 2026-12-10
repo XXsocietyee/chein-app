@@ -140,7 +140,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需登录并具备已配置的服务才能读取本人记录。此页面不会接受或撤回任何内容。"
+            "value": "登录后可查看你的同意记录。查看不会同意或撤回任何内容。"
           }
         }
       }
@@ -198,13 +198,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An earlier record. Later records may replace it, and it doesn't grant permission."
+            "value": "An earlier record. Newer records may replace it; it isn't your current choice."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "历史事件，可能已有后续记录，不代表当前授权。"
+            "value": "较早的记录，可能已被新记录替代，不代表你当前的选择。"
           }
         }
       }
@@ -348,7 +348,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此只读端点尚未独立批准，未更改任何同意。"
+            "value": "同意记录暂时无法查看，没有更改任何内容。"
           }
         }
       }

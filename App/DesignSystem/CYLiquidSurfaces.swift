@@ -241,37 +241,8 @@ struct CYTopBlurBand: View {
 
 // MARK: - 6. CYGroupedCard and its rows
 
-/// One big card holding rows (`1701`, `1704`, `1706`, `1707`): `#1C1C1E`, radius 24, no dividers (spacing separates
-/// rows). Put `CYGroupedRow`, `CYInfoRow` or `CYChecklistRow` inside. The page supplies the 16 pt side margin.
-struct CYGroupedCard<Content: View>: View {
-    private let title: Text?
-    private let content: Content
-
-    @CYLiquidInkReader private var ink
-
-    init(_ title: LocalizedStringKey? = nil, @ViewBuilder content: () -> Content) {
-        self.title = title.map { Text($0) }
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            if let title {
-                title
-                    .cyText(.label)
-                    .foregroundStyle(ink.text2)
-                    .padding(.horizontal, CYDS.Space.x1)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                content
-            }
-            .padding(CYDS.Space.x2)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(ink.card, in: RoundedRectangle(cornerRadius: CYDS.Liquid.cardRadius, style: .continuous))
-        }
-    }
-}
+// `CYGroupedCard` itself is the contract card in CYLiquidDark.swift (one big `#1C1C1E` card, radius
+// `CYLiquid.cardRadius`, no dividers). The rows below are made for it.
 
 /// The row press: a lighter inset rounded highlight while pressed or selected (`1701` "Alaska"), plus the light haptic.
 struct CYGroupedRowPressStyle: ButtonStyle {
@@ -296,6 +267,7 @@ private struct CYGroupedRowPressBody: View {
                 RoundedRectangle(cornerRadius: CYDS.Liquid.rowHighlightRadius, style: .continuous)
                     .fill(CYDS.Liquid.iconCircle)
                     .opacity(pressed || isSelected ? 1 : 0)
+                    .padding(.horizontal, CYDS.Space.x2)
             }
             .opacity(isEnabled ? 1 : 0.5)
             .animation(reduceMotion ? nil : CYMotion.press, value: pressed)
@@ -408,7 +380,7 @@ struct CYGroupedRowLabel: View {
                     .accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, CYDS.Space.x3)
+        .padding(.horizontal, CYDS.Space.x4)
         .padding(.vertical, CYDS.Space.x2)
         .frame(maxWidth: .infinity, minHeight: CYDS.Liquid.rowHeight, alignment: .leading)
         .contentShape(Rectangle())
@@ -460,7 +432,8 @@ struct CYInfoRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(CYDS.Space.x3)
+        .padding(.horizontal, CYDS.Space.x4)
+        .padding(.vertical, CYDS.Space.x3)
         .modifier(CYLiquidLinkHandler(onLink: onLink))
     }
 }
@@ -491,7 +464,7 @@ struct CYChecklistRow: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, CYDS.Space.x3)
+        .padding(.horizontal, CYDS.Space.x4)
         .padding(.vertical, CYDS.Space.x3)
         .accessibilityElement(children: .combine)
     }
@@ -922,6 +895,11 @@ struct CYCapsuleActionRow: View {
         self.actionTitle = Text(actionTitle)
         self.actionSystemImage = actionSystemImage
         self.action = action
+    }
+
+    /// The Liquid contract signature (CYLiquidDark.swift).
+    init(systemImage: String, title: LocalizedStringKey, actionTitle: LocalizedStringKey, action: @escaping () -> Void) {
+        self.init(title, systemImage: systemImage, actionTitle: actionTitle, action: action)
     }
 
     init(

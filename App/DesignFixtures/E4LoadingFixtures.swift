@@ -8,7 +8,7 @@ enum E4LoadingFixtures {
     @MainActor static func make(_ name: String) -> AnyView? {
         switch name {
         case "motion-lab-loading":
-            return AnyView(E4LoadingLab().themeDomain(.player).cyDomainPageBackground().themeDomain(.player).preferredColorScheme(.dark))
+            return AnyView(E4LoadingLab().themeDomain(.player).cyDomainPageBackground().themeDomain(.player).cyFixtureAppearance(.dark))
         default: return nil
         }
     }

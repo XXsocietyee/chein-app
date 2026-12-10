@@ -232,6 +232,8 @@ private struct NearbyTeamCardStrip: View {
                     if let team = row.team { NearbyTeamSubLine(team: team).lineLimit(1) }
                 }
                 .padding(CYSpacing.md)
+                // Text on the cover photo's dark gradient: the dark pair in both appearances (light-mode 12-10).
+                .environment(\.colorScheme, .dark)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))

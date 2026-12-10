@@ -59,13 +59,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recognize a real surface or the configured image, then anchor the returned artwork in the camera view. No camera frames are saved or uploaded, and recognition does not prove arrival or award a result."
+            "value": "Point at a real surface or the target picture to place the artwork in your camera view. Nothing from the camera is saved or uploaded, and this doesn't count as arriving or as a result."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "识别真实平面或配置的图像，将返回的图片固定在相机空间中。不会保存或上传相机画面，识别也不作为到店凭证或奖励判定。"
+            "value": "对准真实平面或目标图片，作品就会出现在相机画面中。相机画面不会保存或上传，识别也不算作到达或结果判定。"
           }
         }
       }
@@ -280,13 +280,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Camera permission was not granted; use the image fallback"
+            "value": "Camera access is off. Use a picture instead."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "相机权限未获准，请使用图片回落"
+            "value": "相机权限未开启，请改用图片"
           }
         }
       }

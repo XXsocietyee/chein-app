@@ -93,6 +93,7 @@ struct HomeActivityListFixture: View {
             OfficialEventsBrowserView(reader: reader)
         }
         .themeDomain(.player)
+        .cyFixtureAppearance(.dark)
         .cyDomainPageBackground()
     }
 }

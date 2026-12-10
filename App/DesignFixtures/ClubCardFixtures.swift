@@ -116,6 +116,7 @@ enum ClubCardFixtures {
                 view
             }
             .themeDomain(.player)
+            .cyFixtureAppearance(.dark)
         )
     }
 }

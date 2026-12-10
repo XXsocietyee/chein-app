@@ -93,7 +93,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器返回的原始日期，时区尚未确认。"
+            "value": "原始日期，时区尚未确认。"
           }
         }
       }

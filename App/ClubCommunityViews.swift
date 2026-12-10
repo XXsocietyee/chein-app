@@ -1064,7 +1064,7 @@ struct ClubCommunityPostDetailView: View {
                         if !post.clubName.isEmpty {
                             Text(verbatim: post.clubName)
                                 .cyText(.meta, weight: .semibold)
-                                .foregroundStyle(Color.white.opacity(0.85))
+                                .foregroundStyle(CYDS.Tone.text.opacity(0.85))
                         }
                         if !post.nickname.isEmpty {
                             Text(verbatim: post.nickname)

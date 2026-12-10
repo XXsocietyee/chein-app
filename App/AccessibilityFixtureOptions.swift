@@ -7,7 +7,7 @@ struct AccessibilityFixtureOptions: ViewModifier {
     private let args=ProcessInfo.processInfo.arguments
     func body(content: Content) -> some View {
         content
-            .preferredColorScheme(args.contains("--uitesting-dark") ? .dark : nil)
+            .cyFixtureAppearance(args.contains("--uitesting-dark") ? .dark : nil)
             .dynamicTypeSize(args.contains("--uitesting-max-text") ? .accessibility5 : (args.contains("--uitesting-large-text") ? .accessibility3 : size))
     }
 }

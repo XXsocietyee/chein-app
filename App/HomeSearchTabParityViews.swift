@@ -337,7 +337,7 @@ private struct HomeActionBannerSlide: View {
     private var titleText: some View {
         Text(verbatim: title)
             .font(.headline)
-            .foregroundStyle(.white)
+            .foregroundStyle(CYDS.Tone.onMedia)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -370,7 +370,7 @@ private struct HomeActionBannerPoster: View {
         case "activity_list": MPAsset.BannerCover.homeBannerFriends.resizable().scaledToFit()
         case "club_apply": MPAsset.BannerCover.homeBannerClub.resizable().scaledToFit()
         case "merchant_apply": MPAsset.BannerCover.homeBannerMerchant.resizable().scaledToFit()
-        default: Image(systemName: "arrow.up.right").font(.largeTitle).foregroundStyle(.white).accessibilityHidden(true)
+        default: Image(systemName: "arrow.up.right").font(.largeTitle).foregroundStyle(CYDS.Tone.onMedia).accessibilityHidden(true)
         }
     }
 }

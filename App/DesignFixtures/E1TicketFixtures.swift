@@ -72,7 +72,7 @@ struct PassCardFixture: View {
         // by a reader that exposes only that ticket.
         TicketPassSheet(reader: kind == .valid || kind == .empty || kind == .error ? reader : SingleTicketReader(base: holder, id: id), onClose: {}, onOpenWallet: {})
             .themeDomain(.player)
-            .preferredColorScheme(.dark)
+            .cyFixtureAppearance(.dark)
     }
     private var id: Int {
         switch kind {
@@ -130,7 +130,7 @@ struct PassCardVerifyFixture: View {
     var body: some View {
         TicketPassSheet(reader: flipped ? done : ready, onClose: {}, onOpenWallet: {})
             .themeDomain(.player)
-            .preferredColorScheme(.dark)
+            .cyFixtureAppearance(.dark)
             .task {
                 try? await Task.sleep(for: .milliseconds(1500))
                 flipped = true
@@ -161,7 +161,7 @@ struct PassCardHostFixture: View {
             }
         }
         .themeDomain(.player)
-        .preferredColorScheme(.dark)
+        .cyFixtureAppearance(.dark)
         .task {
             try? await Task.sleep(for: .milliseconds(900))
             presented = true

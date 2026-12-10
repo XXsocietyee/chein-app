@@ -101,7 +101,7 @@ import UIKit
                         if let label = Self.chapterLabel(for: node, in: snapshot) {
                             label
                                 .cyText(.micro, weight: .semibold)
-                                .foregroundStyle(Color.white)
+                                .foregroundStyle(CYDS.Tone.onMedia)
                                 .lineLimit(1)
                                 .padding(.horizontal, CYDS.Space.x2)
                                 .padding(.vertical, CYDS.Space.x1)
@@ -115,7 +115,7 @@ import UIKit
                                     .accessibilityHidden(true)
                                 Text(verbatim: open)
                                     .cyText(.micro)
-                                    .foregroundStyle(Color.white.opacity(0.92))
+                                    .foregroundStyle(CYDS.Tone.onMedia.opacity(0.92))
                                     .lineLimit(1)
                             }
                             .padding(.horizontal, CYDS.Space.x2)
@@ -125,7 +125,7 @@ import UIKit
                         if snapshot.isStoryLocked(node) {
                             Label("playFree.story.locked", systemImage: "lock.fill")
                                 .cyText(.micro, weight: .semibold)
-                                .foregroundStyle(Color.white)
+                                .foregroundStyle(CYDS.Tone.onMedia)
                                 .padding(.horizontal, CYDS.Space.x2)
                                 .padding(.vertical, CYDS.Space.x1)
                                 .background(Color.black.opacity(0.56), in: Capsule())
@@ -134,7 +134,7 @@ import UIKit
                         } else if node.visitedByTeam == true {
                             Label("playFree.story.visitedByTeam", systemImage: "person.2")
                                 .cyText(.micro, weight: .semibold)
-                                .foregroundStyle(Color.white)
+                                .foregroundStyle(CYDS.Tone.onMedia)
                                 .padding(.horizontal, CYDS.Space.x2)
                                 .padding(.vertical, CYDS.Space.x1)
                                 .background(Color.black.opacity(0.56), in: Capsule())
@@ -171,12 +171,12 @@ import UIKit
                     VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                         FreeExplorationStoreName(name: node.name)
                             .cyText(.cardTitle)
-                            .foregroundStyle(isDone ? CYDS.Tone.text2 : Color.white)
+                            .foregroundStyle(isDone ? CYDS.Tone.text2 : CYDS.Tone.onMedia)
                             .lineLimit(1)
                         if let title = node.gameTitle, !title.isEmpty {
                             Text(verbatim: title)
                                 .cyText(.caption)
-                                .foregroundStyle(Color.white.opacity(0.72))
+                                .foregroundStyle(CYDS.Tone.onMedia.opacity(0.72))
                                 .lineLimit(1)
                         }
                     }
@@ -463,7 +463,7 @@ import UIKit
                 .cyText(.micro, weight: .bold)
                 .accessibilityHidden(true)
         }
-        .foregroundStyle(Color.white)
+        .foregroundStyle(CYDS.Tone.onMedia)
         .padding(.horizontal, CYDS.Space.x4)
         .padding(.vertical, CYDS.Space.x2)
         .background(Color.black.opacity(0.74), in: Capsule())
@@ -646,7 +646,7 @@ private struct FreeExplorationSegmentedRing: View {
                 Circle()
                     .trim(from: 0, to: arcFraction)
                     .stroke(
-                        index < done ? CYDS.Tone.success : Color.white.opacity(0.2),
+                        index < done ? CYDS.Tone.success : CYDS.Tone.text.opacity(0.2),
                         style: StrokeStyle(lineWidth: 6, lineCap: .round)
                     )
                     .rotationEffect(.degrees(startAngle))
@@ -1129,7 +1129,7 @@ struct FreeExplorationTileLock: View {
             Image(systemName: "lock.fill").font(.title3).accessibilityHidden(true)
             Text("play.nr2.route.state.locked").font(CYTypography.caption)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(CYDS.Tone.onMedia)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.black.opacity(0.45))
         .clipShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
@@ -1481,6 +1481,7 @@ struct FreeExplorationStoreName: View {
             .navigationDestination(item: $selectedStore) { id in storeDestination(id) }
             .onChange(of: model.identity) { _, _ in selectedStore = nil; packOpen = false; chapterFilter = nil }
             .onChange(of: model.gameplayMode) { _, mode in if mode != nil && mode != .freeExploration { selectedStore = nil; packOpen = false } }
+            .cyDarkOnlyScreen()
     }
 }
 
@@ -1645,11 +1646,11 @@ struct FreeExplorationStoreName: View {
                 VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                     FreeExplorationStoreName(name: node.name)
                         .cyText(.cardTitle)
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(CYDS.Tone.onMedia)
                         .lineLimit(2)
                     Text(verbatim: W8Text.t("拖拽或轻触翻转看章节引子", "Drag or tap to flip for intro"))
                         .cyText(.micro)
-                        .foregroundStyle(Color.white.opacity(0.74))
+                        .foregroundStyle(CYDS.Tone.onMedia.opacity(0.74))
                 }
                 .padding(CYDS.Space.x4)
             }

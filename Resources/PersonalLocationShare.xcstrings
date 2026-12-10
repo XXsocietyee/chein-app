@@ -38,13 +38,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "系统定位授权不等于共享同意。设备最新位置会上传服务端；粗略模式只改变接收方投影，原点按获批策略暂存。仅限前台，已看见的信息无法收回。"
+            "value": "在系统中允许定位不等于同意共享。你的最新位置会上传；粗略模式只改变对方看到的精度，精确位置会短暂保存。仅在应用打开时共享，对方已经看到的信息无法收回。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "System location permission is not sharing consent. The latest device location is uploaded; coarse mode changes the recipient projection, while the original point is retained under the approved policy. Foreground only. Information already seen cannot be recalled."
+            "value": "Allowing location in iOS isn't the same as agreeing to share. Your latest location is uploaded; approximate mode changes only what the other person sees, and your exact point is kept for a short time. Works only while the app is open. What someone has already seen can't be taken back."
           }
         }
       }
@@ -54,13 +54,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The dedicated capture purpose or read/write endpoints are not approved. No location will be collected or sent."
+            "value": "Location sharing isn't available yet. Your location won't be collected or sent."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "独立采集用途或读写端点尚未批准；不会采集或发送位置。"
+            "value": "位置共享暂未开放，不会采集或发送你的位置。"
           }
         }
       }
@@ -108,7 +108,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "资格由服务端重新核验，公开主页或单向关注不构成授权。"
+            "value": "我们会再次确认你能否与此人共享。公开主页或单向关注不代表对方同意。"
           }
         }
       }
@@ -204,7 +204,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "接收方粗略代表点（服务端投影）"
+            "value": "大致区域"
           }
         }
       }
@@ -230,13 +230,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Both modes upload the latest device location. In coarse mode, the server projects it onto the approved grid for the recipient. The original point is temporarily retained under the approved latest-point policy and grant duration; uploading is not limited to a blurred point. The original sample does not guarantee meter-level accuracy."
+            "value": "Both modes upload your latest location. In approximate mode, the other person sees only a rough area. Your exact point is kept for a short time, only for as long as the share lasts. Your phone's reading may not be accurate to the meter."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "两种模式都会上传设备最新位置。粗略模式由服务端按获批网格投影后给接收方；原点仅按已批准的最新点保留策略与授权期限暂存，不是只上传模糊点。原采样点也不保证米级测量精度。"
+            "value": "两种模式都会上传你的最新位置。粗略模式下，对方只能看到大致区域。你的精确位置只会在共享期间短暂保存。手机定位不一定能精确到米。"
           }
         }
       }
@@ -268,7 +268,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "如尚未授权，允许本次确认后询问前台定位权限"
+            "value": "如果还没允许定位，确认后系统会询问你"
           }
         }
       }
@@ -396,7 +396,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端授权"
+            "value": "进行中的共享"
           }
         }
       }
@@ -428,7 +428,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "停止此授权"
+            "value": "停止此共享"
           }
         }
       }
@@ -476,7 +476,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有可验证且仍有效的位置。断网、后台或租约到期会立即隐藏。"
+            "value": "暂无可显示的位置。断网、切到后台或共享结束时，位置会立即隐藏。"
           }
         }
       }
@@ -508,7 +508,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已授权原采样点，不代表测量精度"
+            "value": "此成员共享的精确位置"
           }
         }
       }
@@ -540,7 +540,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这是最近一次授权快照，不保证实时"
+            "value": "最后一次的位置，可能不是实时的"
           }
         }
       }
@@ -620,7 +620,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端授权有效"
+            "value": "共享中"
           }
         }
       }
@@ -636,7 +636,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本机已停止，服务端撤销待确认"
+            "value": "本机已停止，等待确认"
           }
         }
       }
@@ -652,7 +652,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端已确认结束"
+            "value": "共享已结束"
           }
         }
       }
@@ -694,13 +694,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Agree to upload the latest device location for server presentation at the selected precision"
+            "value": "I agree to upload my latest location and show it at the precision I chose"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "同意上传设备最新位置，由服务端按所选精度展示"
+            "value": "同意上传我的最新位置，并按我选择的精度展示"
           }
         }
       }
@@ -940,7 +940,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "授权到期：%@"
+            "value": "共享结束：%@"
           }
         }
       }
@@ -988,7 +988,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "尚未配置已批准的位置共享能力。"
+            "value": "位置共享还没有准备好。"
           }
         }
       }
@@ -1020,7 +1020,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "尚无当前有效、已批准的共享政策，所有共享选择均不可用。"
+            "value": "位置共享暂时不可用。"
           }
         }
       }
@@ -1068,7 +1068,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已取得选择政策，但独立采集用途或端点尚未批准；不能开始共享。"
+            "value": "共享选项已就绪，但应用的位置共享还没开启，暂时无法开始。"
           }
         }
       }
@@ -1084,7 +1084,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前会话未配置已批准的位置共享读取能力。"
+            "value": "当前登录暂时无法查看位置共享。"
           }
         }
       }
@@ -1100,7 +1100,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已读取服务端授权状态。重启后不会自动恢复采集或共享。"
+            "value": "共享状态已更新。应用重启后不会自动恢复共享。"
           }
         }
       }
@@ -1132,7 +1132,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在确认服务端授权。"
+            "value": "正在确认共享…"
           }
         }
       }
@@ -1164,7 +1164,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端仍有授权，但本机未恢复采集。请停止原授权后再重新确认共享。"
+            "value": "还有一个共享在进行，但这台设备没有在发送位置。请先停止它，再开始新的共享。"
           }
         }
       }
@@ -1180,7 +1180,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本机已停止；停止意图未能安全保存，服务端撤销尚未确认。已禁止新建共享。"
+            "value": "本机已停止，但暂时没能保存或确认停止。新的共享已暂停。"
           }
         }
       }
@@ -1196,7 +1196,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本机已停止，服务端撤销待确认。请在原账号恢复连接后重试。"
+            "value": "本机已停止，等待确认。请用同一账号恢复联网后重试。"
           }
         }
       }
@@ -1228,7 +1228,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本机已停止，服务端撤销待确认。"
+            "value": "本机已停止，等待确认。"
           }
         }
       }
@@ -1244,7 +1244,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端已确认结束共享。已经看见的信息无法收回。"
+            "value": "共享已结束。对方已经看到的信息无法收回。"
           }
         }
       }
@@ -1260,7 +1260,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端暂未找到原请求，不等于已撤销。请选择停止原请求以建立停止记录。"
+            "value": "没有找到这次请求，但这不代表已经停止。点“停止”确保它结束。"
           }
         }
       }
@@ -1276,7 +1276,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端授权已建立，正在等待本次前台定位；尚不能确认已发布位置。"
+            "value": "共享已同意，正在获取你的当前位置，还没有共享出去。"
           }
         }
       }
@@ -1292,7 +1292,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已发布本次前台位置。仅按获批间隔继续；离线或离开前台会停止。"
+            "value": "你的位置已共享。只在应用打开时更新，离线后会停止。"
           }
         }
       }
@@ -1308,7 +1308,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本机已停止，但停止意图保存失败；服务端撤销待确认。已禁止新建共享。"
+            "value": "本机已停止，但没能保存停止记录。等待确认中，新的共享已暂停。"
           }
         }
       }
@@ -1324,7 +1324,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本机采集已停止，接收位置已清除。未确认的服务端撤销仍保留原请求。返回前台须重新核验并确认，不会自动恢复旧授权。"
+            "value": "本机已停止共享，收到的位置已清除。未确认的停止会保留。回来后请重新确认，旧的共享不会自动恢复。"
           }
         }
       }
@@ -1340,7 +1340,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端拒绝当前关系授权。已同步停止采集并清除接收位置。"
+            "value": "你现在不能与此人共享。共享已停止，收到的位置已清除。"
           }
         }
       }
@@ -1356,7 +1356,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端拒绝当前共享政策。已同步停止采集并清除接收位置。"
+            "value": "当前规则不允许共享。共享已停止，收到的位置已清除。"
           }
         }
       }
@@ -1372,7 +1372,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取端点尚未批准；未发起网络读取。"
+            "value": "位置共享暂未开放，没有进行查询。"
           }
         }
       }
@@ -1388,7 +1388,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "写入端点尚未批准；未发起位置共享写入。"
+            "value": "位置共享暂未开放，你的位置没有被共享。"
           }
         }
       }
@@ -1436,7 +1436,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅使用已有前台定位权限，不会绕过拒绝或受限状态。首次授权须在确认中明确选择，当前已停止共享。"
+            "value": "只使用你已经允许的定位权限；关闭的权限会保持关闭。首次允许请在确认时选择。共享已停止。"
           }
         }
       }
@@ -1468,7 +1468,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "个人共享的独立用途说明尚未批准或与安装包不符，已禁止采集。"
+            "value": "当前版本的应用暂不能共享你的位置，共享已暂停。"
           }
         }
       }
@@ -1500,7 +1500,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前没有可用的已批准共享政策。"
+            "value": "位置共享暂时不可用。"
           }
         }
       }
@@ -1622,7 +1622,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法核验原请求日志，不代表没有待处理请求。已禁止新建共享；服务端当前列表不能代替原请求恢复。请重试读取日志。"
+            "value": "没能核对你之前的共享请求，可能还有未完成的。核对完成前新的共享会暂停，请重试。"
           }
         },
         "en": {
@@ -1654,7 +1654,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本机已停止，但停止意图尚未安全保存。服务端撤销仍未确认，新建共享继续锁定。请重试原请求的停止操作。"
+            "value": "本机已停止，但还没能保存停止记录，新的共享仍暂停。请再停止一次。"
           }
         },
         "en": {
@@ -1686,7 +1686,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原请求是恢复未知结果的依据。当前授权和接收快照不能证明原请求已结束。"
+            "value": "如果不确定某个请求是否结束，它会保留在这里。进行中的共享和收到的位置不能证明它已结束。"
           }
         },
         "en": {
@@ -1702,7 +1702,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此处仅为上次读取的服务端授权。它与本机原请求日志独立；读取成功不会解除日志恢复或停止保存失败的锁定。"
+            "value": "上次查看时进行中的共享。刷新列表不会解除因请求未核对或停止未保存而导致的暂停。"
           }
         },
         "en": {
@@ -1718,7 +1718,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此次读取未返回服务端授权。"
+            "value": "没有进行中的共享。"
           }
         },
         "en": {
@@ -1798,7 +1798,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "授权有效"
+            "value": "进行中"
           }
         },
         "en": {
@@ -1894,7 +1894,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端撤销仍待确认，请重试原请求。"
+            "value": "仍在等待停止确认，请重试。"
           }
         },
         "en": {
@@ -1910,7 +1910,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本机已停止，服务端撤销待确认。保留原请求重试。"
+            "value": "本机已停止，等待确认，可以重试。"
           }
         },
         "en": {
@@ -1942,7 +1942,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端拒绝共享访问（%@）。已同步停止采集并清除接收位置；需重新核验会话与授权。"
+            "value": "共享被拒绝（%@）。共享已停止，收到的位置已清除。请重新登录后再查看共享。"
           }
         },
         "en": {
@@ -1990,7 +1990,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要有效登录会话、独立的端点批准与已批准政策。默认不会请求系统定位权限或发送位置；启用后也须逐项确认。"
+            "value": "需要登录，并且你所在的地区支持位置共享。逐项确认前不会共享任何内容，也不会请求定位权限。"
           }
         },
         "en": {

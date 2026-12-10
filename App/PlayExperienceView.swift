@@ -359,6 +359,9 @@ struct PlayThemeMusicKey: Equatable {
     }
     var body: some View {
         playExperienceTail
+            // light-mode 12-10: the play stage is dark by design; theme play (`cyThemePlay`) still sets the look's own
+            // scheme inside (the PAPER look reads light).
+            .cyDarkOnlyScreen()
     }
 
     private var playExperienceScene: some View {

@@ -213,7 +213,9 @@ import UIKit
     @ObservedObject var state: OfficialTaskLifetimeHostState
     var body: some View {
         let _ = state.revision
-        NavigationStack { RoamOfficialTasksView(roamReader: state.roam, reader: state.official) }
+        // The app remounts this page per session revision (`SessionRoamOfficialTasksDestination` `.id(session.sessionRevision)`).
+        // Without it SwiftUI sees the same reader references, skips the page body and never re-derives the signed-out owner.
+        NavigationStack { RoamOfficialTasksView(roamReader: state.roam, reader: state.official).id(state.revision) }
             .environment(\.scenePhase, state.phase).environment(\.locale, Locale(identifier: "en_US"))
     }
 }

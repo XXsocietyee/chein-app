@@ -1027,13 +1027,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live group-code issuance, refresh, redemption and saving require separate provider acceptance"
+            "value": "Group codes can't be issued, refreshed or redeemed here yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "真实团码签发、刷新、核销与保存需要单独完成服务验收"
+            "value": "团码的发放、刷新和核销暂未开放。"
           }
         }
       }
@@ -4393,13 +4393,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Configured games"
+            "value": "Games set up"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已配置玩法数"
+            "value": "已设置玩法数"
           }
         }
       }

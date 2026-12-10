@@ -8,20 +8,25 @@ import UIKit
     override class func setUp() { super.setUp(); HostedAccessibilityRuntime.enable() }
     func testActualCapsuleContinuation403RemovesRowsAndExplicitRetryReadsFirstPage() async throws {
         let r = try PrivateReadDenialRig(), state = PrivateDenialHostState(reader: r.reader)
+        // 954e428fc (MP onReachBottom): the capsule load-more row reads the next page by itself as soon as it appears,
+        // so the continuation is refused on the wire instead of after a tap that the automatic read would race.
+        r.wire.continuationStatus = 403
         let window = mount(state, destination: "capsule"); defer { close(window) }
-        try await waitFor { r.wire.cursors.count == 1 }
-        r.wire.status = 403; try await tap("roam.capsule.more", in: window)
-        try await waitFor { self.find("roam.private.issue", in: window) != nil }
+        try await waitFor { r.wire.cursors == [nil, "12"] && self.find("roam.private.issue", in: window) != nil }
         XCTAssertNil(find("roam.capsule.row.open", in: window)); XCTAssertNil(find("roam.capsule.more", in: window))
         XCTAssertNil(find("roam.capsule.empty", in: window))
-        r.wire.status = 200; r.wire.offset = 100
+        r.wire.continuationStatus = nil; r.wire.offset = 100
         XCTAssertEqual(r.wire.cursors, [nil, "12"])
         try await tap("roam.private.retry", in: window)
-        try await waitFor { r.wire.cursors.count == 3 && self.find("roam.capsule.row.open", in: window) != nil }
-        XCTAssertEqual(r.wire.cursors, [nil, "12", nil]); XCTAssertNil(find("roam.private.issue", in: window))
+        // The explicit retry reads the first page again; its load-more row then continues from the new cursor (954e428fc).
+        try await waitFor { r.wire.cursors.count == 4 && self.find("roam.capsule.row.open", in: window) != nil }
+        XCTAssertEqual(r.wire.cursors, [nil, "12", nil, "112"]); XCTAssertNil(find("roam.private.issue", in: window))
     }
     func testActualGoalDetailBusiness403RemovesPreviousDetailAndMetadata() async throws {
         let r = try PrivateReadDenialRig(), state = PrivateDenialHostState(reader: r.reader)
+        // 954e428fc (MP onReachBottom): a load-more row reads the next page by itself as soon as it appears, and that
+        // read would race the row tap below. This test is about the detail read, so the list is a single page.
+        r.wire.lastPage = true
         let window = mount(state, destination: "goals"); defer { close(window) }
         try await waitFor { r.wire.cursors.count == 1 }; try await tap("roam.goals.row", in: window)
         try await waitFor { self.find("roam.goals.detail", in: window) != nil }
@@ -65,17 +70,19 @@ import UIKit
     }
     func testOriginalPassportLeaveAndReopenAfterDenialStartsFreshMetadata() async throws {
         let r = try PrivateReadDenialRig(), state = PrivateDenialHostState(reader: r.reader)
+        // 954e428fc (MP onReachBottom): the goals load-more row reads the next page by itself as soon as it appears,
+        // so the continuation is refused on the wire instead of after a tap that the automatic read would race.
+        r.wire.continuationStatus = 403
         let window = mount(state, destination: "passport"); defer { close(window) }
         try await tap("roam.home.passport.tile.goals", in: window)
-        try await waitFor { r.wire.cursors.count == 1 }
-        r.wire.status = 403; try await tap("roam.goals.more", in: window)
-        try await waitFor { self.find("roam.private.issue", in: window) != nil }
+        try await waitFor { r.wire.cursors == [nil, "22"] && self.find("roam.private.issue", in: window) != nil }
         let nav = try XCTUnwrap(navigation(window.rootViewController)); XCTAssertNotNil(nav.popViewController(animated: false))
         try await waitFor { self.find("roam.home.passport.tile.goals", in: window) != nil }
-        r.wire.status = 200; r.wire.offset = 100
+        r.wire.continuationStatus = nil; r.wire.offset = 100
         try await tap("roam.home.passport.tile.goals", in: window)
-        try await waitFor { r.wire.cursors.count == 3 && self.find("roam.goals.row", in: window) != nil }
-        XCTAssertEqual(r.wire.cursors, [nil, "22", nil]); XCTAssertNil(find("roam.goals.detail", in: window))
+        // Reopening reads a fresh first page; its load-more row then continues from the new cursor (954e428fc).
+        try await waitFor { r.wire.cursors.count == 4 && self.find("roam.goals.row", in: window) != nil }
+        XCTAssertEqual(r.wire.cursors, [nil, "22", nil, "122"]); XCTAssertNil(find("roam.goals.detail", in: window))
     }
     private func mount(_ state: PrivateDenialHostState, destination: String) -> UIWindow {
         let host = UIHostingController(rootView: PrivateDenialHostHarness(state: state, destination: destination))
@@ -166,7 +173,11 @@ import UIKit
 }
 @MainActor private final class PrivateReadDenialWire: HTTPTransport {
     var status = 200, code = 200, offset = 0
+    /// HTTP status for list continuations only (a `beforeId` cursor); nil uses `status`.
+    var continuationStatus: Int?
     var malformed = false, empty = false, hold = false
+    /// The first list page reports no further page, so no load-more row appears.
+    var lastPage = false
     var failure: Error?
     var held: CheckedContinuation<(Data, Int), Error>?
     var cursors: [String?] = [], paths: [String] = [], methods: [String] = []
@@ -180,6 +191,7 @@ import UIKit
         if path.hasSuffix("/list") { cursors.append(field("beforeId")) }
         if hold { return try await withCheckedThrowingContinuation { held = $0 } }
         if let failure { throw failure }
+        let status = (path.hasSuffix("/list") && field("beforeId") != nil ? continuationStatus : nil) ?? self.status
         if status != 200 || code != 200 { return (Data("{\"code\":\(code)}".utf8), status) }
         if malformed { return (Data(#"{"code":200,"data":{}}"#.utf8), 200) }
         let capsule = path.contains("/capsules/"), list = path.hasSuffix("/list")
@@ -192,7 +204,7 @@ import UIKit
         } else {
             row = ["id": id, "requestId": field("requestId") ?? "goals_request_000001", "metric": "DISTINCT_ROUTES", "target": 5, "startDate": "2026-10-19", "endDateExclusive": "2026-11-01", "progress": 2, "state": "ACTIVE", "privateCommemoration": false, "timeZone": "Asia/Shanghai", "countingVersion": "COMPLETED_SESSION_AGGREGATE_V1", "asOfMs": 1_792_382_400_000, "createdAtMs": 1_792_382_400_000]
         }
-        let data: [String: Any] = list ? ["items": empty ? [] : [row], "hasMore": !empty && !more, "nextBeforeId": !empty && !more ? id as Any : NSNull()] : row
+        let data: [String: Any] = list ? ["items": empty ? [] : [row], "hasMore": !empty && !more && !lastPage, "nextBeforeId": !empty && !more && !lastPage ? id as Any : NSNull()] : row
         return (try JSONSerialization.data(withJSONObject: ["code": 200, "data": data]), 200)
     }
 }

@@ -80,7 +80,7 @@ struct E1CoverArt: View {
                         .resizable().accessibilityHidden(true)
                         .scaledToFit()
                         .fontWeight(.light)
-                        .foregroundStyle(.white.opacity(0.4))
+                        .foregroundStyle(CYDS.Tone.onMedia.opacity(0.4))
                         .frame(width: glyphSize, height: glyphSize)
                         .position(x: g.size.width * symbolPoint.x, y: g.size.height * symbolPoint.y)
                 }
@@ -88,7 +88,7 @@ struct E1CoverArt: View {
         }
         .overlay(alignment: .topTrailing) {
             if debugLabel {
-                Text(verbatim: "DEBUG ART").cyText(.micro).foregroundStyle(.white.opacity(0.5)).padding(6)
+                Text(verbatim: "DEBUG ART").cyText(.micro).foregroundStyle(CYDS.Tone.onMedia.opacity(0.5)).padding(6)
             }
         }
     }
@@ -104,7 +104,7 @@ struct E1GlassChip: View {
             .font(.caption.weight(.semibold))
             .labelStyle(.titleAndIcon)
             .lineLimit(1)
-            .foregroundStyle(.white)
+            .foregroundStyle(CYDS.Tone.onMedia)
             .padding(.horizontal, 10).padding(.vertical, 5)
             // a11y-dt r3: dark ultra-thin glass let white caption text fall near 2:1 on bright covers; dark thick glass keeps it at 4.5:1 or more.
             .background(.thickMaterial, in: Capsule(style: .continuous))

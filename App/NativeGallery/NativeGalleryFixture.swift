@@ -218,7 +218,7 @@ private struct NativeGalleryModeModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .preferredColorScheme(mode.colorScheme)
+            .cyFixtureAppearance(mode.colorScheme)
             .environment(\.dynamicTypeSize, mode.dynamicTypeSize)
     }
 }

@@ -19,6 +19,16 @@ enum RoleTheme: String, CaseIterable, Equatable {
     }
 
     var colorScheme: ColorScheme { domain.colorScheme }
+
+    /// The scheme the role root applies: `colorScheme`, except that a debug launch with `--appearance light|dark`
+    /// renders the whole role in that appearance so light mode can be reviewed (docs/design/appearance-20261210.md).
+    var reviewScheme: ColorScheme {
+        #if DEBUG
+        return CYAppearanceArgument.requested() ?? colorScheme
+        #else
+        return colorScheme
+        #endif
+    }
 }
 
 private struct RoleThemeKey: EnvironmentKey {
@@ -66,7 +76,7 @@ private struct RoleThemeRootModifier: ViewModifier {
     @Environment(\.cyInsideRoleRoot) private var insideRoleRoot
 
     func body(content: Content) -> some View {
-        let scheme = arbiter.requestedScheme ?? role.colorScheme
+        let scheme = arbiter.requestedScheme ?? role.reviewScheme
         content
             .environment(\.roleTheme, role)
             .themeDomainRoot(role.domain)
@@ -91,10 +101,10 @@ private struct RoleThemeRootModifier: ViewModifier {
             // Bar buttons (the system back chevron) follow UINavigationBar.tintColor, which the role root set for its
             // own domain. When a page of the other scheme is on top, tint them for that scheme, and back on pop.
             .onChange(of: arbiter.requestedScheme) { _, scheme in
-                CYScreenChrome.retintNavigationBars(for: scheme ?? role.colorScheme, role: role)
-                CYScreenChrome.syncStatusBar(for: scheme ?? role.colorScheme)
+                CYScreenChrome.retintNavigationBars(for: scheme ?? role.reviewScheme, role: role)
+                CYScreenChrome.syncStatusBar(for: scheme ?? role.reviewScheme)
             }
-            .onAppear { CYScreenChrome.syncStatusBar(for: arbiter.requestedScheme ?? role.colorScheme) }
+            .onAppear { CYScreenChrome.syncStatusBar(for: arbiter.requestedScheme ?? role.reviewScheme) }
             #endif
     }
 }
@@ -157,8 +167,8 @@ private struct RoleThemedPresentationModifier: ViewModifier {
         content
             .themeDomain(role.domain)
             // G11: a sheet never follows the device appearance; it keeps the role's scheme.
-            .environment(\.colorScheme, role.colorScheme)
-            .preferredColorScheme(role.colorScheme)
+            .environment(\.colorScheme, role.reviewScheme)
+            .preferredColorScheme(role.reviewScheme)
     }
 }
 

@@ -231,13 +231,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Time returned by server"
+            "value": "Recorded at"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器返回时间"
+            "value": "记录时间"
           }
         }
       }

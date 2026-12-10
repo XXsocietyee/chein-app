@@ -436,8 +436,8 @@
   },
   {
     "key": "orderLifecycle.explanation.refundAccepted",
-    "en": "Refund accepted; use the payment-provider notice to confirm receipt.",
-    "zh-Hans": "退款已受理，到账以支付服务通知为准。"
+    "en": "Refund accepted. You'll get a payment notice when it arrives.",
+    "zh-Hans": "退款已受理，到账后会收到支付通知。"
   },
   {
     "key": "orderLifecycle.explanation.refundApproved",
@@ -496,8 +496,8 @@
   },
   {
     "key": "orderLifecycle.issue.notConfigured",
-    "en": "Order access is not configured.",
-    "zh-Hans": "订单服务尚未配置。"
+    "en": "Orders aren't available right now.",
+    "zh-Hans": "订单暂时无法查看。"
   },
   {
     "key": "orderLifecycle.issue.unavailable",

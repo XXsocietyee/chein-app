@@ -79,8 +79,8 @@
       "zh-Hans": "连接失败，请重试。"
     },
     "creatorContent.notConfigured": {
-      "en": "This service is not configured",
-      "zh-Hans": "此服务尚未配置"
+      "en": "This isn't available yet",
+      "zh-Hans": "暂未开放"
     },
     "creatorContent.offlineExample": {
       "en": "Example content",
@@ -123,7 +123,7 @@
       "zh-Hans": "未命名"
     },
     "myProject.cta.activity": {
-      "en": "Publish a single-session activity",
+      "en": "Publish an event",
       "zh-Hans": "发布单场活动"
     },
     "myProject.cta.topic": {

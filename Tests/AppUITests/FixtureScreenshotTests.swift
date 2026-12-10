@@ -74,6 +74,10 @@ final class FixtureScreenshotTests: XCTestCase {
         let launched = language.chinese && entry.zhSuffix ? entry.name + "-zh" : entry.name
         let app = XCUIApplication()
         app.launchArguments = ["--design-fixture", launched, "--uitesting-reset-language"] + language.arguments
+        // FIXTURE_SHOTS_APPEARANCE=light|dark: review a fixture in the other appearance (default: the shipping one).
+        if let appearance = ProcessInfo.processInfo.environment["FIXTURE_SHOTS_APPEARANCE"], ["light", "dark"].contains(appearance) {
+            app.launchArguments += ["--appearance", appearance]
+        }
         app.launch()
         waitForIdle(app)
 

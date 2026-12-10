@@ -98,6 +98,7 @@ struct OfficialPublishedDesignFixture: View {
             OfficialPublishedView(reader: reader)
         }
         .themeDomain(.player)
+        .cyFixtureAppearance(.dark)
         .cyDomainPageBackground()
     }
 }

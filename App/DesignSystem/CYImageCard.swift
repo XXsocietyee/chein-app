@@ -72,10 +72,10 @@ struct CYImageCard: View {
         Color.clear
             .aspectRatio(aspectRatio, contentMode: .fit)
             .overlay { cover }
-            .overlay { CYProgressiveBlur { cover } }
+            .overlay { CYProgressiveBlur(darkScrim: true) { cover } }
             .overlay(alignment: .bottomLeading) {
                 textBlock
-                    .foregroundStyle(.white)
+                    .foregroundStyle(CYDS.Tone.onMedia)
             }
     }
 

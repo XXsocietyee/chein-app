@@ -219,17 +219,19 @@ def png_ok(path):
     return header == b"\x89PNG\r\n\x1a\n"
 
 
-def launch_arguments(screen, language):
+def launch_arguments(screen, language, appearance=None):
+    appearance_args = ["--appearance", appearance] if appearance else []
     return [
         "--appstore-screenshot", screen["id"],
         "--appstore-screenshot-language", language["id"],
         "-preferences.language", language["id"],
         "-AppleLanguages", language["apple_languages"],
         "-AppleLocale", language["apple_locale"],
+        *appearance_args,
     ]
 
 
-def capture(app, screens, output):
+def capture(app, screens, output, appearance=None):
     if output.exists():
         shutil.rmtree(output)
     output.mkdir(parents=True)
@@ -264,7 +266,7 @@ def capture(app, screens, output):
                     destination = output / device["slot"] / language["id"] / f'{screen["id"]}.png'
                     destination.parent.mkdir(parents=True, exist_ok=True)
                     subprocess.run(["xcrun", "simctl", "terminate", udid, identifier], check=False, text=True, capture_output=True)
-                    run(["xcrun", "simctl", "launch", "--terminate-running-process", udid, identifier, *launch_arguments(screen, language)])
+                    run(["xcrun", "simctl", "launch", "--terminate-running-process", udid, identifier, *launch_arguments(screen, language, appearance)])
                     time.sleep(SETTLE_SECONDS)
                     run(["xcrun", "simctl", "io", udid, "screenshot", str(destination)])
                     if not png_ok(destination):
@@ -284,6 +286,7 @@ def main(argv):
     parser = argparse.ArgumentParser(description="Render DEBUG App Store screenshots. Does not commit PNGs.")
     parser.add_argument("--check", action="store_true", help="Check the fixture catalog and exit. Does not render.")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="PNG directory. Default is gitignored.")
+    parser.add_argument("--appearance", choices=("light", "dark"), help="Force the app appearance (passes `--appearance light|dark` at launch). Default: the shipping appearance.")
     args = parser.parse_args(argv)
     try:
         screens = screens_from_harness()
@@ -293,7 +296,7 @@ def main(argv):
             return 0
         require_toolchain()
         app = build_app()
-        capture(app, screens, args.output)
+        capture(app, screens, args.output, args.appearance)
         written = list(args.output.rglob("*.png"))
         if len(written) != expected_count(screens) or not all(png_ok(path) for path in written):
             raise RenderStop(f"Expected {expected_count(screens)} PNG files. {NOT_RENDERED}", 1)

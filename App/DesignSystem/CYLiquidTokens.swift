@@ -6,7 +6,8 @@ import SwiftUI
 // card floating on it: no hairline-boxed rows, no dividers inside cards, no default iOS Form. Depth comes from blur,
 // glow and springs, never from colour. Colour is only for status, links and the active theme tint.
 //
-// This file holds the tokens, the theme-tintable ink (`CYLiquidInk`), the canvas and the one press style. The
+// This file holds the tokens, the theme-tintable ink (`CYLiquidInk`) and the one press style. The canvas is the
+// contract `.cyLiquidCanvas(tint:)` in CYLiquidDark.swift. The
 // components live in CYLiquidControls.swift, CYLiquidSurfaces.swift and CYLiquidPopups.swift.
 
 extension CYDS {
@@ -45,16 +46,16 @@ extension CYDS {
 
         /// One-time-code cell.
         static let codeCellRadius: CGFloat = 16
-        /// Grouped card, info card.
-        static let cardRadius: CGFloat = 24
+        /// Grouped card, info card (the contract value, `CYLiquid.cardRadius`).
+        static let cardRadius: CGFloat = CYLiquid.cardRadius
         /// Capsule action card (multi-line section, `1682`).
         static let actionCardRadius: CGFloat = 28
         /// Tile, empty-state card.
         static let tileRadius: CGFloat = 32
         /// Floating dialog.
         static let dialogRadius: CGFloat = 36
-        /// Full-height search sheet.
-        static let searchSheetRadius: CGFloat = 38
+        /// Full-height search sheet (`CYLiquid.sheetRadius`).
+        static let searchSheetRadius: CGFloat = CYLiquid.sheetRadius
         /// Inset (compact) sheet.
         static let insetSheetRadius: CGFloat = 40
         /// Pressed or selected row highlight inside a grouped card.
@@ -70,8 +71,8 @@ extension CYDS {
         static let circleButton: CGFloat = 48
         /// Search pill height.
         static let searchHeight: CGFloat = 48
-        /// Grouped row minimum height.
-        static let rowHeight: CGFloat = 64
+        /// Grouped row minimum height (`CYLiquid.rowHeight`).
+        static let rowHeight: CGFloat = CYLiquid.rowHeight
         /// Leading icon circle in a grouped row.
         static let rowIcon: CGFloat = 44
         /// Timeline node.
@@ -160,39 +161,6 @@ struct CYLiquidInkReader: DynamicProperty {
     init() {}
 
     var wrappedValue: CYLiquidInk { CYLiquidInk(look: look, inThemePlay: inThemePlay) }
-}
-
-// MARK: - Canvas
-
-/// The Liquid canvas: OLED black with one soft ambient light pooled low and centre (warm grey `#2B2926` fading to
-/// black over about 70 % of the height). Inside theme play the light takes the look's accent. Static, so Reduce
-/// Motion needs nothing; Reduce Transparency keeps it (it is a gradient, not a material).
-struct CYLiquidCanvas: View {
-    @CYLiquidInkReader private var ink
-
-    var body: some View {
-        GeometryReader { proxy in
-            ZStack {
-                CYDS.Tone.bg
-                CYAmbientGlow(
-                    color: ink.glow,
-                    radius: max(proxy.size.height, proxy.size.width) * 0.7,
-                    opacity: 1,
-                    center: UnitPoint(x: 0.5, y: 0.92)
-                )
-            }
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
-extension View {
-    /// Puts the Liquid canvas (black plus the low ambient light) behind this page.
-    func cyLiquidCanvas() -> some View {
-        background { CYLiquidCanvas() }
-    }
 }
 
 // MARK: - Press

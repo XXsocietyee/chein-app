@@ -109,7 +109,7 @@ import UIKit
         Group {
             if expanded { expandedBody.transition(content) } else { compactBody.transition(content) }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(CYDS.Tone.onMedia)
         .frame(maxWidth: expanded ? .infinity : nil)
         .background(Color.black, in: RoundedRectangle(cornerRadius: expanded ? 32 : 22, style: .continuous))
         // A pill around the hardware island sits in the status-bar band, where touches don't reach the app; a clear
@@ -162,7 +162,7 @@ import UIKit
             }
             Text(verbatim: style.trailing ?? "")
                 .font(.footnote.weight(.semibold).monospacedDigit())
-                .foregroundStyle(style.leadingColor ?? .white)
+                .foregroundStyle(style.leadingColor ?? CYDS.Tone.onMedia)
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .contentTransition(.numericText())
                 .frame(width: IslandOverlay.compactSide, alignment: hugsHardware ? .trailing : .center)
@@ -244,7 +244,7 @@ import UIKit
             // pair: a white fill with black ink (the brand tint is near-white in dark mode and near-black in light).
             Button(role: action.role) { center.perform(action) } label: { label.foregroundStyle(Color.black) }
                 .buttonStyle(.borderedProminent)
-                .tint(Color.white)
+                .tint(CYDS.Tone.onMedia)
                 .buttonBorderShape(.capsule)
                 .controlSize(.large)
                 .accessibilityIdentifier("island.action.prominent")

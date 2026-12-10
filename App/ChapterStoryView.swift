@@ -448,21 +448,21 @@ import UIKit
                             .fill(storyGround.opacity(0.75))
                             .frame(width: 30, height: 30)
                         Circle()
-                            .strokeBorder(Color.white.opacity(0.28), lineWidth: 1)
+                            .strokeBorder(CYDS.Tone.text.opacity(0.28), lineWidth: 1)
                             .frame(width: 30, height: 30)
                         Circle()
-                            .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+                            .strokeBorder(CYDS.Tone.text.opacity(0.14), lineWidth: 1)
                             .frame(width: 18, height: 18)
                         Image(systemName: "location.north.fill")
                             .imageScale(.small)
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(CYDS.Tone.text)
                             .accessibilityHidden(true)
                     }
                     if let dist = miniMapRadarDistance {
                         Text(verbatim: dist)
                             .cyText(.meta)
                             .monospacedDigit()
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(CYDS.Tone.text)
                             .padding(.trailing, CYDS.Space.x1)
                     }
                 }

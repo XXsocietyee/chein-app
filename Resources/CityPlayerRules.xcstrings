@@ -236,7 +236,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前冻结版本未配置此可选政策，不推断默认值。"
+            "value": "这一版本没有设置这项规则，不按默认值处理。"
           }
         }
       }
@@ -300,7 +300,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前棋盘未配置已发布参与政策。"
+            "value": "这个棋盘还没有公布参与规则。"
           }
         }
       }

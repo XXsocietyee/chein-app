@@ -230,24 +230,24 @@ struct CityPin: View {
                 Image(systemName: "flag.fill").font(.footnote.weight(.bold)).foregroundStyle(CityTokens.bandInk)
             case .other:
                 Circle().fill(Color.black.opacity(0.72)).frame(width: 34, height: 34)
-                Circle().strokeBorder(Color.white, lineWidth: 2).frame(width: 34, height: 34)
-                Image(systemName: "flag").font(.footnote.weight(.bold)).foregroundStyle(.white)
+                Circle().strokeBorder(CYDS.Tone.onMedia, lineWidth: 2).frame(width: 34, height: 34)
+                Image(systemName: "flag").font(.footnote.weight(.bold)).foregroundStyle(CYDS.Tone.onMedia)
             case .open:
                 Circle().fill(Color.black.opacity(0.55)).frame(width: 30, height: 30)
-                Circle().strokeBorder(Color.white.opacity(0.9), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])).frame(width: 30, height: 30)
-                Image(systemName: "plus").font(.caption.weight(.bold)).foregroundStyle(.white)
+                Circle().strokeBorder(CYDS.Tone.onMedia.opacity(0.9), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])).frame(width: 30, height: 30)
+                Image(systemName: "plus").font(.caption.weight(.bold)).foregroundStyle(CYDS.Tone.onMedia)
             case .fogged:
                 // a11y-dt r3: a dark disc under the ring so the unlit pin keeps 3:1 on the light (non-fog) map.
                 Circle().fill(Color.black.opacity(0.55)).frame(width: 26, height: 26)
-                Circle().strokeBorder(Color.white.opacity(0.75), lineWidth: 1.5).frame(width: 26, height: 26)
-                Text(verbatim: "?").cyText(.meta, weight: .bold).foregroundStyle(Color.white.opacity(0.9))
+                Circle().strokeBorder(CYDS.Tone.onMedia.opacity(0.75), lineWidth: 1.5).frame(width: 26, height: 26)
+                Text(verbatim: "?").cyText(.meta, weight: .bold).foregroundStyle(CYDS.Tone.onMedia.opacity(0.9))
             }
         }
         .overlay(alignment: .topTrailing) { badge }
         .frame(width: 44, height: 44)
         .scaleEffect(selected && !reduceMotion ? CYMotion.Scale.pinSelected : 1)
         .opacity(dimmed ? 0.65 : 1)
-        .overlay { if selected && reduceMotion { Circle().strokeBorder(Color.white, lineWidth: 2).frame(width: 42, height: 42) } }
+        .overlay { if selected && reduceMotion { Circle().strokeBorder(CYDS.Tone.onMedia, lineWidth: 2).frame(width: 42, height: 42) } }
         .cyMotion(.snappy, value: selected)
         .cyMotion(.snappy, value: dimmed)
         .contentShape(Rectangle())
@@ -289,11 +289,11 @@ struct CityPinCluster: View {
         Button(action: action) {
             Text(verbatim: "\(count)")
                 .cyText(.numericBody)
-                .foregroundStyle(hasMine ? CityTokens.bandInk : .white)
+                .foregroundStyle(hasMine ? CityTokens.bandInk : CYDS.Tone.onMedia)
                 .frame(minWidth: 34, minHeight: 34)
                 .padding(.horizontal, count > 9 ? 4 : 0)
                 .background(hasMine ? AnyShapeStyle(CityTokens.mine) : AnyShapeStyle(Color.black.opacity(0.72)), in: Capsule())
-                .overlay(Capsule().strokeBorder(Color.white, lineWidth: 2))
+                .overlay(Capsule().strokeBorder(CYDS.Tone.onMedia, lineWidth: 2))
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
@@ -311,9 +311,9 @@ struct CityMapLegend: View {
         let copy = CityCopy(locale: locale)
         HStack(spacing: CYSpacing.md) {
             item(AnyView(Circle().fill(CityTokens.mine).frame(width: 12, height: 12)), copy("我的", "Mine"))
-            item(AnyView(Circle().strokeBorder(Color.white, lineWidth: 1.5).frame(width: 12, height: 12)), copy("别人的", "Others"))
-            item(AnyView(Circle().strokeBorder(Color.white, style: StrokeStyle(lineWidth: 1.5, dash: [2, 2])).frame(width: 12, height: 12)), copy("可圈", "Open"))
-            item(AnyView(Circle().strokeBorder(Color.white.opacity(0.5), lineWidth: 1.5).frame(width: 12, height: 12)), copy("未点亮", "Unlit"))
+            item(AnyView(Circle().strokeBorder(CYDS.Tone.text, lineWidth: 1.5).frame(width: 12, height: 12)), copy("别人的", "Others"))
+            item(AnyView(Circle().strokeBorder(CYDS.Tone.text, style: StrokeStyle(lineWidth: 1.5, dash: [2, 2])).frame(width: 12, height: 12)), copy("可圈", "Open"))
+            item(AnyView(Circle().strokeBorder(CYDS.Tone.text.opacity(0.5), lineWidth: 1.5).frame(width: 12, height: 12)), copy("未点亮", "Unlit"))
         }
         .cyText(.caption)
         .foregroundStyle(palette.textSecondary)

@@ -391,13 +391,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Post authors can approve pending comments. Only comment authors can delete their own comments. Moderator status alone does not grant these actions."
+            "value": "Post authors can approve pending comments. Only the person who wrote a comment can delete it. Being a moderator doesn't add these actions."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "帖文作者可批准待审评论；只有评论作者可删除自己的评论。管理员身份本身不授予这些操作权限。"
+            "value": "帖文作者可以通过待审评论；评论只能由作者本人删除。管理员身份不会额外获得这些操作。"
           }
         }
       }
@@ -471,13 +471,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This operation is disabled. A separately reviewed transport grant is required."
+            "value": "This action isn't available yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此操作已关闭，需另行核准对应传输权限。"
+            "value": "此操作暂未开放。"
           }
         }
       }

@@ -85,7 +85,7 @@ struct PlayWalkChapter: Equatable {
                 .onChange(of: stop?.distanceMeters) { _, distance in noteArrival(distance) }
         }
         .background(Color.black.ignoresSafeArea())
-        .environment(\.colorScheme, .dark)
+        .cyDarkOnlyScreen()
         .cyHaptic(.success, trigger: arrivals)
         .onAppear { heading.start(); UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { heading.stop(); UIApplication.shared.isIdleTimerDisabled = false }
@@ -104,24 +104,24 @@ struct PlayWalkChapter: Equatable {
         let summary = PlayTaskSummaryPresentation(snapshot: snapshot)
         let done = summary.completed ?? 0, total = summary.total ?? 0
         VStack(alignment: .leading, spacing: CYSpacing.xl) {
-            Text("play.walk.title").cyText(.caption).foregroundStyle(.white.opacity(0.6))
+            Text("play.walk.title").cyText(.caption).foregroundStyle(CYDS.Tone.onMedia.opacity(0.6))
             if let chapter { plate(chapter) }
             if total > 0 {
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
                     ProgressView(value: PlayWalkMode.progress(done: done, total: total))
                         .tint(accent)
                         .accessibilityHidden(true)
-                    Text("play.walk.progress \(done) \(total)").cyText(.meta, monospacedDigit: true).foregroundStyle(.white.opacity(0.7))
+                    Text("play.walk.progress \(done) \(total)").cyText(.meta, monospacedDigit: true).foregroundStyle(CYDS.Tone.onMedia.opacity(0.7))
                 }
                 .accessibilityElement(children: .combine)
             }
             Spacer(minLength: 0)
             if let stop { nextStop(stop) } else {
-                Text("play.walk.noStop").cyText(.body).foregroundStyle(.white.opacity(0.7))
+                Text("play.walk.noStop").cyText(.body).foregroundStyle(CYDS.Tone.onMedia.opacity(0.7))
             }
             if let url = (stopAudioURL?.isEmpty == false ? stopAudioURL : chapter?.audioURL), !url.isEmpty {
                 PlatformAudioHost(rawURL: url, scope: mediaScope, makeModel: makeAudio)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(CYDS.Tone.onMedia)
             }
             Button(action: onClose) { Text("play.walk.close") }
                 .buttonStyle(.cy(.secondary))
@@ -136,7 +136,7 @@ struct PlayWalkChapter: Equatable {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
             Text("chapterFlip.meta \(chapter.number) \(max(chapter.total, 1))").cyText(.caption).foregroundStyle(accent)
             if !chapter.title.isEmpty {
-                Text(verbatim: chapter.title).cyText(.pageTitle).foregroundStyle(.white)
+                Text(verbatim: chapter.title).cyText(.pageTitle).foregroundStyle(CYDS.Tone.onMedia)
                     .fontDesign(look?.titleDesign ?? .default)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
@@ -144,14 +144,14 @@ struct PlayWalkChapter: Equatable {
         }
         .padding(CYSpacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+        .background(CYDS.Tone.onMedia.opacity(0.06), in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
     }
 
     private func nextStop(_ stop: PlayHUDNextStop) -> some View {
         let arrived = node.map { pinged.contains($0.id) } ?? false
         return VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            Text(arrived ? "play.walk.arrived" : "playHUD.next").cyText(.meta).foregroundStyle(arrived ? accent : .white.opacity(0.6))
-            Text(verbatim: stop.name).cyText(.sheetTitle).foregroundStyle(.white).lineLimit(3)
+            Text(arrived ? "play.walk.arrived" : "playHUD.next").cyText(.meta).foregroundStyle(arrived ? accent : CYDS.Tone.onMedia.opacity(0.6))
+            Text(verbatim: stop.name).cyText(.sheetTitle).foregroundStyle(CYDS.Tone.onMedia).lineLimit(3)
             HStack(alignment: .firstTextBaseline, spacing: CYSpacing.md) {
                 if let degrees = stop.arrowDegrees {
                     Image(systemName: "location.north.fill")
@@ -162,10 +162,10 @@ struct PlayWalkChapter: Equatable {
                         .accessibilityHidden(true)
                 }
                 if let distance = stop.distanceText {
-                    Text(verbatim: distance).cyText(.dataXL, monospacedDigit: true).foregroundStyle(.white)
+                    Text(verbatim: distance).cyText(.dataXL, monospacedDigit: true).foregroundStyle(CYDS.Tone.onMedia)
                 }
                 if let minutes = PlayWalkMode.minutes(stop.distanceMeters) {
-                    Text("play.walk.minutes \(minutes)").cyText(.meta, monospacedDigit: true).foregroundStyle(.white.opacity(0.7))
+                    Text("play.walk.minutes \(minutes)").cyText(.meta, monospacedDigit: true).foregroundStyle(CYDS.Tone.onMedia.opacity(0.7))
                 }
             }
         }

@@ -22,13 +22,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activities visible to the current viewer. This list does not grant membership, management access or session admission."
+            "value": "Activities you can see. Viewing them doesn't make you a member or sign you up."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅展示当前身份可见的活动。本列表不授予成员、管理或场次参与权限。"
+            "value": "你能看到的活动。查看不会让你成为成员或报名场次。"
           }
         }
       }

@@ -749,7 +749,7 @@ private struct CameraPhotoPlaceholder: View {
                     frameShape
                         .fill(
                             RadialGradient(
-                                colors: [Color.white.opacity(0.06), Color.clear],
+                                colors: [CYDS.Tone.text.opacity(0.06), Color.clear],
                                 center: .center,
                                 startRadius: 12,
                                 endRadius: 148
@@ -760,7 +760,7 @@ private struct CameraPhotoPlaceholder: View {
                     frameShape
                         .strokeBorder(
                             LinearGradient(
-                                colors: [Color.white.opacity(0.18), Color.white.opacity(0.05)],
+                                colors: [CYDS.Tone.text.opacity(0.18), CYDS.Tone.text.opacity(0.05)],
                                 startPoint: .top,
                                 endPoint: .bottom
                             ),
@@ -769,7 +769,7 @@ private struct CameraPhotoPlaceholder: View {
                 }
 
             CameraViewfinderBrackets()
-                .stroke(Color.white.opacity(0.65), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                .stroke(CYDS.Tone.text.opacity(0.65), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                 .accessibilityHidden(true)
 
             centerReticle
@@ -781,16 +781,16 @@ private struct CameraPhotoPlaceholder: View {
                     HStack(spacing: CYDS.Space.x1) {
                         Image(systemName: "arrow.trianglehead.2.counterclockwise")
                             .cyText(.caption, weight: .semibold)
-                            .foregroundStyle(Color.white.opacity(0.75))
+                            .foregroundStyle(CYDS.Tone.text.opacity(0.75))
                             .accessibilityHidden(true)
                         Text("playkit.photo.triesLeft \(triesLeft)")
                             .cyText(.caption, weight: .semibold, monospacedDigit: true)
-                            .foregroundStyle(Color.white.opacity(0.92))
+                            .foregroundStyle(CYDS.Tone.text.opacity(0.92))
                     }
                     .padding(.horizontal, CYDS.Space.x3)
                     .padding(.vertical, CYDS.Space.x1 + 2)
                     .cyGlass(in: Capsule(style: .continuous))
-                    .overlay(Capsule(style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+                    .overlay(Capsule(style: .continuous).strokeBorder(CYDS.Tone.text.opacity(0.16), lineWidth: 1))
                     .padding(.bottom, CYDS.Space.x4)
                 }
             }
@@ -804,23 +804,23 @@ private struct CameraPhotoPlaceholder: View {
     private var centerReticle: some View {
         ZStack {
             Circle()
-                .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+                .strokeBorder(CYDS.Tone.text.opacity(0.12), lineWidth: 1)
                 .frame(width: 92, height: 92)
             Rectangle()
-                .fill(Color.white.opacity(0.16))
+                .fill(CYDS.Tone.text.opacity(0.16))
                 .frame(width: 112, height: 1)
             Rectangle()
-                .fill(Color.white.opacity(0.16))
+                .fill(CYDS.Tone.text.opacity(0.16))
                 .frame(width: 1, height: 112)
             Circle()
-                .fill(Color.white.opacity(0.08))
+                .fill(CYDS.Tone.text.opacity(0.08))
                 .frame(width: 64, height: 64)
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.24), lineWidth: 1))
+                .overlay(Circle().strokeBorder(CYDS.Tone.text.opacity(0.24), lineWidth: 1))
                 .cyGlass(in: Circle())
                 .overlay {
                     Image(systemName: "camera.fill")
                         .cyText(.sectionTitle)
-                        .foregroundStyle(Color.white.opacity(0.92))
+                        .foregroundStyle(CYDS.Tone.text.opacity(0.92))
                 }
         }
     }
@@ -856,11 +856,11 @@ extension PlayKitScreen {
                 HStack(alignment: .top, spacing: CYDS.Space.x2) {
                     Image(systemName: "viewfinder")
                         .cyText(.label)
-                        .foregroundStyle(Color.white.opacity(0.72))
+                        .foregroundStyle(CYDS.Tone.text.opacity(0.72))
                         .accessibilityHidden(true)
                     Text(verbatim: note)
                         .cyText(.body)
-                        .foregroundStyle(Color.white.opacity(0.90))
+                        .foregroundStyle(CYDS.Tone.text.opacity(0.90))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -868,13 +868,13 @@ extension PlayKitScreen {
                 .padding(.vertical, CYDS.Space.x3)
                 .background(
                     RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
-                        .fill(Color.white.opacity(0.05))
+                        .fill(CYDS.Tone.text.opacity(0.05))
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
                         .strokeBorder(
                             LinearGradient(
-                                colors: [Color.white.opacity(0.20), Color.white.opacity(0.04)],
+                                colors: [CYDS.Tone.text.opacity(0.20), CYDS.Tone.text.opacity(0.04)],
                                 startPoint: .top,
                                 endPoint: .bottom
                             ),

@@ -25,7 +25,7 @@ public extension EnvironmentValues {
             else {
                 // a11y-dt r3: the circle is a fixed size (28-56 pt), so the initial stops at Large instead of being cut by
                 // the circle clip at AX sizes; the avatar is decorative (the name beside it is the label).
-                Text(verbatim: member.initial).font(.title3.weight(.semibold)).foregroundStyle(.white)
+                Text(verbatim: member.initial).font(.title3.weight(.semibold)).foregroundStyle(CYDS.Tone.onMedia)
                     .dynamicTypeSize(...DynamicTypeSize.large)
             }
         }

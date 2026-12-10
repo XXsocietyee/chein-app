@@ -354,7 +354,7 @@ import SwiftUI
                                 colors: [
                                     CYDS.Tone.link.opacity(0.24),
                                     CYDS.Tone.success.opacity(0.18),
-                                    Color.white.opacity(0.10)
+                                    CYDS.Tone.text.opacity(0.10)
                                 ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
@@ -365,7 +365,7 @@ import SwiftUI
             )
             .overlay(
                 shape.strokeBorder(
-                    isPlaced ? Color.white.opacity(0.28) : CYDS.Tone.hairline,
+                    isPlaced ? CYDS.Tone.text.opacity(0.28) : CYDS.Tone.hairline,
                     style: StrokeStyle(lineWidth: isPlaced ? 1.2 : 1, dash: isPlaced ? [] : [4, 4])
                 )
             )
@@ -461,7 +461,7 @@ import SwiftUI
             .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
+                    .strokeBorder(CYDS.Tone.text.opacity(0.18), lineWidth: 1)
             )
 
             ScrollView(.horizontal, showsIndicators: false) {
@@ -740,7 +740,7 @@ import SwiftUI
                             .frame(width: 64, height: 64)
                             .overlay(
                                 Circle()
-                                    .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                                    .strokeBorder(CYDS.Tone.text.opacity(0.22), lineWidth: 1)
                             )
                         Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                             .cyText(.cardTitle)

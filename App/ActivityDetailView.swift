@@ -619,7 +619,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("activity.detail.name")
                 .cyHeroTitleRise()
-            ExploreStartsInLine(startRaw: summary.startDate, endRaw: summary.endDate, tint: Color.white)
+            ExploreStartsInLine(startRaw: summary.startDate, endRaw: summary.endDate, tint: CYDS.Tone.text)
             if let when = E1ActivityWhen.text(summary: summary, locale: locale, timeZone: shareTimeZone) {
                 Text("activity.hero.when \(when)")
                     .cyText(.meta)

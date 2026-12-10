@@ -66,7 +66,7 @@ struct CityBoardView: View {
             ForEach(mine) { place in
                 MapPolygon(coordinates: place.cell())
                     .foregroundStyle(CityTokens.district(place.districtIndex).opacity(place.ownership == .open ? 0.0 : 0.22))
-                    .stroke(place.ownership == .open ? Color.white.opacity(0.4) : CityTokens.district(place.districtIndex), lineWidth: 1.5)
+                    .stroke(place.ownership == .open ? CYDS.Tone.onMedia.opacity(0.4) : CityTokens.district(place.districtIndex), lineWidth: 1.5)
                 Annotation("", coordinate: place.clCoordinate) { CityPin(place: place) }.annotationTitles(.hidden)
             }
         }

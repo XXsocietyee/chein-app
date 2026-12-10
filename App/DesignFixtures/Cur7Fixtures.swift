@@ -36,7 +36,7 @@ enum Cur7Fixtures {
             }
             .accessibilityElement(children: .contain)
             .themeDomain(merchant ? .merchant : .player)
-            .preferredColorScheme(merchant ? .light : .dark)
+            .cyFixtureAppearance(merchant ? .light : .dark)
         )
     }
 

@@ -424,6 +424,8 @@ struct CYSearchSheet<Results: View>: View {
     private let prompt: Text
     private let onClose: () -> Void
     private let onSubmit: () -> Void
+    private let promptWhenEmpty: Bool
+    private let autoFocus: Bool
     private let results: Results
 
     init(
@@ -437,19 +439,39 @@ struct CYSearchSheet<Results: View>: View {
         self.prompt = prompt
         self.onClose = onClose
         self.onSubmit = onSubmit
+        self.promptWhenEmpty = false
+        self.autoFocus = false
+        self.results = results()
+    }
+
+    /// The Liquid contract signature (CYLiquidDark.swift): the field takes focus on appear and, while the query is
+    /// empty, the sheet shows `CYSearchPromptRow` instead of `results`.
+    init(text: Binding<String>, prompt: LocalizedStringKey, onClose: @escaping () -> Void, @ViewBuilder results: () -> Results) {
+        self._query = text
+        self.prompt = Text(prompt)
+        self.onClose = onClose
+        self.onSubmit = {}
+        self.promptWhenEmpty = true
+        self.autoFocus = true
         self.results = results()
     }
 
     var body: some View {
         VStack(spacing: CYDS.Space.x4) {
             HStack(spacing: CYDS.Space.x3) {
-                CYSearchPill(prompt: prompt, text: $query, onSubmit: onSubmit)
+                CYSearchPill(prompt: prompt, text: $query, autoFocus: autoFocus, onSubmit: onSubmit)
                 CYCircleButton.close(action: onClose)
             }
             .padding(.horizontal, CYDS.Liquid.margin)
             .padding(.top, CYDS.Liquid.margin)
             ScrollView {
-                results
+                Group {
+                    if promptWhenEmpty && query.isEmpty {
+                        CYSearchPromptRow()
+                    } else {
+                        results
+                    }
+                }
                     .padding(.horizontal, CYDS.Liquid.margin)
                     .padding(.bottom, CYDS.Liquid.groupGap)
             }

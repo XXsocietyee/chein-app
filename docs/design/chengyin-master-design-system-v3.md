@@ -233,8 +233,8 @@
 | `circleFill` + `stroke` | `#1C1C1E` + 0.5 pt `#FFFFFF14` | 圆形顶栏按钮、次按钮描边 |
 | `disabledFill` / `disabledLabel` | `#3A3A3C` / `#FFFFFF59` | 主按钮禁用 |
 | `inlineLink` | `#5E8BFF` | 副标题、信息卡、法律说明里的行内链接（文字链按钮仍用 `Tone.link`） |
-| `glow` | `#2B2926` | 画布底部环境光（`CYLiquidCanvas` / `.cyLiquidCanvas()`） |
-| 圆角 | 输入框 / 按钮 = Capsule；验证码格 16；卡片 24；胶囊卡 28；磁贴 / 空状态卡 32；对话框 36；搜索浮层 38；内嵌浮层 40 | |
+| `glow` | `#2B2926` | 画布底部环境光（契约 `.cyLiquidCanvas(tint:)`，`App/DesignSystem/CYLiquidDark.swift`） |
+| 圆角 | 输入框 / 按钮 = Capsule；验证码格 16；卡片 = `CYLiquid.cardRadius`（26）；胶囊卡 28；磁贴 / 空状态卡 32；对话框 36；搜索浮层 38；内嵌浮层 40 | |
 | 尺寸 | 输入框 58；按钮 56；圆形按钮 48；搜索胶囊 48；行 ≥ 64；行首图标 44；时间线节点 40 | 均为最小值，Dynamic Type 下随字号增长（`@ScaledMetric`） |
 | 间距 | 页边 16；卡内 16–20；字段间 16；组间 24；对话框离屏 20；内嵌浮层离边 16 | |
 
@@ -248,8 +248,8 @@
 | 2 | `CYLargeTitleHeader` / `CYLargeTitleScroll` / `CYTopBlurBand` | 1694、1700、1706、1707 → 1708、1709 | 34 pt 粗体左对齐大标题 + 15 pt 灰副标题（行内 `#5E8BFF` 链接）；滚走后中间淡入 17 pt 小标题，下面是渐进模糊带（导航栏内用 principal + 柔和滚动边缘） |
 | 3 | `CYPillField`（`.text` `.number` `.decimal` `.email` `.phone` `.money`）/ `CYSearchPill` | 1694、1699–1704、1709 | 58 pt 胶囊；空时 17 pt 占位，聚焦或有值时缩成 13 pt 顶部浮动标签；`⊗` 只在聚焦且有字时出现；下方左侧说明（「选填」）右侧计数「11/50」；错误态红底 + `exclamationmark.circle` + 红字；金额式标签在左值在右（`valueTrailing` + `prefix: "¥"`）；搜索式前置放大镜、0.5 pt 描边、无底色 |
 | 4 | `CYSegmentedPillFields` / `CYCodeField` | 1696–1697；Revolut「Check your messages」 | 等宽一行（月 / 日 / 年）；验证码 6 格 3–3 分组，当前格更亮带呼吸光标（减少动效下静止），整行是一个文本框（粘贴、短信自动填充、VoiceOver） |
-| 5 | `CYPrimaryButton` / `CYSecondaryButton` / `CYLiquidButtonStyle`（`.primary` `.secondary` `.destructive` `.raised`）/ `.cyBottomCTA(legal:)` | 1688、1689、1694、1695、1704、1706、1708 | 56 pt 白胶囊 17 pt 中黑字；禁用 `#3A3A3C` + 暗字；加载时转圈替代文字、按钮不消失；次按钮 `#1C1C1E` + 细描边；底部 CTA 距安全区 / 键盘 16 pt，随键盘上移，可带 13 pt 居中法律说明 |
-| 6 | `CYGroupedCard` + `CYGroupedRow` / `CYGroupedRowLabel` / `CYInfoRow` / `CYChecklistRow` | 1701、1704、1706、1707 | 一张大卡装多行，无分隔线；行 = 44 pt 灰圆图标 + 17 pt 标题 + 灰值 / 箭头；按下或选中 = 内缩圆角浅色高亮；信息行 24 pt 图标 + 标题 + 15 pt 灰正文含链接；清单行 `checkmark` + 17 pt |
+| 5 | `CYPrimaryButton` / `CYSecondaryButton` / `CYLiquidButtonStyle`（`.primary` `.secondary` `.destructive` `.raised`）/ 契约 `.cyBottomCTA { }` 与带法律说明的 `.cyBottomCTA(legal:)` | 1688、1689、1694、1695、1704、1706、1708 | 56 pt 白胶囊 17 pt 中黑字；禁用 `#3A3A3C` + 暗字；加载时转圈替代文字、按钮不消失；次按钮 `#1C1C1E` + 细描边；底部 CTA 距安全区 / 键盘 16 pt，随键盘上移，可带 13 pt 居中法律说明 |
+| 6 | `CYGroupedCard`（契约）+ `CYGroupedRow` / `CYGroupedRowLabel` / `CYInfoRow` / `CYChecklistRow`（契约行 `CYCardRow` 亦可） | 1701、1704、1706、1707 | 一张大卡装多行，无分隔线；行 = 44 pt 灰圆图标 + 17 pt 标题 + 灰值 / 箭头；按下或选中 = 内缩圆角浅色高亮；信息行 24 pt 图标 + 标题 + 15 pt 灰正文含链接；清单行 `checkmark` + 17 pt |
 | 7 | `CYFloatingDialog` + `.cyFloatingDialog(isPresented:dismissible:)` | Revolut「Confirm your number」 | 第 1 类玻璃浮卡：离屏 20 pt、圆角 36、页面模糊并压暗；居中图标 + 22 pt 标题 + 13 pt 灰正文；白主按钮在上、灰次按钮在下；从 0.92 + 模糊弹入，退场不过冲 |
 | 8 | `CYInsetSheet` + `.cyInsetSheet(isPresented:dismissible:)` | 1711 | 第 2 类紧凑浮层：离两侧与底边 16 pt、圆角 40、拖拽条、居中粗标题、正文、单个白色「知道了」；页面压暗约 45 %；下拉 / 点外部关闭 |
 | 9 | `CYSearchSheet` + `.cySearchSheet(isPresented:query:)` / `CYSearchPromptRow` | 1698、1701 | 全高 `#1C1C1E` 浮层、圆角 38；搜索胶囊与 `✕` 圆按钮同一行；结果放在一张 `CYGroupedCard`；空查询显示「输入关键词，查看结果」 |
@@ -261,7 +261,11 @@
 
 动效：聚焦填充 0.2 s 变亮；浮动标签用标准弹簧；对话框 / 浮层用柔和弹簧缩放 + 模糊入场；底部 CTA 随键盘；减少动效时一律交叉淡入。只有触感，没有声音。
 
-### 11.3 旧组件改道（调用处不用改）
+### 11.3 与契约文件的关系
+
+`App/DesignSystem/CYLiquidDark.swift` 是各页面线共用的签名契约（`CYLiquid`、`.cyLiquidCanvas(tint:)`、`.cyBottomCTA`、`.cyLargeTitle`、`CYGroupedCard`、`CYCardRow`、`CYPickerSheet`，以及 `CYCapsuleActionRow(systemImage:title:actionTitle:action:)`、`CYCodeField(code:length:)`、`CYSearchSheet(text:prompt:onClose:results:)`）。后三个类型的实现在本节组件文件里，契约签名作为它们的初始化方法保留，行为不变（验证码框、搜索框出现即聚焦；搜索为空时显示提示行）。签名只增不改。
+
+### 11.3a 旧组件改道（调用处不用改）
 
 | 旧组件 | 现在由谁绘制 |
 | :--- | :--- |
@@ -272,14 +276,13 @@
 | `CYRevolutPickerSheet` | `CYSearchSheet` + `CYGroupedCard` / `CYGroupedRow` |
 | `CYRevolutConfirmModal` / `.cyRevolutConfirmModal` | `CYFloatingDialog` / `.cyFloatingDialog`（约 20 处确认弹窗） |
 | `CYRevolutBottomInfoCard` / `.cyRevolutBottomInfoCard` | `CYInsetSheet` / `.cyInsetSheet` |
-| `CYGroupedSectionCard` | 圆角改为 `CYDS.Liquid.cardRadius`（24） |
-| `CYAmbientGlow` | 新增 `center` 参数（默认 `.center`），供画布底部光晕使用 |
+| `CYGroupedSectionCard` | 圆角改为 `CYDS.Liquid.cardRadius`（= `CYLiquid.cardRadius`） |
 
 ### 11.4 已迁移页面（示范）
 
 - 手机号 + 验证码登录（`PhoneSignInForm`，`App/AuthChannelView.swift`）：大标题、国家码胶囊 + 手机号胶囊、发送验证码次按钮（发送中转圈）、验证码格、底部白色主按钮与法律说明随键盘。
 - 资料编辑字段页（`App/ProfileTextFieldEditor.swift`）：Liquid 画布、胶囊 / 卡片输入框、底部主按钮随键盘。
-- 设置根页（`App/SettingsSupportSections.swift` 的 `SettingsTileLabelStyle`）：彩色方块图标改为 44 pt 灰圆白色图标；分组卡圆角 24。
+- 设置根页（`App/SettingsSupportSections.swift` 的 `SettingsTileLabelStyle`）：彩色方块图标改为 44 pt 灰圆白色图标；分组卡圆角跟随 `CYLiquid.cardRadius`。
 - 搜索（`App/GlobalSearchView.swift`）：搜索框改为 `CYSearchPill`；无结果改为 `CYLiquidEmptyState`。
 - 确认弹窗：`.cyRevolutConfirmModal` 全部调用处（含设置页退出登录）改为 `CYFloatingDialog`。
 - 首页底栏：是原生 `TabView`（`CYDomainTabBar`），不是自绘底栏，按规则不替换。

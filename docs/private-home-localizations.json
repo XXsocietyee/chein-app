@@ -164,8 +164,8 @@
     "zh-Hans": "不使用设备定位或后台追踪。审核并确认私人变更后才会保存。"
   },
   "privateHome.map.issue.providerUnverified": {
-    "en": "Map selection is unavailable: this provider’s coordinate datum and regional rendering have not been verified for private home. Use manual WGS84 entry instead.",
-    "zh-Hans": "地图选点不可用：尚未验证此提供方用于私人家园的坐标基准及地区地图显示。请改用手动输入 WGS84 坐标。"
+    "en": "Picking on the map isn't available for your home spot yet. Enter the coordinates (WGS84) by hand instead.",
+    "zh-Hans": "家园位置暂不支持在地图上选点，请手动输入坐标（WGS84）。"
   },
   "privateHome.map.issue.datumUnsupported": {
     "en": "This point is not verified WGS84. No coordinate conversion is performed; it cannot be saved.",

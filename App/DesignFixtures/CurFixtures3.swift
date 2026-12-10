@@ -59,7 +59,7 @@ private enum Cur3 {
         }
         .environment(\.locale, Cur3.locale(zh))
         .themeDomain(.player)
-        .preferredColorScheme(.dark)
+        .cyFixtureAppearance(.dark)
     }
 }
 

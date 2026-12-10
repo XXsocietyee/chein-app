@@ -231,6 +231,7 @@
         "MasterSevenDayLaunchCommandCenterViewTests",
         "MemberAssetsBalanceFoldTests",
         "MemberIdentityAvatarHostTests",
+        "MemberMoneyWxsCopyTests",
         "MemberRecordsBadgeRowTests",
         "MemberReportProgressReadHostTests",
         "MemberScoreAppealReadHostTests",

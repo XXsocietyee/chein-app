@@ -10,6 +10,7 @@
 # Narrow a run with environment variables (forwarded to the test runner as TEST_RUNNER_<NAME>):
 #   FIXTURE_SHOTS_ONLY=d2-home,d2-me   FIXTURE_SHOTS_PREFIX=city-,roam-   FIXTURE_SHOTS_PLAYER_ONLY=1
 #   FIXTURE_SHOTS_SHARD=1/4            FIXTURE_SHOTS_SETTLE=1.5
+#   FIXTURE_SHOTS_APPEARANCE=light|dark (default: each fixture's shipping appearance)
 # Set SKIP_BUILD=1 to reuse the last build-for-testing in DERIVED_DATA (default build/fixture-shots/DerivedData).
 # Example: FIXTURE_SHOTS_PREFIX=d2- tools/export_fixture_screenshots.sh "$(xcrun simctl list devices booted -j | jq -r '.devices[][]|.udid' | head -1)" en
 set -euo pipefail
@@ -40,7 +41,7 @@ if [[ $LANGS == all ]]; then LANG_LIST=(zh-Hans en en-pseudo); else LANG_LIST=("
 for lang in "${LANG_LIST[@]}"; do method_for "$lang" >/dev/null; done
 
 export TEST_RUNNER_FIXTURE_SHOTS=1
-for name in FIXTURE_SHOTS_ONLY FIXTURE_SHOTS_PREFIX FIXTURE_SHOTS_PLAYER_ONLY FIXTURE_SHOTS_SHARD FIXTURE_SHOTS_SETTLE; do
+for name in FIXTURE_SHOTS_ONLY FIXTURE_SHOTS_PREFIX FIXTURE_SHOTS_PLAYER_ONLY FIXTURE_SHOTS_SHARD FIXTURE_SHOTS_SETTLE FIXTURE_SHOTS_APPEARANCE; do
   if [[ -n ${!name:-} ]]; then export "TEST_RUNNER_${name}=${!name}"; fi
 done
 

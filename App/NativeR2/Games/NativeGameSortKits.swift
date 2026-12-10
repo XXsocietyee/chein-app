@@ -215,7 +215,7 @@ extension PlayKitScreen {
                     .foregroundStyle(CYDS.Tone.onAccent)
             } else {
                 Circle().fill(CYDS.Tone.raised)
-                Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+                Circle().strokeBorder(CYDS.Tone.text.opacity(0.14), lineWidth: 1)
                 Text(verbatim: String(index + 1))
                     .cyText(.label, weight: .bold)
                     .monospacedDigit()

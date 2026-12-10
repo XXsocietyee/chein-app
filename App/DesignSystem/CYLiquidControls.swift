@@ -239,10 +239,9 @@ struct CYSecondaryButton: View {
 // MARK: - Bottom CTA
 
 extension View {
-    /// Pins the page's buttons 16 pt above the safe area, or above the keyboard: they ride the keyboard because the
-    /// inset follows the keyboard safe area. An optional 13 pt legal line sits centred above them (`1706`); inline
-    /// markdown links in it take the Liquid link colour.
-    func cyBottomCTA<CTA: View>(legal: LocalizedStringKey? = nil, @ViewBuilder _ cta: () -> CTA) -> some View {
+    /// The contract `cyBottomCTA(_:)` (CYLiquidDark.swift) with a 13 pt legal line centred above the buttons (`1706`);
+    /// inline markdown links in it take the Liquid link colour. Pinned 16 pt above the safe area or the keyboard.
+    func cyBottomCTA<CTA: View>(legal: LocalizedStringKey, @ViewBuilder _ cta: () -> CTA) -> some View {
         safeAreaInset(edge: .bottom, spacing: 0) {
             CYBottomCTA(legal: legal, content: cta())
         }
@@ -537,6 +536,7 @@ struct CYSearchPill: View {
     private let prompt: Text
     @Binding private var text: String
     private let identifier: String?
+    private let autoFocus: Bool
     private let onSubmit: () -> Void
 
     @FocusState private var focused: Bool
@@ -545,17 +545,19 @@ struct CYSearchPill: View {
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = CYDS.Liquid.searchHeight
 
     /// `identifier` goes on the text field itself (UI tests type into it).
-    init(_ prompt: LocalizedStringKey = "liquid.search.prompt", text: Binding<String>, identifier: String? = nil, onSubmit: @escaping () -> Void = {}) {
+    init(_ prompt: LocalizedStringKey = "liquid.search.prompt", text: Binding<String>, identifier: String? = nil, autoFocus: Bool = false, onSubmit: @escaping () -> Void = {}) {
         self.prompt = Text(prompt)
         self._text = text
         self.identifier = identifier
+        self.autoFocus = autoFocus
         self.onSubmit = onSubmit
     }
 
-    init(prompt: Text, text: Binding<String>, identifier: String? = nil, onSubmit: @escaping () -> Void = {}) {
+    init(prompt: Text, text: Binding<String>, identifier: String? = nil, autoFocus: Bool = false, onSubmit: @escaping () -> Void = {}) {
         self.prompt = prompt
         self._text = text
         self.identifier = identifier
+        self.autoFocus = autoFocus
         self.onSubmit = onSubmit
     }
 
@@ -597,6 +599,7 @@ struct CYSearchPill: View {
         .overlay { Capsule().strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline) }
         .contentShape(Capsule())
         .onTapGesture { focused = true }
+        .onAppear { if autoFocus { focused = true } }
         .animation(reduceMotion ? nil : .easeOut(duration: CYDS.Liquid.focusDuration), value: focused)
         .animation(reduceMotion ? nil : CYMotion.snappy, value: text.isEmpty)
     }
@@ -628,6 +631,7 @@ struct CYCodeField: View {
     @Binding private var code: String
     private let length: Int
     private let error: Text?
+    private let autoFocus: Bool
     private let onComplete: ((String) -> Void)?
 
     @FocusState private var focused: Bool
@@ -636,17 +640,21 @@ struct CYCodeField: View {
     @CYLiquidInkReader private var ink
     @ScaledMetric(relativeTo: .title2) private var cellHeight: CGFloat = CYDS.Liquid.codeCellHeight
 
-    init(code: Binding<String>, length: Int = 6, error: LocalizedStringKey? = nil, onComplete: ((String) -> Void)? = nil) {
+    /// `init(code:length:)` is the Liquid contract signature (CYLiquidDark.swift); like the contract it takes focus
+    /// when it appears unless `autoFocus` is false.
+    init(code: Binding<String>, length: Int = 6, error: LocalizedStringKey? = nil, autoFocus: Bool = true, onComplete: ((String) -> Void)? = nil) {
         self._code = code
         self.length = max(length, 1)
         self.error = error.map { Text($0) }
+        self.autoFocus = autoFocus
         self.onComplete = onComplete
     }
 
-    init(code: Binding<String>, length: Int = 6, verbatimError: String?, onComplete: ((String) -> Void)? = nil) {
+    init(code: Binding<String>, length: Int = 6, verbatimError: String?, autoFocus: Bool = true, onComplete: ((String) -> Void)? = nil) {
         self._code = code
         self.length = max(length, 1)
         self.error = verbatimError.flatMap { $0.isEmpty ? nil : Text(verbatim: $0) }
+        self.autoFocus = autoFocus
         self.onComplete = onComplete
     }
 
@@ -671,6 +679,7 @@ struct CYCodeField: View {
             }
             .contentShape(Rectangle())
             .onTapGesture { focused = true }
+            .onAppear { if autoFocus { focused = true } }
             if let error {
                 Label {
                     error
@@ -948,7 +957,7 @@ struct CYKeypad: View {
                 CYPillField("liquid.gallery.field.day", text: .constant("26"), kind: .number)
                 CYPillField("liquid.gallery.field.year", text: .constant(""), kind: .number)
             }
-            CYCodeField(code: .constant("128"))
+            CYCodeField(code: .constant("128"), autoFocus: false)
             CYPrimaryButton("liquid.gallery.button.continue") {}
             CYPrimaryButton("liquid.gallery.button.continue", isLoading: true) {}
             CYSecondaryButton("liquid.gallery.button.notNow") {}

@@ -27,9 +27,9 @@ struct QuestifyApp: App {
                 if let designFixture = AppStoreScreenshotHarness.mountedFixtureID(arguments: ProcessInfo.processInfo.arguments) ?? fixtureArgument("--design-fixture") {
                     // Shared views inside fixtures (wallet, club me pages) read `@EnvironmentObject AppSession`.
                     if let session = sessionContainer.session {
-                        DesignFixtureRegistry.make(designFixture).environmentObject(session)
+                        DesignFixtureRegistry.make(designFixture).environmentObject(session).cyFixtureAppearance(nil)
                     } else {
-                        DesignFixtureRegistry.make(designFixture)
+                        DesignFixtureRegistry.make(designFixture).cyFixtureAppearance(nil)
                     }
                 } else if ProcessInfo.processInfo.arguments.contains("--owner-draft-fixture") {
                     OwnerDraftFixtureHost(mode: fixtureArgument("--owner-draft-fixture") ?? "ready")

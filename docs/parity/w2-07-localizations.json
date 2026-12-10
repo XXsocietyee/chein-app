@@ -679,7 +679,7 @@
   },
   {
     "key": "topicXcx.cta.ticketWallet",
-    "en": "Purchased · see your ticket in the ticket wallet",
+    "en": "Open ticket wallet",
     "zh-Hans": "去票夹 · 查看我的票"
   },
   {
@@ -699,7 +699,7 @@
   },
   {
     "key": "topicXcx.cta.locked.7",
-    "en": "Awaiting approval · not on sale",
+    "en": "In review · Soon",
     "zh-Hans": "立项待审 · 未开售"
   },
   {

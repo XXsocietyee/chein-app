@@ -73,7 +73,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
                         .cyText(.body)
                         .padding(.horizontal, CYSpacing.lg).frame(minHeight: 48)
                         .background(Capsule().fill(CYDS.Tone.card))
-                        .overlay(Capsule().strokeBorder(wrong ? CYColor.dangerText : Color.white.opacity(0.18)))
+                        .overlay(Capsule().strokeBorder(wrong ? CYColor.dangerText : CYDS.Tone.text.opacity(0.18)))
                         .frame(maxWidth: 320)
                         .disabled(!enabled)
                         .accessibilityLabel(Text("playkit.hangman.wholeField"))
@@ -90,7 +90,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
                         .cyText(.body)
                         .padding(.horizontal, CYSpacing.lg).frame(minHeight: 48)
                         .background(Capsule().fill(CYDS.Tone.card))
-                        .overlay(Capsule().strokeBorder(wrong || overLimit ? CYColor.dangerText : Color.white.opacity(0.18)))
+                        .overlay(Capsule().strokeBorder(wrong || overLimit ? CYColor.dangerText : CYDS.Tone.text.opacity(0.18)))
                         .frame(maxWidth: 280)
                         .disabled(!enabled)
                         .accessibilityLabel(Text(verbatim: locale.pick("逐字猜词输入框", "Word guess input")))
@@ -337,14 +337,14 @@ typealias PlayKitAccusationWrite = (String) -> Void
                     shape.strokeBorder(
                         projection.solved
                             ? CYNight.verify
-                            : (given ? CYNight.lanternHot.opacity(0.55) : (active ? Color.white : Color.white.opacity(0.18))),
+                            : (given ? CYNight.lanternHot.opacity(0.55) : (active ? CYDS.Tone.text : CYDS.Tone.text.opacity(0.18))),
                         lineWidth: active ? 1.5 : 1
                     )
                 )
                 .shadow(
                     color: projection.solved
                         ? CYNight.verify.opacity(0.35)
-                        : (given ? CYNight.lantern.opacity(0.28) : (active ? Color.white.opacity(0.32) : .clear)),
+                        : (given ? CYNight.lantern.opacity(0.28) : (active ? CYDS.Tone.text.opacity(0.32) : .clear)),
                     radius: 10,
                     y: 0
                 )
@@ -558,9 +558,9 @@ typealias PlayKitAccusationWrite = (String) -> Void
                     shape.fill(
                         LinearGradient(
                             colors: [
-                                Color.white.opacity(used ? 0.02 : 0.14),
-                                Color.white.opacity(used ? 0.0 : 0.03),
-                                Color.black.opacity(used ? 0.0 : 0.20),
+                                CYDS.Tone.text.opacity(used ? 0.02 : 0.14),
+                                CYDS.Tone.text.opacity(used ? 0.0 : 0.03),
+                                CYDS.Tone.bg.opacity(used ? 0.0 : 0.20),
                             ],
                             startPoint: .top,
                             endPoint: .bottom
@@ -571,8 +571,8 @@ typealias PlayKitAccusationWrite = (String) -> Void
                     shape.strokeBorder(
                         LinearGradient(
                             colors: [
-                                Color.white.opacity(used ? 0.06 : 0.24),
-                                Color.white.opacity(used ? 0.03 : 0.06),
+                                CYDS.Tone.text.opacity(used ? 0.06 : 0.24),
+                                CYDS.Tone.text.opacity(used ? 0.03 : 0.06),
                             ],
                             startPoint: .top,
                             endPoint: .bottom
@@ -619,7 +619,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
                 .frame(height: CYDS.Size.button)
                 .background(CYDS.Tone.card.opacity(active ? 0.72 : 0.42), in: Capsule())
                 .cyGlass(in: Capsule())
-                .overlay(Capsule().strokeBorder(Color.white.opacity(active ? 0.18 : 0.08), lineWidth: 0.5))
+                .overlay(Capsule().strokeBorder(CYDS.Tone.text.opacity(active ? 0.18 : 0.08), lineWidth: 0.5))
         }
         .buttonStyle(.plain)
         .disabled(!active)
@@ -641,7 +641,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
                 .overlay(
                     Capsule().strokeBorder(active ? Color.clear : CYDS.Tone.hairline, lineWidth: 0.5)
                 )
-                .shadow(color: active ? Color.white.opacity(0.22) : .clear, radius: 10, y: 2)
+                .shadow(color: active ? CYDS.Tone.text.opacity(0.22) : .clear, radius: 10, y: 2)
         }
         .buttonStyle(.plain)
         .disabled(!active)
@@ -674,7 +674,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
                     .frame(minWidth: width, minHeight: height)
                 if isActive && !fixed && text == nil {
                     Capsule()
-                        .fill(Color.white.opacity(0.8))
+                        .fill(CYDS.Tone.text.opacity(0.8))
                         .frame(width: 16, height: 2)
                         .padding(.bottom, 8)
                         .accessibilityHidden(true)
@@ -694,7 +694,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
                     shape.fill(CYDS.Tone.raised)
                     shape.fill(
                         LinearGradient(
-                            colors: [Color.white.opacity(0.10), Color.clear],
+                            colors: [CYDS.Tone.text.opacity(0.10), Color.clear],
                             startPoint: .top,
                             endPoint: .bottom
                         )
@@ -714,17 +714,17 @@ typealias PlayKitAccusationWrite = (String) -> Void
                         lineWidth: 1
                     )
                 } else if isActive {
-                    shape.strokeBorder(Color.white, lineWidth: 1.5)
+                    shape.strokeBorder(CYDS.Tone.text, lineWidth: 1.5)
                 } else if filled {
-                    shape.strokeBorder(Color.white.opacity(0.75), lineWidth: 1.5)
+                    shape.strokeBorder(CYDS.Tone.text.opacity(0.75), lineWidth: 1.5)
                 } else {
-                    shape.strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
+                    shape.strokeBorder(CYDS.Tone.text.opacity(0.18), lineWidth: 1)
                 }
             }
             .shadow(
                 color: fixed
                     ? CYNight.lantern.opacity(0.32)
-                    : (isActive ? Color.white.opacity(0.34) : (filled ? Color.white.opacity(0.16) : .clear)),
+                    : (isActive ? CYDS.Tone.text.opacity(0.34) : (filled ? CYDS.Tone.text.opacity(0.16) : .clear)),
                 radius: 10,
                 y: 0
             )

@@ -155,6 +155,9 @@ extension EnvironmentValues {
                                                     dedupeKey: "arrival.punch", startsExpanded: true))
             }
             .accessibilityIdentifier("nativeR2.city.run")
+            // Dark-only screen (light-mode 12-10); a route look (paper included) keeps its own scheme.
+            .environment(\.colorScheme, activeLook?.colorScheme ?? .dark)
+            .preferredColorScheme(activeLook == nil ? .dark : nil)
     }
 
     // MARK: map
@@ -904,7 +907,7 @@ struct CityOrientationTeamStack: View {
                     ForEach(teams.prefix(3)) { team in
                         Text(verbatim: initial(team))
                             .cyText(.caption, weight: .bold)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(CYDS.Tone.onMedia)
                             .frame(width: min(faceSize, 36), height: min(faceSize, 36))
                             .background(Circle().fill(NativeR2RoutePath.teamColor(team.colorIndex)))
                             .overlay(Circle().stroke(.background, lineWidth: 2))

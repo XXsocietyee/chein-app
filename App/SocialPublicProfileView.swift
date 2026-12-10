@@ -867,6 +867,7 @@ struct SocialProfileImagePreview: Identifiable {
         }
         .onAppear { selection = preview.index }
         .accessibilityIdentifier("social.portfolio.preview")
+        .cyDarkOnlyScreen()
     }
     private func positionText(_ index: Int) -> String {
         let position: Int = index + 1

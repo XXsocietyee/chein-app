@@ -284,7 +284,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此据点未配置可用的海报扫描核验方式"
+            "value": "这个地点暂不支持扫描海报核验"
           }
         }
       }

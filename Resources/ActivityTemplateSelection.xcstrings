@@ -245,13 +245,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Template reading is not configured for this account."
+            "value": "Templates aren't available for this account yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此账户尚未配置模板读取。"
+            "value": "此账号暂时无法查看模板。"
           }
         }
       }

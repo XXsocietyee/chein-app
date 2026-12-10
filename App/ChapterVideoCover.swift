@@ -46,7 +46,7 @@ struct ChapterVideoItem: Identifiable, Equatable {
             if !ready {
                 CYAsyncImage(url: item.poster) { image in
                     image.resizable().scaledToFit()
-                } placeholder: { ProgressView().tint(.white) }
+                } placeholder: { ProgressView().tint(CYDS.Tone.onMedia) }
                 .accessibilityHidden(true)
             }
         }

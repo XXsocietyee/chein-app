@@ -1196,7 +1196,7 @@ private struct DiscoveryShelfFeatureTile: View {
                 if let eyebrow, !eyebrow.isEmpty {
                     Text(verbatim: eyebrow)
                         .cyText(.caption, weight: .semibold)
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(CYDS.Tone.text)
                         .padding(.horizontal, CYDS.Space.x3)
                         .padding(.vertical, CYDS.Space.x1 + 2)
                         .cyGlass(in: Capsule())
@@ -1207,12 +1207,12 @@ private struct DiscoveryShelfFeatureTile: View {
                 VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                     title
                         .cyText(.pageTitle)
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(CYDS.Tone.text)
                         .lineLimit(2)
                     if let meta, !meta.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         Text(verbatim: meta)
                             .cyText(.meta)
-                            .foregroundStyle(Color.white.opacity(0.84))
+                            .foregroundStyle(CYDS.Tone.text.opacity(0.84))
                             .lineLimit(2)
                     }
                 }
@@ -1221,7 +1221,7 @@ private struct DiscoveryShelfFeatureTile: View {
             }
             .clipped()
             .clipShape(shape)
-            .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: CYDS.Size.hairline))
+            .overlay(shape.strokeBorder(CYDS.Tone.text.opacity(0.12), lineWidth: CYDS.Size.hairline))
             .contentShape(shape)
     }
 }
@@ -1339,7 +1339,7 @@ private struct DiscoveryShelfFeaturedGameTile: View {
                 if let group = TemplateShelfCardCopy.group(item.title) {
                     Text(verbatim: locale.pick(group.name.zh, group.name.en))
                         .cyText(.caption, weight: .semibold)
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(CYDS.Tone.text)
                         .padding(.horizontal, CYDS.Space.x3)
                         .padding(.vertical, CYDS.Space.x1 + 2)
                         .cyGlass(in: Capsule())
@@ -1356,19 +1356,19 @@ private struct DiscoveryShelfFeaturedGameTile: View {
                     VStack(alignment: .leading, spacing: 2) {
                         DiscoveryTitle(text: item.title, fallback: "discovery.untitledPlay")
                             .cyText(.pageTitle)
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(CYDS.Tone.text)
                             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                         if let short = TemplateShelfCardCopy.short(item.title) {
                             Text(verbatim: locale.pick(short.zh, short.en))
                                 .cyText(.meta)
-                                .foregroundStyle(Color.white.opacity(0.84))
+                                .foregroundStyle(CYDS.Tone.text.opacity(0.84))
                                 .lineLimit(1)
                         }
                     }
                     Spacer(minLength: 0)
                     Text("discovery.shelf.use")
                         .cyText(.label, weight: .semibold)
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(CYDS.Tone.text)
                         .padding(.horizontal, CYDS.Space.x3)
                         .padding(.vertical, CYDS.Space.x1)
                         .cyGlass(in: Capsule())
@@ -1379,7 +1379,7 @@ private struct DiscoveryShelfFeaturedGameTile: View {
             }
             .clipped()
             .clipShape(shape)
-            .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: CYDS.Size.hairline))
+            .overlay(shape.strokeBorder(CYDS.Tone.text.opacity(0.12), lineWidth: CYDS.Size.hairline))
             .contentShape(shape)
     }
 }

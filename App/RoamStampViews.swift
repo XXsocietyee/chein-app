@@ -277,6 +277,8 @@ struct RoamAlbumReadOwner: Hashable {
             .onChange(of: scenePhase) { _, phase in presentation.setForeground(phase == .active) }
             .refreshable { await refresh() }
             .onDisappear { presentation.disappear() }
+            // Same hosted probe as NativeStampAlbumView: iOS 27.2 does not surface the container identifier below.
+            .background { RoamHostedAccessibilityGroup(items: [RoamHostedAccessibilityItem(identifier: "roam.experience.album")]) }
             .accessibilityIdentifier("roam.experience.album")
     }
 
@@ -443,9 +445,9 @@ private struct RoamStampAlbumPage: View {
                 .allowsHitTesting(false)
             VStack(alignment: .leading, spacing: CYSpacing.xxs) {
                 if let caption = stamp.caption, !caption.isEmpty {
-                    Text(verbatim: caption).cyText(.cardTitle).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(verbatim: caption).cyText(.cardTitle).foregroundStyle(CYDS.Tone.onMedia).lineLimit(2).multilineTextAlignment(.leading)
                 }
-                Text(verbatim: number).cyText(.caption).monospaced().foregroundStyle(.white.opacity(0.82))
+                Text(verbatim: number).cyText(.caption).monospaced().foregroundStyle(CYDS.Tone.onMedia2)
             }
             .padding(CYSpacing.lg)
         }

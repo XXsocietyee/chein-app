@@ -33,7 +33,7 @@ struct CYBadgeMedal: View {
                     lineWidth: max(3, size * 0.06))
                 Image(systemName: glyph)
                     .font(.system(size: size * 0.38, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(CYDS.Tone.onMedia)
                     .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
             }
         }
@@ -137,7 +137,7 @@ struct CYCelebrationMoment: View {
         case .checkIn, .club:
             Image(systemName: symbol)
                 .accessibilityHidden(true).font(.system(size: 92, weight: .semibold))
-                .foregroundStyle(.white, Color(hue: Double(CYCoverArt.stableHash(seed) % 360) / 360, saturation: 0.65, brightness: 0.75))
+                .foregroundStyle(CYDS.Tone.onMedia, Color(hue: Double(CYCoverArt.stableHash(seed) % 360) / 360, saturation: 0.65, brightness: 0.75))
                 .symbolEffect(.bounce, options: .nonRepeating, value: landed)
                 .scaleEffect(on ? 1 : 0.3)
                 .background { CYRingPulse(trigger: burst, idle: false).frame(width: 150, height: 150) }

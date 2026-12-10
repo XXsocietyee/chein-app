@@ -491,7 +491,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                 ClubName(value: club.name)
                     .cyText(.sectionTitle)
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(CYDS.Tone.text)
                     .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                     .multilineTextAlignment(.leading)
                 if let data = clubDataLine(club, topicCount: topicCount) {
@@ -503,14 +503,14 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                             .cyText(.meta)
                             .monospacedDigit()
                     }
-                    .foregroundStyle(Color.white.opacity(0.86))
+                    .foregroundStyle(CYDS.Tone.text.opacity(0.86))
                 }
                 HStack(alignment: .center, spacing: CYDS.Space.x2) {
                     clubTagPillRow(club, section: section)
                     Spacer(minLength: CYDS.Space.x2)
                     Image(systemName: "chevron.right")
                         .cyText(.caption, weight: .semibold)
-                        .foregroundStyle(Color.white.opacity(0.82))
+                        .foregroundStyle(CYDS.Tone.text.opacity(0.82))
                         .accessibilityHidden(true)
                 }
             }
@@ -519,7 +519,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         }
         .clipShape(shape)
         .overlay {
-            shape.strokeBorder(Color.white.opacity(0.10), lineWidth: CYDS.Size.hairline)
+            shape.strokeBorder(CYDS.Tone.text.opacity(0.10), lineWidth: CYDS.Size.hairline)
         }
         .contentShape(shape)
         .cyPressTracking()
@@ -549,13 +549,13 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 ForEach(pills, id: \.self) { label in
                     Text(verbatim: label)
                         .cyText(.caption, weight: .medium)
-                        .foregroundStyle(Color.white.opacity(0.92))
+                        .foregroundStyle(CYDS.Tone.text.opacity(0.92))
                         .lineLimit(1)
                         .padding(.horizontal, CYDS.Space.x2 + 2)
                         .padding(.vertical, CYDS.Space.x1)
-                        .background(Capsule().fill(Color.black.opacity(0.52)))
+                        .background(Capsule().fill(CYDS.Tone.bg.opacity(0.52)))
                         .overlay {
-                            Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: CYDS.Size.hairline)
+                            Capsule().strokeBorder(CYDS.Tone.text.opacity(0.14), lineWidth: CYDS.Size.hairline)
                         }
                 }
             }
@@ -582,24 +582,24 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             if section == .owned {
                 Text("club.role.creator")
                     .cyText(.caption, weight: .semibold)
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(CYDS.Tone.onMedia)
                     .padding(.horizontal, CYDS.Space.x2 + 2)
                     .padding(.vertical, CYDS.Space.x1)
                     .background(Capsule().fill(Color.black.opacity(0.45)))
                     .cyGlass(in: Capsule())
                     .overlay {
-                        Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: CYDS.Size.hairline)
+                        Capsule().strokeBorder(CYDS.Tone.onMedia.opacity(0.14), lineWidth: CYDS.Size.hairline)
                     }
             } else if action == .joined || section == .joined {
                 Text("club.membership.joined")
                     .cyText(.caption, weight: .semibold)
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(CYDS.Tone.onMedia)
                     .padding(.horizontal, CYDS.Space.x2 + 2)
                     .padding(.vertical, CYDS.Space.x1)
                     .background(Capsule().fill(Color.black.opacity(0.45)))
                     .cyGlass(in: Capsule())
                     .overlay {
-                        Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: CYDS.Size.hairline)
+                        Capsule().strokeBorder(CYDS.Tone.onMedia.opacity(0.14), lineWidth: CYDS.Size.hairline)
                     }
             }
             Spacer(minLength: CYDS.Space.x2)
@@ -612,13 +612,13 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                         .cyText(.caption, weight: .medium)
                         .lineLimit(1)
                 }
-                .foregroundStyle(Color.white)
+                .foregroundStyle(CYDS.Tone.onMedia)
                 .padding(.horizontal, CYDS.Space.x2 + 2)
                 .padding(.vertical, CYDS.Space.x1 + 1)
                 .background(Capsule().fill(Color.black.opacity(0.45)))
                 .cyGlass(in: Capsule())
                 .overlay {
-                    Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: CYDS.Size.hairline)
+                    Capsule().strokeBorder(CYDS.Tone.onMedia.opacity(0.14), lineWidth: CYDS.Size.hairline)
                 }
             }
         }

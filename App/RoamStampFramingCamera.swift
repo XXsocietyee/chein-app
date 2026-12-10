@@ -30,7 +30,7 @@ import UIKit
     override var preferredInterfaceOrientationForPresentation: UIInterfaceOrientation { .portrait }
     override func viewDidLoad() {
         // G8-C: MP stamp-camera wxss:6 dims the whole page (sc-dim) around the viewfinder card.
-        super.viewDidLoad(); view.backgroundColor = .black
+        super.viewDidLoad(); view.backgroundColor = .black; overrideUserInterfaceStyle = .dark // dark-only screen
         preview.backgroundColor = .black; preview.layer.cornerRadius = 20; preview.clipsToBounds = true
         preview.accessibilityIdentifier = "roam.stampFraming.preview"
         // The recognizer retains its target. A relay keeps that off this controller, which already owns preview.

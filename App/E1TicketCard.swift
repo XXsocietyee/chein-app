@@ -63,7 +63,7 @@ struct E1TicketCard: View {
                         Spacer(minLength: 0)
                     }.padding(CYSpacing.lg)
                     TicketWalletTitle(title: ticket.title, untitledKey: ticket.untitledKey)
-                        .cyText(.pageTitle).foregroundStyle(.white)
+                        .cyText(.pageTitle).foregroundStyle(CYDS.Tone.onMedia)
                         .lineLimit(3).fixedSize(horizontal: false, vertical: true)
                         .padding(CYSpacing.lg)
                         .accessibilityAddTraits(.isHeader)

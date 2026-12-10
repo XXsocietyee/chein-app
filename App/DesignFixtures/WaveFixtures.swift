@@ -30,6 +30,7 @@ struct WaveTodayFixture: View {
         .environment(\.homeTodayFixtureCover, kind == .club ? MPAsset.BannerCover.cityCamera : nil)
         .cyDomainPageBackground()
         .themeDomain(.player)
+        .cyFixtureAppearance(.dark)
         .task {
             try? await Task.sleep(for: .seconds(1))
             while !Task.isCancelled {
