@@ -434,7 +434,6 @@ import SwiftUI
     @StateObject private var noteDrafts: MerchantCustomerNoteDraft
     @State private var discardNoteDraftGeneration: UUID?
     @State private var keyword = ""
-    @FocusState private var aftercareSearchFocused: Bool
     @State private var segment = "all"
     @State private var teamAccessDetailsExpanded = false
     @StateObject private var customerFilterDisclosure = MerchantCustomerFilterDisclosure()
@@ -580,13 +579,10 @@ import SwiftUI
                 } else if model.listFilters.isActive(for: snapshot.document.query), snapshot.document.sections.allSatisfy({ visibleRows($0, in: snapshot.document).isEmpty }) {
                     if isAftercare {
                         // MC7-16-2 (aftercare/index.wxml:70-71): 没有找到 + 清除搜索.
-                        ContentUnavailableView {
-                            Label("merchant.aftercare.notFound", systemImage: "magnifyingglass")
-                        } actions: {
-                            Button("merchant.business.aftercare.clearSearch") { model.listFilters.aftercareKeyword = "" }
-                        }
+                        CYEmptyState(systemImage: "magnifyingglass", "merchant.aftercare.notFound",
+                                     messageIdentifier: "merchant.business.list.noMatches",
+                                     actionTitle: "merchant.business.aftercare.clearSearch") { model.listFilters.aftercareKeyword = "" }
                         .listRowBackground(Color.clear)
-                        .accessibilityIdentifier("merchant.business.list.noMatches")
                     } else {
                     Text(LocalizedStringKey("merchant.business.list.noMatches"))
                         .cyText(.meta)
@@ -612,10 +608,11 @@ import SwiftUI
                     }
                 } else if let progress = snapshot.document.aftercareProgress {
                     // Source detail puts the decision actions (or the read-only line) right under the hero.
-                    if let refund = snapshot.document.rows.first(where: { $0.kind == .refund }), refundDecisionRow == nil {
-                        Section { rowActions(refund, access: snapshot.access) }
+                    MerchantAftercareProgressView(progress: progress) {
+                        if let refund = snapshot.document.rows.first(where: { $0.kind == .refund }), refundDecisionRow == nil {
+                            Section { rowActions(refund, access: snapshot.access) }
+                        }
                     }
-                    MerchantAftercareProgressView(progress: progress)
                 } else if query == .verificationRecords {
                     // Parity X5: 已核销 / 已撤销 chip tabs with counts and day groups (pages/merchant/verify-records).
                     MerchantVerificationAppendList(reader: reader, snapshot: snapshot)
@@ -993,43 +990,23 @@ import SwiftUI
             }
         }
         if case .aftercare(let bucket, _) = query {
+            // pp4 12-10 (aftercare/index.wxml:9-13): 待回应 · 处理中 · 已完成 stay mounted above the state chain.
             Section {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: CYDS.Space.x2) {
-                        ForEach(MerchantAftercareBucket.allCases, id: \.self) { option in
-                            let selected = bucket == option
-                            Button {
+                CYSegmented(MerchantAftercareBucket.allCases.map { CYSegment($0, LocalizedStringKey("merchant.business.bucket." + String($0.rawValue))) },
+                            selection: Binding(get: { bucket }, set: { option in
                                 guard bucket != option else { return }
                                 query = .aftercare(option, page: 1); Task { await reload() }
-                            } label: {
-                                Text(LocalizedStringKey("merchant.business.bucket." + String(option.rawValue)))
-                                    .cyText(.meta, weight: selected ? .semibold : .regular)
-                                    .foregroundStyle(selected ? CYDS.Tone.onAccent : CYDS.Tone.text)
-                                    .lineLimit(1)
-                                    .fixedSize(horizontal: true, vertical: false)
-                                    .padding(.horizontal, CYDS.Space.x3)
-                                    .padding(.vertical, CYDS.Space.x2)
-                                    .background(selected ? CYDS.Tone.accent : CYDS.Tone.card, in: Capsule())
-                                    .overlay(Capsule().strokeBorder(selected ? Color.clear : CYDS.Tone.hairline, lineWidth: 1))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(selected ? .isSelected : [])
-                        }
-                    }
-                    .padding(.horizontal, CYDS.Space.x4)
-                    .padding(.vertical, 2)
-                }
-                .listRowInsets(EdgeInsets())
+                            }))
+                .listRowInsets(EdgeInsets(top: 0, leading: CYDS.Space.x4, bottom: 0, trailing: CYDS.Space.x4))
                 .listRowBackground(Color.clear)
                 .accessibilityIdentifier("merchant.business.bucket")
             }
+            // Source: the search lives inside the ready list only (no search over an empty or failed bucket).
+            if state.snapshot?.document.rows.isEmpty == false {
             Section {
-                TextField("merchant.business.aftercare.search", text: $model.listFilters.aftercareKeyword)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
-                    .focused($aftercareSearchFocused).onSubmit { aftercareSearchFocused = false }
-                    .accessibilityLabel(Text("merchant.business.aftercare.search"))
+                CYFormSearchRow(prompt: Text("merchant.business.aftercare.search"), text: $model.listFilters.aftercareKeyword,
+                                identifier: "merchant.business.aftercare.keyword")
                     .accessibilityHint(Text("merchant.business.aftercare.searchScope"))
-                    .accessibilityIdentifier("merchant.business.aftercare.keyword")
                 if !model.listFilters.aftercareKeyword.isEmpty {
                     // MC7-16-2: while more pages exist, say the search covers only the loaded cases, with 加载更多.
                     if let loaded = state.snapshot, loaded.document.hasMore {
@@ -1042,6 +1019,7 @@ import SwiftUI
                     Button("merchant.business.aftercare.clearSearch") { model.listFilters.aftercareKeyword = "" }
                         .accessibilityIdentifier("merchant.business.aftercare.clearSearch")
                 }
+            }
             }
         }
         if reviewSource == nil, case .reviews = query {

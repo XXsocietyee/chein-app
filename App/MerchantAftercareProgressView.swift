@@ -4,31 +4,47 @@ import SwiftUI
 /// No separate fetch, cached destination, evidence download or mutation is introduced.
 /// Order follows pages/merchant/aftercare/detail: hero, status card (平台处理, 商家意见, 款项结果,
 /// 退款单号, 申请时间, 已转平台客服, 可退截止, 退款政策), 申请原因, 客户, 处理记录.
-struct MerchantAftercareProgressView: View {
+struct MerchantAftercareProgressView<Actions: View>: View {
     let progress: MerchantAftercareProgress
+    /// pp4 12-10: the decision pills (or the read-only line) sit right under the hero, as in detail/index.wxml:12-33.
+    let actions: Actions
     @State private var phoneTimeZone = TimeZone.current
     @Environment(\.locale) private var locale
+    init(progress: MerchantAftercareProgress, @ViewBuilder actions: () -> Actions) {
+        self.progress = progress
+        self.actions = actions()
+    }
     var body: some View {
         Section {
-            VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Text(verbatim: heroSubtitle)
-                    .cyText(.meta)
-                    .foregroundStyle(CYColor.textSecondary)
-                if progress.amount.raw != nil {
-                    Text(verbatim: progress.amount.yuanDisplay)
-                        .cyText(.data2XL)
-                        .monospacedDigit()
-                        .foregroundStyle(CYColor.textPrimary)
-                } else {
-                    Text("merchant.aftercareProgress.amountUnknown")
-                        .cyText(.dataXL)
+            // Source hero: the amount is the big title (退款售后 while it is unknown), then 来源 · 活动, finance icon trailing.
+            HStack(alignment: .top, spacing: CYSpacing.sm) {
+                VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                    if progress.amount.raw != nil {
+                        Text(verbatim: progress.amount.yuanDisplay)
+                            .cyText(.data2XL)
+                            .monospacedDigit()
+                            .foregroundStyle(CYColor.textPrimary)
+                    } else {
+                        Text("merchant.business.aftercare")
+                            .cyText(.dataXL)
+                            .foregroundStyle(CYColor.textPrimary)
+                    }
+                    Text(verbatim: heroSubtitle)
+                        .cyText(.meta)
                         .foregroundStyle(CYColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                Spacer(minLength: CYSpacing.sm)
+                Image(systemName: "yensign.circle")
+                    .imageScale(.large)
+                    .foregroundStyle(CYColor.textSecondary)
+                    .accessibilityHidden(true)
             }
             .padding(.vertical, CYSpacing.xs)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("merchant.business.row.refund.\(progress.refundID)")
         }
+        actions
         Section {
             LabeledContent("merchant.aftercareProgress.platform") {
                 Text(LocalizedStringKey("merchant.business.state." + progress.processing.rawValue))
@@ -39,6 +55,12 @@ struct MerchantAftercareProgressView: View {
             LabeledContent("merchant.aftercareProgress.funds") {
                 Text(LocalizedStringKey("merchant.aftercareProgress.funds." + progress.funds.rawValue))
             }.accessibilityIdentifier("merchant.aftercareProgress.funds")
+            // Source status card: an unknown amount is a muted 退款金额 row here instead of the hero title.
+            if progress.amount.raw == nil {
+                LabeledContent("orderLifecycle.refund.amount") {
+                    Text("merchant.aftercareProgress.amountUnknown").foregroundStyle(CYColor.textSecondary)
+                }
+            }
             // Source: tapping the refund number copies it (copyRefundNo).
             Button {
                 LocalPasteboard.copy(progress.refundNumber ?? "#\(progress.refundID)")
@@ -121,11 +143,21 @@ struct MerchantAftercareProgressView: View {
                 .accessibilityIdentifier("merchant.aftercareProgress.event." + event.id)
             }
             ForEach(Array(MerchantAftercareParity.platformSteps(progress.processing).enumerated()), id: \.offset) { index, step in
-                LabeledContent {
-                    Text(verbatim: MerchantOpsCopy.text("merchantOps.aftercare.stepState." + step.state.rawValue))
-                } label: {
-                    Text(verbatim: MerchantOpsCopy.text(step.titleKey))
+                // Source cy-timeline node: state mark, title, then the hint (desc) under it.
+                HStack(alignment: .firstTextBaseline, spacing: CYSpacing.md) {
+                    Image(systemName: Self.stepSymbol(step.state))
+                        .foregroundStyle(Self.stepColor(step.state))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                        Text(verbatim: MerchantOpsCopy.text(step.titleKey)).cyText(.body).foregroundStyle(CYColor.textPrimary)
+                        if let hint = step.hintKey {
+                            Text(verbatim: MerchantOpsCopy.text(hint)).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                        }
+                        Text(verbatim: MerchantOpsCopy.text("merchantOps.aftercare.stepState." + step.state.rawValue))
+                            .cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                    }
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("merchantOps.aftercare.step.\(index)")
             }
@@ -138,8 +170,30 @@ struct MerchantAftercareProgressView: View {
             phoneTimeZone = .current
         }
     }
+    private static func stepSymbol(_ state: MerchantAftercareParity.PlatformStep.State) -> String {
+        switch state {
+        case .done: return "checkmark.circle.fill"
+        case .doing: return "clock"
+        case .todo: return "circle"
+        case .rejected: return "xmark.circle.fill"
+        }
+    }
+    private static func stepColor(_ state: MerchantAftercareParity.PlatformStep.State) -> Color {
+        switch state {
+        case .done: return CYColor.successText
+        case .doing: return CYColor.warningText
+        case .todo: return CYColor.textTertiary
+        case .rejected: return CYColor.dangerText
+        }
+    }
     private var heroSubtitle: String {
         let source = MerchantOpsCopy.text(MerchantAftercareParity.sourceKey(progress.sourceType))
         return progress.activityTitle.map { source + " · " + $0 } ?? source
+    }
+}
+
+extension MerchantAftercareProgressView where Actions == EmptyView {
+    init(progress: MerchantAftercareProgress) {
+        self.init(progress: progress) { EmptyView() }
     }
 }
