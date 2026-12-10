@@ -26,6 +26,7 @@ import SwiftUI
                         .accessibilityIdentifier("playx.themeRecords.loading")
                 } else {
                     CYLoadingState("playx.themeRecords.loading", messageIdentifier: "playx.themeRecords.loading")
+                        .listRowBackground(Color.clear)
                 }
             }
             if model.cardSessionID == nil, let issue = model.issue { issueText(issue) }
@@ -115,14 +116,13 @@ import SwiftUI
         calendar.timeZone = zone
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
         let now = calendar.dateComponents([.year], from: Date())
-        guard let year = parts.year, let month = parts.month, let day = parts.day else {
+        guard let year = parts.year, parts.month != nil, parts.day != nil else {
             return LocaleDisplay.monthDay(date, locale: locale, timeZone: zone)
         }
-        let chinese = year == now.year ? "\(month)月\(day)日" : "\(year)年\(month)月\(day)日"
-        let english = year == now.year
-            ? LocaleDisplay.monthDay(date, locale: locale, timeZone: zone)
-            : LocaleDisplay.day(date, locale: locale, timeZone: zone)
-        return locale.pick(chinese, english)
+        if year == now.year { return LocaleDisplay.monthDay(date, locale: locale, timeZone: zone) }
+        // Chinese keeps `y年M月d日` (the zh_Hans day pattern); other languages use the locale's day (`Nov 27, 2025`).
+        let zhDay = DateFormatter.dateFormat(fromTemplate: "yMMMd", options: 0, locale: Locale(identifier: "zh_Hans_CN")) ?? "yyyy-MM-dd"
+        return LocaleDisplay.date(date, zhPattern: zhDay, template: "yMMMd", locale: locale, timeZone: zone)
     }
 
     private var cardContent: some View {
@@ -159,7 +159,11 @@ import SwiftUI
                 }
                 if let next = card.nextScene { Text("playx.themeRecords.nextScene \(next)").cyText(.meta) }
             }
-            if model.busy { CYLoadingState("playx.themeRecords.cardLoading", messageIdentifier: "playx.themeRecords.cardLoading") }
+            if model.busy {
+                CYSkeleton(variant: .detail, label: "playx.themeRecords.cardLoading")
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("playx.themeRecords.cardLoading")
+            }
             if let issue = model.issue { issueText(issue) }
             // No card yet: retry after a transport miss, and after 401 / 403 / code 2 (`error && !readFailure && !card`).
             if model.card == nil, let session = model.cardSessionID, (model.issue == .cardFailed || model.issue == .refused) {
