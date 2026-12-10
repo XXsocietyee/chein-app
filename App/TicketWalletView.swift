@@ -117,7 +117,7 @@ import SwiftUI
                 }
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
-                .background(CYDS.Tone.bg)
+                .cyLiquidCanvas()
                 .contentMargins(.horizontal, CYDS.Space.pageX, for: .scrollContent)
                 .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.isLoading)
                 .refreshable { await refreshWallet() }
@@ -270,9 +270,7 @@ import SwiftUI
                     // R8-MEM-21-1: companion seats stay under the wallet as 同伴席位 cards.
                     VStack(spacing: CYDS.Space.x3) {
                         ForEach(companions, id: \.invitationID) { seat in
-                            TicketWalletCompanionCard(seat: seat)
-                                .padding(CYDS.Space.x4)
-                                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                            CYGroupedCard { TicketWalletCompanionCard(seat: seat) }
                         }
                     }
                     .padding(.horizontal, CYDS.Space.pageX)
@@ -287,7 +285,7 @@ import SwiftUI
             }
             .padding(.vertical, CYDS.Space.x3)
         }
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .refreshable { await refreshWallet() }
         .accessibilityIdentifier("ticketWallet.list")
     }

@@ -10,80 +10,84 @@ import SwiftUI
     @State private var visible = false
     var body: some View {
         let rendered = readIntent()
-        List {
-            if let flow, let row = flow.detailRow {
-                Label {
-                    Text(verbatim: playerFactOrDash(row.title)).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: playerFactOrDash(row.title)))
-                } icon: {
-                    Image(systemName: row.kind == .appeal ? "text.bubble" : "flag")
-                }
-                memberScoreText("score.kind.\(row.kind.rawValue)")
-                    .foregroundStyle(.secondary)
-                Text(verbatim: sessionLine(row))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-                if let value = flow.detail {
-                    MemberScoreStatusChip(status: value.status)
-                    if let note = value.resolutionNote, !note.isEmpty {
-                        Text(verbatim: note)
-                            .foregroundStyle(.primary)
-                            .textSelection(.enabled)
+        // Liquid Dark: one grouped card of facts on the canvas; pull to refresh re-reads.
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x6) {
+                if let flow, let row = flow.detailRow {
+                    CYGroupedCard {
+                        Label {
+                            Text(verbatim: playerFactOrDash(row.title)).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: playerFactOrDash(row.title)))
+                        } icon: {
+                            Image(systemName: row.kind == .appeal ? "text.bubble" : "flag")
+                        }
+                        memberScoreText("score.kind.\(row.kind.rawValue)")
+                            .foregroundStyle(.secondary)
+                        Text(verbatim: sessionLine(row))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                        if let value = flow.detail {
+                            MemberScoreStatusChip(status: value.status)
+                            if let note = value.resolutionNote, !note.isEmpty {
+                                Text(verbatim: note)
+                                    .foregroundStyle(.primary)
+                                    .textSelection(.enabled)
+                            }
+                            LabeledContent {
+                                Text(verbatim: OrientScoreFormat.centi(Int(value.totalCenti)))
+                                    .cyText(.numericTitle)
+                            } label: {
+                                memberScoreText("score.detail.centi")
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                        if flow.busy && flow.detail == nil {
+                            // mp-mine r3 (P42): the first detail read (status, note, score not on screen yet) is the row skeleton;
+                            // a pull-to-refresh over a loaded detail keeps the inline spinner (P10).
+                            CYSkeleton(variant: .row, labelText: Text("score.detail.loading", tableName: "MemberScoreAppealList"))
+                                .accessibilityIdentifier("score.detail.loading")
+                        } else if flow.busy {
+                            ProgressView { Text("score.detail.loading", tableName: "MemberScoreAppealList") }
+                                .frame(maxWidth: .infinity)
+                        }
+                        if let failure = flow.failure {
+                            CYInlineError(
+                                text: memberScoreText("score.error.\(failure)"),
+                                retryTitle: "action.retry",
+                                retryIdentifier: "score.detail.retry"
+                            ) {
+                                load(readIntent())
+                            }
+                        }
                     }
-                    LabeledContent {
-                        Text(verbatim: OrientScoreFormat.centi(Int(value.totalCenti)))
-                            .cyText(.numericTitle)
-                    } label: {
-                        memberScoreText("score.detail.centi")
-                    }
-                    .accessibilityElement(children: .combine)
+                } else {
+                    CYEmptyState(systemImage: "exclamationmark.triangle", "score.error.disabled", tableName: "MemberScoreAppealList")
                 }
-                if flow.busy && flow.detail == nil {
-                    // mp-mine r3 (P42): the first detail read (status, note, score not on screen yet) is the row skeleton;
-                    // a pull-to-refresh over a loaded detail keeps the inline spinner (P10).
-                    CYSkeleton(variant: .row, labelText: Text("score.detail.loading", tableName: "MemberScoreAppealList"))
-                        .accessibilityIdentifier("score.detail.loading")
-                        .listRowBackground(Color.clear)
-                } else if flow.busy {
-                    ProgressView { Text("score.detail.loading", tableName: "MemberScoreAppealList") }
-                        .frame(maxWidth: .infinity).listRowBackground(Color.clear)
-                }
-                if let failure = flow.failure {
-                    CYInlineError(
-                        text: memberScoreText("score.error.\(failure)"),
-                        retryTitle: "action.retry",
-                        retryIdentifier: "score.detail.retry"
-                    ) {
-                        load(readIntent())
+                // PLY-30-5: MP appeal-mine openAppeal lands on that round's scoring; the app opens 本局计分 for the session.
+                if let row = flow?.detailRow, let topicID = row.topicID, topicID > 0, let topic = Int(exactly: topicID) {
+                    CYGroupedCard {
+                        NavigationLink {
+                            OrientScoreDeepLinkScreen(session: session, topicID: topic, sessionID: row.sessionID.flatMap { Int(exactly: $0) })
+                        } label: {
+                            CYCardRow(systemImage: "list.number", title: "member.score.detail.openRoundScore", action: nil) {
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(CYDS.Tone.text3)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("score.detail.openOrientScore")
                     }
                 }
-            } else {
-                ContentUnavailableView {
-                    Label {
-                        Text("score.error.disabled", tableName: "MemberScoreAppealList")
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle")
-                    }
-                }
-                .listRowBackground(Color.clear)
+                // R7-MEM-30-2: no developer boundary copy and no 刷新 pill; pull to refresh re-reads.
             }
-            // PLY-30-5: MP appeal-mine openAppeal lands on that round's scoring; the app opens 本局计分 for the session.
-            if let row = flow?.detailRow, let topicID = row.topicID, topicID > 0, let topic = Int(exactly: topicID) {
-                Section {
-                    NavigationLink {
-                        OrientScoreDeepLinkScreen(session: session, topicID: topic, sessionID: row.sessionID.flatMap { Int(exactly: $0) })
-                    } label: {
-                        Label { Text(verbatim: CoreLoopCopy(locale: locale).t("打开本局计分", "Open this round’s score")) }
-                            icon: { Image(systemName: "list.number").accessibilityHidden(true) }
-                    }
-                    .accessibilityIdentifier("score.detail.openOrientScore")
-                }
-            }
-            // R7-MEM-30-2: no developer boundary copy and no 刷新 pill; pull to refresh re-reads.
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x3)
         }
         .refreshable { load(readIntent()) }
-        .listStyle(.insetGrouped)
-        .cyGroupedSurface().navigationTitle(Text("score.detail.title", tableName: "MemberScoreAppealList")).navigationBarTitleDisplayMode(.inline).privacySensitive()
+        .cyLiquidCanvas()
+        .navigationTitle(Text("score.detail.title", tableName: "MemberScoreAppealList")).navigationBarTitleDisplayMode(.inline).privacySensitive()
         .accessibilityIdentifier("score.mine.detail")
         .onAppear { visible = true; start() }
         .onDisappear { visible = false; retire() }

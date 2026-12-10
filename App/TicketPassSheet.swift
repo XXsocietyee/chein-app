@@ -62,7 +62,7 @@ enum CYPassCardPick {
         NavigationStack {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(CYColor.bgPage)
+                .cyLiquidCanvas()
                 .navigationTitle(Text("ticketWallet.title")) // mini-program signup page title
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -144,7 +144,7 @@ enum CYPassCardPick {
                            TicketWalletPlayEntry.entry(ticket: ticket, requestedID: ticket.id) != nil {
                             Button { playDetailID = ticket.id } label: {
                                 Group {
-                                    if ticket.clearedFlag == true { Label { Text(verbatim: c.t("查看记录", "View record")) } icon: { TicketWalletPlayGlyph() } }
+                                    if ticket.clearedFlag == true { Label { Text("playerJourney.viewRecord") } icon: { TicketWalletPlayGlyph() } }
                                     else { Label { Text("playerJourney.start") } icon: { TicketWalletPlayGlyph() } }
                                 }
                                 .frame(maxWidth: .infinity)
@@ -218,7 +218,7 @@ enum CYPassCardPick {
                     .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("cy.state.empty.action")
             } else {
-                Button(action: onOpenWallet) { Text(verbatim: c.t("查看全部票券", "All tickets")) }
+                Button(action: onOpenWallet) { Text("ticketPass.allTickets") }
                     .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("cy.state.empty.action")
             }
@@ -243,16 +243,16 @@ enum CYPassCardPick {
                         ForEach(openable) { t in
                             Text(verbatim: t.title.flatMap { $0.isEmpty ? nil : $0 } ?? "—").tag(t.id)
                         }
-                    } label: { Text(verbatim: c.t("切换票券", "Switch ticket")) }
+                    } label: { Text("ticketPass.switchTicket") }
                 }
                 if let t = current(in: snapshot), t.action == .detail {
                     Button { detailID = t.id } label: {
-                        Label { Text(verbatim: c.t("票券详情与退改", "Ticket details and changes")) } icon: { Image(systemName: "ticket") }
+                        Label { Text("ticketPass.detailsAndChanges") } icon: { Image(systemName: "ticket") }
                     }.accessibilityIdentifier("ticketPass.overflow.details")
                 }
             }
             Button(action: onOpenWallet) {
-                Label { Text(verbatim: c.t("全部票券", "All tickets")) } icon: { Image(systemName: "rectangle.stack") }
+                Label { Text("ticketPass.allTickets") } icon: { Image(systemName: "rectangle.stack") }
             }.accessibilityIdentifier("ticketPass.overflow.all")
             Button { loadToken += 1 } label: {
                 Label { Text("ticketWallet.refresh") } icon: { Image(systemName: "arrow.clockwise") }
@@ -262,7 +262,7 @@ enum CYPassCardPick {
         } label: {
             Image(systemName: "ellipsis.circle")
         }
-        .accessibilityLabel(Text(verbatim: c.t("更多", "More")))
+        .accessibilityLabel(Text("wallet.more"))
         .accessibilityIdentifier("ticketPass.overflow")
     }
 
@@ -388,7 +388,7 @@ enum CYPassCardPick {
             if ticket.status == .ready, let n = ticket.registrationNumber, !n.isEmpty {
                 Text(verbatim: n).font(.title2.weight(.semibold)).monospaced().foregroundStyle(CYDS.Tone.onAccent)
                     .minimumScaleFactor(0.5).lineLimit(2).multilineTextAlignment(.center).textSelection(.enabled)
-                    .accessibilityLabel(Text(verbatim: c.t("票号", "Ticket number"))).accessibilityValue(Text(verbatim: n))
+                    .accessibilityLabel(Text("ticketWallet.present.numberLabel")).accessibilityValue(Text(verbatim: n))
                     .accessibilityIdentifier("ticketPass.number")
             } else {
                 Image(systemName: state.systemImage).font(.largeTitle).foregroundStyle(CYDS.Tone.onAccent.opacity(0.55)).accessibilityHidden(true)

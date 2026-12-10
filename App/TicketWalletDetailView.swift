@@ -31,7 +31,7 @@ import SwiftUI
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
     private var listCore: some View {
         let offeredPresentation = model.presentation
-        return List {
+        return ScrollView { VStack(alignment: .leading, spacing: 24) {
             if reader.isOfflineExample { Text("ticketWallet.offlineExample").font(.footnote).foregroundStyle(.secondary) }
             if !reader.isAuthenticated {
                 TicketWalletIssueView(issue: .login, signIn: rootSignIn.signedOutAction(fallback: rootTabSwitch))
@@ -51,7 +51,7 @@ import SwiftUI
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             } else if let ticket = model.value(owner: key), ticket.id == id {
                 // One walletCard subtitle (TicketWalletSubline): ticketWallet.explore.redeemed and ticketWallet.party.share.
-                Section {
+                CYGroupedCard {
                     if allowsOwnerActions(ticket) {
                         if ticket.status == .ready && ticket.clearedFlag != true && !ticket.isWalletLocked {
                             Button(action: { presenting = true }) { cardFace(ticket) }
@@ -67,7 +67,7 @@ import SwiftUI
                 if allowsOwnerActions(ticket), ticket.hasGame, let playProvider, playReadOwner == playProvider.owner,
                    playEntry.canOpen(ticket: ticket, requestedID: id, reader: reader, provider: playProvider) {
                     let presentationID = playEntry.presentationID
-                    Section {
+                    Group {
                         Button {
                             guard !model.isLoading, model.value(owner: key) == ticket,
                                   playReadOwner == playProvider.owner else { return }
@@ -86,7 +86,10 @@ import SwiftUI
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.vertical, CYDS.Space.x4)
+        }
+        .cyLiquidCanvas()
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.isLoading)
         .appNavigationTitle("ticketWallet.detail")
         .navigationBarTitleDisplayMode(.inline)
@@ -152,7 +155,7 @@ import SwiftUI
         }
     }
     @ViewBuilder private func playLabel(cleared: Bool) -> some View {
-        if cleared { Label { Text(verbatim: c.t("查看记录", "View record")) } icon: { TicketWalletPlayGlyph() }.frame(maxWidth: .infinity) }
+        if cleared { Label { Text("playerJourney.viewRecord") } icon: { TicketWalletPlayGlyph() }.frame(maxWidth: .infinity) }
         else { Label { Text("playerJourney.start") } icon: { TicketWalletPlayGlyph() }.frame(maxWidth: .infinity) }
     }
     private func replacePresentation() {
@@ -423,13 +426,13 @@ private struct TicketWalletSignupTeamRow: View {
     var body: some View {
         Group {
             if let team {
-                Section {
+                CYGroupedCard {
                     NavigationLink {
                         TeamDetailView(lookup: .id(team.id), coordinator: makeCoordinator(), makeCoordinator: makeCoordinator, requiresMembership: true)
                     } label: {
                         HStack(spacing: CYDS.Space.x2) {
                             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                                Text(verbatim: c.t("我的队伍", "My team"))
+                                Text("team.orient.myTeam")
                                     .cyText(.caption)
                                     .foregroundStyle(CYColor.textSecondary)
                                 let title = team.title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -446,8 +449,12 @@ private struct TicketWalletSignupTeamRow: View {
                                     .cyText(.body)
                                     .foregroundStyle(CYColor.textSecondary)
                             }
+                            Image(systemName: "chevron.right").foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
                         }
+                        .frame(minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("ticketWallet.signup.team")
                 }
             }

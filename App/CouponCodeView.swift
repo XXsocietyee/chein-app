@@ -28,12 +28,13 @@ extension EnvironmentValues {
     var body: some View {
         let appearance = viewPresentation
         let presentation = appearance.permit
-        return List {
-                    if model.ownerIsCurrent {
+        return ScrollView {
+            VStack(spacing: 24) {
+                if model.ownerIsCurrent {
                     // coupon-qr result card: name (or 优惠券) and description, on used / expired / revoked only.
                     // A live code and a revoked (410) error do not repeat the description.
                     if model.phase == .used || model.phase == .expired || model.phase == .invalid {
-                        Section {
+                        CYGroupedCard {
                             VStack(alignment: .leading, spacing: 4) {
                                 AccountCollectionTitle(value: model.couponName, fallback: "accountCollection.coupon.untitled")
                                     .font(.headline)
@@ -41,35 +42,43 @@ extension EnvironmentValues {
                                     Text(verbatim: description).font(.subheadline).foregroundStyle(.secondary)
                                 }
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityElement(children: .combine)
                         }
                     }
                     // Source parity: validity is shown on the expired result only.
                     if model.phase == .expired, let end = AccountCollectionCoupon.calendarDay(model.endTime) {
-                        Section {
+                        CYGroupedCard {
                             // coupon-qr: 有效期至 {day} on the expired result only.
                             Text("couponWallet.validUntil \(end)")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                 }
-                Section {
-                    if model.historyID <= 0 {
-                        // MP coupon-qr missing-param (index.wxml:31-39): 链接已失效 · 返回.
-                        MemberMissingLinkState(identifier: "couponCode.missing")
-                    } else { content(presentation: presentation, appearance: appearance) }
-                    // coupon-qr cy-inline-error: 核销状态暂未更新 while a ready code is on screen. No action;
-                    // polling keeps running. The coordinator only exposes that the poll slipped, not the server sub.
-                    if model.phase == .ready, model.canDisplay, model.pollDelayed {
-                        Label("couponCode.pollDelayed", systemImage: "wifi.exclamationmark")
-                            .font(.footnote).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("couponCode.pollDelayed")
+                CYGroupedCard {
+                    VStack(spacing: 16) {
+                        if model.historyID <= 0 {
+                            // MP coupon-qr missing-param (index.wxml:31-39): 链接已失效 · 返回.
+                            MemberMissingLinkState(identifier: "couponCode.missing")
+                        } else { content(presentation: presentation, appearance: appearance) }
+                        // coupon-qr cy-inline-error: 核销状态暂未更新 while a ready code is on screen. No action;
+                        // polling keeps running. The coordinator only exposes that the poll slipped, not the server sub.
+                        if model.phase == .ready, model.canDisplay, model.pollDelayed {
+                            Label("couponCode.pollDelayed", systemImage: "wifi.exclamationmark")
+                                .font(.footnote).foregroundStyle(.secondary)
+                                .accessibilityIdentifier("couponCode.pollDelayed")
+                        }
                     }
+                    .frame(maxWidth: .infinity)
                 }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, 16)
         }
-            .listStyle(.insetGrouped)
+            .cyLiquidCanvas()
             .cyPageTitle("couponCode.title")
             .privacySensitive().accessibilityIdentifier("couponCode.view")
             // G-059: full screen brightness while the scannable code is on screen (Wallet pass behaviour); restored on

@@ -56,14 +56,9 @@ import SwiftUI
                              messageIdentifier: "memberTemplate.failed", kind: .failure)
             } else if case .refused(let sentence) = issue {
                 // The server sentence is the empty title (refusalOf). It is not a catalog key.
-                ContentUnavailableView {
-                    Label { Text(verbatim: sentence) } icon: { Image(systemName: "info.circle") }
-                } actions: { CYStateActions {
-                    Button("action.back") { dismiss() }
-                        .buttonStyle(.cy(.secondary, fullWidth: false))
-                        .accessibilityIdentifier("memberTemplate.back")
-                } }
-                .accessibilityIdentifier("memberTemplate.refused")
+                CYEmptyState(systemImage: "info.circle", LocalizedStringKey(sentence),
+                             actionTitle: "action.back", actionIdentifier: "memberTemplate.back") { dismiss() }
+                    .accessibilityIdentifier("memberTemplate.refused")
             } else if case .failed(let sentence) = issue {
                 CYEmptyState(systemImage: "exclamationmark.triangle", "discovery.play.openFailed",
                              detailVerbatim: sentence, messageIdentifier: "memberTemplate.failed",
@@ -84,19 +79,15 @@ import SwiftUI
             TemplateNodePreviewSheet(state: state) { preview = nil }
                 .themeDomain(.player)
         }
+        .cyLiquidCanvas()
         .themeDomain(.player)
     }
 
     private var signInState: some View {
-        ContentUnavailableView {
-            Label("memberTemplate.login", systemImage: "lock")
-        } actions: { CYStateActions {
-            if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
-                Button(action: signIn) { Text("mp.common.signIn") }
-                    .buttonStyle(.cy(.primary, fullWidth: false))
-                    .accessibilityIdentifier("memberTemplate.signIn")
-            }
-        } }
+        // Liquid Dark empty state; the sign-in action shows only when the root can sign in (or switch tabs).
+        CYEmptyState(systemImage: "lock", "memberTemplate.login",
+                     actionTitle: "mp.common.signIn", actionIdentifier: "memberTemplate.signIn",
+                     actionStyle: .primary, action: rootSignIn.signedOutAction(fallback: rootTabSwitch))
         .accessibilityIdentifier("memberTemplate.signedOut")
     }
 
@@ -138,7 +129,6 @@ import SwiftUI
             }
             .padding(.bottom, CYDS.Space.x8)
         }
-        .cyPageBackground()
     }
 
     @ViewBuilder private func details(_ detail: MemberTemplateDetail, item: DiscoveryPlayTemplate, parity: DiscoveryPlayTemplateDetailPresentation) -> some View {
@@ -179,10 +169,7 @@ import SwiftUI
                 Text("discovery.templateDetail.notice.title")
                     .cyText(.bodyCompact, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text)
-                Text(verbatim: locale.pick(
-                    "此个人模板仅供查看，请到模板广场的“游戏”中选用玩法；保存为自己的副本后可查看完整配置。",
-                    "This personal template is view only. Choose a play under Games in the template square. Save your own copy to see the full setup."
-                ))
+                Text("memberTemplate.notice.viewOnly")
                 .cyText(.meta)
                 .foregroundStyle(CYDS.Tone.text2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -509,8 +496,8 @@ import SwiftUI
                 return .refused(message)
             }
             if !message.isEmpty { return .failed(message) }
-            return .failed(locale.pick("玩法详情加载失败，请重试。", "This play’s details didn’t load. Try again."))
+            return .failed(appLocalized("memberTemplate.failed.retry", locale: locale))
         }
-        return .failed(locale.pick("网络异常，玩法详情加载失败。", "The network failed, so this play’s details didn’t load."))
+        return .failed(appLocalized("memberTemplate.failed.network", locale: locale))
     }
 }

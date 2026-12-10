@@ -1,6 +1,856 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "coupon.safety.capabilities.fail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SponsoredRewardCapabilities: something is on without approval"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SponsoredRewardCapabilities：存在未授权开启项"
+          }
+        }
+      }
+    },
+    "coupon.safety.capabilities.ok" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SponsoredRewardCapabilities: off by default (fail-closed) verified"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SponsoredRewardCapabilities：默认关闭（Fail-Closed）已核验"
+          }
+        }
+      }
+    },
+    "coupon.safety.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No coupon or sponsored pool safety checks yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无卡券与赞助奖池安全检查项"
+          }
+        }
+      }
+    },
+    "coupon.safety.frozen.fail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frozen coupon protection: FROZEN lock or replay-safe readback off"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冻结券回读保护：FROZEN 锁定或防重放回读未启用"
+          }
+        }
+      }
+    },
+    "coupon.safety.frozen.ok" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frozen coupon protection: FROZEN lock and replay-safe readback on"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冻结券回读保护：FROZEN 锁定与防重放回读已启用"
+          }
+        }
+      }
+    },
+    "coupon.safety.journey.fail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "w2-05 coupon runtime: read-only readback or redeem status check not ready"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "w2-05 卡券运行态：只读回读或核销状态核验未就绪"
+          }
+        }
+      }
+    },
+    "coupon.safety.journey.ok" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "w2-05 coupon runtime: read-only readback and redeem status check ready"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "w2-05 卡券运行态：只读回读与核销状态核验已就绪"
+          }
+        }
+      }
+    },
+    "coupon.safety.overall.fail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overall: some coupon or sponsored pool safeguards are not on (%1$lld/%2$lld)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "整体状态：存在未生效的卡券或赞助奖池安全围栏（%1$lld/%2$lld）"
+          }
+        }
+      }
+    },
+    "coupon.safety.overall.ok" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overall: all four coupon and sponsored pool safeguards are on (%1$lld/%2$lld)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "整体状态：卡券与赞助奖池四大安全围栏全部生效（%1$lld/%2$lld）"
+          }
+        }
+      }
+    },
+    "coupon.safety.pool.fail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "G-W07 pool disclosure: sponsor or non-cash notice missing"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "G-W07 奖池披露：赞助主体或非现金声明缺失"
+          }
+        }
+      }
+    },
+    "coupon.safety.pool.ok" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "G-W07 pool disclosure: sponsor, validity and non-cash notice all present"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "G-W07 奖池披露：赞助主体、有效期与非现金声明已齐备"
+          }
+        }
+      }
+    },
+    "coupon.safety.row.active" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已生效"
+          }
+        }
+      }
+    },
+    "coupon.safety.row.capabilities.summary" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unreviewed sponsored pool claim and redeem writes stay off by default and never send a network write"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未审阅的赞助奖池申领与核销写接口默认全部关闭，不触发任何网络写请求"
+          }
+        }
+      }
+    },
+    "coupon.safety.row.capabilities.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SponsoredRewardCapabilities off by default"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SponsoredRewardCapabilities 默认关闭围栏"
+          }
+        }
+      }
+    },
+    "coupon.safety.row.evidence %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Evidence: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "核验凭据：%@"
+          }
+        }
+      }
+    },
+    "coupon.safety.row.frozen.evidence" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No resubmits while FROZEN · readback only"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FROZEN 状态禁止重复提交 · 仅提供重新回读"
+          }
+        }
+      }
+    },
+    "coupon.safety.row.frozen.summary" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coupons that are FROZEN or have an unknown network result lock their actions at once; only a read-only server refresh is allowed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "处于 FROZEN 或网络结果未知的券码立即锁定操作按钮，仅允许服务端只读刷新核对"
+          }
+        }
+      }
+    },
+    "coupon.safety.row.frozen.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frozen and unknown-result coupon protection"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冻结券与未知结果回读保护"
+          }
+        }
+      }
+    },
+    "coupon.safety.row.journey.evidence" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "couponRuntime.readOnlyConfirm mounted · no locally made redemption receipts"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "couponRuntime.readOnlyConfirm 已挂载 · 禁止本地自造核销回执"
+          }
+        }
+      }
+    },
+    "coupon.safety.row.journey.summary" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coupon lists, details, redeem codes and status readback follow the server exactly; no local redemption is ever faked"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卡券列表、详情、核销码展示与状态回读严格遵循服务端事实，不伪造本地核销成功"
+          }
+        }
+      }
+    },
+    "coupon.safety.row.journey.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "w2-05 coupon runtime read-only check"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "w2-05 卡券运行态只读核验链路"
+          }
+        }
+      }
+    },
+    "coupon.safety.row.needsFix" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs fix"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待修复"
+          }
+        }
+      }
+    },
+    "coupon.safety.row.pool.evidence" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sponsor and validity present · non-cash notice always shown"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "赞助方与有效期齐备 · 非现金声明已固定展示"
+          }
+        }
+      }
+    },
+    "coupon.safety.row.pool.summary" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the sponsor, pool balance, usage threshold, validity and the non-cash notice in full"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完整展示赞助商主体、奖池余量、使用门槛、有效期与非现金兑换声明"
+          }
+        }
+      }
+    },
+    "coupon.safety.row.pool.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "G-W07 sponsored pool disclosure"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "G-W07 赞助奖池透明披露"
+          }
+        }
+      }
+    },
+    "coupon.safety.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coupon & sponsored pool safety check"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卡券运行态与赞助奖池安全审计"
+          }
+        }
+      }
+    },
+    "invoice.apply.issuerUnconfigured" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Issuer not configured"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待配置开票主体"
+          }
+        }
+      }
+    },
+    "invoice.order.registrationFallback" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registration order"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "报名订单"
+          }
+        }
+      }
+    },
+    "invoice.title.namePlaceholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the title"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入抬头名称"
+          }
+        }
+      }
+    },
+    "invoice.title.taxPlaceholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the tax ID"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入税号"
+          }
+        }
+      }
+    },
+    "member.attributes.archetype" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archetype"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原型"
+          }
+        }
+      }
+    },
+    "member.attributes.axpProgress" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AXP progress"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AXP 进度"
+          }
+        }
+      }
+    },
+    "member.attributes.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No attributes yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "六维暂未生成"
+          }
+        }
+      }
+    },
+    "member.attributes.equip" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equip"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "佩戴"
+          }
+        }
+      }
+    },
+    "member.attributes.equipTitle.a11y %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equip title: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "佩戴称号：%@"
+          }
+        }
+      }
+    },
+    "member.attributes.header" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Six attributes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "城瘾六维"
+          }
+        }
+      }
+    },
+    "member.attributes.nextUnlock" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next unlock"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一个解锁"
+          }
+        }
+      }
+    },
+    "member.attributes.refresh" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh attributes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刷新六维"
+          }
+        }
+      }
+    },
+    "member.attributes.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Title"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "称号"
+          }
+        }
+      }
+    },
+    "member.attributes.titleNone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未佩戴"
+          }
+        }
+      }
+    },
+    "member.attributes.todayAxp" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today AXP / soft cap"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日 AXP / 软上限"
+          }
+        }
+      }
+    },
+    "member.attributes.unavailable %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attributes unavailable: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "六维暂不可用：%@"
+          }
+        }
+      }
+    },
+    "member.attributes.unequip" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unequip"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卸下"
+          }
+        }
+      }
+    },
+    "member.attributes.unequipTitle.a11y %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unequip title: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卸下称号：%@"
+          }
+        }
+      }
+    },
+    "member.report.viewAllMine" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View all my reports"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看我的全部举报"
+          }
+        }
+      }
+    },
+    "member.score.detail.openRoundScore" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open this round’s score"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开本局计分"
+          }
+        }
+      }
+    },
+    "memberPopup.bundleSwapConfirmSheet.confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确定"
+          }
+        }
+      }
+    },
+    "memberTemplate.failed.network" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The network failed, so this play’s details didn’t load."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网络异常，玩法详情加载失败。"
+          }
+        }
+      }
+    },
+    "memberTemplate.failed.retry" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This play’s details didn’t load. Try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "玩法详情加载失败，请重试。"
+          }
+        }
+      }
+    },
+    "memberTemplate.notice.viewOnly" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This personal template is view only. Choose a play under Games in the template square. Save your own copy to see the full setup."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此个人模板仅供查看，请到模板广场的“游戏”中选用玩法；保存为自己的副本后可查看完整配置。"
+          }
+        }
+      }
+    },
     "play.hud.attributes.loading": {
       "localizations": {
         "en": {
@@ -377720,6 +378570,40 @@
         }
       }
     },
+    "ticketPass.allTickets" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All tickets"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部票券"
+          }
+        }
+      }
+    },
+    "ticketPass.detailsAndChanges" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ticket details and changes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "票券详情与退改"
+          }
+        }
+      }
+    },
     "ticketPass.exploreProgress %lld %lld": {
       "extractionState": "manual",
       "localizations": {
@@ -377843,6 +378727,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld 大 %2$lld 小同享"
+          }
+        }
+      }
+    },
+    "ticketPass.switchTicket" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch ticket"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换票券"
           }
         }
       }
@@ -392328,6 +393229,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "记录时间"
+          }
+        }
+      }
+    },
+    "wallet.loadAnnouncement.updated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallet figures updated"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "钱包数据已更新"
           }
         }
       }
