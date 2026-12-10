@@ -195,25 +195,10 @@ struct MessagingMessageDetailView: View {
         .navigationDestination(item: $selectedPage) { page in
             if reader.identity == identity, currentSnapshot?.isPayloadVisible == true, let view = expanded?.pageDestination?(page.path, page.id) { view }
         }
-        .cySheet(isPresented: Binding(get: { selectedReview != nil }, set: { if !$0 { selectedReview = nil } })) {
+        // pq-social (MP im/chat/index.wxml:217-235 `cy-sheet` 生成时记录): a tier-2 layered sheet (grabber, detents, no ✕).
+        .cyLayeredSheet(isPresented: Binding(get: { selectedReview != nil }, set: { if !$0 { selectedReview = nil } })) {
             if reader.identity == identity, currentSnapshot?.isPayloadVisible == true, let result = selectedReview {
-                NavigationStack {
-                    List {
-                        // Mini-program 「生成时记录」: 审核任务 # / 业务 # first, then the outcome as recorded.
-                        if let task = result.taskID { LabeledContent { Text(verbatim: "#" + task) } label: { Label("mpd.review.task", systemImage: "number") } }
-                        if let business = result.businessID { LabeledContent { Text(verbatim: "#" + business) } label: { Label("mpd.review.business", systemImage: "tag") } }
-                        messageFact("messaging.card.outcome", result.outcome, symbol: "flag")
-                        messageFact("messaging.card.reason", result.reason, symbol: "text.quote")
-                        messageFact("messaging.card.followUp", result.followUp, symbol: "arrow.turn.down.right")
-                        IMReviewCurrentRecordSection(taskID: result.taskID, cardTitle: currentSnapshot?.card?.title)
-                    }
-                    .listStyle(.insetGrouped)
-                    .socialLiquidCanvas()
-                    .navigationTitle(Text("im.full.reviewResult")).navigationBarTitleDisplayMode(.inline)
-                    .toolbar { Button("action.done") { selectedReview = nil } }
-                }.privacySensitive()
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+                IMGeneratedRecordSheet(result: result, cardTitle: currentSnapshot?.card?.title)
             }
         }
         .onChange(of: currentSnapshot) { _, _ in selectedTopicID = nil; selectedReview = nil; selectedPage = nil }
@@ -229,6 +214,80 @@ struct MessagingMessageDetailView: View {
         } label: {
             Label(title, systemImage: symbol)
         }
+    }
+}
+
+/// pq-social, MP im/chat/index.wxml:217-235 + index.js:1205-1271 「生成时记录」: what the system notice recorded when
+/// it was generated (审核任务 # / 业务 # / outcome / 原因 / follow-up), then the current review record read from the
+/// existing `GET /api/audit/{taskId}/detail` (read-only). Opened in place from the chat transcript and from the
+/// message detail page; Liquid Dark grouped cards, no Form/List.
+struct IMGeneratedRecordSheet: View {
+    let result: MessagingCardResult
+    var cardTitle: String? = nil
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                Text("pqsocial.chat.record.title")
+                    .cyText(.sheetTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .frame(maxWidth: .infinity)
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                CYGroupedCard {
+                    if let task = result.taskID {
+                        IMGeneratedRecordFact(title: "mpd.review.task", value: "#" + task, symbol: "number")
+                    }
+                    if let business = result.businessID {
+                        IMGeneratedRecordFact(title: "mpd.review.business", value: "#" + business, symbol: "tag")
+                    }
+                    IMGeneratedRecordFact(title: "messaging.card.outcome", value: result.outcome, symbol: "flag")
+                    IMGeneratedRecordFact(title: "messaging.card.reason", value: result.reason, symbol: "text.quote")
+                    IMGeneratedRecordFact(title: "messaging.card.followUp", value: result.followUp, symbol: "arrow.turn.down.right")
+                }
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    IMReviewCurrentRecordSection(taskID: result.taskID, cardTitle: cardTitle)
+                }
+                .foregroundStyle(CYDS.Tone.text)
+                .padding(.horizontal, CYDS.Space.x1)
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, CYDS.Space.x6)
+            .padding(.bottom, CYDS.Space.x6)
+        }
+        .privacySensitive()
+        .accessibilityIdentifier("im.review.sheet")
+    }
+}
+
+/// One 生成时记录 fact: a 13 pt label over the recorded value (verbatim; 「—」 when the notice did not record it).
+private struct IMGeneratedRecordFact: View {
+    let title: LocalizedStringKey
+    let value: String?
+    let symbol: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: CYDS.Space.x3) {
+            Image(systemName: symbol)
+                .font(.body.weight(.medium))
+                .foregroundStyle(CYDS.Tone.text2)
+                .frame(width: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .cyText(.label, weight: .medium)
+                    .foregroundStyle(CYDS.Tone.text2)
+                Text(verbatim: playerFactOrDash(value))
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: playerFactOrDash(value)))
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, CYDS.Space.x4)
+        .padding(.vertical, CYDS.Space.x3)
+        .accessibilityElement(children: .combine)
     }
 }
 

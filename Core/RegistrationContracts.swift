@@ -9,13 +9,19 @@ public struct RegistrationQuoteRequest: Encodable, Equatable {
     /// R7-PC-C2-1: MP baoming.wxml:155-161 / js:1876 send the picked 儿童年龄 with quote and create.
     /// Nil (no child on the ticket, or nothing picked) leaves the key out of the body.
     public let childAge: Int?
+    /// pq-social (MP baoming.js:1323-1345 / 1657): the one-time 优惠码, trimmed and upper-cased, ≤ 32 characters.
+    /// Nil leaves `promoCode` out of the quote and create bodies, exactly as before.
+    public let promoCode: String?
     public var ownerType: Int { 2 }
 
     public init(ownerID: Int, ticketID: Int? = nil, usePoints: Bool = false, waitlistOffer: RegistrationWaitlistOffer? = nil,
-                childAge: Int? = nil) throws {
+                childAge: Int? = nil, promoCode: String? = nil) throws {
         guard ownerID > 0, ticketID.map({ $0 > 0 }) ?? true, childAge.map({ $0 >= 0 }) ?? true else {
             throw APIError.invalidRequest
         }
+        let code = promoCode?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() ?? ""
+        guard code.count <= 32 else { throw APIError.invalidRequest }
+        self.promoCode = code.isEmpty ? nil : code
         self.childAge = childAge
         self.ownerID = ownerID
         self.ticketID = ticketID
@@ -24,7 +30,7 @@ public struct RegistrationQuoteRequest: Encodable, Equatable {
         self.waitlistOffer = waitlistOffer
     }
 
-    private enum CodingKeys: String, CodingKey { case ownerType, ownerId, ticketId, isUsePoint, waitlistOfferId, waitlistOfferToken, childAge }
+    private enum CodingKeys: String, CodingKey { case ownerType, ownerId, ticketId, isUsePoint, waitlistOfferId, waitlistOfferToken, childAge, promoCode }
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(ownerType, forKey: .ownerType)
@@ -32,6 +38,7 @@ public struct RegistrationQuoteRequest: Encodable, Equatable {
         try c.encodeIfPresent(ticketID, forKey: .ticketId)
         try c.encode(usePoints ? 1 : 0, forKey: .isUsePoint)
         try c.encodeIfPresent(childAge, forKey: .childAge)
+        try c.encodeIfPresent(promoCode, forKey: .promoCode)
         if let waitlistOffer {
             try c.encode(waitlistOffer.id, forKey: .waitlistOfferId)
             try c.encode(waitlistOffer.token, forKey: .waitlistOfferToken)
@@ -79,6 +86,14 @@ public struct RegistrationQuote: Decodable, Equatable {
     public let paymentChannels: [String]?
     /// US launch r1: quote `currency` (ISO 4217). Nil on an old backend or a China quote; nil stays CNY behaviour.
     public let currency: String?
+    /// pq-social (MP baoming.js:1366-1391): the server applied the requested 优惠码 only when both
+    /// `promoCodeApplied` is true and `promoCode` is echoed back.
+    public let promoCodeApplied: Bool
+    public let promoCode: String?
+    /// 优惠码 deduction; nil or zero for a fixed-price (一口价) code.
+    public let promoDiscountYuan: Decimal?
+    /// Server reason when a requested code was not applied (`promoErrorMsg || promoMsg`).
+    public let promoMessage: String?
     /// MP `paymentChannelState == 'unavailable'`: listed channels, a positive amount, and no app channel (`APP`).
     /// A missing list keeps the payment-readiness probe (baoming.js:1243-1253).
     /// US launch r1: a USD quote's `APP_STRIPE` / `APPLE_PAY` also count as app channels. China lists never carry them.
@@ -100,6 +115,7 @@ public struct RegistrationQuote: Decodable, Equatable {
         case memberDiscountYuan, couponDeductYuan, clubMember, quoteSign
         case prioritySignupEnabled, refundDeadline, refundableNow, mkt, delivery, coveredByPass
         case marketingSign, listAmount, marketingDiscountAmount, marketingAdjustments, completeRewardCoupon, paymentChannels, currency
+        case promoCodeApplied, promoCode, promoDiscountYuan, promoErrorMsg, promoMsg
     }
     private struct Marketing: Decodable {
         let coveredByPass: Bool
@@ -143,6 +159,11 @@ public struct RegistrationQuote: Decodable, Equatable {
         }
         paymentChannels = (try? c.decodeIfPresent([String].self, forKey: .paymentChannels)) ?? nil
         currency = RegistrationLenient.string(c, .currency)
+        let echoedPromo = RegistrationLenient.string(c, .promoCode)
+        promoCode = echoedPromo
+        promoCodeApplied = ((try? c.decodeIfPresent(Bool.self, forKey: .promoCodeApplied)) ?? nil) == true && echoedPromo != nil
+        promoDiscountYuan = RegistrationLenient.decimal(c, .promoDiscountYuan)
+        promoMessage = RegistrationLenient.string(c, .promoErrorMsg) ?? RegistrationLenient.string(c, .promoMsg)
         completeRewardCouponName = ((try? c.decodeIfPresent(RegistrationRewardCouponWire.self, forKey: .completeRewardCoupon)) ?? nil)?.name
         guard pointsUsed >= 0 else { throw APIError.malformedResponse }
     }
@@ -221,7 +242,7 @@ public struct RegistrationCreateIntent: Encodable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case ownerType, ownerId, ticketId, realName, phone, email, participateDate
-        case isUsePoint, quoteSign, payChannel, requestId, waitlistOfferId, waitlistOfferToken, childAge, marketingSign
+        case isUsePoint, quoteSign, payChannel, requestId, waitlistOfferId, waitlistOfferToken, childAge, marketingSign, promoCode
     }
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -234,6 +255,8 @@ public struct RegistrationCreateIntent: Encodable, Equatable {
         try c.encodeIfPresent(participateDate, forKey: .participateDate)
         try c.encode(selection.usePoints ? 1 : 0, forKey: .isUsePoint)
         try c.encodeIfPresent(selection.childAge, forKey: .childAge)
+        // MP baoming.js:1657: only an applied code rides on create (the flow drops a refused code before quoting again).
+        try c.encodeIfPresent(selection.promoCode, forKey: .promoCode)
         try c.encode(quoteSign, forKey: .quoteSign)
         // MP baoming.js:1459 `marketingSign: marketingSign || null` — always present, null without a promotion.
         if let marketingSign { try c.encode(marketingSign, forKey: .marketingSign) } else { try c.encodeNil(forKey: .marketingSign) }
