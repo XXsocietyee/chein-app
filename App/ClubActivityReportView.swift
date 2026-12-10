@@ -325,7 +325,7 @@ import SwiftUI
     private func caseType(_ kind: ClubOpsCaseKind) -> Text {
         switch kind {
         case .appeal: return Text("clubOpsGov.caseType.APPEAL", tableName: "ClubOpsGovernance")
-        case .report(let target): return Text(LocalizedStringKey("clubOpsGov.caseType.REPORT_" + target), tableName: "ClubOpsGovernance")
+        case .report(let target): return ClubOpsGovernanceCopy.text("clubOpsGov.caseType.REPORT_" + target)
         }
     }
     private func caseTime(_ value: String?) -> String {
