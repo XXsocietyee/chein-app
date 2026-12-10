@@ -191,7 +191,7 @@
       "switch popup": "hosts the full-height TemplateAuthoringView editor in a NavigationStack; its intro/name/edit steps are page states, not a switching pop-up card"
     },
     "App/RoamExplorationExportView.swift": {
-      "extra primary": "分享 needs phase == .complete (fileForDelivery), 读取下一块 needs phase != .complete; never on screen together"
+      "extra primary": "分享 needs phase == .complete (fileForDelivery), 读取下一块 needs phase != .complete; never on screen together. pp12: 准备导出 lives in the chooser (`if prepared { progress } else { chooser }`), so it never shows with either"
     },
     "App/RoamLiveSessionView.swift": {
       "extra primary": "one primary per mutually exclusive state: consent (before location consent), start / resume (if-else in the action bar); pause is .secondary, finish .destructive"

@@ -322754,6 +322754,23 @@
         }
       }
     },
+    "roam.export.shared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File shared"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件分享已完成"
+          }
+        }
+      }
+    },
     "roam.export.sourceChanged": {
       "extractionState": "manual",
       "localizations": {
