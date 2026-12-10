@@ -32,7 +32,6 @@
     "App/CityKit/CityMonoScreen.swift": {
       "level text": "City Monopoly (owner 12-04: keeps its own game design, prototype v26): shop and reputation levels inside the game HUD",
       "monogram avatar": "City Monopoly (owner 12-04: keeps its own game design, prototype v26): rival player tokens on the board are initials by design",
-      "popup scrim": "City Monopoly full-screen game map: the map dims behind game pop-ups and never shrinks (owner rule, Monopoly keeps its own design)",
       "raw radius": "City Monopoly full-screen game map shop marker (prototype v26)"
     },
     "App/CityKit/CityMonoSheets.swift": {

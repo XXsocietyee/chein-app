@@ -7,6 +7,9 @@
     "App/ChannelRedeemSheet.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
+    "App/CityKit/CityMonoScreen.swift": {
+      "raw cover": "City Monopoly game moments (throwable die, claim celebration) are full-screen game surfaces that own their drag gestures; the glass cover's drag-to-dismiss would steal the dice flick"
+    },
     "App/ClubManagementView.swift": {
       "extra primary": "one primary per surface: the pushed request detail's 通过 opens the confirmation sheet, whose 确认 is that sheet's primary; list rows use secondary capsules"
     },
@@ -41,8 +44,21 @@
     "App/PlayKitPersonalForms.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 完成 (final step) vs 下一步"
     },
+    "App/PlayPreferenceViews.swift": {
+      "extra primary": "one primary per mutually exclusive state (下一步/生成 only while answering, 完成 only after completion)"
+    },
+    "App/ProjectNodeTemplateCreationField.swift": {
+      "switch popup": "hosts the full-height TemplateAuthoringView editor in a NavigationStack; its intro/name/edit steps are page states, not a switching pop-up card"
+    },
+    "App/TemplateAuthoringView.swift": {
+      "extra primary": "one primary per mutually exclusive state (sign-in when signed out; 继续 on the name step; 发布 on the edit step) — merchant/creator screen",
+      "switch popup": "the preview sheet is a full preview page (NavigationStack with rehearsal destinations); its five-step pager is one embedded List section, not the pop-up's own switching"
+    },
     "App/TicketPassPresentView.swift": {
       "hand close": "full-height cover: the 48 pt glass ✕ is the std-refs §1 chrome for covers"
+    },
+    "App/TicketWalletDetailView.swift": {
+      "raw cover": "TicketPassPresentView is the full-height pass cover (its 48 pt glass ✕ is already allowed there) and keeps the hero zoom, which needs the cover's root view"
     },
     "App/TopicSessionSelectionView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): the bottom inset shows the club gate bar or the checkout bar"

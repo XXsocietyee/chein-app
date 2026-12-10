@@ -230,7 +230,7 @@ struct RoamAlbumReadOwner: Hashable {
                             }
                                 .cyNewPulse(CYAlbumRecency.isNew(stamp.createTime), text: Text(verbatim: ChannelCopy.text("新", "New", locale: locale)))
                                 .cyHeroSource(stamp.id, in: hero)
-                        }.buttonStyle(QuestifyCardButtonStyle()).accessibilityIdentifier("roam.experience.album.stamp")
+                        }.buttonStyle(.cyPressable).accessibilityIdentifier("roam.experience.album.stamp")
                             .onAppear { requestNextPageIfLast(index) }
                     }
                 }

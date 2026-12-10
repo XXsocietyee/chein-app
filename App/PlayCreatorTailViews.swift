@@ -254,7 +254,7 @@ func tailSpokenText(_ value: String) -> Text {
             await next?.loadTimeline()
         }
         .cySheet(isPresented: $composing) { Group { compose }.cySheet(detents: [.large]) }
-        .cySheet(isPresented: $picking) { imagePicker }
+        .cySheet(isPresented: $picking) { Group { imagePicker }.cySheet(detents: [.large]) }
     }
 
     @ViewBuilder private func content(_ flow: CreatorAuditAppealFlow) -> some View {
