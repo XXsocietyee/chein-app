@@ -78,12 +78,20 @@ import QuestifyCore
             }
         case .officialRoutes:
             if let reader = dependencies.officialRouteReader {
-                RoamMapHomeRoutesList(reader: reader, model: model)
+                RoamMapHomeRoutesList(reader: reader, model: model,
+                                      xmas: dependencies.xmasTopicDestination == nil ? nil
+                                          : .init(account: dependencies.xmasAccount, isLive: dependencies.xmasHuntLive))
             }
         case .officialRoute(let id):
             if let reader = dependencies.officialRouteReader {
                 RoamMapHomeRouteCard(reader: reader, routeID: id, model: model)
             }
+        case .xmasHunt:
+            if let make = dependencies.xmasTopicDestination {
+                XmasHuntHomeView(account: dependencies.xmasAccount, topicDestination: make)
+            }
+        case .xmasTopic(let id):
+            dependencies.xmasTopicDestination?(id)
         case .nearbyTeams:
             dependencies.nearbyTeamsDestination?()
         case .myTeams:

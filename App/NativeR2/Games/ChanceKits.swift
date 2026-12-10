@@ -470,24 +470,20 @@ private struct ChanceDie: View {
 // MARK: - random
 
 /// MP `playkit-random`: the deck sits on a coloured field that rotates blue / yellow / red by card position (in a
-/// theme: look background / card / pop). Three cards fan out; drag left (or 换一张) for the next one, drag right (or
-/// 就这张) to take it. A face-down card (「?」 · 还没翻开) asks the server to DRAW — the client picks a position, never
+/// theme: look background / card / pop). Three cards fan out; tap the top card (or 就这张) to flip it, tap a card behind
+/// it (or 换一张) to bring it forward — no swipes (owner rule). A face-down card (「?」 · 还没翻开) asks the server to DRAW — the client picks a position, never
 /// the content. An opened card shows its detail (这一关 · title · rule · body · 回到牌堆); the newest drawn card opens by itself.
 @MainActor struct ChanceRandomKit: View {
     let context: GamesBKitContext
     @State private var active: Int?
     @State private var detail: Int?
     @State private var seenDrawn: Int?
-    /// The top card's drag (MP `onMove`: the card follows at 30 %, sinks 2 %, tilts −2.2° → +4.8°).
-    @State private var drag: CGFloat = 0
     @State private var opens = 0
     @ScaledMetric(relativeTo: .body) private var deckWidth: CGFloat = 214
     @Environment(\.cyThemeLook) private var look
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var raw: PlayWireValue { context.segment }
     private var drawn: [PlayWireValue] { raw["drawn"].array ?? [] }
-    /// MP `SWIPE_RATIO`: a drag past 22 % of the card width is a throw.
-    static let swipeRatio: CGFloat = 0.22
 
     struct Card: Identifiable, Equatable {
         let id: Int; let title: String; let body: String; let opened: Bool
@@ -577,33 +573,24 @@ private struct ChanceDie: View {
     /// MP `dk__card--0/1/2`: the top card leans −2.2°, the next two step up and right, smaller.
     private func fan(_ cards: [Card], current: Int) -> some View {
         let visible = (0..<min(3, cards.count)).reversed().map { FanSlot(card: cards[(current + $0) % cards.count], position: $0) }
-        let t = max(-1, min(1, drag / max(deckWidth, 1)))
         return ZStack {
             ForEach(visible) { slot in
                 let position = slot.position
                 cardFace(slot.card)
                     .scaleEffect(position == 0 ? 1 : (position == 1 ? 0.985 : 0.97))
-                    .rotationEffect(.degrees(position == 0 ? -2.2 + Double(t) * 7 : (position == 1 ? 2 : 5.5)))
-                    .offset(x: position == 0 ? t * deckWidth * 0.3 : deckWidth * (position == 1 ? 0.05 : 0.09),
-                            y: position == 0 ? abs(t) * deckWidth * 0.032 : -deckWidth * (position == 1 ? 0.032 : 0.064))
+                    .rotationEffect(.degrees(position == 0 ? -2.2 : (position == 1 ? 2 : 5.5)))
+                    .offset(x: position == 0 ? 0 : deckWidth * (position == 1 ? 0.05 : 0.09),
+                            y: position == 0 ? 0 : -deckWidth * (position == 1 ? 0.032 : 0.064))
+                    // Owner rule (buttons, not swipes; prototype games.js `random`): tap the top card to flip it open,
+                    // tap a card behind it to bring that one forward.
+                    .onTapGesture {
+                        if position == 0 { open(slot.card) } else { active = (current + position) % cards.count }
+                    }
                     .zIndex(Double(3 - position))
                     .accessibilityHidden(position != 0)
             }
         }
         .animation(reduceMotion ? nil : CYMotion.settle(CYMotion.Duration.tumble), value: current)
-        .gesture(
-            DragGesture(minimumDistance: 12)
-                .onChanged { value in
-                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                    drag = value.translation.width
-                }
-                .onEnded { _ in
-                    let dx = drag
-                    withAnimation(reduceMotion ? nil : CYMotion.smooth) { drag = 0 }
-                    if dx < -deckWidth * Self.swipeRatio { next(cards.count, from: current) }
-                    else if dx > deckWidth * Self.swipeRatio { open(cards[current]) }
-                }
-        )
     }
 
     private func next(_ count: Int, from current: Int) {

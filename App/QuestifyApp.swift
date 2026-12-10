@@ -428,7 +428,14 @@ struct SessionRootView: View {
             locateArea: { try await session.locateRoamArea() },
             onOpenAccount: openAccount,
             signInToStart: session.account == nil ? { resume in requestSignIn(then: resume) } : nil,
-            experienceReader: session.roamExperienceReader)
+            experienceReader: session.roamExperienceReader,
+            xmasTopicDestination: { AnyView(SessionTopicDetailView(id: $0, session: session)) },
+            xmasHuntLive: { @MainActor [weak xmasOwner = session] in
+                // Live once the first route's topic reads (the 31 topics are published together).
+                guard let session = xmasOwner, let first = XmasHuntCatalogSource.topicIDs.min() else { return false }
+                return (try? await session.topicReader.topicDetail(id: first)) != nil
+            },
+            xmasAccount: session.account.map { String(describing: $0.id) } ?? "")
     }
 
     /// The shipped roam page (走起, 漫游护照, tools). Owner Q9: the 漫游 root is the map; this page opens from it.

@@ -97,27 +97,45 @@ import VisionKit
                     .disabled(true)
                     .accessibilityIdentifier("playkit.photo.locked")
                 } else if !denied {
-                    // i18n r1: stacks "Take a photo" / "Choose a photo" when they don't fit side by side.
-                    CYAdaptiveButtonRow(spacing: 12) {
-                        Button {
-                            cameraPurpose = true
-                        } label: {
-                            Label(LocalizedStringKey(hasPrior ? "playkit.photo.again" : "playkit.photo.capture"), systemImage: "camera")
-                        }
-                        .buttonStyle(.cy())
-                        .disabled(!enabled || model.busy || !model.supports(.photo))
-                        .accessibilityIdentifier("playkit.photo.capture")
-                        if model.supportsLibraryPhotos {
-                            Button {
-                                pickFromLibrary()
-                            } label: {
-                                Label("playkitCamera.choosePhoto", systemImage: "photo.on.rectangle")
+                    // Prototype photoCheck (owner 12-06): under the viewfinder, one bar — 从相册选 on the left, the round
+                    // shutter in the middle, 跳过拍照 on the right (only where the station allows continuing without one).
+                    HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                        Group {
+                            if model.supportsLibraryPhotos {
+                                Button { pickFromLibrary() } label: { Text("playkitCamera.choosePhoto") }
+                                    .buttonStyle(.cy(.text, fullWidth: false))
+                                    .disabled(!enabled || model.busy)
+                                    .accessibilityIdentifier("playkit.photo.library")
+                            } else {
+                                Color.clear.frame(height: 1)
                             }
-                            .buttonStyle(.cy(.secondary))
-                            .disabled(!enabled || model.busy)
-                            .accessibilityIdentifier("playkit.photo.library")
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Button { cameraPurpose = true } label: {
+                            ZStack {
+                                Circle().fill(CYDS.Tone.text.opacity(0.18)).frame(width: 74, height: 74)
+                                Circle().fill(CYDS.Tone.text).frame(width: 60, height: 60)
+                            }
+                            .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!enabled || model.busy || !model.supports(.photo))
+                        .opacity(!enabled || model.busy || !model.supports(.photo) ? 0.4 : 1)
+                        .accessibilityLabel(Text(LocalizedStringKey(hasPrior ? "playkit.photo.again" : "playkit.photo.capture")))
+                        .accessibilityIdentifier("playkit.photo.capture")
+                        Group {
+                            if continueWithout != nil {
+                                Button { confirmWithout = true } label: { Text("playkit.photo.skipShot") }
+                                    .buttonStyle(.cy(.text, fullWidth: false))
+                                    .disabled(!enabled || model.busy)
+                                    .accessibilityIdentifier("playkit.photo.continueWithout")
+                            } else {
+                                Color.clear.frame(height: 1)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                     }
+                    .padding(.vertical, CYDS.Space.x2)
                     if !model.supports(.photo) { Label("playkit.camera.gated", systemImage: "camera") }
                 }
                 if model.busy { ProgressView("playkit.photo.working") }

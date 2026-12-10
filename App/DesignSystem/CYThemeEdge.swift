@@ -21,7 +21,9 @@ enum CYThemeEdge {
         case "MOSS", "": name = "DEFAULT"
         default: name = raw
         }
-        return CYThemeLook.Palette(rawValue: name) ?? .black
+        // A mood never picks 圣诞: that palette comes only from a 圣诞寻树 topic look.
+        let palette = CYThemeLook.Palette(rawValue: name) ?? .black
+        return palette == .xmas ? .black : palette
     }
 
     /// Keep the topic look's style when one is already in the environment.
@@ -35,7 +37,7 @@ extension CYThemeLook {
     /// Quiet hairline for one chapter card or the locked gate.
     var edge: Color {
         switch palette {
-        case .black: return colors.dim.swiftUIColor
+        case .black, .xmas: return colors.dim.swiftUIColor
         case .white: return colors.mute.swiftUIColor
         case .blue, .red, .yellow: return colors.b.swiftUIColor
         }
