@@ -619,6 +619,9 @@ import SwiftUI
                 } else if query == .verificationRecords {
                     // Parity X5: 已核销 / 已撤销 chip tabs with counts and day groups (pages/merchant/verify-records).
                     MerchantVerificationAppendList(reader: reader, snapshot: snapshot)
+                        // pp6: verify-records has ONE 今天 block (index.wxml:20-47). The append list already reads it through
+                        // the scoped reader, so the environment-driven copy inside the sections is switched off here.
+                        .environment(\.merchantDeskTodayArrivals, nil)
                 } else {
                     ForEach(snapshot.document.sections) { section in
                         let rows = visibleRows(section, in: snapshot.document)
@@ -668,7 +671,8 @@ import SwiftUI
                             .frame(maxWidth: .infinity)
                             .accessibilityIdentifier("merchant.business.aftercare.listEnd")
                     }
-                } else if reviewSource == nil, (model.reviewLoadedPages?.page ?? 1) == 1, snapshot.document.hasMore || query.page > 1 {
+                } else if reviewSource == nil, query != .verificationRecords, (model.reviewLoadedPages?.page ?? 1) == 1, snapshot.document.hasMore || query.page > 1 {
+                    // pp6: verify-records has no pager; its list appends on reaching the end (onReachBottom).
                     Section {
                         HStack {
                             Button("merchant.business.previous") { movePage(query.page - 1) }.disabled(query.page <= 1)
@@ -689,7 +693,8 @@ import SwiftUI
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                if !state.isBusy {
+                // pp6: verify-records refreshes by pull-down only (index.json enablePullDownRefresh), no bar button.
+                if !state.isBusy, query != .verificationRecords {
                     Button { Task { await reload() } } label: { Label("merchant.business.refresh", systemImage: "arrow.clockwise") }
                         .accessibilityIdentifier("merchant.business.refresh")
                 }

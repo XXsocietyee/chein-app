@@ -69,7 +69,8 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
                     // (登录后查看收藏 / 收藏加载失败 + the server line / 暂无收藏的帖文 / 已加载全部帖文).
                     AccountCollectionBookmarkPostsView(service: service, token: socialRoam.token, reader: reader,
                                                        detailReader: communityGate as? any SquareReading,
-                                                       detailActions: socialRoam.socialActions)
+                                                       detailActions: socialRoam.socialActions,
+                                                       favoriteRemoval: favoriteRemoval)
                 } else {
                     AccountCollectionFavoritePostsView(reader: reader, pageSize: pageSize, onOpenPost: onOpenPost, favoriteRemoval: favoriteRemoval)
                 }
@@ -492,6 +493,8 @@ private enum AccountCollectionFavoriteRefreshCopy {
     let reader: any AccountCollectionReading
     var detailReader: (any SquareReading)?
     var detailActions: SocialActionCoordinator?
+    /// mylike.wxml:25-27 cy-post-card show-more: 取消收藏 behind ···, through the existing reviewed removal flow.
+    var favoriteRemoval: ProfileFavoriteRemovalController? = nil
     @Environment(\.locale) private var locale
     @State private var items: [SquarePost] = []
     @State private var cursor: SquareCursor?
@@ -538,6 +541,7 @@ private enum AccountCollectionFavoriteRefreshCopy {
                         }
                     }
                     .accessibilityIdentifier("accountCollection.post.\(post.id)")
+                    .overlay(alignment: .topTrailing) { postActions(post) }
                     .onAppear {
                         guard post.id == items.last?.id, hasMore, !loading, refreshSentence == nil else { return }
                         Task { await load(reset: false) }
@@ -561,10 +565,31 @@ private enum AccountCollectionFavoriteRefreshCopy {
         .task(id: loadKey) { await load(reset: true) }
     }
 
+    /// pp6 (mylike.wxml:25-27): the saved post is the standard post card (author, text, images), not a text excerpt.
     private func row(_ post: SquarePost) -> some View {
-        Text(verbatim: String((post.contents ?? "").prefix(140)))
-            .cyText(.body).foregroundStyle(CYColor.textPrimary).lineLimit(4)
+        SquarePostContent(post: post, compact: true, showImages: true)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(CYColor.textPrimary)
+    }
+
+    /// mylike.wxml:25-27 cy-post-card show-share + show-more: 分享 (public posts only) and ··· → 取消收藏.
+    @ViewBuilder private func postActions(_ post: SquarePost) -> some View {
+        let renderedScope = reader.scope
+        HStack(spacing: 0) {
+            if let url = PublicContentShareLink.squarePost(PublicContentShareLink.l5Post(from: post)) {
+                ShareLink(item: url) { Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("fixr8.favorites.post.share"))
+                    .accessibilityValue(Text(verbatim: post.nickname ?? ""))
+                    .accessibilityIdentifier("accountCollection.post.share.\(post.id)")
+            }
+            if let favoriteRemoval {
+                ProfileFavoriteRemovalEntry(post: post, scope: renderedScope, controller: favoriteRemoval,
+                    isCurrent: { reader.isAuthenticated && reader.isConfigured && reader.scope == renderedScope },
+                    onRemoved: { await load(reset: true) }, presentsAsMenu: true)
+            }
+        }
+        .foregroundStyle(CYColor.textPrimary)
     }
 
     private func load(reset: Bool) async {
@@ -624,7 +649,10 @@ private enum AccountCollectionFavoriteRefreshCopy {
     @State private var nodeGeneration: UInt64 = 0
 
     var body: some View {
-        List {
+        // pp6 (mylike.wxml:41-70): the 据点 tab is the same card list as 主题 — cover, name, merchant line,
+        // and the card's own 分享 + 取消收藏 buttons (no swipe-only actions).
+        ScrollView {
+            LazyVStack(spacing: CYDS.Space.x3) {
             if let nodes {
                 if refreshFailed {
                     // Same sentence as the empty-load line: no server sentence, and this read is not successStatusAbnormal.
@@ -636,26 +664,21 @@ private enum AccountCollectionFavoriteRefreshCopy {
                         .accessibilityIdentifier("playerGap.cityFavorites.empty").listRowBackground(Color.clear)
                 }
                 ForEach(nodes) { node in
-                    NavigationLink {
-                        MPReviewedPageScreen(page: "subpackageRoam/poi-detail/index", query: ["poiId": String(node.id), "name": node.name])
-                    } label: { row(node) }
-                        .modifier(AccountCollectionNodeOpenHint(name: node.name))
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            Button("playerGap.cityFavorites.remove", role: .destructive) { pendingRemoval = node }
-                                .disabled(removing != nil)
-                        }
-                        .swipeActions(edge: .leading, allowsFullSwipe: false) {
-                            R9PublicShareButton(url: PublicContentShareLink.poi(id: node.id),
-                                                copyText: PublicContentShareLink.poiCopyText(id: node.id),
-                                                identifier: "favorites.node.share")
-                        }
-                        .contextMenu {
-                            R9PublicShareButton(url: PublicContentShareLink.poi(id: node.id),
-                                                copyText: PublicContentShareLink.poiCopyText(id: node.id),
-                                                identifier: "favorites.node.share")
-                            Button("playerGap.cityFavorites.remove", systemImage: "star.slash", role: .destructive) { pendingRemoval = node }
-                                .disabled(removing != nil)
-                        }
+                    CYGroupedCard {
+                        NavigationLink {
+                            MPReviewedPageScreen(page: "subpackageRoam/poi-detail/index", query: ["poiId": String(node.id), "name": node.name])
+                        } label: { row(node) }
+                            .buttonStyle(.plain)
+                            .modifier(AccountCollectionNodeOpenHint(name: node.name))
+                            .contextMenu {
+                                R9PublicShareButton(url: PublicContentShareLink.poi(id: node.id),
+                                                    copyText: PublicContentShareLink.poiCopyText(id: node.id),
+                                                    identifier: "favorites.node.share")
+                                Button("playerGap.cityFavorites.remove", systemImage: "heart.slash", role: .destructive) { pendingRemoval = node }
+                                    .disabled(removing != nil)
+                            }
+                    }
+                    .overlay(alignment: .topTrailing) { nodeActions(node) }
                 }
                 if !nodes.isEmpty {
                     Text("playerGap.cityFavorites.end").font(.footnote).foregroundStyle(.secondary)
@@ -669,9 +692,10 @@ private enum AccountCollectionFavoriteRefreshCopy {
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("playerGap.cityFavorites.loading")
             }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x3)
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
         .task { await load() }
         .refreshable { await load() }
         .cyDialogSheet(Text("member.unlike.confirmTitle", tableName: "MemberProfile"),
@@ -690,6 +714,34 @@ private enum AccountCollectionFavoriteRefreshCopy {
     /// mylike.js then uses the refused/failed fallback. 服务暂不可用，请稍后重试 is only `successStatusAbnormal`.
     private var nodeReadFailure: String {
         String(localized: LocalizedStringResource("accountCollection.favorites.failed", locale: locale))
+    }
+
+    /// mylike.wxml:56-67 favorite-card__actions: 分享据点 then 取消收藏 (heart), each a 44 pt target on the card.
+    @ViewBuilder private func nodeActions(_ node: CityFavoriteNode) -> some View {
+        HStack(spacing: 0) {
+            if let url = PublicContentShareLink.poi(id: node.id) {
+                ShareLink(item: url) { Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("pp6.favorites.node.share"))
+                    .accessibilityValue(Text(verbatim: node.name))
+                    .accessibilityIdentifier("favorites.node.share.\(node.id)")
+            } else if let text = PublicContentShareLink.poiCopyText(id: node.id) {
+                ShareLink(item: text) { Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("pp6.favorites.node.share"))
+                    .accessibilityValue(Text(verbatim: node.name))
+                    .accessibilityIdentifier("favorites.node.share.\(node.id)")
+            }
+            Button { pendingRemoval = node } label: {
+                Image(systemName: "heart.fill").frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .disabled(removing != nil)
+            .accessibilityLabel(Text("playerGap.cityFavorites.remove"))
+            .accessibilityValue(Text(verbatim: node.name))
+            .accessibilityIdentifier("playerGap.cityFavorites.remove.\(node.id)")
+        }
+        .foregroundStyle(CYColor.textPrimary)
     }
 
     private func row(_ node: CityFavoriteNode) -> some View {
@@ -719,6 +771,10 @@ private enum AccountCollectionFavoriteRefreshCopy {
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // Room for the 分享 / 取消收藏 buttons overlaid at the card's top trailing corner.
+        .padding(.trailing, 88)
+        .contentShape(Rectangle())
         .accessibilityElement(children: node.name.isEmpty ? .ignore : .combine)
         .modifier(AccountCollectionNamelessNodeLabel(name: node.name, locale: locale))
         .accessibilityIdentifier("playerGap.cityFavorites.row.\(node.id)")

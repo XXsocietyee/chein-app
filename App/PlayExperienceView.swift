@@ -671,6 +671,9 @@ struct PlayThemeMusicKey: Equatable {
                 if model.hasCurrentMediaSnapshot, let notice = model.routeNotice { PlayRouteNoticeRow(notice: notice) }
                 if model.remoteRunSaveFailed { Label("playx.run.saveFailed", systemImage: "exclamationmark.triangle.fill").font(CYTypography.caption).foregroundStyle(palette.warning) }
             }
+            // pp6: the MP bottom-card slot (reward drop, then the 通关 banner) follows the progress header.
+            // The native run panel puts it at the top of its own list instead.
+            if !native { runBottomCardSections }
             // F-05: the ordered stops follow the progress header (Template 6), so every visible stop is
             // reachable in the half-height panel instead of sitting below records and downloads.
             if !native, let snapshot = model.snapshot { stationsSection(snapshot) }
@@ -785,23 +788,6 @@ struct PlayThemeMusicKey: Equatable {
                             }
                         }
                     }
-                    if let snapshot = model.snapshot, snapshot.availability == .completed, model.hasCurrentMediaSnapshot {
-                        // mp-journey r3 (MP pages/play/index.wxml 通关 banner): N 处旧址已点亮 over 领取你的城市足迹卡;
-                        // mode 2: 本轮探索已完成 over 看看这一天的收获.
-                        let lit = snapshot.visibleNodes.filter { snapshot.isDone($0) }.count
-                        let shopDay = snapshot.result.mode == 2
-                        Button { finishScreen = true } label: {
-                            Label {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    (shopDay ? Text("playx.finish.banner.shopDay") : Text("playx.finish.banner.lit \(lit)"))
-                                        .font(.footnote).foregroundStyle(.secondary)
-                                        .cyNumericRoll(Double(lit))
-                                    Text(LocalizedStringKey(shopDay ? "playx.finish.banner.shopDay.claim" : "playx.finish.banner.claim")).font(.headline)
-                                }
-                            } icon: { Image(systemName: "rosette") }
-                        }
-                        .accessibilityIdentifier("medalScreen.open")
-                    }
                     Button("playx.results.load") { Task { await model.loadEndingAndLeaderboard() } }.accessibilityIdentifier("playx.results.load")
                     NavigationLink("playx.stopwatch") { PlayStopwatchView() }
                     if let topicID = model.snapshot?.result.topicID, let factory = summaryModel, let summary = factory(topicID),
@@ -856,10 +842,6 @@ struct PlayThemeMusicKey: Equatable {
                     PlayCompletedHistorySection(routeSessionID: snapshot.route?.sessionID,
                                                 liveChapterIDs: Set(snapshot.result.chapters.map(\.id)))
                 }
-                if let reward = model.reward {
-                    PlayRewardSection(reward: reward, collectionDestination: rewardCollectionDestination,
-                                      stopHasCoupon: PlayCouponToast.shows(receipt: reward, snapshot: model.snapshot))
-                }
                 if let ending = model.ending {
                     Section("playx.ending") {
                         if ending.hasStory {
@@ -891,6 +873,32 @@ struct PlayThemeMusicKey: Equatable {
                 }
                 if case .activity = model.scope { PlayLeadSection(model: model) }
             }
+    }
+    /// pp6 — MP pages/play/index.wxml bottom-card slot (`hud.bottomCard`): the reward drop card (`.rdrop`, it stays until
+    /// the player handles it) sits above the 通关 banner (`.banner`, `allDone`): N 处旧址已点亮 over 领取你的城市足迹卡;
+    /// mode 2: 本轮探索已完成 over 看看这一天的收获. Tapping the banner opens the finish (`openFinish`).
+    @ViewBuilder private var runBottomCardSections: some View {
+        if model.snapshot != nil, let reward = model.reward {
+            PlayRewardSection(reward: reward, collectionDestination: rewardCollectionDestination,
+                              stopHasCoupon: PlayCouponToast.shows(receipt: reward, snapshot: model.snapshot))
+        }
+        if let snapshot = model.snapshot, snapshot.availability == .completed, model.hasCurrentMediaSnapshot {
+            let lit = snapshot.visibleNodes.filter { snapshot.isDone($0) }.count
+            let shopDay = snapshot.result.mode == 2
+            Section {
+                Button { finishScreen = true } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            (shopDay ? Text("playx.finish.banner.shopDay") : Text("playx.finish.banner.lit \(lit)"))
+                                .font(.footnote).foregroundStyle(.secondary)
+                                .cyNumericRoll(Double(lit))
+                            Text(LocalizedStringKey(shopDay ? "playx.finish.banner.shopDay.claim" : "playx.finish.banner.claim")).font(.headline)
+                        }
+                    } icon: { Image(systemName: "rosette") }
+                }
+                .accessibilityIdentifier("medalScreen.open")
+            }
+        }
     }
     @ToolbarContentBuilder private var orientationToolbar: some ToolbarContent {
             ToolbarItem(placement: .topBarTrailing) {
@@ -1165,6 +1173,8 @@ struct PlayThemeMusicKey: Equatable {
             }
             NavigationStack {
                 List {
+                    // pp6 (MP pages/play/index.wxml `.rdrop` / `.banner`): the bottom-card slot leads the run panel.
+                    runBottomCardSections
                     if model.hasCurrentMediaSnapshot, !model.unresolved, let snapshot = model.snapshot,
                        let id = PlayTaskSummaryPresentation(snapshot: snapshot).currentNodeID,
                        let node = snapshot.visibleNodes.first(where: { $0.id == id }) {

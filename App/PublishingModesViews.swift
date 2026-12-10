@@ -879,8 +879,14 @@ extension QuickPublishingView {
                         }
                         .disabled(!editable)
                 }
-                // MP publish/activity/index.wxml:189-266 step 2 order — tickets, 添加票单, publisher identity,
-                // then the 发布前摘要 box right above the submit bar.
+                // pp6 (MP publish/activity/index.wxml step 2, top to bottom): tickets → 发布前摘要 / 修改摘要 box →
+                // 添加票单 → 发布者实名. The summary box carries its own heading, so the section has no second title.
+                Section {
+                    ActivityPublishingReviewSummaryCard(
+                        summary: ActivityPublishingWizard.reviewSummary(draft: draft),
+                        merchantHost: PlayerLaunch.merchantCenterEnabled && account?.role == "merchant"
+                    )
+                }
                 Section {
                     EditorAddRow(title: Text("publishModes.addTicket"), accessibilityID: "editorKit.activity.addTicket") { draft.tickets.append(.init()) }
                         .disabled(!editable)
@@ -891,35 +897,9 @@ extension QuickPublishingView {
                     // form (only when the publisher still needs them), not on a separate pushed page.
                     PublisherIdentityRegistrationSection(owner: identityRegistration, makeService: makeIdentityRegistration, enabled: mayClear)
                 }
-                Section {
-                    ActivityPublishingReviewSummaryCard(
-                        summary: ActivityPublishingWizard.reviewSummary(draft: draft),
-                        merchantHost: PlayerLaunch.merchantCenterEnabled && account?.role == "merchant"
-                    )
-                } header: { Text(verbatim: CoreLoopCopy(locale: locale).t("发布前预览", "Preview Before Publishing")) }
             }
-            if account != nil && draftStore != nil {
-                Section {
-                    Button("publishModes.saveLocal") {
-                        saveLocalDraft()
-                    }.disabled(!editable)
-                    Button("publishModes.restoreLocal") {
-                        localClear.invalidate(); timeRange.retire()
-                        guard let account, let draftStore else { return }
-                        do {
-                            if let saved = try draftStore.loadActive(activity: true, session: account), let activity = saved.activity {
-                                draft = activity; draftID = saved.identity; message = "publishModes.restoredLocal"
-                                draftSaveState = .savedDraft(updatedAt: Self.draftTimestampNow(locale: locale))
-                                wizardStep = ActivityPublishingWizard.resume(savedStep: saved.wizardStep, draft: activity)
-                                wizardBlock = ActivityPublishingWizard.blockingField(wizardStep, activity)
-                            } else { message = "publishModes.noSavedLocal" }
-                        } catch {
-                            message = "publishModes.storageFailed"
-                            draftSaveState = .saveFailed(reason: appLocalized("publishModes.storageFailed", locale: locale), onRetry: { saveLocalDraft() })
-                        }
-                    }.disabled(!editable)
-                } header: { Text(verbatim: CoreLoopCopy(locale: locale).t("草稿保存", "Draft Persistence")) }
-            }
+            // pp6: MP publish/activity has no 草稿保存 block in the form; the app-only on-device draft actions live in
+            // the nav-bar ⋯ menu (`pp6DraftMenu`: publishModes.saveLocal / restoreLocal), like the topic editor's 存到本机.
             submissionResult
             if !message.isEmpty {
                 Section {
@@ -939,6 +919,11 @@ extension QuickPublishingView {
         // C-A3 (T&C §2): one system inline title; no second principal title drawn over it.
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
+        .toolbar {
+            if account != nil && draftStore != nil {
+                ToolbarItem(placement: .topBarTrailing) { pp6DraftMenu }
+            }
+        }
         // G11 §6.3: the wizard's actions float over the content.
         .cyPinnedPrimary {
             ActivityPublishingWizardNavigation(step: wizardStep, enabled: editable, onCancel: cancelWizard, onBack: goBack, onNext: goNext, onReview: { Task { await prepare() } })
@@ -986,6 +971,34 @@ extension QuickPublishingView {
         .task(id: templateReadID) { await templateSelection.read(templateReadID) }
     }
     private var mayClear: Bool { mayEditTimeRange && timeRange.presentation == nil }
+    /// pp6: the on-device draft actions (save / restore) the MP form does not show, kept in the nav-bar ⋯ menu.
+    private var pp6DraftMenu: some View {
+        Menu {
+            Button("publishModes.saveLocal") { saveLocalDraft() }
+                .disabled(!editable)
+            Button("publishModes.restoreLocal") { restoreLocalDraft() }
+                .disabled(!editable)
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .accessibilityLabel(Text("club.channel.moreActions"))
+        }
+        .accessibilityIdentifier("publishModes.activity.more")
+    }
+    private func restoreLocalDraft() {
+        localClear.invalidate(); timeRange.retire()
+        guard let account, let draftStore else { return }
+        do {
+            if let saved = try draftStore.loadActive(activity: true, session: account), let activity = saved.activity {
+                draft = activity; draftID = saved.identity; message = "publishModes.restoredLocal"
+                draftSaveState = .savedDraft(updatedAt: Self.draftTimestampNow(locale: locale))
+                wizardStep = ActivityPublishingWizard.resume(savedStep: saved.wizardStep, draft: activity)
+                wizardBlock = ActivityPublishingWizard.blockingField(wizardStep, activity)
+            } else { message = "publishModes.noSavedLocal" }
+        } catch {
+            message = "publishModes.storageFailed"
+            draftSaveState = .saveFailed(reason: appLocalized("publishModes.storageFailed", locale: locale), onRetry: { saveLocalDraft() })
+        }
+    }
     private func saveLocalDraft() {
         guard let account, let draftStore else { return }
         do {

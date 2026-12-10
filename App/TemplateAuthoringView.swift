@@ -702,6 +702,19 @@ extension EnvironmentValues {
                     Divider()
                         .overlay(CYDS.Tone.hairline.opacity(0.45))
                     HStack(spacing: CYDS.Space.x2) {
+                        // C-T5 (MP temp wxml:1479): 保存草稿 is hidden for citynode/fabu.
+                        // pp6 (MP cg-bottombar order): 保存草稿 → 查看预览 → 发布.
+                        if from != "citynode" && from != "fabu" {
+                            Button {
+                                if model.draft.externalGame != nil { saveExternalDraft() } else { model.prepare(.saveDraft) }
+                            } label: {
+                                Text("templateAuthor.reviewDraft")
+                                    .lineLimit(1)
+                            }
+                            .buttonStyle(.cy(.secondary, .l))
+                            .disabled(!model.canEdit || !model.draft.canSave || model.draft.validationMethod.isLocalConfigurationOnly)
+                            .accessibilityIdentifier("templateAuthor.reviewDraft")
+                        }
                         Button {
                             if let external = model.draft.externalGame {
                                 if external.game != nil { externalTryPlay = true } else { openGameplayCard(.importing()) }
@@ -724,18 +737,6 @@ extension EnvironmentValues {
                         .disabled(!model.canEdit || model.draft.validationMethod == .preference)
                         .accessibilityIdentifier("templateAuthor.preview")
 
-                        // C-T5 (MP temp wxml:1479): 保存草稿 is hidden for citynode/fabu.
-                        if from != "citynode" && from != "fabu" {
-                            Button {
-                                if model.draft.externalGame != nil { saveExternalDraft() } else { model.prepare(.saveDraft) }
-                            } label: {
-                                Text("templateAuthor.reviewDraft")
-                                    .lineLimit(1)
-                            }
-                            .buttonStyle(.cy(.secondary, .l))
-                            .disabled(!model.canEdit || !model.draft.canSave || model.draft.validationMethod.isLocalConfigurationOnly)
-                            .accessibilityIdentifier("templateAuthor.reviewDraft")
-                        }
                         if onSavedDraft == nil {
                             // CF-17: the primary stays enabled for missing data and jumps to the first problem.
                             Button {
@@ -1037,15 +1038,25 @@ extension EnvironmentValues {
             || !(model.draft.answerReveal ?? "").isEmpty
     }
 
-    /// Exact Mini-Program `pages/publish/temp/index.wxml` single-page white-card flow:
-    /// 1. Hero Cover + Title unified white card (`cg-hero`)
-    /// 2. `| 模板信息` white card (hidden when `from == "fabu"`)
-    /// 3. `| 玩法规则` white card
-    /// 4. `玩法模块` section (Participation card + Core Gameplay card with inline config + Optional Modules popup rows)
+    /// pp6 — Mini-Program `pages/publish/temp/index.wxml` single-page order (owner final 2026-11-19):
+    /// 1. `玩法模块`: 玩法 (core card with inline 玩法设置) → 参与方式 → 结果反馈
+    /// 2. `玩法规则` white card
+    /// 3. Hero Cover + Title unified white card (`cg-hero`)
+    /// 4. `模板信息` white card (hidden when `from == "fabu"`)
+    /// 5. `高级设置` fold (完成奖励 · 剧情 · 语音 · 工具与高级设置), open state kept per device
+    /// 6. Empty state 「还没有添加玩法模块」 or the 添加模块 row
     @ViewBuilder private func editor(_ proxy: ScrollViewProxy) -> some View {
         let activeCatalog = TemplateGameplayPickerSheet.activeItem(for: model.draft)
         Group {
-            // 1. Hero Cover + Title Unified White Card (`cg-hero`)
+            // 1. `玩法模块` Section (玩法 → 参与方式 → 结果反馈)
+            gameplayModulesSection(activeCatalog: activeCatalog)
+                .id(EditorOutlineSection.gameplay.anchor)
+
+            // 2. `| 玩法规则` White Card
+            ruleStepsCard
+                .id(EditorOutlineSection.rules.anchor)
+
+            // 3. Hero Cover + Title Unified White Card (`cg-hero`)
             VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                 TemplateAuthoringCoverHeader(
                     imageURL: model.draft.imgUrl,
@@ -1073,18 +1084,16 @@ extension EnvironmentValues {
             }
             .id(EditorOutlineSection.info.anchor)
 
-            // 2. `| 模板信息` White Card (MP temp/index.wxml:84 `wx:if="{{from !== 'fabu'}}"`)
+            // 4. `| 模板信息` White Card (MP temp/index.wxml:84 `wx:if="{{from !== 'fabu'}}"`)
             if from != "fabu" {
                 templateInfoCard
             }
 
-            // 3. `| 玩法规则` White Card
-            ruleStepsCard
-                .id(EditorOutlineSection.rules.anchor)
+            // 5. `高级设置` fold (MP temp/index.wxml cg-sec--fold, editor-layout.js ADVANCED_OPEN_KEY)
+            pp6AdvancedGroup
 
-            // 4. `玩法模块` Section
-            gameplayModulesSection(activeCatalog: activeCatalog)
-                .id(EditorOutlineSection.gameplay.anchor)
+            // 6. Empty state / 添加模块 (MP temp/index.wxml: last in the scroll, after 高级设置)
+            pp6AddModuleFooter
 
             #if DEBUG
             TemplateGlassModuleCard(titleVerbatim: String(localized: LocalizedStringResource("templateMedia.title", defaultValue: "Media", locale: locale))) {
@@ -1472,70 +1481,11 @@ extension EnvironmentValues {
                 .padding(.top, CYDS.Space.x1)
                 .accessibilityAddTraits(.isHeader)
 
-            if gameplayModulesEmpty {
-                TemplateGlassModuleCard {
-                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                        Text(verbatim: locale.pick("还没有添加玩法模块", "No gameplay module yet"))
-                            .cyText(.body)
-                            .foregroundStyle(CYDS.Tone.text)
-                        Button { addModuleSheet = true } label: { Text(verbatim: locale.pick("添加模块", "Add a module")) }
-                            .buttonStyle(.cy(.secondary))
-                            .accessibilityIdentifier("templateAuthor.emptyModules")
-                    }
-                }
-            }
             if model.draft.advanced.enabled("barter") || model.draft.advanced.enabled("mixer") {
                 TemplateBarterMixerCard(model: model)
             }
 
-            // 4a. Participation White Card (`玩家怎么参与`)
-            TemplateGlassModuleCard {
-                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                    Button { participationSheet = true } label: {
-                        HStack(spacing: CYDS.Space.x3) {
-                            Image(systemName: activeParticipationMode.systemImage)
-                                .cyText(.bodyMedium, weight: .semibold)
-                                .foregroundStyle(CYDS.Tone.text)
-                                .frame(width: 36, height: 36)
-                                .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-                                .accessibilityHidden(true)
-
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: locale.pick("玩家怎么参与", "How players join"))
-                                    .cyText(.bodyMedium, weight: .semibold)
-                                    .foregroundStyle(CYDS.Tone.text)
-                                Text(LocalizedStringKey(activeParticipationMode.rawValue))
-                                    .cyText(.caption)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                            }
-
-                            Spacer(minLength: CYDS.Space.x2)
-
-                            HStack(spacing: CYDS.Space.x1) {
-                                Text(verbatim: locale.pick("选择", "Choose"))
-                                    .cyText(.caption, weight: .semibold)
-                                Image(systemName: "chevron.right")
-                                    .cyText(.micro, weight: .semibold)
-                            }
-                            .foregroundStyle(CYDS.Tone.text)
-                            .padding(.horizontal, CYDS.Space.x3)
-                            .frame(minHeight: CYDS.Size.chip)
-                            .background(CYDS.Tone.raised, in: Capsule())
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("templateAuthor.participation")
-
-                    if activeParticipationMode == .scan {
-                        Divider()
-                            .overlay(CYDS.Tone.hairline.opacity(0.35))
-                        TemplateAuthoringGapRound4Section(model: model, part: .participation)
-                    }
-                }
-            }
-
-            // 4b. Core Gameplay White Card (`玩法 核心` + selected game + inline config)
+            // 4a. Core Gameplay White Card (pp6: MP 玩法 comes first, then 参与方式) (`玩法 核心` + selected game + inline config)
             TemplateGlassModuleCard {
                 VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                     HStack(spacing: CYDS.Space.x2) {
@@ -1643,46 +1593,129 @@ extension EnvironmentValues {
                 }
             }
 
-            // 4c. Compact Optional Modules White Card (tap row -> light sheet popup)
+            // 4b. Participation White Card (`玩家怎么参与`)
             TemplateGlassModuleCard {
-                VStack(alignment: .leading, spacing: 0) {
-                    optionalModuleRow(
-                        sheet: .reward,
-                        icon: "gift",
-                        title: OptionalModuleSheet.reward.title,
-                        isOn: model.draft.rewardEnabled
-                    )
-                    Divider().overlay(CYDS.Tone.hairline.opacity(0.35))
-                    optionalModuleRow(
-                        sheet: .story,
-                        icon: "book.pages",
-                        title: OptionalModuleSheet.story.title,
-                        isOn: model.draft.storyEnabled
-                    )
-                    Divider().overlay(CYDS.Tone.hairline.opacity(0.35))
-                    optionalModuleRow(
-                        sheet: .voice,
-                        icon: "waveform",
-                        title: OptionalModuleSheet.voice.title,
-                        isOn: model.draft.voiceEnabled
-                    )
-                    Divider().overlay(CYDS.Tone.hairline.opacity(0.35))
-                    optionalModuleRow(
-                        sheet: .feedback,
-                        icon: "bubble.left.and.bubble.right",
-                        title: OptionalModuleSheet.feedback.title,
-                        isOn: hasOutcomeFeedbackConfigured
-                    )
-                    Divider().overlay(CYDS.Tone.hairline.opacity(0.35))
-                    optionalModuleRow(
-                        sheet: .tools,
-                        icon: "wrench.and.screwdriver",
-                        title: OptionalModuleSheet.tools.title,
-                        isOn: hasToolsConfigured
-                    )
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    Button { participationSheet = true } label: {
+                        HStack(spacing: CYDS.Space.x3) {
+                            Image(systemName: activeParticipationMode.systemImage)
+                                .cyText(.bodyMedium, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .frame(width: 36, height: 36)
+                                .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                                .accessibilityHidden(true)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: locale.pick("玩家怎么参与", "How players join"))
+                                    .cyText(.bodyMedium, weight: .semibold)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                Text(LocalizedStringKey(activeParticipationMode.rawValue))
+                                    .cyText(.caption)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                            }
+
+                            Spacer(minLength: CYDS.Space.x2)
+
+                            HStack(spacing: CYDS.Space.x1) {
+                                Text(verbatim: locale.pick("选择", "Choose"))
+                                    .cyText(.caption, weight: .semibold)
+                                Image(systemName: "chevron.right")
+                                    .cyText(.micro, weight: .semibold)
+                            }
+                            .foregroundStyle(CYDS.Tone.text)
+                            .padding(.horizontal, CYDS.Space.x3)
+                            .frame(minHeight: CYDS.Size.chip)
+                            .background(CYDS.Tone.raised, in: Capsule())
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("templateAuthor.participation")
+
+                    if activeParticipationMode == .scan {
+                        Divider()
+                            .overlay(CYDS.Tone.hairline.opacity(0.35))
+                        TemplateAuthoringGapRound4Section(model: model, part: .participation)
+                    }
                 }
             }
-            .id(EditorOutlineSection.tools.anchor)
+
+            // pp6: 结果反馈 follows 玩法 / 参与方式 in the MP order, ahead of 玩法规则 (it is not in 高级设置).
+            TemplateGlassModuleCard {
+                optionalModuleRow(
+                    sheet: .feedback,
+                    icon: "bubble.left.and.bubble.right",
+                    title: OptionalModuleSheet.feedback.title,
+                    isOn: hasOutcomeFeedbackConfigured
+                )
+            }
+        }
+    }
+
+    /// pp6 (MP temp/index.wxml `cg-sec--fold` 高级设置): one fold for the optional modules — 完成奖励 · 剧情 · 语音 ·
+    /// 工具与高级设置. Its open state is the per-device `advancedOpen` the error jump already opens.
+    private var pp6AdvancedGroup: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            TemplateAuthoringAdvancedGroupHeader(isExpanded: $advancedOpen)
+                .padding(.top, CYDS.Space.x1)
+            if advancedOpen {
+                TemplateGlassModuleCard {
+                    VStack(alignment: .leading, spacing: 0) {
+                        optionalModuleRow(
+                            sheet: .reward,
+                            icon: "gift",
+                            title: OptionalModuleSheet.reward.title,
+                            isOn: model.draft.rewardEnabled
+                        )
+                        Divider().overlay(CYDS.Tone.hairline.opacity(0.35))
+                        optionalModuleRow(
+                            sheet: .story,
+                            icon: "book.pages",
+                            title: OptionalModuleSheet.story.title,
+                            isOn: model.draft.storyEnabled
+                        )
+                        Divider().overlay(CYDS.Tone.hairline.opacity(0.35))
+                        optionalModuleRow(
+                            sheet: .voice,
+                            icon: "waveform",
+                            title: OptionalModuleSheet.voice.title,
+                            isOn: model.draft.voiceEnabled
+                        )
+                        Divider().overlay(CYDS.Tone.hairline.opacity(0.35))
+                        optionalModuleRow(
+                            sheet: .tools,
+                            icon: "wrench.and.screwdriver",
+                            title: OptionalModuleSheet.tools.title,
+                            isOn: hasToolsConfigured
+                        )
+                    }
+                }
+                .id(EditorOutlineSection.tools.anchor)
+            }
+        }
+    }
+
+    /// pp6 (MP temp/index.wxml, end of the scroll): 「还没有添加玩法模块」 + 添加模块 when no module is on, else a
+    /// 添加模块 row while a module can still be added.
+    @ViewBuilder private var pp6AddModuleFooter: some View {
+        if gameplayModulesEmpty {
+            TemplateGlassModuleCard {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    Text(verbatim: locale.pick("还没有添加玩法模块", "No gameplay module yet"))
+                        .cyText(.body)
+                        .foregroundStyle(CYDS.Tone.text)
+                    Button { addModuleSheet = true } label: { Text(verbatim: locale.pick("添加模块", "Add a module")) }
+                        .buttonStyle(.cy(.secondary))
+                        .accessibilityIdentifier("templateAuthor.emptyModules")
+                }
+            }
+        } else if !model.draft.finishEnabled || !model.draft.rewardEnabled {
+            Button { addModuleSheet = true } label: {
+                Label("templateModules.add", systemImage: "plus")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.cy(.secondary, .l))
+            .accessibilityIdentifier("templateAuthor.addModule")
         }
     }
 

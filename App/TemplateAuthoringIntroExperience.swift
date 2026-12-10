@@ -102,8 +102,8 @@ import Combine
     @StateObject private var controller: TemplateAuthoringIntroController
     @State private var readerRevision: UInt64 = 0
     @State private var beginTaps = 0
-    /// MP `navigationError`. Empty until `goCreate` fails; the subtitle is this string.
-    @State private var navigationError = ""
+    /// MP `navigationError`. False until `goCreate` fails; then the inline error shows 创建页面没有打开 + 重试.
+    @State private var navigationFailed = false
     /// One successful open per visit, so a second tap cannot paint a false navigation failure.
     @State private var openedCreate = false
     @Environment(\.scenePhase) private var scenePhase
@@ -177,9 +177,9 @@ import Combine
             // MP template-intro index.wxml (de13d8e3) `ti-cta`: cy-inline-error above 开始创建 when `navigationError` is set.
             // Title is exactly 创建页面没有打开; sub is the navigation error; 重试 calls goCreate again.
             // Featured-example failure stays the block above (精选示例暂未加载 / 精选示例加载失败，请重试).
-            if !navigationError.isEmpty {
-                CYSectionFailure(detail: Text(verbatim: navigationError)) {
-                    Text(verbatim: navigationFailureTitle)
+            if navigationFailed {
+                CYSectionFailure(detail: Text("pp6.templateIntro.navFailedDetail")) {
+                    Text("pp6.templateIntro.navFailedTitle")
                 } actions: {
                     Button(action: { goCreate() }) { Text("action.retry") }
                         .accessibilityIdentifier("templateIntro.navigationRetry")
@@ -203,27 +203,16 @@ import Combine
     }
 
     /// MP `goCreate`. Clears `navigationError`, then opens the create page. The fail path stores
-    /// `创建页面没有打开，请重试` (index.js fail callback) and the inline error offers 重试.
+    /// the failure (index.js fail callback) and the inline error offers 重试.
     private func goCreate() {
         guard scenePhase == .active, !openedCreate else { return }
         beginTaps += 1
-        navigationError = ""
+        navigationFailed = false
         if controller.openCreate(onContinue)() {
             openedCreate = true
             return
         }
-        navigationError = navigationFailureDetail
-    }
-
-    private var prefersChinese: Bool {
-        locale.language.languageCode?.identifier == "zh" || locale.identifier.lowercased().hasPrefix("zh")
-    }
-    /// MP cy-inline-error `title`.
-    private var navigationFailureTitle: String {
-        prefersChinese ? "创建页面没有打开" : "Couldn’t open the create page"
-    }
-    /// MP `navigationError` after `wx.navigateTo` fail.
-    private var navigationFailureDetail: String {
-        prefersChinese ? "创建页面没有打开，请重试" : "The create page didn’t open. Please try again."
+        // MP index.js fail callback: 创建页面没有打开，请重试 (pp6.templateIntro.navFailedDetail).
+        navigationFailed = true
     }
 }
