@@ -798,7 +798,7 @@ enum MerchantDecorEditorTarget: String, CaseIterable {
 
 /// MP decor home 入驻资料 · 执照 · 品牌材料 (index.wxml:107-111, `goSection` view=qualification): the materials sent
 /// with the merchant application. The app keeps them on the application page, so the row opens it the same way the
-/// inactive-identity 去商家入驻 action does (injected workbench hook, else the reviewed apply page). Read-only here.
+/// inactive-identity 去商家入驻 action does (injected workbench hook; without it the row is read-only). Read-only here.
 @MainActor fileprivate struct MerchantDecorQualificationRow: View {
     @Environment(\.merchantOpenApplication) private var openApplication
     var body: some View {
@@ -807,9 +807,8 @@ enum MerchantDecorEditorTarget: String, CaseIterable {
                 Button(action: openApplication) { label }
                     .accessibilityIdentifier("merchant.operations.entry.qualification")
             } else {
-                NavigationLink {
-                    MPReviewedPageScreen(page: "pages/merchant/apply/index", query: [:])
-                } label: { label }
+                // No injected application hook (player release gate): show the row read-only, no direct apply route.
+                label
                     .accessibilityIdentifier("merchant.operations.entry.qualification")
             }
         }
