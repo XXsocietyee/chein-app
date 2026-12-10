@@ -314,7 +314,7 @@ struct TicketWalletTeamContext: Hashable {
                 ForEach(detail.members) { member in TeamMemberRow(member: member, remove: nil) }
             }
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
     }
     private func adoptResolvedTeam() {
         guard let team = resolvedTeam, model.detail == nil, !model.loading else { return }
