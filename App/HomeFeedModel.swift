@@ -12,6 +12,10 @@ import SwiftUI
     @Published private(set) var loading = false
     @Published private(set) var loadingPage = false
     @Published private(set) var pageFailed = false
+    /// The stream page that failed (MP `bottomTopicFailedPage` / `bottomActivityFailedPage`). 0 means the stream has not failed.
+    /// `refreshFirstPage` records 1. `loadMore` records `pagination.nextPage` from the start of that read.
+    /// Greater than 1 is 更多主题/活动加载失败; otherwise the first-page title. Rows already on screen stay.
+    @Published private(set) var failedPage = 0
     /// mp-states r3: the last first-page failure was the device being offline (MP cy-empty kind `offline`).
     @Published private(set) var pageOffline = false
 
@@ -52,7 +56,7 @@ import SwiftUI
     private var active = false
     private var pageLoaded = false
 
-    enum ReadAction { case page, query(HomeFeedQuery), banners, categories, section(HomeFeedSection) }
+    enum ReadAction { case page, retryFailedPage, query(HomeFeedQuery), banners, categories, section(HomeFeedSection) }
     private enum ReadSlot: Hashable { case page, banners, categories, section(HomeFeedSection) }
     struct ActionPermit: Equatable {
         let binding: Binding
@@ -74,7 +78,7 @@ import SwiftUI
         let slot: ReadSlot
         switch action {
         case .query(let query): replacePageQuery(query); slot = .page
-        case .page:
+        case .page, .retryFailedPage:
             guard permit.pageGeneration == pageGeneration else { return nil }
             slot = .page
         case .banners: slot = .banners
@@ -90,6 +94,8 @@ import SwiftUI
             switch action {
             case .page, .query:
                 await self.loadMore(reader: reader, expected: ticket, expectedPage: pageTicket)
+            case .retryFailedPage:
+                await self.retryFailedPage(reader: reader, expected: ticket, expectedPage: pageTicket)
             case .banners: await self.loadBanners(reader: reader, expected: ticket)
             case .categories: await self.loadCategories(reader: reader, expected: ticket)
             case .section(let section): await self.loadSection(section, reader: reader, expected: ticket)
@@ -105,7 +111,7 @@ import SwiftUI
     private func replacePageQuery(_ query: HomeFeedQuery) {
         scheduled.removeValue(forKey: .page)?.task.cancel()
         pageGeneration = UUID(); loadingPage = false
-        self.query = query; pagination = HomeFeedPagination(); pageLoaded = false; pageFailed = false
+        self.query = query; pagination = HomeFeedPagination(); pageLoaded = false; pageFailed = false; failedPage = 0
     }
 
     // Bind before lifecycle tasks run so a replacement reader cannot display or
@@ -191,10 +197,11 @@ import SwiftUI
             let result = try await reader.page(query: requestedQuery, number: fresh.nextPage)
             guard valid(ticket, reader), pageTicket == pageGeneration else { return }
             try fresh.accept(result)
-            pagination = fresh; pageLoaded = true; pageFailed = false; pageOffline = false
+            pagination = fresh; pageLoaded = true; pageFailed = false; failedPage = 0; pageOffline = false
         } catch {
             if valid(ticket, reader), pageTicket == pageGeneration {
                 pageFailed = true
+                failedPage = 1
                 pageOffline = HomeFeedModel.isOffline(error)
             }
         }
@@ -210,7 +217,7 @@ import SwiftUI
         generation = UUID(); pageGeneration = UUID(); snapshot = nil; active = false
         pageLoaded = false; bannersLoaded = false; categoriesLoaded = false
         banners = []; categories = []; sections = [:]; pagination = HomeFeedPagination()
-        failedSections = []; bannerFailed = false; categoryFailed = false; pageFailed = false
+        failedSections = []; bannerFailed = false; categoryFailed = false; pageFailed = false; failedPage = 0
         loading = false; loadingPage = false
     }
     func loadBanners(reader: any HomeFeedReading, expected: UUID? = nil) async {
@@ -238,22 +245,34 @@ import SwiftUI
         replacePageQuery(query)
         await loadMore(reader: reader, expected: generation, expectedPage: pageGeneration)
     }
-    func loadMore(reader: any HomeFeedReading, expected: UUID? = nil, expectedPage: UUID? = nil) async {
-        guard active, matches(reader), !Task.isCancelled, !loadingPage, refreshingPage != pageGeneration, pagination.hasMore else { return }
+    func loadMore(reader: any HomeFeedReading, expected: UUID? = nil, expectedPage: UUID? = nil, page explicitPage: Int? = nil) async {
+        guard active, matches(reader), !Task.isCancelled, !loadingPage, refreshingPage != pageGeneration else { return }
+        if explicitPage == nil, !pagination.hasMore { return }
         let ticket = expected ?? generation
         guard valid(ticket, reader), expectedPage == nil || expectedPage == pageGeneration else { return }
         let pageTicket = pageGeneration; let requestedQuery = query
-        loadingPage = true; pageFailed = false
+        let requestedPage = explicitPage ?? pagination.nextPage
+        loadingPage = true; pageFailed = false; failedPage = 0
         defer { if owns(ticket, reader), pageTicket == pageGeneration { loadingPage = false } }
         do {
-            let result = try await reader.page(query: requestedQuery, number: pagination.nextPage)
+            let result = try await reader.page(query: requestedQuery, number: requestedPage)
             guard valid(ticket, reader), pageTicket == pageGeneration else { return }
             try pagination.accept(result); pageLoaded = true
         } catch {
             if valid(ticket, reader), pageTicket == pageGeneration {
                 pageFailed = true
+                failedPage = requestedPage
                 pageOffline = HomeFeedModel.isOffline(error)
             }
+        }
+    }
+    /// 重试 repeats the failed stream page. Page 1 is read again and replaces the list only when it lands.
+    /// A later page is requested again and appended. Rows already on screen stay until that read succeeds.
+    private func retryFailedPage(reader: any HomeFeedReading, expected ticket: UUID, expectedPage pageTicket: UUID) async {
+        if failedPage > 1 {
+            await loadMore(reader: reader, expected: ticket, expectedPage: pageTicket, page: failedPage)
+        } else {
+            await refreshFirstPage(reader: reader, expected: ticket, expectedPage: pageTicket)
         }
     }
     static func isOffline(_ error: Error) -> Bool {
