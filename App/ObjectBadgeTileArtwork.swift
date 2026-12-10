@@ -71,23 +71,24 @@ import UIKit
     }
 
     /// badge-wall `.bw-medal__mono--0…5`: six glazes, a gold ring, and a faint line when locked.
-    private func monogramDisc(_ face: ObjectBadgeMonogram) -> some View {
-        let glaze = Self.glazes[abs(face.tone) % Self.glazes.count]
+    private func monogramDisc(_ monogram: ObjectBadgeMonogram) -> some View {
+        let glazes = CYCollectiblePalette.enamelGlazes
+        let glaze = glazes[abs(monogram.tone) % glazes.count]
         return ZStack {
             Circle().fill(
                 locked
                     ? AnyShapeStyle(Color.white.opacity(0.05))
                     : AnyShapeStyle(RadialGradient(colors: [glaze.0, glaze.1], center: UnitPoint(x: 0.32, y: 0.28), startRadius: 1, endRadius: 48))
             )
-            Text(verbatim: face.text)
-                .font(.system(.title, design: .serif).bold())
-                .foregroundStyle(locked ? Color.white.opacity(0.36) : Self.enamelIvory)
+            Text(verbatim: monogram.text)
+                .font(.title.bold())
+                .foregroundStyle(locked ? Color.white.opacity(0.36) : CYCollectiblePalette.enamelIvory)
                 .minimumScaleFactor(0.5)
         }
         .padding(6)
         .overlay {
             Circle()
-                .strokeBorder(locked ? Color.white.opacity(0.22) : Self.enamelGold, lineWidth: locked ? 1 : 3)
+                .strokeBorder(locked ? Color.white.opacity(0.22) : CYCollectiblePalette.enamelGold, lineWidth: locked ? 1 : 3)
                 .padding(6)
         }
     }
@@ -129,18 +130,6 @@ import UIKit
                 )
         }
     }
-
-    /// `.bw-medal__mono--0` indigo through `--5` brown, as radial glaze pairs.
-    private static let glazes: [(Color, Color)] = [
-        (Color(red: 52.0 / 255, green: 90.0 / 255, blue: 184.0 / 255), Color(red: 26.0 / 255, green: 47.0 / 255, blue: 102.0 / 255)),
-        (Color(red: 30.0 / 255, green: 126.0 / 255, blue: 87.0 / 255), Color(red: 13.0 / 255, green: 66.0 / 255, blue: 44.0 / 255)),
-        (Color(red: 155.0 / 255, green: 49.0 / 255, blue: 63.0 / 255), Color(red: 82.0 / 255, green: 20.0 / 255, blue: 30.0 / 255)),
-        (Color(red: 158.0 / 255, green: 104.0 / 255, blue: 38.0 / 255), Color(red: 82.0 / 255, green: 51.0 / 255, blue: 13.0 / 255)),
-        (Color(red: 34.0 / 255, green: 111.0 / 255, blue: 115.0 / 255), Color(red: 15.0 / 255, green: 59.0 / 255, blue: 62.0 / 255)),
-        (Color(red: 90.0 / 255, green: 82.0 / 255, blue: 76.0 / 255), Color(red: 42.0 / 255, green: 37.0 / 255, blue: 34.0 / 255)),
-    ]
-    private static let enamelGold = Color(red: 214.0 / 255, green: 166.0 / 255, blue: 70.0 / 255)
-    private static let enamelIvory = Color(red: 247.0 / 255, green: 242.0 / 255, blue: 230.0 / 255)
 }
 
 /// Live badge-wall `badgeInitial` / `monogramTone`. Empty when the wall would draw a glyph or an image instead.
