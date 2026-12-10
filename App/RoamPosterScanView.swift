@@ -18,39 +18,56 @@ import SwiftUI
     private var availability: RoamPosterAvailability { .init(node: node) }
     var body: some View {
         let _ = revision
-        Form {
-            Section {
-                Text(verbatim: node.name).cyText(.cardTitle).accessibilityAddTraits(.isHeader)
-                Text("media.poster.purpose")
-                if availability != .available { Text(LocalizedStringKey(availabilityKey)) }
-                if !cameraEnabled || coordinator?.available != true { Label("media.poster.disabled", systemImage: "lock.shield") }
-            }
-            if let coordinator {
-                Section {
-                    Group {
-                        if isBusy { ProgressView(LocalizedStringKey("media.poster.phase." + phaseKey(coordinator.phase))).frame(maxWidth: .infinity) }
-                        else { Text(LocalizedStringKey("media.poster.phase." + phaseKey(coordinator.phase))) }
-                    }.accessibilityFocused($focusedControl, equals: .status)
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                CYGroupedCard {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                        Text(verbatim: node.name).cyText(.cardTitle).accessibilityAddTraits(.isHeader)
+                        Text("media.poster.purpose")
+                        if availability != .available { Text(LocalizedStringKey(availabilityKey)) }
+                        if !cameraEnabled || coordinator?.available != true { Label("media.poster.disabled", systemImage: "lock.shield") }
+                    }
                 }
-                if coordinator.phase == .review {
-                    CYPillButton("media.poster.confirm") { run { await coordinator.submit() } }
-                        .listRowBackground(Color.clear).accessibilityIdentifier("media.poster.confirm")
+                if let coordinator {
+                    CYGroupedCard {
+                        Group {
+                            if isBusy { ProgressView(LocalizedStringKey("media.poster.phase." + phaseKey(coordinator.phase))).frame(maxWidth: .infinity) }
+                            else { Text(LocalizedStringKey("media.poster.phase." + phaseKey(coordinator.phase))) }
+                        }.accessibilityFocused($focusedControl, equals: .status)
+                    }
+                    if coordinator.phase == .review {
+                        CYPillButton("media.poster.confirm") { run { await coordinator.submit() } }
+                            .accessibilityIdentifier("media.poster.confirm")
+                    }
+                    if coordinator.phase == .needsRedemption || availability == .needsRedemption {
+                        CYGroupedCard {
+                            NavigationLink {
+                                if let voucherDestination { voucherDestination() } else { AnyView(RoamVoucherEntryView()) }
+                            } label: {
+                                HStack {
+                                    Text("roam.experience.voucher")
+                                    Spacer(minLength: CYDS.Space.x2)
+                                    Image(systemName: "chevron.right").foregroundStyle(CYDS.Tone.text2)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
                 }
-                if coordinator.phase == .needsRedemption || availability == .needsRedemption {
-                    NavigationLink("roam.experience.voucher") {
-                        if let voucherDestination { voucherDestination() } else { AnyView(RoamVoucherEntryView()) }
+                CYGroupedCard {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                        Toggle("media.poster.consent", isOn: $purposeAccepted).disabled(isBusy || showingScanner)
+                        CYPillButton("media.poster.scan") { scanGeneration += 1; showingScanner = true }
+                            .disabled(!purposeAccepted || !cameraEnabled || coordinator?.available != true || availability != .available || !canScan)
+                            .accessibilityIdentifier("media.poster.scan")
+                            .accessibilityFocused($focusedControl, equals: .scan)
                     }
                 }
             }
-            Section {
-                Toggle("media.poster.consent", isOn: $purposeAccepted).disabled(isBusy || showingScanner)
-                CYPillButton("media.poster.scan") { scanGeneration += 1; showingScanner = true }
-                    .listRowBackground(Color.clear)
-                    .disabled(!purposeAccepted || !cameraEnabled || coordinator?.available != true || availability != .available || !canScan)
-                    .accessibilityIdentifier("media.poster.scan")
-                    .accessibilityFocused($focusedControl, equals: .scan)
-            }
-        }.cyGroupedSurface().navigationTitle("media.poster.title").navigationBarTitleDisplayMode(.inline)
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
+        }.cyLiquidCanvas().navigationTitle("media.poster.title").navigationBarTitleDisplayMode(.inline)
             .cyFullScreenCover(isPresented: $showingScanner, onDismiss: {
                 guard scenePhase == .active, cameraEnabled else { return }
                 focusedControl = canScan ? .scan : .status

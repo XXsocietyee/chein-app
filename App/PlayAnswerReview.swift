@@ -24,20 +24,35 @@ struct PlayAnswerReview: Identifiable, Equatable {
     @Environment(\.locale) private var locale
     var body: some View {
         NavigationStack {
-            Form {
-                if isCurrent {
-                    Section { Text(verbatim: review.question).fixedSize(horizontal: false, vertical: true) }
-                    Section {
-                        Text(verbatim: review.displayAnswer).fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("play.answer.review.value")
-                    } header: { Text(verbatim: localized("answer")) }
-                    Text(verbatim: localized("detail")).cyText(.bodyCompact)
-                    Button(action: confirm) { Text(verbatim: localized("confirm")) }
-                        .buttonStyle(.cy(.primary)).accessibilityIdentifier("play.answer.review.confirm")
-                } else {
-                    Text(verbatim: localized("expired")).accessibilityIdentifier("play.answer.review.expired")
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                    if isCurrent {
+                        CYGroupedCard { Text(verbatim: review.question).fixedSize(horizontal: false, vertical: true) }
+                        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                            Text(verbatim: localized("answer")).cyText(.label).foregroundStyle(CYDS.Tone.text2)
+                            CYGroupedCard {
+                                Text(verbatim: review.displayAnswer).fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("play.answer.review.value")
+                            }
+                            Text(verbatim: localized("detail")).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
+                        }
+                    } else {
+                        CYGroupedCard {
+                            Text(verbatim: localized("expired")).accessibilityIdentifier("play.answer.review.expired")
+                        }
+                    }
                 }
-            }.cyGroupedSurface().navigationTitle(Text(verbatim: localized("title"))).navigationBarTitleDisplayMode(.inline)
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x4)
+            }
+            .cyLiquidCanvas()
+            .cyBottomCTA {
+                if isCurrent {
+                    Button(action: confirm) { Text(verbatim: localized("confirm")) }
+                        .buttonStyle(CYDSButtonStyle(kind: .primary)).accessibilityIdentifier("play.answer.review.confirm")
+                }
+            }
+            .navigationTitle(Text(verbatim: localized("title"))).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) {
                     Button(action: cancel) { Text(verbatim: localized("cancel")) }
                         .accessibilityIdentifier("play.answer.review.cancel")

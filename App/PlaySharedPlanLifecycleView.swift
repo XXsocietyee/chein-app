@@ -77,7 +77,7 @@ import SwiftUI
                             }.modifier(SharedPlanSelectionMark(selected: selectedEnding == row.endingKey))
                         }.disabled(model.busy || model.pending != nil).accessibilityIdentifier("sharedPlan.row.\(row.endingKey)")
                     }
-                    if p.rows.isEmpty { ContentUnavailableView("sharedPlan.empty", systemImage: "flag.checkered") }
+                    if p.rows.isEmpty { CYEmptyState(systemImage: "flag.checkered", "sharedPlan.empty") }
                 }
                 if let row = p.rows.first(where: { $0.endingKey == selectedEnding }) {
                     Section(row.title) {
@@ -142,7 +142,8 @@ import SwiftUI
                 }
                 if p.result != .null { Section("sharedPlan.section.result") { result(p.result, label: "sharedPlan.result.title") } }
             }
-        }.cyGroupedSurface()
+        }
+        .cyGroupedSurface()
         .modifier(SharedPlanFormAppearance())
         .privacySensitive()
         .task { await model.load() }
@@ -156,20 +157,32 @@ import SwiftUI
         }
         .cySheet(item: $offered, onDismiss: { model.invalidateReview() }) { review in
             NavigationStack {
-                Form {
-                    Section(LocalizedStringKey(review.command.action.title)) {
-                        Text(LocalizedStringKey(review.title)); Text(LocalizedStringKey(review.command.action.consequence))
-                        Text("sharedPlan.round \(review.command.identity.round)").cyText(.meta)
-                        reviewChoices(review)
-                        Text("sharedPlan.review.note")
+                let destructive = [.withdraw, .change, .rejectAll, .cancel].contains(review.command.action)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                        Text(LocalizedStringKey(review.command.action.title)).cyText(.label).foregroundStyle(CYDS.Tone.text2)
+                        CYGroupedCard {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                                Text(LocalizedStringKey(review.title)); Text(LocalizedStringKey(review.command.action.consequence))
+                                Text("sharedPlan.round \(review.command.identity.round)").cyText(.meta)
+                                reviewChoices(review)
+                                Text("sharedPlan.review.note")
+                            }
+                        }
                     }
-                    let destructive = [.withdraw, .change, .rejectAll, .cancel].contains(review.command.action)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.vertical, CYDS.Space.x4)
+                }
+                .modifier(SharedPlanFormAppearance())
+                .cyBottomCTA {
                     Button(role: destructive ? .destructive : nil) {
                         Task { await model.commit(review); offered = nil }
                     } label: {
                         Text("sharedPlan.confirmAction \(actionTitle(review.command.action))")
-                    }.buttonStyle(.cy(destructive ? .destructive : .primary)).disabled(!model.canInteract || !model.writesEnabled || model.review != review)
-                }.cyGroupedSurface().modifier(SharedPlanFormAppearance()).cyPageTitle("sharedPlan.review.title").interactiveDismissDisabled(model.busy)
+                    }
+                    .buttonStyle(CYDSButtonStyle(kind: destructive ? .destructive : .primary, isLoading: model.busy))
+                    .disabled(!model.canInteract || !model.writesEnabled || model.review != review)
+                }.cyPageTitle("sharedPlan.review.title").interactiveDismissDisabled(model.busy)
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { offered = nil } } }
             }
             .cyDomainSheet(detents: [.half, .full])
@@ -257,7 +270,7 @@ import SwiftUI
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .accessibilityIdentifier("sharedPlan.task.loading")
                 }
-                else { ContentUnavailableView("sharedPlan.task.unavailable", systemImage: "lock", description: Text("sharedPlan.task.unavailable.detail")) }
+                else { CYEmptyState(systemImage: "lock", "sharedPlan.task.unavailable", detail: "sharedPlan.task.unavailable.detail") }
             }.toolbar { ToolbarItem(placement: .cancellationAction) { Button("sharedPlan.task.back") { dismiss() } } }
         }.task {
             do { try await model.validateOperation(ticket); guard !Task.isCancelled else { return }; destination = makeDestination(model, ticket) }
@@ -276,7 +289,7 @@ private struct SharedPlanFormAppearance: ViewModifier {
             .cyText(.body)
             .tint(Theme.Color.accent(in: domain))
             .scrollContentBackground(.hidden)
-            .background(Theme.Color.bgPage(in: domain))
+            .cyLiquidCanvas()
     }
 }
 

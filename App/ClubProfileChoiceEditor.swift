@@ -126,6 +126,7 @@ import SwiftUI
             }
             if failed || !draft.isValid { Text("club.profileChoice.unavailable").accessibilityIdentifier("club.profileChoice.failure") }
         }
+        .socialLiquidCanvas()
         .navigationTitle(LocalizedStringKey(draft.kind == .type ? "club.profileChoice.type" : "club.profileChoice.directions")).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("action.cancel", action: cancel) }

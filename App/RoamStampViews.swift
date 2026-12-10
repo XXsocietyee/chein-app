@@ -732,7 +732,7 @@ struct RoamCityStampDraftView: View {
                         Image(systemName: "camera.metering.none").font(.largeTitle).imageScale(.large).foregroundStyle(.tint).frame(maxWidth: .infinity).padding()
                             .accessibilityHidden(true)
                         TextField("roam.experience.caption", text: $draft.caption, axis: .vertical)
-                            .lineLimit(2...5).textFieldStyle(.roundedBorder)
+                            .lineLimit(2...5).playLiquidField(multiline: true)
                             .accessibilityIdentifier("roam.experience.stamp.caption")
                         LabeledContent("roam.experience.remaining") {
                             Text(verbatim: String(draft.remaining)).cyNumericRoll(Double(draft.remaining))

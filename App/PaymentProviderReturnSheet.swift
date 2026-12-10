@@ -26,10 +26,12 @@ import SwiftUI
             case .failed:
                 Image(systemName: "info.circle").font(.largeTitle).accessibilityHidden(true)
                 Text("contextSelfPlay.failed")
-                Button("action.done") { finish(.failed) }.accessibilityIdentifier("contextSelfPlay.result.close")
+                Button { finish(.failed) } label: { Text("action.done").frame(maxWidth: .infinity) }
+                    .buttonStyle(.cy(.primary))
+                    .accessibilityIdentifier("contextSelfPlay.result.close")
             case .unknown, .accessDenied: ProgressView()
             }
-        }.padding().interactiveDismissDisabled()
+        }.padding().frame(maxWidth: .infinity, maxHeight: .infinity).cyLiquidCanvas().interactiveDismissDisabled()
         .motionR2EdgeGlow(when: model.flow.phase == .paid || model.flow.phase == .accepted) // motion r2 R8
         .task { await model.flow.reconcile() }
         .task(id: model.flow.phase) {

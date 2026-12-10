@@ -282,6 +282,7 @@ struct JourneyRankBoardView: View {
                     }
                     .accessibilityIdentifier("rankBoard.more.\(scope.id)")
                 }
+                .socialLiquidCanvas()
                 .navigationTitle(Text("mp.rank.moreTitle"))
                 .navigationBarTitleDisplayMode(.inline)
             }
@@ -1097,6 +1098,7 @@ struct JourneySettleView: View {
             }
         }
         .cyMotion(.smooth, value: phase)
+        .socialLiquidCanvas()
         .cyPushedChrome(domain: .player)
         .navigationTitle(Text("mp.settle.title"))
         .navigationBarTitleDisplayMode(.inline)
@@ -1458,7 +1460,7 @@ struct JourneySettleView: View {
                 VStack(alignment: .trailing, spacing: CYSpacing.xs) {
                     TextField(text: $review, axis: .vertical) { Text("mp.settle.rate.placeholder") }
                         .lineLimit(3...6)
-                        .textFieldStyle(.roundedBorder)  // N-JOURNEY-3 (r10): system field, no drawn box
+                        .playLiquidField(multiline: true)  // Liquid Dark (std-refs §3): fill-only field, no border
                         .onChange(of: review) { _, value in
                             if value.count > Self.reviewMax { review = String(value.prefix(Self.reviewMax)) }
                             localError = nil

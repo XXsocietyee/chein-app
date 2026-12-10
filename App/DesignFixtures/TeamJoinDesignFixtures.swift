@@ -44,7 +44,7 @@ import SwiftUI
                                         presetReason: presetReason)
             }
         } else {
-            ContentUnavailableView("team.loadFailed", systemImage: "exclamationmark.triangle")
+            CYEmptyState(systemImage: "exclamationmark.triangle", "team.loadFailed")
         }
     }
 }

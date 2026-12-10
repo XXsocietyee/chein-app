@@ -312,6 +312,7 @@ extension EnvironmentValues {
         }
         .cySheet(isPresented: $choosesCenterOnMap) {
             PublishingPlacePicker(provider: PublishingMapKitAdapter.playerPublishing, onConfirm: useMapCenter)
+                .presentationDetents([.large]).presentationDragIndicator(.visible)
         }
     }
     /// The chosen place becomes the 中心 latitude / longitude; the node search then runs around it as before.

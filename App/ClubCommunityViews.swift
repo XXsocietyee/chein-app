@@ -520,7 +520,7 @@ struct ClubCommunityFeedView: View {
             .padding(.top, leading == nil ? CYDS.Space.x3 : 0)
             .padding(.bottom, CYDS.Space.x8)
         }
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .socialLiquidCanvas()
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.loading)
         .onChange(of: model.snapshot?.feedItems.map(\.id)) { _, ids in
             guard !didFocusPost, let focusPostID, let ids,
@@ -650,7 +650,7 @@ struct ClubCommunityFeedView: View {
             }
         } else if snapshot.clubCount == 0 {
             CYGroupedSectionCard {
-                ContentUnavailableView("club.community.joinFirst", systemImage: "person.3")
+                CYEmptyState(systemImage: "person.3", "club.community.joinFirst")
             }
         } else if snapshot.posts.isEmpty {
             // CLB-detail-15 (parity r2): MP 暂无帖文, with 入会后可发布 for viewers who cannot post yet.
@@ -1122,7 +1122,7 @@ struct ClubCommunityPostDetailView: View {
                             .accessibilityIdentifier("club.community.detail.notice")
                     }
                     if model.snapshot?.comments.isEmpty == true {
-                        ContentUnavailableView("club.community.noComments", systemImage: "bubble")
+                        CYEmptyState(systemImage: "bubble", "club.community.noComments")
                             .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     }
                     ForEach(Array((model.snapshot?.comments ?? []).enumerated()), id: \.element.id) { index, comment in
@@ -1152,7 +1152,7 @@ struct ClubCommunityPostDetailView: View {
             .padding(.top, heroCoverURL == nil ? CYDS.Space.x3 : 0)
             .padding(.bottom, CYDS.Space.x8)
         }
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .socialLiquidCanvas()
         .ignoresSafeArea(edges: heroCoverURL == nil ? [] : .top)
         .navigationTitle(Text("club.community.detail"))
         .navigationBarTitleDisplayMode(.inline)
@@ -1255,7 +1255,7 @@ struct ClubCommunityComposer: View {
                 .padding(.bottom, 96)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .socialLiquidCanvas()
             .cyFloatingPrimary {
                 Button {
                     let operation: ClubCommunityOperation = post == nil
@@ -1496,7 +1496,7 @@ struct ClubCommunityReviewView: View {
                 .padding(.top, CYDS.Space.x3)
                 .padding(.bottom, CYDS.Space.x8)
             }
-            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .socialLiquidCanvas()
             .navigationTitle(Text("club.community.review"))
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -1552,7 +1552,7 @@ struct ClubCommunityCommentsView: View {
                 }
                 CYGroupedSectionCard {
                     if model.snapshot?.comments.isEmpty == true {
-                        ContentUnavailableView("club.community.noComments", systemImage: "bubble")
+                        CYEmptyState(systemImage: "bubble", "club.community.noComments")
                             .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     }
                     ForEach(Array((model.snapshot?.comments ?? []).enumerated()), id: \.element.id) { index, comment in
@@ -1616,7 +1616,7 @@ struct ClubCommunityCommentsView: View {
             .padding(.bottom, CYDS.Space.x8)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .socialLiquidCanvas()
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.loading)
         .navigationTitle(Text("club.community.comments"))
         .navigationBarTitleDisplayMode(.inline)
@@ -1659,7 +1659,7 @@ struct ClubCommunityHistoryView: View {
                 }
                 if model.snapshot?.history.isEmpty == true {
                     CYGroupedSectionCard {
-                        ContentUnavailableView("club.community.noHistory", systemImage: "clock.arrow.circlepath")
+                        CYEmptyState(systemImage: "clock.arrow.circlepath", "club.community.noHistory")
                             .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     }
                 }
@@ -1688,7 +1688,7 @@ struct ClubCommunityHistoryView: View {
             .padding(.top, CYDS.Space.x3)
             .padding(.bottom, CYDS.Space.x8)
         }
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .socialLiquidCanvas()
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.loading)
         .navigationTitle(Text("club.community.history"))
         .navigationBarTitleDisplayMode(.inline)

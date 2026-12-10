@@ -7,6 +7,7 @@ struct ChannelRedeemSheet: View {
     let session: AppSession
     @Environment(\.dismiss) private var dismiss
     @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.locale) private var locale
 
     @State private var code = ""
     @State private var working = false
@@ -14,45 +15,48 @@ struct ChannelRedeemSheet: View {
     @State private var usingRegistration = false
 
     var body: some View {
+        // std-refs 12-10 Liquid Dark: capsule field + grouped result card on the ambient canvas; the one white
+        // primary rides 16 pt above the safe area / keyboard and shows its spinner while redeeming.
         NavigationStack {
-            Form {
-                Group {
-                    Section {
-                        TextField("channelRedeem.code", text: $code)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .accessibilityIdentifier("channelRedeem.code")
-                    } footer: {
-                        Text("channelRedeem.note")
-                            .accessibilityIdentifier("channelRedeem.note")
-                    }
-                    Section {
-                        Button { startRedeem() } label: {
-                            HStack {
-                                Text("channelRedeem.submit")
-                                if working {
-                                    Spacer()
-                                    ProgressView()
-                                }
-                            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.x6) {
+                    CYField(
+                        label: appLocalized("channelRedeem.code", locale: locale),
+                        text: $code,
+                        helperText: appLocalized("channelRedeem.note", locale: locale)
+                    )
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("channelRedeem.code")
+                    CYGroupedCard {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                            result
                         }
-                        .disabled(working)
-                        .accessibilityIdentifier("channelRedeem.submit")
-                    }
-                    Section {
-                        result
+                        .padding(.horizontal, CYDS.Space.x4)
+                        .padding(.vertical, CYDS.Space.x2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                .listRowBackground(CYDS.Tone.card)
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.top, CYDS.Space.x4)
             }
-            .scrollContentBackground(.hidden)
-            .background(CYDS.Tone.bg)
+            .scrollDismissesKeyboard(.interactively)
+            .cyBottomCTA {
+                Button { startRedeem() } label: {
+                    Text("channelRedeem.submit").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(CYDSButtonStyle(kind: .primary, isLoading: working))
+                .disabled(working || code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityIdentifier("channelRedeem.submit")
+            }
+            .cyLiquidCanvas()
             .cyTransparentEdgeNav()
             .navigationTitle(Text("channelRedeem.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 
     @ViewBuilder private var result: some View {

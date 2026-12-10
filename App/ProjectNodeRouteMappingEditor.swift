@@ -106,7 +106,7 @@ import SwiftUI
     }
     var body: some View {
         NavigationStack {
-            Form {
+            DiscoverLiquidForm {
                 if !controller.isCurrent(original) { Text("projectStarter.stale") }
                 else {
                     Text(verbatim: original.row.label)

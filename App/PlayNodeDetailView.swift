@@ -100,8 +100,9 @@ struct PlayNodeDetailView: View {
         let availability = snapshot.answerAvailability(for: node)
         let selectedAnswer = model.acceptedChoice(for: nodeID) ?? answer
         let offeredAnswer = reviewOwner.capture(nodeID: nodeID)
-        return Form {
-            Section {
+        return ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+            LiquidFormSection {
                 PlayStationArtwork(image: PlayStationImageResolver.station(for: node, in: snapshot.result), title: node.name ?? "")
                     .accessibilityIdentifier("play.node.artwork")
                 if let name = node.name, !name.isEmpty { Text(verbatim: name).cyText(.display).foregroundStyle(CYColor.textPrimary) }
@@ -137,16 +138,16 @@ struct PlayNodeDetailView: View {
                 }
             }
             if snapshot.isStoryLocked(node) {
-                Section {
+                LiquidFormSection {
                     CYStatusChip("playFree.story.locked", tone: .neutral, systemImage: "lock.fill")
                         .accessibilityLabel(Text("playFree.story.locked.a11y"))
                     Text("playFree.story.lockedCard").font(.subheadline)
                 }
             } else if !snapshot.isLocked(node) {
-                if let story = node.storyText, !story.isEmpty { Section("play.story") { Text(verbatim: story) } }
-                if let description = node.description, !description.isEmpty { Section("play.description") { Text(verbatim: description) } }
+                if let story = node.storyText, !story.isEmpty { LiquidFormSection("play.story") { Text(verbatim: story) } }
+                if let description = node.description, !description.isEmpty { LiquidFormSection("play.description") { Text(verbatim: description) } }
                 if let title = node.gameTitle, !title.isEmpty {
-                    Section("play.task") {
+                    LiquidFormSection("play.task") {
                         Text(verbatim: title).cyText(.cardTitle)
                         if let rules = node.playerRuleInstructions { Text(verbatim: rules) }
                         if let materials = node.requiredMaterials, !materials.isEmpty { LabeledContent("play.materials") { Text(verbatim: materials) } }
@@ -156,7 +157,7 @@ struct PlayNodeDetailView: View {
                     }
                 }
                 if let ext = node.externalGame {
-                    Section(W8Text.t("节点挑战小游戏", "Stop mini-game")) {
+                    LiquidFormSection(W8Text.t("节点挑战小游戏", "Stop mini-game")) {
                         Text(verbatim: ext.gameName ?? ext.gameID).cyText(.cardTitle)
                             .accessibilityIdentifier("play.node.externalGame.title")
                         if let minScore = ext.minScore, minScore > 0 {
@@ -176,7 +177,7 @@ struct PlayNodeDetailView: View {
                     .accessibilityIdentifier("play.node.externalGame")
                 }
                 if let question = node.question, !question.isEmpty {
-                    Section("play.question") {
+                    LiquidFormSection("play.question") {
                         Text(verbatim: question).accessibilityIdentifier("play.question")
                         if node.validationMethod == 3, let options = node.options {
                             ForEach(options.keys.sorted(), id: \.self) { key in
@@ -203,8 +204,8 @@ struct PlayNodeDetailView: View {
                     }
                 }
             }
-            if let receipt = model.visibleReceipt, receipt.nodeID == nodeID { Section { PlayReceiptView(receipt: receipt) } }
-            Section {
+            if let receipt = model.visibleReceipt, receipt.nodeID == nodeID { LiquidFormSection { PlayReceiptView(receipt: receipt) } }
+            LiquidFormSection {
                 if answerReviewIssue != nil {
                     Text(verbatim: reviewLocalized("expired")).accessibilityIdentifier("play.answer.review.issue")
                 }
@@ -217,7 +218,6 @@ struct PlayNodeDetailView: View {
                 } else if model.needsProgressCheck {
                     Text("play.answer.checkProgress").foregroundStyle(CYColor.textSecondary)
                     CYPillButton("play.answer.refreshProgress", style: .secondary) { Task { await model.load(keepingReceipt: true) } }
-                        .listRowBackground(Color.clear)
                         .disabled(model.isLoading || model.isSubmitting)
                         .accessibilityIdentifier("play.answer.refreshProgress")
                 } else if availability.canAnswer {
@@ -229,7 +229,6 @@ struct PlayNodeDetailView: View {
                                 answerReviewIssue = nil
                             } catch { answerReviewIssue = PlayLoadIssue(error) }
                         }
-                        .listRowBackground(Color.clear)
                         .disabled(answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.isSubmitting || !model.reader.canSubmitAnswer)
                         .accessibilityIdentifier("play.answer.submit")
                     } else { Text("play.answer.readOnly").foregroundStyle(.secondary) }
@@ -238,14 +237,14 @@ struct PlayNodeDetailView: View {
                 }
             }
             if let perk = node.perk {
-                Section("playx.perk.title") {
+                LiquidFormSection("playx.perk.title") {
                     if perk.included == true { Text("playx.perk.included") }
                     if let spend = perk.extraSpendText, !spend.isEmpty { Text(verbatim: spend) }
                     if perk.reserveRequired == true { Text("playx.perk.reserve") }
                 }
             }
             if snapshot.isDone(node) {
-                Section("play.result") {
+                LiquidFormSection("play.result") {
                     if let xp = node.xp { LabeledContent("play.xp") { Text(verbatim: String(xp)) } }
                     else { Text("play.xp.unknown") }
                     if let score = node.puzzleScore { LabeledContent("play.puzzleScore") { Text(verbatim: String(score)) } }
@@ -256,7 +255,12 @@ struct PlayNodeDetailView: View {
                     }
                 }
             }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .cyLiquidCanvas()
         .accessibilityIdentifier("play.nodeDetail")
     }
     private enum NodeStatusIcon {
@@ -279,5 +283,51 @@ struct PlayNodeDetailView: View {
 
     private func reviewLocalized(_ key: String) -> String {
         String(localized: LocalizedStringResource(String.LocalizationValue(key), table: "PlayAnswerReview", locale: locale))
+    }
+}
+
+/// Liquid Dark stand-in for a `Form` `Section`: optional 13 pt text2 header, one `CYGroupedCard`, optional meta footer (std-refs §6).
+private struct LiquidFormSection<Header: View, Content: View, Footer: View>: View {
+    private let header: Header
+    private let content: Content
+    private let footer: Footer
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer) {
+        self.header = header(); self.content = content(); self.footer = footer()
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            header.cyText(.label).foregroundStyle(CYDS.Tone.text2)
+            CYGroupedCard {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) { content }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            footer.cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+        }
+    }
+}
+
+extension LiquidFormSection where Header == EmptyView, Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content) { self.init(content: content, header: { EmptyView() }, footer: { EmptyView() }) }
+}
+
+extension LiquidFormSection where Header == Text, Footer == EmptyView {
+    init(_ titleKey: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { Text(titleKey) }, footer: { EmptyView() })
+    }
+    @_disfavoredOverload
+    init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { Text(title) }, footer: { EmptyView() })
+    }
+}
+
+extension LiquidFormSection where Header == EmptyView {
+    init(@ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
+        self.init(content: content, header: { EmptyView() }, footer: footer)
+    }
+}
+
+extension LiquidFormSection where Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) {
+        self.init(content: content, header: header, footer: { EmptyView() })
     }
 }

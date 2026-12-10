@@ -37,6 +37,7 @@ struct ClubOperatingRulesView: View {
                 }
             }
         }
+        .socialLiquidCanvas()
         .navigationTitle(Text("context.rules.title"))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("club.context.rules")
@@ -117,6 +118,7 @@ struct ClubOperatingRulesView: View {
                 }
             }
         }
+        .socialLiquidCanvas()
         .navigationTitle(Text("context.ops.title"))
         .navigationBarTitleDisplayMode(.inline)
         .cyDialogSheet(Text("context.ops.confirm"),

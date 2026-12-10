@@ -57,6 +57,7 @@ import SwiftUI
             .padding(.vertical, CYSpacing.lg)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .socialLiquidCanvas()
         .navigationTitle(t("AI 策划活动", "Plan an event with AI"))
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)

@@ -468,7 +468,7 @@ import MapKit
             }
             Section("playx.leaderboard") {
                 if board.entries.isEmpty {
-                    ContentUnavailableView("nativeR2.city.finish.boardEmpty", systemImage: "list.number")
+                    CYEmptyState(systemImage: "list.number", "nativeR2.city.finish.boardEmpty")
                 }
                 ForEach(board.entries) { row in
                     rankRow(rank: row.rank, name: row.name, score: row.score, mine: row.id == board.me.id)

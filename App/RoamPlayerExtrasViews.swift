@@ -47,36 +47,24 @@ struct RoamShareRevokeRow: View {
         self.client = client
         _pending = AppStorage(wrappedValue: false, "roam.share.revokePending.\(accountID)")
     }
-    @Environment(\.locale) private var locale
     @State private var busy = false
     @State private var confirming = false
     @State private var done = false
 
     var body: some View {
         Button(role: .destructive) { confirming = true } label: {
-            Label(PlayerCapabilityCopy.text(done ? "已作废全部分享链接" : "作废我发出的全部分享链接",
-                                            done ? "All share links revoked" : "Revoke all my share links", locale),
+            Label(done ? "roam.share.revoke.done" : "roam.share.revoke.action",
                   systemImage: done ? "checkmark.circle" : "link.badge.plus")
         }
         .disabled(busy)
         .accessibilityIdentifier("roam.share.revoke")
-        .cySheet(isPresented: $confirming) {
-            CYSheet(verbatim: PlayerCapabilityCopy.text("作废后，已发出的分享链接都打不开", "Shared links will stop opening", locale),
-                    onClose: { confirming = false }) {
-                EmptyView()
-            } footer: {
-                VStack(spacing: CYDS.Space.x2) {
-                    Button {
-                        confirming = false
-                        Task { await revoke() }
-                    } label: {
-                        Text(verbatim: PlayerCapabilityCopy.text("全部作废", "Revoke all", locale))
-                    }
-                    .buttonStyle(.cy(.destructive, .l))
-                    Button { confirming = false } label: { Text("action.cancel") }
-                        .buttonStyle(.cy(.secondary, .l))
-                }
+        // v3 §7: a destructive confirmation stays a system alert (was a sheet with an empty body).
+        .alert(Text("roam.share.revoke.confirmTitle"), isPresented: $confirming) {
+            Button("roam.share.revoke.confirm", role: .destructive) {
+                confirming = false
+                Task { await revoke() }
             }
+            Button("action.cancel", role: .cancel) { confirming = false }
         }
         .task { if pending { await revoke() } }
     }

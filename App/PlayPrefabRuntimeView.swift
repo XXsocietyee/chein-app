@@ -269,15 +269,30 @@ struct PrefabStoryStatHUD: View {
         }
         .onChange(of: scenePhase) { _, phase in if phase != .active { scene.interrupt(); save(); model.cancelDeviceWork() } }
         .onDisappear { scene.interrupt(); save(); model.cancelDeviceWork() }
-        .confirmationDialog("playx.prefab.photo", isPresented: $confirmPhoto, titleVisibility: .visible) {
-            Button("playx.prefab.photo.upload") {
+        // Liquid Dark: consent + sync confirms are tier-1 floating dialogs (std-refs §7).
+        .cyRevolutConfirmModal(
+            isPresented: $confirmPhoto,
+            title: appLocalized("playx.prefab.photo", locale: locale),
+            message: appLocalized("playx.prefab.photo.consent", locale: locale),
+            primaryTitle: appLocalized("playx.prefab.photo.upload", locale: locale),
+            secondaryTitle: appLocalized("playx.cancel", locale: locale),
+            onPrimary: {
+                confirmPhoto = false
                 if photoKey == "hall" { Task { await model.arriveAndCaptureHallPhoto() } }
                 else if let photoKey { Task { await model.captureStoryPhoto(key: photoKey) } }
             }
-        } message: { Text("playx.prefab.photo.consent") }
-        .confirmationDialog("playx.prefab.sync", isPresented: $confirmSync, titleVisibility: .visible) {
-            Button("playx.submit") { Task { await model.syncCompletion() } }
-        } message: { Text("playx.prefab.sync.notice") }
+        )
+        .cyRevolutConfirmModal(
+            isPresented: $confirmSync,
+            title: appLocalized("playx.prefab.sync", locale: locale),
+            message: appLocalized("playx.prefab.sync.notice", locale: locale),
+            primaryTitle: appLocalized("playx.submit", locale: locale),
+            secondaryTitle: appLocalized("playx.cancel", locale: locale),
+            onPrimary: {
+                confirmSync = false
+                Task { await model.syncCompletion() }
+            }
+        )
     }
 
     private var atmosphericTopWash: some View {

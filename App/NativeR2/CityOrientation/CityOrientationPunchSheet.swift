@@ -199,7 +199,7 @@ import SwiftUI
                 .background(surface.bg)
             }
         } else {
-            ContentUnavailableView("nativeR2.city.punch.missing", systemImage: "mappin.slash")
+            CYEmptyState(systemImage: "mappin.slash", "nativeR2.city.punch.missing")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(surface.bg)
         }

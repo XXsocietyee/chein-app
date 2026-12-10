@@ -329,13 +329,14 @@ import SwiftUI
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
+            ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                LiquidFormSection {
                     Text("playTeam.trade.with \(form.toTeamId)").cyText(.cardTitle)
                     Text("playTeam.trade.hint").cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
                 }
                 ForEach($form.items) { $item in
-                    Section(item.name) {
+                    LiquidFormSection(item.name) {
                         LabeledContent("playTeam.trade.give") {
                             TextField("0", text: $item.give).keyboardType(.numberPad).multilineTextAlignment(.trailing)
                         }
@@ -347,7 +348,7 @@ import SwiftUI
                     .disabled(busy)
                 }
                 if let preview {
-                    Section("playTeam.trade.preview") {
+                    LiquidFormSection("playTeam.trade.preview") {
                         LabeledContent("playTeam.trade.give") { Text(verbatim: preview.giveText) }
                         LabeledContent("playTeam.trade.take") { Text(verbatim: preview.takeText) }
                         LabeledContent("playTeam.trade.ourLoad") { Text(verbatim: "\(preview.fromUsed) / \(preview.capacity)").monospacedDigit() }
@@ -355,14 +356,19 @@ import SwiftUI
                     }.accessibilityIdentifier("playTeam.trade.previewResult")
                 }
                 if let error { Text(verbatim: error).foregroundStyle(CYColor.dangerText).accessibilityIdentifier("playTeam.trade.error") }
-                Section {
-                    Button { Task { await runPreview() } } label: {
-                        CYBusyLabel(busy: busy) { Text("playTeam.trade.previewButton") }
-                    }
-                    .buttonStyle(CYPillButtonStyle(style: .primary, fullWidth: true))
-                    .disabled(busy)
-                    .accessibilityIdentifier("playTeam.trade.previewButton")
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .cyLiquidCanvas()
+            .cyBottomCTA {
+                Button { Task { await runPreview() } } label: {
+                    Text("playTeam.trade.previewButton")
                 }
+                .buttonStyle(CYDSButtonStyle(kind: .primary, isLoading: busy))
+                .disabled(busy)
+                .accessibilityIdentifier("playTeam.trade.previewButton")
             }
             .navigationTitle(Text("playTeam.trade.title"))
             .navigationBarTitleDisplayMode(.inline)
@@ -591,5 +597,51 @@ import SwiftUI
     private var detail: String? {
         guard let message, !message.isEmpty else { return nil }
         return message
+    }
+}
+
+/// Liquid Dark stand-in for a `Form` `Section`: optional 13 pt text2 header, one `CYGroupedCard`, optional meta footer (std-refs §6).
+private struct LiquidFormSection<Header: View, Content: View, Footer: View>: View {
+    private let header: Header
+    private let content: Content
+    private let footer: Footer
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer) {
+        self.header = header(); self.content = content(); self.footer = footer()
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            header.cyText(.label).foregroundStyle(CYDS.Tone.text2)
+            CYGroupedCard {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) { content }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            footer.cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+        }
+    }
+}
+
+extension LiquidFormSection where Header == EmptyView, Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content) { self.init(content: content, header: { EmptyView() }, footer: { EmptyView() }) }
+}
+
+extension LiquidFormSection where Header == Text, Footer == EmptyView {
+    init(_ titleKey: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { Text(titleKey) }, footer: { EmptyView() })
+    }
+    @_disfavoredOverload
+    init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { Text(title) }, footer: { EmptyView() })
+    }
+}
+
+extension LiquidFormSection where Header == EmptyView {
+    init(@ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
+        self.init(content: content, header: { EmptyView() }, footer: footer)
+    }
+}
+
+extension LiquidFormSection where Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) {
+        self.init(content: content, header: header, footer: { EmptyView() })
     }
 }

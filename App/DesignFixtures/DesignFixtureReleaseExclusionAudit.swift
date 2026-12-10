@@ -317,6 +317,7 @@ enum DesignFixtureReleaseExclusionAudit {
         "JoinMorphCard",
         "KitGalleryFixture",
         "LabDetail",
+        "LiquidDarkGalleryFixture",
         "LoginFixture",
         "LoginFixtureOfflineService",
         "LookPaletteFixtures",

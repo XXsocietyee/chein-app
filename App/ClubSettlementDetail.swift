@@ -330,6 +330,7 @@ import UIKit
                     .disabled(model.permit(in: expected) == nil).accessibilityIdentifier("club.settlementDetail.reload")
             }
         }
+        .socialLiquidCanvas()
         .navigationTitle("club.settlementDetail.title").navigationBarTitleDisplayMode(.inline)
         .task(id: expected) {
             guard sourceIsCurrent(), let permit = model.activate(expected) else { return }
@@ -364,7 +365,7 @@ import UIKit
                 }
             } }
         case .forbidden:
-            ContentUnavailableView("club.gov.denied", systemImage: "lock")
+            CYEmptyState(systemImage: "lock", "club.gov.denied")
         case .notConfigured, .targetChanged, .staleReview:
             ContentUnavailableView {
                 Label(LocalizedStringKey(failure.localizationKey), systemImage: "exclamationmark.triangle")

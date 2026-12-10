@@ -240,6 +240,7 @@ struct ClubCreateCityPicker: View {
             }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: Text(verbatim: clubR1("create.city.search", locale)))
+            .socialLiquidCanvas()
             .navigationTitle(Text(verbatim: clubR1("create.city.sheetTitle", locale)))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

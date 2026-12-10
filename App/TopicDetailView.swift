@@ -266,8 +266,7 @@ struct TopicDetailView: View {
         .cySheet(item: $inAppNavTarget) { target in
             TopicInAppMapNavigationSheet(target: target)
                 .cyPlayerRoot()
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
+                .cySheet(detents: [.large])
         }
         .cySheet(isPresented: $showingContactSheet) {
             NavigationStack {
@@ -278,7 +277,7 @@ struct TopicDetailView: View {
                         .padding(.bottom, CYDS.Space.x8)
                 }
                 .scrollDismissesKeyboard(.interactively)
-                .background(CYDS.Tone.bg.ignoresSafeArea())
+                .cyLiquidCanvas()
                 .navigationTitle(Text(verbatim: PlayCloseCopy.text("参与人信息", "Participant", locale)))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -596,7 +595,7 @@ struct TopicDetailView: View {
             }
             .padding(.bottom, CYDS.Size.button + CYDS.Space.x8)
         }
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .ignoresSafeArea(edges: .top)
         .cyTransparentEdgeNav()
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: tab)
@@ -1203,7 +1202,8 @@ struct TopicDetailView: View {
                     Label("topicXcx.paywall.unlock", systemImage: "lock.open.fill")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.cy(.primary))
+                // §5: the bottom action bar holds the page's single white primary; in-content unlocks are secondary.
+                .buttonStyle(.cy(.secondary))
             }
         }
         .accessibilityIdentifier(chapter.locked ? "topic.story.chapter.\(chapter.id).locked" : "topic.story.chapter.\(chapter.id)")
@@ -1696,7 +1696,8 @@ struct TopicDetailView: View {
                     Label("topicXcx.paywall.unlock", systemImage: "lock.open.fill")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.cy(.primary))
+                // §5: the bottom action bar holds the page's single white primary; in-content unlocks are secondary.
+                .buttonStyle(.cy(.secondary))
             }
         }
         .accessibilityIdentifier(chapter.locked ? "topic.chapter.\(chapter.id).locked" : "topic.chapter.\(chapter.id)")
@@ -1743,17 +1744,15 @@ struct TopicDetailView: View {
                 Color.clear
                     .aspectRatio(16 / 9, contentMode: .fit)
                     .overlay { storyNodeCover(node, topic: topic) }
+                    // §8: a photo card with a title over it melts under the 6-layer progressive blur (was a flat scrim).
+                    .overlay {
+                        if !templateTitle.isEmpty {
+                            CYProgressiveCardBlur(start: 0.56) { storyNodeCover(node, topic: topic) }
+                        }
+                    }
                     .clipped()
 
                 if !templateTitle.isEmpty {
-                    LinearGradient(
-                        colors: [.clear, Color.black.opacity(0.75)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(height: 64)
-                    .allowsHitTesting(false)
-
                     HStack(spacing: CYDS.Space.x1) {
                         Image(systemName: "play.fill")
                             .cyText(.micro)
@@ -1904,7 +1903,8 @@ struct TopicDetailView: View {
                     Button { asSignedIn { showingSelfPlay = true } } label: {
                         Text("topicXcx.paywall.unlock").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.primary, fullWidth: true))
+                    // §5: one white primary per screen (the action bar); the paywall repeats it as a secondary.
+                    .buttonStyle(.cy(.secondary, fullWidth: true))
                     .accessibilityIdentifier("topic.paywall.unlock")
                 }
                 if ticketWalletDestination != nil {
@@ -2419,7 +2419,7 @@ private struct TopicInAppMapNavigationSheet: View {
                     .padding(CYDS.Space.pageX)
                 }
             }
-            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .cyLiquidCanvas()
             .navigationTitle(Text(verbatim: isChinese ? "App 内步行导航" : "In-App Navigation"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

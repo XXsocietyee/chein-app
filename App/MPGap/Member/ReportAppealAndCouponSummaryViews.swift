@@ -107,9 +107,7 @@ public struct ReportAppealSheetView: View {
                     }
                 }
             }
-            // Liquid Dark: native grouped rows float on the black canvas with its warm glow.
-            .scrollContentBackground(.hidden)
-            .cyLiquidCanvas()
+            .socialLiquidCanvas()
             .navigationTitle(sheetTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

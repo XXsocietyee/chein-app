@@ -177,7 +177,7 @@ struct ProjectPlaceCaptureRequest: Identifiable {
     var body: some View {
         Group {
             if isCurrent {
-                Form {
+                DiscoverLiquidForm {
                     Section {
                         Text("projectPlaceCapture.note")
                         if saveUnconfirmed {

@@ -55,7 +55,7 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
                 if let flow, flow.isCurrent {
                     // mp-mine r3: MP appeal-mine keeps 账号信誉 above every list state (loading, error, empty) with an arrow.
                     if let reputation = flow.reputation {
-                        CYGroupedSectionCard {
+                        CYGroupedCard {
                             Button { showsReputation = true } label: {
                                 HStack(spacing: CYDS.Space.x2) {
                                     MemberScoreReputationRow(reputation: reputation)
@@ -72,13 +72,13 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
                     Group {
                         if flow.failure != nil {
                             // The read did not return rows. Do not keep or invent any.
-                            CYGroupedSectionCard { failedState { load(rendered) } }
+                            CYGroupedCard { failedState { load(rendered) } }
                                 .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                         } else if !flow.loaded {
-                            CYGroupedSectionCard { listSkeleton }
+                            CYGroupedCard { listSkeleton }
                                 .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                         } else if flow.rows.isEmpty {
-                            CYGroupedSectionCard { emptyState("score.mine.empty.all") }
+                            emptyState("score.mine.empty.all")
                                 .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                         } else {
                             VStack(alignment: .leading, spacing: CYDS.Space.x4) {
@@ -91,22 +91,17 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
                                     memberScoreText("score.mine.title")
                                 }
                                 .cyAdaptiveSegmented()
-                                .padding(.horizontal, CYDS.Space.pageX)
                                 .sensoryFeedback(.selection, trigger: filter)
                                 .accessibilityIdentifier("score.mine.filter")
                                 let shown = visibleRows(flow.rows)
                                 Group {
                                     if shown.isEmpty {
-                                        CYGroupedSectionCard {
-                                            emptyState(filter == .decided ? "score.mine.empty.decided" : "score.mine.empty.active")
-                                        }
+                                        emptyState(filter == .decided ? "score.mine.empty.decided" : "score.mine.empty.active")
                                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                                     } else {
-                                        CYGroupedSectionCard {
-                                            ForEach(Array(shown.enumerated()), id: \.element.id) { index, row in
-                                                if index > 0 {
-                                                    Divider().overlay(CYDS.Tone.hairline)
-                                                }
+                                        // Liquid Dark: one grouped card, rows separated by spacing (no dividers).
+                                        CYGroupedCard {
+                                            ForEach(shown, id: \.id) { row in
                                                 if let layer = MemberScorePlayLayer.opening(row) {
                                                     Button { playLayer = layer } label: {
                                                         MemberScoreAppealMineRow(row: row)
@@ -124,7 +119,6 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
                                         if !flow.busy {
                                             Text("u9cde.report.end").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                                                 .frame(maxWidth: .infinity)
-                                                .padding(.horizontal, CYDS.Space.pageX)
                                                 .accessibilityIdentifier("score.mine.end")
                                         }
                                     }
@@ -138,7 +132,7 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
                     .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: flow.failure != nil)
                 } else if session.account == nil {
                     // Signed out: 登录后查看申诉, primary 登录 (the app sign-in; WeChat sign-in is not offered in the app).
-                    CYGroupedSectionCard {
+                    CYGroupedCard {
                         ContentUnavailableView {
                             Label { memberScoreText("score.mine.signIn") } icon: { Image(systemName: "person.crop.circle") }
                         } actions: { CYStateActions {
@@ -148,17 +142,26 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
                         } }
                     }
                 } else {
-                    CYGroupedSectionCard { failedState { start() } }
+                    CYGroupedCard { failedState { start() } }
                 }
             }
+            .padding(.horizontal, CYDS.Space.pageX)
             .padding(.vertical, CYDS.Space.x3)
         }
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .cyPushedChrome(domain: .player)
         .navigationTitle(memberScoreText("score.mine.title")).navigationBarTitleDisplayMode(.inline)
         .privacySensitive()
         .cySheet(isPresented: $showsSignIn, onDismiss: { retire(); start() }) { Group { LoginView(intent: .player).environmentObject(session) }.presentationDetents([.large]).presentationDragIndicator(.visible) }
-        .cySheet(isPresented: $showsReputation) { MemberScoreReputationSheet() }
+        // 账号信誉 explainer (正常 / 受限): the compact "Got it" info card, not a list sheet.
+        .cyRevolutBottomInfoCard(
+            isPresented: $showsReputation,
+            title: memberScoreString("score.reputation.sheet.title"),
+            message: [MemberScoreReputation.normal, .restricted].map { value in
+                memberScoreString("score.reputation.sheet.\(value.rawValue)") + "\n"
+                    + memberScoreString("score.reputation.sheet.\(value.rawValue).detail")
+            }.joined(separator: "\n\n")
+        )
         .accessibilityIdentifier("score.mine.list")
         .navigationDestination(item: $playLayer) { layer in
             OrientScoreDeepLinkScreen(session: session, topicID: layer.topicID, sessionID: layer.sessionID)
@@ -177,9 +180,11 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
     }
 
     private func emptyState(_ key: String) -> some View {
-        ContentUnavailableView {
-            Label { memberScoreText(key) } icon: { Image(systemName: "tray") }
-        }
+        CYEmptyState(systemImage: "tray", LocalizedStringKey(key), tableName: "MemberScoreAppealList")
+    }
+
+    private func memberScoreString(_ key: String) -> String {
+        MemberPopupCopy.table(String.LocalizationValue(key), table: "MemberScoreAppealList", locale: locale)
     }
 
     private func failedState(_ retry: @escaping () -> Void) -> some View {
@@ -221,42 +226,6 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
         Task { await original.loadList(intent: intent) }
     }
     private func retire() { if let owner { flow?.end(owner) }; flow = nil; owner = nil }
-}
-
-/// Mini-program appeal-mine 账号信誉 sheet: 正常 and 受限, with the sentence under each.
-/// The live cy-sheet closes with an icon, not the word 完成.
-private struct MemberScoreReputationSheet: View {
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                    CYGroupedSectionCard {
-                        ForEach(Array([MemberScoreReputation.normal, .restricted].enumerated()), id: \.element.rawValue) { index, value in
-                            if index > 0 {
-                                Divider().overlay(CYDS.Tone.hairline)
-                            }
-                            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                                memberScoreText("score.reputation.sheet.\(value.rawValue)")
-                                    .cyText(.cardTitle)
-                                    .foregroundStyle(CYDS.Tone.text)
-                                memberScoreText("score.reputation.sheet.\(value.rawValue).detail")
-                                    .cyText(.meta)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            .accessibilityElement(children: .combine)
-                        }
-                    }
-                }
-                .padding(.vertical, CYDS.Space.x3)
-            }
-            .background(CYDS.Tone.bg)
-            .navigationTitle(memberScoreText("score.reputation.sheet.title"))
-            .navigationBarTitleDisplayMode(.inline)
-        }
-        .presentationDetents([.medium])
-        .presentationDragIndicator(.visible)
-    }
 }
 
 private struct MemberScoreReputationRow: View {
@@ -372,7 +341,8 @@ private func memberScoreAppealDay(_ raw: String?, chinese: Bool) -> String {
     let pieces = head.split(separator: "-")
     guard pieces.count == 3, let month = Int(pieces[1]), let day = Int(pieces[2]),
           (1...12).contains(month), (1...31).contains(day) else { return "" }
-    if chinese { return "\(month)月\(day)日" }
+    // Chinese reads 「1月5日」 through the shared formatter (no hard-coded CJK pattern here).
+    if chinese { return LocaleDisplay.monthDay(month: month, day: day, locale: Locale(identifier: "zh-Hans")) ?? "" }
     return "\(memberScoreAppealEnglishMonth(month)) \(day)"
 }
 

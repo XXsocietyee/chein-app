@@ -38,7 +38,7 @@ import SwiftUI
             .id(revision)
             .cySheet(isPresented: $showsSignIn) {
                 LoginView(intent: .player).environmentObject(session)
-                    .presentationDetents([.large]).presentationDragIndicator(.visible)
+                    .cySheet(detents: [.large])
             }
     }
 }
@@ -211,7 +211,7 @@ private struct ProfileComplaintPresentationKey: Hashable {
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.isLoading)
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.topics?.count ?? -1)
         }
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .cyFloatingPrimary {
             floatingComplaintAction
         }
@@ -319,7 +319,6 @@ private struct ProfileComplaintPresentationKey: Hashable {
                     .accessibilityIdentifier("profile.complaint.topic")
                 }
                 .frame(minHeight: CYDS.Size.touch)
-                Divider().overlay(CYDS.Tone.hairline)
                 HStack(spacing: CYDS.Space.x2) {
                     Text("profile.complaint.kind").cyText(.body).foregroundStyle(CYDS.Tone.text)
                     Spacer(minLength: 0)

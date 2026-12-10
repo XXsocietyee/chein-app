@@ -144,7 +144,7 @@ import SwiftUI
                 .listRowBackground(CYDS.Tone.card)
         }
         .scrollContentBackground(.hidden)
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         // B-PV-03 (T&C §2): pushed page → one inline system title, no in-content hero title.
         .navigationTitle(Text("member.privacy.title", tableName: "MemberProfile")).navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
@@ -187,8 +187,7 @@ import SwiftUI
                 NavigationStack {
                     AccountComplianceSheet(coordinator: compliance, destination: .roam, market: market, legalReader: legalReader)
                 }
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+                .cySheet(detents: [.medium, .large])
             }
         }
         .themeDomain(.player)
@@ -296,7 +295,7 @@ import SwiftUI
             }
         }
         .scrollContentBackground(.hidden)
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .navigationTitle(Text("member.privacy.media.title", tableName: "MemberProfile")).navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
         .cyHideTabBar()

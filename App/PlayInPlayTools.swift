@@ -687,7 +687,7 @@ struct PlayFaceDownRitualTarget: Identifiable {
         NavigationStack {
             List {
                 if clues.isEmpty && evidence.isEmpty {
-                    ContentUnavailableView("play.clues.empty", systemImage: "doc.text.magnifyingglass")
+                    CYEmptyState(systemImage: "doc.text.magnifyingglass", "play.clues.empty")
                     .listRowBackground(Color.clear)
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     .accessibilityIdentifier("play.clues.empty")

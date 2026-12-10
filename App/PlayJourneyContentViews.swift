@@ -254,16 +254,26 @@ struct JourneyCheckDCTrack: View {
     func body(content: Content) -> some View {
         content.cySheet(item: Binding(get: { model.review }, set: { if $0 == nil { model.cancelReview() } })) { review in Group {
             NavigationStack {
-                Form {
-                    Section("journey.review") {
-                        Text(LocalizedStringKey("journey." + review.action.rawValue))
-                        if review.action == .reroll { Text("journey.reroll.cost") }
-                        if review.action == .settle { Text("journey.settle.impact") }
-                        Text(verbatim: "\(review.topicID) / \(review.nodeID) / \(review.checkID)")
-                        Button("journey.confirm") { Task { await model.confirm(review) } }
-                            .accessibilityIdentifier("journey.check.confirm")
+                ScrollView {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                        Text("journey.review").cyText(.label).foregroundStyle(CYDS.Tone.text2)
+                        CYGroupedCard {
+                            Text(LocalizedStringKey("journey." + review.action.rawValue))
+                            if review.action == .reroll { Text("journey.reroll.cost") }
+                            if review.action == .settle { Text("journey.settle.impact") }
+                            Text(verbatim: "\(review.topicID) / \(review.nodeID) / \(review.checkID)")
+                        }
                     }
-                }.cyGroupedSurface().navigationTitle("journey.review").navigationBarTitleDisplayMode(.inline).privacySensitive()
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.vertical, CYDS.Space.x4)
+                }
+                .cyLiquidCanvas()
+                .cyBottomCTA {
+                    Button { Task { await model.confirm(review) } } label: { Text("journey.confirm") }
+                        .buttonStyle(CYDSButtonStyle(kind: .primary))
+                        .accessibilityIdentifier("journey.check.confirm")
+                }
+                .navigationTitle("journey.review").navigationBarTitleDisplayMode(.inline).privacySensitive()
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button("journey.cancel", role: .cancel) { model.cancelReview() }

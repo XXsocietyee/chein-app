@@ -121,7 +121,7 @@ struct ProjectTicketMeetingPointHostIdentity: Hashable {
     }
     var body: some View {
         NavigationStack {
-            Form {
+            DiscoverLiquidForm {
                 if controller.isCurrent(original) {
                     Section {
                         TextField("projectEdit.meetingPoint", text: $candidate.name)

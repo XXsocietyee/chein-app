@@ -173,6 +173,7 @@ struct NativeChannelProgressEntryIdentity: Hashable {
                     }
                 }
             }
+            .socialLiquidCanvas()
             .navigationTitle(Text("title", tableName: "NativeChannelProgress")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button { close() } label: { Text("done", tableName: "NativeChannelProgress") } } }
             .refreshable { await model.loadDirectory() }

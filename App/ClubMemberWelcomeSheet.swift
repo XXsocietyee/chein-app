@@ -84,7 +84,8 @@ import SwiftUI
                     step("person.3", Text("welcome.overview", tableName: "ClubMemberWelcome"))
                 }
             }
-            .safeAreaInset(edge: .bottom) {
+            // std-refs Liquid Dark: the page primary rides 16 pt above the safe area / keyboard (cyBottomCTA).
+            .cyBottomCTA {
                 VStack(spacing: 8) {
                     Button(action: goEvents) {
                         Text("welcome.events", tableName: "ClubMemberWelcome")
@@ -99,8 +100,6 @@ import SwiftUI
                     .buttonStyle(.cy(.text, fullWidth: false))
                     .accessibilityIdentifier("club.welcome.close")
                 }
-                .padding(.horizontal)
-                .padding(.vertical, 12)
                 // G11 §6.3: the page primary floats; no bar or background behind it.
             }
             .navigationBarTitleDisplayMode(.inline)

@@ -154,7 +154,7 @@ import SwiftUI
         content.cySheet(item: controller.binding(original)) { value in
             Group {
                 NavigationStack {
-                    Form {
+                    DiscoverLiquidForm {
                         if controller.isCurrent(value) {
                             Text("projectPendingNodeRemoval.warning", tableName: "ProjectPendingNodeRemoval")
                             ForEach(value.receipt.before.chapters.flatMap(\.nodes).filter { value.receipt.nodeIDs.contains($0.id) }) { node in

@@ -173,6 +173,7 @@ import SwiftUI
                 issueSection(issue)
             }
         }
+        .socialLiquidCanvas()
         .navigationTitle(Text("publicTopics.title", tableName: "ClubPublicTopics"))
         .navigationBarTitleDisplayMode(.inline)
         .cyHideTabBar()

@@ -125,6 +125,7 @@ import SwiftUI
             }
         }
         }
+            .socialLiquidCanvas()
             .cyPageTitle(showsOtherMemberTitle
                 ? String.LocalizationValue(stringLiteral: "social.publicProfile.navTitle")
                 : String.LocalizationValue(stringLiteral: "social.profile"))

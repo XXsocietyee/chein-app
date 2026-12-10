@@ -89,7 +89,7 @@ extension PlayKitScreen {
         }
 
         TextField("playkit.imageGuess.guessPlaceholder", text: textBinding(limit: 200))
-            .textFieldStyle(.roundedBorder)
+            .playLiquidField()
             .autocorrectionDisabled()
             .submitLabel(.send)
             .disabled(!enabled)
@@ -1050,7 +1050,7 @@ private struct CYWoodfishParticle: Identifiable, Equatable {
         Button(action: triggerRoll) {
             VStack(spacing: CYDS.Space.x2) {
                 if values.isEmpty {
-                    ContentUnavailableView("playkit.dice.waiting", systemImage: "dice")
+                    CYEmptyState(systemImage: "dice", "playkit.dice.waiting")
                         .accessibilityIdentifier("playkit.dice.waiting")
                 } else {
                     HStack(spacing: CYDS.Space.x5) {

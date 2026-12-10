@@ -66,6 +66,7 @@ import SwiftUI
                     picker
                 }
             }
+            .socialLiquidCanvas()
             .navigationTitle(Text("mpfresh.teamReport.title", tableName: "MpFresh"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -165,14 +166,12 @@ import SwiftUI
 
     /// `fail` / `successStatusAbnormal`: the sheet always shows this sentence, not the transport payload.
     private var networkWhy: String {
-        locale.pick("网络异常，举报没有提交成功，可以再试一次",
-                    "Network error. The report was not submitted. You can try again.")
+        appLocalized("teamReport.why.network", locale: locale)
     }
 
     /// L09-074: a missing team id fails in the sheet, before the request.
     private var missingTeamWhy: String {
-        locale.pick("队伍信息缺失，请返回后重新打开",
-                    "Team information is missing. Go back and open it again.")
+        appLocalized("teamReport.why.missingTeam", locale: locale)
     }
 
     /// Business rejection: the server `msg`, or 举报没有提交成功，请稍后再试 when `msg` is empty.

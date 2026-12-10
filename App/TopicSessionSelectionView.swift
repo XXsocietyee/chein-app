@@ -124,7 +124,7 @@ struct TopicSessionSelectionView: View {
                 .padding(.top, CYDS.Space.x3)
                 .padding(.bottom, CYDS.Space.x8)
             }
-            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .cyLiquidCanvas()
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if case .gate(_, let clubID) = ticketRead, let clubID, clubID > 0, onJoinClub != nil {
                     clubGateBar(clubID)

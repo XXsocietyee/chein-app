@@ -145,7 +145,7 @@ import SwiftUI
                 .disabled(!enabled || (kind == .typeIn && input.isEmpty)).accessibilityIdentifier("playkit.challenge.submit")
         }
         if !validConfiguration {
-            ContentUnavailableView("playkit.configurationInvalid", systemImage: "exclamationmark.triangle")
+            CYEmptyState(systemImage: "exclamationmark.triangle", "playkit.configurationInvalid")
         }
     }
     /// Local pre-review readout only; the server still grades the submission. Unknown tolerance gives a neutral card, never a verdict.

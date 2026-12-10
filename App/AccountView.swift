@@ -138,8 +138,7 @@ import SwiftUI
                         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("common.close") { showsPointsHelp = false }.accessibilityIdentifier("member.pointsHelp.close") } }
                 }
                 .themeDomain(.player)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+                .cySheet(detents: [.medium, .large])
             }
             .navigationDestination(isPresented:$showsPassportMessages) { SessionMessagingHome(session: session).cyPushedChrome() }
             // A1-06: 邮票 opens the stamp album and 勋章 the badge wall, as the MP 收集册 piles do.
@@ -185,8 +184,7 @@ import SwiftUI
             .cySheet(isPresented:$showsCooperation) { Group {
                 CooperationBrowserView(reader:session.cooperationReader,onClose:{ showsCooperation=false },peerReader:session.cooperationFlowReader,topicDestination:{ AnyView(SessionTopicDetailView(id:$0,session:session)) }).id(session.cooperationReader.scope)
             }
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
+            .cySheet(detents: [.large])
             }
             .cySheet(isPresented:$showsTicketPass, onDismiss: { ticketPassFocus = nil; if opensWalletAfterPass { opensWalletAfterPass = false; showsTickets = true } }) {
                 TicketPassSheet(reader: session.ticketWalletReader, onClose: { showsTicketPass = false },
@@ -564,8 +562,6 @@ import SwiftUI
         }
         .buttonStyle(.plain)
 
-        Divider().overlay(CYDS.Tone.hairline)
-
         NavigationLink {
             if session.participantReader.isConfigured, session.participantReader.identity != nil {
                 ProfileParticipantsView(
@@ -584,8 +580,6 @@ import SwiftUI
         .buttonStyle(.plain)
         .accessibilityIdentifier("account.participantAddresses")
 
-        Divider().overlay(CYDS.Tone.hairline)
-
         NavigationLink {
             AccountCollectionCouponsView(reader: session.accountCollectionReader)
                 .id(session.accountCollectionReader.scope)
@@ -596,8 +590,6 @@ import SwiftUI
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("account.memberCoupons")
-
-        Divider().overlay(CYDS.Tone.hairline)
 
         NavigationLink {
             AccountCollectionFavoritesView(
@@ -938,8 +930,6 @@ import SwiftUI
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("account.wallet")
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-
-                        Divider().overlay(CYDS.Tone.hairline)
                     }
                     memberQuickAccessLinks
                 }
@@ -1048,7 +1038,7 @@ import SwiftUI
                         .listRowBackground(CYDS.Tone.card)
                     }
                     .scrollContentBackground(.hidden)
-                    .background(CYDS.Tone.bg)
+                    .cyLiquidCanvas()
                     .navigationTitle(Text("playerGap.playerCode.title"))
                     .navigationBarTitleDisplayMode(.inline)
                     .cyTransparentEdgeNav()
@@ -1416,7 +1406,7 @@ private enum CYParticipantAddressStore {
             .padding(.bottom, CYDS.Space.x8)
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: records)
         }
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .cyLargePageTitle("participants.title")
         .cyTransparentEdgeNav()
         .cyFloatingPrimary {
@@ -1441,8 +1431,7 @@ private enum CYParticipantAddressStore {
                 }
             )
             .themeDomain(.player)
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
+            .cySheet(detents: [.medium, .large])
         }
         .cyRevolutConfirmModal(
             isPresented: Binding(
@@ -1524,8 +1513,6 @@ private enum CYParticipantAddressStore {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-
-            Divider().overlay(CYDS.Tone.hairline)
 
             HStack(spacing: CYDS.Space.x4) {
                 if !record.isDefault {
@@ -1721,7 +1708,7 @@ private enum CYParticipantEditTarget: Identifiable {
                 .padding(.bottom, CYDS.Space.x8)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(CYDS.Tone.bg)
+            .cyLiquidCanvas()
             .navigationTitle(Text(LocalizedStringKey(initial == nil ? "participants.edit.titleNew" : "participants.edit.titleEdit")))
             .navigationBarTitleDisplayMode(.inline)
             .cyTransparentEdgeNav()

@@ -14,7 +14,7 @@ import SwiftUI
     var body: some View {
         let flow = model.flow, review = flow.review
         NavigationStack {
-            Form {
+            DiscoverLiquidForm {
                 Section {
                     Text(verbatim: original.opening.chapterName)
                     Text("projectChapterAudio.selectionScope", tableName: "ProjectChapterAudio")
@@ -58,7 +58,7 @@ import SwiftUI
                         Text("projectStoryAudio.unauthorized")
                         if rootSignIn.isAvailable {
                             Button { signInFromSheet() } label: { Text("mp.common.signIn") }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.cy(.primary))
                                 .accessibilityIdentifier("projectChapterAudio.signIn")
                         }
                     }

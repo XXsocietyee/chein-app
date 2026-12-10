@@ -66,6 +66,7 @@ struct IMSafetyCopy {
                 content
             }
             .listStyle(.insetGrouped)
+            .socialLiquidCanvas()
             .navigationTitle(Text("im.safety.title"))
             .navigationBarTitleDisplayMode(.inline)
             .cyHaptic(.success, trigger: model.state, where: Self.acknowledged)
@@ -102,7 +103,7 @@ struct IMSafetyCopy {
     @ViewBuilder private var content: some View {
         switch model.state {
         case .idle:
-            ContentUnavailableView("im.safety.idle", systemImage: "checkmark.shield")
+            CYEmptyState(systemImage: "checkmark.shield", "im.safety.idle")
                 .listRowBackground(Color.clear)
                 .accessibilityIdentifier("im.safety.idle")
         case .resolving:

@@ -253,7 +253,7 @@ struct SettingsView: View {
                 }
             }
             .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: isSearching)
-            .cySheet(isPresented: $showsSignIn) { Group { LoginView(intent: .player) }.presentationDetents([.large]).presentationDragIndicator(.visible) }
+            .cySheet(isPresented: $showsSignIn) { Group { LoginView(intent: .player) }.cySheet(detents: [.large]) }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("settings.search.prompt"))
             .modifier(ProfileSettingsProfileNavigation(session: session, owner: profileOwner))
             .modifier(ProfileSettingsFavoritesNavigation(session: session, owner: favoritesOwner))
@@ -451,7 +451,7 @@ struct SettingsView: View {
             .padding(.vertical, CYDS.Space.x3)
         }
         .scrollContentBackground(.hidden)
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .labelStyle(SettingsTileLabelStyle())
     }
 
@@ -505,7 +505,6 @@ struct SettingsView: View {
             } label: {
                 Text("region.market").cyText(.body).foregroundStyle(CYDS.Tone.text)
             }
-            Divider().overlay(CYDS.Tone.hairline)
             HStack {
                 Text("settings.language").cyText(.body).foregroundStyle(CYDS.Tone.text)
                 Spacer(minLength: 0)
@@ -722,15 +721,14 @@ private struct SettingsSearchResults: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CYDS.Space.section) {
                 if matches.isEmpty {
-                    CYGroupedSectionCard {
-                        ContentUnavailableView.search(text: query)
-                    }
+                    // std-refs §10: the outlined-card empty state.
+                    CYEmptyState(systemImage: "magnifyingglass", "settings.search.noResults \(query.trimmingCharacters(in: .whitespaces))",
+                                 detail: "settings.search.noResults.detail")
+                        .padding(.horizontal, CYDS.Space.pageX)
                 } else {
                     CYGroupedSectionCard("settings.search.results") {
-                        ForEach(Array(matches.enumerated()), id: \.element.id) { index, e in
-                            if index > 0 {
-                                Divider().overlay(CYDS.Tone.hairline)
-                            }
+                        // std-refs §6: no dividers inside a card; the card's row spacing separates the rows.
+                        ForEach(matches, id: \.id) { e in
                             row(e)
                         }
                     }
@@ -741,15 +739,14 @@ private struct SettingsSearchResults: View {
             .padding(.vertical, CYDS.Space.x3)
         }
         .scrollContentBackground(.hidden)
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .labelStyle(SettingsTileLabelStyle())
         .cySheet(item: $sheetDestination) { destination in Group {
             if let c = session.accountComplianceCoordinator {
                 AccountComplianceSheetStack(coordinator: c, destination: destination, market: session.operationalMarket, legalReader: session.legalReader)
             }
         }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+        .cySheet(detents: [.large])
         }
     }
     @ViewBuilder private func row(_ e: Entry) -> some View {

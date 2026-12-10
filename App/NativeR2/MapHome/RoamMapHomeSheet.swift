@@ -62,19 +62,19 @@ import QuestifyCore
             if let pin = pin(id) {
                 RoamMapHomePlaceCard(pin: pin, model: model, dependencies: dependencies)
             } else {
-                ContentUnavailableView("nativeR2.mapHome.card.gone", systemImage: "mappin.slash")
+                CYEmptyState(systemImage: "mappin.slash", "nativeR2.mapHome.card.gone")
             }
         case .placeDetail(let id):
             if let item = pin(id)?.roamItem, let make = dependencies.placeDetailDestination {
                 make(item)
             } else {
-                ContentUnavailableView("nativeR2.mapHome.card.gone", systemImage: "mappin.slash")
+                CYEmptyState(systemImage: "mappin.slash", "nativeR2.mapHome.card.gone")
             }
         case .event(let target):
             if let make = dependencies.eventDestination {
                 make(target)
             } else {
-                ContentUnavailableView("nativeR2.mapHome.card.gone", systemImage: "calendar.badge.exclamationmark")
+                CYEmptyState(systemImage: "calendar.badge.exclamationmark", "nativeR2.mapHome.card.gone")
             }
         case .officialRoutes:
             if let reader = dependencies.officialRouteReader {
@@ -543,7 +543,7 @@ import QuestifyCore
                 }
             } }
         } else if entryState == .denied, model.places.isEmpty {
-            ContentUnavailableView("nativeR2.mapHome.denied", systemImage: "lock")
+            CYEmptyState(systemImage: "lock", "nativeR2.mapHome.denied")
         } else if readFailed {
             ContentUnavailableView {
                 Label("nativeR2.mapHome.nearby.failed", systemImage: "exclamationmark.triangle")

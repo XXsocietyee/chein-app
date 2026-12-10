@@ -12,7 +12,7 @@ private struct NativeChannelFlowPageStyle: ViewModifier {
             .themeDomain(.player)
             .preferredColorScheme(.dark)
             .scrollContentBackground(.hidden)
-            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .cyLiquidCanvas()
             .cyTransparentEdgeNav()
     }
 }

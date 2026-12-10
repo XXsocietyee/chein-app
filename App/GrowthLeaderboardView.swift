@@ -111,7 +111,7 @@ import SwiftUI
             }
             .padding(.bottom, CYDS.Space.x8)
         }
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .cyLiquidCanvas()
         .cyMotion(.smooth, value: model.isLoading)
         .cyMotion(.smooth, value: query)
         .cyPlainPlayer()

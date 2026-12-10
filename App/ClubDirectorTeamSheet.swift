@@ -126,6 +126,7 @@ struct ClubDirectorTeamSheet: View {
                     }
                 }
             }
+            .socialLiquidCanvas()
             .navigationTitle(Text("club.director.tool.teamProgress"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

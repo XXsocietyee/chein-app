@@ -22,43 +22,45 @@ import SwiftUI
     }
     var body: some View {
         let facts = titleFacts
-        List {
-            InvoiceLaunchStateSection(model: model, sessionTitle: "u9cde.invoice.login.titles", onSignIn: onSignIn, loadFailedKey: "titlesLoadFailed")
-            if facts.readOnly, let key = facts.readOnlyKey {
-                Section { invoiceText(key).foregroundStyle(.secondary) }
-                    .accessibilityIdentifier(facts.readOnlyIdentifier ?? "invoice.titlesReadOnly")
-            }
-            // K50 (MP invoice-titles wxml:13): the unconfirmed-save warning sits above the loading / error / empty states.
-            // R7-MEM-14-1: the shared state section already states an unresolved save with its 查询结果 row.
-            if facts.showsPendingSave, !model.unresolved {
-                // Source 上次保存结果未确认 · 确认前请勿修改抬头. Request numbers are never shown or spoken (FIN-14-2).
-                Section {
-                    VStack(alignment: .leading) {
-                        invoiceText("titleSave.unknown").font(.body.weight(.medium))
-                        invoiceText("titleSave.unknown.sub").font(.subheadline).foregroundStyle(.secondary)
+        // Liquid Dark: one canvas, the state cards and one grouped card of titles; no inset-grouped list chrome.
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x6) {
+                InvoiceLaunchStateSection(model: model, sessionTitle: "u9cde.invoice.login.titles", onSignIn: onSignIn, loadFailedKey: "titlesLoadFailed")
+                if facts.readOnly, let key = facts.readOnlyKey {
+                    CYGroupedCard { invoiceText(key).foregroundStyle(.secondary) }
+                        .accessibilityIdentifier(facts.readOnlyIdentifier ?? "invoice.titlesReadOnly")
+                }
+                // K50 (MP invoice-titles wxml:13): the unconfirmed-save warning sits above the loading / error / empty states.
+                // R7-MEM-14-1: the shared state section already states an unresolved save with its 查询结果 row.
+                if facts.showsPendingSave, !model.unresolved {
+                    // Source 上次保存结果未确认 · 确认前请勿修改抬头. Request numbers are never shown or spoken (FIN-14-2).
+                    CYGroupedCard {
+                        VStack(alignment: .leading) {
+                            invoiceText("titleSave.unknown").font(.body.weight(.medium))
+                            invoiceText("titleSave.unknown.sub").font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
                     }
-                    .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("invoice.titles.unknown")
                 }
-                    .accessibilityIdentifier("invoice.titles.unknown")
-            }
-            if facts.phase == .empty, model.overview != nil {
-                ContentUnavailableView {
-                    Label { Text("noTitles", tableName: "InvoiceLaunchUI") } icon: { Image(systemName: "tray") }
+                if facts.phase == .empty, model.overview != nil {
+                    CYEmptyState(systemImage: "tray", "noTitles", tableName: "InvoiceLaunchUI")
                 }
-                .listRowBackground(Color.clear)
-            }
-            if !facts.rows.isEmpty {
-                // One row per title: name + 单位/个人 · 部分税号 · 默认, tap to edit, delete as a labelled trailing action (FIN-14-3).
-                Section {
-                    ForEach(facts.rows, id: \.id) { title in
-                        titleRow(title)
+                if !facts.rows.isEmpty {
+                    // One row per title: name + 单位/个人 · 部分税号 · 默认, tap to edit, delete as a labelled trailing action (FIN-14-3).
+                    CYGroupedCard {
+                        ForEach(facts.rows, id: \.id) { title in
+                            titleRow(title)
+                        }
                     }
                 }
             }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x3)
         }
-        .listStyle(.insetGrouped)
+        .cyLiquidCanvas()
         // Source footer primary 新增发票抬头 (FIN-14-5).
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .cyBottomCTA {
             // MP keeps 新增发票抬头 visible once loaded and only disables it while a save is pending or writing.
             if facts.showsAdd {
                 Button { adding = true } label: {
@@ -67,7 +69,6 @@ import SwiftUI
                 .buttonStyle(.cy(.primary))
                 .disabled(!facts.canAdd)
                 .accessibilityIdentifier("invoice.title.add")
-                .padding()
             }
         }
         .navigationDestination(isPresented: $adding) { InvoiceLaunchTitleEditor(model: model, title: nil) }

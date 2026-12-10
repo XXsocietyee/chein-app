@@ -163,8 +163,7 @@ extension ProfileLocalCoverOwner {
             } })) { Group {
                 editor
             }
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
+            .cySheet(detents: [.large])
             }
             .onChange(of: scenePhase) { _, value in
 #if DEBUG

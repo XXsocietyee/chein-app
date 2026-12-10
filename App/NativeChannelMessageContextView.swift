@@ -37,7 +37,7 @@ struct NativeChannelContextSelection: Identifiable {let id:NativeChannelMessageI
     var body:some View {
         List {
             if !model.isCurrent {
-                stateRow { ContentUnavailableView("d7.channelContext.unavailable", systemImage: "lock").listRowBackground(Color.clear) }
+                stateRow { CYEmptyState(systemImage: "lock", "d7.channelContext.unavailable").listRowBackground(Color.clear) }
             }
             else if let page=model.page {
                 if page.older.has_more,let cursor=page.older.next_cursor,let id=NativeChannelMessageID(rawValue:cursor) {

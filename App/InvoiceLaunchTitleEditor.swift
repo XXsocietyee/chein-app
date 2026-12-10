@@ -67,10 +67,11 @@ import SwiftUI
                         )
                     }
 
-                    CYRevolutField(
-                        label: invoiceString("titleName") + " *",
+                    CYField(
+                        label: invoiceString("titleName"),
+                        placeholder: appLocalized("invoice.title.namePlaceholder", locale: locale),
                         text: $name,
-                        placeholder: locale.pick("输入抬头名称", "Enter the title"),
+                        isRequired: true,
                         maxLength: 100
                     )
                     .accessibilityHint(Text("participant.form.required"))
@@ -78,12 +79,13 @@ import SwiftUI
 
                     if type == "COMPANY" {
                         // The label stays 税号. Editing asks again in the placeholder (重新填写完整税号).
-                        CYRevolutField(
-                            label: invoiceString("taxNo") + " *",
+                        CYField(
+                            label: invoiceString("taxNo"),
+                            placeholder: title == nil ? appLocalized("invoice.title.taxPlaceholder", locale: locale) : invoiceString("taxNo.reenter"),
                             text: $tax,
-                            placeholder: title == nil ? locale.pick("输入税号", "Enter the tax ID") : invoiceString("taxNo.reenter"),
-                            errorMessage: taxError,
-                            maxLength: 20
+                            isRequired: true,
+                            maxLength: 20,
+                            errorText: taxError
                         )
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
@@ -160,19 +162,18 @@ import SwiftUI
             .padding(.bottom, CYDS.Space.x8)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(CYDS.Tone.bg.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom) {
+        .cyLiquidCanvas()
+        .cyBottomCTA {
             // MP keeps 保存 on screen while a save is unconfirmed and only disables it (`disabled="{{!canSubmit || titlePending}}"`).
+            // Liquid Dark: the one white primary rides the keyboard; a write in flight spins in place.
             if model.allows(.saveTitle) || saveLocked {
                 Button(action: saveTitle) {
                     Text("save", tableName: "InvoiceLaunchUI")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.cy(.primary, fullWidth: true))
+                .buttonStyle(.cy(.primary, busy: model.busy))
                 .disabled(saveLocked || model.busy || !InvoiceLaunchTitleRules.canSubmit(type: type, name: name, tax: tax))
                 .accessibilityIdentifier("invoice.title.save")
-                .padding(.horizontal, CYDS.Space.pageX)
-                .padding(.bottom, CYDS.Space.x3)
             }
         }
         .cyPushedChrome(domain: .player)

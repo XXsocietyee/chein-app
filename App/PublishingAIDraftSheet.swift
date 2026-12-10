@@ -21,7 +21,7 @@ import SwiftUI
     }
     var body: some View {
         NavigationStack {
-            Form {
+            DiscoverLiquidForm {
                 Section {
                     // Design hand-off r1 CF-59: the prompt leads; suggestions and preference tags follow it.
                     TextField("contextPublish.ai.prompt", text: Binding(get: { model.flow.idea }, set: { model.flow.idea = $0; model.revision += 1 }), axis: .vertical)

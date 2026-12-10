@@ -60,20 +60,31 @@ import SwiftUI
         }.accessibilityIdentifier("advancedTeam.controls")
         .cySheet(item: $review) { captured in Group {
             NavigationStack {
-                Form {
-                    Section("advancedTeam.review") {
-                        if let member = captured.memberName { LabeledContent("advancedTeam.member", value: member) }
-                        if let role = captured.roleLabel { LabeledContent("advancedTeam.role", value: role) }
-                        Text(captured.action == .completeUnit ? "advancedTeam.complete" : "advancedTeam.assign")
-                        Text("advancedTeam.serverTurn")
-                        LabeledContent("playkit.version") { Text(verbatim: String(captured.version)) }
-                        CYPillButton("playkit.confirm") {
-                            review = nil
-                            Task { await model.submitTeamReview(captured) }
-                        }.disabled(!model.canTeamInteract || model.state?.version != captured.version)
-                            .accessibilityIdentifier("advancedTeam.confirm")
+                ScrollView {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                        Text("advancedTeam.review").cyText(.label).foregroundStyle(CYDS.Tone.text2)
+                        CYGroupedCard {
+                            if let member = captured.memberName { LabeledContent("advancedTeam.member", value: member) }
+                            if let role = captured.roleLabel { LabeledContent("advancedTeam.role", value: role) }
+                            Text(captured.action == .completeUnit ? "advancedTeam.complete" : "advancedTeam.assign")
+                            Text("advancedTeam.serverTurn")
+                            LabeledContent("playkit.version") { Text(verbatim: String(captured.version)) }
+                        }
                     }
-                }.cyGroupedSurface().cyPageTitle("advancedTeam.review")
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.vertical, CYDS.Space.x4)
+                }
+                .cyLiquidCanvas()
+                .cyBottomCTA {
+                    Button {
+                        review = nil
+                        Task { await model.submitTeamReview(captured) }
+                    } label: { Text("playkit.confirm") }
+                        .buttonStyle(CYDSButtonStyle(kind: .primary))
+                        .disabled(!model.canTeamInteract || model.state?.version != captured.version)
+                        .accessibilityIdentifier("advancedTeam.confirm")
+                }
+                .cyPageTitle("advancedTeam.review")
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("playkit.cancel") { review = nil } } }
             }.privacySensitive()
         }.cySheet(detents: [.large]) }

@@ -15,33 +15,32 @@ import SwiftUI
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: CYSpacing.xl) {
-                    summary
-                    tile.opacity(checkedIn ? 0.6 : 1)
-                    if let expiry = expiryText {
-                        Text(verbatim: expiry)
-                            .cyText(.caption)
-                            .foregroundStyle(CYColor.textSecondary)
-                            .multilineTextAlignment(.center)
-                            .accessibilityIdentifier("ticketWallet.present.expiry")
-                    }
-                }
-                .padding()
-                .frame(maxWidth: .infinity)
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(action: onClose) {
-                        Label("action.close", systemImage: "xmark")
-                    }
-                    .accessibilityLabel(Text("action.close"))
-                    .accessibilityIdentifier("ticketWallet.present.close")
+        ScrollView {
+            VStack(spacing: CYSpacing.xl) {
+                summary
+                tile.opacity(checkedIn ? 0.6 : 1)
+                if let expiry = expiryText {
+                    Text(verbatim: expiry)
+                        .cyText(.caption)
+                        .foregroundStyle(CYColor.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("ticketWallet.present.expiry")
                 }
             }
+            .padding()
+            .frame(maxWidth: .infinity)
         }
+        // Full-height cover (std-refs §1): the 48 pt glass ✕ top-left is the only chrome.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack {
+                CYGlassIconButton.close(action: onClose)
+                    .accessibilityIdentifier("ticketWallet.present.close")
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, CYDS.Space.x2)
+        }
+        .cyLiquidCanvas()
         .cyBrightnessBoost(true)
         .privacySensitive()
         .onAppear { appeared = true }

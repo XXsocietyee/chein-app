@@ -325,7 +325,8 @@ struct CYGroupedSectionCard<Content: View>: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(CYDS.Space.x4)
-            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            // Liquid Dark (12-10): grouped cards take the Liquid card radius (`CYLiquid.cardRadius`).
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Liquid.cardRadius, style: .continuous))
         }
         .padding(.horizontal, CYDS.Space.pageX)
     }

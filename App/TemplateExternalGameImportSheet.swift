@@ -93,6 +93,7 @@ import UniformTypeIdentifiers
                 scanning = false
                 run(machine.received(origin: payload))
             }
+            .presentationDetents([.large]).presentationDragIndicator(.visible)
         }
         .fileImporter(isPresented: $choosingFile, allowedContentTypes: [.zip, .data], allowsMultipleSelection: false) { result in
             if case .success(let urls) = result, let url = urls.first {

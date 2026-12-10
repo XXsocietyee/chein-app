@@ -258,7 +258,7 @@ struct XmasHuntHomeView: View {
                 XmasCityListView(catalog: catalog, cardCount: XmasCardStore(account: account).all().count,
                                  onMyCards: { showsCards = true }) { city = $0 }
             } else {
-                ContentUnavailableView("xmasHunt.unavailable", systemImage: "tree")
+                CYEmptyState(systemImage: "tree", "xmasHunt.unavailable")
             }
         }
         .navigationDestination(item: $city) { city in

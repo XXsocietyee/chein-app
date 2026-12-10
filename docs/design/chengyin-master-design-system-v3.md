@@ -216,3 +216,78 @@
 ### 10.5 页面对齐现状（2026-12-05）
 
 小程序 168 页逐页对照 `parity/g11-integrated`：玩家侧 131 页中，113 页有可达原生页、7 页部分完成、5 页受 v1「不开售 / 不提现」阻断、6 页小程序已退役、**0 页缺失**；另 37 页商家 / 合作页在 Release 隐藏。逐页表：`docs/mp-contract-coverage/player-pages-20261205.csv`；说明：`docs/mp-contract-coverage/player-pages-20261205.md`。
+
+---
+
+## 11. Liquid Dark components (12-10)
+
+业主 2026-12-10 发来 31 张参考截图（Revolut 美国开户流程·深色；Trip Way 行程规划·主题色与浅色），要求「水一样的质感」：OLED 纯黑画布 + 底部居中一团柔和暖灰环境光，所有元素都是漂浮在上面的胶囊或大圆角卡片；**卡片内不画分隔线**（靠间距分行），**不用默认 iOS Form**；层次只靠模糊、光晕和弹簧，不靠颜色。颜色只用于状态、链接与当前主题色（主题编辑器的调色板给光晕、卡片底和文字染色；无主题时纯灰阶）。与前文冲突时，**以本节为准**。规则原文：`docs/cloud-1209/std-refs.md`（分支 `cloud/1209-briefs`），截图：`docs/cloud-1209/refs-1210/`。
+
+### 11.1 令牌（`CYDS.Liquid`，`App/DesignSystem/CYLiquidTokens.swift`）
+
+| 令牌 | 值 | 用途 |
+| :--- | :--- | :--- |
+| `card` / `field` | `#1C1C1E` | 卡片、输入框静止态 |
+| `fieldFocused` | `#3A3A3C` | 聚焦：**填充变亮，不画描边** |
+| `fieldError` / `errorInk` | `#3B1414` / `#FF6961` | 错误输入框底 / 错误提示字与图标 |
+| `iconCircle` | `#2C2C2E` | 行首图标圆、按下行高亮、弹层次按钮 |
+| `circleFill` + `stroke` | `#1C1C1E` + 0.5 pt `#FFFFFF14` | 圆形顶栏按钮、次按钮描边 |
+| `disabledFill` / `disabledLabel` | `#3A3A3C` / `#FFFFFF59` | 主按钮禁用 |
+| `inlineLink` | `#5E8BFF` | 副标题、信息卡、法律说明里的行内链接（文字链按钮仍用 `Tone.link`） |
+| `glow` | `#2B2926` | 画布底部环境光（契约 `.cyLiquidCanvas(tint:)`，`App/DesignSystem/CYLiquidDark.swift`） |
+| 圆角 | 输入框 / 按钮 = Capsule；验证码格 16；卡片 = `CYLiquid.cardRadius`（26）；胶囊卡 28；磁贴 / 空状态卡 32；对话框 36；搜索浮层 38；内嵌浮层 40 | |
+| 尺寸 | 输入框 58；按钮 56；圆形按钮 48；搜索胶囊 48；行 ≥ 64；行首图标 44；时间线节点 40 | 均为最小值，Dynamic Type 下随字号增长（`@ScaledMetric`） |
+| 间距 | 页边 16；卡内 16–20；字段间 16；组间 24；对话框离屏 20；内嵌浮层离边 16 | |
+
+主题染色：组件通过 `CYLiquidInk`（`@CYLiquidInkReader`）取色；只在 `cyThemePlay(_:)` 内读取主题的调色板，其余处纯灰阶。按压统一 `CYLiquidPressStyle`：0.97 + 轻触感，减少动效下改为变暗。
+
+### 11.2 组件与参考图
+
+| # | 组件 | 参考图 | 要点 |
+| :--- | :--- | :--- | :--- |
+| 1 | `CYCircleButton`（`.back` `.close` `.help` `.more`）/ `CYCircleButtonLabel` | 1681、1698、1701 | 唯一允许的顶栏按钮，左上 / 右上 16 pt；`✕` 只在全高浮层 / 全屏覆盖上用这个组件，带档位的 Sheet 保留拖拽条不画 `✕` |
+| 2 | `CYLargeTitleHeader` / `CYLargeTitleScroll` / `CYTopBlurBand` | 1694、1700、1706、1707 → 1708、1709 | 34 pt 粗体左对齐大标题 + 15 pt 灰副标题（行内 `#5E8BFF` 链接）；滚走后中间淡入 17 pt 小标题，下面是渐进模糊带（导航栏内用 principal + 柔和滚动边缘） |
+| 3 | `CYPillField`（`.text` `.number` `.decimal` `.email` `.phone` `.money`）/ `CYSearchPill` | 1694、1699–1704、1709 | 58 pt 胶囊；空时 17 pt 占位，聚焦或有值时缩成 13 pt 顶部浮动标签；`⊗` 只在聚焦且有字时出现；下方左侧说明（「选填」）右侧计数「11/50」；错误态红底 + `exclamationmark.circle` + 红字；金额式标签在左值在右（`valueTrailing` + `prefix: "¥"`）；搜索式前置放大镜、0.5 pt 描边、无底色 |
+| 4 | `CYSegmentedPillFields` / `CYCodeField` | 1696–1697；Revolut「Check your messages」 | 等宽一行（月 / 日 / 年）；验证码 6 格 3–3 分组，当前格更亮带呼吸光标（减少动效下静止），整行是一个文本框（粘贴、短信自动填充、VoiceOver） |
+| 5 | `CYPrimaryButton` / `CYSecondaryButton` / `CYLiquidButtonStyle`（`.primary` `.secondary` `.destructive` `.raised`）/ 契约 `.cyBottomCTA { }` 与带法律说明的 `.cyBottomCTA(legal:)` | 1688、1689、1694、1695、1704、1706、1708 | 56 pt 白胶囊 17 pt 中黑字；禁用 `#3A3A3C` + 暗字；加载时转圈替代文字、按钮不消失；次按钮 `#1C1C1E` + 细描边；底部 CTA 距安全区 / 键盘 16 pt，随键盘上移，可带 13 pt 居中法律说明 |
+| 6 | `CYGroupedCard`（契约）+ `CYGroupedRow` / `CYGroupedRowLabel` / `CYInfoRow` / `CYChecklistRow`（契约行 `CYCardRow` 亦可） | 1701、1704、1706、1707 | 一张大卡装多行，无分隔线；行 = 44 pt 灰圆图标 + 17 pt 标题 + 灰值 / 箭头；按下或选中 = 内缩圆角浅色高亮；信息行 24 pt 图标 + 标题 + 15 pt 灰正文含链接；清单行 `checkmark` + 17 pt |
+| 7 | `CYFloatingDialog` + `.cyFloatingDialog(isPresented:dismissible:)` | Revolut「Confirm your number」 | 第 1 类玻璃浮卡：离屏 20 pt、圆角 36、页面模糊并压暗；居中图标 + 22 pt 标题 + 13 pt 灰正文；白主按钮在上、灰次按钮在下；从 0.92 + 模糊弹入，退场不过冲 |
+| 8 | `CYInsetSheet` + `.cyInsetSheet(isPresented:dismissible:)` | 1711 | 第 2 类紧凑浮层：离两侧与底边 16 pt、圆角 40、拖拽条、居中粗标题、正文、单个白色「知道了」；页面压暗约 45 %；下拉 / 点外部关闭 |
+| 9 | `CYSearchSheet` + `.cySearchSheet(isPresented:query:)` / `CYSearchPromptRow` | 1698、1701 | 全高 `#1C1C1E` 浮层、圆角 38；搜索胶囊与 `✕` 圆按钮同一行；结果放在一张 `CYGroupedCard`；空查询显示「输入关键词，查看结果」 |
+| 10 | `CYLiquidEmptyState` | 1685 | 填满内容区的 32 圆角细描边大卡：圆中图标、22 pt 粗标题、15 pt 灰正文、「或」、一个次胶囊按钮 |
+| 11 | `CYTile` / `CYTilePair`、`CYRangeCapsule`、`CYTimelineNode` / `CYTimelineAddButton` | 1681、1684 | 圆角 32 磁贴（左上图标、左下 20 pt 标题）；日期 – 晚数 – 日期一条胶囊（两端内嵌小胶囊，日期用 `LocaleDisplay`）；40 pt 圆节点挂在细线上 + 行内「+ 添加信息」胶囊 |
+| 12 | `CYFloatingBottomBar`（`CYFloatingBarTab` / `CYFloatingBarAction`） | 1681、1684 | 左：胶囊分段页签（首页 / 地图），选中小胶囊弹簧滑动；右：圆形次按钮（✦）+ 实心胶囊「+」主按钮；悬浮在 Home 指示条上方，没有通栏底色。只用于页面内的模式切换，App 根页签仍是原生 `TabView` |
+| 13 | `CYCapsuleActionRow` / `CYCapsuleFieldCard` | 1682、1683 | 一行胶囊：前置图标 + 标签，尾部内嵌小胶囊动作（「打开地图」「+ 添加日期」）；多行内容变成圆角 28 卡片，输入框在卡内 |
+| 14 | `CYKeypad`（`CYKeypadKey`） | 1705 | 金额 / 比分输入：一排运算符胶囊 + 大号无边框数字；`=` 先乘除后加减；只在需要数字键盘的地方用 |
+
+动效：聚焦填充 0.2 s 变亮；浮动标签用标准弹簧；对话框 / 浮层用柔和弹簧缩放 + 模糊入场；底部 CTA 随键盘；减少动效时一律交叉淡入。只有触感，没有声音。
+
+### 11.3 与契约文件的关系
+
+`App/DesignSystem/CYLiquidDark.swift` 是各页面线共用的签名契约（`CYLiquid`、`.cyLiquidCanvas(tint:)`、`.cyBottomCTA`、`.cyLargeTitle`、`CYGroupedCard`、`CYCardRow`、`CYPickerSheet`，以及 `CYCapsuleActionRow(systemImage:title:actionTitle:action:)`、`CYCodeField(code:length:)`、`CYSearchSheet(text:prompt:onClose:results:)`）。后三个类型的实现在本节组件文件里，契约签名作为它们的初始化方法保留，行为不变（验证码框、搜索框出现即聚焦；搜索为空时显示提示行）。签名只增不改。
+
+### 11.3a 旧组件改道（调用处不用改）
+
+| 旧组件 | 现在由谁绘制 |
+| :--- | :--- |
+| `CYRevolutField` | `CYPillField` |
+| `CYRevolutOTPField` | `CYCodeField` |
+| `CYRevolutTextArea` | 原组件，改为圆角 28 卡 + Liquid 错误色 |
+| `CYRevolutPickerRow` | 58 pt 胶囊 + `CYLiquidPressStyle` |
+| `CYRevolutPickerSheet` | `CYSearchSheet` + `CYGroupedCard` / `CYGroupedRow` |
+| `CYRevolutConfirmModal` / `.cyRevolutConfirmModal` | `CYFloatingDialog` / `.cyFloatingDialog`（约 20 处确认弹窗） |
+| `CYRevolutBottomInfoCard` / `.cyRevolutBottomInfoCard` | `CYInsetSheet` / `.cyInsetSheet` |
+| `CYGroupedSectionCard` | 圆角改为 `CYDS.Liquid.cardRadius`（= `CYLiquid.cardRadius`） |
+
+### 11.4 已迁移页面（示范）
+
+- 手机号 + 验证码登录（`PhoneSignInForm`，`App/AuthChannelView.swift`）：大标题、国家码胶囊 + 手机号胶囊、发送验证码次按钮（发送中转圈）、验证码格、底部白色主按钮与法律说明随键盘。
+- 资料编辑字段页（`App/ProfileTextFieldEditor.swift`）：Liquid 画布、胶囊 / 卡片输入框、底部主按钮随键盘。
+- 设置根页（`App/SettingsSupportSections.swift` 的 `SettingsTileLabelStyle`）：彩色方块图标改为 44 pt 灰圆白色图标；分组卡圆角跟随 `CYLiquid.cardRadius`。
+- 搜索（`App/GlobalSearchView.swift`）：搜索框改为 `CYSearchPill`；无结果改为 `CYLiquidEmptyState`。
+- 确认弹窗：`.cyRevolutConfirmModal` 全部调用处（含设置页退出登录）改为 `CYFloatingDialog`。
+- 首页底栏：是原生 `TabView`（`CYDomainTabBar`），不是自绘底栏，按规则不替换。
+
+### 11.5 夹具
+
+`--design-fixture liquid-dark-gallery`（`App/DesignFixtures/LiquidDarkGalleryFixture.swift`）在一页深色画布上展示全部组件与状态（默认 / 聚焦 / 有值 / 错误 / 禁用 / 加载）；`liquid-dark-gallery-dialog`、`-sheet`、`-search` 启动即打开对应弹层，`-keypad` 滚到键盘。中英文案见 `tools/add_cloud1209_std_components_localizations.py`；截图流程 `.maestro/liquid-dark-gallery.yaml`（每种语言各跑一次）。

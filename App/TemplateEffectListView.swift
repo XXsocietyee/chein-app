@@ -95,7 +95,7 @@ import Combine
         _editor = StateObject(wrappedValue: .init(model: model, family: family, path: path))
     }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             Section {
                 if editor.needsReopen { Text("templateEffects.reopen").accessibilityIdentifier("creator.effects.reopen") }
             }

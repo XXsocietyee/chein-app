@@ -71,7 +71,7 @@ import Combine
     }
     private func label(_ id: Int) -> String { names[id] ?? "#" + String(id) }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             if controller.canRead {
                 Section {
                     if let raw = controller.visibleRaw {

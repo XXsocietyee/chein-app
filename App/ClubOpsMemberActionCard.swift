@@ -113,6 +113,7 @@ import SwiftUI
                 .accessibilityIdentifier("clubOpsGov.card.transferMember.\(member.id)")
             }
         }
+        .socialLiquidCanvas()
         .navigationTitle(Text("club.rolePicker.member"))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("clubOpsGov.card.transferList")

@@ -39,6 +39,7 @@ enum PayoutPageState<Value: Equatable>: Equatable {
             if !PayoutReceiverBridge.payoutOpen(session) { PayoutAreaClosedNote() }
             content
         }
+        .socialLiquidCanvas()
         .navigationTitle(Text("payoutReceiver.title", tableName: "PayoutReceiver")).navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
         .task { await load() }
@@ -241,6 +242,7 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                 }
             }
         }
+        .socialLiquidCanvas()
         .navigationTitle(Text("clubSettlement.title", tableName: "PayoutReceiver"))
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
@@ -312,6 +314,7 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                 }
             }
         }
+        .socialLiquidCanvas()
         .navigationTitle(Text("clubSettlement.title", tableName: "PayoutReceiver"))
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }

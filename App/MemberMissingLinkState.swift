@@ -36,7 +36,21 @@ struct RouteUnavailableState: View {
                       primary: isPresented ? (title: "action.back", action: { dismiss() }) : nil,
                       primaryIdentifier: "\(identifier).back")
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(.background)
+            .modifier(RouteUnavailableCanvas())
             .accessibilityIdentifier(identifier)
+    }
+}
+
+/// Liquid Dark: player routes land on the black ambient canvas; merchant / editor routes keep the system background.
+private struct RouteUnavailableCanvas: ViewModifier {
+    @Environment(\.themeDomain) private var domain
+
+    @ViewBuilder func body(content: Content) -> some View {
+        switch domain {
+        case .merchant, .topicEditor:
+            content.background(.background)
+        case .player, .dark, .game:
+            content.cyLiquidCanvas()
+        }
     }
 }

@@ -192,6 +192,7 @@ import UIKit
                     }
                 } else { Color.clear.onAppear { dismiss() } }
             }
+            .socialLiquidCanvas()
             .navigationTitle("club.postImages.title")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

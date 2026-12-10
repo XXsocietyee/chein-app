@@ -101,12 +101,12 @@ import SwiftUI
             .padding(.top, CYDS.Space.x4)
             .padding(.bottom, CYDS.Space.x8)
         }
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .cyMotion(.smooth, value: coordinator.isLoading)
         .cyDomainScreen(.player)
         .cyPlainPlayer()
         .cyHideTabBar(true)
-        .safeAreaInset(edge: .bottom, spacing: 0) { pinnedPrimary }
+        .cyBottomCTA { pinnedPrimary }
         .appNavigationTitle("orderLifecycle.title")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -136,15 +136,12 @@ import SwiftUI
             OrderLifecycleReviewView(review: review, canSimulate: coordinator.canSimulate, canDispatch: coordinator.canDispatch,
                 confirm: { Task { await model.confirm(review.id) } }, close: model.dismiss)
                 .themeDomain(.player)
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
         }
         .cySheet(item: Binding(get: { coordinator.paymentReturn }, set: { if $0 == nil { model.closePayment() } })) { flow in Group {
             PaymentProviderReturnSheet(flow: flow) { _ in model.closePayment() }
                 .themeDomain(.player)
         }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+        .cySheet(detents: [.large])
         }
         .accessibilityIdentifier("orderLifecycle.detail")
     }
@@ -191,8 +188,6 @@ import SwiftUI
             .modifier(OrderLifecyclePinnedStyle(prominent: detail.summary().state != .pendingPayment))
             .disabled(coordinator.isAttemptBlocking(action, orderID: detail.id))
             .accessibilityIdentifier("orderLifecycle.review." + action.rawValue)
-            .padding(.horizontal)
-            .padding(.vertical, 8)
         }
     }
     /// Fix 11-28 (US pay): once the server says paid, read the order again so status, pass and actions refresh.
@@ -308,7 +303,6 @@ import SwiftUI
                 // money.wxs amount: a missing figure is ¥0, the same as the live hero. Whole yuan has no fraction.
                 amountFigure(detail.payableAmount)
             }
-            Divider().overlay(CYDS.Tone.hairline)
             OrderLifecycleField(label: "orderLifecycle.number", value: detail.registrationNumber)
             OrderLifecycleField(label: "orderLifecycle.ticket", value: detail.ticketName)
         }
@@ -710,47 +704,47 @@ struct OrderLifecycleField: View {
                         OrderLifecycleField(label: "orderLifecycle.refund.reason", value: review.detail.refundReason)
                         OrderLifecycleField(label: "orderLifecycle.refund.deadline", value: review.detail.refundDeadline)
                     }
-                    VStack(spacing: CYDS.Space.x3) {
-                        if canDispatch {
-                            if review.action == .payment {
-                                Button(action: confirm) {
-                                    Text(LocalizedStringKey("orderLifecycle.production.confirm." + review.action.rawValue)).frame(maxWidth: .infinity)
-                                }
-                                .buttonStyle(.cy(.primary))
-                                .accessibilityIdentifier("orderLifecycle.review.confirmProduction")
-                            } else {
-                                Button(role: .destructive, action: confirm) {
-                                    Text(LocalizedStringKey("orderLifecycle.production.confirm." + review.action.rawValue)).frame(maxWidth: .infinity)
-                                }
-                                .buttonStyle(.cy(.destructive))
-                                .accessibilityIdentifier("orderLifecycle.review.confirmProduction")
-                            }
-                        } else if canSimulate && review.action != .payment {
-                            Button(role: .destructive, action: confirm) {
-                                Text("orderLifecycle.review.simulate").frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.cy(.destructive))
-                            .accessibilityIdentifier("orderLifecycle.review.confirmFixture")
-                        } else {
-                            Button("orderLifecycle.review.disabled", action: {})
-                                .buttonStyle(.cy(.secondary))
-                                .disabled(true)
-                                .accessibilityIdentifier("orderLifecycle.review.disabled")
-                        }
-                    }
-                    .padding(.horizontal, CYDS.Space.pageX)
                 }
                 .padding(.vertical, CYDS.Space.x4)
             }
-            .background(CYDS.Tone.bg)
+            .cyLiquidCanvas()
+            .cyBottomCTA {
+                VStack(spacing: CYDS.Space.x3) {
+                    if canDispatch {
+                        if review.action == .payment {
+                            Button(action: confirm) {
+                                Text(LocalizedStringKey("orderLifecycle.production.confirm." + review.action.rawValue)).frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.cy(.primary))
+                            .accessibilityIdentifier("orderLifecycle.review.confirmProduction")
+                        } else {
+                            Button(role: .destructive, action: confirm) {
+                                Text(LocalizedStringKey("orderLifecycle.production.confirm." + review.action.rawValue)).frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.cy(.destructive))
+                            .accessibilityIdentifier("orderLifecycle.review.confirmProduction")
+                        }
+                    } else if canSimulate && review.action != .payment {
+                        Button(role: .destructive, action: confirm) {
+                            Text("orderLifecycle.review.simulate").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.cy(.destructive))
+                        .accessibilityIdentifier("orderLifecycle.review.confirmFixture")
+                    } else {
+                        Button("orderLifecycle.review.disabled", action: {})
+                            .buttonStyle(.cy(.secondary))
+                            .disabled(true)
+                            .accessibilityIdentifier("orderLifecycle.review.disabled")
+                    }
+                }
+            }
             .cyPlainPlayer()
             .appNavigationTitle(key: "orderLifecycle.question." + review.action.rawValue)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("orderLifecycle.review.close", action: close).accessibilityIdentifier("orderLifecycle.review.close") } }
             .accessibilityIdentifier("orderLifecycle.review.sheet")
         }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+        .cySheet(detents: [.large])
         .cyDomainScreen(.player)
     }
 }

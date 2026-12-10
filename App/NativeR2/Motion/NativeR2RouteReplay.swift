@@ -73,7 +73,7 @@ struct NativeR2RouteLeg: Identifiable {
     var body: some View {
         Group {
             if legs.isEmpty {
-                ContentUnavailableView("nativeR2.motion.empty", systemImage: "map")
+                CYEmptyState(systemImage: "map", "nativeR2.motion.empty")
             } else {
                 map
                     .safeAreaInset(edge: .top, spacing: 0) {

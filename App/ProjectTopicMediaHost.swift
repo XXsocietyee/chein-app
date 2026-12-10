@@ -41,7 +41,7 @@ import SwiftUI
     let original: ProjectTopicMediaPresentation.Opening
     var body: some View {
         NavigationStack {
-            Form {
+            DiscoverLiquidForm {
                 if controller.isCurrent(original) {
                     Section {
                                                 if [.idle, .failed].contains(controller.state) {

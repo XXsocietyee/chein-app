@@ -131,7 +131,7 @@ import SwiftUI
             .cySheet(item: model.review) { review in
                 NearbyTeamReviewView(model: model, snapshot: review)
                     .presentationDetents([.large])
-                    .presentationDragIndicator(.hidden)
+                    .presentationDragIndicator(.visible)
                     .presentationBackground(.clear)
             }
             .cySheet(isPresented: $showingRange) {
@@ -806,11 +806,11 @@ import SwiftUI
         }
     }
 
-    /// N-RTEAMS (r10): the review as a system sheet: NavigationStack + Form, inline title, a ✕ cancellation item
+    /// N-RTEAMS (r10): the review as a system sheet: NavigationStack + Form, inline title, a text Close cancellation item (§7: no ✕)
     /// and system buttons (MP subpackageRoam/my-teams/index.wxml review / handle modal).
     private var reviewSheetBody: some View {
         NavigationStack {
-            Form {
+            DiscoverLiquidForm(ground: .canvas) {
                 Section {
                     Text(verbatim: snapshot.team?.title ?? snapshot.application?.title ?? "")
                         .font(.headline)
@@ -851,8 +851,7 @@ import SwiftUI
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { model.cancel() } label: { Label("action.close", systemImage: "xmark") }
-                        .labelStyle(.iconOnly)
+                    Button("action.close") { model.cancel() }
                         .disabled(model.running)
                 }
             }

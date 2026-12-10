@@ -1778,6 +1778,7 @@ struct TopicXcxMoreMenu: View {
         }
         .cySheet(item: $reportPresented) { item in
             UGCReportSheet(presentation: item)
+                .cySheet(detents: [.large])
         }
         .cySheet(isPresented: $showSupport) {
             NavigationStack {
@@ -1912,11 +1913,12 @@ struct TopicXcxStoryDeckView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
 
-            LinearGradient(
-                colors: [Color.black.opacity(0.05), Color.black.opacity(0.45), Color.black.opacity(0.88)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+            // §8: the title sits on the 6-layer progressive blur instead of a flat black gradient.
+            CYProgressiveCardBlur(start: 0.30, scrimOpacity: 0.88) {
+                deckArtwork(card.imageSource)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+            }
 
             VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                 HStack {

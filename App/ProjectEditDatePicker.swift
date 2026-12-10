@@ -129,7 +129,7 @@ import SwiftUI
     }
     var body: some View {
         NavigationStack {
-            Form {
+            DiscoverLiquidForm {
                 if controller.isCurrent(original) {
                     DatePicker(selection: $selected, displayedComponents: [.date, .hourAndMinute]) {
                         Text("projectDatePicker.phoneTime", tableName: "ProjectEditDatePicker")

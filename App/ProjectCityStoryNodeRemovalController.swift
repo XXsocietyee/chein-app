@@ -135,7 +135,7 @@ struct ProjectCityStoryNodeRemovalHostIdentity:Hashable { let owner:ObjectIdenti
         let original=controller.confirmation
         content.cySheet(item:controller.binding(original)){value in
             Group {
-                NavigationStack{Form{
+                NavigationStack{DiscoverLiquidForm {
                     Text("projectCityNodeRemoval.warning",tableName:"ProjectCityStoryNodeRemoval")
                     ForEach(value.receipt.before.chapters.flatMap(\.nodes).filter{value.receipt.nodeIDs.contains($0.id)}){node in Text(verbatim:node.name)}
                     Button(role:.destructive){controller.confirm(value)}label:{Text("projectCityNodeRemoval.confirm",tableName:"ProjectCityStoryNodeRemoval")}

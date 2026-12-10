@@ -114,7 +114,7 @@ import Combine
         self.model = model; _controller = StateObject(wrappedValue: .init(model: model, mode: mode))
     }
     var body: some View {
-        Form {
+        DiscoverLiquidForm {
             if controller.mode == .sourceExample {
                 Section { Text("templateReaction.exampleOnly").foregroundStyle(.secondary) }
             }

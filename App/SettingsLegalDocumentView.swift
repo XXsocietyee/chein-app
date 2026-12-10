@@ -67,7 +67,7 @@ import SwiftUI
             .padding(.vertical, CYDS.Space.x5)
             .frame(maxWidth: .infinity)
         }
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .navigationTitle(Text(LocalizedStringKey(type.titleKey)))
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav(progressiveBlur: true)

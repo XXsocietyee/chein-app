@@ -243,8 +243,7 @@ struct ProfileIdentityShareSourceTicket: Equatable {
             .cySheet(item: model.previewPresentation(for: preview), onDismiss: { model.close(preview) }) { offered in Group {
                 ProfileIdentitySharePreview(model: model, value: offered)
             }
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
+            .cySheet(detents: [.large])
             }
     }
 }

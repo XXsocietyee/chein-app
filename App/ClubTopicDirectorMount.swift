@@ -28,7 +28,7 @@ extension EnvironmentValues {
     var clubTopicDirectorHost: ClubTopicDirectorHost {
         .init(coordinator: { [weak self] in self?.playDirector(activityID: $0) },
               destination: { [weak self] activityID in
-                  guard let self else { return AnyView(ContentUnavailableView("playx.disabled", systemImage: "gamecontroller")) }
+                  guard let self else { return AnyView(CYEmptyState(systemImage: "gamecontroller", "playx.disabled")) }
                   return AnyView(SessionPlayRuntimeView(session: self, destination: .director(activityID)))
               })
     }

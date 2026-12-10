@@ -93,63 +93,83 @@ import QuestifyCore
     }
 
     private var form: some View {
-        Form {
-            if !isDeepLink {
-                Section {
-                    TextField(text: $number) { Text("orderCenter.number", tableName: "CreatorEditorUI") }
+        ScrollView {
+            VStack(spacing: 24) {
+                if !isDeepLink {
+                    CYField(label: String(localized: LocalizedStringResource("orderCenter.number", table: "CreatorEditorUI", locale: locale)), text: $number)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .submitLabel(.search)
                         .onSubmit { lookUp() }
                         .accessibilityIdentifier("orderCenter.number")
-                    Button { lookUp() } label: { Text("orderCenter.lookup", tableName: "CreatorEditorUI") }
-                        .disabled(!canLookUp)
-                        .accessibilityIdentifier("orderCenter.lookup")
                 }
-            }
-            switch model.phase {
-            case .idle: EmptyView()
-            case .loading:
-                // MP `cy-empty kind="loading"` 加载中.
-                Section { CYSkeleton(variant: .row, label: "cy.state.loading") }
-                    .listRowBackground(Color.clear)
-            case .failed(let key):
-                // MP `cy-empty` title + one action (重试).
-                Section {
+                switch model.phase {
+                case .idle: EmptyView()
+                case .loading:
+                    // MP `cy-empty kind="loading"` 加载中.
+                    CYSkeleton(variant: .row, label: "cy.state.loading")
+                case .failed(let key):
+                    // MP `cy-empty` title + one action (重试).
                     ContentUnavailableView {
                         Label { Text(LocalizedStringKey(key), tableName: "CreatorEditorUI") } icon: {
                             Image(systemName: "doc.text.magnifyingglass").accessibilityHidden(true)
                         }
                     } actions: { CYStateActions { failureAction(key) } }
-                }
-                .listRowBackground(Color.clear)
-                .accessibilityIdentifier("orderCenter.issue")
-            case .ready(let summary):
-                if summary.kind == .registration, let detail = parity.orderDetail {
-                    Section { NavigationLink { detail(summary.id) } label: { Text("orderCenter.openRegistration", tableName: "CreatorEditorUI") } }
-                } else {
-                    // MP order-center-entry card order: title → status → 金额 → 订单号 → 创建时间.
-                    Section {
-                        LabeledContent { Text(verbatim: summary.title) } label: { Text("orderCenter.title", tableName: "CreatorEditorUI") }
-                        LabeledContent { Text(verbatim: summary.statusText) } label: { Text("orderCenter.status", tableName: "CreatorEditorUI") }
-                        // de13d8e3 order-center-entry wxml:9 `money.amount(summary.amountText)`.
-                        // Whole yuan has no fraction; a missing amount is ¥0. Not the two-decimal balance tile.
-                        LabeledContent { Text(verbatim: OrderCenterAmountText.amount(summary.amountText, locale: locale)).monospacedDigit() } label: { Text("orderCenter.amount", tableName: "CreatorEditorUI") }
-                        // MP wxml:10 `user-select`: the order number can be copied.
-                        LabeledContent { Text(verbatim: summary.orderNo).textSelection(.enabled) } label: { Text("orderCenter.orderNo", tableName: "CreatorEditorUI") }
-                        if let created = summary.createdAtText {
-                            LabeledContent { Text(verbatim: LocaleDisplay.civil(created, locale: locale)) } label: { Text("orderCenter.created", tableName: "CreatorEditorUI") }
+                    .accessibilityIdentifier("orderCenter.issue")
+                case .ready(let summary):
+                    if summary.kind == .registration, let detail = parity.orderDetail {
+                        CYGroupedCard {
+                            NavigationLink { detail(summary.id) } label: {
+                                HStack {
+                                    Text("orderCenter.openRegistration", tableName: "CreatorEditorUI").foregroundStyle(CYDS.Tone.text)
+                                    Spacer(minLength: 8)
+                                    Image(systemName: "chevron.right").foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                                }
+                                .frame(minHeight: CYDS.Size.touch)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
                         }
-                    }.accessibilityIdentifier("orderCenter.summary")
-                    // MP `entry-button open-type="contact"` 联系客服 under the summary card.
-                    Section {
-                        NavigationLink { ParticipationSupportView() } label: {
-                            Label("participationSupport.title", systemImage: "message")
-                        }.accessibilityIdentifier("orderCenter.support")
+                    } else {
+                        // MP order-center-entry card order: title → status → 金额 → 订单号 → 创建时间.
+                        CYGroupedCard {
+                            VStack(spacing: CYDS.Space.x3) {
+                                LabeledContent { Text(verbatim: summary.title) } label: { Text("orderCenter.title", tableName: "CreatorEditorUI") }
+                                LabeledContent { Text(verbatim: summary.statusText) } label: { Text("orderCenter.status", tableName: "CreatorEditorUI") }
+                                // de13d8e3 order-center-entry wxml:9 `money.amount(summary.amountText)`.
+                                // Whole yuan has no fraction; a missing amount is ¥0. Not the two-decimal balance tile.
+                                LabeledContent { Text(verbatim: OrderCenterAmountText.amount(summary.amountText, locale: locale)).monospacedDigit() } label: { Text("orderCenter.amount", tableName: "CreatorEditorUI") }
+                                // MP wxml:10 `user-select`: the order number can be copied.
+                                LabeledContent { Text(verbatim: summary.orderNo).textSelection(.enabled) } label: { Text("orderCenter.orderNo", tableName: "CreatorEditorUI") }
+                                if let created = summary.createdAtText {
+                                    LabeledContent { Text(verbatim: LocaleDisplay.civil(created, locale: locale)) } label: { Text("orderCenter.created", tableName: "CreatorEditorUI") }
+                                }
+                            }
+                        }.accessibilityIdentifier("orderCenter.summary")
+                        // MP `entry-button open-type="contact"` 联系客服 under the summary card.
+                        CYGroupedCard {
+                            NavigationLink { ParticipationSupportView() } label: {
+                                CYCardRow(systemImage: "message", title: "participationSupport.title") {
+                                    Image(systemName: "chevron.right").foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("orderCenter.support")
+                        }
                     }
                 }
             }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
         }
-        .listStyle(.insetGrouped)
+        .cyLiquidCanvas()
+        .cyBottomCTA {
+            if !isDeepLink {
+                Button { lookUp() } label: { Text("orderCenter.lookup", tableName: "CreatorEditorUI").frame(maxWidth: .infinity) }
+                    .buttonStyle(.cy(.primary, busy: model.phase == .loading))
+                    .disabled(!canLookUp)
+                    .accessibilityIdentifier("orderCenter.lookup")
+            }
+        }
         .cyPushedChrome(domain: .player)
         .navigationTitle(Text("orderCenter.navigation", tableName: "CreatorEditorUI")).navigationBarTitleDisplayMode(.inline)
     }

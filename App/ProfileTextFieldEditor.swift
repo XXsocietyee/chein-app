@@ -154,7 +154,7 @@ struct ProfileTextFieldEditor: View {
             }
             .padding(CYDS.Space.x4)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Liquid.cardRadius, style: .continuous))
         }
     }
 
@@ -175,19 +175,17 @@ struct ProfileTextFieldEditor: View {
             .padding(.bottom, CYDS.Space.x8)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(CYDS.Tone.bg.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom) {
+        // Liquid Dark (12-10): the canvas glow, pill / card fields, and the white primary riding the keyboard.
+        .cyLiquidCanvas()
+        .cyBottomCTA {
             Button {
                 confirm(text)
             } label: {
                 Text("profile.fieldEdit.apply")
-                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.cy(.primary, fullWidth: true))
+            .buttonStyle(.cyLiquid(.primary))
             .disabled(applyDisabled)
             .accessibilityIdentifier("profile.fieldEdit.apply")
-            .padding(.horizontal, CYDS.Space.pageX)
-            .padding(.bottom, CYDS.Space.x3)
         }
         .appNavigationTitle(key: edit.field.titleKey)
         .navigationBarTitleDisplayMode(.inline)

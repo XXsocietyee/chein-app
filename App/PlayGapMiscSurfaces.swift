@@ -23,26 +23,34 @@ import FoundationNetworking
     @State private var keyText = ""
     @State private var line = "—"
     var body: some View {
-        Form {
-            CurA11yField(
-                title: Text("playGap.device.key", tableName: "PlayGapMisc"),
-                hint: Text("curA11y.playGap.field.hint", tableName: "CurA11y"),
-                text: $keyText
-            )
-            CurA11yTextButton(
-                title: Text("playGap.device.status", tableName: "PlayGapMisc"),
-                hint: Text("curA11y.playGap.action.hint", tableName: "CurA11y"),
-                action: { Task { await loadStatus() } }
-            )
-            CurA11yTextButton(
-                title: Text("playGap.device.challenge", tableName: "PlayGapMisc"),
-                hint: Text("curA11y.playGap.action.hint", tableName: "CurA11y"),
-                action: { Task { await challenge() } }
-            )
-            CurA11yDashText(shown: line)
-                .accessibilityHint(Text("curA11y.playGap.result.hint", tableName: "CurA11y"))
-                .accessibilityIdentifier("playGap.device.line")
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                CYGroupedCard {
+                    CurA11yField(
+                        title: Text("playGap.device.key", tableName: "PlayGapMisc"),
+                        hint: Text("curA11y.playGap.field.hint", tableName: "CurA11y"),
+                        text: $keyText
+                    )
+                    CurA11yTextButton(
+                        title: Text("playGap.device.status", tableName: "PlayGapMisc"),
+                        hint: Text("curA11y.playGap.action.hint", tableName: "CurA11y"),
+                        action: { Task { await loadStatus() } }
+                    )
+                    CurA11yTextButton(
+                        title: Text("playGap.device.challenge", tableName: "PlayGapMisc"),
+                        hint: Text("curA11y.playGap.action.hint", tableName: "CurA11y"),
+                        action: { Task { await challenge() } }
+                    )
+                    CurA11yDashText(shown: line)
+                        .accessibilityHint(Text("curA11y.playGap.result.hint", tableName: "CurA11y"))
+                        .accessibilityIdentifier("playGap.device.line")
+                }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .cyLiquidCanvas()
     }
     private func loadStatus() async {
         guard let service = enrollment(enrollmentEnabled: true) else { line = "—"; return }
@@ -79,24 +87,32 @@ import FoundationNetworking
     @State private var version: Int64?
     @State private var line = "—"
     var body: some View {
-        Form {
-            CurA11yTextButton(
-                title: Text("playGap.home.load", tableName: "PlayGapMisc"),
-                hint: Text("curA11y.playGap.action.hint", tableName: "CurA11y"),
-                action: { Task { await load() } }
-            )
-            CurA11yField(title: Text("playGap.home.label", tableName: "PlayGapMisc"), hint: Text("curA11y.playGap.field.hint", tableName: "CurA11y"), text: $label)
-            CurA11yField(title: Text("playGap.home.latitude", tableName: "PlayGapMisc"), hint: Text("curA11y.playGap.field.hint", tableName: "CurA11y"), text: $latitude)
-            CurA11yField(title: Text("playGap.home.longitude", tableName: "PlayGapMisc"), hint: Text("curA11y.playGap.field.hint", tableName: "CurA11y"), text: $longitude)
-            CurA11yTextButton(
-                title: Text("playGap.home.save", tableName: "PlayGapMisc"),
-                hint: Text("curA11y.playGap.action.hint", tableName: "CurA11y"),
-                action: { Task { await save() } }
-            )
-            CurA11yDashText(shown: line)
-                .accessibilityHint(Text("curA11y.playGap.result.hint", tableName: "CurA11y"))
-                .accessibilityIdentifier("playGap.home.line")
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                CYGroupedCard {
+                    CurA11yTextButton(
+                        title: Text("playGap.home.load", tableName: "PlayGapMisc"),
+                        hint: Text("curA11y.playGap.action.hint", tableName: "CurA11y"),
+                        action: { Task { await load() } }
+                    )
+                    CurA11yField(title: Text("playGap.home.label", tableName: "PlayGapMisc"), hint: Text("curA11y.playGap.field.hint", tableName: "CurA11y"), text: $label)
+                    CurA11yField(title: Text("playGap.home.latitude", tableName: "PlayGapMisc"), hint: Text("curA11y.playGap.field.hint", tableName: "CurA11y"), text: $latitude)
+                    CurA11yField(title: Text("playGap.home.longitude", tableName: "PlayGapMisc"), hint: Text("curA11y.playGap.field.hint", tableName: "CurA11y"), text: $longitude)
+                    CurA11yTextButton(
+                        title: Text("playGap.home.save", tableName: "PlayGapMisc"),
+                        hint: Text("curA11y.playGap.action.hint", tableName: "CurA11y"),
+                        action: { Task { await save() } }
+                    )
+                    CurA11yDashText(shown: line)
+                        .accessibilityHint(Text("curA11y.playGap.result.hint", tableName: "CurA11y"))
+                        .accessibilityIdentifier("playGap.home.line")
+                }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .cyLiquidCanvas()
     }
     private func load() async {
         guard let service = homeService() else { line = "—"; return }
@@ -130,16 +146,24 @@ import FoundationNetworking
     let session: AppSession
     @State private var line = "—"
     var body: some View {
-        Form {
-            CurA11yTextButton(
-                title: Text("playGap.return.policy", tableName: "PlayGapMisc"),
-                hint: Text("curA11y.playGap.action.hint", tableName: "CurA11y"),
-                action: { Task { await load() } }
-            )
-            CurA11yDashText(shown: line)
-                .accessibilityHint(Text("curA11y.playGap.result.hint", tableName: "CurA11y"))
-                .accessibilityIdentifier("playGap.return.line")
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                CYGroupedCard {
+                    CurA11yTextButton(
+                        title: Text("playGap.return.policy", tableName: "PlayGapMisc"),
+                        hint: Text("curA11y.playGap.action.hint", tableName: "CurA11y"),
+                        action: { Task { await load() } }
+                    )
+                    CurA11yDashText(shown: line)
+                        .accessibilityHint(Text("curA11y.playGap.result.hint", tableName: "CurA11y"))
+                        .accessibilityIdentifier("playGap.return.line")
+                }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .cyLiquidCanvas()
     }
     private func load() async {
         guard let context = session.currentRuntimeDependencyContext,
@@ -159,30 +183,38 @@ import FoundationNetworking
     @State private var rows: [PlayGapProduct] = []
     @State private var line = "—"
     var body: some View {
-        Form {
-            CurA11yNotice(
-                text: Text("playGap.product.digital", tableName: "PlayGapMisc"),
-                hint: Text("curA11y.playGap.buy.hint", tableName: "CurA11y"),
-                tone: CYColor.textSecondary
-            )
-            CurA11yTextButton(
-                title: Text("playGap.product.load", tableName: "PlayGapMisc"),
-                hint: Text("curA11y.playGap.action.hint", tableName: "CurA11y"),
-                action: { Task { await load() } }
-            )
-            if rows.isEmpty { CurA11yDashText(shown: "—") }
-            ForEach(rows) { row in
-                CurA11yTextButton(
-                    title: Text(verbatim: row.name),
-                    hint: Text("curA11y.playGap.buy.hint", tableName: "CurA11y"),
-                    identifier: "playGap.product.buy",
-                    action: { Task { await buy(row) } }
-                )
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                CYGroupedCard {
+                    CurA11yNotice(
+                        text: Text("playGap.product.digital", tableName: "PlayGapMisc"),
+                        hint: Text("curA11y.playGap.buy.hint", tableName: "CurA11y"),
+                        tone: CYColor.textSecondary
+                    )
+                    CurA11yTextButton(
+                        title: Text("playGap.product.load", tableName: "PlayGapMisc"),
+                        hint: Text("curA11y.playGap.action.hint", tableName: "CurA11y"),
+                        action: { Task { await load() } }
+                    )
+                    if rows.isEmpty { CurA11yDashText(shown: "—") }
+                    ForEach(rows) { row in
+                        CurA11yTextButton(
+                            title: Text(verbatim: row.name),
+                            hint: Text("curA11y.playGap.buy.hint", tableName: "CurA11y"),
+                            identifier: "playGap.product.buy",
+                            action: { Task { await buy(row) } }
+                        )
+                    }
+                    CurA11yDashText(shown: line)
+                        .accessibilityHint(Text("curA11y.playGap.result.hint", tableName: "CurA11y"))
+                        .accessibilityIdentifier("playGap.product.line")
+                }
             }
-            CurA11yDashText(shown: line)
-                .accessibilityHint(Text("curA11y.playGap.result.hint", tableName: "CurA11y"))
-                .accessibilityIdentifier("playGap.product.line")
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .cyLiquidCanvas()
     }
     private func load() async {
         guard let payload = try? await PlayGapHTTP.get(session: session, path: "api/marketing/product/list") else { line = "—"; return }
@@ -221,26 +253,34 @@ import FoundationNetworking
     @State private var phone = ""
     @State private var line = "—"
     var body: some View {
-        Form {
-            CurA11yNotice(
-                text: Text("playGap.sms.note", tableName: "PlayGapMisc"),
-                hint: Text("curA11y.playGap.action.hint", tableName: "CurA11y"),
-                tone: CYColor.textSecondary
-            )
-            CurA11yField(
-                title: Text("playGap.sms.phone", tableName: "PlayGapMisc"),
-                hint: Text("curA11y.playGap.field.hint", tableName: "CurA11y"),
-                text: $phone
-            )
-            CurA11yTextButton(
-                title: Text("playGap.sms.send", tableName: "PlayGapMisc"),
-                hint: Text("curA11y.playGap.action.hint", tableName: "CurA11y"),
-                action: { Task { await send() } }
-            )
-            CurA11yDashText(shown: line)
-                .accessibilityHint(Text("curA11y.playGap.result.hint", tableName: "CurA11y"))
-                .accessibilityIdentifier("playGap.sms.line")
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                CYGroupedCard {
+                    CurA11yNotice(
+                        text: Text("playGap.sms.note", tableName: "PlayGapMisc"),
+                        hint: Text("curA11y.playGap.action.hint", tableName: "CurA11y"),
+                        tone: CYColor.textSecondary
+                    )
+                    CurA11yField(
+                        title: Text("playGap.sms.phone", tableName: "PlayGapMisc"),
+                        hint: Text("curA11y.playGap.field.hint", tableName: "CurA11y"),
+                        text: $phone
+                    )
+                    CurA11yTextButton(
+                        title: Text("playGap.sms.send", tableName: "PlayGapMisc"),
+                        hint: Text("curA11y.playGap.action.hint", tableName: "CurA11y"),
+                        action: { Task { await send() } }
+                    )
+                    CurA11yDashText(shown: line)
+                        .accessibilityHint(Text("curA11y.playGap.result.hint", tableName: "CurA11y"))
+                        .accessibilityIdentifier("playGap.sms.line")
+                }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .cyLiquidCanvas()
     }
     private func send() async {
         guard phone.range(of: "^1\\d{10}$", options: .regularExpression) != nil else { line = "—"; return }

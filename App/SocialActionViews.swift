@@ -95,6 +95,7 @@ public enum SocialEditorPurpose: String, Identifiable {
                     .accessibilityIdentifier("social.editor.review")
             }
         }
+        .socialLiquidCanvas()
         .navigationTitle(Text(LocalizedStringKey(title)))
         .navigationBarTitleDisplayMode(.inline)
         .privacySensitive()
@@ -240,6 +241,7 @@ public enum SocialEditorPurpose: String, Identifiable {
                 }
             }
         }
+            .socialLiquidCanvas()
             .navigationTitle(Text("social.review"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close", action: onClose).disabled(busy).accessibilityIdentifier("social.review.close")

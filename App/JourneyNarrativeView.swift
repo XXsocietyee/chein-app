@@ -52,12 +52,24 @@ import SwiftUI
         .onChange(of: model.acknowledgedRevision) { _, _ in Task { await onChanged?() } }
         .cySheet(item: Binding(get: { model.review }, set: { if $0 == nil && model.review != nil { model.cancelReview() } })) { review in
             NavigationStack {
-                Form {
-                    Text(verbatim: review.question.question)
-                    Text("journey.record.askImpact")
-                    Button("journey.confirm") { Task { await model.confirm(review) } }.disabled(model.busy)
+                ScrollView {
+                    CYGroupedCard {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                            Text(verbatim: review.question.question)
+                            Text("journey.record.askImpact").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.vertical, CYDS.Space.x4)
+                }
+                .cyLiquidCanvas()
+                .cyBottomCTA {
+                    Button { Task { await model.confirm(review) } } label: { Text("journey.confirm") }
+                        .buttonStyle(CYDSButtonStyle(kind: .primary, isLoading: model.busy))
+                        .disabled(model.busy)
                         .accessibilityIdentifier("journey.record.confirm")
-                }.cyGroupedSurface().navigationTitle("journey.record.questions").navigationBarTitleDisplayMode(.inline)
+                }.navigationTitle("journey.record.questions").navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("journey.cancel") { model.cancelReview() }.disabled(model.busy) } }
             }.interactiveDismissDisabled(model.busy)
         }

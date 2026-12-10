@@ -19,6 +19,7 @@ import VisionKit
 /// (or system photo picker) -> preview -> upload-review dialog -> upload -> use.
 @MainActor struct CameraPhotoInput: View {
     @Bindable var model: PlayDeviceCaptureCoordinator
+    @Environment(\.locale) private var locale
     let identity: String
     let enabled: Bool
     var frame: PlayKitPhotoFrame? = nil
@@ -35,6 +36,8 @@ import VisionKit
     @State private var capturedIdentity: String?
     @State private var confirmWithout = false
     @State private var cameraPurpose = false
+    /// Set by the purpose prompt; the camera opens once the prompt has finished closing.
+    @State private var pendingCapture = false
     @State private var uploadReview = false
     @State private var mounted = false
     @Environment(\.openURL) private var openURL
@@ -179,10 +182,26 @@ import VisionKit
                                           confirmTitle: "playkit.photo.skipConfirm.continue",
                                           cancelTitle: "playkit.photo.skipConfirm.retry",
                                           confirmIdentifier: "playkit.photo.skipConfirm") { continueWithout?() })
-            .confirmationDialog("playkit.camera.purpose", isPresented: $cameraPurpose, titleVisibility: .visible) {
-                Button("playkit.photo.capture") { takePhoto() }
-                Button("playkit.cancel", role: .cancel) {}
-            } message: { Text("playkit.camera.photoPurpose") }
+            // Liquid Dark: the camera-purpose prompt is the full-screen permission prompt (std-refs, ref 1688).
+            .cyRevolutFullScreenPrompt(
+                isPresented: $cameraPurpose,
+                systemImage: "camera",
+                title: appLocalized("playkit.camera.purpose", locale: locale),
+                subtitle: appLocalized("playkit.camera.photoPurpose", locale: locale),
+                primaryTitle: appLocalized("playkit.photo.capture", locale: locale),
+                secondaryTitle: appLocalized("playkit.cancel", locale: locale),
+                // A second presentation cannot start while the prompt's cover is closing.
+                onDismiss: {
+                    guard pendingCapture else { return }
+                    pendingCapture = false
+                    takePhoto()
+                },
+                onPrimary: {
+                    pendingCapture = true
+                    cameraPurpose = false
+                },
+                onSecondary: { cameraPurpose = false }
+            )
             .modifier(PlayKitConfirmSheet(isPresented: $uploadReview, title: "playkit.photo.uploadReview",
                                           message: "playkit.photo.uploadBoundary", confirmTitle: "playkit.photo.upload",
                                           cancelTitle: "playkit.cancel", confirmIdentifier: "playkit.photo.uploadConfirm") {
@@ -244,11 +263,14 @@ import VisionKit
 /// Either way the code goes to the same `SUBMIT_SCAN` review.
 @MainActor struct CameraScanInput: View {
     @Bindable var model: PlayDeviceCaptureCoordinator
+    @Environment(\.locale) private var locale
     let identity: String
     let enabled: Bool
     let onDirty: () -> Void
     let onCode: (String) -> Void
     @State private var purpose = false
+    /// Set by the purpose prompt; the scan starts once the prompt has finished closing.
+    @State private var pendingScan = false
     @State private var scanning = false
     @State private var liveCode: (identity: String, code: String)?
     @State private var capturedIdentity: String?
@@ -319,8 +341,18 @@ import VisionKit
                     onDirty()
                 }
             }
-            .confirmationDialog("playkit.camera.purpose", isPresented: $purpose, titleVisibility: .visible) {
-                Button("playkit.scan.capture") {
+            // Liquid Dark: the camera-purpose prompt is the full-screen permission prompt (std-refs, ref 1688).
+            .cyRevolutFullScreenPrompt(
+                isPresented: $purpose,
+                systemImage: "qrcode.viewfinder",
+                title: appLocalized("playkit.camera.purpose", locale: locale),
+                subtitle: appLocalized("playkit.camera.scanPurpose", locale: locale),
+                primaryTitle: appLocalized("playkit.scan.capture", locale: locale),
+                secondaryTitle: appLocalized("playkit.cancel", locale: locale),
+                // A second presentation cannot start while the prompt's cover is closing.
+                onDismiss: {
+                    guard pendingScan else { return }
+                    pendingScan = false
                     let expected = identity
                     capturedIdentity = expected
                     Task {
@@ -328,9 +360,13 @@ import VisionKit
                         if !mounted || identity != expected { model.cancel() }
                         else if let output = model.output, case .scan = output { onDirty() }
                     }
-                }
-                Button("playkit.cancel", role: .cancel) {}
-            } message: { Text("playkit.camera.scanPurpose") }
+                },
+                onPrimary: {
+                    pendingScan = true
+                    purpose = false
+                },
+                onSecondary: { purpose = false }
+            )
             .onAppear { mounted = true; model.cancel() }
             .onChange(of: identity) { _, _ in capturedIdentity = nil; liveCode = nil; purpose = false; scanning = false; model.cancel() }
             .onDisappear { mounted = false; capturedIdentity = nil; liveCode = nil; model.cancel() }

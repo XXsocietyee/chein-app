@@ -25,6 +25,7 @@ import SwiftUI
                     }
                 }
                 .accessibilityIdentifier("verificationCode.disabled")
+                .cyLiquidCanvas()
             }
         }
     }
@@ -36,40 +37,68 @@ struct OrderVerificationPreviewView: View {
     let receipt: OrderVerificationReceipt
     @State private var selected: Int?
     var body: some View {
-        List {
-            Section {
-                Text("orderLifecycle.verification.preview").font(.headline).accessibilityAddTraits(.isHeader)
-                Text(LocalizedStringKey("orderLifecycle.verification." + receipt.outcome.rawValue))
-                    .accessibilityIdentifier("orderLifecycle.verification.outcome")
-                if let message = receipt.message, !message.isEmpty { Text(verbatim: message) }
-            }
-            if receipt.outcome == .needsChoice {
-                Section(receipt.choiceKind == .station ? "orderLifecycle.verification.stations" : "orderLifecycle.verification.chapters") {
-                    if receipt.choices.isEmpty { Text("orderLifecycle.verification.emptyChoice") }
-                    ForEach(receipt.choices) { choice in
-                        Button {
-                            guard receipt.containsChoice(choice.id) else { return }
-                            selected = choice.id
-                        } label: {
-                            HStack {
-                                if let name = choice.name, !name.isEmpty { Text(verbatim: name) }
-                                else { Text(verbatim: "#\(choice.id)") }
-                                Spacer(minLength: 8)
-                                if selected == choice.id { Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint).accessibilityHidden(true) }
-                            }.fixedSize(horizontal: false, vertical: true)
-                        }.accessibilityAddTraits(selected == choice.id ? [.isSelected] : [])
-                            .accessibilityIdentifier("orderLifecycle.verification.choice.\(choice.id)")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                CYGroupedCard {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                        Text("orderLifecycle.verification.preview").font(.headline).accessibilityAddTraits(.isHeader)
+                        Text(LocalizedStringKey("orderLifecycle.verification." + receipt.outcome.rawValue))
+                            .accessibilityIdentifier("orderLifecycle.verification.outcome")
+                        if let message = receipt.message, !message.isEmpty { Text(verbatim: message) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if receipt.outcome == .needsChoice {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        Text(receipt.choiceKind == .station ? "orderLifecycle.verification.stations" : "orderLifecycle.verification.chapters")
+                            .cyText(.meta, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .accessibilityAddTraits(.isHeader)
+                        CYGroupedCard {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                                if receipt.choices.isEmpty { Text("orderLifecycle.verification.emptyChoice").foregroundStyle(CYDS.Tone.text2) }
+                                ForEach(receipt.choices) { choice in
+                                    Button {
+                                        guard receipt.containsChoice(choice.id) else { return }
+                                        selected = choice.id
+                                    } label: {
+                                        HStack {
+                                            if let name = choice.name, !name.isEmpty { Text(verbatim: name) }
+                                            else { Text(verbatim: "#\(choice.id)") }
+                                            Spacer(minLength: 8)
+                                            if selected == choice.id { Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint).accessibilityHidden(true) }
+                                        }
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .frame(minHeight: CYDS.Size.touch)
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                    .accessibilityAddTraits(selected == choice.id ? [.isSelected] : [])
+                                    .accessibilityIdentifier("orderLifecycle.verification.choice.\(choice.id)")
+                                }
+                            }
+                        }
                     }
                 }
+                CYGroupedCard {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        Text("orderLifecycle.verification.role")
+                        Text("orderLifecycle.hardOff").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
-            Section {
-                Text("orderLifecycle.verification.role")
-                Text("orderLifecycle.hardOff").font(.subheadline).foregroundStyle(.secondary)
-                Button(action: {}) { Text("orderLifecycle.verification.disabled").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.primary))
-                    .disabled(true)
-                    .accessibilityIdentifier("orderLifecycle.verification.disabled")
-            }
-        }.listStyle(.insetGrouped).navigationTitle(Text("orderLifecycle.pass.verification")).navigationBarTitleDisplayMode(.inline)
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
+        }
+        .cyLiquidCanvas()
+        .cyBottomCTA {
+            Button(action: {}) { Text("orderLifecycle.verification.disabled").frame(maxWidth: .infinity) }
+                .buttonStyle(.cy(.primary))
+                .disabled(true)
+                .accessibilityIdentifier("orderLifecycle.verification.disabled")
+        }
+        .navigationTitle(Text("orderLifecycle.pass.verification")).navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -183,11 +183,11 @@ import SwiftUI
         } actions: { CYStateActions {
             if signedOut, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                 Button("mp.common.signIn", action: signIn)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy(.primary, fullWidth: false))
                     .accessibilityIdentifier("projectRemote.signIn")
             } else if isPresented {
                 Button("action.back") { dismiss() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("projectRemote.stale.back")
             }
         } }

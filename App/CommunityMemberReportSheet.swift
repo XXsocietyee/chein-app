@@ -145,6 +145,7 @@ private struct CommunityMemberReportUnknownPending {
     var body: some View {
         NavigationStack {
             Form { content }
+            .socialLiquidCanvas()
             .navigationTitle(Text("im.chat.more.reportPeer"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

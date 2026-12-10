@@ -75,6 +75,7 @@ struct SquareDeletionConfirmView: View {
                     .accessibilityIdentifier("square.delete.confirm")
                 }
             }
+            .socialLiquidCanvas()
             .navigationTitle(Text(verbatim: confirmText))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -57,7 +57,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
                 promptHeroHeader
                 if projection.inputMode != .pool { board }
                 if projection.inputMode == .pool, projection.poolMalformed {
-                    ContentUnavailableView("playkit.configurationInvalid", systemImage: "exclamationmark.triangle")
+                    CYEmptyState(systemImage: "exclamationmark.triangle", "playkit.configurationInvalid")
                         .accessibilityIdentifier("playkit.hangman.invalid")
                 } else if projection.inputMode == .pool, !projection.solved {
                     poolSection
@@ -755,7 +755,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
                     clear: { pool?.clearAll(); onDirty() },
                     submit: { if let state = pool { requestReview("SUBMIT_QA", state.questionPayload, {}) } })
             } else {
-                ContentUnavailableView("playkit.configurationInvalid", systemImage: "exclamationmark.triangle")
+                CYEmptyState(systemImage: "exclamationmark.triangle", "playkit.configurationInvalid")
                     .accessibilityIdentifier("playkit.letterPool.invalid")
             }
         }

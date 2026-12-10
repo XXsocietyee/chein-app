@@ -146,7 +146,7 @@ import UIKit
             }
         }
         .scrollContentBackground(.hidden)
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .cyPageTitle("settingsNative.sound.title")
         .cyTransparentEdgeNav()
         .themeDomain(.player)
@@ -198,7 +198,7 @@ import UIKit
             .listRowBackground(CYDS.Tone.card)
         }
         .scrollContentBackground(.hidden)
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .navigationTitle(Text(LocalizedStringKey(feature.titleKey)))
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
@@ -239,19 +239,18 @@ import UIKit
     }
 }
 
-/// iOS Settings style row icon: a 30pt continuous rounded-square tile, filled with the group tint
-/// (`settingsTileTint`, a system colour) and a white glyph, exactly as the Settings app draws its rows.
-/// mp-mine r3: the tile scales with the `.body` glyph so the glyph never spills out of it at AX sizes.
+/// Settings row icon. Liquid Dark (12-10, ref 1707 / design system v3 §11): the white glyph sits in a 44 pt grey
+/// circle (`CYDS.Liquid.iconCircle`), no colour tile: colour is only for status, links and the theme tint.
+/// mp-mine r3: the circle scales with the `.body` glyph so the glyph never spills out of it at AX sizes.
 struct SettingsTileLabelStyle: LabelStyle {
-    @Environment(\.settingsTileTint) private var tint
-    @ScaledMetric(relativeTo: .body) private var tileSide: CGFloat = 30
+    @ScaledMetric(relativeTo: .body) private var tileSide: CGFloat = CYDS.Liquid.rowIcon
     func makeBody(configuration: Configuration) -> some View {
-        HStack(alignment: .center, spacing: 12) {
+        HStack(alignment: .center, spacing: CYDS.Space.x4) {
             configuration.icon
-                .font(.body.weight(.semibold))
-                .foregroundStyle(.white)
+                .font(.body.weight(.medium))
+                .foregroundStyle(CYDS.Tone.text)
                 .frame(width: tileSide, height: tileSide)
-                .background(tint, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
+                .background(CYDS.Liquid.iconCircle, in: Circle())
                 .accessibilityHidden(true)
             configuration.title
                 .fixedSize(horizontal: false, vertical: true)

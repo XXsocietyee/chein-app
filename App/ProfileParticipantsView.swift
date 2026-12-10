@@ -51,7 +51,7 @@ struct ProfileParticipantsView: View {
                 .listRowBackground(CYDS.Tone.card)
             }
             .scrollContentBackground(.hidden)
-            .background(CYDS.Tone.bg)
+            .cyLiquidCanvas()
             .cyTransparentEdgeNav()
         } else {
         ProfileParticipantListBody(reader: reader, refreshID: refreshID, onSnapshot: { snapshotIdentity = $0 }) { page in
@@ -159,24 +159,21 @@ struct ProfileParticipantsView: View {
                 NavigationStack { ParticipantFormView(reader: reader, coordinator: coordinator, boundPhoneLoader: boundPhoneLoader) }
             }
         }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+        .cySheet(detents: [.large])
         }
         .cySheet(item: $editing, onDismiss: { deletedNotice = nil; refreshID = UUID() }) { target in Group {
             if let coordinator {
                 NavigationStack { ParticipantFormView(id: target.id, reader: reader, coordinator: coordinator, boundPhoneLoader: boundPhoneLoader) }
             }
         }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+        .cySheet(detents: [.large])
         }
         .cySheet(item: $deleting, onDismiss: { refreshID = UUID() }) { target in Group {
             if let coordinator {
                 NavigationStack { ParticipantListDeleteView(id: target.id, reader: reader, coordinator: coordinator) { deletedNotice = UUID() } }
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .cySheet(detents: [.medium, .large])
         }
         .themeDomain(.player)
     }
@@ -372,14 +369,14 @@ struct ParticipantListDeleteView: View {
                         .listRowBackground(CYDS.Tone.card)
                 }
                 .scrollContentBackground(.hidden)
-                .background(CYDS.Tone.bg)
+                .cyLiquidCanvas()
             } else if model.loading || (model.loaded && !model.hasCurrentProjection) {
                 Form {
                     CYSkeleton(variant: .formSection, label: "cy.state.loading") // k60 #95 detail, P42
                         .listRowBackground(Color.clear)
                 }
                 .scrollContentBackground(.hidden)
-                .background(CYDS.Tone.bg)
+                .cyLiquidCanvas()
             } else if !model.loaded {
                 ParticipantLoadFailureView(issue: model.issue) { Task { await model.load() } }
             } else {
@@ -403,7 +400,7 @@ struct ParticipantListDeleteView: View {
                         .listRowBackground(CYDS.Tone.card)
                 }
                 .scrollContentBackground(.hidden)
-                .background(CYDS.Tone.bg)
+                .cyLiquidCanvas()
             }
         }
         .appNavigationTitle(key: "participant.form.delete")

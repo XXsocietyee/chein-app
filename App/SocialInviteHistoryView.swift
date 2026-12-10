@@ -131,6 +131,7 @@ import SwiftUI
             // FIN-20-4: with no rows the issue view becomes the MP full-page cy-error (登录 / 重试); with rows it stays inline.
             .environment(\.inviteHistoryIssueFullPage, model.pagination.members.isEmpty)
             .environment(\.inviteHistorySignIn, onSignIn)
+            .socialLiquidCanvas()
             .cyPageTitle("social.invites.title").cyPushedChrome(domain: .player).privacySensitive()
             .toolbar {
                 if personalInviteCard != nil {

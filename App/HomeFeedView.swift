@@ -144,7 +144,7 @@ import UIKit
                     }
                     .padding(.bottom, CYDS.Size.tabBarClearance + CYDS.Space.x6)
                 }
-                .background(CYDS.Tone.bg)
+                .cyLiquidCanvas()
                 .ignoresSafeArea(edges: hasHeroHeader ? .top : [])
                 .modifier(HomeFeedNavigationSearch(text: $keyword, enabled: !hasHeroHeader, usesDrawer: onOpenUnifiedSearch != nil))
                 .onSubmit(of: .search) { submitFeedSearch() }
@@ -159,15 +159,14 @@ import UIKit
         .modifier(HomeFeedTitleChrome(usesFullBleedHero: hasHeroHeader))
         .task(id: binding) { await model.resume(reader: reader, query: query, available: unavailableMessageKey == nil, expectedBinding: binding) }
         .onDisappear { model.suspend() }
-        .sheet(isPresented: $showsThemeEntryDeck) {
+        .cySheet(isPresented: $showsThemeEntryDeck) {
             CYThemeEntryDeckView(items: themeEntryDeckItems) { destination in
                 showsThemeEntryDeck = false
                 if let destination, model.canOpen(reader) {
                     onDestination(destination)
                 }
             }
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
+            .cySheet(detents: [.large])
             .cyDomainScreen(.player)
         }
         .cyDomainScreen(.player)
@@ -2145,7 +2144,7 @@ struct CYThemeEntryDeckView: View {
                     .transition(.opacity)
             }
         }
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .cyTransparentEdgeNav()
         .accessibilityIdentifier("themeEntryDeck.root")
     }

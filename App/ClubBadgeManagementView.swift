@@ -32,6 +32,7 @@ import SwiftUI
         }
         .disabled(model.working)
         .privacySensitive()
+        .socialLiquidCanvas()
         .navigationTitle(Text("title", tableName: "ClubBadge"))
         .navigationBarTitleDisplayMode(.inline)
         // CLB-badges-06: pull to refresh (MP enablePullDownRefresh) instead of a toolbar 刷新.
@@ -241,6 +242,7 @@ import SwiftUI
                     }
                 }
             }
+            .socialLiquidCanvas()
             .navigationTitle(Text("clubR3b.badges.pickerTitle"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -380,6 +382,7 @@ import SwiftUI
                     error: descriptionIssue, axis: .vertical
                 )
             }
+            .socialLiquidCanvas()
             .navigationTitle(Text("create", tableName: "ClubBadge"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
