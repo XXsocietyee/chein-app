@@ -50,7 +50,7 @@ for target_name, paths in [('Questify', sources), ('QuestifyUITests', ui_source_
                            ('QuestifyAppUnitTests', unit_source_paths), ('QuestifyLiveActivity', live_activity_sources)]:
     validate_swift_basenames(target_name, paths)
 headers = sorted(ROOT.glob('App/*.h'))
-resources = sorted([*ROOT.glob('Resources/*.xcstrings'), *ROOT.glob('Resources/*Notices.txt'), *ROOT.glob('Resources/PrivacyInfo.xcprivacy'), *ROOT.glob('Resources/SettingsBrandMark.png'), *ROOT.glob('Resources/Story/*.json'), *ROOT.glob('App/Assets.xcassets')])
+resources = sorted([*ROOT.glob('Resources/*.xcstrings'), *ROOT.glob('Resources/*Notices.txt'), *ROOT.glob('Resources/PrivacyInfo.xcprivacy'), *ROOT.glob('Resources/SettingsBrandMark.png'), *ROOT.glob('Resources/Story/*.json'), *ROOT.glob('Resources/XmasHunt/*.json'), *ROOT.glob('App/Assets.xcassets')])
 refs, source_builds, resource_builds = [], [], []
 for path in sources + resources + headers:
     relative = str(path.relative_to(ROOT))

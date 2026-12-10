@@ -71,6 +71,7 @@
         "ChannelAdmissionGovernanceEntryTests",
         "ChannelDirectoryTransportInjectionTests",
         "CityAcquisitionNormalEntryTests",
+        "CityMonoRulesTests",
         "CloseW5dPageStateTests",
         "CloseW5dRoamAnniversaryErrorTests",
         "CloseW5dStampAlbumErrorTests",
@@ -749,6 +750,8 @@
         "WorkshopUpgradeDraftEntryTests",
         "WorldAndCityLifecycleSectionViewTests",
         "XcodeGenAndScaffoldDiagnosticsSectionViewTests",
+        "XferWave2LookTests",
+        "XferWave2PlayTests",
         "XmasHuntLogicTests",
         "ZeroHPNormalHostRegressionTests"
       ],

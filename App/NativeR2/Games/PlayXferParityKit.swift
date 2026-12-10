@@ -43,7 +43,7 @@ enum PlayKitKindBadge: String, CaseIterable, Equatable {
     }
 }
 
-/// The corner badge: icon + label, look-tinted; filled with the accent once the game is passed.
+/// The corner badge: icon + label in the look's accent (a v3 status word, no capsule); bold once the game is passed.
 struct CYKitKindBadge: View {
     let badge: PlayKitKindBadge
     var done = false
@@ -53,11 +53,8 @@ struct CYKitKindBadge: View {
     var body: some View {
         let accent = look.map { $0.colors.a.swiftUIColor } ?? surface.accent
         Label { Text(badge.titleKey) } icon: { Image(systemName: badge.symbol) }
-            .cyText(.caption, weight: .semibold)
-            .foregroundStyle(done ? (look.map { $0.colors.bg.swiftUIColor } ?? Color.black) : accent)
-            .padding(.horizontal, CYSpacing.sm)
-            .padding(.vertical, CYSpacing.xxs)
-            .background(done ? AnyShapeStyle(accent) : AnyShapeStyle(accent.opacity(0.14)), in: Capsule())
+            .cyText(.caption, weight: done ? .bold : .semibold)
+            .foregroundStyle(accent)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("playkit.badge." + badge.rawValue)
     }
@@ -136,14 +133,15 @@ struct CYStopRecapList: View {
 enum PlayXferArt {
     static let base = "https://chengyin-oss.oss-cn-shanghai.aliyuncs.com/upload/xfer-20261207/"
 
-    private static let items: [(keys: [String], file: String)] = [
-        (["糕"], "cake"), (["茶"], "tea"), (["护身符", "平安符", "符"], "charm"),
-        (["创可贴", "创口贴", "膏药"], "plaster"), (["车票", "船票", "旧票"], "ticket"),
+    /// Item-name word → still file. The first word the name contains wins (cake, tea, charm, plaster, ticket).
+    private static let items: [(key: String, file: String)] = [
+        ("糕", "cake"), ("茶", "tea"), ("护身符", "charm"), ("平安符", "charm"), ("符", "charm"),
+        ("创可贴", "plaster"), ("创口贴", "plaster"), ("膏药", "plaster"), ("车票", "ticket"), ("船票", "ticket"), ("旧票", "ticket"),
     ]
 
     /// MP `itemArtFor`: item name → still URL.
     static func item(named name: String) -> URL? {
-        guard let hit = items.first(where: { entry in entry.keys.contains { name.contains($0) } }) else { return nil }
+        guard let hit = items.first(where: { name.contains($0.key) }) else { return nil }
         return URL(string: base + "items/" + hit.file + ".png")
     }
 

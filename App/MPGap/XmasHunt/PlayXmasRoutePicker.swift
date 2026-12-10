@@ -57,6 +57,7 @@ struct PlayXmasRoutePicker: View {
     /// Called when 选择这条路线 opens the topic (the 继续 row remembers it).
     var onChoose: ((XmasRoute) -> Void)? = nil
 
+    @Environment(\.locale) private var locale
     @State private var selected: Int?
     @State private var camera: MapCameraPosition = .automatic
     @State private var openTopic: Int?
@@ -225,9 +226,11 @@ struct PlayXmasRoutePicker: View {
     }
 
     private func summary(_ route: XmasRoute) -> String {
-        var text = "走路 \(route.km.formatted(.number.precision(.fractionLength(0...1)))) 公里 · 约 \(XmasRouteStyle.duration(minutes: route.mins)) · \(city.trees(of: route).count) 棵树"
+        let km = route.km.formatted(.number.precision(.fractionLength(0...1)).locale(locale))
+        let walk = XmasRouteStyle.duration(minutes: route.mins, locale: locale)
+        var text = appLocalized("xmasHunt.route.summary \(km) \(walk) \(city.trees(of: route).count)", locale: locale)
         let paid = XmasRouteFacts.paidTrees(city: city, route: route).count
-        if paid > 0 { text += " · 含 \(paid) 处收费" }
+        if paid > 0 { text += appLocalized("xmasHunt.route.paidSuffix \(paid)", locale: locale) }
         return text
     }
 

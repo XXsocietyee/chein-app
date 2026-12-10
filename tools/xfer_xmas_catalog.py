@@ -3,7 +3,7 @@
 
 Converts the mini-program's generated picker data (chengyin `xfer/xmas`:
 chengyinhub-xcx/subpackageJourney/data/xmas-tree-hunt.js, made by scripts/xmas/build-xmas-topics.js)
-into the app's `XmasHuntCatalog` JSON (Resources/Story/XmasHuntCatalog.json). The same file is the OSS copy
+into the app's `XmasHuntCatalog` JSON (Resources/XmasHunt/XmasHuntCatalog.json). The same file is the OSS copy
 (`upload/xfer-20261207/xmas/catalog.json`) that the app prefers when it is reachable.
 
 Coordinates stay as the mini-program has them: mainland GCJ-02, Hong Kong / Macau WGS-84 (`"datum": "gcj02"`),
@@ -15,7 +15,7 @@ import json, pathlib, sys
 
 src = pathlib.Path(sys.argv[1]).read_text(encoding='utf-8')
 data = json.loads(src[src.index('module.exports =') + len('module.exports ='):].strip().rstrip(';'))
-out = pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else pathlib.Path(__file__).resolve().parents[1] / 'Resources/Story/XmasHuntCatalog.json')
+out = pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else pathlib.Path(__file__).resolve().parents[1] / 'Resources/XmasHunt/XmasHuntCatalog.json')
 
 cities = []
 for c in data['cities']:

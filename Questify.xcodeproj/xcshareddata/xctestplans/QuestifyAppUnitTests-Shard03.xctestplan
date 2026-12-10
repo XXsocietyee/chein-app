@@ -739,6 +739,9 @@
         "WorkshopPaidProfessionalNormalFlowTests",
         "WorkshopPurchasedNormalAccountTests",
         "WorldAndCityLifecycleSectionViewTests",
+        "XferWave2LookTests",
+        "XferWave2PlayTests",
+        "XferWave2XmasEntryTests",
         "XmasHuntLogicTests",
         "ZeroHPNormalHostRegressionTests",
         "ZeroRegressionLegacyServerIsolationSectionViewTests"

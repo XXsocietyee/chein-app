@@ -70,11 +70,15 @@ struct XmasTree: Codable, Identifiable, Equatable, Hashable {
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lng) }
     /// The short name before 「 · 」.
     var shortName: String { name.components(separatedBy: " · ").first ?? name }
+    /// Words in a landmark's (Chinese) name that mean an indoor place to rest: the word, then what it means.
+    private static let restNameWords: [(word: String, meaning: String)] = [
+        ("商场", "mall"), ("广场", "plaza"), ("中心", "centre"), ("城", "shopping city"), ("汇", "mall"),
+    ]
     /// Prototype `xmRest`: a place where a family can sit down, warm up or find a toilet.
     var isRestPlace: Bool {
         switch kind {
         case "mall", "hotel", "market", "shop", "cafe": return true
-        case "landmark": return ["商场", "广场", "中心", "城", "汇"].contains { name.contains($0) }
+        case "landmark": return Self.restNameWords.contains { name.contains($0.word) }
         default: return false
         }
     }
@@ -118,8 +122,11 @@ enum XmasRouteStyle {
     static func color(at index: Int) -> UInt32 { colors[((index % colors.count) + colors.count) % colors.count] }
     static func letter(at index: Int) -> String { String(UnicodeScalar(UInt8(65 + max(0, min(index, 25))))) }
     /// Prototype `xmHm`: minutes, or half hours from 90 minutes on.
-    static func duration(minutes: Int) -> String {
-        minutes >= 90 ? "\((Double(minutes) / 30).rounded() / 2) 小时".replacingOccurrences(of: ".0 ", with: " ") : "\(minutes) 分钟"
+    static func duration(minutes: Int, locale: Locale = Locale(identifier: "zh-Hans")) -> String {
+        guard minutes >= 90 else { return appLocalized("xmasHunt.duration.minutes \(minutes)", locale: locale) }
+        let hours = (Double(minutes) / 30).rounded() / 2
+        let text = hours.formatted(.number.precision(.fractionLength(0...1)).locale(locale))
+        return appLocalized("xmasHunt.duration.hours \(text)", locale: locale)
     }
 }
 

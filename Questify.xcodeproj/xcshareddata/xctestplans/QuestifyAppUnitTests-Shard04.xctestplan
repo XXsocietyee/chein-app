@@ -78,6 +78,7 @@
         "ChannelAdmissionGovernanceEntryTests",
         "ChannelDirectoryTransportInjectionTests",
         "CityAcquisitionNormalEntryTests",
+        "CityMonoRulesTests",
         "CityOrientationPlaceFactsTests",
         "CityPlayerReadCompositionTests",
         "CitySwitchAndCrossCityRoamingSectionViewTests",
@@ -743,6 +744,8 @@
         "WorkshopPurchasedTransportTests",
         "WorkshopUpgradeDraftEntryTests",
         "XcodeGenAndScaffoldDiagnosticsSectionViewTests",
+        "XferWave2PlayTests",
+        "XferWave2XmasEntryTests",
         "ZeroHPNormalHostRegressionTests",
         "ZeroRegressionLegacyServerIsolationSectionViewTests"
       ],

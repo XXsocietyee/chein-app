@@ -37,6 +37,7 @@ struct CYSouvenirCard: View {
     var dateText: String = ""
     @QuestifyReduceMotion private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.locale) private var locale
     @State private var turn = CYSouvenirCardTurn()
     @State private var dragBase: Double?
     @State private var tilt: Double = 0
@@ -55,7 +56,6 @@ struct CYSouvenirCard: View {
         .frame(maxWidth: 300)
         .rotation3DEffect(.degrees(reduceMotion ? 0 : turn.angle), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
         .rotation3DEffect(.degrees(reduceMotion ? 0 : tilt), axis: (x: 1, y: 0, z: 0), perspective: 0.45)
-        .shadow(color: .black.opacity(0.35), radius: 24, y: 14)
         .contentShape(Rectangle())
         .onTapGesture { flip() }
         .gesture(reduceMotion ? nil : drag)
@@ -69,7 +69,7 @@ struct CYSouvenirCard: View {
     }
 
     private var accessibilityText: String {
-        ([title, subtitle ?? ""] + stats.compactMap { $0.value }).filter { !$0.isEmpty }.joined(separator: "，")
+        appJoinedList([title, subtitle ?? ""] + stats.compactMap { $0.value }, locale: locale)
     }
 
     private var drag: some Gesture {

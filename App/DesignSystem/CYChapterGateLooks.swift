@@ -29,13 +29,17 @@ enum CYChapterGateVariant: String, Equatable {
 
 /// 1 → 一, 10 → 十, 12 → 十二, 20 → 二十, 35 → 三十五 (MP `gates.js chineseNo`).
 enum CYChineseNumeral {
-    private static let digits = Array("零一二三四五六七八九")
+    /// Foundation's Chinese spell-out gives the same 一 … 九十九 as `chineseNo` (十, 十二, 二十, 三十五).
+    private static let spellOut: NumberFormatter = {
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: "zh-Hans")
+        formatter.numberStyle = .spellOut
+        return formatter
+    }()
 
     static func text(_ value: Int) -> String {
         let n = max(0, value)
-        if n < 10 { return String(digits[n]) }
-        if n < 20 { return "十" + (n % 10 == 0 ? "" : String(digits[n % 10])) }
-        if n < 100 { return String(digits[n / 10]) + "十" + (n % 10 == 0 ? "" : String(digits[n % 10])) }
+        if n < 100 { return spellOut.string(from: NSNumber(value: n)) ?? String(n) }
         return String(n)
     }
 }
@@ -211,10 +215,16 @@ struct CYGateBrush: View {
     let look: CYThemeLook
     @Binding var landed: Bool
     @QuestifyReduceMotion private var reduceMotion
+    @Environment(\.locale) private var locale
     @State private var written = 0
     @State private var sealed = false
 
-    private var characters: [String] { Array("第" + CYChineseNumeral.text(max(1, number)) + "章").map(String.init) }
+    /// 「第N章」 in Chinese (Chinese numeral), "Chapter N" elsewhere; written one character at a time either way.
+    private var characters: [String] {
+        let n = max(1, number)
+        let numeral = locale.language.languageCode?.identifier == "zh" ? CYChineseNumeral.text(n) : String(n)
+        return Array(appLocalized("chapterGate.brush \(numeral)", locale: locale)).map(String.init)
+    }
 
     var body: some View {
         let ink = look.colors.ink.swiftUIColor
@@ -247,11 +257,11 @@ struct CYGateBrush: View {
     }
 }
 
-/// Kaiti at a fixed display size (the gate's art, not body text); the system serif when Kaiti is missing.
+/// Kaiti at a fixed display size (the gate's art, not body text); Songti when Kaiti is missing, then the system face.
 enum CYGateBrushFont {
     static func kai(_ size: CGFloat) -> Font {
-        if let name = CYStoryFont.installedName(.kai) { return .custom(name, fixedSize: size).weight(.black) }
-        return .system(size: size, weight: .black, design: .serif)
+        let name = CYStoryFont.installedName(.kai) ?? CYStoryFont.installedName(.song) ?? "Kaiti SC"
+        return .custom(name, fixedSize: size).weight(.black)
     }
 }
 
@@ -289,7 +299,7 @@ struct CYGateFogNumber: View {
         let ink = look.colors.ink.swiftUIColor
         ZStack {
             Text(verbatim: number == 0 ? "00" : String(format: "%02d", number))
-                .font(.system(size: 120, weight: .heavy, design: .default)).monospacedDigit()
+                .font(CYTextStyle.data2XL.font(weight: .heavy, monospacedDigit: true, scaledSize: 120))
                 .foregroundStyle(ink)
                 .shadow(color: Color.white.opacity(flash ? 0.8 : 0), radius: flash ? 18 : 0)
             if !reduceTransparency {
