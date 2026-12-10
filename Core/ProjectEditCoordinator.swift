@@ -122,12 +122,12 @@ public struct ProjectEditContinuation {
         self.initial = initial; self.service = service; self.store = store; self.releasePreparationSource = releasePreparationSource; self.releasePublicationSource = releasePublicationSource; self.releasePublicationJournal = releasePublicationJournal; self.releaseReviewSource = releaseReviewSource; self.releaseReviewJournal = releaseReviewJournal; self.ownedCoverSource = ownedCoverSource; self.ownedCoverJournal = ownedCoverJournal; self.topicImageSource = topicImageSource; self.storyImageSource = storyImageSource; self.storyImageJournal = storyImageJournal; self.nodeImageSource = nodeImageSource; self.nodeImageJournal = nodeImageJournal; self.storyAudioSource = storyAudioSource; self.storyAudioJournal = storyAudioJournal; self.merchantDraftSource = merchantDraftSource; self.storyTemplateSource = storyTemplateSource; self.currentSession = currentSession
     }
     /// Copies into a fresh coordinator/identity. The original remains saved and unchanged.
-    public func copyForMode(_ draft: ProjectEditDraft, to product: ProjectEditProduct) throws -> ProjectEditCoordinator {
+    public func copyForMode(_ draft: ProjectEditDraft, to product: ProjectEditProduct, keepingProduct: Bool = false) throws -> ProjectEditCoordinator {
         guard !hasUnconfirmedChapterRemoval, !isBusy, !isLocked, state != .blocked, state != .acknowledged, state != .simulated,
               let session = capturedSession, session == currentSession(), let identity,
               let snapshot, snapshot.scope == .full, draft.owner == snapshot.draft.owner,
               draft.product == snapshot.draft.product else { throw ProjectEditError.changedSession }
-        let copy = try ProjectDraftModeCopy.copy(draft, to: product)
+        let copy = try ProjectDraftModeCopy.copy(draft, to: product, keepingProduct: keepingProduct)
         try store.save(draft, session: session, identity: identity)
         let coordinator = ProjectEditCoordinator(initial: .init(draft: copy), service: service, store: store, releasePreparationSource: releasePreparationSource, releasePublicationSource: releasePublicationSource, releasePublicationJournal: releasePublicationJournal, releaseReviewSource: releaseReviewSource, releaseReviewJournal: releaseReviewJournal, ownedCoverSource: ownedCoverSource, ownedCoverJournal: ownedCoverJournal, topicImageSource: topicImageSource, storyImageSource: storyImageSource, storyImageJournal: storyImageJournal, nodeImageSource: nodeImageSource, nodeImageJournal: nodeImageJournal, storyAudioSource: storyAudioSource, storyAudioJournal: storyAudioJournal, merchantDraftSource: merchantDraftSource, storyTemplateSource: storyTemplateSource, currentSession: currentSession)
         coordinator.isolatedDraftIdentity = try ProjectEditDraftIdentity()

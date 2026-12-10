@@ -776,12 +776,31 @@ struct SessionRootView: View {
         }
         .environment(\.nativeAttributeAuthorProjectFactory, session.nativeAttributeAuthorProjectFactory)
         .environment(\.projectCategoryReader, session)
+        .environment(\.projectEditClubCatalog, ProjectEditClubCatalog {
+            guard let configuration = session.regionalConfiguration?.apiConfiguration, let token = session.token else { return [] }
+            let clubs = (try? await ClubService(configuration: configuration, transport: session.runtimeHTTPTransport).owned(token: token)) ?? []
+            return clubs.map { ProjectEditClubOption(id: $0.id, name: $0.name) }
+        })
             .environment(\.projectNodePlaceReader, session.searchMapReader)
     }
 
     private func chain2<V: View>(_ v: V) -> some View {
         v
         .environment(\.projectChapterAudioPlayback, session.platformConsumers.audioFactory)
+        .environment(\.projectBoundTemplateCopy, ProjectBoundTemplateCopyClient(
+            authorDetail: { id, scope in
+                guard let client = session.playerCapabilityClient() else { throw PlayerCapabilityFailure.signedOut }
+                let raw = try await TemplateAdoptionService(client: client).authorDetail(templateID: id, myScope: scope)
+                guard let object = ProjectEditBoundTemplate.project(raw).object else { throw PlayerCapabilityFailure.malformed }
+                return object
+            },
+            postDraft: { body in
+                guard let client = session.playerCapabilityClient() else { throw PlayerCapabilityFailure.signedOut }
+                guard case .object(let json) = ProjectEditBoundTemplate.governance(.object(body)) else { throw PlayerCapabilityFailure.invalid }
+                let raw = try await TemplateAdoptionService(client: client).postDraft(json)
+                return ProjectEditBoundTemplate.project(raw)
+            }
+        ))
         .environment(\.projectNodeTemplateCreationFactory, {
             .init(coordinator: session.templateAuthoringEditor(), sessionRevision: session.sessionRevision, metadataReader: session,
                   imageSelectionApproved: { session.retainedImagePickerHost.nativeSelectionEnabled })
