@@ -363,12 +363,12 @@ struct SettingsView: View {
                 // 投诉建议, 我的申诉, 发票, 用户服务协议, 账号注销, 关于 (legal → 注销 → 关于 inside SettingsSupportSections).
                 CYGroupedSectionCard {
                     SettingsPrivacyLocationEntry(session: session).environment(\.settingsTileTint, SettingsTint.green)
-                    // mp-mine r3: personal location sharing sits with 隐私与定位 (moved here from 我的).
-                    PersonalLocationShareOfferedLink(recipientId: nil, titleKey: "personalLocationShare.title.management", identifier: "settings.personalLocationShare")
-                        .environment(\.settingsTileTint, SettingsTint.green)
                     NPCChatDataReadSettingsEntry(session: session).environment(\.settingsTileTint, SettingsTint.indigo)
                     AccountComplianceMarketingSettingsEntry(coordinator: session.accountComplianceCoordinator, market: session.operationalMarket)
                     SettingsPostGovernanceEntry(session: session).environment(\.settingsTileTint, SettingsTint.red)
+                    // mp-mine r3: personal location sharing (app-only, moved here from 我的) follows the MP rows of this group.
+                    PersonalLocationShareOfferedLink(recipientId: nil, titleKey: "personalLocationShare.title.management", identifier: "settings.personalLocationShare")
+                        .environment(\.settingsTileTint, SettingsTint.green)
                 }
                 .environment(\.settingsGroupedRows, true)
                 .buttonStyle(.plain)
@@ -404,7 +404,8 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.complaintSubmit")
                     .environment(\.settingsTileTint, SettingsTint.orange)
                     MemberScoreAppealSettingsEntry(session: session).environment(\.settingsTileTint, SettingsTint.indigo)
-                    // mp-mine r3: 我的举报 (MP report-mine, the page 我的申诉 copies) follows 我的申诉; moved here from 我的.
+                    SettingsInvoiceEntry(session: session).environment(\.settingsTileTint, SettingsTint.indigo)
+                    // mp-mine r3: 我的举报 (MP report-mine, the page 我的申诉 copies) follows the MP rows 我的申诉 → 发票; moved here from 我的.
                     NavigationLink { SquareReportProgressView(session: session) } label: {
                         HStack(spacing: CYDS.Space.x2) {
                             Label { Text("report.history.title", tableName: "MemberReportProgress") } icon: { Image(systemName: "flag") }
@@ -416,7 +417,6 @@ struct SettingsView: View {
                     }
                     .accessibilityIdentifier("settings.reportMine")
                     .environment(\.settingsTileTint, SettingsTint.red)
-                    SettingsInvoiceEntry(session: session).environment(\.settingsTileTint, SettingsTint.indigo)
                 }
                 .environment(\.settingsGroupedRows, true)
                 .buttonStyle(.plain)
@@ -430,22 +430,32 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
                 .tint(CYDS.Tone.text)
                 appOnlySettingsSections
-                if session.account != nil {
-                    CYGroupedSectionCard {
-                        SettingsSignOutEntry(session: session, onRequestSignOut: { snapshot in
+                if let accountID = session.account?.id {
+                    // pp7: MP shezhi.wxml:41-46 — 退出账号 is reversible, so it is a neutral secondary capsule under the list
+                    // (cy-btn variant=secondary + icon_logout), not a list row; red stays for 账号注销 only.
+                    VStack(spacing: CYDS.Space.x2) {
+                        Button {
+                            guard let snapshot = session.signOutConfirmation(accountID: accountID) else { return }
                             signOutFailed = false
                             signOutConfirmation = snapshot
                             confirmsSignOut = true
-                        }) { dismiss() }
+                        } label: {
+                            Label { Text("settings.signOut") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconLogout) }
+                                .labelStyle(.titleAndIcon)
+                        }
+                        .buttonStyle(CYDSButtonStyle(kind: .secondary, isLoading: signOutWorking))
+                        .disabled(signOutWorking)
+                        .accessibilityIdentifier("settings.signOut")
                         if signOutFailed {
                             Text("settings.signOut.failed")
                                 .cyText(.meta)
                                 .foregroundStyle(CYDS.Tone.danger)
+                                .multilineTextAlignment(.center)
                                 .accessibilityIdentifier("settings.signOut.failed")
                         }
                     }
-                    .buttonStyle(.plain)
-                    .tint(CYDS.Tone.text)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, CYDS.Space.pageX)
                 }
             }
             .padding(.vertical, CYDS.Space.x3)

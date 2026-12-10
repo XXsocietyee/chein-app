@@ -107,6 +107,8 @@ struct TopicDetailView: View {
     @State private var resultSheetMessage: String?
     @State private var topicToastMessage: String?
     @State private var heroScrolledAway = false
+    /// pp7: the 举报 line under the reviews presents the shared report sheet (same target as the toolbar menu).
+    @State private var topicReportTarget: UGCReportPresentationTarget?
     @State private var tab: TopicXcxTab = .details
     private struct Key: Hashable { let id: Int; let scope: UUID; let configured: Bool }
     private var key: Key { Key(id: id, scope: reader.scope, configured: reader.isConfigured) }
@@ -377,6 +379,9 @@ struct TopicDetailView: View {
                 onCancel: { showingContactPromptModal = false },
                 onConfirm: openContactSheetFromPrompt
             )
+        }
+        .cySheet(item: $topicReportTarget) { item in
+            UGCReportSheet(presentation: item)
         }
         .cyToast(verbatimMessage: $topicToastMessage)
         .modifier(TopicFavoriteHaptics(sent: favoriteSentCount, failed: favoriteFailedCount))
@@ -661,12 +666,13 @@ struct TopicDetailView: View {
         VStack(spacing: 0) {
             CYTextTabBar(
                 [
+                    // pp7 (MP index.js topicTabs): 详情 / 剧情 / 路线 (free exploration: 地点), in that order.
                     CYTabBarItem(TopicXcxTab.details, "topicXcx.tab.details"),
+                    CYTabBarItem(TopicXcxTab.nodes, "pp7.topicDetail.tab.story"),
                     CYTabBarItem(
                         TopicXcxTab.route,
                         value.productType == 2 ? "topicXcx.tab.places" : "topicXcx.tab.route"
-                    ),
-                    CYTabBarItem(TopicXcxTab.nodes, "topicXcx.tab.nodes")
+                    )
                 ],
                 selection: $tab
             )
@@ -682,6 +688,16 @@ struct TopicDetailView: View {
         let ownerGraduates = value.isOwner && value.betaFlag == 1 && popupCloseActions.graduateBetaTopic != nil
         let ownerTransfers = value.isOwner && popupCloseActions.loadTransferClubs != nil && popupCloseActions.transferTopicToClub != nil
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            // pp7 (MP index.wxml:107-122): the owner's 移交给俱乐部承接 sits above the Beta card.
+            if ownerTransfers {
+                Button {
+                    loadClubsForTransfer()
+                } label: {
+                    Text(verbatim: PlayCloseCopy.text("移交给俱乐部承接", "Transfer to club", locale))
+                }
+                .buttonStyle(.cy(.secondary))
+                .accessibilityIdentifier("topic.transferClub.open")
+            }
             if value.betaFlag == 1 {
                 VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                     Text("topic.source.betaBadge")
@@ -703,15 +719,6 @@ struct TopicDetailView: View {
                 .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
             }
             if AIGCDisclosure.isAIGenerated(publishMode: value.publishMode) { AIGCLabel() }
-            if ownerTransfers {
-                Button {
-                    loadClubsForTransfer()
-                } label: {
-                    Text(verbatim: PlayCloseCopy.text("移交给俱乐部承接", "Transfer to club", locale))
-                }
-                .buttonStyle(.cy(.secondary))
-                .accessibilityIdentifier("topic.transferClub.open")
-            }
             if RetainedPublicImageReader().enabled, covers.count > 1 {
                 NativeMediaGalleryEntry(sources: covers, scope: key.scope, titleKey: "media.destination.squareImages", compact: true)
             }
@@ -925,6 +932,10 @@ struct TopicDetailView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// pp7 (MP pages/topic/index/index.wxml:158-349): 详情 runs title + 一句话 → 参与商家 → 开局前准备 → 节点介绍 →
+    /// 活动内容 → 出发前 → 场次 → 参与品牌 → 组队 → 评价 → 举报 → 查看场次. The 「含 …」 includes line lives inside 出发前
+    /// (`depart-notes.js`), and the audio guide row was removed from this tab (V-22, audio plays in the game only).
+    /// Native-only rows (records, publisher) follow the MP sections instead of interleaving them.
     @ViewBuilder
     private func detailsTabBody(_ value: TopicDetail, covers: [String]) -> some View {
         // MP pages/topic/index/index.wxml:160: the details tab has no venue card and no points promo.
@@ -937,6 +948,59 @@ struct TopicDetailView: View {
             PlayTopicPrepSection(topicID: id, onStart: prepStartAction)
                 .padding(.horizontal, CYDS.Space.pageX)
         }
+        TopicChapterCardsSection(cards: TopicChapterCards.cards(chapters: value.chapters, routeCover: value.imageURL))
+        let story = TopicDepartNotes.split(value.introduction).story
+        if !story.isEmpty {
+            // MP 「活动内容」 heads the story lead (index.wxml:211-216).
+            CYGroupedSectionCard("topicXcx.section.contents") {
+                Text(verbatim: story)
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .textSelection(.enabled)
+                    .accessibilityIdentifier("topic.story")
+            }
+        }
+        TopicDepartSection(items: TopicDepartNotes.items(for: value))
+        if value.productType == 2 {
+            sessionsSectionCard(value)
+        }
+        let lineup = TopicXcxFacts.lineup(value)
+        if !lineup.isEmpty {
+            CYGroupedSectionCard("topicXcx.section.lineup") {
+                TopicXcxLineup(
+                    members: lineup,
+                    publicMerchant: publicMerchant,
+                    imagesByKey: lineupImages(value),
+                    isFreeExplore: value.productType == 2
+                )
+            }
+        }
+        TopicTeamsCard(topic: value)
+            .padding(.horizontal, CYDS.Space.pageX)
+        reviewsSectionCard(value)
+        if value.reportableTopic {
+            // MP index.wxml:345 (2026-11-26): a plain 举报 line under the reviews (canReportTopic).
+            Button {
+                asSignedIn {
+                    topicReportTarget = UGCReportPresentationTarget(
+                        target: .topic(id: value.id),
+                        subjectTitle: value.name,
+                        authorMemberID: value.ownerMemberID,
+                        authorName: value.clubName
+                    )
+                }
+            } label: {
+                Text("ugc.safety.action.report", tableName: "UGCSafety")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("topic.report.line")
+        }
+        // MP 查看场次 (index.wxml:348) closes the tab: the topic's sessions, each opening its session detail.
+        activitiesSectionCard(value)
         if let records = reader as? any TopicThemeRecordsReading {
             CYGroupedSectionCard {
                 NavigationLink {
@@ -958,44 +1022,10 @@ struct TopicDetailView: View {
                 .accessibilityIdentifier("topic.records.entry")
             }
         }
-        if let audio = value.audioURL?.trimmingCharacters(in: .whitespacesAndNewlines), !audio.isEmpty {
-            audioGuideCard(audioURL: audio, duration: value.audioDuration)
-        }
-        TopicChapterCardsSection(cards: TopicChapterCards.cards(chapters: value.chapters, routeCover: value.imageURL))
-        let story = TopicDepartNotes.split(value.introduction).story
-        if !story.isEmpty {
-            CYGroupedSectionCard("topicXcx.section.intro") {
-                Text(verbatim: story)
-                    .cyText(.body)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .textSelection(.enabled)
-                    .accessibilityIdentifier("topic.story")
-            }
-        }
-        contentIncludesSectionCard(value)
-        TopicDepartSection(items: TopicDepartNotes.items(for: value))
-        if value.productType == 2 {
-            sessionsSectionCard(value)
-        }
-        activitiesSectionCard(value)
         if let publisherDestination {
             publisherDestination(value)
                 .padding(.horizontal, CYDS.Space.pageX)
         }
-        let lineup = TopicXcxFacts.lineup(value)
-        if !lineup.isEmpty {
-            CYGroupedSectionCard("topicXcx.section.lineup") {
-                TopicXcxLineup(
-                    members: lineup,
-                    publicMerchant: publicMerchant,
-                    imagesByKey: lineupImages(value),
-                    isFreeExplore: value.productType == 2
-                )
-            }
-        }
-        TopicTeamsCard(topic: value)
-            .padding(.horizontal, CYDS.Space.pageX)
-        reviewsSectionCard(value)
     }
 
     private func audioGuideCard(audioURL: String, duration: Int?) -> some View {
@@ -1096,21 +1126,22 @@ struct TopicDetailView: View {
         return map
     }
 
+    /// pp7 (MP index.wxml:351-401): 剧情 runs story fan → 人物 → 章节 / 护照 cards → 主要角色 → empty (路线配置中) → paywall.
     @ViewBuilder
     private func storyTabBody(_ value: TopicDetail) -> some View {
         TopicXcxStoryDeckView(topic: value)
-        storyChaptersPreviewSection(value)
-        if value.showStoryPaywall {
-            paywallSectionCard(value)
-        }
         if let cast = value.castConfig, !cast.cast.isEmpty {
             CYGroupedSectionCard("topic.cast") {
                 TopicCastRow(config: cast)
             }
         }
-        TopicStoryParticipationLink(topicID: id, chapters: value.chapters)
-            .padding(.horizontal, CYDS.Space.pageX)
+        storyChaptersPreviewSection(value)
         G6TopicCharactersSection(chapters: value.chapters)
+            .padding(.horizontal, CYDS.Space.pageX)
+        if value.showStoryPaywall {
+            paywallSectionCard(value)
+        }
+        TopicStoryParticipationLink(topicID: id, chapters: value.chapters)
             .padding(.horizontal, CYDS.Space.pageX)
     }
 
@@ -1123,6 +1154,12 @@ struct TopicDetailView: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                    // MP `story-sec` heading: 章节, or 护照 for free exploration.
+                    Text(value.productType == 2 ? "tabBar.passport" : "topic.chapters")
+                        .cyText(.sectionTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.horizontal, CYDS.Space.pageX)
                     ForEach(Array(value.chapters.enumerated()), id: \.offset) { idx, chapter in
                         storyPreviewChapterCard(chapter, index: idx + 1, topic: value)
                     }
@@ -1494,7 +1531,11 @@ struct TopicDetailView: View {
     private func reviewsSectionCard(_ value: TopicDetail) -> some View {
         let reviews = value.reviews
         return CYGroupedSectionCard("topic.comments") {
-            topicReviewSummaryHeader(reviews)
+            // pp7 (MP index.wxml:284-288): with no reviews the whole card is the 写评价 entry (还没有评价); the score row,
+            // distribution and list appear only once someone has reviewed.
+            if !reviews.hasConfirmedNoReviews {
+                topicReviewSummaryHeader(reviews)
+            }
             if !reviews.ratingBars.isEmpty {
                 VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                     ForEach(reviews.ratingBars, id: \.star) { bar in
@@ -1511,19 +1552,17 @@ struct TopicDetailView: View {
             }
             if reviews.preview.isEmpty {
                 if reviews.hasConfirmedNoReviews {
-                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                        Text(verbatim: PlayCloseCopy.text("玩过之后回来写一条，可以获得平台积分", "Leave a review after playing to earn platform points.", locale))
+                    Button { asSignedIn { showsReview = true } } label: {
+                        Text("topicXcx.reviews.emptyTitle")
                             .cyText(.bodyCompact)
                             .foregroundStyle(CYDS.Tone.text2)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Button { asSignedIn { showsReview = true } } label: {
-                            Text(verbatim: PlayCloseCopy.text("成为第一个评价的人", "Be the first to review", locale))
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.cy(.secondary, fullWidth: true))
-                        .accessibilityIdentifier("topic.reviews.empty")
-                        .accessibilityHint(Text("context.review.title"))
+                            .frame(maxWidth: .infinity, minHeight: CYDS.Size.button)
+                            .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("topic.reviews.empty")
+                    .accessibilityHint(Text("context.review.title"))
                 } else {
                     Text("topic.reviews.previewUnavailable")
                         .cyText(.bodyCompact)
@@ -1624,7 +1663,8 @@ struct TopicDetailView: View {
             }
             Spacer(minLength: CYDS.Space.x2)
             Button { asSignedIn { showsReview = true } } label: {
-                Text(verbatim: PlayCloseCopy.text("投票", "Rate", locale))
+                // MP index.wxml:296 写评价.
+                Text("context.review.title")
                     .cyText(.meta, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text)
                     .padding(.horizontal, CYDS.Space.x4)
