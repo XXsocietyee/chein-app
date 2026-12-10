@@ -1251,7 +1251,7 @@ struct RegistrationSheetView: View {
                 text: submitFailureMessage(failure),
                 retryTitle: nil,
                 retryText: failure.quoteRefusal ? nil : Text("mpfresh.registration.resubmit", tableName: "MpFresh"),
-                retryIdentifier: failure.quoteRefusal ? nil : "registration.form.submitError.resubmit",
+                retryIdentifier: failure.quoteRefusal ? nil : "registrationForm.submitError.resubmit",
                 onRetry: failure.quoteRefusal ? nil : { resubmitRegistration() }
             )
             .accessibilityIdentifier("registration.form.submitError")
