@@ -98,8 +98,9 @@ public struct ObjectCardRenameSheetView: View {
         NavigationStack {
             Form {
                 Section {
-                    // MP cy-field (label 卡名, maxlength 64, show-count); catalog keys 卡片名称 / 输入藏品名称.
-                    TextField("objects.rename.placeholder", text: $name)
+                    // MP cy-field: label 卡名, placeholder 给这张卡起个名字, maxlength 64, show-count.
+                    TextField("", text: $name, prompt: Text("objectCards.rename.placeholder", tableName: "ObjectCards"))
+                        .accessibilityLabel(Text("objectCards.rename.label", tableName: "ObjectCards"))
                         .submitLabel(.done)
                         .onSubmit { if canSave { onSave(trimmed) } }
                         .onChange(of: name) { _, newValue in
@@ -108,7 +109,7 @@ public struct ObjectCardRenameSheetView: View {
                         }
                         .accessibilityIdentifier("objects.rename.field")
                 } header: {
-                    Text("playerGap.card.renamePlaceholder")
+                    Text("objectCards.rename.label", tableName: "ObjectCards")
                 } footer: {
                     VStack(alignment: .leading, spacing: CYSpacing.xs) {
                         if let errorMessage, !errorMessage.isEmpty {
