@@ -807,32 +807,34 @@ struct PlayCloseResultSheet: View {
     private func beginSave() {
         guard snapshot != nil, !busy else { return }
         switch configJSON() {
-        case .failure(let reason):
-            notice = reason
+        case .failure(let issue):
+            notice = issue.message
         case .success:
             notice = ""
             showingSaveConfirm = true
         }
     }
 
-    private func configJSON() -> Result<String, String> {
+    private struct ConfigIssue: Error { let message: String }
+
+    private func configJSON() -> Result<String, ConfigIssue> {
         var object: [String: Any] = ["publicConfirmed": publicConfirmed]
         for field in Self.organizerFields {
             let value = (form[field.key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             if Self.organizerTimes.contains(field.key) {
                 guard value.range(of: #"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$"#, options: .regularExpression) != nil else {
-                    return .failure(PlayCloseCopy.text("时段请填写完整北京时间", "Enter the full Beijing time.", locale))
+                    return .failure(ConfigIssue(message: PlayCloseCopy.text("时段请填写完整北京时间", "Enter the full Beijing time.", locale)))
                 }
                 guard let date = OfficialAttendancePlayerView.beijingStampDate(value) else {
-                    return .failure(PlayCloseCopy.text("时间无效", "That time is not valid.", locale))
+                    return .failure(ConfigIssue(message: PlayCloseCopy.text("时间无效", "That time is not valid.", locale)))
                 }
                 object[field.key] = date.timeIntervalSince1970 * 1000
             } else if field.key == "latitude" || field.key == "longitude" {
                 guard !value.isEmpty else {
-                    return .failure(PlayCloseCopy.text("请填写集合点坐标", "Enter the meeting-point coordinates.", locale))
+                    return .failure(ConfigIssue(message: PlayCloseCopy.text("请填写集合点坐标", "Enter the meeting-point coordinates.", locale)))
                 }
                 guard let number = Double(value), number.isFinite else {
-                    return .failure(PlayCloseCopy.text("坐标无效", "Those coordinates are not valid.", locale))
+                    return .failure(ConfigIssue(message: PlayCloseCopy.text("坐标无效", "Those coordinates are not valid.", locale)))
                 }
                 object[field.key] = number
             } else {
@@ -840,11 +842,11 @@ struct PlayCloseResultSheet: View {
             }
         }
         guard publicConfirmed else {
-            return .failure(PlayCloseCopy.text("请确认联系方式可公开", "Confirm the contact details may be shown.", locale))
+            return .failure(ConfigIssue(message: PlayCloseCopy.text("请确认联系方式可公开", "Confirm the contact details may be shown.", locale)))
         }
         guard let data = try? JSONSerialization.data(withJSONObject: object),
               let json = String(data: data, encoding: .utf8) else {
-            return .failure(PlayCloseCopy.text("时间无效", "That time is not valid.", locale))
+            return .failure(ConfigIssue(message: PlayCloseCopy.text("时间无效", "That time is not valid.", locale)))
         }
         return .success(json)
     }

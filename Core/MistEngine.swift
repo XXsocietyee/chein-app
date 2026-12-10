@@ -404,8 +404,10 @@ public struct MistEngine: Equatable, Sendable {
             // as walked street; loops never close across it.
             walk?.gap = false
             walk?.track.append(p); walk?.trackGeo.append(geo)
-            walk?.loopFrom = (walk?.track.count ?? 1) - 1
-            walk?.segmentStarts.append((walk?.trackGeo.count ?? 1) - 1)
+            let trackEnd = (walk?.track.count ?? 1) - 1
+            let geoEnd = (walk?.trackGeo.count ?? 1) - 1
+            walk?.loopFrom = trackEnd
+            walk?.segmentStarts.append(geoEnd)
             walk?.lastMoveAt = now
             me = p
             events += afterMove(at: now)

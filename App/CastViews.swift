@@ -99,12 +99,13 @@ struct ChapterStoryLineView: View {
 
 /// 「{name}会记住这件事」. Used under a story line and by `CastBranchEchoLabel`.
 struct CastRememberedLines: View {
+    @Environment(\.locale) private var locale
     let members: [CastMember]
     var identifier = "chapterStory.remembers"
     var body: some View {
         if !members.isEmpty {
             // MP cast-play.js:112, :116-120 + cast-play.wxss:56: one left-aligned sentence, names joined by 、.
-            Text("cast.branch.remembers \(members.map(\.name).joined(separator: "、"))")
+            Text("cast.branch.remembers \(LocaleDisplay.list(members.map(\.name), locale: locale))")
                 .font(.caption).foregroundStyle(.secondary).opacity(0.84)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier(identifier)
