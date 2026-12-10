@@ -618,7 +618,7 @@ private enum AccountCollectionFavoriteRefreshCopy {
                 }
                 if nodes.isEmpty {
                     ContentUnavailableView("playerGap.cityFavorites.empty", systemImage: "mappin.slash")
-                        .accessibilityIdentifier("playerGap.cityFavorites.empty")
+                        .accessibilityIdentifier("playerGap.cityFavorites.empty").listRowBackground(Color.clear)
                 }
                 ForEach(nodes) { node in
                     NavigationLink {
