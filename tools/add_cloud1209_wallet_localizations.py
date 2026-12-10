@@ -38,7 +38,8 @@ def main():
         at = None
         for i, line in enumerate(lines):
             m = KEY_LINE.match(line.rstrip('\n'))
-            if m and json.loads(m.group(1)).lower() > key.lower():
+            # Only top-level catalog keys count; a nested "localizations" line can sit at the same indent.
+            if m and json.loads(m.group(1)) in existing and json.loads(m.group(1)).lower() > key.lower():
                 at = i
                 break
         if at is None:
