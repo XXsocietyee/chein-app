@@ -12,6 +12,14 @@ CATALOG = ROOT / 'Resources/Localizable.xcstrings'
 
 # key: (en, zh-Hans).
 S = {
+    # External HTML games index footer (ExternalGameReviewScreens.indexNotice); %1$@ bridge version, %2$@ bridge actions.
+    'externalGame.index.notice %@ %@': (
+        'HTML and JavaScript only. No native code is downloaded. Bridge %1$@ allows only %2$@. Monetization is NONE. '
+        'A submission still pending is escalated after the server review window (default 3 days, reason REVIEW_TIMEOUT). '
+        'A game that leaves the approved catalog is removed from this device on the next launch. '
+        'A report stays open until the server marks it resolved.',
+        '仅 HTML / JavaScript，不下载原生代码。桥接 %1$@ 只开放 %2$@。收费为 NONE。仍在待审核的提交会在服务器审核窗口后升级（默认 3 天，原因 REVIEW_TIMEOUT）。'
+        '已从已通过目录下架的游戏会在下次启动时从本机删除。举报保持未处理，直到服务器标为已解决。'),
     # City voucher code page (VerificationCodeView): loading label while the live QR code is fetched.
     'verificationCode.voucher.loadingQR': ('Loading the QR code', '二维码加载中'),
 }

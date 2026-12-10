@@ -330,12 +330,20 @@ import WebKit
     var body: some View {
         // v3 §10.1 / std-refs: the link ↔ QR switch lives in a floating card (`cyCardSheet`); the card follows
         // its content height and 验证 stays pinned at the bottom. Close by dragging down or tapping the backdrop.
-        CYFloatingCard("playx.externalGame.importTitle") {
+        // Title drawn like CYFloatingCard's own, from the app-language resource (the card title takes a key only).
+        CYFloatingCard {
             VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                Text(verbatim: String(localized: LocalizedStringResource("playx.externalGame.importTitle", defaultValue: "Import external game", locale: locale)))
+                    .cyText(CYDS.TypeRole.sheetTitle)
+                    .cyLookTitle()
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityAddTraits(.isHeader)
                 CYSegmented([
-                    CYSegment("url", "playx.externalGame.byUrl"),
-                    CYSegment("qr", "playx.externalGame.byQr")
+                    CYSegment("url", verbatim: String(localized: LocalizedStringResource("playx.externalGame.byUrl", defaultValue: "HTTPS link", locale: locale))),
+                    CYSegment("qr", verbatim: String(localized: LocalizedStringResource("playx.externalGame.byQr", defaultValue: "QR code content", locale: locale)))
                 ], selection: $mode)
+                .accessibilityLabel(Text(verbatim: String(localized: LocalizedStringResource("playx.externalGame.importMethod", defaultValue: "Import method", locale: locale))))
 
                 CYField(
                     label: mode == "url"
@@ -366,7 +374,7 @@ import WebKit
                     onError(ExternalGameLibraryPresentation.message(for: check))
                 }
             } label: {
-                Text("playx.externalGame.verifyManifest")
+                Text(verbatim: String(localized: LocalizedStringResource("playx.externalGame.verifyManifest", defaultValue: "Verify signed manifest and preview permissions", locale: locale)))
             }
             .buttonStyle(.cy(.primary))
             .accessibilityIdentifier("externalGameLinkCheck")
