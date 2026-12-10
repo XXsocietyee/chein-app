@@ -17,35 +17,34 @@ struct SocialGuideXcxHero: View {
     }
 }
 
-/// Mini-program `gl-mode` card as a native row: mode icon and name, with 去看看 as the trailing accessory.
+/// Mini-program `gl-mode` card as a Liquid Dark grouped row (std-refs §6): the MP mode icon in a 44 pt circle, the mode
+/// name, and 去看看 as the trailing link-blue action. The three rows share one `CYGroupedCard` on the guide page.
 struct SocialGuideXcxModeRow: View {
     let mode: SocialGuideMode
     var onOpen: ((SocialGuideDestination) -> Void)?
     @State private var tap = 0
     var body: some View {
-        let row = HStack {
-            Label {
-                Text(mode.titleKey)
-            } icon: {
-                Image(systemName: mode.icon).accessibilityHidden(true)
-            }
-            .foregroundStyle(.primary)
-            if onOpen != nil {
-                Spacer(minLength: 8)
-                Text("guideXcx.go")
-                    .font(.subheadline)
-                    .foregroundStyle(CYColor.brand)
-            }
-        }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
         if let onOpen {
-            Button { tap += 1; onOpen(mode.destination) } label: { row }
-                .cyHaptic(.selection, trigger: tap)
-                .accessibilityIdentifier("social.guide.\(mode.rawValue)")
-                .themeDomain(.player)
+            CYGroupedRow(mode.titleKey, systemImage: mode.xcxIcon,
+                         value: Text("guideXcx.go").foregroundStyle(CYDS.Tone.link), chevron: true) {
+                tap += 1; onOpen(mode.destination)
+            }
+            .cyHaptic(.selection, trigger: tap)
+            .accessibilityIdentifier("social.guide.\(mode.rawValue)")
+            .themeDomain(.player)
         } else {
-            row.themeDomain(.player)
+            CYCardRow(systemImage: mode.xcxIcon, title: mode.titleKey).themeDomain(.player)
+        }
+    }
+}
+
+extension SocialGuideMode {
+    /// MP infomation.js MODES icons: flag (城市定向) / route (自由探索) / gps (漫游), as SF Symbols.
+    var xcxIcon: String {
+        switch self {
+        case .classic: return "flag"
+        case .free: return "point.topleft.down.to.point.bottomright.curvepath"
+        case .roam: return "location"
         }
     }
 }

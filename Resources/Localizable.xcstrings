@@ -282308,6 +282308,114 @@
         }
       }
     },
+    "pp8.userinfo.more": {
+      "comment": "VoiceOver name of the ··· circle button beside 关注 on another player's public profile (MP cy/profile aria-label); opens 分享主页 / 举报",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More actions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开更多操作"
+          }
+        }
+      }
+    },
+    "pp8.wallet.action.detail": {
+      "comment": "Round quick action under the account-earnings balance (MP scene-asset-earnings ae-action 明细); opens Income details",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Details"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "明细"
+          }
+        }
+      }
+    },
+    "pp8.wallet.source.invite": {
+      "comment": "Income source tag on a This month's income row (MP earnings-view SOURCE eventType 5)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite reward"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "邀请奖励"
+          }
+        }
+      }
+    },
+    "pp8.wallet.source.other": {
+      "comment": "Income source tag on a This month's income row when the source is not one of the known kinds (MP earnings-view OTHER)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other income"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他收入"
+          }
+        }
+      }
+    },
+    "pp8.wallet.source.refund": {
+      "comment": "Income source tag on a This month's income row: a withdrawal sent back to the balance (MP earnings-view SOURCE eventType 4)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Returned withdrawal"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提现退回"
+          }
+        }
+      }
+    },
+    "pp8.wallet.source.topic": {
+      "comment": "Income source tag on a This month's income row (MP earnings-view SOURCE eventType 1)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Topic sales"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题售卖"
+          }
+        }
+      }
+    },
     "profile.about.joinDate": {
       "extractionState": "manual",
       "localizations": {

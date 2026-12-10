@@ -21,6 +21,11 @@ import Accessibility
     var body: some View {
         WalletCardScroll {
             // PC-D-6-3: the page title is drawn once, by the bar (no in-content hero header).
+            // pp8 (MP analysis wxml): the 收入 / 提现 `an-seg` sits under the title, above every state.
+            if reader.isConfigured {
+                if dynamicTypeSize.isAccessibilitySize { modePicker.pickerStyle(.menu) }
+                else { modePicker.cyAdaptiveSegmented() }
+            }
             if !reader.isConfigured { text("unavailable") }
             else if reader.scope == nil || model.requiresLogin {
                 text("login")
@@ -82,8 +87,9 @@ import Accessibility
         let currencies = WalletIncomeAnalysisPresentation.currencies(slice.rows)
         let currency = selectedCurrency.flatMap { currencies.contains($0) ? $0 : nil } ?? currencies.first
         let summary = WalletIncomeAnalysisPresentation(rows: slice.rows, mode: mode, currency: currency, now: measuredAt)
+        // Read notes, currency and unknown-row count; the mode switch is drawn above the page states (pp8).
+        if slice.isPartial || slice.stop == .budget || currencies.count > 1 || summary.unknownCount > 0 {
         CYGroupedCard {
-            // Mini-program `an-seg` 收入 / 提现 first; read-mechanics notes are not user copy.
             if slice.isPartial {
                 CYSectionFailure {
                     readText("partial")
@@ -94,8 +100,6 @@ import Accessibility
             } else if slice.stop == .budget {
                 readText("budget").font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            if dynamicTypeSize.isAccessibilitySize { modePicker.pickerStyle(.menu) }
-            else { modePicker.cyAdaptiveSegmented() }
             if currencies.count > 1 {
                 Picker(selection: Binding(get: { currency ?? "" }, set: { selectedCurrency = $0 })) {
                     ForEach(currencies, id: \.self) { Text(verbatim: $0).tag($0) }
@@ -104,6 +108,7 @@ import Accessibility
             if summary.unknownCount > 0 {
                 LabeledContent { Text(verbatim: String(summary.unknownCount)) } label: { text("unknown") }
             }
+        }
         }
         if model.pageModel.phase == .unknown {
             // A partial read has no trustworthy total. Empty is a real zero on the month card below, not this dash.

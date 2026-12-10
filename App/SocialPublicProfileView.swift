@@ -83,13 +83,11 @@ import SwiftUI
             }
             if memberID <= 0 {
                 // pages/userinfo missing userId: page title 个人主页, cy-empty missing-param title 链接已失效, cta 返回. No second sentence.
-                ContentUnavailableView {
-                    Label { Text("social.incompleteLink").accessibilityIdentifier("social.incompleteLink.title") } icon: { Image(systemName: "link.badge.plus") }
-                } actions: { CYStateActions {
-                    Button { dismiss() } label: { Text("profile.incompleteLink.backHome") }
-                        .buttonStyle(.cy(.primary))
-                        .accessibilityIdentifier("social.incompleteLink.backHome")
-                } }
+                // pp8: the Liquid empty card (std-refs #10), one secondary 返回 like the MP cy-empty cta.
+                CYLiquidEmptyState(systemImage: "link.badge.plus", title: "social.incompleteLink",
+                                   actionTitle: "profile.incompleteLink.backHome", showsOr: false,
+                                   titleIdentifier: "social.incompleteLink.title",
+                                   actionIdentifier: "social.incompleteLink.backHome") { dismiss() }
                 .accessibilityIdentifier("social.incompleteLink").listRowBackground(Color.clear)
             }
             else {
@@ -156,37 +154,6 @@ import SwiftUI
             .cySheet(item: $reportTarget) { target in
                 UGCReportSheet(presentation: target, title: "ugc.safety.sheet.reportMember")
                     .cySheet()
-            }
-            .toolbar {
-                if reader.identity.accountID != memberID, memberID > 0,
-                   let shareURL = PublicContentShareLink.playerProfile(memberID: memberID) {
-                    // mp-nav r3: MP userinfo.js:70-77 / cy/profile getSharePayload: a visitor shares
-                    // `/pages/userinfo/userinfo?userId=<id>` titled 「<昵称> 的城市主页」.
-                    ToolbarItem(placement: .topBarTrailing) {
-                        let rawName = (shareNickname ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                        // getSharePayload: `(userInfo.nickname || '探索者') + ' 的城市主页'`.
-                        let name = rawName.isEmpty ? appLocalized("growth.explorer", locale: locale) : rawName
-                        let title = String(format: appLocalized("social.profile.shareTitle %@", locale: locale), name)
-                        ShareLink(item: shareURL, subject: Text(verbatim: title), message: Text(verbatim: title)) {
-                            Label("social.profile.share", systemImage: "square.and.arrow.up")
-                        }
-                        .accessibilityIdentifier("social.profile.share")
-                    }
-                }
-                if reader.identity.accountID != memberID, memberID > 0 {
-                    // More-sheet cell is 举报. 屏蔽 is not on this page (the cell was removed until the write exists).
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            reportTarget = UGCReportPresentationTarget(
-                                target: .member(memberID: memberID),
-                                subjectTitle: shareNickname
-                            )
-                        } label: {
-                            Text("ugc.safety.action.report", tableName: "UGCSafety")
-                        }
-                        .accessibilityIdentifier("social.profile.safetyMenu")
-                    }
-                }
             }
             .onAppear {
                 _ = showsStartChat
@@ -261,15 +228,6 @@ import SwiftUI
                 ProfileIdentityShareSection(profile: profile, reader: reader, isCurrent: isCurrent, owner: identityShareOwner)
                     .id(ProfileIdentityShareViewIdentity(profile: profile, reader: reader))
             }
-            if let actions, actions.identity.accountID != profile.id {
-                // cy-profile public head: one 关注 pill (处理中… → 已关注). 发消息 was removed
-                // (de13d8e3, 「移除他人玩家主页 1v1 发消息」). No separate 关系 / 未关注 row.
-                SocialProfileInlineFollowButton(memberID: profile.id, serverFollowed: profile.isFollowed, coordinator: actions,
-                                                onConfirmed: bumpRelationRevision) { title, image in
-                    profilePill(title, systemImage: image)
-                }
-                .buttonStyle(.cy(.secondary))
-            }
         }
         // Someone else's page: 关注 / 粉丝 only (好友 removed). A missing count paints 0
         // (`followNum == null ? 0`), and the row stays up even at 0/0.
@@ -293,6 +251,25 @@ import SwiftUI
                 profileCounter(profile.followers, id: "followers") { Text("member.card.fans", tableName: "MemberProfile") }
             }
         }
+        }
+        // pp8 (MP cy/profile `.pc-actions`, under the identity card and its 关注 / 粉丝 stats): the 关注 primary
+        // (处理中… → 已关注; 发消息 was removed, de13d8e3) and the ··· more menu with 分享主页 and 举报.
+        if isOtherProfile(profile), memberID > 0 {
+            Section {
+                HStack(spacing: CYSpacing.sm) {
+                    if let actions, actions.identity.accountID != profile.id {
+                        SocialProfileInlineFollowButton(memberID: profile.id, serverFollowed: profile.isFollowed, coordinator: actions,
+                                                        onConfirmed: bumpRelationRevision) { title, image in
+                            profilePill(title, systemImage: image)
+                        }
+                        .buttonStyle(.cyLiquid(.primary))
+                    } else {
+                        Spacer(minLength: 0)
+                    }
+                    profileMoreMenu(profile)
+                }
+                .listRowBackground(Color.clear)
+            }
         }
         // Mini-program cy/profile tab order: 我的 (orders, projects), 帖文, 成就, 关于.
         // A2-04 / X5 asked for MP underline tabs (2026-07-31); the owner native-iOS ruling (2026-11-24) supersedes it.
@@ -435,6 +412,36 @@ import SwiftUI
                 }
             }
         }
+    }
+    /// MP `openMoreMenu` (tier 4 anchored menu): 分享主页 (visitor share 「<昵称> 的城市主页」, userinfo.js:70-77) and
+    /// 举报 (`onReportMember`, MEMBER report sheet). 屏蔽 stays off until its write exists (CU-M-43).
+    @ViewBuilder private func profileMoreMenu(_ profile: SocialPublicProfile) -> some View {
+        Menu {
+            if let shareURL = PublicContentShareLink.playerProfile(memberID: memberID) {
+                // getSharePayload: `(userInfo.nickname || '探索者') + ' 的城市主页'`.
+                let rawName = (shareNickname ?? profile.nickname ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let name = rawName.isEmpty ? appLocalized("growth.explorer", locale: locale) : rawName
+                let title = String(format: appLocalized("social.profile.shareTitle %@", locale: locale), name)
+                ShareLink(item: shareURL, subject: Text(verbatim: title), message: Text(verbatim: title)) {
+                    Label("social.profile.share", systemImage: "square.and.arrow.up")
+                }
+                .accessibilityIdentifier("social.profile.share")
+            }
+            Button {
+                reportTarget = UGCReportPresentationTarget(
+                    target: .member(memberID: memberID),
+                    subjectTitle: shareNickname ?? profile.nickname
+                )
+            } label: {
+                Label { Text("ugc.safety.action.report", tableName: "UGCSafety") } icon: { Image(systemName: "exclamationmark.bubble") }
+            }
+            .accessibilityIdentifier("social.profile.safetyMenu")
+        } label: {
+            CYCircleButtonLabel(systemImage: "ellipsis")
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("pp8.userinfo.more"))
+        .accessibilityIdentifier("social.profile.more")
     }
     private func isOtherProfile(_ profile: SocialPublicProfile) -> Bool {
         reader.identity.accountID != profile.id

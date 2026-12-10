@@ -91,6 +91,7 @@ private struct ProfileComplaintPresentationKey: Hashable {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     @FocusState private var focused: Field?
+    @State private var complaintPicker: ProfileComplaintPickerSheet?
     private enum Field: Hashable { case reason, contact }
     private let onSignIn: (() -> Void)?
     private var reasonErrorMessage: String? {
@@ -248,6 +249,137 @@ private struct ProfileComplaintPresentationKey: Hashable {
             }
         }
         .cyToast(message: $submittedToast, tone: .success)
+        .cySheet(item: $complaintPicker) { picker in
+            complaintPickerSheet(picker)
+                .cySheet(detents: [.medium, .large])
+        }
+    }
+    private func selectedTopic(_ topics: [ProfileComplaintTopic]) -> ProfileComplaintTopic? {
+        guard let id = model.draft.topicID else { return nil }
+        return topics.first { $0.id == id }
+    }
+    /// MP cp-field: 13 pt top label (required mark `*`), then the raised capsule value row with a trailing arrow.
+    private func complaintPickerRow(label: LocalizedStringKey, isRequired: Bool, value: Text, isPlaceholder: Bool,
+                                    identifier: String, action: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            HStack(spacing: CYDS.Space.x1) {
+                Text(label).cyText(.label).foregroundStyle(CYDS.Tone.text2)
+                if isRequired {
+                    Text(verbatim: "*").cyText(.label).foregroundStyle(CYDS.Tone.danger).accessibilityHidden(true)
+                }
+            }
+            Button(action: action) {
+                HStack(spacing: CYDS.Space.x2) {
+                    value
+                        .cyText(.body)
+                        .foregroundStyle(isPlaceholder ? CYDS.Tone.text2 : CYDS.Tone.text)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Image(systemName: "chevron.right")
+                        .cyText(.meta, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, CYDS.Space.x4)
+                .padding(.vertical, CYDS.Space.x3)
+                .frame(minHeight: CYDS.Size.button)
+                .background(CYDS.Tone.raised, in: Capsule())
+                .contentShape(Capsule())
+            }
+            .buttonStyle(CYPressScaleStyle())
+            .accessibilityLabel(Text(label))
+            .accessibilityValue(value)
+            .accessibilityIdentifier(identifier)
+        }
+    }
+    /// The two MP cy-sheets (index.wxml:102-113): picking an option selects it and closes the sheet.
+    @ViewBuilder private func complaintPickerSheet(_ picker: ProfileComplaintPickerSheet) -> some View {
+        switch picker {
+        case .topic: complaintTopicSheet
+        case .kind: complaintKindSheet
+        }
+    }
+    private var complaintTopicSheet: CYPickerSheet<Int> {
+        var options: [(id: Int, title: String, detail: String?)] = []
+        for topic in model.topics ?? [] {
+            let name = topic.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            options.append((id: topic.id, title: name.isEmpty ? appLocalized("profile.complaint.unnamed", locale: locale) : name, detail: nil))
+        }
+        return CYPickerSheet<Int>(
+            title: "profile.complaint.pickTopicTitle",
+            options: options,
+            selection: Binding<Int?>(
+                get: { model.draft.topicID },
+                set: { value in
+                    guard let value else { return }
+                    noteDraftEdit { $0.topicID = value }
+                }),
+            onClose: { complaintPicker = nil }
+        )
+    }
+    /// 选择投诉类型: the MP sheet is a plain five-option radio list (no search), so it stays a short grouped list.
+    /// 清除选择 keeps the type optional once one is picked.
+    private var complaintKindSheet: some View {
+        ScrollView {
+            VStack(spacing: CYDS.Space.x4) {
+                Text("profile.complaint.pickKindTitle")
+                    .cyText(.sheetTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityAddTraits(.isHeader)
+                CYGroupedCard {
+                    ForEach(ProfileComplaintKind.allCases) { kind in
+                        complaintKindOption(Text(LocalizedStringKey(kind.titleKey)), isSelected: model.draft.kind == kind) {
+                            noteDraftEdit { $0.kind = kind }
+                            complaintPicker = nil
+                        }
+                        .accessibilityIdentifier("profile.complaint.kind.\(kind.rawValue)")
+                    }
+                    if model.draft.kind != nil {
+                        complaintKindOption(Text("searchMap.clearSelection"), isSelected: false) {
+                            noteDraftEdit { $0.kind = Optional<ProfileComplaintKind>.none }
+                            complaintPicker = nil
+                        }
+                        .accessibilityIdentifier("profile.complaint.kind.none")
+                    }
+                }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, CYDS.Space.x5)
+            .padding(.bottom, CYDS.Space.x4)
+        }
+        .background(CYDS.Tone.card.ignoresSafeArea())
+        .presentationBackground(CYDS.Tone.card)
+        .preferredColorScheme(.dark)
+    }
+    private func complaintKindOption(_ title: Text, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: CYDS.Space.x2) {
+                title
+                    .cyText(.bodyCompact)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .cyText(.bodyCompact, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.horizontal, CYDS.Space.x4)
+            .frame(minHeight: CYLiquid.rowHeight)
+            .background {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                        .fill(CYDS.Tone.raised)
+                        .padding(.horizontal, CYDS.Space.x2)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CYPressScaleStyle())
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
     private func complaintStateTitleKey(_ issue: ProfileComplaintReadIssue) -> String {
         switch issue {
@@ -300,41 +432,19 @@ private struct ProfileComplaintPresentationKey: Hashable {
 
     private func editor(_ topics: [ProfileComplaintTopic]) -> some View {
         Group {
-            CYGroupedSectionCard("profile.complaint.topic") {
-                HStack(spacing: CYDS.Space.x2) {
-                    // index.wxml:42 投诉活动* — the asterisk is the required mark (wxss .cp-req).
-                    HStack(spacing: CYDS.Space.x1) {
-                        Text("profile.complaint.topic").cyText(.body).foregroundStyle(CYDS.Tone.text)
-                        Text(verbatim: "*").cyText(.body).foregroundStyle(CYDS.Tone.danger).accessibilityHidden(true)
-                    }
-                    Spacer(minLength: 0)
-                    Picker("profile.complaint.topic", selection: Binding<Int?>(
-                        get: { model.draft.topicID }, set: { value in noteDraftEdit { $0.topicID = value } })) {
-                        Text("profile.complaint.chooseTopicPrompt").tag(Optional<Int>.none)
-                        ForEach(topics) { topic in
-                            topicLabel(topic).tag(Optional(topic.id))
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .tint(CYDS.Tone.text2)
-                    .accessibilityIdentifier("profile.complaint.topic")
+            // MP complaint/index.wxml:39-61: 投诉活动* and 投诉类型 are top-labelled picker rows; each tap opens its
+            // cy-sheet (选择投诉活动 / 选择投诉类型) — here the Liquid Dark picker sheet.
+            CYGroupedSectionCard {
+                complaintPickerRow(label: "profile.complaint.topic", isRequired: true,
+                                   value: selectedTopic(topics).map { topicLabel($0) } ?? Text("profile.complaint.chooseTopicPrompt"),
+                                   isPlaceholder: selectedTopic(topics) == nil, identifier: "profile.complaint.topic") {
+                    focused = nil; complaintPicker = .topic
                 }
-                .frame(minHeight: CYDS.Size.touch)
-                HStack(spacing: CYDS.Space.x2) {
-                    Text("profile.complaint.kind").cyText(.body).foregroundStyle(CYDS.Tone.text)
-                    Spacer(minLength: 0)
-                    Picker("profile.complaint.kind", selection: Binding<ProfileComplaintKind?>(
-                        get: { model.draft.kind }, set: { value in noteDraftEdit { $0.kind = value } })) {
-                        Text("profile.complaint.chooseKindPrompt").tag(Optional<ProfileComplaintKind>.none)
-                        ForEach(ProfileComplaintKind.allCases) { kind in
-                            Text(LocalizedStringKey(kind.titleKey)).tag(Optional(kind))
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .tint(CYDS.Tone.text2)
-                    .accessibilityIdentifier("profile.complaint.kind")
+                complaintPickerRow(label: "profile.complaint.kind", isRequired: false,
+                                   value: model.draft.kind.map { Text(LocalizedStringKey($0.titleKey)) } ?? Text("profile.complaint.chooseKindPrompt"),
+                                   isPlaceholder: model.draft.kind == nil, identifier: "profile.complaint.kind") {
+                    focused = nil; complaintPicker = .kind
                 }
-                .frame(minHeight: CYDS.Size.touch)
             }
             CYRevolutTextArea(
                 label: appLocalized("profile.complaint.reason", locale: locale) + " *",
@@ -466,4 +576,10 @@ private struct ProfileComplaintPresentationKey: Hashable {
         if let name = topic.name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty { return Text(verbatim: name) }
         return Text("profile.complaint.unnamed")
     }
+}
+
+/// complaint/index.js `pickerSheet`: which of the two option sheets is open.
+private enum ProfileComplaintPickerSheet: String, Identifiable {
+    case topic, kind
+    var id: String { rawValue }
 }
