@@ -56,6 +56,7 @@ import SwiftUI
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
         }
+        .scrollContentBackground(.hidden)
         .nativeChannelFlowPage()
         .navigationTitle(resource == nil ? nativeWebhookLocalized("d7.webhook.add") : nativeWebhookLocalized("d7.webhook.editor.editTitle")).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button(nativeWebhookLocalized("d7.webhook.cancel")) { model.dismissSheet() }.accessibilityIdentifier("webhook.subscription.cancel") } }

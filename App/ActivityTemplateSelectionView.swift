@@ -125,7 +125,7 @@ import UIKit
                     Text(LocalizedStringKey("status.failed"), tableName: "ActivityTemplateSelection")
                 } actions: { CYStateActions {
                     Button { owner.requestRead(expected: stamp) } label: { Text("action.retry") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("activityTemplate.retry")
                 } }
                 .accessibilityIdentifier("activityTemplate.status")

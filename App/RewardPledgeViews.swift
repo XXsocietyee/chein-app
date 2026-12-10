@@ -1336,6 +1336,9 @@ public struct RewardPledgeReviewItem: Identifiable, Equatable {
             if let state = model.merchantResult?.fields["version.state"] { Text(verbatim: state).accessibilityIdentifier("rewards.pledge.version") }
             if let notice = model.notice { PledgeNoticeText(raw: notice) }
         }
+        // v3 §6: merchant store surface keeps its light grouped ground, painted by the design system.
+        .scrollContentBackground(.hidden)
+        .cyGroupedBackground()
         .onAppear { restoreDraft() }
         .task {
             guard let entry, model.restoredDraft != nil, !model.couponsLoaded, entry.current()?.draft == true else { return }
@@ -1414,6 +1417,8 @@ public struct RewardPledgeReviewItem: Identifiable, Equatable {
             if let notice = model.notice { PledgeNoticeText(raw: notice) }
             if let item = model.machine.serviceCase { Text(item.readable).accessibilityIdentifier("rewards.pledge.case") }
         }
+        .scrollContentBackground(.hidden)
+        .cyGroupedBackground()
         .task {
             guard let entry, entry.current()?.preview == true, !model.awardsLoaded else { return }
             await model.loadStoreAwards(entry: entry)
@@ -1479,6 +1484,8 @@ public struct RewardPledgeReviewItem: Identifiable, Equatable {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .cyGroupedBackground()
         .navigationTitle("rewards.pledge.freeze").navigationBarTitleDisplayMode(.inline)
         .task {
             scoped = await entry.access() != nil

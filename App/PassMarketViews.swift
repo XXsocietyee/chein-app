@@ -985,18 +985,12 @@ struct PassDetailView: View {
             Text("mp.pass.buy.requote")
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
-            Button(action: onRetry) { Text("action.retry").frame(maxWidth: .infinity) }
-                .buttonStyle(.cy(.primary))
-                .accessibilityIdentifier("passDetail.requote")
+            barPrimary("action.retry", identifier: "passDetail.requote") { onRetry() }
         case .signIn:
-            Button { onSignIn?() } label: { Text("mp.pass.buy.signIn").frame(maxWidth: .infinity) }
-                .buttonStyle(.cy(.primary))
-                .accessibilityIdentifier("passDetail.signIn")
+            barPrimary("mp.pass.buy.signIn", identifier: "passDetail.signIn") { onSignIn?() }
         case .checkout(let activityID, let ticketID):
             if let activityID, let onOpenCheckout {
-                Button { onOpenCheckout(activityID, ticketID) } label: { Text("mp.pass.buy.checkout").frame(maxWidth: .infinity) }
-                    .buttonStyle(.cy(.primary))
-                    .accessibilityIdentifier("passDetail.checkout")
+                barPrimary("mp.pass.buy.checkout", identifier: "passDetail.checkout") { onOpenCheckout(activityID, ticketID) }
             } else {
                 Text("mp.pass.buy.useCheckout").font(.subheadline).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 44)
@@ -1020,6 +1014,13 @@ struct PassDetailView: View {
             }
             MPGatedNote(text: Text("mp.gate.purchase"), identifier: "passDetail.purchaseOff")
         }
+    }
+
+    /// v3 §5: the bar's one white primary — each buy state shows at most one action.
+    private func barPrimary(_ title: LocalizedStringKey, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text(title).frame(maxWidth: .infinity) }
+            .buttonStyle(.cy(.primary))
+            .accessibilityIdentifier(identifier)
     }
 }
 
@@ -1210,23 +1211,19 @@ struct PassGiftClaimView: View {
         } actions: { CYStateActions {
             if failedReason == nil {
                 // MP gf__bar: 领取 / 查看 / 还在确认结果 (`market/gift/index.wxml:21-27`). MKT-3-1: no app-only gate.
-                if claimed {
-                    Button(action: onOpenGifts) { Text("mp.gift.view") }
-                        .buttonStyle(.cy(.primary))
-                        .accessibilityIdentifier("passGift.view")
-                } else {
-                    Button {
+                // v3 §5: one white primary — 查看 once claimed, otherwise 领取 (spinner in place while claiming).
+                Button {
+                    if claimed {
+                        onOpenGifts()
+                    } else {
                         guard !state.claiming else { return }
                         onClaim()
-                    } label: {
-                        ZStack {
-                            Text("mp.gift.claim").opacity(state.claiming ? 0 : 1)
-                            if state.claiming { ProgressView() }
-                        }
                     }
-                    .buttonStyle(.cy(.primary))
-                    .accessibilityIdentifier("passGift.claim")
+                } label: {
+                    Text(claimed ? LocalizedStringKey("mp.gift.view") : LocalizedStringKey("mp.gift.claim"))
                 }
+                .buttonStyle(.cy(.primary, isLoading: !claimed && state.claiming))
+                .accessibilityIdentifier(claimed ? "passGift.view" : "passGift.claim")
             } else {
                 // MP failed bar: secondary 返回 (`market/gift/index.wxml:18-20`).
                 Button { dismiss() } label: { Text("action.back") }
@@ -1510,7 +1507,7 @@ private struct PassOrderRefusedWrites: View {
                     }
                 }
             }
-            .presentationDetents([.medium, .large])
+            .cySheet()
         }
     }
 
@@ -1645,7 +1642,8 @@ extension EnvironmentValues {
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.primary))
+                    // v3 §5: once claimed, 去玩 below is the one white primary.
+                    .buttonStyle(.cy(claimed ? CYButtonVariant.secondary : .primary))
                     .padding(.horizontal, CYDS.Space.pageX)
                     .disabled(working || code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityLabel(Text("platformCode.submit"))

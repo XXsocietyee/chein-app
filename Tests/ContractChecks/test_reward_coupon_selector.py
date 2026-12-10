@@ -34,7 +34,7 @@ class RewardCouponSelectorContracts(unittest.TestCase):
         self.assertEqual(order, sorted(order))
         for state in ["case .loading:", "case .failed:", '"rewardCoupon.retry"', "visible.isEmpty", "ForEach(visible)"]:
             self.assertIn(state, body)
-        self.assertIn(".presentationDetents([.medium, .large])", self.view)
+        self.assertIn(".cyCardSheet(isPresented: $presented)", self.view)  # v3 §10.1 switching pop-up = floating card
         self.assertNotIn(".font(.system(size:", self.view)
 
     def test_three_mp_callers_use_the_selector_when_the_session_supplies_it(self):

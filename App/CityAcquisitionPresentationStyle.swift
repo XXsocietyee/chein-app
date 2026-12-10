@@ -30,16 +30,15 @@ struct CityAcquisitionMetadataRow: View {
 
 struct CityAcquisitionPrimaryAction: ViewModifier {
     var destructive = false
-    @Environment(\.themeDomain) private var domain
     func body(content: Content) -> some View {
-        content.buttonStyle(.borderedProminent).controlSize(.large).frame(minHeight: 44)
-            .tint(destructive ? .red : Theme.Color.accent(in: domain))
+        // v3 §5: the white primary capsule, or the red destructive one.
+        content.buttonStyle(.cy(destructive ? CYButtonVariant.destructive : .primary))
     }
 }
 
 struct CityAcquisitionSecondaryAction: ViewModifier {
     func body(content: Content) -> some View {
-        content.buttonStyle(.bordered).controlSize(.regular).frame(minHeight: 44)
+        content.buttonStyle(.cy(.secondary, fullWidth: false))
     }
 }
 

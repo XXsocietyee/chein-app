@@ -123,6 +123,8 @@ struct PrivacyProtectionView: View {
             SessionLocationHoldsSection()
             if !granted { UsageConsentSignInRequirement(market: market, policy: policy, granted: $granted) }
         }
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .navigationTitle(Text("authEntry.privacy.title", tableName: "AuthEntry")).navigationBarTitleDisplayMode(.inline)
         .cySheet(item: $document) { sheet in Group {
             NavigationStack {

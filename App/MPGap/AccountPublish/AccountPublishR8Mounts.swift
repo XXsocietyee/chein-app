@@ -703,6 +703,8 @@ enum ProjectEditLook {
                 .accessibilityIdentifier("projectEdit.look.textFx")
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .disabled(readOnly)
         .navigationTitle(Text("fixr8.look.title"))
         .navigationBarTitleDisplayMode(.inline)

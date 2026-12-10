@@ -48,8 +48,7 @@ struct NativeQRScanner: View {
             } description: {
                 Text("scanner.permission.hint")
             } actions: { CYStateActions {
-                Button("scanner.allowCamera") { session.requestPermission() }
-                    .buttonStyle(.borderedProminent)
+                stateAction("scanner.allowCamera") { session.requestPermission() }
                     .disabled(!session.isActive)
             } }
         case .denied:
@@ -58,13 +57,12 @@ struct NativeQRScanner: View {
             } description: {
                 Text("scanner.denied.hint")
             } actions: { CYStateActions {
-                Button("scanner.openSettings") {
+                stateAction("scanner.openSettings") {
                     // This fixed system URL is unrelated to any scanned content.
                     if let url = URL(string: UIApplication.openSettingsURLString) {
                         openURL(url)
                     }
                 }
-                .buttonStyle(.borderedProminent)
                 .accessibilityLabel(Text("scanner.openSettings"))
                 .accessibilityValue(Text("scanner.denied.title"))
                 .accessibilityHint(Text("scanner.denied.hint"))
@@ -84,8 +82,7 @@ struct NativeQRScanner: View {
             } description: {
                 Text("scanner.unavailable.hint")
             } actions: { CYStateActions {
-                Button("action.retry") { session.retry() }
-                    .buttonStyle(.borderedProminent)
+                stateAction("action.retry") { session.retry() }
                     .disabled(!session.isActive)
             } }
         case .ready:
@@ -98,6 +95,12 @@ struct NativeQRScanner: View {
         case .finished:
             ProgressView("scanner.finishing")
         }
+    }
+
+    /// The state view's one white primary (v3 §5); each scanner state shows at most one.
+    private func stateAction(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.cy(.primary, fullWidth: false))
     }
 
     private var camera: some View {

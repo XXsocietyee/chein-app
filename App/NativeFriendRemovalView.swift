@@ -89,6 +89,8 @@ import SwiftUI
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .navigationTitle(Text("friendRemoval.title", tableName: "NativeFriendRemoval"))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("friendRemoval.home")

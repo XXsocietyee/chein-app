@@ -219,8 +219,8 @@ struct RegistrationSheetView: View {
         .environment(\.registrationPayMethodChoice, effectivePayMethod)
         .modifier(RegistrationSelectionHaptics(ticket: flow.selectedTicketID, participant: flow.selectedParticipantID,
                                                consented: flow.consented))
-        .sheet(isPresented: $showingTicketSheet) { ticketSheetContent }
-        .sheet(isPresented: $showingParticipantSheet, onDismiss: {
+        .cySheet(isPresented: $showingTicketSheet) { ticketSheetContent }
+        .cySheet(isPresented: $showingParticipantSheet, onDismiss: {
             if addAfterParticipantSheet { addAfterParticipantSheet = false; showingAddParticipant = true }
         }) { participantSheetContent }
         .overlay { systemDialogs }
@@ -296,7 +296,7 @@ struct RegistrationSheetView: View {
             }
         }
         .themeDomain(.player)
-        .presentationDetents([.medium, .large])
+        .cySheet()
     }
     /// R10-PC-C-N8: 选择参与人信息 as an OLED Dark sheet.
     /// MP baoming.wxml:283-309 order: loading / 加载失败 + 重试 → rows → 还没有参与人信息 (新增参与人信息) → footer 管理参与人信息.
@@ -357,7 +357,7 @@ struct RegistrationSheetView: View {
             }
         }
         .themeDomain(.player)
-        .presentationDetents([.medium, .large])
+        .cySheet()
     }
     private var canAddParticipant: Bool {
         guard let participantReader, let participantCoordinator, participantReader.isConfigured,
@@ -950,8 +950,15 @@ struct RegistrationSheetView: View {
                 payMethodBarRow
                 // MP baoming.wxml:325-328 bmbottom_box / cy-consent-check: separate, never pre-checked sharing consent (PIPL Art. 23).
                 if flow.creationPolicy.permitsCreation {
-                    Toggle(LocalizedStringKey("registration.r3.hostShareConsent"), isOn: Binding(get: { flow.consented }, set: flow.setConsent))
-                        .toggleStyle(RegistrationConsentCheckboxStyle())
+                    // v3 §4.1: the native green switch (never pre-checked); the label keeps the consent sentence.
+                    Toggle(isOn: Binding(get: { flow.consented }, set: flow.setConsent)) {
+                        Text(LocalizedStringKey("registration.r3.hostShareConsent"))
+                            .cyText(.caption)
+                            .foregroundStyle(flow.consented ? CYDS.Tone.text : CYDS.Tone.text2)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                        .frame(minHeight: CYDS.Size.touch)
                         .disabled(!flow.canEdit)
                         .accessibilityIdentifier("registration.form.consent")
                 }
@@ -1742,31 +1749,6 @@ private struct RegistrationTicketCard: View {
             .padding(.vertical, 3)
             .background(CYDS.Tone.raised, in: Capsule())
             .padding(.top, 2)
-    }
-}
-
-/// Explicit consent checkbox row matching MP `cy-consent-check` (never pre-checked, full-row 44pt+ tap target,
-/// keeps SwiftUI `Toggle` switch accessibility role for `registration.form.consent`).
-private struct RegistrationConsentCheckboxStyle: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Button {
-            configuration.isOn.toggle()
-        } label: {
-            HStack(alignment: .top, spacing: CYDS.Space.x2) {
-                Image(systemName: configuration.isOn ? "checkmark.circle.fill" : "circle")
-                    .cyText(.body)
-                    .foregroundStyle(configuration.isOn ? CYDS.Tone.text : CYDS.Tone.text3)
-                    .accessibilityHidden(true)
-                configuration.label
-                    .cyText(.caption)
-                    .foregroundStyle(configuration.isOn ? CYDS.Tone.text : CYDS.Tone.text2)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .frame(minHeight: CYDS.Size.touch, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }
 

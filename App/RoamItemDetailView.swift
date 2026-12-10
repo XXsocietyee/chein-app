@@ -217,7 +217,11 @@ struct RoamItemDetailView: View {
             case .event(let event): eventContent(event)
             case .player(let player): playerContent(player)
             }
-        }.cyGroupedSurface()
+        }
+        .cyGroupedSurface()
+        // std-refs Liquid Dark: the list floats on the black canvas + ambient glow.
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
     }
     @ViewBuilder private func placeContent(_ place: RoamPlace) -> some View {
         if eventScope != nil, currentPlace == place {
@@ -714,7 +718,7 @@ private struct RoamItemDetailStack<Content: View>: View {
                 voucherScrollView
             }
         }
-        .background(CYDS.Tone.bg.ignoresSafeArea())
+        .cyLiquidCanvas()
         .cyPlainPlayer()
         .cyPageTitle("roam.citynodeCode.title")
         .cyTransparentEdgeNav()
@@ -743,7 +747,8 @@ private struct RoamItemDetailStack<Content: View>: View {
                     } label: {
                         Text("action.back")
                     }
-                    .buttonStyle(.cy(.primary))
+                    // Going back is not the screen's commit: the capsule secondary (the copy CTA owns the primary).
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("roam.citynodeCode.missingBack")
                 }
                 .frame(maxWidth: .infinity)
@@ -843,6 +848,7 @@ private struct RoamItemDetailStack<Content: View>: View {
                 Image(systemName: "exclamationmark.triangle")
                     .cyText(.pageTitle)
                     .foregroundStyle(CYDS.Tone.danger)
+                    .accessibilityHidden(true)
                 Text("roam.citynodeCode.qrFailed")
                     .cyText(.bodyCompact)
                     .foregroundStyle(CYDS.Tone.text2)

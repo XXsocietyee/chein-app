@@ -40271,6 +40271,23 @@
         }
       }
     },
+    "club.management.refreshing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updating join requests…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在更新入会申请…"
+          }
+        }
+      }
+    },
     "club.management.reject": {
       "localizations": {
         "en": {
@@ -40444,6 +40461,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在显示上次名单，请刷新后再审核申请或管理成员。"
+          }
+        }
+      }
+    },
+    "club.management.stat.members" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Members"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成员"
+          }
+        }
+      }
+    },
+    "club.management.stat.open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "公开"
+          }
+        }
+      }
+    },
+    "club.management.stat.pending" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pending"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待审批"
+          }
+        }
+      }
+    },
+    "club.management.stat.policy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Joining"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入会方式"
+          }
+        }
+      }
+    },
+    "club.management.stat.review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By review"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需审核"
           }
         }
       }
@@ -104198,6 +104300,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "下次再来"
+          }
+        }
+      }
+    },
+    "externalGame.index.notice %@ %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTML and JavaScript only. No native code is downloaded. Bridge %1$@ allows only %2$@. Monetization is NONE. A submission still pending is escalated after the server review window (default 3 days, reason REVIEW_TIMEOUT). A game that leaves the approved catalog is removed from this device on the next launch. A report stays open until the server marks it resolved."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅 HTML / JavaScript，不下载原生代码。桥接 %1$@ 只开放 %2$@。收费为 NONE。仍在待审核的提交会在服务器审核窗口后升级（默认 3 天，原因 REVIEW_TIMEOUT）。已从已通过目录下架的游戏会在下次启动时从本机删除。举报保持未处理，直到服务器标为已解决。"
           }
         }
       }
@@ -238363,6 +238482,23 @@
         }
       }
     },
+    "playerGap.card.renameNetwork" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Network hiccup. Try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网络异常，请重试"
+          }
+        }
+      }
+    },
     "playerGap.card.renamePlaceholder": {
       "extractionState": "manual",
       "localizations": {
@@ -283466,6 +283602,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "投诉内容确认"
+          }
+        }
+      }
+    },
+    "profile.complaint.signInAgain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please sign in again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请重新登录"
           }
         }
       }
@@ -345495,6 +345648,57 @@
         }
       }
     },
+    "square.cloud.announce.on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已开启"
+          }
+        }
+      }
+    },
+    "square.cloud.announce.regular" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regular post"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "普通动态"
+          }
+        }
+      }
+    },
+    "square.cloud.announce.set" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post as an announcement"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设为公告"
+          }
+        }
+      }
+    },
     "square.cloud.authorMenu": {
       "extractionState": "manual",
       "localizations": {
@@ -391157,6 +391361,22 @@
         }
       }
     },
+    "verificationCode.voucher.loadingQR" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading the QR code"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "二维码加载中"
+          }
+        }
+      }
+    },
     "walking.accuracy": {
       "extractionState": "manual",
       "localizations": {
@@ -427853,6 +428073,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "重试保存原完整项目草稿"
+          }
+        }
+      }
+    },
+    "nativeComponentAuthor.choice.unsetKeepsOriginal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not set (keeps original meaning)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未配置（保留原语义）"
+          }
+        }
+      }
+    },
+    "nativeComponentAuthor.operation.add" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ADD · Add to the original attribute"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ADD · 加减原属性"
+          }
+        }
+      }
+    },
+    "nativeComponentAuthor.operation.clamp" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLAMP · Original defined range"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLAMP · 原定义范围"
+          }
+        }
+      }
+    },
+    "nativeComponentAuthor.operation.max" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MAX · Original attribute upper bound"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MAX · 原属性上限操作"
+          }
+        }
+      }
+    },
+    "nativeComponentAuthor.operation.min" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MIN · Original attribute lower bound"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MIN · 原属性下限操作"
+          }
+        }
+      }
+    },
+    "nativeComponentAuthor.operation.reset" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RESET · Original initial value"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RESET · 原定义初始值"
           }
         }
       }

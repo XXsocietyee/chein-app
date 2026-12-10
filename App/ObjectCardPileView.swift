@@ -56,11 +56,17 @@ import SwiftUI
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("objects.pile")
         }
-        .fullScreenCover(item: $fly) { item in
-            ObjectCardFlyCover(item: item, flown: $flyOn, onOpen: { openFlownCard() }, onClose: { closeFly() })
-                .presentationBackground(.clear)
-                .environment(\.objectCardMedia, media)
+        .cyFullScreenGlassCover(isPresented: flyPresented) {
+            if let item = fly {
+                ObjectCardFlyCover(item: item, flown: $flyOn, onOpen: { openFlownCard() }, onClose: { closeFly() })
+                    .environment(\.objectCardMedia, media)
+            }
         }
+    }
+
+    /// Tier-3 glass cover bound to the flown card; a drag-down dismissal clears it like `dismissFly`.
+    private var flyPresented: Binding<Bool> {
+        Binding(get: { fly != nil }, set: { if !$0 { dismissFly() } })
     }
 
     private var cardKey: String {

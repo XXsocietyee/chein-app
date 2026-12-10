@@ -184,6 +184,7 @@ struct RoamSessionToolsSheetView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
         .navigationTitle(Text("roamTools.more.settings"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { locationStatus = CLLocationManager().authorizationStatus }
@@ -226,22 +227,13 @@ struct RoamSessionToolsSheetView: View {
             }
         }
         .cySheet(isPresented: $presenceConsentShown) {
-            CYSheet("roamTools.presence.consentTitle", onClose: { presenceConsentShown = false }) {
-                Text("roamTools.presence.disclosure")
-                    .cyText(.body)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } footer: {
-                VStack(spacing: CYDS.Space.x2) {
-                    Button("roamTools.presence.agree") {
-                        presenceConsentShown = false
-                        Task { await submit(true, apply) }
-                    }
-                    .buttonStyle(.cy(.primary, .l))
-                    Button("roamTools.presence.notNow") { presenceConsentShown = false }
-                        .buttonStyle(.cy(.secondary, .l))
-                }
-            }
+            RoamPresenceConsentSheet(
+                onAgree: {
+                    presenceConsentShown = false
+                    Task { await submit(true, apply) }
+                },
+                onNotNow: { presenceConsentShown = false }
+            )
         }
     }
 
@@ -311,6 +303,28 @@ struct RoamSessionToolsSheetView: View {
 
 /// MP pages/roam/index.wxml roam-rules (原型 howtoScreen): 怎么玩 — one lede, three rows, one footnote.
 /// The reveal radius is the one the session uses (MP `REVEAL_M` = 55, `RoamLiveSessionController` reveal grid).
+/// 附近的人位置分享 consent: its own sheet screen, so 同意 is that screen's one white primary (v3 §5).
+private struct RoamPresenceConsentSheet: View {
+    let onAgree: () -> Void
+    let onNotNow: () -> Void
+
+    var body: some View {
+        CYSheet("roamTools.presence.consentTitle", onClose: onNotNow) {
+            Text("roamTools.presence.disclosure")
+                .cyText(.body)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } footer: {
+            VStack(spacing: CYDS.Space.x2) {
+                Button("roamTools.presence.agree", action: onAgree)
+                    .buttonStyle(.cy(.primary, .l))
+                Button("roamTools.presence.notNow", action: onNotNow)
+                    .buttonStyle(.cy(.secondary, .l))
+            }
+        }
+    }
+}
+
 struct RoamLiveHowToView: View {
     static let revealMeters = 55
 

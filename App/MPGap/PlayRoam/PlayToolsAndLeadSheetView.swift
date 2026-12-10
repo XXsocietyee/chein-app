@@ -360,6 +360,8 @@ public struct PlayToolsAndLeadSheetView: View {
                     .accessibilityIdentifier("playTools.pref.reduceMotion")
                 }
             }
+            .scrollContentBackground(.hidden)
+            .cyLiquidCanvas()
             .navigationTitle(Text("playTools.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -93,10 +93,10 @@ import UIKit
         .task(id: session.sessionRevision) { await session.nativePlatformRuntime?.reconcileOwnedRequests() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in session.nativePlatformRuntime?.clockChanged() }
         .cySheet(isPresented: Binding(get: { session.playNativeDeviceProvider.showingCamera }, set: { if !$0 { session.playNativeDeviceProvider.cancel() } })) {
-            PlayNativeCameraSheet(provider: session.playNativeDeviceProvider).ignoresSafeArea()
+            PlayNativeCameraSheet(provider: session.playNativeDeviceProvider).ignoresSafeArea().cySheet(detents: [.large])
         }
         .cySheet(isPresented: Binding(get: { session.playNativeDeviceProvider.showingLibraryPicker }, set: { if !$0 { session.playNativeDeviceProvider.cancel() } })) {
-            PlayKitNativePhotoLibrarySheet(provider: session.playNativeDeviceProvider)
+            PlayKitNativePhotoLibrarySheet(provider: session.playNativeDeviceProvider).cySheet(detents: [.large])
         }
         .onChange(of: session.sessionRevision) { _, _ in session.playNativeDeviceProvider.cancel() }
         .onChange(of: scenePhase) { _, phase in if phase == .background { session.nativePlatformRuntime?.suspendMotion() }; if phase == .active { Task { await session.nativePlatformRuntime?.reconcileOwnedRequests() } }; if phase == .background || (phase != .active && !session.playNativeDeviceProvider.authorizationInFlight) { session.playNativeDeviceProvider.cancel() } }

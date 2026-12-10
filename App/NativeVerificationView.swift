@@ -95,11 +95,14 @@ extension EnvironmentValues {
                 if !flow.canDispatch { Text("verification.dispatchDisabled").font(.footnote).foregroundStyle(.secondary) }
             }
         }
+        // Merchant 核销 keeps the domain's grouped surface (light palette under the merchant root).
+        .cyGroupedSurface()
         .navigationTitle("verification.title").navigationBarTitleDisplayMode(.inline)
         .privacySensitive().scrollDismissesKeyboard(.interactively)
         .task(id: flow.scope) { raw = ""; await flow.activate() }
         .cySheet(isPresented: $camera) {
             NativeQRScanner { value in raw = ""; Task { await flow.prepare(raw: value) } }
+                .cySheet(detents: [.large])
         }
         .cySheet(item: Binding(get: { flow.review }, set: { if $0 == nil { flow.cancelReview() } })) { review in
             NativeVerificationReviewView(review: review, canConfirm: flow.canConfirm,
@@ -208,8 +211,10 @@ enum NativeVerificationOutcome: Equatable {
                         .accessibilityIdentifier("verification.confirm")
                     if !canConfirm { Text("verification.dispatchDisabled").font(.footnote) }
                 }
-            }.navigationTitle("verification.review").navigationBarTitleDisplayMode(.inline)
+            }
+            .cyGroupedSurface()
+            .navigationTitle("verification.review").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.cancel", action: cancel) } }
-        }.presentationDetents([.large]).privacySensitive()
+        }.cySheet(detents: [.large]).privacySensitive()
     }
 }

@@ -369,7 +369,8 @@ struct UGCReportSheet: View {
                 .padding(.horizontal, CYSpacing.pageHorizontal)
                 .padding(.vertical, CYSpacing.lg)
             }
-            .background(CYColor.bgPage)
+            // Liquid Dark: the report form floats on the black canvas with its warm glow.
+            .cyLiquidCanvas()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button {
@@ -385,6 +386,7 @@ struct UGCReportSheet: View {
                 await reloadCapabilities()
             }
         }
+        .cySheet(detents: [.large])
     }
 
     @ViewBuilder
@@ -397,7 +399,7 @@ struct UGCReportSheet: View {
                 detail: "ugc.safety.submitted.subtitle",
                 detailVerbatim: completedMessage?.isEmpty == false ? completedMessage : nil
             )
-            CYPillButton("ugc.safety.close", style: .primary, tableName: "UGCSafety") {
+            primaryPill("ugc.safety.close") {
                 dismiss()
             }
         }
@@ -482,12 +484,7 @@ struct UGCReportSheet: View {
                     .foregroundStyle(CYColor.dangerText)
             }
 
-            CYPillButton(
-                "ugc.safety.submit",
-                style: .primary,
-                systemImage: "paperplane.fill",
-                tableName: "UGCSafety"
-            ) {
+            primaryPill("ugc.safety.submit", systemImage: "paperplane.fill") {
                 Task { await submit() }
             }
             .disabled(submitting || selectedReason == nil)
@@ -499,6 +496,11 @@ struct UGCReportSheet: View {
                 .foregroundStyle(CYColor.textTertiary)
                 .accessibilityIdentifier("ugc.safety.moderation.notice")
         }
+    }
+
+    /// v3 §5: the sheet's one white primary — 提交举报 on the form, 关闭 once the report is sent (never both).
+    private func primaryPill(_ title: LocalizedStringKey, systemImage: String? = nil, action: @escaping () -> Void) -> some View {
+        CYPillButton(title, style: .primary, systemImage: systemImage, tableName: "UGCSafety", action: action)
     }
 
     private var canOfferBlock: Bool {

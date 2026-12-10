@@ -27,6 +27,8 @@ import SwiftUI
                 currentBody
             }
         }
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .navigationTitle(text("renewal.title"))
         .navigationBarTitleDisplayMode(.inline)
         .themeDomain(.player)

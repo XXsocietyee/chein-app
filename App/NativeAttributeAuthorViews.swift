@@ -418,6 +418,8 @@ private func attributeHeader(_ key: String) -> some View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .navigationTitle(row.label.isEmpty ? nativeAttributeText("nativeAttribute.add") : row.label)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { if editable { EditButton() } }

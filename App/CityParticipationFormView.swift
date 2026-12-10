@@ -110,8 +110,7 @@ struct CityParticipationContent: View {
                         CYBusyLabel(busy: display.busy) { Text("确认提交") }
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary))
                     .disabled(!display.canPrepare || display.busy)
                     .accessibilityIdentifier("city.participation.confirmOriginal")
                     CYPillButton("取消", style: .tertiary, action: cancel).disabled(display.busy)

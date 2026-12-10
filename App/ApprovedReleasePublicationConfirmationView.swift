@@ -21,8 +21,9 @@ import SwiftUI
                 }
             }
             .p04LifecycleSurface()
+            .scrollContentBackground(.hidden)
             .cyHeroScreen()
-            .cyDomainPageBackground()
+            .cyLiquidCanvas()
             .cyHaptic(.impactMedium, trigger: primaryPulse)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

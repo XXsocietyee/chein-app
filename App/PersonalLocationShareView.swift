@@ -160,6 +160,8 @@ import SwiftUI
         }
         // Native Form/navigation preserve safe areas and Dynamic Type; no fixed-height content cards.
         .buttonStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .cyHeroScreen()
         .task(id: recipientId) {
             if let recipientId { await coordinator.prepare(recipientId: recipientId) }

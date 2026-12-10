@@ -325,7 +325,7 @@ enum NativeWebhookSheet: String, Identifiable {
             } else {
                 ContentUnavailableView(nativeWebhookLocalized("d7.webhook.confirm.expired"), systemImage: "clock.arrow.circlepath").listRowBackground(Color.clear)
             }
-        }
+        }.scrollContentBackground(.hidden).cyGroupedBackground()
         .nativeChannelFlowPage()
         .navigationTitle((model.coordinator?.confirmation).map { nativeWebhookConfirmationCopy($0).title } ?? nativeWebhookLocalized("d7.webhook.confirm.title")).navigationBarTitleDisplayMode(.inline)
         .interactiveDismissDisabled(model.coordinator?.busy == true)
@@ -370,7 +370,7 @@ enum NativeWebhookSheet: String, Identifiable {
                     .accessibilityIdentifier("webhook.recovery.prepare")
                 }
             } else { ContentUnavailableView(nativeWebhookLocalized("d7.webhook.resume.none"), systemImage: "tray").listRowBackground(Color.clear) }
-        }
+        }.scrollContentBackground(.hidden).cyGroupedBackground()
         .nativeChannelFlowPage()
         .navigationTitle(nativeWebhookLocalized("d7.webhook.resume.title")).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button(nativeWebhookLocalized("d7.webhook.cancel")) { model.dismissSheet() } } }
