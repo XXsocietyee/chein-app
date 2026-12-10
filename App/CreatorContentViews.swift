@@ -16,6 +16,18 @@ import SwiftUI
         revision &+= 1
     }
 }
+/// MP myproject STATE_VARIANT: running 成功 · pending 警示 · notStarted 信息 · rejected 危险 · draft / completed / offline 中性.
+fileprivate enum CreatorProjectStateTone {
+    static func tone(_ state: String?) -> CYStatusTone {
+        switch state {
+        case "running": return .success
+        case "pending": return .warning
+        case "notStarted": return .info
+        case "rejected": return .danger
+        default: return .neutral
+        }
+    }
+}
 struct CreatorContentLoadKey: Hashable {
     let scope: UUID
     let configured: Bool
@@ -116,72 +128,84 @@ private struct CreatorContentIssueView: View {
             if query.type == "template", let shelf = templateShelf, reader.isAuthenticated, reader.isConfigured {
                 shelf.make(AnyView(typeTabs.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)))
             } else {
-                List {
-                    if reader.isOfflineExample { Label("creatorContent.offlineExample", systemImage: "testtube.2").foregroundStyle(CYColor.warningText) }
-                    if !reader.isAuthenticated { issue(.login) }
-                    else if !reader.isConfigured { issue(.notConfigured) }
-                    else {
-                        // Mini-program myproject: three underline tabs 主题 / 活动 / 模板, no owner or state filters.
-                        Section {
-                            typeTabs
-                                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                        }
-                        if let mutation, reader.isAuthenticated {
-                            MyProjectMutationStrip(model: mutation) { Task { await refresh() } }
-                        }
-                        // Mini myproject template tab reads the separate api/template/my-list own-shelf, never project/my rows.
-                        if query.type == "template" { MyProjectTemplateTabSection(shelf: templateShelf) }
-                        else if model.state.isLoading, let kept = model.stale,
-                                MyProjectSyncPort.keepsStaleRows(isLoading: true, previousQuery: kept.query, currentQuery: query,
-                                                                previousScope: kept.scope, currentScope: key.scope) {
-                            Text("myProject.syncing").font(.footnote).foregroundStyle(.secondary)
-                                .accessibilityAddTraits(.updatesFrequently).accessibilityIdentifier("myProject.syncing")
-                            ForEach(MyProjectListPresentation.sorted(kept.value.rows)) { project in
-                                card(project).allowsHitTesting(false)
+                // pp8 (MP myproject/index.wxml): one scroll page on the Liquid canvas. Top to bottom: 主题 / 活动 / 模板
+                // tabs (shown in every state, as the MP draws `mp-tabs` above its auth gate), then exactly one state
+                // or the project cards, then 仅显示最近 200 条.
+                ScrollView {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                        if reader.isOfflineExample { Label("creatorContent.offlineExample", systemImage: "testtube.2").foregroundStyle(CYColor.warningText) }
+                        // Mini-program myproject: three tabs 主题 / 活动 / 模板, no owner or state filters.
+                        typeTabs
+                        if !reader.isAuthenticated { issue(.login) }
+                        else if !reader.isConfigured { issue(.notConfigured) }
+                        else {
+                            if let mutation, reader.isAuthenticated {
+                                MyProjectMutationStrip(model: mutation) { Task { await refresh() } }
                             }
-                        }
-                        else if model.state.isLoading || model.state.loadedScope != key.scope {
-                            // MP myproject cy-empty kind=loading title 项目加载中 (visible words, not a silent skeleton).
-                            ContentUnavailableView {
-                                Label { Text("myProject.loading") } icon: { ProgressView() }
-                            }
-                            .accessibilityIdentifier("myProject.loading")
-                            .listRowBackground(Color.clear)
-                        }
-                        else if let failure = model.state.visibleIssue(scope: key.scope) { issue(failure) }
-                        else if let page = model.state.visibleValue(scope: key.scope) {
-                            if page.rows.isEmpty { MyProjectEmptyView(type: query.type) }
-                            let rowScope = key.scope
-                            // PC-D-1-5: no 发布单场活动 row above a non-empty list (MP owner ruling m693; the empty state keeps it).
-                            ForEach(MyProjectListPresentation.sorted(page.rows)) { project in
-                                if let destination = project.destination {
-                                    Button {
-                                        guard model.state.loadedScope == rowScope, reader.scope == rowScope, reader.isAuthenticated,
-                                              model.state.visibleValue(scope: rowScope)?.rows.contains(project) == true else { return }
-                                        if let onOpenProject { onOpenProject(project, rowScope, entryScope) } else { onOpen(destination) }
-                                    } label: { card(project) }
-                                        .buttonStyle(.plain)
-                                        .accessibilityIdentifier("creatorContent.project.\(project.id)")
-                                        .contextMenu { MyProjectRowOperationsMenu(project: project) }
-                                        .overlay(alignment: .topTrailing) { MyProjectRowMoreButton(project: project) }
-                                    MyProjectSaveAsTemplateEntry(project: project) { Task { await refresh() } }
-                                    MyProjectAuditEntry(project: project)
-                                } else {
-                                    card(project)
+                            // Mini myproject template tab reads the separate api/template/my-list own-shelf, never project/my rows.
+                            if query.type == "template" { MyProjectTemplateTabSection(shelf: templateShelf) }
+                            else if model.state.isLoading, let kept = model.stale,
+                                    MyProjectSyncPort.keepsStaleRows(isLoading: true, previousQuery: kept.query, currentQuery: query,
+                                                                    previousScope: kept.scope, currentScope: key.scope) {
+                                // MP `mp-refreshing` 正在同步最新项目… over the rows it already has.
+                                Text("myProject.syncing").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                                    .frame(maxWidth: .infinity)
+                                    .accessibilityAddTraits(.updatesFrequently).accessibilityIdentifier("myProject.syncing")
+                                ForEach(MyProjectListPresentation.sorted(kept.value.rows)) { project in
+                                    CYGroupedCard { card(project) }.allowsHitTesting(false)
                                 }
                             }
-                            // MP myproject mp-more: 仅显示最近 200 条 closes the list (below the rows).
-                            if page.isTruncated {
-                                Text("creatorContent.truncated").font(.footnote).foregroundStyle(.secondary)
-                                    .frame(maxWidth: .infinity).accessibilityIdentifier("creatorContent.truncated")
+                            else if model.state.isLoading || model.state.loadedScope != key.scope {
+                                // MP myproject cy-empty kind=loading title 项目加载中 (visible words, not a silent skeleton).
+                                ContentUnavailableView {
+                                    Label { Text("myProject.loading") } icon: { ProgressView() }
+                                }
+                                .accessibilityIdentifier("myProject.loading")
+                            }
+                            else if let failure = model.state.visibleIssue(scope: key.scope) { issue(failure) }
+                            else if let page = model.state.visibleValue(scope: key.scope) {
+                                if page.rows.isEmpty { MyProjectEmptyView(type: query.type) }
+                                let rowScope = key.scope
+                                // PC-D-1-5: no 发布单场活动 row above a non-empty list (MP owner ruling m693; the empty state keeps it).
+                                ForEach(MyProjectListPresentation.sorted(page.rows)) { project in
+                                    // MP `mp-card`: one card per project. 另存为模板 / 审核记录 stay inside the same card.
+                                    CYGroupedCard {
+                                        if let destination = project.destination {
+                                            Button {
+                                                guard model.state.loadedScope == rowScope, reader.scope == rowScope, reader.isAuthenticated,
+                                                      model.state.visibleValue(scope: rowScope)?.rows.contains(project) == true else { return }
+                                                if let onOpenProject { onOpenProject(project, rowScope, entryScope) } else { onOpen(destination) }
+                                            } label: { card(project) }
+                                                .buttonStyle(CYGroupedRowPressStyle())
+                                                .accessibilityIdentifier("creatorContent.project.\(project.id)")
+                                                .contextMenu { MyProjectRowOperationsMenu(project: project) }
+                                                .overlay(alignment: .topTrailing) { MyProjectRowMoreButton(project: project) }
+                                            Group {
+                                                MyProjectSaveAsTemplateEntry(project: project) { Task { await refresh() } }
+                                                MyProjectAuditEntry(project: project)
+                                            }
+                                            .padding(.horizontal, CYDS.Space.x4)
+                                        } else {
+                                            card(project)
+                                        }
+                                    }
+                                }
+                                // MP myproject mp-more: 仅显示最近 200 条 closes the list (below the rows).
+                                if page.isTruncated {
+                                    Text("creatorContent.truncated").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                                        .frame(maxWidth: .infinity).accessibilityIdentifier("creatorContent.truncated")
+                                }
                             }
                         }
                     }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.vertical, CYDS.Space.x3)
                 }
-                .listStyle(.insetGrouped)
             }
         }
-        .cyDomainScreen(.topicEditor)
+        // MP myproject: `theme-dark` for the personal entry, `theme-merchant` (light) for scope=MERCHANT.
+        .socialLiquidCanvas()
+        .cyDomainScreen(entryScope == "MERCHANT" ? .topicEditor : .player)
         .cyHideTabBar(true)
         .environment(\.myProjectMerchantScopeAccess, loadedAccess)
         .environment(\.myProjectMutation, loadedAccess.isBrowseOnly ? nil : mutation)
@@ -215,7 +239,9 @@ private struct CreatorContentIssueView: View {
                                 onLogin: rootSignIn.signedOutAction(fallback: rootTabSwitch),
                                 deniedTitleKey: "myProject.accessDenied", failureTitleKey: "myProject.loadFailed") { Task { await refresh() } }
     }
-    /// Mini-program myproject row: cover tile, title (state top-right), hairline, then the stats footer.
+    /// Mini-program myproject `mp-card` (r2-create, "like 我的订单"): cover | head row (pending dot, 档期, state chip;
+    /// the ··· sits over the top-right corner) / title / address, then the footer (待核销 / 承接 / N 报名 · N 浏览).
+    /// Liquid Dark: spacing separates the footer, no hairline; no 主办 / 承办 or owner tag (MP de13d8e3).
     private func card(_ project: CreatorContentProject) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.md) {
             HStack(alignment: .top, spacing: CYSpacing.md) {
@@ -226,27 +252,31 @@ private struct CreatorContentIssueView: View {
                     .clipShape(.rect(cornerRadius: CYRadius.md, style: .continuous)) // image crop only
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    if let state = project.stateText { Text(verbatim: state).font(.footnote).foregroundStyle(.secondary) }
-                    if let type = project.projectTypeText { Text(verbatim: type).font(.subheadline).foregroundStyle(.secondary) }
-                    if title.isEmpty { Text("creatorContent.untitled").font(.headline).fixedSize(horizontal: false, vertical: true) }
-                    else { Text(verbatim: title).font(.headline).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true) }
-                    MyProjectCardMeta(project: project, chinese: locale.language.languageCode?.identifier == "zh")
+                    HStack(alignment: .firstTextBaseline, spacing: CYSpacing.xs) {
+                        MyProjectCardHeadLine(project: project, chinese: locale.language.languageCode?.identifier == "zh")
+                        Spacer(minLength: CYSpacing.xs)
+                        if let state = project.stateText {
+                            CYStatusChip(verbatim: state, tone: CreatorProjectStateTone.tone(project.state))
+                        }
+                    }
+                    .padding(.trailing, CYSpacing.minTouchTarget - CYDS.Space.x2) // room for the ··· corner button
+                    if let type = project.projectTypeText { Text(verbatim: type).cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
+                    if title.isEmpty { Text("creatorContent.untitled").cyText(.cardTitle).fixedSize(horizontal: false, vertical: true) }
+                    else { Text(verbatim: title).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text).fixedSize(horizontal: false, vertical: true) }
+                    MyProjectCardMeta(project: project, chinese: locale.language.languageCode?.identifier == "zh", includesHead: false)
                 }
             }
-            Divider()
-            // Mini-program myproject footer: co-host acceptance text, otherwise always "N 报名 · N 浏览", then the owner identity.
+            // Mini-program myproject footer: co-host acceptance text, otherwise always "N 报名 · N 浏览".
             Group {
                 if let pending = project.pendingVerifyCount { Text("myProject.pendingVerify \(pending)") }
                 else if let acceptance = MyProjectListPresentation.acceptanceText(project) { Text(verbatim: acceptance) }
                 // Missing counts read "—", never 0 (U03-03: unknown is not a default).
                 else { Text("list.stats \(project.signupCountFact.displayText) \(project.viewCountFact.displayText)", tableName: PublishClarityText.table) }
             }
-            .font(.subheadline).foregroundStyle(.secondary)
-            if project.ownerType == "club" || project.ownerType == "merchant" {
-                Text(LocalizedStringKey(project.ownerType == "club" ? "creatorContent.filter.club" : "creatorContent.filter.merchant"))
-                    .font(.subheadline).foregroundStyle(.secondary)
-            }
+            .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
         }
+        .padding(.horizontal, CYDS.Space.x4)
+        .padding(.vertical, CYDS.Space.x2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)

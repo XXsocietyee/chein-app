@@ -209,6 +209,9 @@ enum WalletPayoutCapability {
     @StateObject private var monthModel = WalletPagerScreen()
     @State private var isVisible = false
     @State private var showsMore = false
+    /// pp8 (MP scene-asset-earnings 更多 cy-sheet): a menu row closes the menu, then its page opens on the wallet stack.
+    @State private var morePending: WalletEarningsMoreItem?
+    @State private var moreOpened: WalletEarningsMoreItem?
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var format: WalletFormatting { .init(locale: locale) }
@@ -229,6 +232,12 @@ enum WalletPayoutCapability {
         guard !merchantView, visibility.income, let value = earnings.value, earnings.loadedScope == reader.scope,
               reader.scope != nil else { return false }
         return value.balance.value == 0
+    }
+    /// pp8 (MP scene-asset-earnings/index.wxml:4-16): the four round actions sit under a loaded balance only; while the
+    /// balance loads or fails the page shows just the skeleton / state (MP `_hasCurrentBalance` guards every tap).
+    private var balanceShown: Bool {
+        guard visibility.income else { return true }
+        return earnings.value != nil && reader.isConfigured && earnings.loadedScope == reader.scope && reader.scope != nil
     }
     var body: some View {
         WalletCardScroll {
@@ -255,7 +264,7 @@ enum WalletPayoutCapability {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("wallet.earnings.overview")
             }
-            quickActions
+            if balanceShown { quickActions }
             // MP scene-asset-earnings: the 还没有收益 empty (去发布路线) sits under the action row, not inside the hero.
             if showsZeroBalanceOnly { CYGroupedCard { WalletEarningsEmptyNote() } }
             if !showsZeroBalanceOnly {
@@ -275,9 +284,10 @@ enum WalletPayoutCapability {
                 await loadFunds()
                 await loadMonth()
             }
-            // Liquid Dark: 更多 is a list of links into wallet pages (some with income / expense tabs), so it pushes as
-            // a page on the wallet's stack instead of a sheet holding its own stack.
-            .navigationDestination(isPresented: $showsMore) { moreSheet }
+            // pp8 (MP scene-asset-earnings 更多 = a bottom menu sheet with no title): tier-2 layered sheet of plain rows.
+            // A row closes the menu and its page then pushes on the wallet's stack (no stack inside the sheet).
+            .cyLayeredSheet(isPresented: $showsMore, detents: [.medium], onDismiss: openPendingMore) { moreSheet }
+            .navigationDestination(item: $moreOpened) { item in moreDestination(item) }
             .onDisappear { isVisible = false; earnings.clear(); funds.clear(); monthModel.cancel() }
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active { earnings.clear(); funds.clear() }
@@ -295,11 +305,12 @@ enum WalletPayoutCapability {
     /// prominent action (withdraw), the last opens More.
     @ViewBuilder private var quickActions: some View {
         let items = quickItems
-        if !items.isEmpty {
+        if !items.isEmpty || hasMoreRows {
             // AX sizes: four quarter-width buttons would wrap their labels letter by letter, so they stack full width.
             quickActionLayout {
-                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    item.primary(index == 0)
+                // MP ae-action__ic--primary: only 提现 is the filled circle; with withdrawal off no circle is primary.
+                ForEach(items) { item in
+                    item.primary(item.id == "wallet.withdrawalSupport.open")
                 }
                 WalletQuickAction(title: appLocalized("wallet.more", locale: locale), icon: "ellipsis", id: "wallet.more.open") { showsMore = true }
             }.frame(maxWidth: .infinity)
@@ -320,9 +331,9 @@ enum WalletPayoutCapability {
                 out.append(.init(title: "withdrawal.support.title", icon: "arrow.up.right", id: "wallet.withdrawalSupport.open", destination: { AnyView(WalletWithdrawPermissionGate()) }))
             }
             // FIN-19-2: 提现记录 is a read; only the apply entry follows the withdrawal switch.
-            out.append(.init(title: "wallet.withdrawals", icon: "list.bullet.rectangle", id: "wallet.withdrawals.open", destination: { AnyView(WithdrawalHistoryView(reader: reader)) }))
+            // pp8: MP's round row is 提现 / 明细 / 分析 / 更多; 提现记录 lives in the 更多 menu only.
         }
-        if visibility.income { out.append(.init(title: "wallet.income", icon: "list.bullet.indent", id: "wallet.income.open", destination: { AnyView(incomeDestination) })) }
+        if visibility.income { out.append(.init(title: "pp8.wallet.action.detail", icon: "list.bullet", id: "wallet.income.open", destination: { AnyView(incomeDestination) })) }
         // Source assetcenter/earnings quick row: 提现 / 明细 / 分析 / 更多. Points history moves into 更多.
         if visibility.income { out.append(.init(title: "wallet.analysis.title", icon: "chart.bar.xaxis", id: "wallet.analysis.quick", destination: { AnyView(WalletIncomeAnalysisView(reader: reader)) })) }
         return out
@@ -361,13 +372,22 @@ enum WalletPayoutCapability {
                     // Liquid Dark: rows are separated by spacing, never a divider inside the card.
                     VStack(spacing: 8) {
                         ForEach(monthRows.prefix(3)) { row in
-                            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            // pp8 (MP earnings-overview eo-row): source icon, title, then 「来源 · 日期」, amount right.
+                            let source = WalletEarningsMonthSource(row)
+                            HStack(alignment: .center, spacing: 12) {
+                                Image(systemName: source.icon)
+                                    .font(.body.weight(.medium))
+                                    .frame(width: CYDS.Liquid.rowIcon, height: CYDS.Liquid.rowIcon)
+                                    .background(CYDS.Liquid.iconCircle, in: Circle())
+                                    .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(verbatim: row.changeReason ?? appLocalized("wallet.entry", locale: locale))
+                                    Text(verbatim: row.changeReason ?? appLocalized(String.LocalizationValue(stringLiteral: source.titleKey), locale: locale))
                                         .fixedSize(horizontal: false, vertical: true)
-                                    if let day = WalletIncomeDay.make(row.createTime) {
-                                        WalletIncomeDayText(day: day).font(.subheadline).foregroundStyle(.secondary)
+                                    HStack(spacing: 6) {
+                                        Text(LocalizedStringKey(source.titleKey))
+                                        if let day = WalletIncomeDay.make(row.createTime) { WalletIncomeDayText(day: day) }
                                     }
+                                    .font(.subheadline).foregroundStyle(.secondary)
                                 }
                                 Spacer(minLength: 8)
                                 Text(verbatim: format.signed(row, points: false, income: true) + " " + (row.currency.flatMap { WalletCurrencySymbol.symbol($0, locale: format.locale) } ?? ""))
@@ -459,38 +479,62 @@ enum WalletPayoutCapability {
         .padding(.vertical, 8)
     }
     /// 更多: the navigation rows that are not quick actions (destinations and gates unchanged).
-    private var moreSheet: some View {
-        WalletCardScroll { CYGroupedCard {
-                // R7-PC-D5-2: MP order 本人俱乐部结算 · 个人收款 · 提现记录 · 邀请记录. 分析 is a quick action and 我的资产 is
-                // on the page, so neither repeats here.
-                // Owner 2026-12-01 (v1 without IAP): settlement and payout-receiver rows follow the payout switch.
-                if let clubSettlement, ReleaseMoneyWriteSwitch.payoutEnabled {
-                    walletRow("wallet.more.clubSettlement", icon: "list.bullet", id: "wallet.clubSettlement.open") { clubSettlement() }
-                }
-                if let personalPayout, ReleaseMoneyWriteSwitch.payoutEnabled {
-                    walletRow("wallet.more.personalPayout", icon: "creditcard", id: "wallet.personalPayout.open") { personalPayout() }
-                }
-                if visibility.withdrawalRecords {
-                    walletRow("wallet.withdrawals", icon: "list.bullet.rectangle", id: "wallet.withdrawals.open") { WithdrawalHistoryView(reader: reader) }
-                }
-                if visibility.income, let invitationHistory {
-                    walletRow("social.invites.title", icon: "person.2.badge.plus", id: "wallet.inviteHistory") {
-                        SocialInviteHistoryView(reader: invitationHistory.reader,
-                            squareReader: invitationHistory.squareReader, actions: invitationHistory.actions)
-                            .id(invitationHistory.reader.identity)
-                    }
-                }
-                // FIN-18-1: one 积分明细 contract on every entry, the MP points-history read (`api/points/list`).
-                if visibility.points { walletRow("wallet.points", icon: "star.circle", id: "wallet.points.open") { WalletLedgerView(reader: reader, kind: .assetPoints) } }
-                if visibility.mall { walletRow("wallet.mall", icon: "bag", id: "wallet.mall.open") { WalletProductsView(reader: reader) } }
-        } }
-            .walletLiquidCanvas()
-            .appNavigationTitle(key: "wallet.more").navigationBarTitleDisplayMode(.inline)
+    /// pp8 (MP scene-asset-earnings 更多 cy-sheet, index.wxml:28-39): the menu has no title; rows in MP order
+    /// 本人俱乐部结算 · 个人收款 · 提现记录 · 邀请记录, then the native 积分明细 / 积分商城 entries. Gates unchanged.
+    private var moreItems: [WalletEarningsMoreItem] {
+        var out: [WalletEarningsMoreItem] = []
+        // Owner 2026-12-01 (v1 without IAP): settlement and payout-receiver rows follow the payout switch.
+        if clubSettlement != nil, ReleaseMoneyWriteSwitch.payoutEnabled { out.append(.clubSettlement) }
+        if personalPayout != nil, ReleaseMoneyWriteSwitch.payoutEnabled { out.append(.personalPayout) }
+        if visibility.withdrawalRecords { out.append(.withdrawals) }
+        if visibility.income, invitationHistory != nil { out.append(.invitations) }
+        // FIN-18-1: one 积分明细 contract on every entry, the MP points-history read (`api/points/list`).
+        if visibility.points { out.append(.points) }
+        if visibility.mall { out.append(.mall) }
+        return out
     }
-    private func walletRow<D: View>(_ title: LocalizedStringKey, icon: String, id: String, @ViewBuilder destination: () -> D) -> some View {
-        NavigationLink { destination() } label: { WalletLinkRow(systemImage: icon, title: title) }
-            .buttonStyle(CYPressScaleStyle())
-            .accessibilityIdentifier(id)
+    private var hasMoreRows: Bool { !moreItems.isEmpty }
+    private var moreSheet: some View {
+        ScrollView {
+            CYGroupedCard {
+                ForEach(moreItems) { item in
+                    CYCardRow(systemImage: item.icon, title: item.titleKey, action: { chooseMore(item) })
+                        .accessibilityIdentifier(item.identifier)
+                }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, 16)
+        }
+        .accessibilityIdentifier("wallet.more.menu")
+    }
+    private func chooseMore(_ item: WalletEarningsMoreItem) {
+        morePending = item
+        showsMore = false
+    }
+    private func openPendingMore() {
+        guard let item = morePending else { return }
+        morePending = nil
+        moreOpened = item
+    }
+    @ViewBuilder private func moreDestination(_ item: WalletEarningsMoreItem) -> some View {
+        switch item {
+        case .clubSettlement:
+            if let clubSettlement { clubSettlement() }
+        case .personalPayout:
+            if let personalPayout { personalPayout() }
+        case .withdrawals:
+            WithdrawalHistoryView(reader: reader)
+        case .invitations:
+            if let invitationHistory {
+                SocialInviteHistoryView(reader: invitationHistory.reader,
+                    squareReader: invitationHistory.squareReader, actions: invitationHistory.actions)
+                    .id(invitationHistory.reader.identity)
+            }
+        case .points:
+            WalletLedgerView(reader: reader, kind: .assetPoints)
+        case .mall:
+            WalletProductsView(reader: reader)
+        }
     }
     private func loadMonth() async {
         guard visibility.income, isVisible, scenePhase == .active else { return }
@@ -1546,8 +1590,8 @@ enum WalletLoadAnnouncement {
     }
 }
 
-/// Quick action: a system bordered button with the SF Symbol over a short label (the Contacts action-button pattern).
-/// The primary action is `.borderedProminent` (one per screen); the rest are `.bordered`.
+/// Quick action (pp8, MP scene-asset-earnings ae-action): a round icon button with its short label under it, the
+/// Revolut balance row. The primary action (提现) is the filled circle; the rest are the dark glass circle.
 private struct WalletQuickAction: View {
     let title: LocalizedStringKey
     let icon: String
@@ -1555,6 +1599,7 @@ private struct WalletQuickAction: View {
     var isPrimary = false
     var destination: (() -> AnyView)?
     var action: (() -> Void)?
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = CYDS.Liquid.buttonHeight
     init(title: LocalizedStringKey, icon: String, id: String, destination: @escaping () -> AnyView) {
         self.title = title; self.icon = icon; self.id = id; self.destination = destination
     }
@@ -1563,23 +1608,32 @@ private struct WalletQuickAction: View {
     }
     func primary(_ on: Bool) -> Self { var copy = self; copy.isPrimary = on; return copy }
     private var label: some View {
-        VStack(spacing: 4) {
-            Image(systemName: icon).font(.title3).accessibilityHidden(true)
-            Text(title).font(.caption)
+        VStack(spacing: 8) {
+            Image(systemName: icon)
+                .font(.title3.weight(.medium))
+                .foregroundStyle(isPrimary ? CYDS.Tone.onAccent : CYDS.Tone.text)
+                .frame(width: side, height: side)
+                .background(isPrimary ? CYDS.Tone.accent : CYDS.Liquid.circleFill, in: Circle())
+                .overlay {
+                    if !isPrimary { Circle().strokeBorder(CYDS.Liquid.stroke, lineWidth: CYDS.Size.hairline) }
+                }
+                .accessibilityHidden(true)
+            Text(title).font(.footnote.weight(.medium))
+                .foregroundStyle(CYDS.Tone.text)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-        }.frame(maxWidth: .infinity)
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
     }
     @ViewBuilder private var control: some View {
         if let destination { NavigationLink { destination() } label: { label }.questifyHidesLinkIndicator() }
         else { Button { action?() } label: { label } }
     }
     var body: some View {
-        Group {
-            if isPrimary { control.buttonStyle(.cy(.primary)) }
-            else { control.buttonStyle(.cy(.secondary)) }
-        }
-        .accessibilityIdentifier(id)
+        control
+            .buttonStyle(CYLiquidPressStyle())
+            .accessibilityIdentifier(id)
     }
 }
 extension WalletQuickAction: Identifiable {}
@@ -1598,6 +1652,59 @@ private struct WalletLinkRow: View {
                 .accessibilityHidden(true)
         })
         .contentShape(Rectangle())
+    }
+}
+
+/// pp8: the 更多 menu rows (MP scene-asset-earnings 更多), with the identifiers the pushed rows used before.
+private enum WalletEarningsMoreItem: String, Hashable, Identifiable {
+    case clubSettlement, personalPayout, withdrawals, invitations, points, mall
+    var id: String { rawValue }
+    var titleKey: LocalizedStringKey {
+        switch self {
+        case .clubSettlement: return "wallet.more.clubSettlement"
+        case .personalPayout: return "wallet.more.personalPayout"
+        case .withdrawals: return "wallet.withdrawals"
+        case .invitations: return "social.invites.title"
+        case .points: return "wallet.points"
+        case .mall: return "wallet.mall"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .clubSettlement: return "list.bullet"
+        case .personalPayout: return "creditcard"
+        case .withdrawals: return "clock"
+        case .invitations: return "gift"
+        case .points: return "star.circle"
+        case .mall: return "bag"
+        }
+    }
+    var identifier: String {
+        switch self {
+        case .clubSettlement: return "wallet.clubSettlement.open"
+        case .personalPayout: return "wallet.personalPayout.open"
+        case .withdrawals: return "wallet.withdrawals.open"
+        case .invitations: return "wallet.inviteHistory"
+        case .points: return "wallet.points.open"
+        case .mall: return "wallet.mall.open"
+        }
+    }
+}
+
+/// pp8: MP earnings-view `sourceOf` for the 本月收入明细 rows: eventType 1 主题售卖, 2 (and a 3 income) 活动分润,
+/// 4 提现退回, 5 邀请奖励, anything else 其他收入.
+private struct WalletEarningsMonthSource {
+    let titleKey: String
+    let icon: String
+    init(_ row: WalletLedgerRow) {
+        switch row.eventType {
+        case 1: titleKey = "pp8.wallet.source.topic"; icon = "map"
+        case 2: titleKey = "wallet.event.activityShare"; icon = "flag"
+        case 3 where row.changeType == 1: titleKey = "wallet.event.activityShare"; icon = "flag"
+        case 4: titleKey = "pp8.wallet.source.refund"; icon = "yensign.circle"
+        case 5: titleKey = "pp8.wallet.source.invite"; icon = "gift"
+        default: titleKey = "pp8.wallet.source.other"; icon = "yensign.circle"
+        }
     }
 }
 

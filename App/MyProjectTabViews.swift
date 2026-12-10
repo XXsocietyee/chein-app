@@ -73,15 +73,23 @@ enum MyProjectAddressLink {
 @MainActor struct MyProjectTemplateTabSection: View {
     let shelf: MyProjectTemplateShelfHost?
     var body: some View {
-        Section {
-            if let shelf {
+        // pp8: a Liquid grouped card row into the own-shelf, or the Liquid empty card when no host provides it.
+        if let shelf {
+            CYGroupedCard {
                 NavigationLink { shelf.make(nil) } label: {
-                    Label("myProject.template.open", systemImage: "square.stack.3d.up")
-                }.accessibilityIdentifier("myProject.template.open")
-            } else {
-                CYEmptyState(systemImage: "square.stack.3d.up.slash", "myProject.template.unavailable", messageIdentifier: "myProject.template.unavailable")
-                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                    CYCardRow(systemImage: "square.stack.3d.up", title: "myProject.template.open") {
+                        Image(systemName: "chevron.right")
+                            .cyText(.meta, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .buttonStyle(CYGroupedRowPressStyle())
+                .accessibilityIdentifier("myProject.template.open")
             }
+        } else {
+            CYLiquidEmptyState(systemImage: "square.stack.3d.up.slash", title: "myProject.template.unavailable",
+                               titleIdentifier: "myProject.template.unavailable")
         }
     }
 }
@@ -90,23 +98,25 @@ enum MyProjectAddressLink {
     let type: String
     @Environment(\.myProjectPublishEntry) private var entry
     @Environment(\.myProjectMerchantScopeAccess) private var merchantScopeAccess
+    @State private var showsPublishEntry = false
     var body: some View {
         if let tab = MyProjectTab(rawValue: type) {
             let canPublishActivity = entry?.canPublishActivity == true && !merchantScopeAccess.isBrowseOnly
             let keys = MyProjectListPresentation.emptyKeys(for: tab, canPublishActivity: canPublishActivity)
-            // R10-PC-D-N3: MP `cy-empty kind="empty"` (subpackageA/pages/myproject/index.wxml:59) as a system ContentUnavailableView.
-            // MP TYPE_EMPTY (myproject/index.js:50-54) has `sub: ''` on every tab, so no description.
-            ContentUnavailableView {
-                Label { Text(LocalizedStringKey(keys.title)) } icon: { CYStateArt(kind: .generic) }
-            } actions: { CYStateActions {
-                if !merchantScopeAccess.isBrowseOnly, let entry, let cta = MyProjectListPresentation.emptyCTAKey(for: tab, canPublishActivity: canPublishActivity) {
-                    NavigationLink { entry.make() } label: { Text(LocalizedStringKey(cta)) }
-                        .buttonStyle(.cy(.primary, fullWidth: false))
-                        .accessibilityIdentifier("myProject.emptyCTA." + type)
+            // R10-PC-D-N3 / pp8: MP `cy-empty kind="empty"` (subpackageA/pages/myproject/index.wxml:59) as the Liquid empty
+            // card. MP TYPE_EMPTY (myproject/index.js:50-54) has `sub: ''` on every tab, so no description.
+            // cta: 去发布 on 主题, 发布单场活动 on 活动 for a publisher; none otherwise.
+            let cta: String? = merchantScopeAccess.isBrowseOnly || entry == nil
+                ? nil : MyProjectListPresentation.emptyCTAKey(for: tab, canPublishActivity: canPublishActivity)
+            let openEntry: (() -> Void)? = cta == nil ? nil : { showsPublishEntry = true }
+            CYLiquidEmptyState(systemImage: "tray", title: LocalizedStringKey(keys.title),
+                               actionTitle: cta.map { LocalizedStringKey($0) }, showsOr: false,
+                               actionIdentifier: "myProject.emptyCTA." + type,
+                               action: openEntry)
+                .accessibilityIdentifier("myProject.empty." + type)
+                .navigationDestination(isPresented: $showsPublishEntry) {
+                    if let entry { entry.make() }
                 }
-            } }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("myProject.empty." + type)
         } else {
             CYEmptyState(systemImage: "tray", "creatorContent.empty")
         }
@@ -141,6 +151,8 @@ extension EnvironmentValues {
     let project: CreatorContentProject
     let chinese: Bool
     var canEditActivity: Bool = true
+    /// pp8: false when the card draws the pending dot and 档期 itself in its head row (`MyProjectCardHeadLine`).
+    var includesHead: Bool = true
     @Environment(\.myProjectMerchantScopeAccess) private var merchantScopeAccess
     @Environment(\.openURL) private var openURL
 
@@ -159,11 +171,13 @@ extension EnvironmentValues {
             merchantScopeAccess: merchantScopeAccess
         )
         // myproject/index.wxml (de13d8e3) paints the date, state, and ···. It does not paint 主办 / 承办.
-        if card.pending {
-            Circle().fill(CYColor.dangerText).frame(width: 6, height: 6).accessibilityHidden(true)
-        }
-        if let when = MyProjectListPresentation.whenText(start: project.startTime, end: project.endTime, chinese: chinese) {
-            Text(verbatim: when).cyText(.meta)
+        if includesHead {
+            if card.pending {
+                Circle().fill(CYColor.dangerText).frame(width: 6, height: 6).accessibilityHidden(true)
+            }
+            if let when = MyProjectListPresentation.whenText(start: project.startTime, end: project.endTime, chinese: chinese) {
+                Text(verbatim: when).cyText(.meta)
+            }
         }
         if let address = project.addressName {
             // R7-PC-D1-6 (MP myproject/index.wxml:47 `onAddressTap`): the address opens Maps.
@@ -181,6 +195,24 @@ extension EnvironmentValues {
             .accessibilityIdentifier("myProject.address.\(project.id)")
         }
         MyProjectTopicFactLine(project: project)
+    }
+}
+
+/// pp8: MP `mp-head` leading part: the pending red dot (rejected / draft / pending) and the 档期 line, on one row.
+@MainActor struct MyProjectCardHeadLine: View {
+    let project: CreatorContentProject
+    let chinese: Bool
+    @Environment(\.myProjectMerchantScopeAccess) private var merchantScopeAccess
+    var body: some View {
+        let card = MyProjectListPresentation.card(project, merchantScopeAccess: merchantScopeAccess)
+        HStack(alignment: .center, spacing: CYSpacing.xs) {
+            if card.pending {
+                Circle().fill(CYColor.dangerText).frame(width: 6, height: 6).accessibilityHidden(true)
+            }
+            if let when = MyProjectListPresentation.whenText(start: project.startTime, end: project.endTime, chinese: chinese) {
+                Text(verbatim: when).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+            }
+        }
     }
 }
 

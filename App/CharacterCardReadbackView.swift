@@ -28,11 +28,12 @@ import SwiftUI
                 // R7-MEM-24-1: MP `failure()` states (user-character.js:121-131): 登录 / 无权查看 / 暂时无法查看该主题 /
                 // 链接已失效 / 登录状态已变更 / 请更新 / 角色卡暂时无法读取, each with the MP action or none.
                 let failure = CharacterCardFailure(model.issue)
-                CYEmptyState(systemImage: failure.systemImage, LocalizedStringKey(failure.titleKey),
-                             messageIdentifier: "characterCard.error",
+                // pp8: the MP cy-empty states draw as the Liquid empty card (std-refs #10) with the one MP action.
+                CYLiquidEmptyState(systemImage: failure.systemImage, title: LocalizedStringKey(failure.titleKey),
                              actionTitle: failure.actionKey.map { LocalizedStringKey($0) },
+                             showsOr: false,
+                             titleIdentifier: "characterCard.error",
                              actionIdentifier: failure.actionIdentifier,
-                             kind: .failure,
                              action: failure.hasAction ? {
                                  switch failure {
                                  case .signIn: login = true
@@ -40,6 +41,7 @@ import SwiftUI
                                  default: Task { await model.load() }
                                  }
                              } : nil)
+                .padding(.horizontal, CYSpacing.pageHorizontal)
             case .unknown:
                 CYEmptyState(systemImage: "person.text.rectangle", "characterCard.unavailable",
                              detailVerbatim: CharacterCardPageModel.unknownStat, messageIdentifier: "characterCard.unknown",
@@ -57,8 +59,10 @@ import SwiftUI
                 if model.isCurrent, let card, card.rpgSheet != nil || model.issue != nil {
                     readyCard(card)
                 } else {
-                    CYEmptyState(systemImage: "link.badge.plus", "characterCard.empty", messageIdentifier: "characterCard.empty",
-                                 actionTitle: "characterCard.back", actionIdentifier: "characterCard.back") { dismiss() }
+                    CYLiquidEmptyState(systemImage: "link.badge.plus", title: "characterCard.empty", actionTitle: "characterCard.back",
+                                       showsOr: false, titleIdentifier: "characterCard.empty",
+                                       actionIdentifier: "characterCard.back") { dismiss() }
+                        .padding(.horizontal, CYSpacing.pageHorizontal)
                 }
             case .ready:
                 if model.isCurrent, let card {
@@ -69,6 +73,9 @@ import SwiftUI
             }
         }
         .cyAnimation(CYMotion.smooth, value: page.phase)
+        // pp8: player domain, dark only: the Liquid canvas shows through the card list.
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .cyPageTitle("characterCard.title")
         .sheet(isPresented: $login, onDismiss: { Task { await model.load() } }) {
             LoginView(intent: .player).environmentObject(session)
@@ -77,30 +84,26 @@ import SwiftUI
         .onDisappear { model.dismiss() }
     }
 
-    /// PLY-24-6: the ready card ends with a system 刷新角色卡 button. It calls the existing read.
-    /// A failure stays on this card; the button does not depend on pull-to-refresh.
+    /// PLY-24-6: the ready card ends with 刷新角色卡. pp8: as in the MP (character/index.wxml:61) the button is the
+    /// last block of the card list (after the RPG card), not a pinned bar: `CharacterSheetDetailView` paints it from
+    /// the `.refreshable` action, which calls the existing read. A failure stays on this card, its words pinned below.
     private func readyCard(_ card: CharacterCard) -> some View {
         CharacterSheetDetailView(card: card, rpgSheet: card.rpgSheet, definitionSource: card.definitionSource,
                                  attributeLevels: card.attributeLevels)
+            .refreshable { await model.load() }
             .safeAreaInset(edge: .bottom, spacing: CYSpacing.sm) {
-                VStack(spacing: CYSpacing.sm) {
-                    if model.issue != nil {
-                        let failure = CharacterCardFailure(model.issue)
-                        Text(LocalizedStringKey(failure.titleKey))
-                            .cyText(.body)
-                            .foregroundStyle(CYColor.textSecondary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .center)
-                            .accessibilityIdentifier("characterCard.refresh.failure")
-                    }
-                    Button("characterCard.refresh") { Task { await model.load() } }
-                        .buttonStyle(.cy(.secondary))
-                        .accessibilityIdentifier("characterCard.refresh.ready")
+                if model.issue != nil {
+                    let failure = CharacterCardFailure(model.issue)
+                    Text(LocalizedStringKey(failure.titleKey))
+                        .cyText(.body)
+                        .foregroundStyle(CYColor.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.horizontal, CYSpacing.pageHorizontal)
+                        .padding(.vertical, CYSpacing.sm)
+                        .accessibilityIdentifier("characterCard.refresh.failure")
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, CYSpacing.pageHorizontal)
-                .padding(.vertical, CYSpacing.sm)
             }
     }
 

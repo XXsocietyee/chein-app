@@ -37,57 +37,53 @@ private enum SocialGuideCopy {
     /// R7-PC-D2-4: MP infomation.wxml:78-83 hosts 玩法详情 as an in-page sheet that closes back to this list.
     @State private var openedDoc: SocialInformation?
     var body: some View {
-        List {
-            // Mini-program order: the three mode cards right under 城瘾玩法 (no hero line, no section title),
-            // then 现成玩法, then 玩法文档.
-            Section {
-                ForEach(SocialGuideMode.allCases) { mode in
-                    SocialGuideXcxModeRow(mode: mode, onOpen: onOpenDestination)
-                        .listRowInsets(EdgeInsets(top: 6, leading: CYSpacing.lg, bottom: 6, trailing: CYSpacing.lg))
-                        .listRowBackground(Color.clear).listRowSeparator(.hidden)
+        // pp8 (MP infomation.wxml): one scroll page on the Liquid canvas, top to bottom 城瘾玩法 → the three mode
+        // rows → 现成玩法 → 玩法文档. Not a lazy List: the docs read sits below the fold and a lazy row never ran its
+        // refresh (ProfileGuideListReader.refresh bumps the revision; the docs SocialReadScreen re-reads on it).
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x6) {
+                // Mini-program order: the three mode cards right under 城瘾玩法 (no hero line, no section title).
+                CYGroupedCard {
+                    ForEach(SocialGuideMode.allCases) { mode in
+                        SocialGuideXcxModeRow(mode: mode, onOpen: onOpenDestination)
+                    }
                 }
-            }
-            SocialGuideTemplateSection(reader: templateReader)
-            Section {
-                // mp-states r3 (MP infomation wxml:63): a failed docs read is 玩法文档加载失败 · 重试.
-                SocialReadScreen(reader: reader, requestKey: "information-list", failureTitle: "guideXcx.docsFailed", load: {
-                    // infomation.js successStatusAbnormal: HTTP status other than 200 paints 玩法文档暂时不可用，请稍后重试 under 玩法文档加载失败.
-                    do { return try await reader.informationList() }
-                    catch let error as APIError {
-                        if case .httpStatus = error {
-                            throw SocialAccountFailure.rejected(code: 0, message: SocialGuideCopy.sentence("guideXcx.docsUnavailable"))
+                SocialGuideTemplateSection(reader: templateReader)
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    Text("guideXcx.docs")
+                        .cyText(.sectionTitle).foregroundStyle(CYDS.Tone.text)
+                        .accessibilityAddTraits(.isHeader)
+                    // mp-states r3 (MP infomation wxml:63): a failed docs read is 玩法文档加载失败 · 重试.
+                    SocialReadScreen(reader: reader, requestKey: "information-list", failureTitle: "guideXcx.docsFailed", load: {
+                        // infomation.js successStatusAbnormal: HTTP status other than 200 paints 玩法文档暂时不可用，请稍后重试 under 玩法文档加载失败.
+                        do { return try await reader.informationList() }
+                        catch let error as APIError {
+                            if case .httpStatus = error {
+                                throw SocialAccountFailure.rejected(code: 0, message: SocialGuideCopy.sentence("guideXcx.docsUnavailable"))
+                            }
+                            throw error
                         }
-                        throw error
-                    }
-                }) { decoded in
-                    // PlayGuideInformationListPage keeps only usable rows; an all-unusable list is the empty phase.
-                    let rows = decoded.filter(\.isUsable)
-                    if rows.isEmpty {
-                        ContentUnavailableView {
-                            Label { Text("guideXcx.docsEmpty").accessibilityIdentifier("social.guide.docsEmpty") } icon: { Image(systemName: "tray") }
-                        }
-                        .listRowBackground(Color.clear)
-                    }
-                    ForEach(rows) { row in
-                        Button { openedDoc = row } label: {
-                            Label {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(verbatim: row.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "—" : row.title)
-                                    if let summary = row.summary {
-                                        Text(verbatim: summary).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-                                    }
+                    }) { decoded in
+                        // PlayGuideInformationListPage keeps only usable rows; an all-unusable list is the empty phase.
+                        let rows = decoded.filter(\.isUsable)
+                        if rows.isEmpty {
+                            // MP cy-empty kind="empty" 暂无玩法说明 (no action).
+                            CYLiquidEmptyState(systemImage: "tray", title: "guideXcx.docsEmpty", titleIdentifier: "social.guide.docsEmpty")
+                        } else {
+                            // MP `gl-docs`: one card of cy-cell rows (title + description, arrow). No thumbnail.
+                            CYGroupedCard {
+                                ForEach(rows) { row in
+                                    let title = row.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                                    CYGroupedRow(verbatim: title.isEmpty ? "—" : row.title, subtitle: row.summary) { openedDoc = row }
+                                        .accessibilityIdentifier("social.information.\(row.id)")
                                 }
-                            } icon: {
-                                SocialInformationArt(id: row.id).frame(width: 56, height: 56)
                             }
                         }
-                        .foregroundStyle(.primary)
-                        .accessibilityIdentifier("social.information.\(row.id)")
                     }
                 }
-            } header: {
-                Text("guideXcx.docs")
             }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x3)
         }
         .socialLiquidCanvas()
         .cyPageTitle("social.guide.title") // PC-D-2-3
@@ -210,6 +206,8 @@ private enum SocialGuideCopy {
                 }
             }
         }
+        // pp8: the article sits on the Liquid canvas (black + ambient glow) like the list that opens it.
+        .socialLiquidCanvas()
         .modifier(SocialInformationTitle(articleTitle: inSceneSheet ? nil : articleTitle))
         .toolbar {
             if id > 0, !inSceneSheet { ToolbarItem(placement: .topBarTrailing) { informationShare } }

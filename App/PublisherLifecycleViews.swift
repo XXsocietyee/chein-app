@@ -896,12 +896,12 @@ import SwiftUI
             if topicID <= 0 || row.partnerID <= 0 || !["club", "merchant"].contains(row.type) {
                 // Source invalid-link state.
                 // MP cy-empty 合作链接已失效 with cta 返回上一页 (partner/index.wxml:7-8).
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(text("publisherPricing.thisPartnerLinkIsNoLonger")).font(.headline).accessibilityAddTraits(.isHeader)
-                }.accessibilityIdentifier("publisher.partner.invalid")
-                Button { dismiss() } label: { Text(text("publisherPricing.goBack")) }
-                    .buttonStyle(.cy(.secondary))
-                    .accessibilityIdentifier("publisher.partner.invalid.back")
+                // pp8: one full empty state (title + the one 返回上一页 action), not a list of loose rows.
+                CYEmptyState(systemImage: "link", "publisherPricing.thisPartnerLinkIsNoLonger",
+                             messageIdentifier: "publisher.partner.invalid",
+                             actionTitle: "publisherPricing.goBack",
+                             actionIdentifier: "publisher.partner.invalid.back") { dismiss() }
+                    .listRowBackground(Color.clear)
             } else {
                 Section {
                     // pages/topic/pricing/partner/index phase (TopicPricingXcx.partnerPreviewPhase).
@@ -931,11 +931,10 @@ import SwiftUI
                         let rows = profileRows(profile)
                         if name.isEmpty && description.isEmpty && rows.isEmpty {
                             // MP cy-empty 缺少合作方信息 with cta 返回上一页 (partner/index.wxml:22-23): no name and no detail items.
-                            Text(text("publisherPricing.partnerDetailsMissing")).font(.headline)
-                                .accessibilityIdentifier("publisher.partner.missing")
-                            Button { dismiss() } label: { Text(text("publisherPricing.goBack")) }
-                                .buttonStyle(.cy(.secondary))
-                                .accessibilityIdentifier("publisher.partner.missing.back")
+                            CYEmptyState(systemImage: "person.crop.rectangle", "publisherPricing.partnerDetailsMissing",
+                                         messageIdentifier: "publisher.partner.missing",
+                                         actionTitle: "publisherPricing.goBack",
+                                         actionIdentifier: "publisher.partner.missing.back") { dismiss() }
                         } else {
                             // MP pr-name-row only when there is a name: name with 查看 beside it, before the profile rows (partner/index.wxml:25-32).
                             if !name.isEmpty { partnerNameRow(name) }
@@ -953,7 +952,8 @@ import SwiftUI
                             }
                         }
                     }
-                } header: { Text(isClub ? text("publisherPricing.partnerClub") : text("publisherPricing.hostingMerchant")) }
+                }
+                // pp8: MP pr-sec 1 has no group title (the page title already names 合作俱乐部 / 承接商家); name row first.
                 if resultKey == readKey, let terms = result?.terms {
                     Section {
                         LabeledContent(text("publisherPricing.settlement"), value: terms.mode == 1 ? text("publisherPricing.revenueShare") : terms.mode == 2 ? text("publisherPricing.fixed") : text("publisherPricing.referral"))
