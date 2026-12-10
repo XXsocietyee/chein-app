@@ -407,12 +407,23 @@ private struct TeamHomeRow: View {
         let hasInvite = !readOnly && detail.team.status == .recruiting && detail.team.inviteCode.map(TeamLookup.validInvite) == true
         let hasQR = !readOnly && detail.team.status == .recruiting && (detail.joined == true || detail.leader == true)
         let joinCode = !readOnly ? TeamPagePresentation.joinRouteCode(detail) : nil
+        // 队伍邀请码 pill (owner-approved 2026-12-05, mirrors the mini-program team detail): members of a recruiting team only.
+        // For members it replaces the expandable invite card below (code, avatars, count and share were all repeated on
+        // this page); people who reached the page through an invitation still get that card.
+        let showsPill = hasInvite && (detail.joined == true || detail.leader == true)
+        if showsPill, let code = detail.team.inviteCode {
+            TeamInvitePill(code: code)
+                .padding(.horizontal, CYDS.Space.pageX)
+                .disabled(model.actionLocked)
+        }
         if hasInvite || hasQR || joinCode != nil {
             CYGroupedSectionCard {
                 if !readOnly, detail.team.status == .recruiting, let code = detail.team.inviteCode, TeamLookup.validInvite(code) {
-                    TeamExpandableInviteCard(detail: detail, inviteCode: code)
-                        .disabled(model.actionLocked)
-                    Divider().overlay(CYDS.Tone.hairline)
+                    if !showsPill {
+                        TeamExpandableInviteCard(detail: detail, inviteCode: code)
+                            .disabled(model.actionLocked)
+                        Divider().overlay(CYDS.Tone.hairline)
+                    }
                     Button { invitationPreview = true } label: {
                         HStack {
                             Text("team.page.inviteTeammates")
