@@ -7,7 +7,7 @@ struct PP5MerchantShellState: View {
     let title: LocalizedStringKey
     let titleID: String
     let primaryTitle: LocalizedStringKey
-    /// Which UI-test identifier the primary action keeps (literal ids, applied in `primaryIdentified`).
+    /// Which UI-test identifier the primary action keeps (literal ids, applied by `PP5MerchantShellPrimaryID`).
     enum PrimaryID { case back, home, retry }
     let primaryID: PrimaryID
     var primaryIsRetry = false
