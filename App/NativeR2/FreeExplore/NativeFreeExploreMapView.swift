@@ -263,7 +263,7 @@ import SwiftUI
         ToolbarItem(placement: .topBarTrailing) {
             // Mini-program mode 2 keeps 切换章节 in the tools layer.
             PlayToolsMenu(showsChapters: snapshot.map { !FreeExplorationStoryFacts(snapshot: $0).isPerkOnly && $0.result.chapters.count > 1 } == true,
-                          showsEmergency: model.snapshot != nil,
+                          showsEmergency: false /* MP D-38: 紧急求助 removed from 游玩工具 */,
                           openChapters: { showChapterPicker = true }, openEmergency: { showEmergencyHelp = true })
         }
     }
