@@ -162,7 +162,7 @@ enum ClubGroupCodePhotoSaver {
             if let savedBrightness { UIScreen.main.brightness = savedBrightness }
             savedBrightness = nil
         }
-        .cyToast(message: $saveNotice, duration: 3.5)
+        .cyToast(message: $saveNotice, duration: CYMotion.Duration.toastUndo)
         .cyDialogSheet(Text("club.groupCode.save.deniedTitle"), isPresented: $saveDenied) {
             Button("club.groupCode.save.openSettings") { CYPermissionPrimer.openSettings(using: openURL) }
             Button("action.cancel", role: .cancel) {}
