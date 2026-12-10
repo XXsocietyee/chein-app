@@ -80,6 +80,13 @@ public struct ActivitySummary: Decodable, Equatable, Identifiable {
     /// A zero minimum is only a listed starting price, not proof that all tickets are free.
     public var hasZeroStartingPrice: Bool { minimumAmount == Decimal.zero }
     public var clubLabel: String? { clubName ?? merchantName ?? categoryNames.first }
+    /// `utils/index/feed-card.js` card tags: blank names and the server's 城市漫步 category dropped, first two kept.
+    public var feedCardTags: [String] {
+        Array(categoryNames.compactMap { raw -> String? in
+            let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            return name.isEmpty || name == "城市漫步" ? nil : name
+        }.prefix(2))
+    }
     private static func present(_ raw: String?) -> String? {
         guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
         return trimmed

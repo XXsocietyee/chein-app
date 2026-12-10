@@ -195,20 +195,14 @@ private struct ActivityStreamCard: View {
     }
 
     /// `utils/index/feed-card.js`: drop 城市漫步, keep the first two names.
-    private var tags: [String] {
-        Array(item.categoryNames.compactMap { raw -> String? in
-            let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !name.isEmpty, name != "城市漫步" else { return nil }
-            return name
-        }.prefix(2))
-    }
+    private var tags: [String] { item.feedCardTags }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             cover
             VStack(alignment: .leading, spacing: 0) {
                 ActivityStreamStatusRow(label: "homeFeed.status.price", emphasis: true, showsDivider: true) {
-                    Text("activity.pinned.price \(ActivityListMoney.amount(item.minimumAmount))")
+                    Text("activity.pinned.price \(LocaleDisplay.money(item.minimumAmount ?? 0, locale: locale))")
                 }
                 ActivityStreamStatusRow(label: "homeFeed.status.time", showsDivider: true) {
                     if let shown = ActivityStreamClock.display(item.startDate, locale: locale, displayTimeZone: timeZone) {
@@ -256,15 +250,18 @@ private struct ActivityStreamCard: View {
                 .foregroundStyle(Color.white)
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             if !tags.isEmpty {
-                HStack(spacing: CYDS.Space.x1) {
+                HStack(spacing: CYDS.Space.x2) {
                     ForEach(tags, id: \.self) { tag in
                         Text(verbatim: tag)
-                            .cyText(.caption, weight: .semibold)
-                            .foregroundStyle(Color.white)
+                            .cyText(.caption, weight: .medium)
+                            .foregroundStyle(Color.white.opacity(0.92))
                             .lineLimit(1)
-                            .padding(.horizontal, CYDS.Space.x2)
+                            .padding(.horizontal, CYDS.Space.x2 + 2)
                             .padding(.vertical, CYDS.Space.x1)
-                            .background(Capsule().fill(Color.white.opacity(0.20)))
+                            .background(Capsule().fill(Color.black.opacity(0.48)))
+                            .overlay {
+                                Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: CYDS.Size.hairline)
+                            }
                     }
                 }
             }
@@ -323,34 +320,6 @@ private enum ActivityStreamFacts {
     }
 }
 
-/// `utils/wxs/money.wxs` `amount`: ¥ plus the amount. Empty is ¥0.
-/// Whole yuan has no fraction; otherwise one decimal; two only when hundredths are non-zero.
-private enum ActivityListMoney {
-    static func amount(_ value: Decimal?) -> String {
-        guard let value, !value.isNaN else { return "¥0" }
-        return "¥" + body(value)
-    }
-
-    private static func body(_ value: Decimal) -> String {
-        let negative = value < 0
-        var magnitude = negative ? -value : value
-        var cents = Decimal()
-        var scaled = magnitude * 100
-        NSDecimalRound(&cents, &scaled, 0, .plain)
-        let whole = NSDecimalNumber(decimal: cents).int64Value
-        if whole == 0 { return "0" }
-        let sign = negative ? "-" : ""
-        if whole % 100 == 0 { return sign + String(whole / 100) }
-        if whole % 10 == 0 {
-            let tenths = whole / 10
-            return sign + String(tenths / 10) + "." + String(tenths % 10)
-        }
-        let yuan = whole / 100
-        let fraction = whole % 100
-        return sign + String(yuan) + "." + (fraction < 10 ? "0" : "") + String(fraction)
-    }
-}
-
 /// `utils/index/index-format.js` `formatDateTimeForDisplay` for Chinese: `2026年9月5日 周六 14:30`.
 /// A date the page cannot parse is omitted so the row reads 长期开放.
 private enum ActivityStreamClock {
@@ -382,10 +351,16 @@ private enum ActivityStreamClock {
         guard let date = calendar.date(from: components) else { return nil }
         let check = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         guard check.year == year, check.month == month, check.day == day, check.hour == hour, check.minute == minute else { return nil }
-        let weeks = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
-        let weekday = calendar.component(.weekday, from: date)
-        let name = weeks[(weekday - 1 + 7) % 7]
-        return "\(year)年\(month)月\(day)日 \(name) \(String(format: "%02d", hour)):\(String(format: "%02d", minute))"
+        // zh_Hans_CN templates: `yMMMd` is 2026年9月5日, `EEE` is 周六.
+        func part(_ template: String) -> String {
+            let formatter = DateFormatter()
+            formatter.calendar = calendar
+            formatter.timeZone = timeZone
+            formatter.locale = Locale(identifier: "zh_Hans_CN")
+            formatter.setLocalizedDateFormatFromTemplate(template)
+            return formatter.string(from: date)
+        }
+        return "\(part("yMMMd")) \(part("EEE")) \(String(format: "%02d", hour)):\(String(format: "%02d", minute))"
     }
 }
 
