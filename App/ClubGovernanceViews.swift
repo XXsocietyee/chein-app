@@ -745,6 +745,14 @@ struct ClubGovernanceReadView: View {
                                             stateKind: ClubCheckinRail.stateKind(for: failure) ?? .error,
                                             onReload: loading ? nil : { Task { await load() } }, reason: failure.message)
                     }
+                } else if operation == .hostStatus, access.viewerRole == "club", !loading, let failure, failure != .signedOut, failure != .forbidden {
+                    // MP apply wxml: bootstrap is ready, mode is done, and doneState is neither ready nor loading.
+                    // That is the status confirmation for someone who is already a host, including the first read.
+                    // Bootstrap failure (no host role yet) stays 主理人资格未确认 / 重新检查.
+                    CYGroupedSectionCard {
+                        ClubHostStatusUnconfirmedState { Task { await load() } }
+                    }
+                    .disabled(loading)
                 } else if let failure, let copy = ClubOpsFailureCopy(operation: operation, failure: failure) {
                     ClubOpsFailureSection(copy: copy, reason: failureReason(failure)) { Task { await load() } }
                 } else if let failure, let copy = ClubOpsPageFailureCopy(operation: operation, failure: failure) {
@@ -1724,6 +1732,11 @@ struct ClubGovernanceReadView: View {
                     }
                 }
                 Section { ClubCreateMyClubLink(identity: identity) }
+            } else if access.viewerRole == "club" {
+                // Already a host, but this status read did not come back ready. Do not show the success card first.
+                Section {
+                    ClubHostStatusUnconfirmedState { Task { await load() } }
+                }
             } else {
                 // Source club/apply intro: one large two-line title over the 成为主理人 CTA, nothing else.
                 Section {
