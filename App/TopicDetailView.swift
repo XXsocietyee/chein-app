@@ -221,49 +221,21 @@ struct TopicDetailView: View {
             .cyPlayerSheetGlass()
             .cyDomainSheet(detents: [.half, .full])
         }
-        .cySheet(isPresented: $showingClubTransferPicker) {
-            NavigationStack {
-                Group {
-                    if transferClubs.isEmpty {
-                        ContentUnavailableView {
-                            Label(PlayCloseCopy.text("暂无可选俱乐部", "No eligible clubs", locale), systemImage: "person.3")
-                        }
-                        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
-                    } else {
-                        List(transferClubs) { club in
-                            Button {
-                                showingClubTransferPicker = false
-                                selectedTransferClub = club
-                                showingTransferConfirm = true
-                            } label: {
-                                HStack {
-                                    Label {
-                                        VStack(alignment: .leading) {
-                                            Text(verbatim: club.name).foregroundStyle(.primary)
-                                            if let city = club.city, !city.isEmpty {
-                                                Text(verbatim: city).font(.subheadline).foregroundStyle(.secondary)
-                                            }
-                                        }
-                                    } icon: {
-                                        Image(systemName: "person.3")
-                                    }
-                                    Spacer()
-                                    if selectedTransferClub?.id == club.id {
-                                        Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
-                                    }
-                                }
-                            }
-                            .accessibilityAddTraits(selectedTransferClub?.id == club.id ? .isSelected : [])
-                        }
-                        .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
-                    }
-                }
-                .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: transferClubs.isEmpty)
-                .navigationTitle(Text(verbatim: PlayCloseCopy.text("选择承接俱乐部", "Choose host club", locale)))
-                .navigationBarTitleDisplayMode(.inline)
-            }
-            .cyPlayerSheetGlass()
-            .cyDomainSheet(detents: [.half, .full])
+        // pp7 (MP cy-option-sheet 选择承接俱乐部, index.wxml:554): one searchable single choice; picking a club closes the
+        // sheet and opens the 确认移交 dialog. Clubs are loaded before the sheet opens, so it is never empty.
+        .cySheet(isPresented: $showingClubTransferPicker, onDismiss: {
+            if selectedTransferClub != nil { showingTransferConfirm = true }
+        }) {
+            CYPickerSheet(
+                title: "pp7.topicDetail.transfer.pickClub",
+                options: transferClubs.map { club in (id: club.id, title: club.name, detail: club.city?.isEmpty == false ? club.city : nil) },
+                selection: Binding(
+                    get: { selectedTransferClub?.id },
+                    set: { picked in selectedTransferClub = transferClubs.first { $0.id == picked } }
+                ),
+                onClose: { showingClubTransferPicker = false }
+            )
+            .cySheet(detents: [.medium, .large])
         }
         .cySheet(item: $inAppNavTarget) { target in
             TopicInAppMapNavigationSheet(target: target)
@@ -1284,20 +1256,15 @@ struct TopicDetailView: View {
                     .accessibilityIdentifier("topic.route.noteText")
 
                 if value.chapters.allSatisfy({ $0.nodes.isEmpty }) {
-                    ContentUnavailableView {
-                        Label { Text("u9cde.topic.routeConfiguring") } icon: { Image(systemName: "map") }
-                            .accessibilityIdentifier("topic.route.empty")
-                    } actions: {
-                        CYStateActions {
-                            if rootTabSwitch.isAvailable {
-                                Button { rootTabSwitch(.publish) } label: {
-                                    Text("topicXcx.route.browseOthers")
-                                }
-                                .buttonStyle(.cy(.secondary, fullWidth: false))
-                                .accessibilityIdentifier("topic.route.browseOthers")
-                            }
-                        }
-                    }
+                    // MP cy-empty 路线配置中 + 浏览其他主题 (index.wxml:428-429).
+                    CYEmptyState(
+                        systemImage: "map",
+                        "u9cde.topic.routeConfiguring",
+                        messageIdentifier: "topic.route.empty",
+                        actionTitle: rootTabSwitch.isAvailable ? "topicXcx.route.browseOthers" : nil,
+                        actionIdentifier: "topic.route.browseOthers",
+                        action: rootTabSwitch.isAvailable ? { rootTabSwitch(.publish) } : nil
+                    )
                 }
             }
 
@@ -2105,7 +2072,9 @@ struct TopicDetailView: View {
             if clubs.isEmpty {
                 topicToastMessage = PlayCloseCopy.text("你还没有可承接的俱乐部", "You don't have a club that can host this yet.", locale)
             } else {
-                transferClubs = clubs
+                // MP shows at most 6 clubs (`shown = clubs.slice(0, 6)`); a fresh pick each time the sheet opens.
+                transferClubs = Array(clubs.prefix(6))
+                selectedTransferClub = nil
                 showingClubTransferPicker = true
             }
         }

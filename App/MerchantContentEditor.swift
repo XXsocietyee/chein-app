@@ -779,3 +779,131 @@ import SwiftUI
         try result.validate(against: s); return result
     }
 }
+
+/// pp7 (MP merchantapply cy-date-range-sheet 选择可配合日期): the range is chosen in its own sheet, then 完成 writes it back.
+private struct PP7ApplyDateRangeSheet: View {
+    @State private var start: Date
+    @State private var end: Date
+    let onDone: (Date, Date) -> Void
+
+    init(start: Date, end: Date, onDone: @escaping (Date, Date) -> Void) {
+        let today = Calendar.current.startOfDay(for: Date())
+        let first = max(start, today)
+        _start = State(initialValue: first)
+        _end = State(initialValue: max(first, end))
+        self.onDone = onDone
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                Text("pp7.merchantApply.dates.sheetTitle")
+                    .cyText(.sheetTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .frame(maxWidth: .infinity)
+                // MP allow-same-day, min = today.
+                DatePicker("merchantApplyXcx.startDay", selection: $start, in: Calendar.current.startOfDay(for: Date())..., displayedComponents: .date)
+                DatePicker("merchantApplyXcx.endDay", selection: $end, in: start..., displayedComponents: .date)
+                Button { onDone(start, max(start, end)) } label: { Text("common.done") }
+                    .buttonStyle(CYDSButtonStyle(kind: .primary))
+                    .accessibilityIdentifier("merchantApply.dates.done")
+            }
+            .padding(CYDS.Space.x4)
+        }
+        .onChange(of: start) { _, value in if end < value { end = value } }
+    }
+}
+
+/// pp7 (MP merchantapply 可配合时间 sheet): 开始时间 至 结束时间 on hour and half-hour wheels (minuteStep 30), 完成 confirms.
+/// The end must be later than the start (MP isEndAfterStart); otherwise the sheet stays open and says so.
+private struct PP7ApplyHoursSheet: View {
+    @State private var startHour: Int
+    @State private var startMinute: Int
+    @State private var endHour: Int
+    @State private var endMinute: Int
+    @State private var showsOrderError = false
+    let onDone: (String) -> Void
+
+    init(current: String, onDone: @escaping (String) -> Void) {
+        let parsed = PP7ApplyHoursSheet.parse(current)
+        _startHour = State(initialValue: parsed?.startHour ?? 9)
+        _startMinute = State(initialValue: parsed?.startMinute ?? 0)
+        _endHour = State(initialValue: parsed?.endHour ?? 18)
+        _endMinute = State(initialValue: parsed?.endMinute ?? 0)
+        self.onDone = onDone
+    }
+
+    /// MP parseBusinessTime: `HH:mm-HH:mm`; minutes land on the half-hour wheel.
+    static func parse(_ raw: String) -> (startHour: Int, startMinute: Int, endHour: Int, endMinute: Int)? {
+        let halves = raw.split(separator: "-").map(String.init)
+        guard halves.count == 2 else { return nil }
+        let s = halves[0].split(separator: ":").compactMap { Int($0) }
+        let e = halves[1].split(separator: ":").compactMap { Int($0) }
+        guard s.count == 2, e.count == 2, (0...23).contains(s[0]), (0...23).contains(e[0]) else { return nil }
+        return (s[0], s[1] >= 30 ? 30 : 0, e[0], e[1] >= 30 ? 30 : 0)
+    }
+
+    private static func pad(_ value: Int) -> String { value < 10 ? "0" + String(value) : String(value) }
+
+    var body: some View {
+        VStack(spacing: CYDS.Space.x4) {
+            Text("merchant.content.field.cooperateDate")
+                .cyText(.sheetTitle)
+                .foregroundStyle(CYDS.Tone.text)
+            HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                column("merchant.content.field.startTime", hour: $startHour, minute: $startMinute)
+                Text("pp7.merchantApply.hours.to")
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text2)
+                column("pp7.merchantApply.hours.end", hour: $endHour, minute: $endMinute)
+            }
+            if showsOrderError {
+                Label {
+                    Text("publishModes.timeRange.invalid")
+                } icon: {
+                    Image(systemName: "exclamationmark.circle")
+                }
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.danger)
+                .accessibilityIdentifier("merchantApply.hours.orderError")
+            }
+            Button { confirm() } label: { Text("common.done") }
+                .buttonStyle(CYDSButtonStyle(kind: .primary))
+                .accessibilityIdentifier("merchantApply.hours.done")
+        }
+        .padding(CYDS.Space.x4)
+        .onChange(of: [startHour, startMinute, endHour, endMinute]) { _, _ in showsOrderError = false }
+    }
+
+    private func column(_ title: LocalizedStringKey, hour: Binding<Int>, minute: Binding<Int>) -> some View {
+        VStack(spacing: CYDS.Space.x2) {
+            Text(title)
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
+            HStack(spacing: 0) {
+                Picker(selection: hour) {
+                    ForEach(0..<24, id: \.self) { value in Text(verbatim: Self.pad(value)).tag(value) }
+                } label: { Text(title) }
+                    .pickerStyle(.wheel)
+                    .frame(maxWidth: .infinity)
+                    .clipped()
+                Picker(selection: minute) {
+                    ForEach([0, 30], id: \.self) { value in Text(verbatim: Self.pad(value)).tag(value) }
+                } label: { Text(title) }
+                    .pickerStyle(.wheel)
+                    .frame(maxWidth: .infinity)
+                    .clipped()
+            }
+            .frame(height: 150)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func confirm() {
+        guard endHour * 60 + endMinute > startHour * 60 + startMinute else {
+            showsOrderError = true
+            return
+        }
+        onDone(Self.pad(startHour) + ":" + Self.pad(startMinute) + "-" + Self.pad(endHour) + ":" + Self.pad(endMinute))
+    }
+}
