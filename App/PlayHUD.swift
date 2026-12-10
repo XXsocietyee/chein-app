@@ -616,7 +616,7 @@ private struct PlayAttributeHUDLine: View {
                                 HStack(spacing: 1) {
                                     ForEach(0..<row.stars, id: \.self) { index in
                                         Image(systemName: "star.fill")
-                                            .font(.system(size: 9))
+                                            .imageScale(.small)
                                             .foregroundStyle(index < row.starsFilled ? Color.primary : Color.secondary.opacity(0.35))
                                             .accessibilityHidden(true)
                                     }
@@ -646,7 +646,7 @@ private struct PlayAttributeHUDLine: View {
 
     private func attributeBar(_ percent: Int) -> some View {
         GeometryReader { geo in
-            Capsule().fill(Color.secondary.opacity(0.25))
+            Capsule().fill(CYColor.borderSubtle)
             Capsule().fill(Color.primary).frame(width: geo.size.width * CGFloat(min(100, max(0, percent))) / 100)
         }
         .frame(width: 48, height: 4)

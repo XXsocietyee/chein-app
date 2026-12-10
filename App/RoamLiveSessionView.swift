@@ -1731,7 +1731,7 @@ import QuestifyCore
         }
         .padding(CYSpacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+        .cyGlass(in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("roam.live.demoBanner")
     }
@@ -1752,7 +1752,7 @@ import QuestifyCore
         }
         .padding(CYSpacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+        .cyGlass(in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("roam.live.footprintEdge")
     }
