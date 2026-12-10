@@ -16,7 +16,7 @@ public enum TemplateAdvancedGame: String, Codable, CaseIterable, Identifiable {
 public struct TemplateAdvancedDraft: Codable, Equatable {
     public var value: [String: TemplateAuthoringJSON]
     public init() { value = Self.defaults }
-    public static let gameSections = ["qa", "branch", "estimate", "pricePair", "hiddenObject", "predict", "random", "steps", "reaction", "ballShake", "quietHold", "countdown", "stopwatch", "coinFlip", "diceRoll", "scan", "sort", "match", "classify", "compare", "compass", "shout"]
+    public static let gameSections = ["qa", "branch", "estimate", "pricePair", "hiddenObject", "predict", "random", "steps", "reaction", "ballShake", "quietHold", "countdown", "stopwatch", "coinFlip", "diceRoll", "scan", "sort", "match", "classify", "compare", "compass", "shout", "barter", "mixer"]
     public static let defaults: [String: TemplateAuthoringJSON] = [
         "schemaVersion": .number(1),
         "timer": .object(["enabled": .bool(false), "durationSeconds": .number(300), "timeoutResult": .string("FAILED")]),
@@ -104,10 +104,11 @@ public struct TemplateAdvancedDraft: Codable, Equatable {
             guard let n = value[section]?.object?[field]?.number, n.isFinite, n >= lower, n <= upper, !integer || n.rounded() == n else { issue(section + "." + field); return }
         }
         if value["schemaVersion"]?.integer != 1 { issue("advancedSchema") }
-        let supported = Set(TemplateAdvancedGame.allCases.map(\.section) + TemplateCreatorFamily.allCases.map(\.rawValue) + ["timer"])
+        let supported = Set(TemplateAdvancedGame.allCases.map(\.section) + TemplateCreatorFamily.allCases.map(\.rawValue) + ["timer", "barter", "mixer"])
+        let recognized = Set(Self.defaults.keys).union(["barter", "mixer"])
         for (section, entry) in value where section != "schemaVersion" && section != "present" {
             if TemplateHintLadder.rootKeys.contains(section) || TemplateR5Authoring.rootKeys.contains(section) { continue }
-            if (!Self.defaults.keys.contains(section) && !Self.rootCreatorKeys.contains(section)) || (entry.object?["enabled"]?.bool == true && !supported.contains(section) && !Self.rootCreatorKeys.contains(section)) { issue("advancedUnsupported") }
+            if (!recognized.contains(section) && !Self.rootCreatorKeys.contains(section)) || (entry.object?["enabled"]?.bool == true && !supported.contains(section) && !Self.rootCreatorKeys.contains(section)) { issue("advancedUnsupported") }
         }
         if value["present"] != nil {
             if !["inline", "fullscreen"].contains(explicitPresentation) { result.append("playkitAuthor.validation.presentation") }
@@ -148,6 +149,7 @@ public struct TemplateAdvancedDraft: Codable, Equatable {
         result += legacyVariantIssues.map(\.labelKey)
         result += rootCreatorIssues.map(\.labelKey)
         result += hintLadderIssues
+        result += TemplateBarterMixer.issues(self)
         return result
     }
     public func serialize() throws -> String {
