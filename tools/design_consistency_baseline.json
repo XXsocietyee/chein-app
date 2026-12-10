@@ -328,9 +328,6 @@
     "App/ProfileEditView.swift": {
       "page spinner": "P10 status, not a page loader: save/reload busy row under the loaded form (snapshot != nil; reviewed run 100)"
     },
-    "App/ProfileParticipantsView.swift": {
-      "monogram avatar": "saved registration participant (a contact card, not an app account; no avatar field). MP pages/address lists name + phone only: mp-mine may drop the disc"
-    },
     "App/ProjectEditChapterRulesSection.swift": {
       "silent spinner": "story-flow chapter rule editor placeholder (story-flow theme on hold this round)"
     },

@@ -125,8 +125,8 @@ enum OfficialDetailID {
         if !event.rewards.isEmpty {
             CYGroupedSectionCard("official.detailParity.rewards.heading") {
                 // MP _rewards: settlement badge / coupon / growth points, then the collective coupon with its conditions.
-                ForEach(Array(event.rewards.enumerated()), id: \.offset) { index, reward in
-                    if index > 0 { Divider() }
+                // Liquid Dark: spacing separates the rows, no dividers inside the card.
+                ForEach(Array(event.rewards.enumerated()), id: \.offset) { _, reward in
                     switch reward {
                     case .badge: Label("activityR3.official.detail.reward.badge", systemImage: "seal")
                     case .coupon: Label("activityR3.official.detail.reward.coupon", systemImage: "ticket")
@@ -198,13 +198,8 @@ enum OfficialDetailID {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier(OfficialDetailID.empty)
             } else {
+                // pp1: the MP share button lives in the bottom `od-cta-bar` (left of the CTA), not in the nav bar.
                 detailScroll(event: event, presentation: presentation, page: page)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button { shareEvent = event } label: { Label("activity.share", systemImage: "square.and.arrow.up") }
-                                .accessibilityIdentifier(OfficialDetailID.share)
-                        }
-                    }
                     .onAppear { loadedEventTitle = event.title }
                     .onChange(of: event.title) { _, next in loadedEventTitle = next }
                     .task(id: namesKey) {
@@ -542,6 +537,11 @@ extension OfficialEventDetailView {
                 OfficialDetailFactsStrip(facts: presentation.facts, countdownTarget: event.countdownTarget)
                     .padding(.horizontal, CYDS.Space.pageX)
                     .accessibilityIdentifier(OfficialDetailID.facts)
+                // MP `od-overview` `od-location` (wxml:69-80): the city with its map pin follows the facts.
+                // The title and subtitle stay on the hero photo card (v3 §8 title over a progressive blur).
+                if let city = event.city?.trimmingCharacters(in: .whitespacesAndNewlines), !city.isEmpty {
+                    overviewLocation(city: city)
+                }
                 // MP cy-event-attendance sits right after the overview and only for v2 events.
                 if event.isV2 && reader.isAuthenticated {
                     CYGroupedSectionCard {
@@ -553,18 +553,7 @@ extension OfficialEventDetailView {
                     }
                 }
                 if !presentation.cards.isEmpty {
-                    CYGroupedSectionCard("official.detailParity.cardsHeading") {
-                        ForEach(Array(presentation.cards.enumerated()), id: \.element.index) { offset, card in
-                            if offset > 0 { Divider() }
-                            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                                OfficialDetailTextView(value: card.title).cyText(.cardTitle)
-                                OfficialDetailTextView(value: card.description).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityElement(children: .combine)
-                        }
-                    }
-                    .accessibilityIdentifier(OfficialDetailID.cards)
+                    activityCards(event: event, cards: presentation.cards)
                 }
                 if let story = presentation.storyDetail {
                     CYGroupedSectionCard("official.detailParity.storyHeading") {
@@ -586,8 +575,8 @@ extension OfficialEventDetailView {
                 // R3: no reward footnote: the MP shows none (each reward line already states its condition).
                 safetyNotice(event: event)
                 // MP order: 主办控制台 follows 安全须知 (official-detail/index.wxml od-organizer-entry).
+                // The entry row draws its own grouped card (page margins included).
                 OfficialOrganizerEntryRow(eventID: event.id, access: actions?.organizer, detailSection: true)
-                    .padding(.horizontal, CYDS.Space.pageX)
                 participationSection(event: event, page: page)
                 if reader.isAuthenticated, let actions {
                     participationActionsBlock(event: event, actions: actions)
@@ -596,7 +585,7 @@ extension OfficialEventDetailView {
                     CYGroupedSectionCard { OfficialReadOnlyNotice(offline: true) }
                 }
             }
-            .padding(.bottom, hasCTABar(event: event, presentation: presentation) ? 112 : CYDS.Space.x8)
+            .padding(.bottom, CYDS.Space.x8)
             // The screen identifier sits on the stack, not the ScrollView: an identifier on a platform-backed scroll/list
             // container is not exposed on iOS 27 even with `.contain` (the hub List's `roam.experience.hub` is absent while
             // its rows are found); a contained SwiftUI stack is (`roam.home.peek`).
@@ -607,10 +596,103 @@ extension OfficialEventDetailView {
         .ignoresSafeArea(edges: .top)
         .cyTracksHeroScroll($heroScrolledAway)
         .themeDomain(viewerDomain)
-        // R7-PC-C4-2 (MP official-detail/index.wxml:199-207 `od-cta-bar`): floating 52pt primary CTA, no backing bar.
+        // R7-PC-C4-2 (MP official-detail/index.wxml:199-207 `od-cta-bar`): the share circle, then the CTA.
+        // The bar is always there because the share button always is (MP P-8).
         .cyFloatingPrimary {
-            if hasCTABar(event: event, presentation: presentation) {
-                ctaBar(event: event, presentation: presentation)
+            HStack(alignment: .center, spacing: CYDS.Space.x3) {
+                CYCircleButton(systemImage: "square.and.arrow.up", label: "activity.share") { shareEvent = event }
+                    .accessibilityIdentifier(OfficialDetailID.share)
+                if hasCTABar(event: event, presentation: presentation) {
+                    ctaBar(event: event, presentation: presentation)
+                        .frame(maxWidth: .infinity)
+                } else {
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+    }
+
+    /// MP `od-location` (official-detail/index.wxml:71-79): city name with a map pin, inside the overview.
+    private func overviewLocation(city: String) -> some View {
+        CYGroupedSectionCard {
+            HStack(spacing: CYDS.Space.x3) {
+                Text(verbatim: city)
+                    .cyText(.cardTitle)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: CYDS.Space.x2)
+                Image(systemName: "mappin.and.ellipse")
+                    .cyText(.body, weight: .medium)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .frame(width: 44, height: 44)
+                    .background(CYDS.Tone.raised, in: Circle())
+                    .accessibilityHidden(true)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier(OfficialDetailID.leaf("location"))
+        }
+    }
+
+    /// MP 活动介绍 (official-detail/index.wxml:86-103): a horizontal rail of cover cards (cover, title, description).
+    private func activityCards(event: OfficialEvent, cards: [OfficialDetailCard]) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text("official.detailParity.cardsHeading")
+                .cyText(.meta, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text2)
+                .padding(.horizontal, CYDS.Space.pageX + CYDS.Space.x1)
+                .accessibilityAddTraits(.isHeader)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: CYDS.Space.x3) {
+                    ForEach(cards, id: \.index) { card in
+                        activityCard(event: event, card: card)
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(OfficialDetailID.cards)
+    }
+
+    private func activityCard(event: OfficialEvent, card: OfficialDetailCard) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            activityCardCover(event: event)
+                .frame(height: 112)
+                .frame(maxWidth: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                .accessibilityHidden(true)
+            OfficialDetailTextView(value: card.title)
+                .cyText(.cardTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .fixedSize(horizontal: false, vertical: true)
+            OfficialDetailTextView(value: card.description)
+                .cyText(.meta)
+                .foregroundStyle(CYDS.Tone.text2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(CYDS.Space.x3)
+        .containerRelativeFrame(.horizontal) { width, _ in width * 0.62 }
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Liquid.cardRadius, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private func activityCardCover(event: OfficialEvent) -> some View {
+        if !reader.isOfflineExample, let cover = event.coverImage, !cover.isEmpty, let url = QuestifyCardArtwork.safeURL(cover) {
+            Color.clear.overlay {
+                CYAsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        CYDS.Tone.raised
+                    }
+                }
+            }
+        } else {
+            CYDS.Tone.raised.overlay {
+                Image(systemName: "flag")
+                    .cyText(.sectionTitle, weight: .medium)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .accessibilityHidden(true)
             }
         }
     }
@@ -688,11 +770,7 @@ extension OfficialEventDetailView {
                 Text("official.detailParity.organizer")
                     .cyText(.meta)
                     .opacity(0.85)
-                if let city = event.city, !city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Label { Text(verbatim: city) } icon: { Image(systemName: "mappin.and.ellipse").accessibilityHidden(true) }
-                        .cyText(.meta)
-                        .opacity(0.85)
-                }
+                // The city moved to the overview location card under the facts (MP `od-location`).
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier(OfficialDetailID.organizer)
@@ -729,9 +807,7 @@ extension OfficialEventDetailView {
                     Text("official.detailParity.tasks.pausedDefault").cyText(.meta).foregroundStyle(CYColor.dangerText)
                 }
             }
-            if presentation.missions.isEmpty {
-                ContentUnavailableView("activityR3.official.detail.tasks.empty", systemImage: "checklist")
-            }
+            // MP order (wxml:117-139): the bound-topic inline error sits above the list; an empty list is the 暂无任务 note.
             if topicNameFailed {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("official.w206.detail.topicName.failed").cyText(.label)
@@ -740,8 +816,12 @@ extension OfficialEventDetailView {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier(OfficialDetailID.topicNameError)
             }
-            ForEach(Array(presentation.missions.enumerated()), id: \.element.index) { offset, mission in
-                if offset > 0 { Divider() }
+            if presentation.missions.isEmpty {
+                Text("activityR3.official.detail.tasks.empty")
+                    .cyText(.meta)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+            ForEach(Array(presentation.missions.enumerated()), id: \.element.index) { _, mission in
                 let topicID = mission.binding?.themeTopicID
                 let linked = event.missions.indices.contains(mission.index)
                     ? OfficialDetailTopicLinks.linkedTopic(event.missions[mission.index], signed: event.signed == true) : nil
@@ -783,7 +863,6 @@ extension OfficialEventDetailView {
             }
             if reader.isAuthenticated {
                 if event.signed == true {
-                    Divider()
                     if event.isV2 {
                         LabeledContent {
                             Text(verbatim: "\(event.completedMissionCount)/\(event.missions.count)")
@@ -795,7 +874,6 @@ extension OfficialEventDetailView {
                     else { LabeledContent("official.progress", value: page.progressText) }
                 }
                 if let eligible = event.eligible {
-                    Divider()
                     Text(eligible ? "official.eligible" : "official.notEligible")
                         .cyText(.meta)
                         .foregroundStyle(CYDS.Tone.text2)

@@ -856,6 +856,7 @@ struct ClubGovernanceReadView: View {
         .modifier(ClubCustomerKeywordSearch(enabled: operation == .customers, text: customerKeywordBinding,
                                             submit: { loadCustomersNow() }))
         .safeAreaInset(edge: .bottom) { topicPrimaryFooter }
+        .safeAreaInset(edge: .bottom) { hostStatusFooter }
         // CLB-G13b (MP wxml:340-345): centred confirm with 再想想 / 结束活动, then FINISH.
         .cyDialogSheet(Text("club.topic.directorEnd.title"), isPresented: $directorEndConfirm) {
             Button("club.topic.directorEnd.cancel", role: .cancel) {}
@@ -1484,12 +1485,12 @@ struct ClubGovernanceReadView: View {
                 .accessibilityIdentifier("club.enroll.open")
         }
     }
-    private func edit(_ operation: ClubGovernanceMutation, scope: ClubGovernanceScope? = nil, seed: [String: ClubGovernanceValue] = [:], role: ClubGovActionRole = .secondary) -> some View {
+    private func edit(_ operation: ClubGovernanceMutation, scope: ClubGovernanceScope? = nil, seed: [String: ClubGovernanceValue] = [:], role: ClubGovActionRole = .secondary, titleOverride: LocalizedStringKey? = nil) -> some View {
         let source = roleManagementSource
         let settingsSource = topicSettingsSource
         let bansSource = banRemovalSource
         // Round 4 copy: MP customer-detail button reads 编辑 (wxml:96); 编辑标签与备注 stays its VoiceOver label and the editor title.
-        let titleKey = LocalizedStringKey(operation == .saveCustomer ? "clubR3b.customer.edit" : "club.gov.action." + operation.rawValue)
+        let titleKey = titleOverride ?? LocalizedStringKey(operation == .saveCustomer ? "clubR3b.customer.edit" : "club.gov.action." + operation.rawValue)
         return Button(role: role == .destructive || role == .inlineDestructive ? .destructive : nil) {
             if operation == .updateSeries, self.operation == .seriesDetail {
                 seriesUpdateReturn.open(seriesUpdateSource, visible: seriesHostVisible, active: scenePhase == .active)
@@ -1692,44 +1693,52 @@ struct ClubGovernanceReadView: View {
                 // (MP isMerchantAccount → merchantActive: true) unless the read says otherwise. Active → 切换到商家端
                 // (reLaunch pages/merchant/index/index); otherwise 查看商家入驻 (pages/merchant/apply/index).
                 let merchantActive = value["merchantActive"].bool ?? true
-                ContentUnavailableView("club.host.merchant.title", systemImage: "storefront",
-                                       description: Text(LocalizedStringKey(merchantActive ? "club.host.merchant.activeSub" : "club.gov.hostMerchantBlocked")))
-                // CLB-apply-04 (MP apply wxml:30-33, js:157-162): the way out is the merchant side, plus 返回.
-                Section {
-                    if PlayerLaunch.merchantCenterEnabled { // Lane G: 切换到商家端 / 查看商家入驻 hidden in Release
-                    if merchantActive {
-                        // CLB-r10-apply-01 (MP apply js:159-162 wx.reLaunch): 切换到商家端 replaces the club stack with the
-                        // merchant home as a new root (full-screen cover) instead of pushing it on top of 成为主理人.
-                        Button("club.host.merchant.switch") { merchantRelaunch = true }
-                            .accessibilityIdentifier("club.host.merchant.switch")
-                            .cyFullScreenCover(isPresented: $merchantRelaunch) {
-                                NavigationStack {
-                                    MPReviewedPageScreen(page: "pages/merchant/index/index", query: [:])
-                                        .toolbar {
-                                            ToolbarItem(placement: .cancellationAction) {
-                                                Button("common.close") { merchantRelaunch = false }
-                                            }
-                                        }
+                // pp1 (MP apply wxml:30-33 `cy-state-shell` kind=no-permission): one full state card — title, the
+                // reason, then the merchant-side primary over a 返回 secondary.
+                CYGroupedSectionCard {
+                    ContentUnavailableView {
+                        Label("club.host.merchant.title", systemImage: "storefront")
+                    } description: {
+                        Text(LocalizedStringKey(merchantActive ? "club.host.merchant.activeSub" : "club.gov.hostMerchantBlocked"))
+                    } actions: { CYStateActions {
+                        // CLB-apply-04 (MP apply wxml:30-33, js:157-162): the way out is the merchant side, plus 返回.
+                        if PlayerLaunch.merchantCenterEnabled { // Lane G: 切换到商家端 / 查看商家入驻 hidden in Release
+                        if merchantActive {
+                            // CLB-r10-apply-01 (MP apply js:159-162 wx.reLaunch): 切换到商家端 replaces the club stack with the
+                            // merchant home as a new root (full-screen cover) instead of pushing it on top of 成为主理人.
+                            Button("club.host.merchant.switch") { merchantRelaunch = true }
+                                .buttonStyle(.cy(.primary))
+                                .accessibilityIdentifier("club.host.merchant.switch")
+                        } else {
+                            // MP apply js:108 navigateTo pages/merchant/apply/index: a push.
+                            NavigationLink { MPReviewedPageScreen(page: "pages/merchant/apply/index", query: [:]) } label: {
+                                Text("club.host.merchant.viewApply")
+                            }
+                            .buttonStyle(.cy(.primary))
+                            .accessibilityIdentifier("club.host.merchant.viewApply")
+                        }
+                        }
+                        Button("action.back") { dismissPage() }
+                            .buttonStyle(.cy(.secondary))
+                            .accessibilityIdentifier("club.host.merchant.back")
+                    } }
+                }
+                .cyFullScreenCover(isPresented: $merchantRelaunch) {
+                    NavigationStack {
+                        MPReviewedPageScreen(page: "pages/merchant/index/index", query: [:])
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) {
+                                    Button("common.close") { merchantRelaunch = false }
                                 }
                             }
-                    } else {
-                        // MP apply js:108 navigateTo pages/merchant/apply/index: a push.
-                        NavigationLink { MPReviewedPageScreen(page: "pages/merchant/apply/index", query: [:]) } label: {
-                            Text("club.host.merchant.viewApply")
-                        }
-                        .accessibilityIdentifier("club.host.merchant.viewApply")
                     }
-                    }
-                    Button("action.back") { dismissPage() }
-                        .accessibilityIdentifier("club.host.merchant.back")
                 }
             } else if value["accountRole"] == .string("club") {
-                // Source club/apply done card: page title 成为主理人, an 已生效 chip, then the 可建俱乐部 row.
-                Section {
-                    // CLB-r10-nat-apply-02 (MP apply wxml:173-176 状态 · 已生效): a plain LabeledContent row, no chip.
-                    LabeledContent("club.host.done.status") {
-                        Label("club.host.done.active", systemImage: "checkmark.circle.fill")
-                    }
+                // pp1 (MP apply wxml:170-182 done card): the 已生效 status word, 主理人, 可建俱乐部 in one card; the
+                // 创建我的俱乐部 primary is the pinned bottom CTA (`hostStatusFooter`, MP wxml:185-187 `.bottom`).
+                CYGroupedSectionCard {
+                    CYStatusChip("club.host.done.active", tone: .success, systemImage: "checkmark.circle.fill")
+                        .accessibilityIdentifier("club.host.done.status")
                     // CLB-apply-11 (MP apply wxml:177): 主理人 <leaderName> when the status read carries it.
                     if let leader = value["leaderName"].string?.trimmingCharacters(in: .whitespacesAndNewlines), !leader.isEmpty {
                         LabeledContent("club.host.done.leaderLabel") { Text(verbatim: leader) }
@@ -1740,21 +1749,22 @@ struct ClubGovernanceReadView: View {
                                                               allowance: value["allowance"]).allowance.displayText)
                     }
                 }
-                Section { ClubCreateMyClubLink(identity: identity) }
             } else if access.viewerRole == "club" {
                 // Already a host, but this status read did not come back ready. Do not show the success card first.
-                Section {
+                CYGroupedSectionCard {
                     ClubHostStatusUnconfirmedState { Task { await load() } }
                 }
             } else {
-                // Source club/apply intro: one large two-line title over the 成为主理人 CTA, nothing else.
-                Section {
-                    Text("club.host.intro.title").font(.title2.bold())
-                        .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                }
-                Section {
-                    edit(.hostApply, role: .primary)
-                }
+                // pp1 (MP apply wxml:36-47 intro): one large two-line title; 成为主理人 is the pinned bottom CTA
+                // (`hostStatusFooter`). The MP hero photo (`club_apply_hero.jpg`) is not an app asset yet.
+                Text("club.host.intro.title")
+                    .cyText(.display)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.top, CYDS.Space.x8)
             }
         
     }
@@ -2242,7 +2252,26 @@ struct ClubGovernanceReadView: View {
                 let page = ClubCheckinDetailPage.bind(clientCapabilityPresent: access.isConfigured, loading: loading, failure: failure, value: value)
                 // CLB-checkin-detail-03 (fix-r3-club-b): an error phase is one full-page state (drawn by the rail view), no rows.
                 let isErrorPhase: Bool = { if case .error(_)? = page.phase { return true }; return false }()
-                if page.showsContent, !isErrorPhase { ClubCheckinDetailRows(value: checkinRowsValue(value, page)) }
+                let checkinKind: ClubCheckinRail.StateKind? = {
+                    if case .error(let kind) = page.phase { return kind }
+                    return nil
+                }()
+                let railShown: Bool = {
+                    guard let clubID = scope.clubID, let registrationID = scope.registrationID else { return false }
+                    return (try? ClubOwnerRefundTarget(clubID: clubID, registrationID: registrationID)) != nil
+                }()
+                if page.showsContent {
+                    // pp1 (MP checkin-detail wxml:20-76): the customer head, the voucher (topic, six rows) and the
+                    // fulfilment rail sit in one Liquid card on the canvas; the refund foot follows below it.
+                    CYGroupedSectionCard {
+                        if !isErrorPhase { ClubCheckinDetailRows(value: checkinRowsValue(value, page)) }
+                        if railShown {
+                            // mp-club r3 (MP checkin-detail wxml:13-16): the server's errorText is the missing title / denied sub-line.
+                            ClubCheckinRailView(rail: .init(railStep: value["railStep"], statusCode: value["statusCode"]), stateKind: checkinKind,
+                                                onReload: { Task { await load() } }, reason: failure?.message)
+                        }
+                    }
+                }
             } else {
                 ClubGovernanceFactRows(value: value, fields: ClubGovernanceFactRows.summaryFields)
                 if operation == .series {
@@ -2330,19 +2359,10 @@ struct ClubGovernanceReadView: View {
             if operation == .checkin, let clubID = scope.clubID, let registrationID = scope.registrationID,
                let target = try? ClubOwnerRefundTarget(clubID: clubID, registrationID: registrationID) {
                 let checkinPage = ClubCheckinDetailPage.bind(clientCapabilityPresent: access.isConfigured, loading: loading, failure: failure, value: value)
-                let checkinKind: ClubCheckinRail.StateKind? = {
-                    if case .error(let kind) = checkinPage.phase { return kind }
-                    return nil
-                }()
-                if checkinPage.showsContent {
-                    // mp-club r3 (MP checkin-detail wxml:13-16): the server's errorText is the missing title / denied sub-line.
-                    ClubCheckinRailView(rail: .init(railStep: value["railStep"], statusCode: value["statusCode"]), stateKind: checkinKind,
-                                        onReload: { Task { await load() } }, reason: failure?.message)
-                }
                 // CLB-checkin-detail-01: the entry follows server canRefund; dispatch stays behind the coordinator's TEST-only gate.
-                Section {
-                    ClubOwnerRefundPanel(target: target, identity: identity, sourceCanRefund: checkinPage.showsRefundAction && value["canRefund"] == .bool(true), onReadback: { Task { await load() } })
-                }
+                // pp1 (MP checkin-detail wxml:79-90 `.ckd-foot`): the refund foot is on the canvas at the page margin, not in a card.
+                ClubOwnerRefundPanel(target: target, identity: identity, sourceCanRefund: checkinPage.showsRefundAction && value["canRefund"] == .bool(true), onReadback: { Task { await load() } })
+                    .padding(.horizontal, CYDS.Space.pageX)
             }
             if operation == .registrations { enrollmentLink(focusTopicID: scope.topicID) }
             if operation == .seriesDetail, seriesUpdateReturn.conflictNotice == readContext { ClubOpsEventSeriesConflictNotice() }
@@ -2383,6 +2403,22 @@ struct ClubGovernanceReadView: View {
             .padding(.horizontal, CYDS.Space.pageX)
             .padding(.vertical, CYDS.Space.x2)
             .cySheet(isPresented: $topicRulesVisible) { topicRulesSheet }
+        }
+    }
+    /// pp1 (MP club/apply wxml:43-46 intro `cy-btn` 成为主理人, wxml:185-187 done `.bottom` 创建我的俱乐部): the host
+    /// status page's one white primary is pinned at the bottom, as the MP `.bottom` bar. Same gate as `content(_:)`.
+    @ViewBuilder private var hostStatusFooter: some View {
+        if operation == .hostStatus, let snapshot, snapshotContext == readContext, identity == access.identity {
+            let accountRole = snapshot.value["accountRole"]
+            if accountRole == .string("club") {
+                ClubCreateMyClubLink(identity: identity)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.vertical, CYDS.Space.x2)
+            } else if accountRole != .string("merchant"), access.viewerRole != "club" {
+                edit(.hostApply, role: .primary, titleOverride: "club.player.applyStart")
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.vertical, CYDS.Space.x2)
+            }
         }
     }
     private var topicRulesNote: some View {
@@ -2487,6 +2523,8 @@ struct ClubGovernanceReadView: View {
     /// Inline bar title. MP governance js:224: `mode=appeal` titles the page 封禁申诉 (was an in-content headline).
     private var pageTitleKey: String {
         if operation == .customer { return "clubR3b.customer.title" }
+        // pp1 (MP apply wxml:21 done mode): the page title reads 成为主理人 once the account is a host.
+        if operation == .hostStatus, let snapshot, snapshot.value["accountRole"] == .string("club") { return "club.player.applyStart" }
         if operation == .cases, let snapshot, let cases = try? ClubOpsCaseList(snapshot: snapshot), cases.appealMode {
             return "club.gov.casesAppeal"
         }

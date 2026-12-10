@@ -23,7 +23,9 @@ import SwiftUI
     }
     private var loadID: String { type.rawValue + ":" + (market?.rawValue ?? "missing") }
     var body: some View {
-        ScrollView {
+        // pp1 (pages/agreement/index.wxml): cy-page-title = the document title (the Liquid large title that collapses
+        // into the bar), then one flat borderless card: intro, sections, and the 版本 · 生效日期 footer.
+        CYLargeTitleScroll(title: Text(LocalizedStringKey(type.titleKey))) {
             VStack(alignment: .leading, spacing: CYDS.Space.section) {
                 // pages/agreement: phases, version, and date come from `SettingsLegalAgreementPage` (blank is an em dash).
                 let page = SettingsLegalAgreementPage.facts(for: model.state)
@@ -32,45 +34,36 @@ import SwiftUI
                     CYSkeleton(variant: .detail, label: "mpd.common.loading")
                         .accessibilityIdentifier("settingsNative.legal.loading")
                 case .failed:
-                    ContentUnavailableView {
-                        Label { Text("settingsNative.legal.loadFailed").accessibilityIdentifier("settingsNative.legal.error") } icon: { Image(systemName: "exclamationmark.triangle") }
-                    } actions: { CYStateActions {
-                        Button { Task { await model.load(type: type, market: market) } } label: { Text("settingsNative.retry") }
-                            .buttonStyle(.cy(.secondary))
-                            .accessibilityIdentifier(SettingsLegalAgreementPage.retryAccessibilityIdentifier)
-                    } }
-                case .loaded(.missing(let reason)):
-                    ContentUnavailableView {
-                        Label { Text("settingsNative.legal.missingTitle").accessibilityIdentifier("settingsNative.legal.missing") } icon: { Image(systemName: "doc.questionmark") }
-                    } description: {
-                        Text(LocalizedStringKey(reason.messageKey))
+                    CYLiquidEmptyState(systemImage: "exclamationmark.triangle", title: "settingsNative.legal.loadFailed",
+                                       actionTitle: "settingsNative.retry", showsOr: false,
+                                       titleIdentifier: "settingsNative.legal.error",
+                                       actionIdentifier: SettingsLegalAgreementPage.retryAccessibilityIdentifier) {
+                        Task { await model.load(type: type, market: market) }
                     }
+                case .loaded(.missing(let reason)):
+                    CYLiquidEmptyState(systemImage: "doc.questionmark", title: "settingsNative.legal.missingTitle",
+                                       message: LocalizedStringKey(reason.messageKey),
+                                       titleIdentifier: "settingsNative.legal.missing")
                 case .loaded(.sourceDocument):
                     if case .ready(let document) = page.phase {
                         readyBody(document, page: page)
                     } else {
                         // An all-blank shell is unknown, not a document with blank fields.
-                        ContentUnavailableView {
-                            Label { Text("settingsNative.legal.unknownTitle").accessibilityIdentifier("settingsNative.legal.unknown") } icon: { Image(systemName: "questionmark.circle") }
-                        } description: {
-                            Text(verbatim: SettingsLegalAgreementPage.unknownDisplay)
-                        } actions: { CYStateActions {
-                            Button { Task { await model.load(type: type, market: market) } } label: { Text("settingsNative.retry") }
-                                .buttonStyle(.cy(.secondary))
-                                .accessibilityIdentifier(SettingsLegalAgreementPage.retryAccessibilityIdentifier)
-                        } }
+                        CYLiquidEmptyState(systemImage: "questionmark.circle", title: "settingsNative.legal.unknownTitle",
+                                           actionTitle: "settingsNative.retry", showsOr: false,
+                                           titleIdentifier: "settingsNative.legal.unknown",
+                                           actionIdentifier: SettingsLegalAgreementPage.retryAccessibilityIdentifier) {
+                            Task { await model.load(type: type, market: market) }
+                        }
                     }
                 }
             }
             .frame(maxWidth: 720, alignment: .leading)
-            .padding(.horizontal, CYDS.Space.pageX)
-            .padding(.vertical, CYDS.Space.x5)
             .frame(maxWidth: .infinity)
         }
         .cyLiquidCanvas()
         .navigationTitle(Text(LocalizedStringKey(type.titleKey)))
         .navigationBarTitleDisplayMode(.inline)
-        .cyTransparentEdgeNav(progressiveBlur: true)
         .task(id: loadID) { await model.load(type: type, market: market) }
         .onDisappear { model.invalidate() }
     }

@@ -5,8 +5,6 @@ struct ProfileParticipantsView: View {
     let reader: any ProfileReading
     let coordinator: ParticipantMutationCoordinator?
     @State private var showsCreate = false
-    /// a11y-dt r3: the initial grows with Dynamic Type instead of clipping in a fixed 40 pt circle.
-    @ScaledMetric(relativeTo: .headline) private var initialSide: CGFloat = 40
     @State private var refreshID = UUID()
     @State private var snapshotIdentity: ProfileReadIdentity?
     @State private var editing: ParticipantRowTarget?
@@ -26,6 +24,14 @@ struct ProfileParticipantsView: View {
          boundPhoneLoader: (() async -> String?)? = nil) {
         self.reader = reader; self.coordinator = coordinator; self.boundPhoneLoader = boundPhoneLoader
     }
+
+    /// pp1: MP address.wxml pins 新增参与人信息 in cy-footer-bar only while `loadState === 'ready'` (list or empty);
+    /// loading and the first-load error show no footer.
+    private var showsAddFooter: Bool {
+        guard let coordinator, coordinator.canPrepare, reader.identity != nil else { return false }
+        return snapshotIdentity != nil && snapshotIdentity == reader.identity
+    }
+
     var body: some View {
         let _ = recoveryRevision
         Group {
@@ -51,8 +57,6 @@ struct ProfileParticipantsView: View {
                 .listRowBackground(CYDS.Tone.card)
             }
             .scrollContentBackground(.hidden)
-            .cyLiquidCanvas()
-            .cyTransparentEdgeNav()
         } else {
         ProfileParticipantListBody(reader: reader, refreshID: refreshID, onSnapshot: { snapshotIdentity = $0 }) { page in
             List {
@@ -61,37 +65,32 @@ struct ProfileParticipantsView: View {
                     Section {
                         VStack(alignment: .leading, spacing: 4) {
                             Label {
-                                Text("participant.list.deletedTitle").font(.headline)
+                                Text("participant.list.deletedTitle").cyText(.bodyMedium)
                             } icon: {
                                 Image(systemName: "checkmark.circle.fill").foregroundStyle(CYColor.successText)
                             }
-                            Text("participant.list.deletedDetail").font(.subheadline).foregroundStyle(.secondary)
+                            Text("participant.list.deletedDetail").cyText(.label).foregroundStyle(CYDS.Tone.text2)
                         }
+                        .padding(.vertical, CYDS.Space.x2)
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("participant.list.deleted")
                         .id(deletedNotice)
                     }
+                    .listRowBackground(CYDS.Tone.card)
                 }
+                // MP pages/address `.dz_li`: one row per participant — name + phone, then 编辑 and the × delete.
+                // Liquid Dark: one big dark card, rows separated by spacing (no hairlines).
                 Section {
                     ForEach(page.cards) { card in
-                        let name = card.fullName.trimmingCharacters(in: .whitespaces)
-                        let rowLabel = HStack(spacing: 12) {
-                            Text(verbatim: String(name.prefix(1)).uppercased())
-                                .font(.headline).foregroundStyle(.secondary)
-                                .frame(width: initialSide, height: initialSide)
-                                .background(.quaternary, in: Circle())
-                                .overlay { if name.isEmpty { Image(systemName: "person.fill").foregroundStyle(.secondary) } }
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 2) {
-                                if card.fullName.isEmpty { Text("profile.participants.unnamed").foregroundStyle(.primary) }
-                                else { Text(verbatim: card.fullName).foregroundStyle(.primary) }
-                                // Blank phone shows the model's em dash, never an empty line.
-                                Text(verbatim: card.phoneText).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
-                                    .accessibilityLabel(PageTemplateVoiceOver.spoken(card.phoneText, locale: locale))
-                            }
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        let rowLabel = VStack(alignment: .leading, spacing: 2) {
+                            if card.fullName.isEmpty { Text("profile.participants.unnamed").cyText(.bodyMedium).foregroundStyle(CYDS.Tone.text) }
+                            else { Text(verbatim: card.fullName).cyText(.bodyMedium).foregroundStyle(CYDS.Tone.text) }
+                            // Blank phone shows the model's em dash, never an empty line.
+                            Text(verbatim: card.phoneText).cyText(.numericBody).monospacedDigit().foregroundStyle(CYDS.Tone.text2)
+                                .accessibilityLabel(PageTemplateVoiceOver.spoken(card.phoneText, locale: locale))
                         }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityElement(children: .combine)
                         .accessibilityAddTraits(.isButton)
                         HStack(spacing: 8) {
@@ -108,7 +107,7 @@ struct ProfileParticipantsView: View {
                                 .accessibilityValue(card.fullName.isEmpty ? Text("profile.participants.unnamed") : Text(verbatim: card.fullName))
                                 .accessibilityIdentifier("participant.list.editInline.\(card.id)")
                                 Button { deleting = ParticipantRowTarget(id: card.id) } label: {
-                                    Image(systemName: "xmark.circle.fill").symbolRenderingMode(.hierarchical).foregroundStyle(.secondary)
+                                    Image(systemName: "xmark.circle.fill").symbolRenderingMode(.hierarchical).foregroundStyle(CYDS.Tone.text2)
                                         .frame(minWidth: 44, minHeight: 44)
                                 }
                                 .buttonStyle(.plain)
@@ -117,6 +116,8 @@ struct ProfileParticipantsView: View {
                                 .accessibilityIdentifier("participant.list.deleteInline.\(card.id)")
                             }
                         }
+                        .listRowBackground(CYDS.Tone.card)
+                        .listRowSeparator(.hidden)
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             if let coordinator, coordinator.canPrepare, reader.identity != nil {
                                 // Direct list entry only opens the existing review/confirm flows; nothing is written here.
@@ -130,18 +131,22 @@ struct ProfileParticipantsView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .environment(\.defaultMinListRowHeight, CYLiquid.rowHeight)
         }
         }
         }
-        .cyPageTitle("profile.participants.title") // A5-03: pushed page → inline
-        // Mini-program pages/address pins 新增参与人信息 as the page's primary action.
-        .questifyBottomAction {
-            if let coordinator, coordinator.canPrepare, reader.identity != nil {
+        // MP address.wxml: cy-page-title 参与人信息 — the large left title (Liquid Dark), not an inline bar title.
+        .cyLargeTitle("profile.participants.title")
+        // Mini-program pages/address pins 新增参与人信息 as the page's primary action (cy-footer-bar, ready only).
+        .cyBottomCTA {
+            if showsAddFooter {
                 Button { showsCreate = true } label: { Text("mpr3.baoming.addParticipant").frame(maxWidth: .infinity) } // MP address.wxml:44 新增参与人信息
-                    .disabled(snapshotIdentity == nil || snapshotIdentity != reader.identity)
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("participant.list.add")
             }
         }
+        .cyLiquidCanvas()
         .onAppear { recoveryGeneration &+= 1; recoveryVisible = true }
         .onDisappear {
             recoveryGeneration &+= 1; recoveryIssue = nil
@@ -168,9 +173,10 @@ struct ProfileParticipantsView: View {
         }
         .cySheet(detents: [.large])
         }
+        // pp1: MP × opens cy-danger-confirm straight away (one pop-up): the delete sheet IS that confirmation.
         .cySheet(item: $deleting, onDismiss: { refreshID = UUID() }) { target in Group {
             if let coordinator {
-                NavigationStack { ParticipantListDeleteView(id: target.id, reader: reader, coordinator: coordinator) { deletedNotice = UUID() } }
+                ParticipantListDeleteView(id: target.id, reader: reader, coordinator: coordinator) { deletedNotice = UUID() }
             }
         }
         .cySheet(detents: [.medium, .large])
@@ -237,6 +243,7 @@ enum ProfileParticipantDisplay {
                     CYSkeleton(variant: .row, label: "participant.form.loadingFirst") // k60 #95, P42; label says what loads (参与人信息)
                         .listRowBackground(Color.clear)
                 }
+                .scrollContentBackground(.hidden)
                 .accessibilityIdentifier("profile.participants.loading")
             } else {
             VStack(spacing: 0) {
@@ -350,8 +357,9 @@ private struct ProfileParticipantListLoadKey: Hashable {
     let refreshID: UUID
 }
 
-/// List-initiated delete: loads the row, shows it, and requires the existing confirmation
-/// alert. Cancel writes nothing; an unknown outcome offers readback only (no resend).
+/// List-initiated delete (MP pages/address × → cy-danger-confirm `address.delete`): loads the row, then the sheet
+/// itself is the one danger confirmation (what, why, irreversible, what stays). Cancel writes nothing; a rejected
+/// delete keeps the confirmation open with the reason above it; an unknown outcome offers readback only (no resend).
 @MainActor
 struct ParticipantListDeleteView: View {
     @Environment(\.dismiss) private var dismiss
@@ -361,6 +369,12 @@ struct ParticipantListDeleteView: View {
         _model = StateObject(wrappedValue: ParticipantFormModel(id: id, reader: reader, coordinator: coordinator))
         self.onDeleted = onDeleted
     }
+
+    /// The row being deleted, as the confirmation's first lines (blank values are the em dash).
+    private var deleteSummary: String {
+        ProfileParticipantDisplay.text(model.draft.fullName) + "\n" + ProfileParticipantDisplay.text(model.draft.mobilePhone)
+    }
+
     var body: some View {
         Group {
             if model.showsOwnedUnknown {
@@ -379,52 +393,36 @@ struct ParticipantListDeleteView: View {
                 .cyLiquidCanvas()
             } else if !model.loaded {
                 ParticipantLoadFailureView(issue: model.issue) { Task { await model.load() } }
+                    .cyLiquidCanvas()
             } else {
-                Form {
-                    Section("profile.participants.contact") {
-                        Text(verbatim: ProfileParticipantDisplay.text(model.draft.fullName))
-                        Text(verbatim: ProfileParticipantDisplay.text(model.draft.mobilePhone)).foregroundStyle(.secondary)
-                    }
-                    .listRowBackground(CYDS.Tone.card)
-                    Section {
-                        Button("participant.form.delete", role: .destructive) { model.prepareDelete() }
-                            .disabled(!model.canMutate || model.busy || model.showConfirmation)
-                            .accessibilityIdentifier("participant.list.delete.review")
-                    } footer: { Text("participant.form.sharedRow") }
-                    .listRowBackground(CYDS.Tone.card)
-                    if let issue = model.issue {
-                        Section { ParticipantIssueText(issue: issue) }
-                            .listRowBackground(CYDS.Tone.card)
-                    }
-                    ParticipantOperationSections(state: model.coordinator.state, readback: model.coordinator.readbackState, canReadAgain: model.canReadBack, actionIssue: model.issue) { Task { await model.readBack() } }
-                        .listRowBackground(CYDS.Tone.card)
+                // Mini-program cy-danger-confirm (utils/danger-actions.js): what, why, irreversible, what stays.
+                MemberParticipantDeleteConfirmSheet(
+                    summary: deleteSummary,
+                    onCancel: { model.cancelConfirmation() }
+                ) {
+                    guard !model.busy, model.canMutate else { return }
+                    model.prepareDelete()
+                    Task { if await model.confirmMutation() { onDeleted?(); dismiss() } }
                 }
-                .scrollContentBackground(.hidden)
-                .cyLiquidCanvas()
-            }
-        }
-        .appNavigationTitle(key: "participant.form.delete")
-        .navigationBarTitleDisplayMode(.inline)
-        .cyTransparentEdgeNav()
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("action.cancel") { model.disappear(); dismiss() }.disabled(model.busy)
+                // MP dc.busyOn / dc.failed: progress and the refusal reason stay inside the same confirmation.
+                .safeAreaInset(edge: .top, spacing: 0) { deleteFeedback }
             }
         }
         .interactiveDismissDisabled(model.busy)
-        // Mini-program cy-danger-confirm (utils/danger-actions.js): what, why, irreversible, what stays.
-        .cySheet(isPresented: $model.showConfirmation) {
-            MemberParticipantDeleteConfirmSheet(
-                summary: model.confirmationSummary,
-                onCancel: { model.cancelConfirmation() }
-            ) {
-                Task { if await model.confirmMutation() { onDeleted?(); dismiss() } }
-            }
-            .themeDomain(.player)
-        }
         .task(id: model.reader.identity) { await model.load() }
         .onDisappear { model.disappear() }
         .themeDomain(.player)
+    }
+
+    private var deleteFeedback: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            if let issue = model.issue { ParticipantIssueText(issue: issue) }
+            ParticipantOperationSections(state: model.coordinator.state, readback: model.coordinator.readbackState, canReadAgain: model.canReadBack, actionIssue: model.issue) { Task { await model.readBack() } }
+        }
+        .cyText(.label)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.top, CYDS.Space.x4)
     }
 }
 

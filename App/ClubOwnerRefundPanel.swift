@@ -41,8 +41,15 @@ extension EnvironmentValues {
                         Text("club.refund.failedTitle").font(.subheadline.weight(.semibold))
                             .accessibilityIdentifier("club.refund.failedTitle")
                     }
-                    Text(LocalizedStringKey("club.refund.phase." + status.phase.rawValue))
-                        .accessibilityIdentifier("club.refund.phase")
+                    // pp1 (MP checkin-detail wxml:79-88): before any refund the foot is only the button; the phase
+                    // sentence appears once a refund is under way or needs attention.
+                    if status.phase != .idle {
+                        Text(LocalizedStringKey("club.refund.phase." + status.phase.rawValue))
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("club.refund.phase")
+                    }
                     if status.inFlight { refundingProgress }
                     if let receipt = status.receipt { receiptRows(receipt) }
                     if model.showsNoReplayNote {
@@ -59,13 +66,16 @@ extension EnvironmentValues {
                                  ? ChannelCopy.text("正在退款…", "Refunding…", locale: locale)
                                  : appLocalized("club.refund.review", locale: locale))
                         }
+                        // pp1 (MP `.ckd-refund`, danger fill 52 pt capsule): the destructive capsule; the spinner keeps
+                        // its place while the refund is in flight (MP 正在退款…).
+                        .buttonStyle(.cy(.destructive, busy: status.inFlight))
                         .disabled(!model.reviewEnabled || status.inFlight)
                         .accessibilityIdentifier("club.refund.review")
                     }
                     if model.showsReadbackButton {
                         Button("club.refund.readback") {
                             Task { await coordinator.reconcile(target); if coordinator.identity == identity { onReadback() } }
-                        }.disabled(status.inFlight).accessibilityIdentifier("club.refund.readback")
+                        }.buttonStyle(.cy(.secondary)).disabled(status.inFlight).accessibilityIdentifier("club.refund.readback")
                     }
                     if !coordinator.canDispatch { Text("club.refund.disabled").font(.subheadline).accessibilityIdentifier("club.refund.disabled") }
                 } else { Text("club.refund.disabled").font(.subheadline) }

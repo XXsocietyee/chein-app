@@ -104,7 +104,6 @@ struct RegistrationSheetView: View {
     private var flow: RegistrationUIFlow { model.flow }
     private let couponUsability: (() async throws -> [CouponUsabilityRow])?
     @State private var couponPhase: CouponUsabilityPhase = .loading
-    @State private var ticketQuantity: Int = 1
     /// MP baoming `retryActivityInfo`: bumps the activity-info read without leaving the sheet.
     @State private var activityInfoAttempt = 0
     /// Set only after this sheet's `api/activity/info` read fails. The subtitle is that read's `loadErrorMsg`.
@@ -163,15 +162,13 @@ struct RegistrationSheetView: View {
                     }
                     recoveredOrderSection
                 } else {
-                    // Sheet hierarchy: header & activity summary → tactile ticket/session cards & quantity stepper →
-                    // participant selector → signup-closed notice → promotions → fee & discount details →
-                    // delivery / refund tiers / host reservation / waitlist / readiness / merchant closed / compliance.
+                    // pp1 (MP baoming.wxml order): 参与人信息 → 活动信息 → 报名已截止 → 优惠 → 费用明细 (票种 row opens 选择票种)
+                    // → 包含内容 → 退款规则 → 主持预约 → 候补状态; 商家暂停营业 + consent + 合计/付款 live in the bottom bar.
                     if flow.activity.tickets.isEmpty {
                         noTicketsBlock
                     } else {
-                        activitySection
-                        ticketCardsSection
                         participantSection
+                        activitySection
                         signupClosedBlock
                         if flow.selectedTicket != nil {
                             G6PromotionCatalogSection(activityID: flow.activity.summary.id,
@@ -184,7 +181,6 @@ struct RegistrationSheetView: View {
                         waitlistSection
                         RegistrationPaymentReadinessSection(price: readinessProbePrice,
                                                             onResult: { paymentReadiness = $0 })
-                        merchantClosedSection
                         confirmationSection
                     }
                 }
@@ -214,13 +210,13 @@ struct RegistrationSheetView: View {
         .appNavigationTitle("registration.form.title")
         .navigationBarTitleDisplayMode(.inline)
         .cyHideTabBar()
-        .overlay { registrationPopups }
         .cyToast(verbatimMessage: $toastMessage)
         .environment(\.registrationPayMethodChoice, effectivePayMethod)
         .modifier(RegistrationSelectionHaptics(ticket: flow.selectedTicketID, participant: flow.selectedParticipantID,
                                                consented: flow.consented))
-        .cySheet(isPresented: $showingTicketSheet) { ticketSheetContent }
-        .cySheet(isPresented: $showingParticipantSheet, onDismiss: {
+        // v3 §7 tier 2: layered native sheets (grabber + detents, no close button) for 选择票种 / 选择参与人信息.
+        .cyLayeredSheet(isPresented: $showingTicketSheet) { ticketSheetContent }
+        .cyLayeredSheet(isPresented: $showingParticipantSheet, onDismiss: {
             if addAfterParticipantSheet { addAfterParticipantSheet = false; showingAddParticipant = true }
         }) { participantSheetContent }
         .overlay { systemDialogs }
@@ -286,78 +282,71 @@ struct RegistrationSheetView: View {
                 .padding(.vertical, CYDS.Space.x4)
             }
             .background(CYDS.Tone.bg.ignoresSafeArea())
-            .navigationTitle(PlayCloseCopy.text("选择票种与场次", "Select ticket & session", locale))
+            // MP cy-option-sheet title 选择票种; tier 2 sheet: the grabber / swipe closes it (MP bind:cancel).
+            .navigationTitle(Text("pp1.baoming.ticketSheetTitle"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(appLocalized("action.cancel", locale: locale)) { showingTicketSheet = false }
-                        .accessibilityIdentifier("registration.ticketSheet.close")
-                }
-            }
         }
         .themeDomain(.player)
-        .cySheet()
     }
-    /// R10-PC-C-N8: 选择参与人信息 as an OLED Dark sheet.
-    /// MP baoming.wxml:283-309 order: loading / 加载失败 + 重试 → rows → 还没有参与人信息 (新增参与人信息) → footer 管理参与人信息.
+    /// R10-PC-C-N8: 选择参与人信息 as a Liquid Dark layered sheet (rows in one grouped card, no dividers).
+    /// MP baoming.wxml:326-352 order: loading / 加载失败 + 重试 → rows → 还没有参与人信息 (新增参与人信息) → footer 管理参与人信息.
     private var participantSheetContent: some View {
         NavigationStack {
-            List {
-                if flow.participantsState == .loading && flow.participants.isEmpty {
-                    CYSkeleton(variant: .row, label: "registration.form.loadingParticipants")
-                        .listRowBackground(Color.clear)
-                } else if flow.participantsState == .unavailable {
-                    // MP baoming.wxml:286 cy-inline-error 参与人信息加载失败 + 重试: one state, retry inside.
-                    Section {
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                    if flow.participantsState == .loading && flow.participants.isEmpty {
+                        CYSkeleton(variant: .row, label: "registration.form.loadingParticipants")
+                    } else if flow.participantsState == .unavailable {
+                        // MP baoming.wxml:329 cy-inline-error 参与人信息加载失败 + 重试: one state, retry inside.
                         CYEmptyState(systemImage: "exclamationmark.triangle", "profile.participants.loadFailed",
                                      actionTitle: "action.retry", actionIdentifier: "registration.participantSheet.retry",
                                      kind: .failure) { Task { await flow.loadParticipants() } }
                     }
-                }
-                if flow.participantsStale {
-                    // MP baoming.wxml:289-291 cy-inline-error 参与人信息暂未更新 + 重试 above the kept rows.
-                    CYInlineError("mpr3.baoming.participants.stale", retryTitle: "action.retry") { Task { await flow.loadParticipants() } }
-                }
-                ForEach(flow.participants, id: \.id) { row in
-                    Button {
-                        showingParticipantSheet = false
-                        // MP baoming.js:573-585 selectAddress closes the popup silently (no toast); the row shows the pick.
-                        flow.selectParticipant(id: row.id)
-                    } label: {
-                        RegistrationPickerRow(title: row.fullName, subtitle: row.mobilePhone,
-                                              selected: row.id == flow.selectedParticipantID)
+                    if flow.participantsStale {
+                        // MP baoming.wxml:332-334 cy-inline-error 参与人信息暂未更新 + 重试 above the kept rows.
+                        CYInlineError("mpr3.baoming.participants.stale", retryTitle: "action.retry") { Task { await flow.loadParticipants() } }
                     }
-                    .listRowBackground(CYDS.Tone.card)
-                }
-            }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .background(CYDS.Tone.bg)
-            .overlay {
-                if flow.participantsState == .received && flow.participants.isEmpty {
-                    ContentUnavailableView {
-                        Label("profile.participants.empty", systemImage: "person.crop.circle.badge.plus")
-                    } actions: { CYStateActions {
-                        if canAddParticipant {
-                            Button("mpr3.baoming.addParticipant") { addAfterParticipantSheet = true; showingParticipantSheet = false }
-                                .buttonStyle(.cy(.secondary, fullWidth: false))
-                                .accessibilityIdentifier("registration.participantSheet.add")
+                    if !flow.participants.isEmpty {
+                        CYGroupedCard {
+                            ForEach(flow.participants, id: \.id) { row in
+                                Button {
+                                    showingParticipantSheet = false
+                                    // MP baoming.js selectAddress closes the popup silently (no toast); the row shows the pick.
+                                    flow.selectParticipant(id: row.id)
+                                } label: {
+                                    RegistrationPickerRow(title: row.fullName, subtitle: row.mobilePhone,
+                                                          selected: row.id == flow.selectedParticipantID)
+                                        .padding(.horizontal, CYDS.Space.x4)
+                                        .frame(minHeight: CYLiquid.rowHeight)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("registration.participantSheet.row.\(row.id)")
+                            }
                         }
-                    } }
+                    }
+                    if flow.participantsState == .received && flow.participants.isEmpty {
+                        // MP cy-empty 还没有参与人信息 + cta 新增参与人信息 (the add form opens after this sheet closes).
+                        if canAddParticipant {
+                            CYEmptyState(systemImage: "person.crop.circle.badge.plus", "profile.participants.empty",
+                                         actionTitle: "mpr3.baoming.addParticipant",
+                                         actionIdentifier: "registration.participantSheet.add") {
+                                addAfterParticipantSheet = true
+                                showingParticipantSheet = false
+                            }
+                        } else {
+                            CYEmptyState(systemImage: "person.crop.circle.badge.plus", "profile.participants.empty")
+                        }
+                    }
                 }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x4)
             }
+            .background(CYDS.Tone.bg.ignoresSafeArea())
             .safeAreaInset(edge: .bottom, spacing: 0) { participantSheetFooter }
-            .navigationTitle(PlayCloseCopy.text("选择参与人信息", "Select participant", locale))
+            .navigationTitle(Text("pp1.baoming.participantSheetTitle"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(appLocalized("action.cancel", locale: locale)) { showingParticipantSheet = false }
-                        .accessibilityIdentifier("registration.participantSheet.close")
-                }
-            }
         }
         .themeDomain(.player)
-        .cySheet()
     }
     private var canAddParticipant: Bool {
         guard let participantReader, let participantCoordinator, participantReader.isConfigured,
@@ -441,7 +430,7 @@ struct RegistrationSheetView: View {
             }
         }
     }
-    /// Clean sheet header (`选择票种与场次`) + OLED Dark activity summary card (cover, title, date/time, meeting point, venue).
+    /// 活动信息 title + OLED Dark activity summary card (cover, title, date/time, meeting point, venue).
     private var activitySection: some View {
         let checkout = RegistrationCheckoutFacts(activity: flow.activity, ticket: flow.selectedTicket)
         let summary = flow.activity.summary
@@ -450,7 +439,8 @@ struct RegistrationSheetView: View {
         let dateText = QuestifyCardText.date(start, locale: locale, displayTimeZone: .current) ?? start
         return Section {
             VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                Text(verbatim: PlayCloseCopy.text("选择票种与场次", "Select ticket & session", locale))
+                // MP sec-title 活动信息 (the section title sits outside the card, like 参与人信息 / 费用明细).
+                Text("registration.sheet.activityHeader")
                     .cyText(.sectionTitle)
                     .foregroundStyle(CYDS.Tone.text)
                     .accessibilityIdentifier("registration.sheet.headerTitle")
@@ -521,104 +511,6 @@ struct RegistrationSheetView: View {
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
         }
-    }
-
-    /// MP `cy-session-picker` tactile selectable ticket/session cards + compact `- 1 +` quantity stepper.
-    private var ticketCardsSection: some View {
-        Section {
-            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                ForEach(flow.activity.tickets) { ticket in
-                    let isSelected = ticket.id == flow.selectedTicketID
-                    let isLockedPaid = !paymentsOpen && (ticket.price.map { $0 > .zero } ?? true)
-                    let canSelect = flow.canEdit && flow.waitlistStatus?.state != .offered && !isLockedPaid
-                    Button {
-                        focusedField = nil
-                        guard canSelect else { return }
-                        if flow.selectTicket(id: ticket.id) {
-                            ticketQuantity = 1
-                            Task { await flow.requestQuote() }
-                        }
-                    } label: {
-                        RegistrationTicketCard(
-                            title: ticket.name,
-                            sessionMeta: ticketSessionMeta(ticket),
-                            remainingSpots: ticket.remainingInventory,
-                            isSoldOut: ticket.isSoldOut,
-                            formattedAmount: ticketPriceText(ticket.price),
-                            selected: isSelected,
-                            isLocked: isLockedPaid,
-                            locale: locale
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!canSelect && !isSelected)
-                    .accessibilityIdentifier("registration.ticketCard.\(ticket.id)")
-                }
-
-                // Compact quantity stepper (`- 1 +`), aligned with single-ticket-per-registration server flow.
-                quantityStepperRow
-            }
-            .listRowInsets(EdgeInsets(top: CYDS.Space.x1, leading: 0, bottom: CYDS.Space.x2, trailing: 0))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-        } header: {
-            E1IconHeader(systemImage: "ticket", title: PlayCloseCopy.text("票种与场次", "Tickets & sessions", locale))
-        }
-    }
-
-    /// Compact `- 1 +` quantity stepper in OLED Dark (`CYDS.Tone.card` + `CYDS.Tone.raised` capsule controls).
-    private var quantityStepperRow: some View {
-        let maxQty = 1
-        return HStack(spacing: CYDS.Space.x3) {
-            Text(verbatim: PlayCloseCopy.text("数量", "Quantity", locale))
-                .cyText(.body)
-                .foregroundStyle(CYDS.Tone.text)
-            Spacer(minLength: CYDS.Space.x2)
-            HStack(spacing: 0) {
-                Button {
-                    if ticketQuantity > 1 { ticketQuantity -= 1 }
-                } label: {
-                    Image(systemName: "minus")
-                        .cyText(.caption, weight: .semibold)
-                        .foregroundStyle(ticketQuantity > 1 ? CYDS.Tone.text : CYDS.Tone.text3)
-                        .frame(width: 34, height: 32)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(ticketQuantity <= 1 || !flow.canEdit)
-                .accessibilityLabel(Text(verbatim: PlayCloseCopy.text("减少数量", "Decrease quantity", locale)))
-
-                Text(verbatim: String(ticketQuantity))
-                    .cyText(.numericBody, weight: .semibold)
-                    .monospacedDigit()
-                    .foregroundStyle(CYDS.Tone.text)
-                    .frame(minWidth: 32)
-
-                Button {
-                    if ticketQuantity < maxQty { ticketQuantity += 1 }
-                } label: {
-                    Image(systemName: "plus")
-                        .cyText(.caption, weight: .semibold)
-                        .foregroundStyle(ticketQuantity < maxQty ? CYDS.Tone.text : CYDS.Tone.text3)
-                        .frame(width: 34, height: 32)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(ticketQuantity >= maxQty || !flow.canEdit)
-                .accessibilityLabel(Text(verbatim: PlayCloseCopy.text("增加数量", "Increase quantity", locale)))
-            }
-            .background(CYDS.Tone.raised, in: Capsule())
-            .overlay(Capsule().stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
-        }
-        .padding(.horizontal, CYDS.Space.x4)
-        .padding(.vertical, CYDS.Space.x3)
-        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-                .stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
-        )
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("registration.form.quantityStepper")
     }
 
     /// Formats time / session meta for a ticket card from its session timestamps, meeting point, or description.
@@ -718,6 +610,26 @@ struct RegistrationSheetView: View {
                     flow.dismissWaitlistCancellation()
                 }
             )
+            // MP `_paymentUnknownDialog` 支付结果待确认: tier-1 floating dialog (was a custom dimmed CYModal overlay).
+            .cyRevolutConfirmModal(
+                isPresented: Binding(get: { showingPaymentPending && paymentsOpen },
+                                     set: { if !$0 { showingPaymentPending = false } }),
+                title: appLocalized("pp1.baoming.payPending.title", locale: locale),
+                message: paymentPendingMessage,
+                primaryTitle: appLocalized("pp1.baoming.payPending.viewOrders", locale: locale),
+                secondaryTitle: appLocalized("pp1.baoming.payPending.later", locale: locale),
+                onPrimary: {
+                    showingPaymentPending = false
+                    toastMessage = appLocalized("pp1.baoming.payPending.checkOrders", locale: locale)
+                },
+                onSecondary: { showingPaymentPending = false }
+            )
+    }
+    private var paymentPendingMessage: String {
+        if flow.resultOrderDestination == nil {
+            return appLocalized("pp1.baoming.payPending.detailed", locale: locale)
+        }
+        return appLocalized("pp1.baoming.payPending.short", locale: locale)
     }
     private var confirmationTitle: String {
         let titleKey = "registration.waitlist.confirmTitle"
@@ -746,18 +658,6 @@ struct RegistrationSheetView: View {
                     await flow.confirmAndReadBack()
                 }
             }
-        }
-    }
-    @ViewBuilder private var registrationPopups: some View {
-        if showingPaymentPending, paymentsOpen {
-            PlayPaymentPendingModal(
-                detailed: flow.resultOrderDestination == nil,
-                onGoOrders: {
-                    showingPaymentPending = false
-                    toastMessage = PlayCloseCopy.text("请在“我的 - 订单”查看支付结果", "Check final status in Me > Orders", locale)
-                },
-                onClose: { showingPaymentPending = false }
-            )
         }
     }
     /// R7-PC-C2-4 (MP baoming.wxml:106-107 `暂无可用票`): no ticket means nothing to quote or submit.
@@ -915,6 +815,7 @@ struct RegistrationSheetView: View {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             // MP baoming.wxml submit cy-inline-error sits above the merchant-closed alert. Those stay two lines.
             submitFailureBanner
+            merchantClosedLine
             Group {
                 if paidTicketLocked {
                     Label { Text("registration.noiap.chooseAvailableTicket") } icon: { Image(systemName: "ticket") }
@@ -1175,14 +1076,15 @@ struct RegistrationSheetView: View {
     }
     /// MP baoming.wxml bottom bar `bm-closed` (aria-role alert): 商家暂停营业，暂不可报名.
     /// This line stays its own alert. It is not the quote-refusal title 暂不可报名.
-    @ViewBuilder private var merchantClosedSection: some View {
+    /// pp1: drawn inside the bottom bar (MP `.bmbottom`), between the submit error and the consent row.
+    @ViewBuilder private var merchantClosedLine: some View {
         if flow.activity.merchantClosed {
-            Section {
-                Label("topicXcx.merchantClosed", systemImage: "exclamationmark.triangle.fill")
-                    .cyText(.bodyCompact)
-                    .foregroundStyle(CYColor.warningText)
-                    .accessibilityIdentifier("registration.merchantClosed")
-            }
+            Label("topicXcx.merchantClosed", systemImage: "exclamationmark.triangle.fill")
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYColor.warningText)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isStaticText)
+                .accessibilityIdentifier("registration.merchantClosed")
         }
     }
 
@@ -1338,6 +1240,13 @@ struct RegistrationSheetView: View {
                     } label: { Text(verbatim: ticket.name) }
                     .accessibilityIdentifier("registration.form.ticketPicker")
                 }
+                // MP baoming.wxml:156-159 截止日期: `selectedTicket.endTime || activityInfo.endDate`, only when one is set.
+                if let deadline = signupDeadlineText(ticket) {
+                    LabeledContent("pp1.baoming.deadline") {
+                        Text(verbatim: deadline).monospacedDigit().foregroundStyle(CYColor.textPrimary)
+                    }
+                    .accessibilityIdentifier("registration.fees.deadline")
+                }
                 if let description = ticket.description, !description.isEmpty { Text(verbatim: description) }
                 if ticket.isSoldOut {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -1350,6 +1259,14 @@ struct RegistrationSheetView: View {
                 // MP baoming.wxml:144-155: the 费用明细 ticket row has no inventory line, so an unknown count adds nothing.
             }
         }
+    }
+    /// 截止日期 value: the ticket's end time, else the activity's end date, in the app language's date format.
+    private func signupDeadlineText(_ ticket: ActivityTicket) -> String? {
+        let candidates: [String?] = [ticket.endTime, flow.activity.summary.endDate]
+        guard let raw = candidates
+            .compactMap({ $0?.trimmingCharacters(in: .whitespacesAndNewlines) })
+            .first(where: { !$0.isEmpty }) else { return nil }
+        return QuestifyCardText.date(raw, locale: locale, displayTimeZone: .current) ?? raw
     }
     private func ticketPriceLabel(_ ticket: ActivityTicket) -> some View {
         Text(verbatim: ticketPriceText(ticket.price))
@@ -1406,7 +1323,8 @@ struct RegistrationSheetView: View {
             && !flow.isReadingWaitlist && !flow.isMutatingWaitlist
     }
     @ViewBuilder private var waitlistSection: some View {
-        if flow.selectedTicket?.isSoldOut == true || flow.waitlistStatus != nil {
+        // MP baoming.wxml:249 `!hostResv.show`: when 主持预约 is shown it takes over the 候补状态 card.
+        if hostReservation == nil, flow.selectedTicket?.isSoldOut == true || flow.waitlistStatus != nil {
             Section {
                 if !flow.waitlistAvailable {
                     Text("registration.waitlist.disabled").foregroundStyle(.secondary)
@@ -2221,7 +2139,7 @@ private struct RegistrationOrderAndLifecycleModifier: ViewModifier {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { orderDestination = nil; resultOrderDestination = nil; recoveredOrderDestination = nil; flow.retireResultOrderNavigation() }
             }
-            .cySheet(isPresented: $showingAddParticipant) { Group {
+            .cyLayeredSheet(isPresented: $showingAddParticipant) { Group {
                 if let participantReader, let participantCoordinator {
                     NavigationStack {
                         ParticipantFormView(reader: participantReader, coordinator: participantCoordinator,
@@ -2230,7 +2148,7 @@ private struct RegistrationOrderAndLifecycleModifier: ViewModifier {
                     }
                     .themeDomain(.player)
                 }
-            }.cySheet() }
+            } }
             .onChange(of: flow.identity) { _, _ in showingAddParticipant = false }
             .onChange(of: flow.participantsIdentity) { _, _ in
                 showingAddParticipant = false
