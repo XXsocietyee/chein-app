@@ -109,6 +109,7 @@ public struct OrientScoreAppealSheetView: View {
                 }
         }
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 
     private var appealForm: some View {
@@ -160,6 +161,8 @@ public struct OrientScoreAppealSheetView: View {
                     .disabled(isBusy || !OrientAppealValidator.isValid(kind: kind, entryID: entryID, nodeIDText: nodeIDText, reason: reason))
                 }
             }
+            .scrollContentBackground(.hidden)
+            .cyLiquidCanvas()
     }
 }
 

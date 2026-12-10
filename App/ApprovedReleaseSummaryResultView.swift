@@ -33,8 +33,9 @@ import SwiftUI
                 ApprovedReleaseSummarySection(prepared: original.record.prepared, identifierPrefix: "approvedRelease.history")
             }
             .p04LifecycleSurface()
+            .scrollContentBackground(.hidden)
             .cyHeroScreen()
-            .cyDomainPageBackground()
+            .cyLiquidCanvas()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: LocalizedStringResource("approvedRelease.close", defaultValue: "Close", locale: locale))) { close(original) }

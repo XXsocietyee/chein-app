@@ -66,6 +66,8 @@ import SwiftUI
                 Button(copy.text("p31.refresh")) { Task { await flow.refresh() } }.disabled(!flow.canRefresh)
             }
         }
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .navigationTitle(copy.text("p31.title")).navigationBarTitleDisplayMode(.inline).privacySensitive()
         .task { await flow.activate() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await flow.activate() } } else { flow.deactivate() } }

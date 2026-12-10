@@ -98,6 +98,7 @@ import QuestifyCore
             })
             .accessibilityIdentifier(identifier + ".crop")
         }
+        .cySheet(detents: [.large])
         .interactiveDismissDisabled(uploading)
     }
 

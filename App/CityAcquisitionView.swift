@@ -206,8 +206,7 @@ import SwiftUI
                     Button(role: .destructive) { confirm(captured) } label: {
                         Text("cityAcquire.confirm.pay", tableName: table).frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy(.primary))
                     .disabled(!interactive || !controller.canWrite || !captured.unexpired)
                     .accessibilityLabel(Text("cityAcquire.confirm.pay", tableName: table))
                     CYPillButton("cityAcquire.confirm.cancel", style: .secondary, tableName: table) { controller.cancelConfirmation() }

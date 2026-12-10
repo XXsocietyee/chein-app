@@ -176,7 +176,7 @@ private struct OwnMediaImagePreviewViewIdentity: Hashable {
                                     Label { Text(LocalizedStringKey(model.phase == .expired ? "expired" : "failed"), tableName: "OwnMediaImagePreview") } icon: { Image(systemName: "photo.badge.exclamationmark") }
                                 } actions: { CYStateActions {
                                     Button { model.retry(offered) } label: { Text("retry", tableName: "OwnMediaImagePreview") }
-                                        .buttonStyle(.bordered)
+                                        .buttonStyle(.cy(.secondary, fullWidth: false))
                                         .accessibilityIdentifier("member.media.imagePreview.retry")
                                 } }
                             case .idle, .ready:
@@ -193,6 +193,7 @@ private struct OwnMediaImagePreviewViewIdentity: Hashable {
                     Text("limitations", tableName: "OwnMediaImagePreview").cyText(.bodyCompact).foregroundStyle(.secondary)
                 }.padding().frame(maxWidth: .infinity, alignment: .leading)
             }
+            .cyLiquidCanvas()
             .navigationTitle(Text("title", tableName: "OwnMediaImagePreview")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) {
                 Button { model.close(offered) } label: { Text("close", tableName: "OwnMediaImagePreview") }

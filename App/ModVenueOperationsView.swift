@@ -313,7 +313,7 @@ import CoreImage.CIFilterBuiltins
                                 } header: { venueHeader(cyShownValue(p.slotId)) }
                             }
                             Toggle(t("我有权代表这些场地，明确同意本安装、用途、版本、有效期及上述时段；不是个人隐私授权。", "I am authorized for these venues and explicitly consent to this installation, purpose, version, validity, and windows; this is not personal privacy consent."), isOn: $attested)
-                            CYPillButton(verbatim: t("提交明确运营同意", "Submit explicit operation consent"), systemImage: "checkmark.circle") {
+                            ModVenueReviewSubmitButton(title: t("提交明确运营同意", "Submit explicit operation consent")) {
                                 guard let original = confirmation else { return }
                                 reviewing = false; confirmation = nil; attested = false
                                 run { await model.confirm(original) }
@@ -395,6 +395,16 @@ private func venueHeader(_ title: String) -> some View {
         .foregroundStyle(CYColor.textPrimary)
         .textCase(nil)
         .accessibilityAddTraits(.isHeader)
+}
+
+/// The review sheet's one primary (a separate presentation from the screen, whose primary is 审阅新运营同意版本).
+private struct ModVenueReviewSubmitButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        CYPillButton(verbatim: title, systemImage: "checkmark.circle", action: action)
+    }
 }
 
 private struct ModVenueCover: View {

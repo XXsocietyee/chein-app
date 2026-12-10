@@ -40,32 +40,33 @@ struct H5PlatformShellView: View {
     var originalReceipt: WorkshopOriginalInstallFact? { flow.receipt }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ZStack {
-                Text("h5.title").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary).cyWrapText()
-                    .padding(.horizontal, CYSpacing.minTouchTarget + CYSpacing.sm)
-                HStack {
+        // v3 §7: the close is the system bar's Close (toolbar), not a hand-drawn ✕ in the content.
+        NavigationStack {
+            VStack(spacing: 0) {
+                if receiptFailed {
+                    receiptFailure
+                }
+                if let shellURL, let request {
+                    H5ShellContainer(request: request, shellURL: shellURL)
+                } else {
+                    CYSkeleton(variant: .detail, label: "h5.launchTicket")
+                        .padding(.horizontal, CYSpacing.md)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .accessibilityIdentifier("h5.launchTicket.loading")
+                }
+            }
+            .cyLiquidCanvas()
+            .navigationTitle(Text("h5.title"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
                     Button(action: onClose) {
                         Label("action.close", systemImage: "xmark").labelStyle(.iconOnly)
-                            .cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
                             .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                             .contentShape(Rectangle())
                     }
                     .accessibilityIdentifier("h5.close")
-                    Spacer()
                 }
-            }.padding(.horizontal, CYSpacing.sm)
-            Divider().overlay(CYColor.borderSubtle)
-            if receiptFailed {
-                receiptFailure
-            }
-            if let shellURL, let request {
-                H5ShellContainer(request: request, shellURL: shellURL)
-            } else {
-                CYSkeleton(variant: .detail, label: "h5.launchTicket")
-                    .padding(.horizontal, CYSpacing.md)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .accessibilityIdentifier("h5.launchTicket.loading")
             }
         }
         .task(id: requestID) { await readReceipt() }
