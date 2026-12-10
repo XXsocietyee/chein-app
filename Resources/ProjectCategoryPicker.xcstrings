@@ -38,7 +38,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No categories are configured for this type. Your existing selection is kept."
+            "value": "No categories for this type yet. Your current choice is kept."
           }
         },
         "zh-Hans": {

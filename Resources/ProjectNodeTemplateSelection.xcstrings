@@ -38,13 +38,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose one of your saved gameplay drafts. We'll check it again when you confirm. This only changes the gameplay for this stop and doesn't publish anything or grant any rights."
+            "value": "Choose one of your saved gameplay drafts. We'll check it again when you confirm. This only changes the gameplay for this stop and doesn't publish anything."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择你已保存的玩法草稿，确认时会再次核对。此操作只更改当前站点的玩法，不会发布内容或授予任何权限。"
+            "value": "选择你已保存的玩法草稿，确认时会再核对一次。这只会更改本站的玩法，不会发布任何内容。"
           }
         }
       }

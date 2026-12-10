@@ -483,13 +483,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The provider has not confirmed cancellation. Recover the original order."
+            "value": "Cancellation isn't confirmed yet. Open the original order to check."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "取消尚未获服务方确认，请沿原订单查回。"
+            "value": "取消尚未确认，请打开原订单查看。"
           }
         }
       }
@@ -568,13 +568,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Provider-confirmed payment"
+            "value": "Paid"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务方已确认付款"
+            "value": "已付款"
           }
         }
       }
@@ -585,13 +585,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Free license granted"
+            "value": "Free license"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已授予免费授权"
+            "value": "免费获得"
           }
         }
       }

@@ -364,13 +364,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此处不读取附件；引用不授予消息或媒体访问权限"
+            "value": "附件不在这里打开。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Attachments are not fetched here. References do not grant message or media access."
+            "value": "Attachments don't open here."
           }
         }
       }

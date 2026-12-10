@@ -2114,13 +2114,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for the payment provider. This usually takes a few seconds."
+            "value": "Confirming your payment. This usually takes a few seconds."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在等待支付渠道回执，通常只需几秒。"
+            "value": "正在确认付款，通常只需几秒。"
           }
         }
       }
