@@ -87,6 +87,9 @@ S = {
     'playx.preference.inheritEyebrow': ('Carried over from the last stop', '已沿用上一站选择'),
     'playx.preference.inheritTitle': ('Use the conditions you confirmed', '沿用你确认过的条件'),
     'playx.preference.reuseGenerate': ("Use them for this stop's suggestion", '沿用，直接生成本站建议'),
+    # 本局线索 submit toast (MP index.js f945f086)
+    'playerSubmission.toast.submitted': ('Task sent', '任务已提交'),
+    'playerSubmission.toast.recorded': ('Evidence saved', '证据已记录'),
 }
 
 IND = '  '
