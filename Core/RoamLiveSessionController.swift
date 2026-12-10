@@ -136,6 +136,8 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
     }
     private let key: () -> String
     private var boundIdentity: RoamExperienceIdentity?
+    /// 迷雾 Mist v2: this screen's account scope, which keys the device-local Mist ledger. Read only.
+    public var experienceScopeKey: String? { boundIdentity?.scope.storageKey }
     private var generation = 0
     private var operation: UUID?
     private struct UnstartedContinuation {
