@@ -24,6 +24,18 @@ S = {
     'playTools.rewards.subtitle %lld': ({'one': '%lld stop done', 'other': '%lld stops done'}, '已完成 %lld 站'),
     # play-location-once.js GUIDE confirmText
     'playArrival.location.settings': ('Open Settings', '去设置'),
+    # 本局线索 station rows (MP pages/play/index.wxml gmod__node)
+    'playx.player.nodeIndex %lld': ('Stop %lld', '节点 %lld'),
+    'playx.player.lockedClue': ("Finish the earlier stops to unlock your role's clue", '完成前置节点后解锁本角色线索'),
+    'playx.player.fallbackCompleted': ("Fallback finish · not on the leaderboard", '保底完成 · 不计入榜单分'),
+    'playx.player.hintLevel %lld': ('See hint %lld', '查看第 %lld 级提示'),
+    'playx.player.revealFallback': ('Reveal the answer · fallback finish, not on the leaderboard', '揭示答案 · 记为保底完成，不计入榜单分'),
+    'playx.player.paused': ('Stop paused', '本站暂停'),
+    'playx.player.paused.fallback': ('Stop paused · backup task on', '本站暂停 · 已启用替代行动'),
+    'playx.player.paused.reason %@': ('Reason · %@', '原因 · %@'),
+    'playx.player.paused.resume %@': ('Back around · %@', '预计恢复 · %@'),
+    'playx.player.paused.goTo %@': ('Go to %@', '前往 %@'),
+    'playx.player.paused.refund': ('For a refund, contact Chein support', '如需退款请联系平台客服'),
 }
 
 IND = '  '
