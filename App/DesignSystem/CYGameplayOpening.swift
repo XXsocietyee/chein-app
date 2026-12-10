@@ -275,8 +275,8 @@ extension CYGameplayRouteSketch {
     /// of the frame with the shape kept, centred, north up. Fewer than two stops: none (the sketch draws its grid only).
     static func unitPoints(_ stops: [(latitude: Double, longitude: Double)]) -> [CGPoint] {
         guard stops.count > 1,
-              let south = stops.map(\.latitude).min(), let north = stops.map(\.latitude).max(),
-              let west = stops.map(\.longitude).min(), let east = stops.map(\.longitude).max() else { return [] }
+              let south = stops.map({ $0.latitude }).min(), let north = stops.map({ $0.latitude }).max(),
+              let west = stops.map({ $0.longitude }).min(), let east = stops.map({ $0.longitude }).max() else { return [] }
         let span = max(north - south, east - west, 0.000_001)
         let padX = (1 - (east - west) / span) * 0.38, padY = (1 - (north - south) / span) * 0.38
         return stops.map { stop in
