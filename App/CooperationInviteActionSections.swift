@@ -28,7 +28,10 @@ import SwiftUI
                 // 去缴纳保证金 has no payment path in the app; the owed amount is shown in 合作条款 above.
                 Text("cooperation.detail.deposit.owedFooter").foregroundStyle(.secondary)
                 // Mini goDeposit only sends the user back to the cooperation list, where the deposit flow lives.
+                // MP `.act--solid act--wide` 去缴纳保证金: the one solid action of the accepted-and-owed bar.
                 Button("cooperation.detail.deposit.backToList") { dismiss() }
+                    .buttonStyle(.cy(.primary))
+                    .listRowBackground(Color.clear)
                     .accessibilityIdentifier("cooperation.detail.deposit.backToList")
                 Text("cooperation.detail.deposit.unavailable").cyText(.bodyCompact).foregroundStyle(.secondary)
             case .ongoing(let frozen):
@@ -84,9 +87,11 @@ import SwiftUI
                                  supplyStationName: stationID == nil ? nil : invite.supplyStationName,
                                  flowReader: stationID == nil ? nil : peerReader)
         } label: {
-            Text(LocalizedStringKey(label)).cyText(emphasis ? .bodyMedium : .body)
-                .foregroundStyle(emphasis ? CYColor.infoText : CYColor.textPrimary)
+            Text(LocalizedStringKey(label))
         }
+            // MP bottom `.acts`: `act--ghost` secondary capsule, `act--solid` the bar's one primary capsule.
+            .buttonStyle(.cy(emphasis ? .primary : .secondary))
+            .listRowBackground(Color.clear)
             .accessibilityIdentifier("cooperation.detail.handle.\(action.rawValue)")
     }
 }

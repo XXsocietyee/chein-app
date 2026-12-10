@@ -77,7 +77,17 @@ import UIKit
             let row = detail.row
             let view = CooperationInvitePresentation(invite: row, direction: key.direction)
             Section {
-                // Mini `.hd`: status first, then the topic. The counterparty stays beside the status.
+                // MP invite-detail `.iv` (wxml:40-66): cover (dimmed once closed) → status + 来自/发给 · time → topic name →
+                // 合作双方 type line → countdown → 查看主题 target. G-043: the invite's real cover only (MC7-32-2); no
+                // cover data → no image. No gradient scrim, no custom corner radius: the inset grouped section clips it.
+                if let cover = TemplateBrowserPort.coverURL(row.coverURL) {
+                    CoopCloudCoverBanner(url: cover, seed: coopCoverSeed(row.topicName, fallback: "invite-\(row.id)"))
+                        .frame(maxWidth: .infinity, minHeight: 150, maxHeight: 150)
+                        .clipped()
+                        .opacity((row.status ?? 0) >= 2 ? 0.6 : 1)
+                        .listRowInsets(EdgeInsets())
+                        .accessibilityHidden(true)
+                }
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .center, spacing: CYSpacing.md) {
                         statusLabel(row)
@@ -90,21 +100,13 @@ import UIKit
                     }
                 }
                 if let name = row.topicName {
-                    // G-043: one optional Image header in the first section (the invite's real cover, MC7-32-2), then
-                    // the topic name as a plain title row. No gradient scrim, no custom corner radius: the inset
-                    // grouped section clips the row. No cover data → no image (MP invite-detail wxml:40-41).
-                    if let cover = TemplateBrowserPort.coverURL(row.coverURL) {
-                        CoopCloudCoverBanner(url: cover, seed: coopCoverSeed(name, fallback: "invite-\(row.id)"))
-                            .frame(maxWidth: .infinity, minHeight: 150, maxHeight: 150)
-                            .clipped()
-                            .opacity((row.status ?? 0) >= 2 ? 0.6 : 1)
-                            .listRowInsets(EdgeInsets())
-                            .accessibilityHidden(true)
-                    }
                     Text(verbatim: name).font(.title2.bold())
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                 }
+                // MP `.iv-type` (typeText): the parties line under the topic name.
+                CooperationInvitePartyText(view: view).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    .accessibilityIdentifier("cooperation.detail.typeLine")
                 // MC8-32-3 (invite-detail wxml:42-56): the pending invite's validity under the hero.
                 if let countdown = CoopInviteCountdown.value(status: row.status, expire: row.expireTime) {
                     CoopInviteCountdownText(value: countdown).cyText(.meta)

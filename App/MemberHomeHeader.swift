@@ -782,6 +782,10 @@ private struct MemberAssetRoll: ViewModifier {
     @Environment(\.locale) private var locale
     @State private var points: Int?
     @State private var checkins: Int?
+    /// pp3: MP `rankDisplay.no` (总积分排名): the server's rank percentage, or 0 when the server says there is no rank.
+    @State private var rankText: String?
+    /// pp3: MP `profileMetricState` — loading / ready / empty / error.
+    @State private var metricPhase: MemberAchievementMetricPhase = .loading
 
     var body: some View {
         Group {
@@ -791,10 +795,31 @@ private struct MemberAssetRoll: ViewModifier {
                 Section { metricsContent }
             }
         }
-        .task(id: TaskKey(scope: growth.scope, refresh: refreshToken, active: scenePhase == .active)) { await load() }
+        .task(id: TaskKey(scope: growth.scope, refresh: refreshToken + reloadToken, active: scenePhase == .active)) { await load() }
     }
 
     @ViewBuilder private var metricsContent: some View {
+        // pp3: MP 成就 states — 成长记录从第一次探索开始 when every metric is empty, 成长记录加载失败 + 重新加载 on a failed
+        // read, the list skeleton while loading. The trailing rows (成长中心) stay in every state.
+        switch metricPhase {
+        case .loading:
+            if growth.isConfigured && growth.isAuthenticated {
+                CYSkeleton(variant: .row)
+                    .accessibilityIdentifier("member.achievements.loading")
+            }
+        case .empty:
+            CYEmptyState(systemImage: "figure.walk", "member.achievements.empty",
+                         messageIdentifier: "member.achievements.empty")
+        case .failed:
+            CYInlineError("profile.selfGrowth.failed", retryTitle: "action.reload") { reloadToken += 1 }
+                .accessibilityIdentifier("member.achievements.failed")
+        case .ready:
+            readyMetrics
+        }
+        trailing()
+    }
+
+    @ViewBuilder private var readyMetrics: some View {
         // MP `pc-achievement-metrics` is `wx:if="{{profileMetricState === 'ready'}}"`: unknown values hide their
         // row rather than showing "—" as data (18:15 sweep).
         if points != nil {
@@ -817,9 +842,18 @@ private struct MemberAssetRoll: ViewModifier {
             }
             .accessibilityIdentifier("member.achievements.checkins")
         }
-        trailing()
+        // pp3: MP `pc-rank` 总积分排名 (same query as the 成长中心 总积分榜); hidden when the rank read did not answer.
+        if let rankText {
+            LabeledContent {
+                Text(verbatim: rankText).monospacedDigit()
+            } label: {
+                Label { Text("member.achievements.rank") } icon: { Image(systemName: "chart.bar.xaxis") }
+            }
+            .accessibilityIdentifier("member.achievements.rank")
+        }
     }
     private struct TaskKey: Equatable { let scope: UUID; let refresh: Int; let active: Bool }
+    @State private var reloadToken = 0
 
     private var pointsText: String { CYUnknownValue.text(points) { $0.formatted(.number.locale(locale)) } }
 
@@ -857,11 +891,32 @@ private struct MemberAssetRoll: ViewModifier {
     private func load() async {
         guard !Task.isCancelled, scenePhase == .active, growth.isConfigured, growth.isAuthenticated else { return }
         let scope = growth.scope
-        guard let overview = try? await growth.overview(), !Task.isCancelled, scope == growth.scope else { return }
+        let overview: GrowthCenterOverview
+        do { overview = try await growth.overview() } catch {
+            guard !(error is CancellationError), !Task.isCancelled, scope == growth.scope else { return }
+            metricPhase = .failed
+            return
+        }
+        guard !Task.isCancelled, scope == growth.scope else { return }
         points = overview.center.value?.points
         checkins = overview.progress.value?.totalCheckins
+        rankText = overview.rank.value.map { board in
+            // MP: 'TOP0%' or userRank 0 is the server's "no rank" sentinel and reads 0.
+            let percentage = board.me.rankPercentage?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return percentage.isEmpty || percentage == "TOP0%" || board.me.rank == 0 ? "0" : percentage
+        }
+        if overview.center.value == nil && overview.progress.value == nil && overview.rank.value == nil {
+            metricPhase = .failed
+        } else if (points ?? 0) == 0 && (checkins ?? 0) == 0 && (rankText ?? "0") == "0" {
+            metricPhase = .empty
+        } else {
+            metricPhase = .ready
+        }
     }
 }
+
+/// pp3: MP cy-profile `profileMetricState`.
+enum MemberAchievementMetricPhase { case loading, ready, empty, failed }
 
 extension MemberAchievementMetricsSection where Trailing == EmptyView {
     init(growth: any GrowthCenterReading, refreshToken: Int = 0, onOpenPoints: (() -> Void)? = nil, onOpenPointsHelp: (() -> Void)? = nil) {

@@ -39,6 +39,7 @@ import UIKit
     @Environment(\.timeZone) private var timeZone
     @Environment(\.cyHeroNamespace) private var heroNamespace
     @Environment(\.openURL) private var openURL
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     @QuestifyReduceMotion private var reduceMotion
     @StateObject private var model = HomeFeedModel()
     @State private var kind: HomeFeedKind = .topics
@@ -81,6 +82,8 @@ import UIKit
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             } else {
                 ScrollView {
+                    // pp3: MP `homeMenu` jumps to a section of the page (`_scrollToSection`), so the stack carries ids.
+                    ScrollViewReader { scrollProxy in
                     VStack(alignment: .leading, spacing: CYDS.Space.x5) {
                         // MP pages/index/index.wxml order: full-bleed edge-to-edge hero banner behind status bar with
                         // floating top greeting + avatar and bottom dots, then location card, 编辑精选, 附近活动, 即将上线,
@@ -111,6 +114,24 @@ import UIKit
                             }
                             CYScreenOfflineWriteBanner(routes: ["/api/compliance/consents"])
                                 .padding(.horizontal, CYDS.Space.pageX)
+                            // pp3: MP `sec-hero` `hx-ctas` (开始探索 / 我的票夹) and `hx-menu` (section jumps) under the hero.
+                            if hasHeroHeader {
+                                HomeFeedHeroQuickActions(
+                                    onStartExploring: startExploringAction,
+                                    onOpenTickets: onOpenTodayTicket,
+                                    jumps: heroJumps,
+                                    onJump: { jump in
+                                        if jump == .roam {
+                                            startExploringAction?()
+                                        } else {
+                                            withAnimation(CYMotion.token(.smooth, reduceMotion: reduceMotion)) {
+                                                scrollProxy.scrollTo(jump.anchor, anchor: .top)
+                                            }
+                                        }
+                                    }
+                                )
+                                .padding(.top, CYDS.Space.x4)
+                            }
                         }
                         // Mini-program order: 编辑精选, 附近活动, 即将上线, then 主题 / 活动. The AI showcase heads the
                         // 编辑精选 (featured) block, as the owner asked on 11-28; it adds no MP section in between.
@@ -122,6 +143,7 @@ import UIKit
                                 .cyPageArrival(Self.arrivalPage, index: 0)
                         }
                         feedSection(.recommended)
+                            .id(HomeFeedHeroJump.picks.anchor)
                         // MP pages/index/index.wxml `v3-continue`: compact OLED dark glass resume banner right below
                         // the featured rail ONLY when an active/resumable session exists (zero height when empty).
                         if !continuationCards.isEmpty {
@@ -139,10 +161,15 @@ import UIKit
                                 .cyPageArrival(Self.arrivalPage, index: 3)
                         }
                         feedSection(.nearby)
+                            .id(HomeFeedHeroJump.nearby.anchor)
                         feedSection(.upcoming)
+                        // pp3: MP `sec-club` / `sec-shop` / `sec-pub` sit between 附近活动 and the 主题 / 活动 feed. 圣诞颂歌
+                        // (`sec-xmas`) stays out: 圣诞 is for the 圣诞寻树 topics only.
+                        joinSections
                         streamSection
                     }
                     .padding(.bottom, CYDS.Size.tabBarClearance + CYDS.Space.x6)
+                    }
                 }
                 .cyLiquidCanvas()
                 .ignoresSafeArea(edges: hasHeroHeader ? .top : [])
@@ -191,7 +218,10 @@ import UIKit
         let items = model.sections[section]
         let failed = model.failedSections.contains(section)
         let hasRows = items?.isEmpty == false
-        let hidesEmpty = !failed && (items?.isEmpty ?? !model.loading)
+        // pp3: MP `sec-nearby` always paints; with 附近活动 and 即将上线 both loaded empty it reads 附近暂时没有主题.
+        let nearbyEmpty = section == .nearby && items?.isEmpty == true && model.sections[.upcoming]?.isEmpty == true
+            && !model.failedSections.contains(.upcoming)
+        let hidesEmpty = !failed && !nearbyEmpty && (items?.isEmpty ?? !model.loading)
         if !hidesEmpty {
             VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                 sectionHeader(section, items: items)
@@ -216,6 +246,10 @@ import UIKit
                 } else if model.loading {
                     HomeFeedRailSkeleton()
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else if nearbyEmpty {
+                    CYEmptyState(systemImage: "mappin.and.ellipse", "homeFeed.nearby.empty",
+                                 messageIdentifier: "homeFeed.nearby.empty")
+                        .padding(.horizontal, CYDS.Space.pageX)
                 }
                 // Mini-program `正在更新…` while a rail that already has rows refreshes.
                 if model.loading, hasRows, section != .recommended {
@@ -244,6 +278,69 @@ import UIKit
         case .recommended: return 1
         case .nearby: return 4
         case .upcoming: return 5
+        }
+    }
+
+    /// pp3: MP 开始探索 (`goRoam`, switchTab to 漫游). The host's roam hand-off wins; otherwise the root tab switch.
+    private var startExploringAction: (() -> Void)? {
+        if let onStartRoam { return onStartRoam }
+        guard rootTabSwitch.isAvailable else { return nil }
+        let tabSwitch = rootTabSwitch
+        return { MainActor.assumeIsolated { tabSwitch(.roam) } }
+    }
+    /// pp3: MP 创建俱乐部 (`goClubs`, switchTab to the 俱乐部 list). Without the tab switch, the host's club banner route.
+    private var clubSectionAction: (() -> Void)? {
+        if rootTabSwitch.isAvailable {
+            let tabSwitch = rootTabSwitch
+            return { MainActor.assumeIsolated { tabSwitch(.club) } }
+        }
+        guard let onActionBanner,
+              let banner = HomeIndexParityPresentation.playerActionBanners.first(where: { $0.id == "club_apply" }) else { return nil }
+        return { onActionBanner(banner) }
+    }
+    /// pp3: MP 申请入驻 (`goMerchantApply`). Gated exactly as the 成为商家 banner: hidden in Release and without a host route.
+    private var merchantSectionAction: (() -> Void)? {
+        guard PlayerLaunch.merchantCenterEnabled, let onActionBanner,
+              let banner = HomeIndexParityPresentation.playerActionBanners.first(where: { $0.id == "merchant_apply" }) else { return nil }
+        return { onActionBanner(banner) }
+    }
+    /// pp3: MP 去发布 (`goPublish`, switchTab to the 发布 tab).
+    private var publishSectionAction: (() -> Void)? {
+        guard rootTabSwitch.isAvailable else { return nil }
+        let tabSwitch = rootTabSwitch
+        return { MainActor.assumeIsolated { tabSwitch(.publish) } }
+    }
+    /// MP `HOME_MENU`: 推荐主题 · 附近活动 · 成为俱乐部 · 成为商家 · Mistwalk. A jump whose section is not on the page is left out.
+    private var heroJumps: [HomeFeedHeroJump] {
+        var jumps: [HomeFeedHeroJump] = []
+        if model.sections[.recommended]?.isEmpty == false || model.failedSections.contains(.recommended) { jumps.append(.picks) }
+        jumps.append(.nearby)
+        if clubSectionAction != nil { jumps.append(.club) }
+        if merchantSectionAction != nil { jumps.append(.shop) }
+        if startExploringAction != nil { jumps.append(.roam) }
+        return jumps
+    }
+    /// MP `sec-club` → `sec-shop` → `sec-pub`: one photo card each, copy from the MP, one secondary action.
+    @ViewBuilder private var joinSections: some View {
+        if let clubSectionAction {
+            HomeFeedJoinCard(cover: MPAsset.BannerCover.homeBannerClub, title: "homeFeed.join.club.title",
+                             lead: "homeFeed.join.club.lead", bodyText: "homeFeed.join.club.body",
+                             actionTitle: "club.create.checklist", identifier: "homeFeed.join.club", action: clubSectionAction)
+                .padding(.horizontal, CYDS.Space.pageX)
+                .id(HomeFeedHeroJump.club.anchor)
+        }
+        if let merchantSectionAction {
+            HomeFeedJoinCard(cover: MPAsset.BannerCover.homeBannerMerchant, title: "settings.becomeMerchant",
+                             lead: "homeFeed.join.shop.lead", bodyText: "homeFeed.join.shop.body",
+                             actionTitle: "merchant.gate.apply", identifier: "homeFeed.join.shop", action: merchantSectionAction)
+                .padding(.horizontal, CYDS.Space.pageX)
+                .id(HomeFeedHeroJump.shop.anchor)
+        }
+        if let publishSectionAction {
+            HomeFeedJoinCard(cover: nil, title: "homeFeed.join.publish.title",
+                             lead: nil, bodyText: "homeFeed.join.publish.body",
+                             actionTitle: "myProject.cta.topic", identifier: "homeFeed.join.publish", action: publishSectionAction)
+                .padding(.horizontal, CYDS.Space.pageX)
         }
     }
 
@@ -954,6 +1051,139 @@ private struct HomeFullBleedHeroAvatar: View {
 
     private var fallback: some View {
         MPAsset.AvatarDefault.dProfile.resizable().scaledToFill()
+    }
+}
+
+/// pp3: MP `HOME_MENU` entries under the hero. The first four scroll to their section; Mistwalk opens 漫游.
+private enum HomeFeedHeroJump: String, CaseIterable, Hashable {
+    case picks, nearby, club, shop, roam
+
+    var anchor: String { "homeFeed.section.\(rawValue)" }
+
+    @ViewBuilder var title: some View {
+        switch self {
+        case .picks: Text("homeFeed.menu.picks")
+        case .nearby: Text("homeFeed.nearbyActivities")
+        case .club: Text("homeFeed.join.club.title")
+        case .shop: Text("settings.becomeMerchant")
+        case .roam: Text(verbatim: "Mistwalk")
+        }
+    }
+}
+
+/// pp3: MP `sec-hero` `hx-ctas` (开始探索 · 我的票夹) and `hx-menu` (section jumps), drawn as one primary + one secondary
+/// capsule and a row of glass capsules. An action the host does not supply is left out, never shown dead.
+private struct HomeFeedHeroQuickActions: View {
+    var onStartExploring: (() -> Void)?
+    var onOpenTickets: (() -> Void)?
+    var jumps: [HomeFeedHeroJump]
+    var onJump: (HomeFeedHeroJump) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            if onStartExploring != nil || onOpenTickets != nil {
+                (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: CYDS.Space.x3)) : AnyLayout(HStackLayout(spacing: CYDS.Space.x3))) {
+                    if let onStartExploring {
+                        Button {
+                            CYHaptic.select()
+                            onStartExploring()
+                        } label: {
+                            Text("member.card.startExplore")
+                        }
+                        .buttonStyle(.cy(.primary))
+                        .accessibilityIdentifier("homeIndex.hero.startExploring")
+                    }
+                    if let onOpenTickets {
+                        Button {
+                            CYHaptic.select()
+                            onOpenTickets()
+                        } label: {
+                            Text("homeFeed.hero.myTickets")
+                        }
+                        .buttonStyle(.cy(.secondary))
+                        .accessibilityIdentifier("homeIndex.hero.tickets")
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+            }
+            if !jumps.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: CYDS.Space.x2) {
+                        ForEach(jumps, id: \.self) { jump in
+                            Button {
+                                CYHaptic.select()
+                                onJump(jump)
+                            } label: {
+                                jump.title
+                                    .cyText(.label)
+                                    .foregroundStyle(CYDS.Tone.text)
+                                    .padding(.horizontal, CYDS.Space.x3)
+                                    .frame(minHeight: CYDS.Size.chip)
+                                    .cyGlass(in: Capsule())
+                            }
+                            .buttonStyle(CYPressableStyle(scale: CYMotion.Scale.press))
+                            .accessibilityIdentifier("homeIndex.hero.menu.\(jump.rawValue)")
+                        }
+                    }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("homeIndex.hero.menu")
+            }
+        }
+    }
+}
+
+/// pp3: MP `sec-club` / `sec-shop` / `sec-pub`: the poster, the section title, the lead line, the body copy and one
+/// secondary capsule action, inside one Liquid Dark card (the title sits under the art, so no blur band is needed).
+private struct HomeFeedJoinCard: View {
+    let cover: Image?
+    let title: LocalizedStringKey
+    let lead: LocalizedStringKey?
+    let bodyText: LocalizedStringKey
+    let actionTitle: LocalizedStringKey
+    let identifier: String
+    let action: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            if let cover {
+                cover
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity, maxHeight: 160)
+                    .padding(CYDS.Space.x4)
+                    .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                    .accessibilityHidden(true)
+            }
+            Text(title)
+                .cyText(.sectionTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .accessibilityAddTraits(.isHeader)
+            if let lead {
+                Text(lead)
+                    .cyText(.bodyMedium, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+            }
+            Text(bodyText)
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text2)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                CYHaptic.select()
+                action()
+            } label: {
+                Text(actionTitle)
+            }
+            .buttonStyle(.cy(.secondary, fullWidth: false))
+            .accessibilityIdentifier(identifier + ".action")
+        }
+        .padding(CYDS.Space.x5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYLiquid.cardRadius, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(identifier)
     }
 }
 
