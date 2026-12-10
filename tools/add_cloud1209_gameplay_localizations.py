@@ -82,6 +82,10 @@ XFER = {
 }
 
 MERGE = {
+    'finish.recap.title': ('Your run', '本局回顾'),
+    'souvenir.card.kicker': ('Chein souvenir', '城瘾纪念卡'),
+    'souvenir.card.back': ('Card back', '卡片背面'),
+    'souvenir.card.flipHint': ('Tap to flip the card', '轻点翻面'),
     # 纸本 brush gate: 「第三章」 (zh numeral from CYChineseNumeral) / "Chapter 3".
     'chapterGate.brush.title %@': ('Chapter %@', '第%@章'),
     # 圣诞寻树 route row: distance · time · trees · paid stops.
