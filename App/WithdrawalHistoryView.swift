@@ -101,17 +101,18 @@ import SwiftUI
 enum WithdrawalAmountDisplay {
     static func text(_ row: WithdrawalHistoryRow, locale: Locale) -> String {
         guard let amount = row.receivedAmount else {
-            return LocaleDisplay.isChinese(locale) ? "¥0" : "—"
+            return LocaleDisplay.isChinese(locale) ? siteYuan(0, locale: locale) : "—"
         }
-        if LocaleDisplay.isChinese(locale) { return siteYuan(amount) }
+        if LocaleDisplay.isChinese(locale) { return siteYuan(amount, locale: locale) }
         return LocaleDisplay.money(amount, negative: amount != 0, locale: locale)
     }
 
     /// `utils/money-format.js` `yuan` for a non-negative amount, with the withdrawal sign.
     /// A value that rounds to 0 cents is `¥0`, including a non-zero amount smaller than half a fen.
-    private static func siteYuan(_ amount: Decimal) -> String {
+    private static func siteYuan(_ amount: Decimal, locale: Locale) -> String {
         let digits = siteDigits(amount)
-        return digits == "0" ? "¥0" : "−¥" + digits
+        let yuan = LocaleDisplay.currencySymbol(locale: locale)
+        return digits == "0" ? yuan + digits : "−" + yuan + digits
     }
 
     /// `decimalText`: round half-up to fen, then drop a trailing zero.
