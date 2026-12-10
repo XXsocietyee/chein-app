@@ -19,8 +19,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 # key: (en, zh-Hans) or (en plural dict {'one': …, 'other': …}, zh-Hans)
 XFER = {
-    'fixr8.look.style.cyber': ('City', '夜城'),
-    'mpd.look.style.cyber': ('City', '夜城'),
+    'fixr8.look.style.cyber': ('City', '城市'),
+    'mpd.look.style.cyber': ('City', '城市'),
     'mpd.look.palette.xmas': ('Christmas', '圣诞'),
     'mpd.look.palette.paper.default': ('Black gold paper', '乌金笺'),
     'mpd.look.palette.paper.blue': ('Kraft paper', '牛皮纸'),

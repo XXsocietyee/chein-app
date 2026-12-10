@@ -61,7 +61,8 @@ import UIKit
     }
     func testAmountUnknownOriginalPrecisionAndSignArePreserved() throws {
         let summary = try source("CoopFinanceSummarySection.swift")
-        XCTAssertTrue(summary.contains("guard let value else { return Text(verbatim: \"—\") }"))
+        // B: a50956069 (a11y-dt r3 run 111) gave the unknown em dash a spoken "Unknown" label; the visible "—" is unchanged.
+        XCTAssertTrue(summary.contains("guard let value else { return Text(verbatim: \"—\").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)) }"))
         // i18n r1: the two-decimal U+2212 look moved into `LocaleDisplay.money(_:negative:locale:)` (Chinese unchanged).
         XCTAssertTrue(summary.contains("LocaleDisplay.money(value, negative: negative, locale: locale)"))
         let profit = try source("CoopFinanceProfitView.swift")

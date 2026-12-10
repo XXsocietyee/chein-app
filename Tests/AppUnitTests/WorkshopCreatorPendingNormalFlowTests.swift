@@ -113,7 +113,8 @@ import UIKit
             ("workshopCreator.checkStatus", "Check the previous declaration", "核对此前声明结果"),
             ("workshopCreator.confirm.0", "I reviewed this version’s exact text, exclusions, and complete terms", "我已核对本版本全部原文、未包含资料和完整条款"),
             ("workshopCreator.confirm.1", "I explicitly allow buyers to use it in their own public themes within the displayed terms", "我明确允许买家在所展示条款范围内用于自己的公开主题"),
-            ("workshopCreator.confirm.2", "This excludes resale or redistribution of the original package and does not expand past purchases", "此授权不含转售或再分发原包，不扩大旧购买授权"),
+            // B: English contractions ("doesn't", "isn't") from 90663aed1 (shorten English past the Chinese layout budget).
+            ("workshopCreator.confirm.2", "This excludes resale or redistribution of the original package and doesn't expand past purchases", "此授权不含转售或再分发原包，不扩大旧购买授权"),
             ("workshopCreator.declare", "Confirm and record this declaration", "确认并记录本次声明"),
             ("workshopCreator.exactSource", "Exact text for this version", "本版本原文"),
             ("workshopCreator.failed", "Couldn't check the original or the declaration. Refresh and try again.", "无法核对原文或声明，请刷新后重试。"),
@@ -140,7 +141,7 @@ import UIKit
             ("workshopCreator.omitted.usageLocation", "Location", "适用地点"),
             ("workshopCreator.open", "Declare package use permission", "声明新包使用授权"),
             ("workshopCreator.package", "Package", "玩法包"),
-            ("workshopCreator.pendingReview", "Package review is still required. This is not a listing or an issued purchase license.", "仍需包审核，尚未上架或签发购买授权。"),
+            ("workshopCreator.pendingReview", "Package review is still required. This isn't a listing or an issued purchase license.", "仍需包审核，尚未上架或签发购买授权。"),
             ("workshopCreator.record", "Declaration record", "声明记录"),
             ("workshopCreator.recorded", "Declaration recorded", "声明已记录"),
             ("workshopCreator.refresh", "Refresh", "刷新"),
