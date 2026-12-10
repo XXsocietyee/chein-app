@@ -59,6 +59,12 @@ S = {
     'playScore.dim.BONUS': ('Bonus', '奖励'),
     'playScore.dim.PENALTY': ('Penalty', '处罚'),
     'playScore.dim.ADJUSTMENT': ('Adjustment', '调整'),
+    # advanced-game (MP pages/play/components/advanced-game/index.wxml)
+    'playx.advanced.preparing': ('Getting the game ready…', '正在准备玩法…'),
+    'playx.advanced.random.title': ('Random cards', '随机卡'),
+    'playx.advanced.random.count %lld %lld': ('%1$lld of %2$lld turned', '已翻开 %1$lld / %2$lld'),
+    'playx.advanced.random.draw': ('Turn one over', '翻开一张'),
+    'playx.advanced.random.drawing': ('Turning…', '翻开中…'),
 }
 
 IND = '  '

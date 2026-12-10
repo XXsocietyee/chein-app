@@ -52,11 +52,42 @@ import SwiftUI
         }
         .onDisappear { PlayBackgroundMusic.shared.stopStation() }
     }
+    /// MP advanced-game 随机卡: 已翻开 N / M, the drawn cards (label · content), then 翻开一张 (翻开中… while sending),
+    /// off once every card is drawn. The server draws (`DRAW`); nothing is picked on the phone.
+    @ViewBuilder private func randomCard(_ state: PlayAdvancedState) -> some View {
+        let total = state.config["random"]["drawCount"].integer ?? 0
+        Section {
+            ForEach(Array(state.draws.enumerated()), id: \.offset) { _, draw in
+                VStack(alignment: .leading, spacing: CYSpacing.xxs) {
+                    if let label = draw["label"].text { Text(verbatim: label).cyText(.label) }
+                    if let content = draw["content"].text { Text(verbatim: content).cyText(.body) }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            CYPillButton(LocalizedStringKey(model.pending != nil ? "playx.advanced.random.drawing" : "playx.advanced.random.draw")) {
+                Task { await model.submit(kind: "random", action: "DRAW") }
+            }
+            .listRowBackground(Color.clear)
+            .disabled(model.pending != nil || model.phase == "unknown" || state.draws.count >= total)
+            .accessibilityIdentifier("playx.advanced.random.draw")
+        } header: {
+            HStack {
+                Text("playx.advanced.random.title")
+                Spacer()
+                Text("playx.advanced.random.count \(state.draws.count) \(total)").monospacedDigit()
+            }
+        }
+    }
     private var currentContent: some View {
         List {
             Section {
                 LabeledContent("playx.state") { PlayRuntimePhaseText(phase: model.phase) }
                 if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
+                if model.state == nil && model.phase == "loading" {
+                    // MP advanced-game `ag__loading`.
+                    Text("playx.advanced.preparing").cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
+                        .accessibilityIdentifier("playx.advanced.preparing")
+                }
                 if model.state == nil && ["idle", "rejected", "disabled"].contains(model.phase) { CYPillButton("playx.advanced.start") { Task { await model.start() } }.listRowBackground(Color.clear) }
                 if model.state != nil && model.pending == nil { CYPillButton("playx.refresh", style: .secondary) { Task { await model.refreshAuthoritative() } }.listRowBackground(Color.clear) }
                 if model.phase == "unknown" {
@@ -134,6 +165,9 @@ import SwiftUI
                                 .accessibilityIdentifier("playx.advanced.continue.reason")
                         }
                     }
+                }
+                if state.config["random"]["enabled"].bool == true {
+                    randomCard(state)
                 }
                 ForEach(PlayKitScreenKind.present(in: state)) { kind in
                     Section {
