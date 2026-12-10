@@ -105,6 +105,10 @@ struct RegistrationSheetView: View {
     private let couponUsability: (() async throws -> [CouponUsabilityRow])?
     @State private var couponPhase: CouponUsabilityPhase = .loading
     @State private var ticketQuantity: Int = 1
+    /// MP baoming `retryActivityInfo`: bumps the activity-info read without leaving the sheet.
+    @State private var activityInfoAttempt = 0
+    /// Set only after this sheet's `api/activity/info` read fails. The subtitle is that read's `loadErrorMsg`.
+    @State private var activityInfoFailure: RegistrationActivityInfoSubtitle?
     var body: some View {
         // Observe the controller notification even though its fields live in a reference type.
         let _ = model.revision
@@ -220,6 +224,19 @@ struct RegistrationSheetView: View {
             if addAfterParticipantSheet { addAfterParticipantSheet = false; showingAddParticipant = true }
         }) { participantSheetContent }
         .overlay { systemDialogs }
+        .background {
+            // Design fixtures have no session. Production inherits AppSession from SessionRegistrationSheet.
+            if fixtureCover == nil, !flow.creationPolicy.isOfflineFixture {
+                RegistrationActivityInfoRefresh(activityID: flow.activity.summary.id, attempt: activityInfoAttempt) { subtitle in
+                    activityInfoFailure = subtitle
+                }
+            }
+        }
+        .overlay {
+            if let failure = activityInfoFailure {
+                activityLoadFailure(failure)
+            }
+        }
         .modifier(RegistrationOrderAndLifecycleModifier(
             flow: flow,
             preselectedTicketID: preselectedTicketID,
@@ -783,6 +800,7 @@ struct RegistrationSheetView: View {
     }
 
     private var showsCheckoutBar: Bool {
+        if activityInfoFailure != nil { return false }
         if !flow.hasCurrentSession || flow.hasRetainedIntent { return false }
         if case .pending = flow.durableCreation { return false }
         return !flow.activity.tickets.isEmpty
@@ -894,17 +912,21 @@ struct RegistrationSheetView: View {
         return price > 0
     }
     private var checkoutBar: some View {
-        Group {
-            if paidTicketLocked {
-                Label { Text("registration.noiap.chooseAvailableTicket") } icon: { Image(systemName: "ticket") }
-                    .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-                    .padding(.horizontal, CYDS.Space.x4)
-                    .padding(.vertical, CYDS.Space.x3)
-                    .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
-                    .background(CYDS.Tone.card, in: Capsule())
-                    .accessibilityIdentifier("registration.form.paidTicketLocked")
-            } else {
-                checkoutBarControls
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            // MP baoming.wxml submit cy-inline-error sits above the merchant-closed alert. Those stay two lines.
+            submitFailureBanner
+            Group {
+                if paidTicketLocked {
+                    Label { Text("registration.noiap.chooseAvailableTicket") } icon: { Image(systemName: "ticket") }
+                        .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                        .padding(.horizontal, CYDS.Space.x4)
+                        .padding(.vertical, CYDS.Space.x3)
+                        .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
+                        .background(CYDS.Tone.card, in: Capsule())
+                        .accessibilityIdentifier("registration.form.paidTicketLocked")
+                } else {
+                    checkoutBarControls
+                }
             }
         }
     }
@@ -935,7 +957,8 @@ struct RegistrationSheetView: View {
                 }
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     // Sweep 04:50: the reason sits above the disabled button (footnote), never as the button label.
-                    if let reason = footnoteReason(copy) {
+                    // The submit-failure banner already shows this server sentence under its title.
+                    if let reason = footnoteReason(copy), reason != submitFailure?.subtitle {
                         Label { Text(verbatim: reason) } icon: { Image(systemName: "info.circle") }
                             .cyText(.meta)
                             .foregroundStyle(CYDS.Tone.text2)
@@ -1144,6 +1167,7 @@ struct RegistrationSheetView: View {
         )
     }
     /// MP baoming.wxml bottom bar `bm-closed` (aria-role alert): 商家暂停营业，暂不可报名.
+    /// This line stays its own alert. It is not the quote-refusal title 暂不可报名.
     @ViewBuilder private var merchantClosedSection: some View {
         if flow.activity.merchantClosed {
             Section {
@@ -1153,6 +1177,99 @@ struct RegistrationSheetView: View {
                     .accessibilityIdentifier("registration.merchantClosed")
             }
         }
+    }
+
+    /// MP baoming.wxml cy-error: title 活动信息加载失败, sub `loadErrorMsg`, retry 重试.
+    private func activityLoadFailure(_ subtitle: RegistrationActivityInfoSubtitle) -> some View {
+        ContentUnavailableView {
+            Label {
+                Text("mpfresh.registration.activityInfoFailed", tableName: "MpFresh")
+                    .accessibilityIdentifier("registration.activityInfo.error")
+            } icon: {
+                Image(systemName: "exclamationmark.triangle")
+            }
+        } description: {
+            activityInfoSubtitle(subtitle)
+                .accessibilityIdentifier("registration.activityInfo.subtitle")
+        } actions: { CYStateActions {
+            Button { activityInfoAttempt += 1 } label: { Text("action.retry") }
+                .buttonStyle(.cy(.secondary, fullWidth: false))
+                .accessibilityIdentifier("registration.activityInfo.retry")
+        } }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(CYDS.Tone.bg)
+    }
+
+    /// `getActivityInfo`: server `msg`, or 请稍后重试 when the response refused without one, or 加载失败，请重试 when it never returned.
+    @ViewBuilder private func activityInfoSubtitle(_ subtitle: RegistrationActivityInfoSubtitle) -> some View {
+        switch subtitle {
+        case .server(let message):
+            Text(verbatim: message)
+        case .retryLater:
+            Text("mpfresh.registration.activityInfoRetryLater", tableName: "MpFresh")
+        case .didNotReturn:
+            Text("mpfresh.registration.activityInfoDidNotReturn", tableName: "MpFresh")
+        }
+    }
+
+    /// Quote refusal is the server `msg` on a refused quote (MP `quoteRefusal`). A failure with no sentence is not one.
+    private var submitFailure: RegistrationSubmitFailure? {
+        let alreadyRegistered = RegistrationCheckoutFacts(activity: flow.activity, ticket: flow.selectedTicket).viewerAlreadyRegistered
+        if case .refused(let message?) = flow.quotePhase {
+            let sentence = message.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !sentence.isEmpty {
+                // MP hides the inline error when quoteRefusal is set and the viewer is already signed up.
+                if alreadyRegistered { return nil }
+                return RegistrationSubmitFailure(quoteRefusal: true, subtitle: sentence)
+            }
+        }
+        if let conflict = flow.createConflictMessage?.trimmingCharacters(in: .whitespacesAndNewlines), !conflict.isEmpty {
+            return RegistrationSubmitFailure(quoteRefusal: false, subtitle: conflict)
+        }
+        if case .outcomeUnknown = flow.creationState {
+            return RegistrationSubmitFailure(quoteRefusal: false, subtitle: nil)
+        }
+        if case .refused = flow.quotePhase {
+            return RegistrationSubmitFailure(quoteRefusal: false, subtitle: nil)
+        }
+        return nil
+    }
+
+    private func submitFailureMessage(_ failure: RegistrationSubmitFailure) -> Text {
+        let title = Text(failure.quoteRefusal
+                         ? "mpfresh.registration.submitRefused"
+                         : "mpfresh.registration.submitIncomplete",
+                         tableName: "MpFresh")
+        guard let subtitle = failure.subtitle, !subtitle.isEmpty else { return title }
+        return title + Text(verbatim: "\n") + Text(verbatim: CoreLoopCopy(locale: locale).tr(subtitle))
+    }
+
+    /// MP baoming.wxml submit cy-inline-error. Title is 暂不可报名 only while `quoteRefusal` is set.
+    @ViewBuilder private var submitFailureBanner: some View {
+        if let failure = submitFailure {
+            CYInlineError(
+                text: submitFailureMessage(failure),
+                retryTitle: nil,
+                retryText: failure.quoteRefusal ? nil : Text("mpfresh.registration.resubmit", tableName: "MpFresh"),
+                retryIdentifier: failure.quoteRefusal ? nil : "registrationForm.submitError.resubmit",
+                onRetry: failure.quoteRefusal ? nil : { resubmitRegistration() }
+            )
+            .accessibilityIdentifier("registration.form.submitError")
+        }
+    }
+
+    /// MP `handlePayment` from the inline error's 重新提交. A quote that is not usable is read again instead of created.
+    private func resubmitRegistration() {
+        focusedField = nil
+        if case .priced = flow.quotePhase, flow.confirmationBlock == nil, flow.prepareConfirmation() {
+            if paymentsOpen, flow.confirmation?.quote.requiresNonRefundableConfirmation == true, !nonRefundableConfirmed {
+                showingNonRefundable = true
+            } else {
+                showingConfirmation = true
+            }
+            return
+        }
+        Task { await flow.requestQuote() }
     }
     /// MP baoming.wxml 报名已截止 (cy-empty): page-level, not when sold out (候补 owns that) or already registered.
     @ViewBuilder private var signupClosedBlock: some View {
@@ -1464,6 +1581,11 @@ struct RegistrationSheetView: View {
                         Text(LocalizedStringKey(refusal.localizationKey)).cyText(.meta).foregroundStyle(CYColor.textSecondary)
                             .accessibilityIdentifier("registration.form.pointsRefusal")
                     }
+                    if quote.coveredByPass, let payAmount = quote.payAmount, payAmount == .zero {
+                        Text("mp.pass.checkout.covered")
+                            .cyText(.meta)
+                            .accessibilityIdentifier("registration.fees.passCoversOrder")
+                    }
                     RegistrationAmountRow(key: "registration.form.total", amount: quote.payAmount,
                                            currencyCode: RegistrationUIMoney.quoteDisplayCode(quote.currency))
                         .cyText(.cardTitle).monospacedDigit().accessibilityIdentifier("registration.form.total")
@@ -1673,6 +1795,143 @@ private struct RegistrationPickerRow: View {
         }
         .contentShape(Rectangle())
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// MP baoming submit cy-inline-error. `quoteRefusal` selects the title; `subtitle` is the server sentence only.
+private struct RegistrationSubmitFailure: Equatable {
+    var quoteRefusal: Bool
+    var subtitle: String?
+}
+
+/// `loadErrorMsg` under 活动信息加载失败. Nil is not a state: a failure always has one of these.
+private enum RegistrationActivityInfoSubtitle: Equatable {
+    /// The response came back and `msg` was non-empty.
+    case server(String)
+    /// The response came back and was not a success, and `msg` was missing. 请稍后重试.
+    case retryLater
+    /// The request did not come back. 加载失败，请重试.
+    case didNotReturn
+}
+
+/// MP baoming `getActivityInfo` / `retryActivityInfo`. This read decides the error on its own.
+@MainActor
+private struct RegistrationActivityInfoRefresh: View {
+    let activityID: Int
+    let attempt: Int
+    /// Nil when this response is a usable activity or the club gate. A failure always carries a subtitle.
+    let onChange: (RegistrationActivityInfoSubtitle?) -> Void
+    @EnvironmentObject private var session: AppSession
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
+            .task(id: attempt) { await reload() }
+    }
+
+    private func reload() async {
+        if Task.isCancelled { return }
+        // Missing id is the page's missing-param state, not this load-failure title.
+        guard activityID > 0 else {
+            if !Task.isCancelled { onChange(nil) }
+            return
+        }
+        guard let configuration = session.regionalConfiguration?.apiConfiguration else {
+            if !Task.isCancelled { onChange(.didNotReturn) }
+            return
+        }
+        let token: String?
+        if session.account == nil {
+            token = nil
+        } else if let value = session.token {
+            token = value
+        } else {
+            if !Task.isCancelled { onChange(.didNotReturn) }
+            return
+        }
+        do {
+            let request = try AuthRequestBuilder.makeFormRequest(
+                url: configuration.baseURL.appendingPathComponent("api/activity/info"),
+                fields: ["id": String(activityID)],
+                token: token)
+            let (data, _) = try await session.compositionTransport.send(request)
+            if Task.isCancelled { return }
+            onChange(Self.failureSubtitle(parsing: data))
+        } catch is CancellationError {
+            return
+        } catch {
+            if !Task.isCancelled { onChange(.didNotReturn) }
+        }
+    }
+
+    /// Success and the club gate clear the error. Anything else that came back is a refusal.
+    static func failureSubtitle(parsing data: Data) -> RegistrationActivityInfoSubtitle? {
+        guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            return .retryLater
+        }
+        if isGate(object) || isReadyActivity(object) { return nil }
+        if let message = serverMessage(object["msg"]) { return .server(message) }
+        return .retryLater
+    }
+
+    /// `res.code == '200'` (number or numeric string) and `data.gate === true`.
+    private static func isGate(_ object: [String: Any]) -> Bool {
+        guard codeIs200(object["code"]), let data = object["data"] as? [String: Any] else { return false }
+        return literalTrue(data["gate"])
+    }
+
+    /// `code == 200`, a truthy `data.id`, and tickets that are absent or each a priced record.
+    private static func isReadyActivity(_ object: [String: Any]) -> Bool {
+        guard codeIs200(object["code"]), let data = object["data"] as? [String: Any], activityIDPresent(data["id"]) else { return false }
+        if data["omsTicketList"] == nil || data["omsTicketList"] is NSNull { return true }
+        guard let tickets = data["omsTicketList"] as? [Any] else { return false }
+        return tickets.allSatisfy(ticketIsValid)
+    }
+
+    private static func codeIs200(_ value: Any?) -> Bool {
+        if let text = value as? String { return text == "200" }
+        guard let number = value as? NSNumber, !isBoolean(number) else { return false }
+        return number.intValue == 200
+    }
+
+    /// JS `!!id`. Zero, an empty string, and null are not an activity.
+    private static func activityIDPresent(_ value: Any?) -> Bool {
+        guard let value, !(value is NSNull) else { return false }
+        if let text = value as? String { return !text.isEmpty }
+        guard let number = value as? NSNumber else { return false }
+        if isBoolean(number) { return number.boolValue }
+        return number.doubleValue.isFinite && number.doubleValue != 0
+    }
+
+    /// `ticket.id != null && ticket.id !== ''`, and `price` is a finite number ≥ 0.
+    private static func ticketIsValid(_ value: Any) -> Bool {
+        guard let ticket = value as? [String: Any] else { return false }
+        guard ticketIDPresent(ticket["id"]) else { return false }
+        guard let price = ticket["price"] as? NSNumber, !isBoolean(price) else { return false }
+        let amount = price.doubleValue
+        return amount.isFinite && amount >= 0
+    }
+
+    private static func ticketIDPresent(_ value: Any?) -> Bool {
+        guard let value, !(value is NSNull) else { return false }
+        if let text = value as? String { return !text.isEmpty }
+        return true
+    }
+
+    /// A non-empty `msg` is the subtitle. An empty string is missing, the same as no field.
+    private static func serverMessage(_ value: Any?) -> String? {
+        guard let text = value as? String, !text.isEmpty else { return nil }
+        return text
+    }
+
+    private static func literalTrue(_ value: Any?) -> Bool {
+        guard let number = value as? NSNumber else { return false }
+        return isBoolean(number) && number.boolValue
+    }
+
+    private static func isBoolean(_ number: NSNumber) -> Bool {
+        CFGetTypeID(number) == CFBooleanGetTypeID()
     }
 }
 

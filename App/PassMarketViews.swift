@@ -698,6 +698,18 @@ struct PassUnlockStep: Identifiable, Equatable {
     let title: String
     let line: String?
     let rows: [String]
+    /// Set only for a paid self-use seat order that names a primary registration. The overlay stays behind the purchase gate.
+    var inviteRegistrationID: Int? = nil
+}
+
+/// `pass-unlock-view.js` steps, shown only while purchases are enabled. v1 keeps the list empty.
+enum PassSeatUnlock {
+    static func display(enabled: Bool, product: TopicPurchaseUnlockProduct?, order: TopicPurchaseUnlockOrder?) -> [PassUnlockStep] {
+        guard enabled else { return [] }
+        return TopicPurchaseSeatUnlock.steps(product: product, order: order).map { step in
+            PassUnlockStep(id: step.id, eyebrow: step.eyebrow, title: step.title, line: step.line, rows: step.rows, inviteRegistrationID: step.inviteRegistrationID)
+        }
+    }
 }
 
 struct PassGiftShare: Identifiable, Equatable {
@@ -800,7 +812,7 @@ struct PassDetailView: View {
         .navigationTitle(state.product.value.map { Text(verbatim: $0.name) } ?? Text(verbatim: ""))
         .navigationBarTitleDisplayMode(.inline)
         .overlay {
-            if !state.unlockSteps.isEmpty {
+            if MPCommerceGate.purchasesEnabled, !state.unlockSteps.isEmpty {
                 PassUnlockStepsView(steps: state.unlockSteps, face: state.product.value?.faceText ?? state.product.value?.name ?? "") { onResultDone(false) }
                     .transition(.opacity)
             }
