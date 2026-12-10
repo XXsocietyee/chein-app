@@ -567,7 +567,7 @@ struct MerchantInfoSectionHeader: View {
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
             }
         }
     }
@@ -670,7 +670,7 @@ struct MerchantInfoTimeline: View {
                                 Text(title).cyText(.meta, weight: .medium).foregroundStyle(CYDS.Tone.link)
                                     .frame(minHeight: 44).contentShape(Rectangle())
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.plain)
                             .accessibilityIdentifier("pqm.merchantinfo.progress." + sub.id)
                         }
                     }
