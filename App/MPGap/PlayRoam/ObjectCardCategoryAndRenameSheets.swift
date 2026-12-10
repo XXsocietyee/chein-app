@@ -125,6 +125,8 @@ public struct ObjectCardRenameSheetView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .cyLiquidCanvas()
             .navigationTitle(Text("playerGap.card.rename"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

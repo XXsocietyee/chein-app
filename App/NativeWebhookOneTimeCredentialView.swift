@@ -50,6 +50,7 @@ import UniformTypeIdentifiers
                 } }.listRowBackground(Color.clear)
             }
         }
+        .scrollContentBackground(.hidden)
         .nativeChannelFlowPage()
         .navigationTitle(Text(verbatim: nativeWebhookLocalized("d7.webhook.secret.title")))
         .navigationBarTitleDisplayMode(.inline)

@@ -161,18 +161,15 @@ enum ActivityPublishingStatusHelper {
                 .accessibilityIdentifier("publishModes.activity.wizard.back")
         }
     }
-    @ViewBuilder private func primary(_ current: Int) -> some View {
-        if current < ActivityPublishingWizard.steps.count - 1 {
-            Button(action: onNext) { Text("publishModes.wizard.next").frame(maxWidth: .infinity) }
-                .buttonStyle(.cy(.primary, .l))
-                .disabled(!enabled)
-                .accessibilityIdentifier("publishModes.activity.wizard.next")
-        } else {
-            Button(action: onReview) { Text("publishModes.review").frame(maxWidth: .infinity) }
-                .buttonStyle(.cy(.primary, .l))
-                .disabled(!enabled)
-                .accessibilityIdentifier("publishModes.activity.review")
-        }
+    /// The one white primary: Next on steps 0-1, Review on the last step.
+    private func primary(_ current: Int) -> some View {
+        let advances = current < ActivityPublishingWizard.steps.count - 1
+        let title: LocalizedStringKey = advances ? "publishModes.wizard.next" : "publishModes.review"
+        let identifier = "publishModes.activity.\(advances ? "wizard.next" : "review")"  // UI tests: …wizard.next / …review
+        return Button(action: advances ? onNext : onReview) { Text(title).frame(maxWidth: .infinity) }
+            .buttonStyle(.cy(.primary, .l))
+            .disabled(!enabled)
+            .accessibilityIdentifier(identifier)
     }
 }
 

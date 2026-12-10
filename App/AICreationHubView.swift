@@ -184,6 +184,8 @@ import QuestifyCore
             }
             Section { EmptyView() } footer: { AIGCFilingNumberText() }
         }
+        .scrollContentBackground(.hidden)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(Text("aiTemplate.title"))
         .navigationBarTitleDisplayMode(.inline)

@@ -67,7 +67,7 @@ import SwiftUI
                     NavigationLink {
                         NonCashRewardDetailView(destination: destination, reader: reader, merchantHome: merchantHome).id(destination.id)
                     } label: { NonCashRewardCard(reward: selection.reference.snapshot) }
-                    .buttonStyle(QuestifyCardButtonStyle()).questifyCardListRow()
+                    .buttonStyle(CYPressScaleStyle()).questifyCardListRow()
                     .accessibilityIdentifier("rewards.row.\(selection.reference.awardId)")
                 }
                 if model.state.isLoadingMore { CYSkeleton() }

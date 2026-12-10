@@ -205,13 +205,21 @@ struct CityGamePanel: View {
     }
 
     @ViewBuilder private var reviewButtons: some View {
-        VStack(spacing: CYDS.Space.x2) {
-            Button { Task { await model.confirm() } } label: { Text("cityGame.review.confirm", tableName: "CityGame") }
-                .buttonStyle(.cy(.primary, .l))
-                .disabled(!model.reviewAffordable).accessibilityIdentifier("cityGame.confirm")
-            Button { model.cancelReview() } label: { Text("cityGame.review.cancel", tableName: "CityGame") }
-                .buttonStyle(.cy(.secondary, .l))
-                .accessibilityIdentifier("cityGame.cancel")
+        ReviewButtons(model: model)
+    }
+
+    /// The review sheet is its own surface: its confirm is that pop-up's one primary (开始本轮 stays the page's).
+    private struct ReviewButtons: View {
+        let model: CityGameCoordinator
+        var body: some View {
+            VStack(spacing: CYDS.Space.x2) {
+                Button { Task { await model.confirm() } } label: { Text("cityGame.review.confirm", tableName: "CityGame") }
+                    .buttonStyle(.cy(.primary, .l))
+                    .disabled(!model.reviewAffordable).accessibilityIdentifier("cityGame.confirm")
+                Button { model.cancelReview() } label: { Text("cityGame.review.cancel", tableName: "CityGame") }
+                    .buttonStyle(.cy(.secondary, .l))
+                    .accessibilityIdentifier("cityGame.cancel")
+            }
         }
     }
 
