@@ -323,8 +323,10 @@ import SwiftUI
                     Text(LocalizedStringKey(failureKey(failure)), tableName: "MemberReportProgress")
                 }
             } actions: { CYStateActions {
+                // pp10: MP cy-state-shell `primary="重试"` — the state's one white primary (§5).
                 Button { load(rendered) } label: { Text("report.retry", tableName: "MemberReportProgress") }
-                    .buttonStyle(.cy(.secondary, fullWidth: false))
+                    .buttonStyle(.cy(.primary, fullWidth: false))
+                    .accessibilityIdentifier("report.detail.retry")
             } }
             .accessibilityIdentifier("report.detail.error")
         }
