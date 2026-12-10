@@ -1,7 +1,10 @@
 import SwiftUI
 
 // Mini-program subpackageRoam/official-routes + official-route, hosted inside the Roam start tab
-// (an intro-card push, no new top-level page). Read-only: "start this route" stays unported, as in the source.
+// (an intro-card push, no new top-level page). Read-only: "start this route" stays unported, as in the source
+// (chengyin master official-route/index.js still has no start action; it only reads GET /api/preset/route/info).
+// Not ported yet: the MP list also merges platform CLASSIC topics (POST /api/topic/list, publisher PLATFORM,
+// opening the topic page) and the Christmas tree-hunt entry card; `OfficialRouteReader` only reads preset routes.
 
 @MainActor struct OfficialRouteListView: View {
     @Environment(\.locale) private var locale
@@ -31,16 +34,13 @@ import SwiftUI
                 .cyLoadSwapBranch()
             case .failed:
                 // MP cy-error: 线路加载失败 + 重试 (no second line). A dropped network uses this same state.
-                ContentUnavailableView {
-                    Label("officialRoute.list.error", systemImage: "exclamationmark.triangle")
-                } actions: { CYStateActions {
-                    Button { Task { await load() } } label: { Text("officialRoute.retry") }.buttonStyle(.cy(.secondary, fullWidth: false))
-                } }
+                CYEmptyState(systemImage: "exclamationmark.triangle", "officialRoute.list.error",
+                             messageIdentifier: "officialRoute.list.error", actionTitle: "officialRoute.retry",
+                             kind: .failure, action: { Task { await load() } })
             case .empty:
                 // MP cy-empty kind="empty": title 还没有上架的官方线路, no button.
-                ContentUnavailableView {
-                    Label("officialRoute.list.empty", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-                }
+                CYEmptyState(systemImage: "point.topleft.down.to.point.bottomright.curvepath", "officialRoute.list.empty",
+                             messageIdentifier: "officialRoute.list.empty")
             case .ready(let routes):
                 ScrollView {
                     // OfficialRouteCard draws its own surface; the links stay plain.
@@ -102,13 +102,14 @@ import SwiftUI
                 }
                 .scrollDisabled(true)
             case .failed:
-                ContentUnavailableView {
-                    Label("officialRoute.detail.error", systemImage: "exclamationmark.triangle")
-                } actions: { CYStateActions {
-                    Button { Task { await load() } } label: { Text("officialRoute.retry") }.buttonStyle(.cy(.secondary, fullWidth: false))
-                } }
+                // MP cy-error: title + retry, no second line.
+                CYEmptyState(systemImage: "exclamationmark.triangle", "officialRoute.detail.error",
+                             messageIdentifier: "officialRoute.detail.error", actionTitle: "officialRoute.retry",
+                             kind: .failure, action: { Task { await load() } })
             case .notFound:
-                ContentUnavailableView("officialRoute.detail.notFound", systemImage: "questionmark.circle")
+                // MP cy-empty kind="empty" for a missing or delisted route.
+                CYEmptyState(systemImage: "questionmark.circle", "officialRoute.detail.notFound",
+                             messageIdentifier: "officialRoute.detail.notFound")
             case .ready(let detail):
                 content(detail)
             }
