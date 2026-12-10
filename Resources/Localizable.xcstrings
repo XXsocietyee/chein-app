@@ -72924,6 +72924,23 @@
         }
       }
     },
+    "cooprelation.posts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posts"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帖文"
+          }
+        }
+      }
+    },
     "cooprelation.reload": {
       "extractionState": "manual",
       "localizations": {
@@ -147924,6 +147941,23 @@
         }
       }
     },
+    "merchant.home.greeting %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hi, %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hi，%@"
+          }
+        }
+      }
+    },
     "merchant.home.loadFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -148903,6 +148937,98 @@
         }
       }
     },
+    "merchant.insight.metric.checkins %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld check-in"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld check-ins"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 次打卡"
+          }
+        }
+      }
+    },
+    "merchant.insight.metric.checkinsWait %lld %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld check-ins · avg wait %2$lld min"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld 次打卡 · 平均等待 %2$lld 分钟"
+          }
+        }
+      }
+    },
+    "merchant.insight.metric.repeatRate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repeat rate"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复购率"
+          }
+        }
+      }
+    },
+    "merchant.insight.metric.sample %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Based on %lld redeeming customer"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Based on %lld redeeming customers"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "基于 %lld 位核销顾客"
+          }
+        }
+      }
+    },
     "merchant.insight.slots.rowA11y %@ %lld %@": {
       "extractionState": "manual",
       "localizations": {
@@ -149254,6 +149380,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "经营问题"
+          }
+        }
+      }
+    },
+    "merchant.insightInterpretation.tag.opportunity" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opportunity"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "机会"
+          }
+        }
+      }
+    },
+    "merchant.insightInterpretation.tag.problem" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch out"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "问题"
           }
         }
       }
@@ -149815,6 +149975,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "核销记录加载失败"
+          }
+        }
+      }
+    },
+    "merchant.ledger.redemptions.undated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No date"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未标注日期"
           }
         }
       }
@@ -158986,6 +159163,23 @@
         }
       }
     },
+    "merchant.perks.deleteFailed.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The perk wasn't deleted yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "常备权益暂未删除"
+          }
+        }
+      }
+    },
     "merchant.perks.deleted": {
       "extractionState": "manual",
       "localizations": {
@@ -159156,6 +159350,40 @@
         }
       }
     },
+    "merchant.perks.form.error.notSaved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The perk wasn't saved"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "常备权益没有保存"
+          }
+        }
+      }
+    },
+    "merchant.perks.form.error.pending" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking whether the perk saved"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "常备权益保存状态待确认"
+          }
+        }
+      }
+    },
     "merchant.perks.form.hasValidity": {
       "extractionState": "manual",
       "localizations": {
@@ -159258,6 +159486,57 @@
         }
       }
     },
+    "merchant.perks.form.label.cost" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cost price"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成本价"
+          }
+        }
+      }
+    },
+    "merchant.perks.form.label.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perk name"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "权益名称"
+          }
+        }
+      }
+    },
+    "merchant.perks.form.label.validity" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Validity"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有效期"
+          }
+        }
+      }
+    },
     "merchant.perks.form.name": {
       "extractionState": "manual",
       "localizations": {
@@ -159271,6 +159550,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "权益名称，例如双人咖啡券"
+          }
+        }
+      }
+    },
+    "merchant.perks.form.placeholder.amount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter an amount"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入金额"
+          }
+        }
+      }
+    },
+    "merchant.perks.form.placeholder.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e.g. Coffee for two"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "例如：双人咖啡券"
+          }
+        }
+      }
+    },
+    "merchant.perks.form.placeholder.quota" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a whole number"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入正整数"
           }
         }
       }
@@ -159411,6 +159741,35 @@
         }
       }
     },
+    "merchant.perks.meta.quota %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Serves %lld"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Serves %lld"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可接待 %lld 份"
+          }
+        }
+      }
+    },
     "merchant.perks.notAvailable": {
       "extractionState": "manual",
       "localizations": {
@@ -159441,6 +159800,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "请切换到已审核的商家账号。"
+          }
+        }
+      }
+    },
+    "merchant.perks.permission.mpTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This role can't edit perks"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前身份不能编辑权益"
           }
         }
       }
@@ -159835,6 +160211,137 @@
         }
       }
     },
+    "merchant.predict.giveAnswer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "给答案"
+          }
+        }
+      }
+    },
+    "merchant.predict.notNow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先不给"
+          }
+        }
+      }
+    },
+    "merchant.predict.pickHint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick the right answer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选出正确答案"
+          }
+        }
+      }
+    },
+    "merchant.predict.pickRequired" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick the right answer first"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先选出正确答案"
+          }
+        }
+      }
+    },
+    "merchant.predict.published %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Published · %lld person guessed right"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Published · %lld people guessed right"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已公布 · %lld 人猜中"
+          }
+        }
+      }
+    },
+    "merchant.predict.publishedNone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Published · nobody guessed right"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已公布 · 无人猜中"
+          }
+        }
+      }
+    },
+    "merchant.predict.recheck" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check result"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "核对结果"
+          }
+        }
+      }
+    },
     "merchant.predict.signIn": {
       "extractionState": "manual",
       "localizations": {
@@ -159899,6 +160406,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "暂时无法读取预测"
+          }
+        }
+      }
+    },
+    "merchant.predict.unconfirmed.foot" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't be sent again as a new settlement"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不能当作新的结算再提交"
+          }
+        }
+      }
+    },
+    "merchant.predict.unconfirmed.hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settlement result unconfirmed. Don't publish again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "结算结果未确认，请勿再次公布"
+          }
+        }
+      }
+    },
+    "merchant.predict.unconfirmed.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We couldn't confirm the settlement. Check this round first, and don't send it again as a new settlement."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "结算结果未确认。请先核对这一轮，不要把它当成新的结算再提交。"
+          }
+        }
+      }
+    },
+    "merchant.predict.unconfirmed.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settlement result unconfirmed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "结算结果未确认"
+          }
+        }
+      }
+    },
+    "merchant.predict.unconfirmed.toast" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settlement unconfirmed. Please don't submit twice."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "结算结果未确认，请勿重复提交"
           }
         }
       }
@@ -161108,6 +161700,23 @@
         }
       }
     },
+    "merchant.publicHome.failedTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load this profile"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "资料加载失败"
+          }
+        }
+      }
+    },
     "merchant.publicHome.featured.activity": {
       "localizations": {
         "en": {
@@ -161249,6 +161858,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "店内内容与原回复"
+          }
+        }
+      }
+    },
+    "merchant.publicHome.goHome" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to home"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回首页"
           }
         }
       }
@@ -163580,6 +164206,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 条已核销评价 · 商家不能改用户原评"
+          }
+        }
+      }
+    },
+    "merchant.reviews.filterEmpty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No reviews match this filter yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有符合条件的评价"
           }
         }
       }
@@ -166049,6 +166692,40 @@
         }
       }
     },
+    "merchant.team.inviteExpires %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expires %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 失效"
+          }
+        }
+      }
+    },
+    "merchant.team.inviteTitle %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ invite"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@邀请"
+          }
+        }
+      }
+    },
     "merchant.templateBrowser.accessChanged": {
       "extractionState": "manual",
       "localizations": {
@@ -167207,6 +167884,23 @@
         }
       }
     },
+    "merchant.workbench.brandProfile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brand profile"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "品牌资料"
+          }
+        }
+      }
+    },
     "merchant.workbench.coopInvites": {
       "extractionState": "manual",
       "localizations": {
@@ -167292,6 +167986,23 @@
         }
       }
     },
+    "merchant.workbench.manualCodeShort" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter code"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手输码"
+          }
+        }
+      }
+    },
     "merchant.workbench.more": {
       "extractionState": "manual",
       "localizations": {
@@ -167305,6 +168016,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "更多"
+          }
+        }
+      }
+    },
+    "merchant.workbench.otherTools" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More tools"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多工具"
+          }
+        }
+      }
+    },
+    "merchant.workbench.payoutAccount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payout account"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收款账户"
           }
         }
       }

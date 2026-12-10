@@ -4,13 +4,6 @@ import SwiftUI
 /// followed by the four manage-mode metrics (value and label, as in the source cards). Server summary fields remain below.
 struct MerchantReviewSummaryHeader: View {
     let presentation: MerchantReviewSummaryPresentation
-    @Environment(\.locale) private var locale
-    private var totalCaption: String {
-        if locale.language.languageCode?.identifier == "zh" {
-            return "\(presentation.total) 条已核销评价"
-        }
-        return presentation.total == 1 ? "1 verified review" : "\(presentation.total) verified reviews"
-    }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("merchant.reviewSummary.title").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
@@ -26,7 +19,8 @@ struct MerchantReviewSummaryHeader: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("merchant.reviewSummary.stars \(presentation.filledStars)"))
             }
-            Text(verbatim: totalCaption)
+            // reviews/index.wxml:45 "{total} 条已核销评价 · 商家不能改用户原评" (manage mode), from the catalog.
+            Text("merchant.reviewSummary.total \(presentation.total)")
                 .cyText(.meta).foregroundStyle(CYColor.textSecondary)
                 .accessibilityIdentifier("merchant.reviewSummary.total")
         }

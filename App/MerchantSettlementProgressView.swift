@@ -52,6 +52,10 @@ import UIKit
     let progress: MerchantSettlementProgress
     let reader: any MerchantBusinessReading
     let currentSnapshot: () -> MerchantBusinessSnapshot?
+    /// pp5 (ledger/batch-detail/index.wxml): the hero card carries 打款凭证 · 复制 and the 打款进度 card carries the
+    /// timeline, so the batch detail mounts one part in each place. `.all` keeps the original stacked card.
+    enum Parts { case all, steps, voucher }
+    var parts: Parts = .all
     @StateObject private var copyModel = MerchantSettlementVoucherCopyModel()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
@@ -59,13 +63,15 @@ import UIKit
     var body: some View {
         let displayedIntent = copyModel.intentID
         VStack(alignment: .leading, spacing: CYSpacing.md) {
-            Text(LocalizedStringKey(progress.paymentKey)).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
-                .accessibilityIdentifier("merchant.settlementProgress.status")
-            Text(LocalizedStringKey(progress.invoiceKey)).cyText(.meta).foregroundStyle(CYColor.textSecondary)
-            if progress.amount.raw == nil {
-                Text("merchant.settlementProgress.amountUnknown").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+            if parts == .all {
+                Text(LocalizedStringKey(progress.paymentKey)).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                    .accessibilityIdentifier("merchant.settlementProgress.status")
+                Text(LocalizedStringKey(progress.invoiceKey)).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                if progress.amount.raw == nil {
+                    Text("merchant.settlementProgress.amountUnknown").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                }
             }
-            if !progress.steps.isEmpty {
+            if parts != .voucher, !progress.steps.isEmpty {
                 Text("merchant.settlementProgress.title").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(progress.steps) { step in
@@ -92,7 +98,7 @@ import UIKit
                         .accessibilityIdentifier("merchant.settlementProgress.step." + step.id)
                 }
             }
-            if let voucher = progress.voucherForCopy {
+            if parts != .steps, let voucher = progress.voucherForCopy {
                 // MC8-08-2 (batch-detail/index.wxml:17): 打款凭证 {payVoucherNo} is visible, with the copy action under it.
                 LabeledContent("merchantR8.batch.voucherLabel") {
                     Text(verbatim: voucher).cyText(.body).monospacedDigit().textSelection(.enabled)
