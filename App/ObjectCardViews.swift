@@ -127,7 +127,7 @@ extension EnvironmentValues {
                                     } label: {
                                         ObjectCardTile(card: card, media: effectiveMedia, expectedScope: capturedScope, currentScope: { reader.scope })
                                             .cyHeroSource(offset, in: hero)
-                                    }.buttonStyle(QuestifyCardButtonStyle())
+                                    }.buttonStyle(.cyPressable)
                                         .accessibilityIdentifier("objects.card.\(card.id)")
                                 }
                             }

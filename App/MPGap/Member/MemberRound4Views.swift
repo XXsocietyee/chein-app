@@ -146,13 +146,11 @@ public struct CouponForbiddenPlayerActionView: View {
         } actions: { CYStateActions {
             // K12: 申请入驻 is a merchant-onboarding entry. Release shows 返回, the same as a merchant member.
             if isMerchant || !PlayerLaunch.merchantCenterEnabled {
-                Button("common.back", action: onBack)
-                    .buttonStyle(.cy(.primary, fullWidth: false))
+                // The state's one action (CYStateActionButton): each branch has a single primary.
+                CYStateActionButton(style: .primary, action: onBack) { Text("common.back") }
             } else {
-                Button("couponManagement.forbidden.applyMerchant", action: onApplyMerchant)
-                    .buttonStyle(.cy(.primary, fullWidth: false))
-                Button("common.back", action: onBack)
-                    .buttonStyle(.cy(.secondary, fullWidth: false))
+                CYStateActionButton(style: .primary, action: onApplyMerchant) { Text("couponManagement.forbidden.applyMerchant") }
+                CYStateActionButton(style: .secondary, action: onBack) { Text("common.back") }
             }
         } }
     }

@@ -57,16 +57,15 @@ struct PlayEmptyStateCard: View {
     @ViewBuilder private var actions: some View {
         switch kind {
         case .signup:
-            Button("playx.empty.signup.action") { dismiss() }
-                .buttonStyle(.cy(.primary))
+            // Each kind carries the state's one action (CYStateActionButton); the cases never show together.
+            CYStateActionButton(style: .primary, action: { dismiss() }) { Text("playx.empty.signup.action") }
                 .accessibilityIdentifier("playx.empty.signup")
         case .empty:
             Button("action.back") { dismiss() }
                 .buttonStyle(.cy(.secondary))
                 .accessibilityIdentifier("playx.empty.back")
         case .needPass:
-            Button("playx.empty.getPass") { openPass() }
-                .buttonStyle(.cy(.primary))
+            CYStateActionButton(style: .primary, action: { openPass() }) { Text("playx.empty.getPass") }
                 .accessibilityIdentifier("playx.empty.getPass")
         }
     }

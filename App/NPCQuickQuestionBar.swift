@@ -38,7 +38,7 @@ import SwiftUI
     private var questions: some View {
         ForEach(context.questions) { question in
             Button(LocalizedStringKey(question.titleKey)) { select(question) }
-                .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .disabled(!enabled)
                 .accessibilityHint("npcQuick.accessibilityHint")
                 .accessibilityIdentifier("npcQuick." + question.rawValue)
