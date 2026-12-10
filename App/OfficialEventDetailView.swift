@@ -598,6 +598,8 @@ extension OfficialEventDetailView {
         .ignoresSafeArea(edges: .top)
         .cyTracksHeroScroll($heroScrolledAway)
         .themeDomain(viewerDomain)
+        // Same as the hub (73a06a74f): iOS 27 only exposes a screen-level identifier on an accessibility container.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("official.detail.content")
         // R7-PC-C4-2 (MP official-detail/index.wxml:199-207 `od-cta-bar`): floating 52pt primary CTA, no backing bar.
         .cyFloatingPrimary {

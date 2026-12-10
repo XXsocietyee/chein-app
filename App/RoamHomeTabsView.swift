@@ -200,8 +200,12 @@ struct RoamHomeTabPicker: View {
             CYSkeleton(variant: .row, label: "roam.w208.entry.loading").accessibilityIdentifier("roam.home.peek.loading")
         case .failed:
             // MP wxml:164 cy-error load-failure · 重试: one state, retry inside.
-            CYEmptyState(systemImage: "exclamationmark.triangle", "roam.w208.entry.failed", messageIdentifier: "roam.home.peek.failed",
+            // Container like the sibling peek states: a messageIdentifier on the ContentUnavailableView is pushed onto
+            // every child and replaced `roam.home.peek.retry` since CYEmptyState lost CYStateLayout's container (87ee71b9d).
+            CYEmptyState(systemImage: "exclamationmark.triangle", "roam.w208.entry.failed",
                          actionTitle: "action.retry", actionIdentifier: "roam.home.peek.retry", kind: .failure, action: refresh)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("roam.home.peek.failed")
         case .empty:
             VStack(alignment: .leading, spacing: 4) {
                 Text("roam.w208.entry.empty").cyText(.body)
