@@ -890,7 +890,7 @@ struct PlayThemeMusicKey: Equatable {
                     .disabled(model.phase == .submitting || !model.available).accessibilityIdentifier("playx.refresh")
             }
             ToolbarItem(placement: .topBarTrailing) {
-                // 游玩工具: 切换章节 when the route has more than one chapter (also after the run is done), 紧急求助 always.
+                // 游玩工具: 切换章节 when the route has more than one chapter (also after the run is done). 紧急求助 is gone (MP D-38).
                 PlayToolsMenu(showsChapters: (model.snapshot?.result.chapters.count ?? 0) > 1, showsEmergency: false /* MP D-38: 紧急求助 removed from 游玩工具 */,
                               openChapters: { showChapterPicker = true }, openEmergency: { showEmergencyHelp = true },
                               openScanArrival: hudStop == nil ? nil : { if let id = hudStop?.node.id { selectedNode = id } },

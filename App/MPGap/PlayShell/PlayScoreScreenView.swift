@@ -44,7 +44,7 @@ import SwiftUI
         if let rank = screen.rank {
             Section {
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    Text(screen.final ? "playScore.final" : "playScore.provisional")
+                    Text(LocalizedStringKey(screen.final ? "playScore.final" : "playScore.provisional"))
                         .cyText(.meta).foregroundStyle(CYColor.textSecondary)
                     Text("playScore.rank \(rank)").cyText(.data2XL).foregroundStyle(CYColor.textPrimary).monospacedDigit()
                 }
@@ -81,7 +81,7 @@ import SwiftUI
                     HStack(spacing: CYSpacing.md) {
                         Text(verbatim: String(row.rank)).monospacedDigit().frame(minWidth: 24, alignment: .leading)
                             .foregroundStyle(row.rank == 1 ? CYColor.brand : CYColor.textSecondary)
-                        Text(row.mine ? "playScore.you" : "playScore.companion")
+                        Text(LocalizedStringKey(row.mine ? "playScore.you" : "playScore.companion"))
                             .fontWeight(row.mine ? .semibold : .regular)
                         Spacer(minLength: CYSpacing.sm)
                         if let time = row.time { Text(verbatim: time).cyText(.meta).foregroundStyle(CYColor.textTertiary).monospacedDigit() }
