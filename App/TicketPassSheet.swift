@@ -208,13 +208,22 @@ enum CYPassCardPick {
     }
 
     private var emptyState: some View {
-        // G8 wallet-orders: MP signup/index.wxml:51 还没有票 + 去探索 (goExplore → 首页). Outside the root TabView the
-        // pass keeps its own hand-off to the full list instead of a dead button.
-        CYEmptyState(systemImage: "ticket", "ticketWallet.empty",
-                     actionTitle: LocalizedStringKey(explore != nil ? "ticketWallet.emptyExplore" : "ticketPass.allTickets"),
-                     actionIdentifier: "cy.state.empty.action", actionStyle: .primary,
-                     action: explore ?? onOpenWallet)
-            .accessibilityIdentifier("cy.state.empty")
+        ContentUnavailableView {
+            Label { Text("ticketWallet.empty") } icon: { Image(systemName: "ticket") }
+        } actions: { CYStateActions {
+            // G8 wallet-orders: MP signup/index.wxml:51 还没有票 + 去探索 (goExplore → 首页). Outside the root TabView the
+            // pass keeps its own hand-off to the full list instead of a dead button.
+            if let explore {
+                Button(action: explore) { Text("ticketWallet.emptyExplore") }
+                    .buttonStyle(.cy(.primary, fullWidth: false))
+                    .accessibilityIdentifier("cy.state.empty.action")
+            } else {
+                Button(action: onOpenWallet) { Text("ticketPass.allTickets") }
+                    .buttonStyle(.cy(.primary, fullWidth: false))
+                    .accessibilityIdentifier("cy.state.empty.action")
+            }
+        } }
+        .accessibilityIdentifier("cy.state.empty")
     }
 
     private func current(in snapshot: TicketWalletSnapshot) -> TicketWalletTicket? {

@@ -199,7 +199,7 @@ struct TicketWalletTeamContext: Hashable {
         let offeredPresentation = model.presentation
         content(offeredPresentation)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(CYDS.Tone.bg.ignoresSafeArea())
+            .cyLiquidCanvas()
             .navigationTitle(Text("team.detail"))
             .navigationBarTitleDisplayMode(.inline)
             .privacySensitive()
@@ -303,18 +303,27 @@ struct TicketWalletTeamContext: Hashable {
     }
     /// No team-page factory: the member list only, matching 队伍成员 / 还没有队员. The wallet path uses `TeamDetailView`.
     private func readOnlyMembers(_ detail: TeamDetail) -> some View {
-        List {
-            Section("team.members.title") {
-                if detail.members.isEmpty {
-                    CYEmptyState("team.page.membersEmpty").listRowBackground(Color.clear)
-                }
-                Text("team.ticketSeparation")
-                    .cyText(.meta)
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                Text("team.members.title")
+                    .cyText(.meta, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text2)
-                ForEach(detail.members) { member in TeamMemberRow(member: member, remove: nil) }
+                    .accessibilityAddTraits(.isHeader)
+                CYGroupedCard {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                        if detail.members.isEmpty {
+                            CYEmptyState("team.page.membersEmpty")
+                        }
+                        Text("team.ticketSeparation")
+                            .cyText(.meta)
+                            .foregroundStyle(CYDS.Tone.text2)
+                        ForEach(detail.members) { member in TeamMemberRow(member: member, remove: nil) }
+                    }
+                }
             }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
         }
-        .listStyle(.insetGrouped)
     }
     private func adoptResolvedTeam() {
         guard let team = resolvedTeam, model.detail == nil, !model.loading else { return }
