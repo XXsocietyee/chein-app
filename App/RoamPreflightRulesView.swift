@@ -47,86 +47,41 @@ enum RoamPreflightRule: String, CaseIterable, Identifiable {
 
 /// Sheet surface for the three live rows. Pushed from the hub, so the title stays the system inline title
 /// and the only exit is the system back button (the mini program's ✕).
+/// std-refs 12-10 Liquid Dark: the rows are info-card rows in one grouped card (no dividers) on the black canvas.
 @MainActor private struct RoamPreflightHowToContent: View {
-    @Environment(\.cyPalette) private var palette
     let revealMeters: Int
 
     var body: some View {
-        let sheet = CYSheetModalTokens.sheet(in: palette)
         ScrollView {
-            VStack(alignment: .leading, spacing: CYSpacing.lg) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x6) {
                 Text("roam.howto.lede")
                     .cyText(.body)
-                    .foregroundStyle(CYColor.textPrimary)
+                    .foregroundStyle(CYDS.Tone.text)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("roam.preflightRules.lede")
 
-                VStack(alignment: .leading, spacing: 0) {
-                    rule(
-                        Text("roam.howto.reveal \(revealMeters)"),
-                        detail: "roam.howto.revealDetail",
-                        symbol: "figure.walk",
-                        id: "reveal",
-                        titleColor: sheet.title
-                    )
-                    separator(sheet.divider)
-                    rule(
-                        Text("roam.howto.photo"),
-                        detail: "roam.howto.photoDetail",
-                        symbol: "camera",
-                        id: "photo",
-                        titleColor: sheet.title
-                    )
-                    separator(sheet.divider)
-                    rule(
-                        Text("roam.howto.colors"),
-                        detail: "roam.howto.colorsDetail",
-                        symbol: "person.2",
-                        id: "colors",
-                        titleColor: sheet.title
-                    )
+                CYGroupedCard {
+                    rule("roam.howto.reveal \(revealMeters)", detail: "roam.howto.revealDetail", symbol: "figure.walk", id: "reveal")
+                    rule("roam.howto.photo", detail: "roam.howto.photoDetail", symbol: "camera", id: "photo")
+                    rule("roam.howto.colors", detail: "roam.howto.colorsDetail", symbol: "person.2", id: "colors")
                 }
-                .background(sheet.card, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
 
                 Text("roam.howto.mini")
                     .cyText(.meta)
-                    .foregroundStyle(CYColor.textSecondary)
+                    .foregroundStyle(CYDS.Tone.text2)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("roam.preflightRules.footnote")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, CYSpacing.pageHorizontal)
-            .padding(.vertical, CYSpacing.lg)
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
         }
+        .cyLiquidCanvas()
     }
 
-    private func separator(_ color: Color) -> some View {
-        color
-            .frame(height: 1)
-            .frame(maxWidth: .infinity)
-            .accessibilityHidden(true)
-    }
-
-    private func rule(_ title: Text, detail: LocalizedStringKey, symbol: String, id: String, titleColor: Color) -> some View {
-        HStack(alignment: .top, spacing: CYSpacing.md) {
-            Image(systemName: symbol)
-                .cyText(.body)
-                .foregroundStyle(CYColor.textSecondary)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-                title
-                    .cyText(.bodyMedium)
-                    .foregroundStyle(titleColor)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(detail)
-                    .cyText(.meta)
-                    .foregroundStyle(CYColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(CYSpacing.md)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("roam.preflightRules.rule." + id)
+    private func rule(_ title: LocalizedStringKey, detail: LocalizedStringKey, symbol: String, id: String) -> some View {
+        CYInfoRow(systemImage: symbol, title: title, message: detail)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("roam.preflightRules.rule." + id)
     }
 }

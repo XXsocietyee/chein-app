@@ -235,12 +235,11 @@ struct ClubActionPanel: View {
         if action == .leave {
             if !leavesAtPageEnd && placement != .floating { button }
         } else if placement == .floating {
-            Button { prepare(action) } label: {
-                Label(LocalizedStringKey(floatingKey(action)), systemImage: "person.badge.plus").frame(maxWidth: .infinity)
-            }
-            .disabled(isWorking || state.preventsNewAction || !ClubApplicationMessage.isValid(action == .apply ? joinMessage : "", for: action))
-            .accessibilityIdentifier("club.action.\(action.rawValue)")
-            .buttonStyle(.cy(.primary))
+            floatingPrimary(
+                floatingKey(action),
+                identifier: "club.action.\(action.rawValue)",
+                disabled: isWorking || state.preventsNewAction || !ClubApplicationMessage.isValid(action == .apply ? joinMessage : "", for: action)
+            ) { prepare(action) }
         } else {
             button
         }
@@ -303,12 +302,7 @@ struct ClubActionPanel: View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             if !signedIn {
                 if let signIn = signInAction, !club.isJoined, !club.isOwner {
-                    Button(action: signIn) {
-                        Label(LocalizedStringKey(floatingKey(club.needsApproval ? .apply : .join)), systemImage: "person.badge.plus")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.cy(.primary))
-                    .accessibilityIdentifier("club.action.signIn")
+                    floatingPrimary(floatingKey(club.needsApproval ? .apply : .join), identifier: "club.action.signIn", action: signIn)
                 }
             } else {
                 if floatingShowsCard(state) {
@@ -343,20 +337,17 @@ struct ClubActionPanel: View {
                 if !rewardPlaying, coordinator.isConfigured, case .available(let action) = availability,
                    action != .leave, rewardAction != action {
                     if action == .apply {
-                        Button { applySheet = true } label: {
-                            Label(LocalizedStringKey(actionKey(.apply)), systemImage: "person.badge.plus")
-                                .frame(maxWidth: .infinity)
+                        floatingPrimary(actionKey(.apply), identifier: "club.action.apply", disabled: isWorking || state.preventsNewAction) {
+                            applySheet = true
                         }
-                        .buttonStyle(.cy(.primary))
-                        .disabled(isWorking || state.preventsNewAction)
-                        .accessibilityIdentifier("club.action.apply")
                     } else {
                         membershipRow(action, state: state)
                     }
                 } else if !rewardPlaying, availability == .pending {
-                    // MP join-btn--pending: the greyed, disabled 等待主理人审核 capsule.
+                    // MP join-btn--pending: the greyed, disabled 等待主理人审核 capsule (a status, so the dark
+                    // secondary capsule; the bar's one white primary is the join / apply / sign-in action).
                     Button {} label: { Text(LocalizedStringKey(availabilityKey)).frame(maxWidth: .infinity) }
-                        .buttonStyle(.cy(.primary))
+                        .buttonStyle(.cy(.secondary))
                         .disabled(true)
                         .accessibilityIdentifier("club.action.gated")
                 }
@@ -375,6 +366,17 @@ struct ClubActionPanel: View {
         .onChange(of: identity) { _, _ in reset() }
         .onChange(of: club.id) { old, _ in reset(clubID: old) }
         .onDisappear { reset() }
+    }
+    /// The bar's one white primary (std-refs §5). Sign in, apply and join are mutually exclusive states of the same
+    /// bottom bar, so they share this single capsule.
+    private func floatingPrimary(_ key: String, identifier: String, disabled: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(LocalizedStringKey(key), systemImage: "person.badge.plus")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.cy(.primary))
+        .disabled(disabled)
+        .accessibilityIdentifier(identifier)
     }
     /// The merchant / unknown-status line; pending is the disabled capsule, and a member or the owner has nothing here.
     private var floatingGatedText: Bool {
@@ -403,24 +405,48 @@ struct ClubActionPanel: View {
         let state = coordinator.state(clubID: club.id)
         let valid = ClubApplicationMessage.isValid(joinMessage, for: .apply)
         return NavigationStack {
-            Form {
-                Section {
-                    Text("club.application.prompt").foregroundStyle(.secondary)
-                    TextField(text: $joinMessage, prompt: Text("club.application.placeholder"), axis: .vertical) {
-                        Text("club.admission.messageLabel", tableName: "ClubApplicationMessage")
-                    }
-                    .lineLimit(2...4)
-                    .disabled(isWorking || state.preventsNewAction)
-                    .accessibilityIdentifier("club.application.message")
-                } header: {
+            // Liquid Dark (std-refs §6): one grouped card on the canvas instead of a default Form; the note field is a
+            // raised rounded field inside it, the club name a small header above and the limit error a red helper.
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                     Text(verbatim: club.name)
-                } footer: {
+                        .cyText(.label)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .padding(.horizontal, CYDS.Space.x4)
+                        .accessibilityAddTraits(.isHeader)
+                    CYGroupedCard {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                            Text("club.application.prompt")
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .fixedSize(horizontal: false, vertical: true)
+                            TextField(text: $joinMessage, prompt: Text("club.application.placeholder"), axis: .vertical) {
+                                Text("club.admission.messageLabel", tableName: "ClubApplicationMessage")
+                            }
+                            .lineLimit(2...4)
+                            .padding(CYDS.Space.x4)
+                            .background(CYDS.Liquid.iconCircle, in: RoundedRectangle(cornerRadius: CYDS.Liquid.codeCellRadius, style: .continuous))
+                            .disabled(isWorking || state.preventsNewAction)
+                            .accessibilityIdentifier("club.application.message")
+                        }
+                        .padding(.horizontal, CYDS.Space.x4)
+                        .padding(.vertical, CYDS.Space.x2)
+                    }
                     if !valid && !ClubApplicationMessage.isMissingRequiredMessage(joinMessage) {
-                        Text("club.application.messageTooLong")
-                            .accessibilityIdentifier("club.application.messageTooLong")
+                        Label {
+                            Text("club.application.messageTooLong")
+                        } icon: {
+                            Image(systemName: "exclamationmark.circle").accessibilityHidden(true)
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(CYDS.Liquid.errorInk)
+                        .padding(.horizontal, CYDS.Space.x4)
+                        .accessibilityIdentifier("club.application.messageTooLong")
                     }
                 }
+                .padding(.horizontal, CYDS.Liquid.margin)
+                .padding(.vertical, CYDS.Space.x4)
             }
+            .scrollDismissesKeyboard(.interactively)
             .socialLiquidCanvas()
             .navigationTitle(Text(LocalizedStringKey(actionKey(.apply))))
             .navigationBarTitleDisplayMode(.inline)
@@ -440,7 +466,7 @@ struct ClubActionPanel: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .cySheet()
     }
     /// Header and floating placements share the one membership row and its one confirmation presenter.
     @ViewBuilder private func membershipRow(_ action: ClubAction, state: ClubActionState) -> some View {

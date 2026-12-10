@@ -57,7 +57,7 @@ import SwiftUI
                 MapScaleView()
             }
             .toolbar { toolbar }
-            .sheet(isPresented: $showsSheet, onDismiss: openPendingStore) { sheet.cySheetBackdropExempt() }
+            .sheet(isPresented: $showsSheet, onDismiss: openPendingStore) { sheet }
             .navigationDestination(item: $selectedStore) { id in storeDestination(id) }
             .onAppear {
                 if arrival == nil { arrival = PlayArrivalService(runtime: model, location: arrivalLocation) }
@@ -285,6 +285,8 @@ import SwiftUI
             if let arrival {
                 NativeFreeExploreArrivalSheet(model: model, arrival: arrival, nodeID: item.id,
                                               onOpenStore: { open(item.id) })
+                    // Tier 2 (std-common §7): its medium/large detents plus the visible grabber.
+                    .presentationDragIndicator(.visible)
             }
         }
         .cySheet(isPresented: $showEmergencyHelp) { PlayEmergencyHelpSheet() }
@@ -295,6 +297,8 @@ import SwiftUI
                 }
             }
         }
+        // The persistent store sheet over the map: no M5 backdrop under it.
+        .cySheetBackdropExempt()
     }
 
     private struct ArrivalItem: Identifiable { let id: Int }
@@ -430,20 +434,20 @@ import SwiftUI
         }
     }
 
+    /// The card's one white primary: 我已到达 when an arrival offer is live, otherwise open the store.
     @ViewBuilder private func primaryAction(_ node: PlayNode) -> some View {
-        if arrival?.offer(for: node.id) != nil {
-            Button { arrivalStore = node.id } label: {
+        let arrives = arrival?.offer(for: node.id) != nil
+        Button {
+            if arrives { arrivalStore = node.id } else { open(node.id) }
+        } label: {
+            if arrives {
                 Label("playArrival.action", systemImage: "location.fill")
-            }
-            .buttonStyle(.cy(.primary, fullWidth: true))
-            .accessibilityIdentifier("playArrival.action")
-        } else {
-            Button { open(node.id) } label: {
+            } else {
                 Text("nativeR2.freeExplore.map.open")
             }
-            .buttonStyle(.cy(.primary, fullWidth: true))
-            .accessibilityIdentifier("nativeR2.freeExplore.open")
         }
+        .buttonStyle(.cy(.primary, fullWidth: true))
+        .accessibilityIdentifier(arrives ? "playArrival.action" : "nativeR2.freeExplore.open")
     }
 
     // MARK: Progress

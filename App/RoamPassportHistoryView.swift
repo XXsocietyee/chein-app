@@ -143,13 +143,17 @@ private func passportText(_ key: String) -> Text { Text(LocalizedStringKey("roam
             if phase == .active { model.activate() } else { model.suspend() }
         }
         .onChange(of: RoamPassportHistoryOwner(reader)) { _, _ in selected = nil; model.suspend() }
-        .onDisappear { model.suspend() }
+        // burn6: a pushed record covers this page; keep the list live under it (it was a sheet before).
+        .onDisappear { if selected == nil { model.suspend() } }
         .refreshable { await model.read(refresh) }
-        .cySheet(item: $selected) { selected in Group {
-            if selected.owner == RoamPassportHistoryOwner(reader) {
-                NavigationStack { RoamPassportRecordView(reader: reader, sessionID: selected.id, localReader: localReader, owner: selected.owner) }
-            } else { passportText("changed") }
-        }.cySheet(detents: [.large]) }
+        // burn6 (std-refs §10.1): the record (with its 分享足迹卡 form) is a pushed page, as from MP deep links.
+        .navigationDestination(isPresented: selectedShown) {
+            if let selected {
+                if selected.owner == RoamPassportHistoryOwner(reader) {
+                    RoamPassportRecordView(reader: reader, sessionID: selected.id, localReader: localReader, owner: selected.owner)
+                } else { passportText("changed") }
+            }
+        }
         .background {
             if owner == RoamPassportHistoryOwner(reader), reader.isConfigured, reader.identity != nil,
                scenePhase == .active, model.isVisible {
@@ -184,6 +188,9 @@ private func passportText(_ key: String) -> Text { Text(LocalizedStringKey("roam
         }
         .privacySensitive().accessibilityIdentifier("roam.serverHistory.page")
         .cyDomainScreen(.player)
+    }
+    private var selectedShown: Binding<Bool> {
+        Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })
     }
     private func metric(_ key: String, _ value: String) -> some View { LabeledContent { Text(verbatim: value).accessibilityLabel(PageTemplateVoiceOver.spoken(value, locale: locale)) } label: { passportText(key) } }
 }
@@ -235,12 +242,11 @@ private func passportDuration(_ seconds: Int, locale: Locale) -> String {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) { CYTextPill("action.close") { dismiss() } }
         }
-        .cySheet(isPresented: $showShare) {
-            Group {
-                if let record = model.supplement, let localReader, scenePhase == .active {
-                    NavigationStack { RoamHistoryShareView(record: record, reader: localReader, sessionFootprintCopy: true) }
-                }
-            }.cySheet(detents: [.large])
+        // burn6 (std-refs §10.1): 分享足迹卡 switches visibility segments, so it is a pushed page, not a sheet.
+        .navigationDestination(isPresented: $showShare) {
+            if let record = model.supplement, let localReader, scenePhase == .active {
+                RoamHistoryShareView(record: record, reader: localReader, sessionFootprintCopy: true)
+            }
         }
         .task {
             guard scenePhase == .active, owner == RoamPassportHistoryOwner(reader), !Task.isCancelled else { return }
@@ -251,7 +257,8 @@ private func passportDuration(_ seconds: Int, locale: Locale) -> String {
         }
         .onChange(of: RoamPassportHistoryOwner(reader)) { _, _ in showShare = false; model.suspend() }
         .onChange(of: model.supplement?.ts) { _, ts in if ts == nil { showShare = false } }
-        .onDisappear { showShare = false; model.suspend() }
+        // burn6: the pushed 分享足迹卡 page covers this one; keep the record (and its supplement) live under it.
+        .onDisappear { if !showShare { model.suspend() } }
         .privacySensitive().accessibilityIdentifier("roam.serverHistory.detail")
         .cyDomainScreen(.player)
     }

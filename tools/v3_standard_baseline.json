@@ -7,27 +7,88 @@
     "App/ChannelRedeemSheet.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
+    "App/ChapterReplacementInvitationView.swift": {
+      "extra primary": "one primary per mutually exclusive state (the review 发送 and the unknown-outcome 核实 are different `switch model.phase` cases)"
+    },
+    "App/ChapterStoryView.swift": {
+      "raw cover": "pinch-zoom image viewer: a 2-D pan surface; the glass cover drag-to-dismiss would fight panning a zoomed image (closes from its toolbar). Video and start state use .cyFullScreenGlassCover"
+    },
     "App/CityKit/CityClaimFlow.swift": {
       "raw cover": "圈下了 claimed moment: a reward celebration with its own fading ground and a photo flying from the thumbnail into the deed (xrefs-1 C1); the glass cover's backdrop, grabber and drag-to-dismiss would break that hand-off. The camera uses .cyFullScreenGlassCover"
+    },
+    "App/CityKit/CityMonoScreen.swift": {
+      "raw cover": "City Monopoly game moments (throwable die, claim celebration) are full-screen game surfaces that own their drag gestures; the glass cover's drag-to-dismiss would steal the dice flick"
+    },
+    "App/CityKit/CityMonoSheets.swift": {
+      "dimmed overlay": "`.isModal` is VoiceOver containment on the City Monopoly confirm card (game skin, summary rows); the presentation and its scrim live in CityMonoScreen.swift (other lane) — follow-up there: present it with .cyFloatingDialog"
+    },
+    "App/ClubActivityReportView.swift": {
+      "extra primary": "one primary per mutually exclusive state: report (target loaded), sign-in, retry (failure branches); back/dismiss actions are .secondary"
+    },
+    "App/ClubDetailView.swift": {
+      "extra primary": "burn6: header CTA — signed-out 加入 vs signed-in 申请 / 加入 are if/else branches; one primary renders"
     },
     "App/ClubGovernanceCommandForm.swift": {
       "extra primary": "one primary per mutually exclusive state (review confirm vs prepare; apply next vs submit; save / direct / review by operation — if/else branches never render together)",
       "raw sheet": "checker false positive: `ClubGovernanceConsequence.sheet(locale:…)` is a view factory, not a presentation; the presenting `.cySheet(isPresented:)` applies `.cySheet()` (detents + grabber)"
     },
+    "App/ClubGovernanceViews.swift": {
+      "extra primary": "one primary per mutually exclusive state (the signed-out 登录 state never renders with the topic's one club.topic.primary)",
+      "raw cover": "切换到商家端 relaunches the merchant home as a new root (MP wx.reLaunch), not a pop-up; merchant light palette, no glass",
+      "switch popup": "the sheets present full pages (governance workspace, recruit / customers lists, node answer) whose segmented control is a list filter, not pop-up paging; the merchant relaunch cover is a new root"
+    },
     "App/ClubManagementView.swift": {
       "extra primary": "one primary per surface: the pushed request detail's 通过 opens the confirmation sheet, whose 确认 is that sheet's primary; list rows use secondary capsules"
+    },
+    "App/ClubOperationsViews.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): signed-out sign-in vs create re-check",
+      "switch popup": "full-page club workspace sheet (NavigationStack, large detent); the segmented control is a list filter inside a pushed governance page, not tabs of the pop-up"
+    },
+    "App/ClubPostImageGallery.swift": {
+      "switch popup": "large layered photo viewer: TabView pages the post photos, it is not a tab / step pop-up"
+    },
+    "App/ClubPublicActivityListView.swift": {
+      "extra primary": "one primary per mutually exclusive state (empty-list 发布活动 vs the load-failure 登录)"
     },
     "App/ClubTerminalSessionView.swift": {
       "switch popup": "full-page governance browsers (NavigationStack with pushes, toolbar Close) presented as large sheets; the segmented control is the page's list filter, not pop-up steps"
     },
+    "App/CommunityMemberReportSheet.swift": {
+      "bare form": "socialLiquidCanvas() hides the Form background and lays the Liquid canvas (the checker does not follow the helper)",
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): one per report stage (loadFailed / ok / failed / unknown)"
+    },
+    "App/CouponCodeView.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): not-mine back vs expired-login sign-in"
+    },
+    "App/CouponManagementView.swift": {
+      "extra primary": "burn6: state if/else chain — signed-out 登录 vs no-permission 返回 / 查看我的优惠券; one primary per state"
+    },
     "App/DiscoveryTemplateDetailView.swift": {
       "switch popup": "node photo viewer (NativeMediaGallery) in the tier-3 glass cover: its TabView pages between photos with prev/next buttons; not tabs/steps in a pop-up"
+    },
+    "App/IMConversationReadAllView.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 登录 only when signed out, 全部已读 only in the signed-in review"
     },
     "App/JourneyNarrativeView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
+    "App/JourneyReportViews.swift": {
+      "extra primary": "burn6: settle footer switch — overview (5 秒评价与分享) and rank (评价与分享) are separate steps; one primary per step"
+    },
     "App/MPGap/AccountPublish/ProjectEditThemeRulesSection.swift": {
       "switch popup": "cloud-1209 liquid-rest1: creator d20 editor; the segmented control picks a difficulty value (form field), it does not switch pages; sheet holds navigation pushes + Cancel/Done."
+    },
+    "App/MessagingComponents.swift": {
+      "hand close": "inline clear of the reply quote above the composer (like a field ⊗ clear, std-refs §3), not a pop-up close"
+    },
+    "App/NativeChannelAppealEntry.swift": {
+      "extra primary": "burn6: floating primary if/else — review 确认 vs 提交; one primary per state"
+    },
+    "App/NativeChannelCheckinView.swift": {
+      "bare form": "nativeChannelScreen() hides the Form background and lays cyLiquidCanvas() (the checker does not follow the helper)"
+    },
+    "App/NativeChannelOnboardingView.swift": {
+      "bare form": "nativeChannelFlowPage() hides the Form background and lays cyLiquidCanvas() (the checker does not follow the helper)"
     },
     "App/NativeChannelReportSheet.swift": {
       "extra primary": "single primary; the secondary next to it is .secondary (checker counts the unknown-state branch with the other states)"
@@ -36,8 +97,14 @@
       "raw cover": "cloud-1209 liquid-rest1: full-screen pinch-zoom photo pager; check_media_destinations.py requires cyFullScreenCover(item:) and a glass-cover drag would fight pan/zoom.",
       "switch popup": "cloud-1209 liquid-rest1: photo paging inside a full-screen viewer is not a floating-card switch; same viewer as raw cover."
     },
+    "App/NativeR2/FreeExplore/NativeStampCaptureView.swift": {
+      "extra primary": "burn6: camera-denied state (去设置里开启) replaces the form and its floating 拍照; never together"
+    },
     "App/NativeR2/Games/CameraKits.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 去设置 (denied) · 使用 / 上传 (captured, if/else)"
+    },
+    "App/NativeR2/Games/ChanceKits.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 摇骰 before a receipt, 判定 after it"
     },
     "App/NativeR2/Games/NativeGameAnswerKits.swift": {
       "raw button": "NativeGameChoiceCardStyle is the design-system answer card (App/DesignSystem/CYGameSkin.swift); only its name lacks the CY prefix, and a lane-local ButtonStyle wrapper is barred by the G11 design lint"
@@ -48,51 +115,115 @@
     "App/NativeR2/Games/NativeGameShell.swift": {
       "extra primary": "the result sheet owns one primary (继续 or 完成, exclusive branches) over the game page's submit bar"
     },
+    "App/NativeR2/Motion/MotionR2Flows.swift": {
+      "switch popup": "the permission primer must not be dismissible before the system prompt (App Review 5.1.1(iv)); .cyCardSheet always closes on drag / backdrop, so the two-step primer stays a detented system sheet with the grabber"
+    },
     "App/OrderCenterEntryView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
+    },
+    "App/PlayAdvancedView.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 开始 only without a state, 继续 only when ready for base (随机卡 draw steps back to secondary then)",
+      "switch popup": "kit host sheet: the step state belongs to one kit inside PlayKitScreen, and the sheet keeps interactiveDismissDisabled(kitDirty), which .cyCardSheet cannot"
     },
     "App/PlayAudioClipView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
+    "App/PlayDeviceTaskViews.swift": {
+      "extra primary": "one primary per captured-evidence case (scan → 预览 / photo → 上传); switch cases never render together"
+    },
+    "App/PlayJourneyContentViews.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): unknown-state recover vs settle; reroll beside settle is .secondary"
+    },
+    "App/PlayKitDecisionProgressViews.swift": {
+      "extra primary": "coin / dice / deck are alternative kit bodies of one card; only one kit renders, each with its one primary"
+    },
+    "App/PlayKitLegacyViews.swift": {
+      "extra primary": "burn6: slow task if/else — 开始 / 领取 are separate states; one primary per state"
+    },
     "App/PlayKitPersonalForms.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 完成 (final step) vs 下一步"
+    },
+    "App/PlayKitScreen.swift": {
+      "extra primary": "burn6: submit is disabled (grey) whenever the review 确认 or result 继续 primary shows (enabled == false), so one white primary at a time"
+    },
+    "App/PlayPrefabRuntimeView.swift": {
+      "extra primary": "one primary per mutually exclusive scene (switch cases never render together); while the dice check card is open the scene buttons are secondary (sceneStyle)"
+    },
+    "App/PlayPreferenceViews.swift": {
+      "extra primary": "one primary per mutually exclusive state (下一步/生成 only while answering, 完成 only after completion)"
+    },
+    "App/PlayerTaskEvidenceView.swift": {
+      "extra primary": "one primary per mutually exclusive state (scan and photo targets never render together; 上传 turns secondary once the photo is uploaded)"
     },
     "App/ProfileCurrentMediaPreview.swift": {
       "switch popup": "saved-photo viewer: the TabView pages between the player's own saved images (zoom + swipe); it is the photo viewer itself, not tabs/steps in a pop-up"
     },
+    "App/ProjectNodeTemplateCreationField.swift": {
+      "switch popup": "hosts the full-height TemplateAuthoringView editor in a NavigationStack; its intro/name/edit steps are page states, not a switching pop-up card"
+    },
+    "App/RoamExplorationExportView.swift": {
+      "extra primary": "分享 needs phase == .complete (fileForDelivery), 读取下一块 needs phase != .complete; never on screen together"
+    },
+    "App/RoamLiveSessionView.swift": {
+      "extra primary": "one primary per mutually exclusive state: consent (before location consent), start / resume (if-else in the action bar); pause is .secondary, finish .destructive"
+    },
+    "App/RoamPOIActions.swift": {
+      "extra primary": "answer pop-up submit and the signed-out sign-in never render together (different presentation / state)"
+    },
+    "App/RoamPassportPrivateToolsViews.swift": {
+      "extra primary": "one primary per surface: 封存 on the composer opens the seal confirm sheet, whose 确认封存 is that pop-up's own primary (UI tests drive its identifier)"
+    },
+    "App/RoamStampCameraView.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 存入集邮册 only while a photo is pending, 兑换 only after the stamp is created",
+      "raw cover": "live camera viewfinder (UIViewControllerRepresentable) needs a plain full-screen cover; a glass backdrop and grabber over the camera would break capture"
+    },
+    "App/SearchMapExplorerView.swift": {
+      "extra primary": "burn6: pin card if/else-if — activity / city / nearby / public-layer pins never show together; 搜索此区域 steps down to secondary while a pin card shows"
+    },
+    "App/SettingsPostGovernanceView.swift": {
+      "extra primary": "burn6: phase switch — signed-out 登录 and ready-row 提交申诉 never render together"
+    },
+    "App/SocialPublicProfileView.swift": {
+      "switch popup": "full-screen photo pager (page TabView swipes between photos of one gallery), not tabs/steps of a pop-up; presented as .cyFullScreenGlassCover"
+    },
+    "App/SquareComponents.swift": {
+      "switch popup": "full-screen photo viewer (tier 3 glass cover): TabView pages the post photos, it is not a tab / step pop-up"
+    },
     "App/SquareDetailView.swift": {
       "switch popup": "the report sheet hosts SquareReportView (not in lane burn3): confirm dialog → reason list flow; converting it to CYFloatingCard belongs with that file"
     },
+    "App/TeamHomeView.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): the invitation bar is one if / else-if chain (open team / joined / buy ticket / join)"
+    },
+    "App/TeamReportReasonSheet.swift": {
+      "extra primary": "one primary per mutually exclusive state (result receipt vs signed-out 登录 are different `switch state` cases)"
+    },
+    "App/TemplateAuthoringView.swift": {
+      "extra primary": "one primary per mutually exclusive state (sign-in when signed out; 继续 on the name step; 发布 on the edit step) — merchant/creator screen",
+      "switch popup": "the preview sheet is a full preview page (NavigationStack with rehearsal destinations); its five-step pager is one embedded List section, not the pop-up's own switching"
+    },
     "App/TicketPassPresentView.swift": {
       "hand close": "full-height cover: the 48 pt glass ✕ is the std-refs §1 chrome for covers"
+    },
+    "App/TicketPassSheet.swift": {
+      "extra primary": "one primary per mutually exclusive phase: 开始游戏 under a loaded pass, 登录 on the signed-out failure, 去探索/全部票券 on the empty list (switch branches never render together)"
+    },
+    "App/TicketWalletDetailView.swift": {
+      "raw cover": "TicketPassPresentView is the full-height pass cover (its 48 pt glass ✕ is already allowed there) and keeps the hero zoom, which needs the cover's root view"
+    },
+    "App/TopicDetailView.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): unauthorized sign-in vs unavailable ticket wallet"
+    },
+    "App/TopicPurchaseCheckoutView.swift": {
+      "extra primary": "burn6: ticket screen (去结算) and order screen (支付) are if/else pages of one host; each pins one bottom primary"
     },
     "App/TopicSessionSelectionView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): the bottom inset shows the club gate bar or the checkout bar"
     }
   },
   "baseline": {
-    "App/AccountView.swift": {
-      "switch popup": 1
-    },
-    "App/ChapterReplacementInvitationView.swift": {
-      "extra primary": 1
-    },
-    "App/ChapterStoryView.swift": {
-      "extra primary": 1,
-      "raw cover": 3
-    },
     "App/CityKit/CityMonoCard.swift": {
       "raw button": 2
-    },
-    "App/CityKit/CityMonoScreen.swift": {
-      "dimmed overlay": 1,
-      "raw button": 2,
-      "raw cover": 2
-    },
-    "App/CityKit/CityMonoSheets.swift": {
-      "dimmed overlay": 1,
-      "raw button": 2,
-      "toggle tint": 2
     },
     "App/CityKit/CityPropertySheet.swift": {
       "dimmed overlay": 1,
@@ -108,63 +239,12 @@
     "App/ClubAIDesignView.swift": {
       "extra primary": 2
     },
-    "App/ClubActionPanel.swift": {
-      "bare form": 1,
-      "extra primary": 3,
-      "raw sheet": 1
-    },
-    "App/ClubActivityReportView.swift": {
-      "extra primary": 6
-    },
-    "App/ClubBadgeManagementView.swift": {
-      "bare form": 1,
-      "raw sheet": 1
-    },
     "App/ClubContextualViews.swift": {
       "bare form": 1
-    },
-    "App/ClubCustomerInlineEditor.swift": {
-      "extra primary": 1
-    },
-    "App/ClubDetailView.swift": {
-      "extra primary": 2,
-      "raw sheet": 1,
-      "switch popup": 1
-    },
-    "App/ClubGovernanceViews.swift": {
-      "extra primary": 4,
-      "raw cover": 1,
-      "switch popup": 4
     },
     "App/ClubHomeView.swift": {
       "extra primary": 2,
       "switch popup": 1
-    },
-    "App/ClubManagedProjectsSection.swift": {
-      "raw sheet": 1
-    },
-    "App/ClubMembersView.swift": {
-      "raw sheet": 2
-    },
-    "App/ClubOperationsReviewView.swift": {
-      "bare form": 1
-    },
-    "App/ClubOperationsViews.swift": {
-      "extra primary": 1,
-      "switch popup": 1
-    },
-    "App/ClubOwnerRefundPanel.swift": {
-      "raw sheet": 1
-    },
-    "App/ClubPostImageGallery.swift": {
-      "switch popup": 1
-    },
-    "App/ClubProfileMediaEditor.swift": {
-      "bare form": 1,
-      "raw sheet": 1
-    },
-    "App/ClubPublicActivityListView.swift": {
-      "extra primary": 1
     },
     "App/ClubSeriesOccurrenceBrowser.swift": {
       "switch popup": 1
@@ -172,47 +252,11 @@
     "App/ClubSeriesScheduleEditor.swift": {
       "bare form": 1
     },
-    "App/ClubTopicDirectorMount.swift": {
-      "switch popup": 2
-    },
-    "App/ClubTopicDirectorOpsSections.swift": {
-      "bare form": 1,
-      "raw sheet": 1
-    },
-    "App/ClubTopicGenericOpsSheet.swift": {
-      "bare form": 1
-    },
-    "App/ClubWelcomeNoteEditor.swift": {
-      "extra primary": 1
-    },
-    "App/CommunityMemberReportSheet.swift": {
-      "bare form": 1,
-      "extra primary": 3
-    },
-    "App/CouponCodeView.swift": {
-      "extra primary": 1
-    },
-    "App/CouponManagementView.swift": {
-      "extra primary": 1
-    },
-    "App/IMConversationReadAllView.swift": {
-      "extra primary": 1
-    },
     "App/IMConversationSafetyViews.swift": {
       "extra primary": 2
     },
-    "App/IMFileViews.swift": {
-      "bare form": 1
-    },
-    "App/IMVoiceViews.swift": {
-      "bare form": 2,
-      "extra primary": 1
-    },
     "App/InvoiceLaunchDetailView.swift": {
       "extra primary": 1
-    },
-    "App/JourneyFeedbackSheet.swift": {
-      "extra primary": 3
     },
     "App/JourneyLandingViews.swift": {
       "raw sheet": 1
@@ -220,28 +264,11 @@
     "App/JourneyNarrativeView.swift": {
       "raw sheet": 1
     },
-    "App/JourneyReportViews.swift": {
-      "extra primary": 2,
-      "raw sheet": 1,
-      "switch popup": 2
-    },
-    "App/JourneyRoleViewSection.swift": {
-      "extra primary": 2
-    },
     "App/MPGap/Club/ClubGapManageExtensions.swift": {
       "bare form": 1
     },
     "App/MPGap/Member/ReportAppealAndCouponSummaryViews.swift": {
       "bare form": 1
-    },
-    "App/MemberAreaPopupSurfaces.swift": {
-      "hand close": 1
-    },
-    "App/MemberTemplateDetailView.swift": {
-      "raw sheet": 1
-    },
-    "App/MessagingComponents.swift": {
-      "hand close": 1
     },
     "App/ModInstallationTemplateEditorView.swift": {
       "switch popup": 1
@@ -249,93 +276,24 @@
     "App/ModInstalledTextReadView.swift": {
       "switch popup": 1
     },
-    "App/NativeChannelAppealEntry.swift": {
-      "extra primary": 1
-    },
-    "App/NativeChannelCheckinView.swift": {
-      "bare form": 1
-    },
-    "App/NativeChannelManagementViews.swift": {
-      "bare form": 3
-    },
-    "App/NativeChannelMentionEntry.swift": {
-      "bare form": 1
-    },
-    "App/NativeChannelMessageActionSheet.swift": {
-      "bare form": 2
-    },
     "App/NativeChannelMessageConversationHost.swift": {
       "bare form": 1
     },
     "App/NativeChannelMessageEntry.swift": {
       "raw sheet": 1
     },
-    "App/NativeChannelMessageHostDestination.swift": {
-      "raw sheet": 1
-    },
-    "App/NativeChannelModerationEntry.swift": {
-      "bare form": 1
-    },
-    "App/NativeChannelNotificationConversationView.swift": {
-      "bare form": 1
-    },
-    "App/NativeChannelNotificationGlobalView.swift": {
-      "bare form": 1
-    },
-    "App/NativeChannelOnboardingView.swift": {
-      "bare form": 1
-    },
-    "App/NativeChannelProgressPrivacyView.swift": {
-      "bare form": 1
-    },
-    "App/NativeChannelReportRecoveryEntry.swift": {
-      "bare form": 2
-    },
     "App/NativeChannelRoleEntry.swift": {
       "bare form": 1
     },
-    "App/NativeFriendChannelInviteEntry.swift": {
-      "bare form": 1,
-      "raw sheet": 1
-    },
     "App/NativeFriendChannelSourceEntry.swift": {
       "bare form": 1
-    },
-    "App/NativeR2/CityOrientation/CityOrientationEventDetailList.swift": {
-      "raw button": 1
     },
     "App/NativeR2/CityOrientation/CityOrientationPunchSheet.swift": {
       "extra primary": 2,
       "raw sheet": 2
     },
-    "App/NativeR2/Components/CYJoinCountdownRow.swift": {
-      "raw button": 1
-    },
-    "App/NativeR2/Components/CYLiveCounter.swift": {
-      "raw button": 1
-    },
-    "App/NativeR2/Components/CYStepChecklist.swift": {
-      "raw button": 2
-    },
-    "App/NativeR2/FreeExplore/NativeFreeExploreArrivalSheet.swift": {
-      "extra primary": 2
-    },
-    "App/NativeR2/FreeExplore/NativeFreeExploreMapView.swift": {
-      "extra primary": 1,
-      "raw sheet": 2
-    },
-    "App/NativeR2/FreeExplore/NativeStampCaptureView.swift": {
-      "extra primary": 2,
-      "raw cover": 1
-    },
-    "App/NativeR2/Games/ChanceKits.swift": {
-      "extra primary": 1
-    },
     "App/NativeR2/Island/IslandOverlay.swift": {
       "raw button": 2
-    },
-    "App/NativeR2/Island/IslandWindow.swift": {
-      "dark root": 1
     },
     "App/NativeR2/MapHome/RoamMapFootprintEdge.swift": {
       "hand close": 1
@@ -345,102 +303,30 @@
       "raw cover": 2,
       "raw sheet": 1
     },
-    "App/NativeR2/Motion/MotionR2Flows.swift": {
-      "raw button": 3,
-      "switch popup": 1
-    },
     "App/NearbyTeamViews.swift": {
       "extra primary": 2
     },
     "App/PlayAdvancedTeamViews.swift": {
       "extra primary": 1
     },
-    "App/PlayAdvancedView.swift": {
-      "extra primary": 2,
-      "switch popup": 1
-    },
-    "App/PlayAreaPopupCloseSurfaces.swift": {
-      "raw sheet": 2
-    },
-    "App/PlayCreatorTailViews.swift": {
-      "raw sheet": 1
-    },
-    "App/PlayDeviceTaskViews.swift": {
-      "extra primary": 1
-    },
-    "App/PlayDirectorView.swift": {
-      "extra primary": 3,
-      "switch popup": 2
-    },
     "App/PlayExperienceView.swift": {
       "extra primary": 5,
       "raw cover": 3,
       "raw sheet": 2
-    },
-    "App/PlayGameStageViews.swift": {
-      "raw sheet": 2
-    },
-    "App/PlayJourneyContentViews.swift": {
-      "extra primary": 1
     },
     "App/PlayKitCameraPresentation.swift": {
       "dark root": 1,
       "hand close": 1,
       "raw sheet": 1
     },
-    "App/PlayKitDecisionProgressViews.swift": {
-      "extra primary": 2
-    },
-    "App/PlayKitLegacyViews.swift": {
-      "extra primary": 1
-    },
     "App/PlayKitQuestoViews.swift": {
       "extra primary": 3
-    },
-    "App/PlayKitScreen.swift": {
-      "extra primary": 2
-    },
-    "App/PlayKitSensorChallengeView.swift": {
-      "extra primary": 3
-    },
-    "App/PlayKitSpatialRevealView.swift": {
-      "raw sheet": 1
-    },
-    "App/PlayNodeDetailView.swift": {
-      "raw sheet": 1
     },
     "App/PlayOpeningCompletionSection.swift": {
       "extra primary": 1
     },
     "App/PlayPlayerAndCircleViews.swift": {
       "extra primary": 1
-    },
-    "App/PlayPrefabRuntimeView.swift": {
-      "extra primary": 6
-    },
-    "App/PlayPreferenceViews.swift": {
-      "extra primary": 1
-    },
-    "App/PlaySceneWeather.swift": {
-      "raw sheet": 1
-    },
-    "App/PlayerJourneyViews.swift": {
-      "extra primary": 2
-    },
-    "App/PlayerTaskEvidenceView.swift": {
-      "extra primary": 2
-    },
-    "App/ProfileAvatarDraftSection.swift": {
-      "bare form": 1
-    },
-    "App/ProfileCasePictureRemovalEditor.swift": {
-      "bare form": 1
-    },
-    "App/ProfileContactQREditor.swift": {
-      "bare form": 1
-    },
-    "App/ProfileLocalCoverSection.swift": {
-      "bare form": 1
     },
     "App/ProfileOrdersView.swift": {
       "extra primary": 2
@@ -454,130 +340,20 @@
     "App/ProjectInitialStateEditor.swift": {
       "switch popup": 2
     },
-    "App/ProjectNodeTemplateCreationField.swift": {
-      "switch popup": 2
-    },
-    "App/PublishingContextHandoffViews.swift": {
-      "extra primary": 1
-    },
-    "App/RoamEnrolledChaptersView.swift": {
-      "raw button": 1
-    },
-    "App/RoamExplorationExportView.swift": {
-      "extra primary": 1,
-      "raw sheet": 1
-    },
-    "App/RoamFinishReportView.swift": {
-      "switch popup": 3
-    },
-    "App/RoamHistoryShareView.swift": {
-      "raw sheet": 1
-    },
-    "App/RoamHistoryViews.swift": {
-      "switch popup": 1
-    },
-    "App/RoamLiveSessionView.swift": {
-      "extra primary": 4
-    },
-    "App/RoamMedalShareView.swift": {
-      "raw sheet": 1
-    },
-    "App/RoamPOIActions.swift": {
-      "extra primary": 1,
-      "raw cover": 1
-    },
-    "App/RoamPassportHistoryView.swift": {
-      "switch popup": 2
-    },
-    "App/RoamPassportPrivateToolsViews.swift": {
-      "extra primary": 2,
-      "raw button": 1
-    },
-    "App/RoamPreflightRulesView.swift": {
-      "raw sheet": 1
-    },
     "App/RoamReceivedStampSectionView.swift": {
       "raw button": 1
     },
     "App/RoamRecoveryView.swift": {
       "extra primary": 1
     },
-    "App/RoamStampCameraView.swift": {
-      "extra primary": 1,
-      "raw cover": 1
-    },
-    "App/RoamStampViews.swift": {
-      "raw button": 1
-    },
-    "App/RoamSubpageParityViews.swift": {
-      "raw button": 1
-    },
-    "App/RoamTerritoryView.swift": {
-      "extra primary": 2
-    },
-    "App/SearchMapExplorerView.swift": {
-      "extra primary": 4
-    },
-    "App/SettingsAboutView.swift": {
-      "raw cover": 1
-    },
-    "App/SettingsPostGovernanceView.swift": {
-      "extra primary": 1
-    },
-    "App/SocialPublicProfileView.swift": {
-      "raw cover": 1,
-      "switch popup": 1
-    },
-    "App/SocialRoamMounts.swift": {
-      "switch popup": 1
-    },
-    "App/SquareBrowserView.swift": {
-      "raw sheet": 1,
-      "switch popup": 1
-    },
-    "App/SquareComponents.swift": {
-      "raw cover": 1,
-      "switch popup": 1
-    },
-    "App/TeamHomeView.swift": {
-      "extra primary": 4
-    },
-    "App/TeamReportReasonSheet.swift": {
-      "extra primary": 1
-    },
     "App/TemplateAdditionalSampleBrowserView.swift": {
-      "switch popup": 1
-    },
-    "App/TemplateAuthoringView.swift": {
-      "extra primary": 2,
       "switch popup": 1
     },
     "App/TemplateSampleBrowserView.swift": {
       "switch popup": 1
     },
-    "App/TicketPassSheet.swift": {
-      "extra primary": 3
-    },
-    "App/TicketWalletDetailView.swift": {
-      "raw cover": 1
-    },
-    "App/TopicBrowserView.swift": {
-      "raw button": 1
-    },
-    "App/TopicDetailView.swift": {
-      "extra primary": 1
-    },
-    "App/TopicPurchaseCheckoutView.swift": {
-      "extra primary": 1
-    },
     "App/TopicXcxSections.swift": {
       "extra primary": 4
-    },
-    "App/WalletCommerceViews.swift": {
-      "switch popup": 1
-    },
-    "App/WalletIncomeAnalysisView.swift": {
-      "extra primary": 1
     }
   }
 }

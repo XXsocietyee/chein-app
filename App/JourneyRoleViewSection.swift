@@ -36,7 +36,8 @@ import SwiftUI
                     }
                     .listRowInsets(Self.gutter)
                     Button { Task { await model.refresh() } } label: { Text("roleView.refresh").frame(maxWidth: .infinity) }
-                        .buttonStyle(.cy(.primary))
+                        // Refresh is a secondary action (std-refs §5); the section's one primary is 打开 / Open.
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("roleView.refresh")
                         .e1ActionRow()
                 }
@@ -49,7 +50,7 @@ import SwiftUI
                         }
                         .listRowInsets(Self.gutter)
                         Button { Task { await model.refresh() } } label: { Text("roleView.refresh").frame(maxWidth: .infinity) }
-                            .buttonStyle(.cy(.primary))
+                            .buttonStyle(.cy(.secondary))
                             .accessibilityIdentifier("roleView.refresh")
                             .e1ActionRow()
                         Button("roleView.close") { model.dismiss() }

@@ -336,7 +336,7 @@ struct CityMonoShopRow: View {
             .background(CYCityPalette.monoInner, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(QuestifyCardButtonStyle())
+        .buttonStyle(CYPressableStyle())
     }
 }
 
@@ -561,7 +561,7 @@ struct CityMonoDeedsSheet: View {
                                     .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(shop.tint.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
                                 }
                             }
-                            .buttonStyle(QuestifyCardButtonStyle())
+                            .buttonStyle(CYPressableStyle())
                         }
                     }
                 }
@@ -705,7 +705,6 @@ struct CityMonoSettingsSheet: View {
                             .cyText(.caption).foregroundStyle(CYCityPalette.monoTextSecondary)
                     }
                 }
-                .tint(CYCityPalette.monoPositive)
                 .padding(14)
                 .background(CYCityPalette.monoInner, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .accessibilityIdentifier("city.mono.settings.show")
@@ -1002,7 +1001,6 @@ struct CityMonoChallengeSheet: View {
                         Text(verbatim: copy("输了多付一倍挑战费 · 赢了多升一级", "Lose: pay double · Win: one extra level")).cyText(.caption).foregroundStyle(CYCityPalette.monoTextSecondary)
                     }
                 }
-                .tint(CYCityPalette.monoPositive)
                 .padding(14)
                 .background(CYCityPalette.monoInner, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .cyHaptic(.selection, trigger: raise)

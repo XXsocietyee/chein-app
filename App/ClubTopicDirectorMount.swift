@@ -322,6 +322,11 @@ struct ClubTopicMoreRoute: Hashable {
     @State private var showingTeams = false
     @State private var showingIncidents = false
     @State private var activeEditor: PlayDirectorAction?
+    /// The editor on the card; kept through the card's exit so its content does not vanish mid-animation.
+    @State private var cardEditor: PlayDirectorAction?
+    private var editorShown: Binding<Bool> {
+        Binding(get: { activeEditor != nil }, set: { if !$0 { activeEditor = nil } })
+    }
     private var leaderboard: PlayWireValue { projection.club["leaderboard"] }
     private var leaderboardRows: [PlayWireValue] { leaderboard["rows"].array ?? [] }
     private var finished: Bool { ["FINISHED", "CANCELLED"].contains(projection.status.uppercased()) }
@@ -426,23 +431,28 @@ struct ClubTopicMoreRoute: Hashable {
                                       broadcasts: ClubDirectorTeamSheetRows.broadcasts(projection))
                     .presentationDragIndicator(.visible)
             }
-            .cySheet(item: $activeEditor) { action in
-                NavigationStack {
-                    PlayDirectorCommandEditor(projection: projection, action: action) { command in
-                        activeEditor = nil
-                        onSubmitCommand?(command)
+            // std-refs §7 / v3 §10.1: the editors switch scope / mode with a segmented control, so they ride a
+            // floating card (drag up to grow to a full page, drag down or tap the backdrop to close).
+            .cyCardSheet(isPresented: editorShown, expandable: true) {
+                if let action = activeEditor ?? cardEditor {
+                    ClubDirectorEditorCard {
+                        PlayDirectorCommandEditor(projection: projection, action: action) { command in
+                            activeEditor = nil
+                            onSubmitCommand?(command)
+                        }
                     }
                 }
-                .cyDomainSheet(detents: [.half, .full])
             }
-            .cySheet(isPresented: $showingIncidents) {
-                NavigationStack {
+            .cyCardSheet(isPresented: $showingIncidents, expandable: true) {
+                ClubDirectorEditorCard {
                     PlayDirectorIncidentEditor(projection: projection) { command in
                         showingIncidents = false
                         onSubmitCommand?(command)
                     }
                 }
-                .cyDomainSheet(detents: [.half, .full])
+            }
+            .onChange(of: activeEditor) { _, action in
+                if let action { cardEditor = action }
             }
         }
         if let visible = projection.leaderboardVisible, !finished {
@@ -670,5 +680,25 @@ struct ClubDirectorRecapTiles: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
         }
+    }
+}
+
+/// Floating-card frame for the director editors (`PlayDirectorCommandEditor` / `PlayDirectorIncidentEditor` are
+/// scrolling pages): a resting height so the card has room, the card grows to a full page on an upward drag.
+private struct ClubDirectorEditorCard<Content: View>: View {
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        CYFloatingCard {
+            content
+                .frame(minHeight: 480)
+        } footer: {
+            EmptyView()
+        }
+        .themeDomain(.player)
     }
 }

@@ -52,27 +52,11 @@ import UIKit
             if stage.phase == .calibrating {
                 NativeSensorCalibrationView(kind: kind, startedAt: stage.calibrationStartedAt ?? Date(), seconds: stage.calibrationSeconds)
             }
-            if stage.phase == .measured {
-                CYPillButton("playkit.review") {
-                    guard let payload = stage.payload else { return }
-                    requestReview(stage.submitAction, payload, {})
-                }.disabled(!enabled || !active || stage.payload == nil)
-                    .accessibilityIdentifier("playkit.sensor.review")
-            } else if stage.phase == .ready {
-                CYPillButton("playkit.sensor.reviewStart") {
-                    let token = stage.attempt
-                    requestReview("START_CHALLENGE", ["game": .string(kind.rawValue)]) {
-                        // The parent calls only after a successful, current server
-                        // acknowledgement. A stale callback cannot restart sensors.
-                        if stage.startAfterAcknowledgement(attempt: token, revisionIdentity: currentRevisionIdentity?() ?? revisionIdentity) { onDirty() }
-                    }
-                }.disabled(!enabled || !active)
-                    .accessibilityIdentifier("playkit.sensor.start")
-            } else if stage.phase == .idle || stage.phase == .interrupted {
-                CYPillButton(LocalizedStringKey(kind == .compass ? "playkit.compass.begin" : "playkit.sensor.calibrate")) {
-                    onDirty(); stage.begin(active: active)
-                }.disabled(!enabled || !active || !stage.supported)
-                    .accessibilityIdentifier("playkit.sensor.calibrate")
+            // One white primary (std-refs §5): review, start and calibrate are mutually exclusive phases of one capsule.
+            if let primary = phasePrimary {
+                CYPillButton(primary.title, action: primary.action)
+                    .disabled(primary.disabled)
+                    .accessibilityIdentifier(primary.identifier)
             }
             if [.authorizing, .calibrating, .running, .ready].contains(stage.phase) {
                 Button("playkit.sensor.stop", role: .cancel) { stage.interrupt(.interrupted) }
@@ -212,6 +196,53 @@ import UIKit
         #else
         nil
         #endif
+    }
+}
+
+/// The sensor challenge's one primary action for the current phase.
+private struct PlayKitSensorPhasePrimary {
+    let title: LocalizedStringKey
+    let identifier: String
+    let disabled: Bool
+    let action: () -> Void
+}
+
+extension PlayKitSensorChallengeView {
+    fileprivate var phasePrimary: PlayKitSensorPhasePrimary? {
+        switch stage.phase {
+        case .measured:
+            return PlayKitSensorPhasePrimary(
+                title: "playkit.review",
+                identifier: "playkit.sensor.review",
+                disabled: !enabled || !active || stage.payload == nil
+            ) {
+                guard let payload = stage.payload else { return }
+                requestReview(stage.submitAction, payload, {})
+            }
+        case .ready:
+            return PlayKitSensorPhasePrimary(
+                title: "playkit.sensor.reviewStart",
+                identifier: "playkit.sensor.start",
+                disabled: !enabled || !active
+            ) {
+                let token = stage.attempt
+                requestReview("START_CHALLENGE", ["game": .string(kind.rawValue)]) {
+                    // The parent calls only after a successful, current server
+                    // acknowledgement. A stale callback cannot restart sensors.
+                    if stage.startAfterAcknowledgement(attempt: token, revisionIdentity: currentRevisionIdentity?() ?? revisionIdentity) { onDirty() }
+                }
+            }
+        case .idle, .interrupted:
+            return PlayKitSensorPhasePrimary(
+                title: LocalizedStringKey(kind == .compass ? "playkit.compass.begin" : "playkit.sensor.calibrate"),
+                identifier: "playkit.sensor.calibrate",
+                disabled: !enabled || !active || !stage.supported
+            ) {
+                onDirty(); stage.begin(active: active)
+            }
+        default:
+            return nil
+        }
     }
 }
 
@@ -552,22 +583,19 @@ enum PlayKitFallbackCopy {
         .accessibilityIdentifier("playkit.v11.ballShake.result")
     }
 
-    @ViewBuilder private var actionRow: some View {
-        if let fortune = revealedFortune {
-            HStack(spacing: CYDS.Space.x3) {
+    /// One white primary (std-refs §5): shake before the reveal, confirm after it; retry is the secondary beside it.
+    private var actionRow: some View {
+        HStack(spacing: CYDS.Space.x3) {
+            if revealedFortune != nil {
                 Button("再摇一次") { reset() }
                     .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("playkit.v11.ballShake.retry")
-                Button("确认线索") { onComplete?(fortune) }
-                    .buttonStyle(.cy(.primary))
-                    .accessibilityIdentifier("playkit.v11.ballShake.confirm")
             }
-        } else {
-            Button(shakeButtonTitle) {
-                triggerShake()
+            Button(revealedFortune == nil ? shakeButtonTitle : "确认线索") {
+                if let fortune = revealedFortune { onComplete?(fortune) } else { triggerShake() }
             }
             .buttonStyle(.cy(.primary))
-            .accessibilityIdentifier("playkit.v11.ballShake.trigger")
+            .accessibilityIdentifier(revealedFortune == nil ? "playkit.v11.ballShake.trigger" : "playkit.v11.ballShake.confirm")
         }
     }
 

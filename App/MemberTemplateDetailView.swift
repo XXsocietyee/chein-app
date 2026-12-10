@@ -77,6 +77,7 @@ import SwiftUI
         .onDisappear { generation = UUID(); detail = nil }
         .cySheet(item: $preview) { state in
             TemplateNodePreviewSheet(state: state) { preview = nil }
+                .cySheet()
                 .themeDomain(.player)
         }
         .cyLiquidCanvas()

@@ -67,7 +67,7 @@ import SwiftUI
                             .disabled(!canConfirmEditRecall || !canEdit || coordinator.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || coordinator.draft.unicodeScalars.count > 2000)
                     }
                     NativeChannelMessageRecoveryView(coordinator: coordinator)
-                }.nativeChannelScreen().navigationTitle(Text("message.edit", tableName: "NativeChannelMessage")).navigationBarTitleDisplayMode(.inline)
+                }.cyGroupedSurface().nativeChannelScreen().navigationTitle(Text("message.edit", tableName: "NativeChannelMessage")).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.cancel") { closeEditRecall() } } }
             }.privacySensitive().onDisappear { editRecallGeneration += 1 }
             .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
@@ -89,7 +89,7 @@ import SwiftUI
                             .disabled(!canConfirmEditRecall || !canRecall || !validRecallReason)
                     }
                     NativeChannelMessageRecoveryView(coordinator: coordinator)
-                }.nativeChannelScreen().navigationTitle(Text("message.recall", tableName: "NativeChannelMessage")).navigationBarTitleDisplayMode(.inline)
+                }.cyGroupedSurface().nativeChannelScreen().navigationTitle(Text("message.recall", tableName: "NativeChannelMessage")).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.cancel") { closeEditRecall() } } }
             }.privacySensitive().onDisappear { editRecallGeneration += 1; reason = "" }
             .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
@@ -195,7 +195,7 @@ import SwiftUI
                         case .failed: Text("d7.channelMessage.readFailed")
                         case .accessClosed: Text("access.closed", tableName: "NativeChannelMessage")
                         }
-                    }.foregroundStyle(.secondary)
+                    }.foregroundStyle(CYDS.Tone.text2)
                     Button("d7.channelMessage.refresh") { Task { await coordinator.editRecallReadback.refresh() } }
                         .disabled(coordinator.busy || coordinator.editRecallReadback.refreshing || !coordinator.editRecallReadback.canRefresh)
                 }.accessibilityIdentifier("ncm47.editRecall.receiptAndCurrentMessage")

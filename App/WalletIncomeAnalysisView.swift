@@ -40,8 +40,9 @@ import Accessibility
                 ContentUnavailableView {
                     Label { text("failed") } icon: { Image(systemName: "exclamationmark.circle") }
                 } actions: { CYStateActions {
+                    // One white primary per page (std-refs §5): the failure retry is the secondary capsule.
                     Button { Task { await load() } } label: { text("retry") }
-                        .buttonStyle(.cy(.primary))
+                        .buttonStyle(.cy(.secondary))
                 } }
             } else if let slice = model.displayedResult(for: reader) {
                 content(slice)

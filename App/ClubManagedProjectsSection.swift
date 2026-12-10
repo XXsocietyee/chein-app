@@ -121,7 +121,7 @@ struct ClubManagedProjectPermissions: Equatable {
             }
             .cySheet(item: $picker) { picker in
                 sessionPicker(picker)
-                    .presentationDetents([.medium, .large])
+                    .cySheet()
             }
             .cyDialogSheet(Text("club.projects.sessionTools"), isPresented: toolDialogShown, titleVisibility: .visible) {
                 if let target = toolTarget {
@@ -194,7 +194,7 @@ struct ClubManagedProjectPermissions: Equatable {
                         }
                         meta(project)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(CYDS.Tone.text2)
                             .accessibilityLabel(metaSpoken(project))
                     }
                     Spacer(minLength: 0)

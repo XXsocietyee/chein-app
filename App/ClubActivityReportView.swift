@@ -124,6 +124,8 @@ import SwiftUI
             else if let target = flow.target { targetScreen(target) }
             else { unresolvedScreen }
         }
+        // std-refs 12-10: Liquid Dark canvas behind the report lists (scroll ground hidden).
+        .socialLiquidCanvas()
         // Report mode sets pageTitle to 活动 + 举报 before the form is ready, including missing-param.
         .navigationTitle(Text("clubOpsGov.caseType.REPORT_ACTIVITY", tableName: "ClubOpsGovernance"))
         .navigationBarTitleDisplayMode(.inline)
@@ -143,8 +145,8 @@ import SwiftUI
         .onDisappear { flow.close(); coordinator.cancelReview() }
         .interactiveDismissDisabled(submitting)
         .cyToast(verbatimMessage: $toastText, tone: toastTone)
-        .cyDialogSheet(Text(verbatim: locale.pick("举报这场活动", "Report this activity")), isPresented: $factOpen, titleVisibility: .visible) {
-            Button(locale.pick("提交平台", "Submit to the platform")) {
+        .cyDialogSheet(Text("club.activityReport.dialogTitle"), isPresented: $factOpen, titleVisibility: .visible) {
+            Button("club.activityReport.submitToPlatform") {
                 let reason = factDraft.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard ClubGovernanceReportPort.reasonIsValid(reason), let target = flow.target else {
                     restoreFact = true
@@ -162,7 +164,7 @@ import SwiftUI
                         .font(.subheadline)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                TextField("", text: $factDraft, prompt: Text(verbatim: locale.pick("说明具体事实（必填）", "Describe the specific facts (required)")))
+                TextField("", text: $factDraft, prompt: Text("club.activityReport.factPrompt"))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 if factError {
@@ -190,7 +192,7 @@ import SwiftUI
                 List {
                     Section {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(verbatim: locale.pick("举报目标", "Report target"))
+                            Text("club.activityReport.targetLabel")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             Text(verbatim: reportLabel(target.choice))
@@ -239,7 +241,7 @@ import SwiftUI
                             Label("club.gov.changed", systemImage: "arrow.triangle.2.circlepath")
                         } actions: { CYStateActions {
                             Button { dismiss() } label: { Text("clubOpsGov.back", tableName: "ClubOpsGovernance") }
-                                .buttonStyle(.cy(.primary, fullWidth: false))
+                                .buttonStyle(.cy(.secondary, fullWidth: false))
                         } }
                     } else {
                         failureBody(failure, retry: { Task { await flow.load() } })
@@ -256,7 +258,7 @@ import SwiftUI
             Label("mp.common.linkExpired", systemImage: "link")
         } actions: { CYStateActions {
             Button { dismiss() } label: { Text("clubOpsGov.back", tableName: "ClubOpsGovernance") }
-                .buttonStyle(.cy(.primary, fullWidth: false))
+                .buttonStyle(.cy(.secondary, fullWidth: false))
         } }
         .accessibilityIdentifier("club.activityReport.missing")
     }
@@ -275,13 +277,13 @@ import SwiftUI
                 Label { Text("clubOpsGov.denied.title", tableName: "ClubOpsGovernance") } icon: { Image(systemName: "lock") }
             } actions: { CYStateActions {
                 Button { dismiss() } label: { Text("clubOpsGov.back", tableName: "ClubOpsGovernance") }
-                    .buttonStyle(.cy(.primary, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
             } }
         } else if ClubOpsNetworkFailureClassifier.kind(failure) == .network {
             ContentUnavailableView {
-                Label { Text(verbatim: locale.pick("网络连接失败", "Network connection failed")) } icon: { Image(systemName: "exclamationmark.triangle") }
+                Label { Text("club.activityReport.networkTitle") } icon: { Image(systemName: "exclamationmark.triangle") }
             } description: {
-                Text(verbatim: locale.pick("网络没有连上", "Not connected"))
+                Text("club.activityReport.networkDetail")
             } actions: { CYStateActions {
                 Button(action: retry) { Text("clubOpsGov.retry", tableName: "ClubOpsGovernance") }
                     .buttonStyle(.cy(.primary, fullWidth: false))
@@ -290,7 +292,7 @@ import SwiftUI
             ContentUnavailableView {
                 Label { Text("clubOpsGov.failed", tableName: "ClubOpsGovernance") } icon: { Image(systemName: "exclamationmark.triangle") }
             } description: {
-                Text(verbatim: failure.message ?? locale.pick("治理工单暂时不可用", "Governance cases are temporarily unavailable"))
+                failure.message.map { Text(verbatim: $0) } ?? Text("club.activityReport.casesUnavailable")
             } actions: { CYStateActions {
                 Button(action: retry) { Text("clubOpsGov.retry", tableName: "ClubOpsGovernance") }
                     .buttonStyle(.cy(.primary, fullWidth: false))
@@ -401,15 +403,15 @@ import SwiftUI
     }
     private func submitFailureText(_ error: Error) -> String {
         guard let failure = error as? ClubGovernanceFailure else {
-            return locale.pick("提交失败", "Could not submit")
+            return appLocalized("club.activityReport.submitFailed", locale: locale)
         }
         if ClubOpsNetworkFailureClassifier.kind(failure) == .network {
-            return locale.pick("网络异常，请重试", "Network error. Try again.")
+            return appLocalized("club.activityReport.submitNetwork", locale: locale)
         }
         if let message = failure.message?.trimmingCharacters(in: .whitespacesAndNewlines), !message.isEmpty {
             return message
         }
-        return locale.pick("提交失败", "Could not submit")
+        return appLocalized("club.activityReport.submitFailed", locale: locale)
     }
     private func close() { flow.close(); coordinator.cancelReview(); dismiss() }
 }

@@ -88,6 +88,8 @@ import UIKit
                 if let issue { Text(verbatim: issue) }
             }
         }
+        // Liquid Dark (std-refs): rows float as dark cards on the canvas (socialLiquidCanvas), no system form ground.
+        .scrollContentBackground(.hidden)
         .socialLiquidCanvas()
         .navigationTitle(flow.field == .logo ? String(localized: LocalizedStringResource("media.logo", table: "ClubProfileMedia", locale: locale)) : String(localized: LocalizedStringResource("media.cover", table: "ClubProfileMedia", locale: locale))).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button(String(localized: LocalizedStringResource("media.done", table: "ClubProfileMedia", locale: locale))) { dismiss() }.disabled(flow.state == .uploading) } }
@@ -98,6 +100,8 @@ import UIKit
                 guard canSelect, let scope = flow.scope, flow.service?.permitsCamera(scope) == true, let bytes else { return }
                 accept(bytes)
             }
+            .ignoresSafeArea()
+            .cySheet(detents: [.large])
         }
         .onChange(of: item) { _, item in
             let stamp = UUID(); selectionGeneration = stamp

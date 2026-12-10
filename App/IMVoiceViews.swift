@@ -35,11 +35,10 @@ import SwiftUI
                 // k60-states row 190 (F11): the page's own words plus 返回 / Back, not a dead end.
                 RouteUnavailableState(identifier: "im.voice.compose.unavailable", title: Text("d7.imCompose.unavailable"))
             } else {
-                Form {
-                    Section { composeBody }
-                    Section { sendRecovery }
+                IMVoiceCardPage {
+                    composeBody
+                    sendRecovery
                 }
-                .imFlowForm()
             }
         }
         .socialLiquidCanvas()
@@ -268,7 +267,7 @@ import SwiftUI
     }
 
     private var playbackForm: some View {
-        Form {
+        IMVoiceCardPage {
             if let voice = IMVoiceReference.read(message), available {
                 Section {
                     LabeledContent {
@@ -303,22 +302,17 @@ import SwiftUI
                         .disabled(loading)
                         .accessibilityLabel(Text("d7.imVoice.play"))
                     }
-                    Group {
-                        let stopButton = Button { stop() } label: {
-                            Label("d7.imVoice.stop", systemImage: "stop.fill").frame(maxWidth: .infinity)
-                        }
-                        if canPlay {
-                            stopButton.buttonStyle(.cy(.secondary))
-                        } else {
-                            stopButton.buttonStyle(.cy(.primary))
-                        }
+                    // Play is the one primary when playback is on; otherwise Stop is.
+                    Button { stop() } label: {
+                        Label("d7.imVoice.stop", systemImage: "stop.fill").frame(maxWidth: .infinity)
                     }
+                    .buttonStyle(.cy(canPlay ? .secondary : .primary))
                     .accessibilityLabel(Text("d7.imVoice.stop"))
                 }
             }
             if loading {
                 ProgressView { Text("d7.imCompose.loading") }
-                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                    .frame(maxWidth: .infinity)
             }
             if failed {
                 Label("d7.imVoice.playFailed", systemImage: "exclamationmark.circle")
@@ -326,7 +320,6 @@ import SwiftUI
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .imFlowForm()
     }
     private func monitorPlayback(stamp: UUID, durationMS: Int) {
         authorizationTask?.cancel()
@@ -357,5 +350,28 @@ import SwiftUI
     private func stop() {
         generation = UUID(); authorizationTask?.cancel(); authorizationTask = nil
         device?.cancel(); loading = false
+    }
+}
+
+/// Liquid Dark page for the voice flows (std-refs §6): the rows sit in one grouped card on the canvas, separated by
+/// spacing instead of a default Form's dividers.
+private struct IMVoiceCardPage<Content: View>: View {
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        ScrollView {
+            CYGroupedCard {
+                VStack(alignment: .leading, spacing: CYDS.Liquid.fieldGap) { content }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, CYDS.Liquid.cardPadding)
+                    .padding(.vertical, CYDS.Space.x2)
+            }
+            .padding(.horizontal, CYDS.Liquid.margin)
+            .padding(.vertical, CYDS.Space.x4)
+        }
     }
 }

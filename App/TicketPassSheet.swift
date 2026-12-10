@@ -131,7 +131,7 @@ enum CYPassCardPick {
                             .accessibilityIdentifier("ticketPass.pager")
                             let position = (openable.firstIndex(where: { $0.id == ticket.id }) ?? 0) + 1
                             Text("ticketPass.pager.position \(position) \(openable.count)")
-                                .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                                .font(.footnote).foregroundStyle(CYDS.Tone.text2).monospacedDigit()
                                 .accessibilityLabel(Text("ticketPass.pager.position.a11y \(position) \(openable.count)"))
                                 .accessibilityIdentifier("ticketPass.pager.position")
                         } else {
@@ -156,7 +156,7 @@ enum CYPassCardPick {
                         if let partial = snapshot.partialFailure {
                             // G8 wallet-orders: the MP lane failure copy (signup/index.js:569,629 路线票加载失败 / 活动票加载失败).
                             Text(LocalizedStringKey(partial.lane == .route ? "ticketWallet.partial.route" : "ticketWallet.partial.activity"))
-                                .font(.footnote).foregroundStyle(.secondary)
+                                .font(.footnote).foregroundStyle(CYDS.Tone.text2)
                                 .multilineTextAlignment(.center)
                                 .accessibilityIdentifier("ticketPass.partial.\(partial.lane == .route ? "route" : "activity")")
                         }
@@ -213,15 +213,11 @@ enum CYPassCardPick {
         } actions: { CYStateActions {
             // G8 wallet-orders: MP signup/index.wxml:51 还没有票 + 去探索 (goExplore → 首页). Outside the root TabView the
             // pass keeps its own hand-off to the full list instead of a dead button.
-            if let explore {
-                Button(action: explore) { Text("ticketWallet.emptyExplore") }
-                    .buttonStyle(.cy(.primary, fullWidth: false))
-                    .accessibilityIdentifier("cy.state.empty.action")
-            } else {
-                Button(action: onOpenWallet) { Text("ticketPass.allTickets") }
-                    .buttonStyle(.cy(.primary, fullWidth: false))
-                    .accessibilityIdentifier("cy.state.empty.action")
+            Button(action: explore ?? onOpenWallet) {
+                if explore != nil { Text("ticketWallet.emptyExplore") } else { Text("ticketPass.allTickets") }
             }
+            .buttonStyle(.cy(.primary, fullWidth: false))
+            .accessibilityIdentifier("cy.state.empty.action")
         } }
         .accessibilityIdentifier("cy.state.empty")
     }
@@ -375,7 +371,7 @@ enum CYPassCardPick {
             } else {
                 whiteTile
             }
-            if !hint.isEmpty { Text(verbatim: hint).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+            if !hint.isEmpty { Text(verbatim: hint).font(.footnote).foregroundStyle(CYDS.Tone.text2).multilineTextAlignment(.center) }
         }
         .frame(maxWidth: .infinity)
     }

@@ -18,7 +18,7 @@ import CryptoKit
     }
     var body: some View {
         let _ = revision
-        Form { fileSections }.imFlowForm().cyHeroScreen().privacySensitive()
+        Form { fileSections }.imFlowForm().scrollContentBackground(.hidden).cyLiquidCanvas().cyHeroScreen().privacySensitive()
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { dismiss() } } }
         .fileImporter(isPresented: $picking, allowedContentTypes: IMFilePicker.types, allowsMultipleSelection: false) { result in
             guard available else { return }
@@ -113,7 +113,7 @@ import CryptoKit
     @ScaledMetric(relativeTo: .title) private var previewHeight: CGFloat = 360
     private var available: Bool { current() && owner.isCurrent && message.conversationID == owner.scope.conversationID && IMFileReference.read(message) != nil }
     var body: some View {
-        Form { previewSections }.imFlowForm().privacySensitive().cyHeroScreen()
+        Form { previewSections }.imFlowForm().scrollContentBackground(.hidden).cyLiquidCanvas().privacySensitive().cyHeroScreen()
         .onDisappear { stop() }
         .onChange(of: available) { _, value in if !value { stop() } }
         .onChange(of: scenePhase) { _, value in if value != .active { stop() } }

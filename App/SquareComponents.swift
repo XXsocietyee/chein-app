@@ -310,6 +310,11 @@ struct SquareThreadsConnectorLine: View {
 
     @State private var selection: Selection?
     @State private var returnFocusIndex: Int?
+    /// The gallery on the cover; kept through the cover's exit so its content does not vanish mid-animation.
+    @State private var shownSelection: Selection?
+    private var galleryShown: Binding<Bool> {
+        Binding(get: { selection != nil }, set: { if !$0 { selection = nil } })
+    }
     @AccessibilityFocusState private var focusedImageIndex: Int?
     private struct Selection: Identifiable { let id = UUID(); let snapshot: MediaGallerySnapshot }
 
@@ -354,11 +359,17 @@ struct SquareThreadsConnectorLine: View {
                 .padding(.trailing, -trailingBleed)
             }
         }
-        .cyFullScreenCover(item: $selection, onDismiss: {
+        // v3 §7 tier 3: the photo viewer is a full-screen glass cover (drag down to close).
+        .cyFullScreenGlassCover(isPresented: galleryShown, onDismiss: {
             focusedImageIndex = returnFocusIndex
             returnFocusIndex = nil
-        }) { selected in
-            NativeMediaGallery(snapshot: selected.snapshot, titleKey: titleKey, reader: reader)
+        }) {
+            if let selected = selection ?? shownSelection {
+                NativeMediaGallery(snapshot: selected.snapshot, titleKey: titleKey, reader: reader)
+            }
+        }
+        .onChange(of: selection?.id) { _, _ in
+            if let selection { shownSelection = selection }
         }
         .onChange(of: scope) { _, _ in invalidateSelection() }
         .onChange(of: sources) { _, _ in invalidateSelection() }

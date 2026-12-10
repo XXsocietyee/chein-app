@@ -64,7 +64,8 @@ import SwiftUI
         Button { start() } label: {
             Text("clubR3b.customer.edit")
         }
-        .buttonStyle(.cy(.primary, fullWidth: false))
+        // An inline row action (std-refs §5): the dark secondary capsule; 保存 is the editor's one white primary.
+        .buttonStyle(.cy(.secondary, fullWidth: false))
         .accessibilityLabel(Text("club.gov.action.saveCustomer"))
         .accessibilityIdentifier("club.gov.customer.edit")
     }

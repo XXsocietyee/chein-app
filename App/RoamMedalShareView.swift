@@ -76,7 +76,8 @@ import UIKit
             .cyHaptic(.success, trigger: machine.doneTick)
             .cyToast(message: $toast)
             // Native true-departure ownership also handles removal while a share sheet covers us.
-            .cySheet(item: $systemShare, onDismiss: { if machine.state.isExporting { machine.send(.exportFinished(false)) } }) { item in
+            // v3 §7 tier 2: the system share sheet sits in a layered sheet with detents and a grabber.
+            .cySheet(item: $systemShare, onDismiss: { if machine.state.isExporting { machine.send(.exportFinished(false)) } }) { item in Group {
                 if sourceIsCurrent, machine.image === item.image,
                    item.selection == .init(record: selection.record, includeRoute: false),
                    renderedSelection == selection,
@@ -88,6 +89,8 @@ import UIKit
                     Text("roam.share.photoSaveSourceChanged").foregroundStyle(.secondary)
                 }
             }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible) }
     }
     @ViewBuilder private var actionsSection: some View {
         if let image = machine.image, renderedSelection == selection {

@@ -120,7 +120,7 @@ extension EnvironmentValues {
                         }
                     }
                 }
-                .presentationDetents([.medium, .large])
+                .cySheet()
                 .interactiveDismissDisabled(status.inFlight)
             }
             .onChange(of: identity) { _, _ in coordinator?.leave(ownerID: ownerID); review = nil; failure = nil }

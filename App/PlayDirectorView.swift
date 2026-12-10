@@ -57,10 +57,15 @@ import UIKit
                 }
                 #endif
             }
-            .cySheet(item: $editor) { action in
-                if let projection = model.projection {
-                    NavigationStack { PlayDirectorCommandEditor(projection: projection, action: action) { command in editor = nil; Task { await model.submit(command) } } }
-                        .cyDomainSheet(detents: [.half, .full])
+            // v3 §10.1: the director editors switch audience / incident type with a segmented control, so they
+            // open as a floating card (expandable to a page) instead of a detented sheet.
+            .cyCardSheet(isPresented: Binding(get: { editor != nil }, set: { if !$0 { editor = nil } }), expandable: true) {
+                if let projection = model.projection, let action = editor {
+                    CYFloatingCard {
+                        NavigationStack { PlayDirectorCommandEditor(projection: projection, action: action) { command in editor = nil; Task { await model.submit(command) } } }
+                    } footer: {
+                        EmptyView()
+                    }
                 }
             }
             .cySheet(isPresented: $showingTeams) {
@@ -72,7 +77,7 @@ import UIKit
                     .presentationDragIndicator(.visible)
                 }
             }
-            .cySheet(isPresented: $showingIncidents) { incidentSheet }
+            .cyCardSheet(isPresented: $showingIncidents, expandable: true) { incidentSheet }
             .cySheet(isPresented: $showingPlanFallbackSheet) {
                 if let projection = model.projection {
                     NavigationStack {
@@ -165,13 +170,16 @@ import UIKit
     /// MP topic-detail wxml:414-422: 现场事件 is one sheet for station pause / resume and submission reject.
     @ViewBuilder private var incidentSheet: some View {
         if let projection = model.projection {
-            NavigationStack {
-                PlayDirectorIncidentEditor(projection: projection) { command in
-                    showingIncidents = false
-                    Task { await model.submit(command) }
+            CYFloatingCard {
+                NavigationStack {
+                    PlayDirectorIncidentEditor(projection: projection) { command in
+                        showingIncidents = false
+                        Task { await model.submit(command) }
+                    }
                 }
+            } footer: {
+                EmptyView()
             }
-            .cyDomainSheet(detents: [.half, .full])
         }
     }
 
@@ -498,7 +506,17 @@ import UIKit
             } else {
                 commandBody
             }
-        }.scrollContentBackground(.hidden).cyLiquidCanvas().cyPageTitle(verbatim: editorTitle)
+        }.scrollContentBackground(.hidden).cyLiquidCanvas()
+            .cyBottomCTA {
+                // One white primary for every editor kind (v3 §5); its title and readiness follow the action.
+                Button { primaryTap() } label: {
+                    primaryTitle
+                }
+                .buttonStyle(.cy(.primary, fullWidth: true))
+                .disabled(!primaryReady)
+                .accessibilityIdentifier("playx.director.review")
+            }
+            .cyPageTitle(verbatim: editorTitle)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("playx.cancel") { dismiss() }.accessibilityIdentifier("playx.director.cancelEditor") } }
             .cyModalOverlay(isPresented: confirm) {
                 CYModal(
@@ -517,31 +535,15 @@ import UIKit
     /// MP club-director-broadcast-sheet: 发给 → 范围 → rows → 内容 → 发送给 N 人 (one primary).
     @ViewBuilder private var broadcastBody: some View {
         PlayDirectorBroadcastSections(projection: projection, targetType: $targetType, teamID: $teamID, roleCode: $roleCode, content: $content)
-        Section {
-            if invalid { Text("playx.director.invalid").foregroundStyle(CYDS.Tone.danger) }
-            Button { prepare() } label: {
-                broadcastSendTitle
-            }
-            .buttonStyle(.cy(.primary, fullWidth: true))
-            .disabled(!broadcastReady)
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-            .accessibilityIdentifier("playx.director.review")
+        if invalid {
+            Section { Text("playx.director.invalid").foregroundStyle(CYDS.Tone.danger) }
         }
     }
     /// MP club-director-chapter-sheet: chapter rows → 现场原因（选填） → 放行 (one primary).
     @ViewBuilder private var chapterBody: some View {
         PlayDirectorChapterSections(projection: projection, chapterID: $chapterID, reason: $reason)
-        Section {
-            if invalid { Text("playx.director.invalid").foregroundStyle(CYDS.Tone.danger) }
-            Button { prepare() } label: {
-                Text("playx.director.chapter.confirm")
-            }
-            .buttonStyle(.cy(.primary, fullWidth: true))
-            .disabled(chapterID <= 0)
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-            .accessibilityIdentifier("playx.director.review")
+        if invalid {
+            Section { Text("playx.director.invalid").foregroundStyle(CYDS.Tone.danger) }
         }
     }
     /// MP club-director-role-sheet: 选择成员 → 分配角色 → 角色接管 → 确认分配 (or 确认接管 while a takeover is open).
@@ -550,16 +552,31 @@ import UIKit
                                  canTakeover: projection.availableActions.contains(PlayDirectorAction.takeover.rawValue),
                                  teamID: $teamID, memberID: $memberID, roleCode: $roleCode,
                                  takeoverSource: $takeoverSource, takeoverTarget: $takeoverTarget, reason: $reason)
-        Section {
-            if invalid { Text("playx.director.invalid").foregroundStyle(CYDS.Tone.danger) }
-            Button { prepareRole() } label: {
-                roleConfirmTitle
-            }
-            .buttonStyle(.cy(.primary, fullWidth: true))
-            .disabled(!roleReady)
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-            .accessibilityIdentifier("playx.director.review")
+        if invalid {
+            Section { Text("playx.director.invalid").foregroundStyle(CYDS.Tone.danger) }
+        }
+    }
+    /// The pinned primary: MP 发送给 N 人 / 放行 / 确认分配 (确认接管) / 预览指令, by editor kind.
+    @ViewBuilder private var primaryTitle: some View {
+        switch action {
+        case .broadcast: broadcastSendTitle
+        case .unlock: Text("playx.director.chapter.confirm")
+        case .assign, .takeover: roleConfirmTitle
+        default: Text("playx.review")
+        }
+    }
+    private var primaryReady: Bool {
+        switch action {
+        case .broadcast: return broadcastReady
+        case .unlock: return chapterID > 0
+        case .assign, .takeover: return roleReady
+        default: return true
+        }
+    }
+    private func primaryTap() {
+        switch action {
+        case .assign, .takeover: prepareRole()
+        default: prepare()
         }
     }
     @ViewBuilder private var roleConfirmTitle: some View {
@@ -658,9 +675,8 @@ import UIKit
                 }
                 if action == .visibility { Toggle("playx.director.showLeaderboard", isOn: $visible) }
             }
-            Section {
-                if invalid { Text("playx.director.invalid").foregroundStyle(CYColor.dangerText) }
-                CYPillButton("playx.review") { prepare() }.listRowBackground(Color.clear).accessibilityIdentifier("playx.director.review")
+            if invalid {
+                Section { Text("playx.director.invalid").foregroundStyle(CYColor.dangerText) }
             }
     }
     private var noticeKey: String.LocalizationValue {

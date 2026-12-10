@@ -105,7 +105,7 @@ import SwiftUI
                 LabeledContent("playx.stopwatch.rounds") { Text(verbatim: PlayTimedDisplayLocalization.count(machine.rounds, locale: locale)) }
                 if let best = machine.bestDifference { LabeledContent("playx.stopwatch.best") { Text(verbatim: PlayTimedDisplayLocalization.seconds(best, locale: locale)) } }
             }
-        }.cyGroupedSurface().navigationTitle("playx.stopwatch").navigationBarTitleDisplayMode(.inline).accessibilityIdentifier("playx.stopwatch.view")
+        }.cyGroupedSurface().scrollContentBackground(.hidden).cyLiquidCanvas().navigationTitle("playx.stopwatch").navigationBarTitleDisplayMode(.inline).accessibilityIdentifier("playx.stopwatch.view")
             .onChange(of: scenePhase) { _, phase in if phase != .active { machine.interrupt() } }
             .onDisappear { machine.interrupt() }
     }
@@ -142,6 +142,8 @@ import SwiftUI
     private var stillnessSurface: some View {
         stillnessList
             .cyGroupedSurface()
+            .scrollContentBackground(.hidden)
+            .cyLiquidCanvas()
             .navigationTitle("playx.stillness")
             .navigationBarTitleDisplayMode(.inline)
             .accessibilityIdentifier("playx.stillness.stream")

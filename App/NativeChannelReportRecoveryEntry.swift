@@ -68,37 +68,44 @@ import SwiftUI
     @Bindable var directory: NativeChannelReportRecoveryDirectory
     @State private var navigation = NativeChannelReportRecoveryNavigation()
     var body: some View {
-        Form {
-            if directory.isCurrent {
-                if directory.state == .unavailable || directory.hasUnreadableRecords {
-                    Section {
-                        Label { Text("directory.readFailed", tableName: "NativeChannelReport") } icon: { Image(systemName: "exclamationmark.triangle") }
-                    }.accessibilityIdentifier("channel.reportRecovery.readFailed")
-                }
-                if directory.state == .ready {
-                    if directory.visibleEntries.isEmpty && !directory.hasUnreadableRecords {
-                        ContentUnavailableView { Label { Text("directory.empty", tableName: "NativeChannelReport") } icon: { Image(systemName: "flag") } }
-                            .accessibilityIdentifier("channel.reportRecovery.empty").listRowBackground(Color.clear)
+        // Liquid Dark (std-refs 12-10): one grouped card of rows on the canvas, no system Form.
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                if directory.isCurrent {
+                    if directory.state == .unavailable || directory.hasUnreadableRecords {
+                        CYGroupedCard {
+                            Label { Text("directory.readFailed", tableName: "NativeChannelReport") } icon: { Image(systemName: "exclamationmark.triangle") }
+                                .modifier(RecoveryRowPadding())
+                        }
+                        .accessibilityIdentifier("channel.reportRecovery.readFailed")
                     }
-                    if !directory.visibleEntries.isEmpty {
-                        Section {
-                            ForEach(Array(directory.visibleEntries.enumerated()), id: \.element.id) { index, entry in
-                                Button {
-                                    navigation.open(entry, directory: directory)
-                                } label: {
-                                    LabeledContent { Text("d7.channelReport.waiting") } label: { Text("d7.channelReport.item \(index + 1)") }
-                                        .frame(minHeight: 44)
+                    if directory.state == .ready {
+                        if directory.visibleEntries.isEmpty && !directory.hasUnreadableRecords {
+                            ContentUnavailableView { Label { Text("directory.empty", tableName: "NativeChannelReport") } icon: { Image(systemName: "flag") } }
+                                .accessibilityIdentifier("channel.reportRecovery.empty")
+                        }
+                        if !directory.visibleEntries.isEmpty {
+                            CYGroupedCard {
+                                ForEach(Array(directory.visibleEntries.enumerated()), id: \.element.id) { index, entry in
+                                    CYGroupedRow("d7.channelReport.item \(index + 1)", systemImage: "flag",
+                                                 value: Text("d7.channelReport.waiting")) {
+                                        navigation.open(entry, directory: directory)
+                                    }
+                                    .accessibilityIdentifier("channel.reportRecovery.request.\(entry.requestID)")
                                 }
-                                .accessibilityIdentifier("channel.reportRecovery.request.\(entry.requestID)")
                             }
                         }
                     }
+                } else {
+                    CYGroupedCard {
+                        Text("directory.unavailable", tableName: "NativeChannelReport")
+                            .modifier(RecoveryRowPadding())
+                    }
                 }
-            } else {
-                Section { Text("directory.unavailable", tableName: "NativeChannelReport") }
             }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
         }
-        .formStyle(.grouped)
         .refreshable { if directory.isCurrent { directory.reload() } }
         .cySheet(item: selectionBinding, onDismiss: {
             // An older dismissal must not invalidate a newer sheet's owner.
@@ -126,44 +133,52 @@ import SwiftUI
     @Environment(\.scenePhase) private var scenePhase
     @State private var readTask: Task<Void, Never>?
     var body: some View {
-        Form {
-            if scenePhase == .active && owner.isCurrent {
-                Section {
-                    switch owner.state {
-                    case .reading:
-                        CYSkeleton(variant: .row, labelText: Text("recovery.reading", tableName: "NativeChannelReport"))
-                            .listRowBackground(Color.clear)
-                    case .acknowledged(_, let status):
-                        Label { Text("recovery.confirmed", tableName: "NativeChannelReport") } icon: { Image(systemName: "checkmark.circle") }
-                        LabeledContent {
-                            NativeChannelReportPresentation.status(status)
-                                .accessibilityIdentifier("channel.reportRecovery.status")
-                        } label: { Text("d7.channelReport.status") }
-                    case .unknown:
-                        NativeChannelFlowNotice(title:Text("recovery.unknown", tableName: "NativeChannelReport"),symbol:"clock.arrow.circlepath")
-                    case .idle, .reviewing, .submitting, .unavailable:
-                        Text("directory.readFailed", tableName: "NativeChannelReport")
-                    }
-                    if owner.hasPending {
-                        if owner.canRecover || readTask != nil {
-                            Button {
-                                guard readTask == nil, owner.canRecover else { return }
-                                readTask = Task { @MainActor in await owner.recover(); readTask = nil }
-                            } label: { Text("recovery.read", tableName: "NativeChannelReport") }
-                                .disabled(!owner.canRecover || readTask != nil)
-                                .accessibilityIdentifier("channel.reportRecovery.read")
-                        } else if owner.state != .reading {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                if scenePhase == .active && owner.isCurrent {
+                    CYGroupedCard {
+                        switch owner.state {
+                        case .reading:
+                            CYSkeleton(variant: .row, labelText: Text("recovery.reading", tableName: "NativeChannelReport"))
+                                .modifier(RecoveryRowPadding())
+                        case .acknowledged(_, let status):
+                            Label { Text("recovery.confirmed", tableName: "NativeChannelReport") } icon: { Image(systemName: "checkmark.circle") }
+                                .modifier(RecoveryRowPadding())
+                            LabeledContent {
+                                NativeChannelReportPresentation.status(status)
+                                    .accessibilityIdentifier("channel.reportRecovery.status")
+                            } label: { Text("d7.channelReport.status") }
+                                .modifier(RecoveryRowPadding())
+                        case .unknown:
+                            NativeChannelFlowNotice(title:Text("recovery.unknown", tableName: "NativeChannelReport"),symbol:"clock.arrow.circlepath")
+                                .modifier(RecoveryRowPadding())
+                        case .idle, .reviewing, .submitting, .unavailable:
+                            Text("directory.readFailed", tableName: "NativeChannelReport")
+                                .modifier(RecoveryRowPadding())
+                        }
+                        if owner.hasPending, !(owner.canRecover || readTask != nil), owner.state != .reading {
                             Text("recovery.noGrant", tableName: "NativeChannelReport")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(CYDS.Tone.text2)
                                 .fixedSize(horizontal: false, vertical: true)
+                                .modifier(RecoveryRowPadding())
                         }
                     }
+                    if owner.hasPending, owner.canRecover || readTask != nil {
+                        Button {
+                            guard readTask == nil, owner.canRecover else { return }
+                            readTask = Task { @MainActor in await owner.recover(); readTask = nil }
+                        } label: { Text("recovery.read", tableName: "NativeChannelReport") }
+                            .buttonStyle(.cy(.secondary, isLoading: readTask != nil))
+                            .disabled(!owner.canRecover || readTask != nil)
+                            .accessibilityIdentifier("channel.reportRecovery.read")
+                    }
+                } else {
+                    ContentUnavailableView { Label { Text("directory.unavailable", tableName: "NativeChannelReport") } icon: { Image(systemName: "lock.shield") } }
                 }
-            } else {
-                ContentUnavailableView { Label { Text("directory.unavailable", tableName: "NativeChannelReport") } icon: { Image(systemName: "lock.shield") } }.listRowBackground(Color.clear)
             }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
         }
-        .formStyle(.grouped)
         .cyText(.body)
         .nativeChannelFlowPage()
         .navigationTitle(Text("d7.channelReport.statusTitle"))
@@ -178,5 +193,15 @@ import SwiftUI
         }
         .privacySensitive()
         .tint(Theme.Color.accent(in: domain))
+    }
+}
+
+/// Row insets inside a recovery card: rows are separated by spacing, never by dividers.
+private struct RecoveryRowPadding: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, CYDS.Space.x4)
+            .padding(.vertical, CYDS.Space.x3)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }
 }

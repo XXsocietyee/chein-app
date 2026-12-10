@@ -67,13 +67,16 @@ import SwiftUI
             if !routeIsPresented.wrappedValue || scenePhase != .active || flow?.isCurrent == false { close() }
         }
         .cySheet(item:$contextSelection) { target in
-            if let flow,flow.isCurrent {
-                NativeChannelMessageContextEntry(model:.init(client:flow.coordinator.client,selected:target.id),expanded:{ model in
-                    session.nativeChannelMessageExpandedNavigation(for:flow,contextMessageIsCurrent:{ [weak model] message in
-                        model?.currentMessage(id:message.id)==message
+            Group {
+                if let flow,flow.isCurrent {
+                    NativeChannelMessageContextEntry(model:.init(client:flow.coordinator.client,selected:target.id),expanded:{ model in
+                        session.nativeChannelMessageExpandedNavigation(for:flow,contextMessageIsCurrent:{ [weak model] message in
+                            model?.currentMessage(id:message.id)==message
+                        })
                     })
-                })
+                }
             }
+            .cySheet()
         }
         .cySheet(item: $selected) { message in
             if let flow, flow.isCurrent {

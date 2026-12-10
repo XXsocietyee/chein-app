@@ -181,10 +181,12 @@ import SwiftUI
             .cyPushedChrome()
             }
             .onChange(of: showsSettings) { _, open in if !open { settingsDismissHandler() } }
-            .cySheet(isPresented:$showsCooperation) { Group {
-                CooperationBrowserView(reader:session.cooperationReader,onClose:{ showsCooperation=false },peerReader:session.cooperationFlowReader,topicDestination:{ AnyView(SessionTopicDetailView(id:$0,session:session)) }).id(session.cooperationReader.scope)
-            }
-            .cySheet(detents: [.large])
+            // Liquid Dark (v3 §10.1): 合作 switches 收到 / 发出 with a segmented control and pushes topic pages, so it is
+            // a page on the profile stack (as Settings and the wallet), not a sheet holding its own stack.
+            .navigationDestination(isPresented:$showsCooperation) {
+                CooperationBrowserView(reader:session.cooperationReader,peerReader:session.cooperationFlowReader,topicDestination:{ AnyView(SessionTopicDetailView(id:$0,session:session)) },embedsNavigationStack:false).id(session.cooperationReader.scope)
+                    .themeDomain(.player)
+                    .cyPushedChrome()
             }
             .cySheet(isPresented:$showsTicketPass, onDismiss: { ticketPassFocus = nil; if opensWalletAfterPass { opensWalletAfterPass = false; showsTickets = true } }) {
                 TicketPassSheet(reader: session.ticketWalletReader, onClose: { showsTicketPass = false },

@@ -68,6 +68,9 @@ extension ProfileContactQRSection where Upload == EmptyView {
             } footer: { Text("profile.contactQR.hint") }
             // A3-01: a new code is added from 上传二维码 on the profile page, next to this entry.
         }
+        // Liquid Dark (std-refs): the grouped rows float on the black canvas with its one ambient glow.
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .appNavigationTitle("profile.contactQR.title").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {

@@ -134,8 +134,8 @@ struct CityOrientationEventCTA {
                     Button(role: cta.destructive ? .destructive : nil, action: cta.action) {
                         Text(LocalizedStringKey(cta.titleKey)).frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    // The one white primary (std-refs §5); 取消活动并退款 keeps the red destructive capsule.
+                    .buttonStyle(.cy(cta.destructive ? .destructive : .primary))
                     .disabled(!cta.enabled)
                     .accessibilityIdentifier(cta.identifier)
                 }

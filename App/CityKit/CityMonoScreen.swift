@@ -243,7 +243,13 @@ struct CityMonoScreen: View {
     }
 
     private var copy: CityCopy { CityCopy(locale: locale) }
-    private var dimmed: Bool { modal != nil || menuOpen }
+    /// The game modal is a tier-1 floating dialog (std-refs §7): `.cyFloatingDialog` blurs and dims the map.
+    private var modalShown: Binding<Bool> {
+        Binding(get: { modal != nil }, set: { if !$0 { modal = nil } })
+    }
+    private var cameraShown: Binding<Bool> {
+        Binding(get: { cameraTarget != nil }, set: { if !$0 { cameraTarget = nil } })
+    }
 
     var body: some View {
         ZStack {
@@ -255,11 +261,10 @@ struct CityMonoScreen: View {
                 .ignoresSafeArea().allowsHitTesting(false)
             chrome
                 .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { screenInsets = $0 }
-            if dimmed {
-                // The map behind a pop-up never shrinks; it only dims.
-                Color.black.opacity(0.5).ignoresSafeArea()
+            if menuOpen {
+                // The Today menu is an anchored menu (tier 4): no scrim, a tap anywhere else closes it.
+                Color.clear.contentShape(Rectangle()).ignoresSafeArea()
                     .onTapGesture { dismissPopups() }
-                    .transition(.opacity)
                     .accessibilityHidden(true)
             }
             if menuOpen {
@@ -279,19 +284,22 @@ struct CityMonoScreen: View {
                 .allowsHitTesting(false)
                 .accessibilityElement(children: .combine)
             }
+        }
+        .cyFloatingDialog(isPresented: modalShown) {
             if let modal {
                 CityMonoModalView(modal: modal) { closeModal() }
-                    .transition(.cyModal(reduceMotion: reduceMotion))
             }
         }
         .cyMotion(.celebrate, value: game.deedReveal?.id)
         .sheet(item: $sheet) { route in sheetView(route) }
-        .cyFullScreenCover(item: $cameraTarget) { target in
-            CityCameraCapture(onCapture: { image in
-                cameraTarget = nil
-                if let shop = game.shop(id: target.id) { finishCheckIn(shop, photo: image) }
-            }, onCancel: { cameraTarget = nil })
-            .ignoresSafeArea()
+        .cyFullScreenGlassCover(isPresented: cameraShown) {
+            if let target = cameraTarget {
+                CityCameraCapture(onCapture: { image in
+                    cameraTarget = nil
+                    if let shop = game.shop(id: target.id) { finishCheckIn(shop, photo: image) }
+                }, onCancel: { cameraTarget = nil })
+                .ignoresSafeArea()
+            }
         }
         .background {
             Color.clear.cyFullScreenCover(item: $moment) { next in
@@ -476,7 +484,7 @@ struct CityMonoScreen: View {
                 .cityMonoGlass(in: Capsule())
                 .frame(minHeight: 44).contentShape(Rectangle())
         }
-        .buttonStyle(QuestifyCardButtonStyle())
+        .buttonStyle(CYLiquidPressStyle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(verbatim: label))
     }
@@ -501,7 +509,7 @@ struct CityMonoScreen: View {
                     .frame(width: 68, height: 68).background(CYCityPalette.monoText, in: Circle())
                     .padding(5).cityMonoGlass(in: Circle())
             }
-            .buttonStyle(QuestifyCardButtonStyle())
+            .buttonStyle(CYLiquidPressStyle())
             .accessibilityLabel(Text(verbatim: copy("拍照打卡", "Photo check-in")))
             .accessibilityIdentifier("city.mono.camera")
             .frame(maxWidth: .infinity)

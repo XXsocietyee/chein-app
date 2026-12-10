@@ -64,10 +64,16 @@ import SwiftUI
     @Environment(\.socialRoamCapabilities) private var capabilities
     @Environment(\.locale) private var locale
     @State private var rating: Rating?
+    /// The rating on the card; kept through the card's exit so its content does not vanish mid-animation.
+    @State private var cardRating: Rating?
     @State private var resolving = false
     @State private var missed = false
 
-    private struct Rating: Identifiable { let merchantID: Int; var id: Int { merchantID } }
+    private struct Rating: Identifiable, Equatable { let merchantID: Int; var id: Int { merchantID } }
+
+    private var ratingShown: Binding<Bool> {
+        Binding(get: { rating != nil }, set: { if !$0 { rating = nil } })
+    }
 
     var body: some View {
         if let capabilities, let owner = ownerMemberID.flatMap(PublicMerchantOwnerID.init) {
@@ -88,9 +94,21 @@ import SwiftUI
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            .cySheet(item: $rating) {
-                MerchantSafetyRatingSheet(merchantID: $0.merchantID, client: capabilities.client)
-                    .cyDomainSheet(detents: [.half, .full])
+            // std-refs §7 / v3 §10.1: the rating form switches levels with a segmented control, so it rides a
+            // floating card (drag up for a full page, drag down or tap the backdrop to close).
+            .cyCardSheet(isPresented: ratingShown, expandable: true) {
+                if let cardRating = rating ?? cardRating {
+                    CYFloatingCard {
+                        MerchantSafetyRatingSheet(merchantID: cardRating.merchantID, client: capabilities.client)
+                            .frame(minHeight: 460)
+                    } footer: {
+                        EmptyView()
+                    }
+                    .themeDomain(.player)
+                }
+            }
+            .onChange(of: rating) { _, next in
+                if let next { cardRating = next }
             }
         }
     }

@@ -26,43 +26,94 @@ import SwiftUI
         _removes = State(initialValue: edit.draft.removesCasePictures)
     }
     var body: some View {
-        Form {
-            if let savedPreview { Section { savedPreview() } }
-            Section {
-                LabeledContent("profile.caseRemoval.count", value: String(imageCount))
-                    .accessibilityIdentifier("profile.caseRemoval.count")
-                if imageCount == 0 {
-                    Text("profile.caseRemoval.empty").accessibilityIdentifier("profile.caseRemoval.empty")
-                } else if removes {
-                    Label("profile.caseRemoval.staged", systemImage: "photo.stack")
-                        .accessibilityIdentifier("profile.caseRemoval.staged")
-                    Button("profile.caseRemoval.restore") { removes = false; retainedIndices = originalIndices }
-                        .accessibilityIdentifier("profile.caseRemoval.restore")
-                } else {
-                    Text("profile.caseRemoval.explanation")
-                    Button("profile.caseRemoval.remove", role: .destructive) { removes = true }
-                        .accessibilityIdentifier("profile.caseRemoval.remove")
-                }
-            } footer: { Text("profile.caseRemoval.hint") }
-            if !removes, imageCount > 0, permitsSubset {
-                Section("profile.caseSubset.choose") {
-                    LabeledContent("profile.caseSubset.remaining", value: String(retainedIndices.count))
-                        .accessibilityIdentifier("profile.caseSubset.remaining")
-                    ForEach(originalIndices, id: \.self) { index in
-                        Toggle(isOn: Binding(get: { retainedIndices.contains(index) }, set: { keep in
-                            if keep { retainedIndices = Array(Set(retainedIndices + [index])).sorted() }
-                            else { retainedIndices.removeAll { $0 == index } }
-                        })) {
-                            LabeledContent("profile.caseSubset.originalImage", value: String(index + 1))
-                        }.accessibilityIdentifier("profile.caseSubset.keep.\(index)")
+        // Liquid Dark (std-refs §6): grouped dark cards on the glow canvas instead of a default Form; spacing, not
+        // dividers, separates the rows.
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x6) {
+                if let savedPreview { CYGroupedCard { savedPreview().padding(.horizontal, CYDS.Space.x4) } }
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    CYGroupedCard {
+                        CYCardRow(systemImage: "photo.on.rectangle", title: "profile.caseRemoval.count") {
+                            Text(verbatim: String(imageCount))
+                                .cyText(.bodyCompact, monospacedDigit: true)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("profile.caseRemoval.count")
+                        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                            if imageCount == 0 {
+                                Text("profile.caseRemoval.empty")
+                                    .cyText(.bodyCompact)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .accessibilityIdentifier("profile.caseRemoval.empty")
+                            } else if removes {
+                                Label("profile.caseRemoval.staged", systemImage: "photo.stack")
+                                    .cyText(.bodyCompact)
+                                    .accessibilityIdentifier("profile.caseRemoval.staged")
+                                Button("profile.caseRemoval.restore") { removes = false; retainedIndices = originalIndices }
+                                    .buttonStyle(.cy(.secondary))
+                                    .accessibilityIdentifier("profile.caseRemoval.restore")
+                            } else {
+                                Text("profile.caseRemoval.explanation")
+                                    .cyText(.bodyCompact)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Button("profile.caseRemoval.remove", role: .destructive) { removes = true }
+                                    .buttonStyle(.cy(.destructive))
+                                    .accessibilityIdentifier("profile.caseRemoval.remove")
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CYDS.Space.x4)
+                        .padding(.vertical, CYDS.Space.x2)
                     }
-                    if let reader {
-                        NativeMediaGalleryEntry(sources: ProfileCasePortfolio(casePics: edit.snapshot.casePics).images,
-                            scope: edit.id, titleKey: "profile.case.images", reader: reader)
+                    Text("profile.caseRemoval.hint")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, CYDS.Space.x4)
+                }
+                if !removes, imageCount > 0, permitsSubset {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        Text("profile.caseSubset.choose")
+                            .cyText(.label)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .padding(.horizontal, CYDS.Space.x4)
+                            .accessibilityAddTraits(.isHeader)
+                        CYGroupedCard {
+                            CYCardRow(systemImage: nil, title: "profile.caseSubset.remaining") {
+                                Text(verbatim: String(retainedIndices.count))
+                                    .cyText(.bodyCompact, monospacedDigit: true)
+                                    .foregroundStyle(CYDS.Tone.text2)
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("profile.caseSubset.remaining")
+                            ForEach(originalIndices, id: \.self) { index in
+                                Toggle(isOn: Binding(get: { retainedIndices.contains(index) }, set: { keep in
+                                    if keep { retainedIndices = Array(Set(retainedIndices + [index])).sorted() }
+                                    else { retainedIndices.removeAll { $0 == index } }
+                                })) {
+                                    LabeledContent("profile.caseSubset.originalImage", value: String(index + 1))
+                                        .cyText(.bodyCompact)
+                                }
+                                .padding(.horizontal, CYDS.Space.x4)
+                                .frame(minHeight: CYLiquid.rowHeight)
+                                .accessibilityIdentifier("profile.caseSubset.keep.\(index)")
+                            }
+                            if let reader {
+                                NativeMediaGalleryEntry(sources: ProfileCasePortfolio(casePics: edit.snapshot.casePics).images,
+                                    scope: edit.id, titleKey: "profile.case.images", reader: reader)
+                                    .padding(.horizontal, CYDS.Space.x4)
+                                    .padding(.vertical, CYDS.Space.x2)
+                            }
+                        }
                     }
                 }
             }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x4)
         }
+        .cyLiquidCanvas()
         .appNavigationTitle("profile.caseRemoval.title").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {

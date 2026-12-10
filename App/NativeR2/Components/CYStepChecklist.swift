@@ -123,15 +123,13 @@ struct CYStepChecklist<Result: View>: View {
             Spacer(minLength: CYSpacing.sm)
             if let onStart, step.state != .locked, step.startable {
                 if isCurrent {
+                    // v3 §5: the current step's start is the capsule primary; other startable steps are secondary.
                     Button(startTitle) { onStart(step.id) }
-                        .buttonStyle(.borderedProminent)
-                        .tint(tint)
-                        .controlSize(.small)
+                        .buttonStyle(.cy(.primary, fullWidth: false))
                         .accessibilityLabel(Text(startTitle) + Text(verbatim: " · " + step.title))
                 } else {
                     Button(startTitle) { onStart(step.id) }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityLabel(Text(startTitle) + Text(verbatim: " · " + step.title))
                 }
             }

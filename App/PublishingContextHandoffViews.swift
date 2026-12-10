@@ -181,12 +181,8 @@ struct PublishingFormSurface: ViewModifier {
                     ProjectSubmissionEvidenceView(acknowledgment: acknowledgment, currentVerificationConfigured: canVerifyRelease)
                 }
                 Section {
-                    Button { if let capture { lifecycle.finish(capture, action: close) } } label: {
-                        Text("action.done").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.cy(.primary, .l))
-                    .disabled(capture == nil)
-                    .accessibilityIdentifier("projectSubmission.done")
+                    doneButton(capture: capture)
+                        .accessibilityIdentifier("projectSubmission.done")
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                 }
@@ -197,6 +193,14 @@ struct PublishingFormSurface: ViewModifier {
             .accessibilityIdentifier("projectSubmission.receipt")
             .interactiveDismissDisabled()
         } else { legacyResult(capture: capture) }
+    }
+    /// The receipt's one white primary (std-refs §5), shared by the bundle and the legacy receipt.
+    private func doneButton(capture: UUID?) -> some View {
+        Button { if let capture { lifecycle.finish(capture, action: close) } } label: {
+            Text("action.done").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.cy(.primary, .l))
+        .disabled(capture == nil)
     }
     private func legacyResult(capture: UUID?) -> some View {
         List {
@@ -214,11 +218,7 @@ struct PublishingFormSurface: ViewModifier {
             }
             if !canNavigate {
                 Section {
-                    Button { if let capture { lifecycle.finish(capture, action: close) } } label: {
-                        Text("action.done").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.cy(.primary, .l))
-                    .disabled(capture == nil)
+                    doneButton(capture: capture)
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                 }

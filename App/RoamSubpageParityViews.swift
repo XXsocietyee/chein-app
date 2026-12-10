@@ -155,7 +155,7 @@ enum RoamHistoryToolDestination: Hashable {
             if privateTools != nil {
                 toolButton(.export, "roamSub.w208.history.tool.export", "arrow.down.doc", id: "roamSub.w208.history.tool.export", accessibilityLabel: "roamSub.w208.history.tool.exportLabel")
             }
-        }.buttonStyle(QuestifyCardButtonStyle())
+        }.buttonStyle(CYPressableStyle())
     }
     private func toolButton(_ destination: RoamHistoryToolDestination, _ key: LocalizedStringKey, _ symbol: String, id: String, accessibilityLabel: LocalizedStringKey? = nil) -> some View {
         Button { openTool(destination) } label: { tool(key, symbol) }
@@ -234,22 +234,22 @@ struct RoamShareCardParityFooter: View {
                 VStack(alignment: .leading) {
                     if let percent = record.explorePct { Text(verbatim: "\(percent)%").cyText(.cardTitle, monospacedDigit: true) }
                     else { Text(verbatim: "--%").cyText(.cardTitle, monospacedDigit: true).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)) }
-                    Text("roamSub.w208.share.explore").cyText(.caption).foregroundStyle(.secondary)
+                    Text("roamSub.w208.share.explore").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
                 }.accessibilityElement(children: .combine).accessibilityIdentifier("roamSub.w208.share.explore")
                 VStack(alignment: .leading) {
                     Text(verbatim: record.shops.map(String.init) ?? "—").cyText(.cardTitle, monospacedDigit: true)
                         .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: record.shops.map(String.init)))
-                    Text("roamSub.w208.share.lit").cyText(.caption).foregroundStyle(.secondary)
+                    Text("roamSub.w208.share.lit").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
                 }.accessibilityElement(children: .combine).accessibilityIdentifier("roamSub.w208.share.lit")
                 if record.footprintCount > 0 {
                     VStack(alignment: .leading) {
                         Text(verbatim: String(record.footprintCount)).cyText(.cardTitle, monospacedDigit: true)
-                        Text("roamSub.w208.share.footprints").cyText(.caption).foregroundStyle(.secondary)
+                        Text("roamSub.w208.share.footprints").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
                     }.accessibilityElement(children: .combine).accessibilityIdentifier("roamSub.w208.share.footprints")
                 }
             }
             // MP session `ss-card-brand`: 城瘾 · CityFog.
-            Text("roamSub.w208.share.brand.session").cyText(.meta, weight: .semibold).foregroundStyle(.secondary)
+            Text("roamSub.w208.share.brand.session").cyText(.meta, weight: .semibold).foregroundStyle(CYDS.Tone.text2)
         }
     }
 }
@@ -257,7 +257,7 @@ struct RoamShareCardParityFooter: View {
 struct RoamShareLinkDormantNotice: View {
     var body: some View {
         Label("roamSub.w208.share.linkNotGenerated", systemImage: "link.badge.plus")
-            .cyText(.meta).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .cyText(.meta).foregroundStyle(CYDS.Tone.text2).fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("roamSub.w208.share.linkNotGenerated")
     }
 }
@@ -361,7 +361,7 @@ struct RoamShareLinkDormantNotice: View {
             ForEach(Array(snapshot.pois.enumerated()), id: \.offset) { _, place in
                 HStack(spacing: CYSpacing.md) {
                     Image(systemName: place.cat == "merchant" ? "storefront" : (place.cat == "park" ? "leaf" : "mappin"))
-                        .font(.title3).foregroundStyle(.secondary)
+                        .font(.title3).foregroundStyle(CYDS.Tone.text2)
                         .frame(width: 32).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: place.name).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
@@ -387,7 +387,7 @@ struct RoamShareLinkDormantNotice: View {
             .accessibilityLabel(Text("roam.experience.routeSketch"))
         } else {
             // Scene empty route (not the share-card tip): 这次没有记录到连续轨迹.
-            G8JS.text("g8js.session.noTrack").cyText(.meta).foregroundStyle(.secondary)
+            G8JS.text("g8js.session.noTrack").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                 .accessibilityIdentifier("roamSub.w208.shared.noTrack")
         }
     }
@@ -441,7 +441,7 @@ struct RoamShareLinkDormantNotice: View {
         VStack(alignment: .leading, spacing: 10) {
             // G8-journey S: MP scene-roam-poi-detail wxml:8 `官方据点 · 免费地点挑战` for a node without a merchant.
             if node.merchantId == nil {
-                G8JS.text("g8js.poi.role").cyText(.meta).foregroundStyle(.secondary).accessibilityIdentifier("g8js.poi.role")
+                G8JS.text("g8js.poi.role").cyText(.meta).foregroundStyle(CYDS.Tone.text2).accessibilityIdentifier("g8js.poi.role")
             }
             Text("roamSub.w208.poi.badge").cyText(.meta, weight: .semibold).foregroundStyle(.tint)
             // MP wxml:38 `node.templateTitle || node.name || '—'`.
@@ -449,7 +449,7 @@ struct RoamShareLinkDormantNotice: View {
             if card.offline {
                 // MP wxml:39 节点已下线，保留历史记录(，已打卡待核销的券仍可出码领取).
                 G8JS.text(card.offlineKeepsVoucher ? "g8js.poi.offlineVoucher" : "g8js.poi.offline")
-                    .cyText(.bodyCompact).foregroundStyle(.secondary).accessibilityIdentifier("roamSub.w208.poi.offline")
+                    .cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2).accessibilityIdentifier("roamSub.w208.poi.offline")
             }
             HStack(spacing: 0) {
                 // MP wxml:40: a photo node says 到场拍照，观察答题，收藏勋章 instead of the method label.
@@ -459,17 +459,17 @@ struct RoamShareLinkDormantNotice: View {
             if node.photoRequired {
                 // MP wxml:41-42: the photo brief, then the privacy line.
                 if let brief = G8JSPOINodeLines.photoBrief(node) { Text(verbatim: brief).cyText(.bodyCompact) }
-                G8JS.text("g8js.poi.photoPrivacy").cyText(.meta).foregroundStyle(.secondary)
+                G8JS.text("g8js.poi.photoPrivacy").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
             }
             if let badgeKey = G8JSPOINodeLines.badgeKey(node) {
                 // MP wxml:45: the badge line for a node with a badge code.
-                G8JS.text(LocalizedStringKey(badgeKey)).cyText(.meta).foregroundStyle(.secondary).accessibilityIdentifier("g8js.poi.badgeLine")
+                G8JS.text(LocalizedStringKey(badgeKey)).cyText(.meta).foregroundStyle(CYDS.Tone.text2).accessibilityIdentifier("g8js.poi.badgeLine")
             }
             if showsFavorite {
                 Label(LocalizedStringKey(node.favorited ? "roamSub.w208.poi.favorited" : "roamSub.w208.poi.favorite"), systemImage: node.favorited ? "heart.fill" : "heart")
-                    .cyText(.bodyCompact).foregroundStyle(.secondary).accessibilityIdentifier("roamSub.w208.poi.favoriteState")
+                    .cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2).accessibilityIdentifier("roamSub.w208.poi.favoriteState")
             }
-            if node.coordinate == nil { Label("roamSub.w208.poi.noNavigation", systemImage: "location.slash").cyText(.bodyCompact).foregroundStyle(.secondary) }
+            if node.coordinate == nil { Label("roamSub.w208.poi.noNavigation", systemImage: "location.slash").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2) }
             // 投一张 is hidden: this card has no stamp-exchange coordinator to send with, so the
             // flow could only end on a disabled send button.
             if card.primary == .showVoucher {
@@ -482,7 +482,7 @@ struct RoamShareLinkDormantNotice: View {
                 Label { G8JS.text(LocalizedStringKey(G8JSPOINodeLines.statusKey(card.primary))) } icon: {
                     Image(systemName: card.primary == .completed ? "checkmark.seal" : "lock")
                 }
-                    .cyText(.bodyMedium).foregroundStyle(.secondary)
+                    .cyText(.bodyMedium).foregroundStyle(CYDS.Tone.text2)
                     .accessibilityIdentifier("roamSub.w208.poi.primary")
             }
         }.accessibilityElement(children: .contain).accessibilityIdentifier("roamSub.w208.poi.node")
@@ -576,7 +576,7 @@ struct RoamPOIMissingView: View {
             VStack(alignment: .leading, spacing: 18) {
                 // RSTAMP-5: the kind title is the inline nav title only; the content keeps the `date · place` line.
                 HStack(spacing: 4) { Text(verbatim: RoamStampSlip.dateLabel(openedAt, locale: locale) + " ·"); placeText }
-                    .cyText(.meta).foregroundStyle(.secondary)
+                    .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                     .accessibilityElement(children: .combine).accessibilityIdentifier("roamSub.w208.stamp.header")
                 if let receipt { RoamStampSlipView(slip: RoamStampSlip(receipt), place: placeText, openedAt: openedAt) }
                 else { writeStep }
@@ -610,7 +610,7 @@ struct RoamPOIMissingView: View {
                 .frame(maxWidth: .infinity).accessibilityHidden(true)
             // MP `sghint`: 把它拖进信箱，或点下面 / 松手，投进去.
             Text(LocalizedStringKey(boxArmed ? "roamSub.w208.stamp.releaseHint" : "roamSub.w208.stamp.dragHint"))
-                .cyText(.meta).foregroundStyle(.secondary)
+                .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("roamSub.w208.stamp.hint")
             Button {
@@ -620,7 +620,7 @@ struct RoamPOIMissingView: View {
                 .accessibilityIdentifier("roamSub.w208.stamp.send")
             if failed { Text("roamSub.w208.stamp.retry").cyText(.bodyCompact).foregroundStyle(CYColor.dangerText).accessibilityIdentifier("roamSub.w208.stamp.failed") }
             if exchange == nil && fixtureReceipt == nil && !RoamExperienceCapabilities.stampExchange {
-                Text("roamSub.w208.stamp.dormant").cyText(.meta).foregroundStyle(.secondary)
+                Text("roamSub.w208.stamp.dormant").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("roamSub.w208.stamp.dormant")
             }
         }
@@ -699,9 +699,9 @@ struct RoamPOIMissingView: View {
                 .frame(width: 64, height: 64).clipShape(shape)
                 .accessibilityHidden(true)
         } else {
-            Image(systemName: "camera").font(.title2).foregroundStyle(.secondary)
+            Image(systemName: "camera").font(.title2).foregroundStyle(CYDS.Tone.text2)
                 .frame(width: 64, height: 64)
-                .overlay(shape.strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4, 3])).foregroundStyle(.secondary))
+                .overlay(shape.strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4, 3])).foregroundStyle(CYDS.Tone.text2))
                 .accessibilityHidden(true)
         }
     }
@@ -753,7 +753,7 @@ struct RoamPOIMissingView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     if let reason = slip.reason { Text(verbatim: reason).cyText(.cardTitle) }
                     else { Text("roamSub.w208.stamp.noTicket").cyText(.cardTitle) }
-                    Text("roamSub.w208.stamp.noTicketHint").foregroundStyle(.secondary)
+                    Text("roamSub.w208.stamp.noTicketHint").foregroundStyle(CYDS.Tone.text2)
                 }.accessibilityElement(children: .combine).accessibilityIdentifier("roamSub.w208.stamp.noExchange")
             } else {
                 paper.offset(y: torn ? 0 : pull)
@@ -766,15 +766,15 @@ struct RoamPOIMissingView: View {
                         withAnimation(reduceMotion ? nil : .spring) { pull = 0 }
                     })
                 if !torn {
-                    Text("roamSub.w208.stamp.tearHint").cyText(.bodyCompact).foregroundStyle(.secondary)
+                    Text("roamSub.w208.stamp.tearHint").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
                     if plainControls {
                         Button("roamSub.w208.stamp.tear") { torn = true }.accessibilityIdentifier("roamSub.w208.stamp.tear")
                     }
                 } else if !revealed {
-                    Text("roamSub.w208.stamp.scratchHint").cyText(.bodyCompact).foregroundStyle(.secondary)
+                    Text("roamSub.w208.stamp.scratchHint").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
                     Button("roamSub.w208.stamp.scratch") { revealed = true }.accessibilityIdentifier("roamSub.w208.stamp.scratch")
                 } else {
-                    Text("roamSub.w208.stamp.takeHint").cyText(.bodyCompact).foregroundStyle(.secondary)
+                    Text("roamSub.w208.stamp.takeHint").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
                 }
             }
             Button {
@@ -782,7 +782,7 @@ struct RoamPOIMissingView: View {
             } label: { Text("roamSub.w208.stamp.done").frame(maxWidth: .infinity, minHeight: 44) }
                 .buttonStyle(.cy(.primary, .l, fullWidth: false)).disabled(slip.got && !revealed)
                 .accessibilityIdentifier("roamSub.w208.stamp.done")
-            if slip.got && !revealed { Text("roamSub.w208.stamp.revealFirst").cyText(.meta).foregroundStyle(.secondary) }
+            if slip.got && !revealed { Text("roamSub.w208.stamp.revealFirst").cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
         }
         .cyAnimation(CYMotion.smooth, value: torn)
         .cyAnimation(CYMotion.smooth, value: revealed)
@@ -799,23 +799,23 @@ struct RoamPOIMissingView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("roamSub.w208.stamp.departure").cyText(.caption).foregroundStyle(.secondary)
+                    Text("roamSub.w208.stamp.departure").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
                     place.cyText(.cardTitle)
                     Text(openedAt, format: .dateTime.hour().minute()).cyText(.meta)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text("roamSub.w208.stamp.serialLabel").cyText(.caption).foregroundStyle(.secondary)
+                    Text("roamSub.w208.stamp.serialLabel").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
                     // MP .sgslip__od-r: 签号 + the number only.
                     Text(verbatim: slip.serial).cyText(.sectionTitle, monospacedDigit: true).accessibilityIdentifier("roamSub.w208.stamp.serial")
                 }
             }
             Divider()
             HStack {
-                VStack(alignment: .leading) { Text("roamSub.w208.stamp.leftBy").cyText(.caption).foregroundStyle(.secondary); Text("roamSub.w208.stamp.someone").cyText(.meta) }
+                VStack(alignment: .leading) { Text("roamSub.w208.stamp.leftBy").cyText(.caption).foregroundStyle(CYDS.Tone.text2); Text("roamSub.w208.stamp.someone").cyText(.meta) }
                 Spacer()
                 VStack(alignment: .leading) {
-                    Text("roamSub.w208.stamp.leftAt").cyText(.caption).foregroundStyle(.secondary)
+                    Text("roamSub.w208.stamp.leftAt").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
                     Text(verbatim: slip.leftAtText(locale: locale) ?? "—").cyText(.meta, monospacedDigit: true)
                         .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: slip.leftAtText(locale: locale)))
                 }
@@ -826,7 +826,7 @@ struct RoamPOIMissingView: View {
                 RoamStampSlipSaveRow(torn: torn, pictureURL: slip.pictureURL)
                 Divider()
             }
-            Text("roamSub.w208.stamp.forYou").cyText(.caption).foregroundStyle(.secondary)
+            Text("roamSub.w208.stamp.forYou").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
             ZStack {
                 Group {
                     if let caption = slip.caption { Text(verbatim: caption) } else { Text("roamSub.w208.stamp.noCaption") }

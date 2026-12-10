@@ -218,6 +218,8 @@ extension ProfileLocalCoverOwner {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .cyLiquidCanvas()
             .background(RetainedImagePresenterHost(host: model.pickerHost).frame(width: 0, height: 0))
             .appNavigationTitle("profile.localCover.title").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) {

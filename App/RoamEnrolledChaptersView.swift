@@ -174,7 +174,7 @@ import SwiftUI
                             guard viewModel.isVisible, target == nil else { return }
                             target = model.select(registrationID: ticket.id, snapshotID: snapshot.id)
                         } label: { RoamEnrolledChapterRow(ticket: ticket) }
-                            .buttonStyle(QuestifyCardButtonStyle()).questifyCardListRow()
+                            .buttonStyle(CYPressableStyle()).questifyCardListRow()
                             .disabled(model.isLoading)
                             .accessibilityIdentifier("roam.chapters.row.\(ticket.id)")
                     } else {
@@ -187,7 +187,7 @@ import SwiftUI
                 CYSkeleton(variant: .ticket, label: "ticketWallet.loading").listRowBackground(Color.clear)
             }
             } else { CYSkeleton(variant: .ticket, label: "ticketWallet.loading").listRowBackground(Color.clear) }
-        }.cyGroupedSurface().navigationTitle("roam.chapters.title").navigationBarTitleDisplayMode(.inline)
+        }.cyGroupedSurface().scrollContentBackground(.hidden).cyLiquidCanvas().navigationTitle("roam.chapters.title").navigationBarTitleDisplayMode(.inline)
             .onAppear { viewModel.appear(foreground: isForeground) }
             .onDisappear { viewModel.disappear(preservingSnapshot: target != nil) }
             .onChange(of: scenePhase) { _, phase in
@@ -218,7 +218,7 @@ struct RoamEnrolledChapterRow: View {
                 }
                 if showsActionNotice {
                     Label(LocalizedStringKey("ticketWallet.action." + ticket.action.rawValue), systemImage: "info.circle")
-                        .cyText(.bodyCompact).foregroundStyle(.secondary)
+                        .cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
                 }
             }
             Spacer(minLength: 0)
