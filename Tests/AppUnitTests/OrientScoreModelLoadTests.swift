@@ -60,27 +60,27 @@ import XCTest
     }
 
     func testServerRefusalsUseTheMiniProgramTitles() async {
-        let missing = OrientScoreModel(loader: { throw failure(code: "ORIENT_NOT_FOUND", status: 404) })
+        let missing = OrientScoreModel(loader: { throw self.failure(code: "ORIENT_NOT_FOUND", status: 404) })
         await missing.load()
         XCTAssertEqual(missing.state, .empty)
         XCTAssertFalse(missing.needsSignIn)
 
-        let disabled = OrientScoreModel(loader: { throw failure(code: "ORIENT_SCORING_DISABLED", status: 200) })
+        let disabled = OrientScoreModel(loader: { throw self.failure(code: "ORIENT_SCORING_DISABLED", status: 200) })
         await disabled.load()
         XCTAssertEqual(disabled.readIssue, .disabled)
         guard case .failed(_, let retryable) = disabled.state else { return XCTFail("expected failed") }
         XCTAssertTrue(retryable)
 
-        let otherAccount = OrientScoreModel(loader: { throw failure(code: "ORIENT_LOGIN_REQUIRED", status: 401) })
+        let otherAccount = OrientScoreModel(loader: { throw self.failure(code: "ORIENT_LOGIN_REQUIRED", status: 401) })
         await otherAccount.load()
         XCTAssertEqual(otherAccount.readIssue, .ownAccount)
         XCTAssertFalse(otherAccount.needsSignIn)
 
-        let badLink = OrientScoreModel(loader: { throw failure(code: "ORIENT_BAD_REQUEST", status: 400) })
+        let badLink = OrientScoreModel(loader: { throw self.failure(code: "ORIENT_BAD_REQUEST", status: 400) })
         await badLink.load()
         XCTAssertEqual(badLink.readIssue, .badEntry)
 
-        let offline = OrientScoreModel(loader: { throw failure(code: "ORIENT_UNKNOWN", status: 500) })
+        let offline = OrientScoreModel(loader: { throw self.failure(code: "ORIENT_UNKNOWN", status: 500) })
         await offline.load()
         XCTAssertEqual(offline.readIssue, .offline)
     }

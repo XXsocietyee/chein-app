@@ -101,7 +101,7 @@ import Core
         XCTAssertFalse(model.contains("permitsReservationDispatch: Bool { true }"))
     }
 
-    func testCancelFactoryStillGatedByDefault() throws {
+    @MainActor func testCancelFactoryStillGatedByDefault() throws {
         let canceler = FreeExploreCancelFactory.makeCanceler()
         XCTAssertTrue(canceler is GatedFreeExploreReservationCanceler)
         let text = try source("App/FreeExploreCancelFactory.swift")
