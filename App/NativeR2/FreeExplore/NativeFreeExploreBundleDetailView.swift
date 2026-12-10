@@ -123,7 +123,7 @@ enum NativeFreeExploreBundleState: Equatable {
         if item.unitsPerHolder > 0 {
             units = appLocalized("freeBundle.catalog.unitsPerHolder \(item.unitsPerHolder)", locale: locale)
         } else {
-            units = "每人" + appLocalized("freeBundle.catalog.unitsUnknown", locale: locale)
+            units = appLocalized("freeBundle.catalog.unitsUnknownPerPerson", locale: locale)
         }
         return name + " · " + units
     }
