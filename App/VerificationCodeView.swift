@@ -29,6 +29,8 @@ extension EnvironmentValues {
     @State private var operation: Task<Void, Never>?
     /// Multi-seat ticket: the seat picked in the choice state (MP scene-qr-ticket `seatInput`).
     @State private var pickedSeat = 1
+    /// City voucher: a live (or loading) code was cleared by the pause, so it comes back on return (MP pageLifetimes.show).
+    @State private var reissueOnActive = false
     var body: some View {
         if embeddedQRSide != nil { lifecycle(stack) } else if model.target.kind == .cityVoucher, autoIssue {
             // RCODE-3: the node name is the system inline title (MP 据点核销码 nav title), not a heading in the content.
@@ -75,6 +77,12 @@ extension EnvironmentValues {
         view.privacySensitive()
         .task(id: scenePhase) {
             guard scenePhase == .active else { cancel(); return }
+            // MP scene-qr-citynode pageLifetimes.show: back on screen, a code that was showing returns by itself. The native
+            // code was erased on hide, so it is issued again (same approval gate); an error or review state still waits.
+            if autoIssue, model.target.kind == .cityVoucher, model.phase == .paused, reissueOnActive {
+                reissueOnActive = false
+                run { await model.present() }
+            }
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
                 await model.tick()
@@ -149,9 +157,10 @@ extension EnvironmentValues {
                     Text(LocalizedStringKey(phaseKey))
                 }
             }
-        } else if [.failed, .invalid].contains(model.phase), model.target.kind == .cityVoucher, autoIssue {
+        } else if [.failed, .invalid, .unavailable].contains(model.phase), model.target.kind == .cityVoucher, autoIssue {
             // mp-roam r3 (MP components/cy/qr-voucher `qr__error`: icon + errorText + 重试, nothing else on the card):
             // the same ContentUnavailableView error pattern as the entry code, the MP error line as its title.
+            // pp11: MP scene-qr-citynode turns every non-OK issue answer into this error with 重试, so 暂不能出码 joins it.
             ContentUnavailableView {
                 Label(LocalizedStringKey(phaseKey), systemImage: "qrcode")
                     .accessibilityIdentifier("verificationCode.phase")
@@ -205,7 +214,10 @@ extension EnvironmentValues {
     private func run(_ work: @escaping @MainActor () async -> Void) {
         operation?.cancel(); operation = Task { await work() }
     }
-    private func cancel() { operation?.cancel(); operation = nil; model.pause() }
+    private func cancel() {
+        if model.phase != .paused { reissueOnActive = model.phase == .ready || model.phase == .loading }
+        operation?.cancel(); operation = nil; model.pause()
+    }
 }
 
 @MainActor private struct VerificationLocalQRCode: View {
