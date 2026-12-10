@@ -316,40 +316,20 @@ import SwiftUI
         .padding(.horizontal, CYDS.Space.pageX)
     }
 
+    /// Liquid Dark (12-10): the search pill (`CYSearchPill`, refs 1698 / 1699): magnifier, hairline capsule, fill on focus.
     private var inlineSearchField: some View {
-        HStack(spacing: CYDS.Space.x2) {
-            Image(systemName: "magnifyingglass")
-                .cyText(.body)
-                .foregroundStyle(CYDS.Tone.text2)
-                .accessibilityHidden(true)
-            TextField(
-                "",
-                text: Binding(
-                    get: { searchModel.keyword },
-                    set: { searchModel.keyword = $0 }
-                ),
-                prompt: Text(LocalizedStringKey(SearchDiscoveryFilterParity.searchPromptKey(onResults: usesResultPrompt))).foregroundStyle(CYDS.Tone.text2)
-            )
-            .cyText(.bodyCompact)
-            .foregroundStyle(CYDS.Tone.text)
-            .submitLabel(.search)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .onSubmit { searchModel.submit() }
-            .accessibilityIdentifier("searchMap.searchField")
-            if !searchModel.keyword.isEmpty {
-                Button { setKeyword("") } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .cyText(.meta)
-                        .foregroundStyle(CYDS.Tone.text2)
+        CYSearchPill(
+            prompt: Text(LocalizedStringKey(SearchDiscoveryFilterParity.searchPromptKey(onResults: usesResultPrompt))),
+            text: Binding(
+                get: { searchModel.keyword },
+                // Typing edits the keyword only; clearing (⊗) also resets the filter, as the old ✕ did.
+                set: { value in
+                    if value.isEmpty { setKeyword("") } else { searchModel.keyword = value }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("search.r3.history.clearAll"))
-            }
-        }
-        .padding(.horizontal, CYDS.Space.x3)
-        .frame(maxWidth: .infinity, minHeight: CYDS.Size.control)
-        .background(CYDS.Tone.raised, in: Capsule())
+            ),
+            identifier: "searchMap.searchField",
+            onSubmit: { searchModel.submit() }
+        )
     }
 
     private var inlineFilterButton: some View {
@@ -810,23 +790,19 @@ import SwiftUI
                 }
             }
             if value.showsEmptyState(for: selectedKind, isLoading: loading) {
-                CYGroupedSectionCard {
-                    ContentUnavailableView {
-                        Label {
-                            Text("globalSearch.empty").accessibilityIdentifier("searchMap.empty")
-                        } icon: {
-                            Image(systemName: "magnifyingglass")
-                        }
-                    } description: {
-                        // G8-pages home-search: MP search2/result cy-empty is 没有找到 with `sub=""` (no tip line).
-                        EmptyView()
-                    } actions: { CYStateActions {
-                        // mp-states r3: the MP footer 刷新 sits inside the empty state (one action), not as a separate row.
-                        Button("searchMap.refreshResults") { Task { await search() } }
-                            .buttonStyle(.cy(.secondary, fullWidth: false))
-                            .accessibilityIdentifier("searchMap.refreshResults")
-                    } }
+                // Liquid Dark (12-10, ref 1685): the hairline empty card. G8-pages home-search: MP search2/result cy-empty
+                // is 没有找到 with `sub=""` (no tip line); mp-states r3: its one action is the MP footer 刷新.
+                CYLiquidEmptyState(
+                    systemImage: "magnifyingglass",
+                    title: "globalSearch.empty",
+                    actionTitle: "searchMap.refreshResults",
+                    showsOr: false,
+                    titleIdentifier: "searchMap.empty",
+                    actionIdentifier: "searchMap.refreshResults"
+                ) {
+                    _ = Task { await search() }
                 }
+                .padding(.horizontal, CYDS.Space.pageX)
             }
             if !visible.isEmpty {
                 VStack(spacing: CYDS.Space.x3) {

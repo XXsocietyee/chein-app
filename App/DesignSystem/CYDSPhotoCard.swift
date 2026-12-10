@@ -314,7 +314,8 @@ struct CYGroupedSectionCard<Content: View>: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(CYDS.Space.x4)
-            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            // Liquid Dark (12-10): grouped cards take the 24 pt Liquid card radius.
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Liquid.cardRadius, style: .continuous))
         }
         .padding(.horizontal, CYDS.Space.pageX)
     }
@@ -371,11 +372,13 @@ struct CYAmbientGlow: View {
     let color: Color
     var radius: CGFloat = 140
     var opacity: Double = 0.28
+    /// Where the light pools. The Liquid canvas puts it low and centre (`CYLiquidCanvas`).
+    var center: UnitPoint = .center
 
     var body: some View {
         RadialGradient(
             colors: [color.opacity(opacity), color.opacity(opacity * 0.35), .clear],
-            center: .center,
+            center: center,
             startRadius: 4,
             endRadius: radius
         )

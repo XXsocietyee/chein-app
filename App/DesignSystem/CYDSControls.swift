@@ -518,11 +518,9 @@ private struct OptionalAccessibilityID: ViewModifier {
 
 // MARK: - Revolut iOS 26 Form Field & Compact Info Sheet
 
-/// Revolut-style 4-state dark rounded input capsule (`IMG_1694/1696/1701/1710`):
-/// 1. Unfocused empty: `CYDS.Tone.card` (`#1C1C1E`)
-/// 2. Focused active: `CYDS.Tone.fieldFocused` (`#3A3A3C`), floating top-left inline label, trailing circular `×` clear button
-/// 3. Filled unfocused: `CYDS.Tone.card` (`#1C1C1E`) + bottom-right `N/max` character counter
-/// 4. Error state: `CYDS.Tone.fieldError` (`#451412`) + trailing red-tinted `×` + bottom-left `ⓘ <errorMessage>`
+/// Revolut-style 4-state dark input (`IMG_1694/1696/1701/1710`). Liquid Dark (12-10): drawn by `CYPillField`, the
+/// one field implementation (58 pt capsule, floating label, focus brightens the fill, ⊗ while focused, red-tinted
+/// error, helper and "n/max" counter). Kept for its call sites; new code uses `CYPillField`.
 struct CYRevolutField: View {
     let label: String
     @Binding var text: String
@@ -533,107 +531,23 @@ struct CYRevolutField: View {
     var helperText: String? = nil
     var keyboard: UIKeyboardType = .default
 
-    @FocusState private var isFocused: Bool
-    @State private var clearTick = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var hasError: Bool {
-        if let errorMessage, !errorMessage.isEmpty { return true }
-        if let maxLength, text.count > maxLength { return true }
-        return false
-    }
-
     private var resolvedHelper: String? {
         if let helper, !helper.isEmpty { return helper }
         if let helperText, !helperText.isEmpty { return helperText }
         return nil
     }
 
-    private var showsFloatingLabel: Bool {
-        isFocused || !text.isEmpty
-    }
-
-    private var showsClearButton: Bool {
-        (isFocused || hasError) && !text.isEmpty
-    }
-
-    private var fieldFill: Color {
-        if hasError { return CYDS.Tone.fieldError }
-        return isFocused ? CYDS.Tone.fieldFocused : CYDS.Tone.card
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-            HStack(spacing: CYDS.Space.x2) {
-                VStack(alignment: .leading, spacing: 2) {
-                    if showsFloatingLabel {
-                        Text(verbatim: label)
-                            .cyText(.caption)
-                            .foregroundStyle(hasError ? CYDS.Tone.danger : CYDS.Tone.text2)
-                            .transition(.opacity)
-                    }
-                    TextField(
-                        "",
-                        text: $text,
-                        prompt: Text(verbatim: showsFloatingLabel ? placeholder : label)
-                            .foregroundStyle(CYDS.Tone.text3)
-                    )
-                    .cyText(.body)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .keyboardType(keyboard)
-                    .focused($isFocused)
-                }
-                if showsClearButton {
-                    Button {
-                        clearTick += 1
-                        text = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .cyText(.body)
-                            .foregroundStyle(hasError ? CYDS.Tone.danger : CYDS.Tone.text3)
-                            .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("action.close"))
-                }
-            }
-            .padding(.horizontal, CYDS.Space.x4)
-            .padding(.vertical, CYDS.Space.x3)
-            .frame(minHeight: 58)
-            .background(fieldFill, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-            .animation(reduceMotion ? nil : CYMotion.snappy, value: isFocused)
-            .animation(reduceMotion ? nil : CYMotion.snappy, value: hasError)
-            .sensoryFeedback(.selection, trigger: clearTick)
-
-            footerRow
-        }
-    }
-
-    private var footerRow: some View {
-        HStack(spacing: CYDS.Space.x2) {
-            if let errorMessage, !errorMessage.isEmpty {
-                Label {
-                    Text(verbatim: errorMessage)
-                } icon: {
-                    Image(systemName: "info.circle")
-                        .accessibilityHidden(true)
-                }
-                .cyText(.caption)
-                .foregroundStyle(CYDS.Tone.danger)
-            } else if let resolvedHelper {
-                Text(verbatim: resolvedHelper)
-                    .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.text3)
-            }
-            Spacer(minLength: 0)
-            if let maxLength {
-                Text(verbatim: "\(text.count)/\(maxLength)")
-                    .cyText(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(text.count > maxLength ? CYDS.Tone.danger : CYDS.Tone.text3)
-            }
-        }
-        .padding(.horizontal, CYDS.Space.x1)
+        CYPillField(
+            verbatim: label,
+            text: $text,
+            placeholder: placeholder,
+            helper: resolvedHelper,
+            error: errorMessage,
+            maxLength: maxLength,
+            limitsInput: false
+        )
+        .keyboardType(keyboard)
     }
 }
 
@@ -673,8 +587,9 @@ struct CYRevolutInfoSheet: View {
     }
 }
 
-/// Revolut-style multi-line 4-state text area:
-/// empty dark (`#1C1C1E`) → focused bright (`#3A3A3C`) + floating label + clear `×` → deep-red error (`#451412`) + `ⓘ` + char count.
+/// Revolut-style multi-line 4-state text area: empty dark → focused bright + clear `×` → red-tinted error + char count.
+/// Liquid Dark (12-10): a 28-radius card (multi-line sections, ref 1682) with the Liquid error fill and
+/// `exclamationmark.circle`.
 struct CYRevolutTextArea: View {
     let label: String
     @Binding var text: String
@@ -706,7 +621,7 @@ struct CYRevolutTextArea: View {
     }
 
     private var fieldFill: Color {
-        if hasError { return CYDS.Tone.fieldError }
+        if hasError { return CYDS.Liquid.fieldError }
         return isFocused ? CYDS.Tone.fieldFocused : CYDS.Tone.card
     }
 
@@ -716,7 +631,7 @@ struct CYRevolutTextArea: View {
                 HStack(spacing: CYDS.Space.x2) {
                     Text(verbatim: label)
                         .cyText(.caption)
-                        .foregroundStyle(hasError ? CYDS.Tone.danger : CYDS.Tone.text2)
+                        .foregroundStyle(hasError ? CYDS.Liquid.errorInk : CYDS.Tone.text2)
                     Spacer(minLength: 0)
                     if showsClearButton {
                         Button {
@@ -725,7 +640,7 @@ struct CYRevolutTextArea: View {
                         } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .cyText(.bodyCompact)
-                                .foregroundStyle(hasError ? CYDS.Tone.danger : CYDS.Tone.text3)
+                                .foregroundStyle(hasError ? CYDS.Liquid.errorInk : CYDS.Tone.text3)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(Text("action.close"))
@@ -748,9 +663,9 @@ struct CYRevolutTextArea: View {
                         .focused($isFocused)
                 }
             }
-            .padding(.horizontal, CYDS.Space.x4)
-            .padding(.vertical, CYDS.Space.x3)
-            .background(fieldFill, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .padding(.horizontal, CYDS.Liquid.margin + 2)
+            .padding(.vertical, CYDS.Space.x4)
+            .background(fieldFill, in: RoundedRectangle(cornerRadius: CYDS.Liquid.actionCardRadius, style: .continuous))
             .animation(reduceMotion ? nil : CYMotion.snappy, value: isFocused)
             .animation(reduceMotion ? nil : CYMotion.snappy, value: hasError)
             .sensoryFeedback(.selection, trigger: clearTick)
@@ -765,11 +680,11 @@ struct CYRevolutTextArea: View {
                 Label {
                     Text(verbatim: errorMessage)
                 } icon: {
-                    Image(systemName: "info.circle")
+                    Image(systemName: "exclamationmark.circle")
                         .accessibilityHidden(true)
                 }
                 .cyText(.caption)
-                .foregroundStyle(CYDS.Tone.danger)
+                .foregroundStyle(CYDS.Liquid.errorInk)
             } else if let resolvedHelper {
                 Text(verbatim: resolvedHelper)
                     .cyText(.caption)
@@ -780,15 +695,15 @@ struct CYRevolutTextArea: View {
                 Text(verbatim: "\(text.count)/\(maxLength)")
                     .cyText(.caption)
                     .monospacedDigit()
-                    .foregroundStyle(text.count > maxLength ? CYDS.Tone.danger : CYDS.Tone.text3)
+                    .foregroundStyle(text.count > maxLength ? CYDS.Liquid.errorInk : CYDS.Tone.text3)
             }
         }
         .padding(.horizontal, CYDS.Space.x1)
     }
 }
 
-/// Revolut iOS 26 6-digit OTP input (`IMG_1687`):
-/// 3+3 split rounded boxes with centered `–` separator and `#3A3A3C` active highlight (`CYDS.Tone.fieldFocused`).
+/// Revolut iOS 26 6-digit OTP input (`IMG_1687`). Liquid Dark (12-10): drawn by `CYCodeField` (16 pt cells split
+/// 3 – 3, brighter active cell with a caret, red-tinted error). Kept for its call sites; new code uses `CYCodeField`.
 struct CYRevolutOTPField: View {
     @Binding var code: String
     var length: Int = 6
@@ -796,101 +711,16 @@ struct CYRevolutOTPField: View {
     var helperText: String? = nil
     var onComplete: ((String) -> Void)? = nil
 
-    @FocusState private var isFocused: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var digits: [Character] { Array(code.prefix(length)) }
-
-    private var hasError: Bool {
-        if let errorMessage, !errorMessage.isEmpty { return true }
-        return false
-    }
-
-    private var activeIndex: Int {
-        min(digits.count, max(length - 1, 0))
-    }
-
-    private var splitPoint: Int {
-        length / 2
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            ZStack {
-                hiddenInput
-                HStack(spacing: CYDS.Space.x1 + 2) {
-                    ForEach(0..<splitPoint, id: \.self) { index in
-                        otpBox(at: index)
-                    }
-                    Text(verbatim: "–")
-                        .cyText(.sectionTitle, weight: .medium)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .accessibilityHidden(true)
-                    ForEach(splitPoint..<length, id: \.self) { index in
-                        otpBox(at: index)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-            }
-            .contentShape(Rectangle())
-            .onTapGesture { isFocused = true }
-            .animation(reduceMotion ? nil : CYMotion.snappy, value: isFocused)
-            .animation(reduceMotion ? nil : CYMotion.snappy, value: code)
-            .animation(reduceMotion ? nil : CYMotion.snappy, value: hasError)
-            .sensoryFeedback(.selection, trigger: code.count)
-
-            if let errorMessage, !errorMessage.isEmpty {
-                Label {
-                    Text(verbatim: errorMessage)
-                } icon: {
-                    Image(systemName: "info.circle")
-                        .accessibilityHidden(true)
-                }
-                .cyText(.caption)
-                .foregroundStyle(CYDS.Tone.danger)
-                .padding(.horizontal, CYDS.Space.x1)
-            } else if let helperText, !helperText.isEmpty {
+            CYCodeField(code: $code, length: length, verbatimError: errorMessage, onComplete: onComplete)
+            if errorMessage?.isEmpty ?? true, let helperText, !helperText.isEmpty {
                 Text(verbatim: helperText)
-                    .cyText(.caption)
+                    .cyText(.meta)
                     .foregroundStyle(CYDS.Tone.text3)
                     .padding(.horizontal, CYDS.Space.x1)
             }
         }
-    }
-
-    private var hiddenInput: some View {
-        TextField("", text: $code)
-            .keyboardType(.numberPad)
-            .textContentType(.oneTimeCode)
-            .focused($isFocused)
-            .frame(width: 1, height: 1)
-            .opacity(0.01)
-            .onChange(of: code) { _, newValue in
-                let cleaned = String(newValue.filter(\.isNumber).prefix(length))
-                if cleaned != newValue {
-                    code = cleaned
-                }
-                if cleaned.count == length {
-                    onComplete?(cleaned)
-                }
-            }
-    }
-
-    private func otpBox(at index: Int) -> some View {
-        let isActive = isFocused && index == activeIndex
-        let fill: Color = hasError
-            ? CYDS.Tone.fieldError
-            : (isActive ? CYDS.Tone.fieldFocused : CYDS.Tone.card)
-        let digitText = index < digits.count ? String(digits[index]) : ""
-        return ZStack {
-            RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
-                .fill(fill)
-            Text(verbatim: digitText)
-                .cyText(.sectionTitle, weight: .semibold, monospacedDigit: true)
-                .foregroundStyle(CYDS.Tone.text)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 56)
     }
 }
 
@@ -931,7 +761,8 @@ private struct CYRevolutPillPressStyle: ButtonStyle {
     }
 }
 
-/// Revolut-style rounded selector row (`IMG_1698` `Alaska ⌄`) that opens a `CYRevolutPickerSheet`.
+/// Revolut-style selector row (`IMG_1698` `Alaska ⌄`) that opens a `CYRevolutPickerSheet`. Liquid Dark (12-10): the
+/// 58 pt pill-field capsule with the Liquid press.
 struct CYRevolutPickerRow: View {
     let label: String
     let value: String?
@@ -961,13 +792,13 @@ struct CYRevolutPickerRow: View {
                     .foregroundStyle(CYDS.Tone.text3)
                     .accessibilityHidden(true)
             }
-            .padding(.horizontal, CYDS.Space.x4)
-            .padding(.vertical, CYDS.Space.x3)
-            .frame(minHeight: 58)
-            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-            .contentShape(Rectangle())
+            .padding(.horizontal, CYDS.Liquid.margin + 2)
+            .padding(.vertical, CYDS.Space.x2)
+            .frame(minHeight: CYDS.Liquid.fieldHeight)
+            .background(CYDS.Liquid.field, in: Capsule())
+            .contentShape(Capsule())
         }
-        .buttonStyle(CYListRowButtonStyle())
+        .buttonStyle(CYLiquidPressStyle())
     }
 }
 
@@ -1003,79 +834,32 @@ struct CYRevolutPickerSheet<ID: Hashable>: View {
         }
     }
 
+    /// Liquid Dark (12-10): the full-height `CYSearchSheet` (`1698`, `1701`): search pill + ✕ circle, the options in
+    /// one grouped card with no dividers, the selected one keeping the inset highlight.
     var body: some View {
-        VStack(spacing: CYDS.Space.x4) {
-            HStack(spacing: CYDS.Space.x3) {
-                HStack(spacing: CYDS.Space.x2) {
-                    Image(systemName: "magnifyingglass")
-                        .cyText(.body)
-                        .foregroundStyle(CYDS.Tone.text3)
-                        .accessibilityHidden(true)
-                    TextField(
-                        "",
-                        text: $query,
-                        prompt: Text(verbatim: searchPrompt).foregroundStyle(CYDS.Tone.text3)
-                    )
-                    .cyText(.body)
-                    .foregroundStyle(CYDS.Tone.text)
-                }
-                .padding(.horizontal, CYDS.Space.x4)
-                .frame(height: 44)
-                .background(CYDS.Tone.card, in: Capsule())
-
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark")
-                        .cyText(.label, weight: .semibold)
-                        .foregroundStyle(CYDS.Tone.text)
-                        .frame(width: 44, height: 44)
-                        .background(CYDS.Tone.card, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("action.close"))
-            }
-            .padding(.horizontal, CYDS.Space.pageX)
-            .padding(.top, CYDS.Space.x4)
-
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(filtered) { option in
-                        let isSelected = option.id == selectedID
-                        Button {
-                            pickTick += 1
-                            onSelect(option)
-                            dismiss()
-                        } label: {
-                            HStack(spacing: CYDS.Space.x3) {
-                                Text(verbatim: option.title)
-                                    .cyText(.body, weight: isSelected ? .semibold : .regular)
-                                    .foregroundStyle(CYDS.Tone.text)
-                                Spacer(minLength: 0)
-                                if let trailing = option.trailing, !trailing.isEmpty {
-                                    Text(verbatim: trailing)
-                                        .cyText(.meta)
-                                        .foregroundStyle(CYDS.Tone.text3)
-                                }
-                                if isSelected {
-                                    Image(systemName: "checkmark")
-                                        .cyText(.meta, weight: .semibold)
-                                        .foregroundStyle(CYDS.Tone.text)
-                                        .accessibilityHidden(true)
-                                }
+        CYSearchSheet(query: $query, prompt: Text(verbatim: searchPrompt), onClose: { dismiss() }) {
+            if filtered.isEmpty {
+                CYSearchPromptRow("liquid.search.noResults")
+            } else {
+                CYGroupedCard {
+                    LazyVStack(spacing: 0) {
+                        ForEach(filtered) { option in
+                            CYGroupedRow(
+                                verbatim: option.title,
+                                value: option.trailing.flatMap { $0.isEmpty ? nil : Text(verbatim: $0) },
+                                chevron: false,
+                                isSelected: option.id == selectedID
+                            ) {
+                                pickTick += 1
+                                onSelect(option)
+                                dismiss()
                             }
-                            .padding(.horizontal, CYDS.Space.x4)
-                            .frame(minHeight: 54)
-                            .background(isSelected ? CYDS.Tone.raised : Color.clear, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-                            .contentShape(Rectangle())
                         }
-                        .buttonStyle(CYListRowButtonStyle())
                     }
                 }
-                .padding(.horizontal, CYDS.Space.pageX)
-                .padding(.bottom, CYDS.Space.x6)
             }
         }
-        .background(CYDS.Tone.bg.ignoresSafeArea())
-        .sensoryFeedback(.selection, trigger: pickTick)
+        .cyHaptic(.selection, trigger: pickTick)
     }
 }
 
