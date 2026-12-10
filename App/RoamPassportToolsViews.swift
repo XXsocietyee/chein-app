@@ -457,6 +457,17 @@ struct RoamAnniversaryReadIntent {
     /// Non-animated return does not always re-fire `onAppear`. Restart only while the page is still empty.
     private func noteReturnedFromCover() {
         isVisible = true
+        // A UIKit pop of the route under a nested push (history/passport → 那年今日 → topic) leaves SwiftUI's
+        // `navigationDestination(item:)` selection set, so `routeBinding` never hears the pop (the same gap as
+        // `RoamHistoryToolPopSync`). This page being visible again while its lease is open IS that pop: complete the
+        // exact lease once and take the one return refresh. A later nil from the binding then finds no lease.
+        if let lease = navigation.openedPresentation {
+            guard pageOwner.matches(reader),
+                  navigation.completeReturn(presentation: lease, owner: reader?.identity) else { return }
+            state.requestRefresh()
+            enqueueRefreshIfNeeded()
+            return
+        }
         guard state.page == nil, navigation.openedPresentation == nil, !state.needsRefresh, !state.isLoading else { return }
         coverReturnQueued = true
         state.requestRefresh()
@@ -876,6 +887,10 @@ struct RoamAnniversaryReadIntent {
         if error != nil {
             items.append(RoamHostedAccessibilityItem(identifier: "roam.tools.recap.error"))
         }
+        // The kind Picker is always listed while the page can present. Its `.accessibilityIdentifier` sits on the
+        // `.cyAdaptiveSegmented()` ViewThatFits (8444d9bd6) and is not exposed to hosted lookups while the month/row ids
+        // around it are. Name it here; the segmented control itself stays the only control.
+        items.append(RoamHostedAccessibilityItem(identifier: "roam.tools.recap.kindPicker", isEnabled: !loading))
         if let page {
             if page.items.isEmpty && !loading && error == nil {
                 items.append(RoamHostedAccessibilityItem(identifier: "roam.tools.recap.empty"))
