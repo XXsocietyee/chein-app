@@ -49,6 +49,8 @@ import SwiftUI
     @State private var showsEditProfile=false
     @State private var showsPublicProfile=false
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.mpParity) private var mpParity
     @QuestifyReduceMotion private var reduceMotion
     @State private var showsPassportMessages=false
     @State private var showsPassportStamps=false
@@ -893,59 +895,81 @@ import SwiftUI
         .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
     }
 
+    /// pp3: MP `pc-asset-grid` (2026-12-03 走查2): 账户余额 and 通行证与礼品 are two equal tiles side by side under 我的资产;
+    /// the app-only rows (消息, 常用参与人, 优惠券, 收藏) and the settlement link follow in one card.
     private var assetsPreviewSection: some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+        let showsBalance = !MemberAssetsBalanceRow.folds(balanceText: aboutSnapshot?.balanceText, ledgerCount: assetsLedgerCount)
+        let showsPasses = mpParity.passMarket != nil && !mpParity.isMerchant
+        return VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             Text("wallet.assets")
                 .cyText(.cardTitle, weight: .bold)
                 .foregroundStyle(CYDS.Tone.text)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, CYDS.Space.pageX)
-
             VStack(spacing: CYDS.Space.x2) {
-                VStack(spacing: 0) {
-                    if !MemberAssetsBalanceRow.folds(balanceText: aboutSnapshot?.balanceText, ledgerCount: assetsLedgerCount) {
-                        NavigationLink {
-                            SessionWalletCommerceView().id(session.walletCommerceScope).cyPushedChrome()
-                        } label: {
-                            HStack(spacing: CYDS.Space.x3) {
-                                Image(systemName: "creditcard")
-                                    .cyText(.bodyMedium)
-                                    .foregroundStyle(CYDS.Tone.text)
-                                    .frame(width: 22)
-                                    .accessibilityHidden(true)
-                                Text("member.card.balance", tableName: "MemberProfile")
-                                    .cyText(.body)
-                                    .foregroundStyle(CYDS.Tone.text)
-                                Spacer(minLength: 0)
-                                Text(verbatim: MemberBalanceDisplay.text(aboutSnapshot?.balanceText ?? "0", locale: locale))
-                                    .cyText(.bodyMedium, weight: .semibold)
-                                    .monospacedDigit()
-                                    .foregroundStyle(CYDS.Tone.text2)
-                                Image(systemName: "chevron.right")
-                                    .cyText(.meta, weight: .semibold)
-                                    .foregroundStyle(CYDS.Tone.text3)
-                                    .accessibilityHidden(true)
+                if showsBalance || showsPasses {
+                    (dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: CYDS.Space.x3)) : AnyLayout(HStackLayout(alignment: .top, spacing: CYDS.Space.x3))) {
+                        if showsBalance {
+                            NavigationLink {
+                                SessionWalletCommerceView().id(session.walletCommerceScope).cyPushedChrome()
+                            } label: {
+                                memberAssetTile(Text("member.card.balance", tableName: "MemberProfile")) {
+                                    Text(verbatim: MemberBalanceDisplay.text(aboutSnapshot?.balanceText ?? "0", locale: locale))
+                                        .cyText(.sectionTitle, weight: .bold)
+                                        .monospacedDigit()
+                                        .foregroundStyle(CYDS.Tone.text)
+                                }
                             }
-                            .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
-                            .contentShape(Rectangle())
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("account.wallet")
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("account.wallet")
-                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                        if showsPasses {
+                            NavigationLink { MPParityDestination(route: .passes(tab: .shop)) } label: {
+                                memberAssetTile(Text("mp.account.passes")) {
+                                    Image(systemName: "ticket")
+                                        .cyText(.sectionTitle)
+                                        .foregroundStyle(CYDS.Tone.text)
+                                        .accessibilityHidden(true)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("account.mp.passes")
+                        }
                     }
+                }
+                VStack(spacing: 0) {
                     memberQuickAccessLinks
                 }
                 .padding(.horizontal, CYDS.Space.x4)
                 .padding(.vertical, CYDS.Space.x1)
                 .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-
                 ModSettlementAccountLink(makeReader: { session.makeModSettlementReader() })
-                MPPassAssetsLink()
             }
             .padding(.horizontal, CYDS.Space.pageX)
         }
     }
-
+    /// One MP `pc-asset` tile: the label with a trailing arrow on top, the value (or the symbol) under it.
+    private func memberAssetTile<Value: View>(_ title: Text, @ViewBuilder value: () -> Value) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            HStack(spacing: CYDS.Space.x2) {
+                title
+                    .cyText(.label, weight: .medium)
+                    .foregroundStyle(CYDS.Tone.text2)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .cyText(.meta, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .accessibilityHidden(true)
+            }
+            value()
+        }
+        .padding(CYDS.Space.x4)
+        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYLiquid.cardRadius, style: .continuous))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
     /// MP 帖文: the member's own posts (and bookmarks), shown only when the community bundle is readable.
     /// MP `TAB · 推文` order: composer (self, canCompose) → error / 还没有帖文 → own posts → own club posts.
     @ViewBuilder private var postsTabSections: some View {
