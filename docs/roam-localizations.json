@@ -346,8 +346,8 @@
   },
   {
     "key": "roam.area.searchDisclosure",
-    "en": "After you select an area, map searches send this chosen center to the configured service.",
-    "zh-Hans": "选择区域后，地图搜索会将所选中心坐标发送至已配置的服务。"
+    "en": "Once you pick an area, map searches send its center point to our map service.",
+    "zh-Hans": "选择区域后，地图搜索会把区域中心点发送给地图服务。"
   },
   {
     "key": "roam.area.coordinates",

@@ -66,7 +66,7 @@ S = {
     'projectPending.count %lld': ({'one': '%lld material not in a chapter yet', 'other': '%lld materials not in a chapter yet'},
                                   '%lld 个素材尚未进入章节'),
     'projectPending.heading': ('Pending', '待编排区'),
-    'projectPending.state.ready': ('Place set · waiting for a chapter', '地点已配置 · 待归章'),
+    'projectPending.state.ready': ('Place set · waiting for a chapter', '地点已设置 · 待归入章节'),
     'projectPending.state.needsPlace': ("Needs a place · can't publish yet", '待选地点 · 不能发布'),
     # fabu index.wxml:211, 232 录入地点 / 继续录入地点.
     'projectPlaceCapture.enter': ('Add a place', '录入地点'),

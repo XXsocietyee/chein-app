@@ -92,8 +92,8 @@
     "zh-Hans": "登录后查看你的内容"
   },
   "creatorContent.notConfigured": {
-    "en": "This service is not configured",
-    "zh-Hans": "此服务尚未配置"
+    "en": "This isn't available yet",
+    "zh-Hans": "暂未开放"
   },
   "creatorContent.unavailable": {
     "en": "Content unavailable",

@@ -368,7 +368,7 @@
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "展示服务器返回的本节点已完成场次排名，与旅程总榜分开。"
+          "value": "本站已完成场次的排名，与旅程总榜分开计算。"
         }
       }
     }

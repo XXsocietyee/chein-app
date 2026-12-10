@@ -19,7 +19,7 @@ entries = {
 'myProject.empty.template': ('No node plays yet', '还没有节点玩法'),
 'myProject.empty.templateDetail': ('Node interactions you build while publishing routes can be reused and managed here', '发布路线时可以沉淀自己的节点互动，之后在这里复用和管理'),
 'myProject.cta.topic': ('Publish', '去发布'),
-'myProject.cta.activity': ('Publish a single-session activity', '发布单场活动'),
+'myProject.cta.activity': ('Publish an event', '发布单场活动'),
 'myProject.pendingVerify %lld': ('%lld to redeem', '待核销 %lld'),
 'myProject.longPressHint': ('Long-press a card to list, unlist or delete', '长按卡片可上下架 / 删除'),
 'myProject.op.viewApplies': ('Received applications', '收到的申请'),

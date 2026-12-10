@@ -678,13 +678,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fresh server evidence does not permit an owner refund."
+            "value": "This order can't be refunded by the host right now."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "最新服务端证据不允许主理人退款。"
+            "value": "这笔订单目前不能由主理人退款。"
           }
         }
       }

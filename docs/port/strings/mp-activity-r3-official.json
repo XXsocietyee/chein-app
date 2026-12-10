@@ -7,13 +7,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No collective reward is configured"
+            "value": "No team reward for this event"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未配置集体奖励"
+            "value": "本活动没有集体奖励"
           }
         }
       }

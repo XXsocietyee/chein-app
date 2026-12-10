@@ -138,7 +138,7 @@
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "此处仅展示服务器返回的记录。读取不会领取奖励、核销权益、关注用户或加入俱乐部。"
+          "value": "这里只展示你的记录。查看不会领取奖励、核销权益、关注他人或加入俱乐部。"
         }
       }
     }
@@ -356,13 +356,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Configured completion coupon"
+          "value": "Completion coupon"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "已配置的完成奖励券"
+          "value": "完成奖励券"
         }
       }
     }

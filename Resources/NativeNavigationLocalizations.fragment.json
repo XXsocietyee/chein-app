@@ -211,7 +211,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paste the /badge path and its query fields. This shows display details and does not grant a badge."
+            "value": "Paste the /badge link and its details. This only shows the badge; it doesn't give it to you."
           }
         },
         "zh-Hans": {

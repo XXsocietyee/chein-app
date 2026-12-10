@@ -139,8 +139,8 @@
     },
     {
       "key": "official.detailParity.collective.tipAbsent",
-      "en": "No collective reward is configured; city progress is for reference only",
-      "zh-Hans": "当前未配置集体奖励，全城进度仅供了解"
+      "en": "No team reward for this event; city progress is just for fun",
+      "zh-Hans": "本活动没有集体奖励，全城进度仅供参考"
     },
     {
       "key": "official.detailParity.collective.tipConfigured",
@@ -154,7 +154,7 @@
     },
     {
       "key": "official.detailParity.cta.explore",
-      "en": "Explore · Complete tasks",
+      "en": "Explore · Do tasks",
       "zh-Hans": "去探索 · 完成任务"
     },
     {
@@ -169,13 +169,13 @@
     },
     {
       "key": "official.detailParity.cta.roamArrival",
-      "en": "Go roaming · Verify arrival",
+      "en": "Roam · Check in",
       "zh-Hans": "去漫游 · 验证到达"
     },
     {
       "key": "official.detailParity.cta.roamLight",
-      "en": "Light up · Light up the city",
-      "zh-Hans": "去点亮 · 点亮城市"
+      "en": "Light up the city",
+      "zh-Hans": "去点亮城市"
     },
     {
       "key": "official.detailParity.cta.signed",
@@ -184,7 +184,7 @@
     },
     {
       "key": "official.detailParity.cta.signedWaiting",
-      "en": "Registered · Not started yet",
+      "en": "Signed up · Soon",
       "zh-Hans": "已报名 · 待开始"
     },
     {
@@ -194,7 +194,7 @@
     },
     {
       "key": "official.detailParity.cta.themeSync",
-      "en": "Syncs automatically after you finish the bound theme",
+      "en": "Syncs after topic",
       "zh-Hans": "完成绑定主题后自动同步"
     },
     {
@@ -204,12 +204,12 @@
     },
     {
       "key": "official.detailParity.cta.unsupportedTasks",
-      "en": "Tasks can't be verified yet",
+      "en": "Can't verify yet",
       "zh-Hans": "任务暂不支持核验"
     },
     {
       "key": "official.detailParity.cta.waitTasks",
-      "en": "Waiting for verifiable tasks",
+      "en": "Tasks coming soon",
       "zh-Hans": "等待可验证任务"
     },
     {
@@ -374,8 +374,8 @@
     },
     {
       "key": "official.detailParity.rewardFootnote.issue",
-      "en": "Issued as configured above after you complete the event tasks",
-      "zh-Hans": "完成活动任务后按上方配置发放"
+      "en": "Yours once you finish the event tasks",
+      "zh-Hans": "完成活动任务后发放"
     },
     {
       "key": "official.detailParity.rewardFootnote.settlement",
@@ -569,23 +569,23 @@
     },
     {
       "key": "official.reward.badge",
-      "en": "Limited badge configured",
-      "zh-Hans": "已配置限定徽章"
+      "en": "Limited badge",
+      "zh-Hans": "限定徽章"
     },
     {
       "key": "official.reward.collective",
-      "en": "Collective reward configured",
-      "zh-Hans": "已配置集体奖励"
+      "en": "Team reward",
+      "zh-Hans": "集体奖励"
     },
     {
       "key": "official.reward.coupon",
-      "en": "Coupon configured",
-      "zh-Hans": "已配置专属券"
+      "en": "Exclusive coupon",
+      "zh-Hans": "专属券"
     },
     {
       "key": "official.reward.experience",
-      "en": "Experience points configured",
-      "zh-Hans": "已配置成长值"
+      "en": "Experience points",
+      "zh-Hans": "成长值"
     },
     {
       "key": "official.signIn",

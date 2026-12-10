@@ -12,7 +12,12 @@ deliberately left alone, as are values that tests or Core tables pin verbatim.
 Edits are made in each catalog's own text layout: only the `"value"` string inside the right
 key/language block is replaced, so the rest of the file is byte-for-byte unchanged. Idempotent.
 Run with --check to list pending changes without writing.
+
+The same old -> new swap is mirrored into the localization sources that rebuild or pin these
+values (Resources/*.fragment.json, docs/**/ *localizations*.json, docs/release/ui-strings-*.json,
+tools/build_*.py, tools/add_*.py), so a later builder run or contract check keeps the new copy.
 """
+import glob
 import json
 import pathlib
 import re
@@ -80,7 +85,6 @@ EDITS = {
         'roam.area.searchDisclosure': ('Once you pick an area, map searches send its center point to our map service.', '选择区域后，地图搜索会把区域中心点发送给地图服务。'),
         'searchMap.manualDisclosure': ("Pick a search center, then search. Only that point is sent to our map service for this search. Your device location isn't read or saved.", '先选择搜索中心再搜索。本次只会把该中心点发送给地图服务，不会读取或保存你的设备位置。'),
         'roam.locationSettings.notGranted': ('Not allowed', '未允许'),
-        'roam.locationSettings.granted': ('Allowed', None),
         'walking.error.coordinateUnsupported': ("This location format doesn't work with the map yet.", '这种坐标格式暂时无法在地图上使用。'),
         'walking.error.permissionRequired': ('Location access is off. Turn it on to continue.', '定位权限未开启，开启后即可继续。'),
         'privateHome.map.issue.providerUnverified': ("Picking on the map isn't available for your home spot yet. Enter the coordinates (WGS84) by hand instead.", '家园位置暂不支持在地图上选点，请手动输入坐标（WGS84）。'),
@@ -286,9 +290,85 @@ def replace_value(text, key, lang, old, new):
     return text[:start] + block + text[end:]
 
 
+MIRROR_GLOBS = (
+    'Resources/*.fragment.json',
+    'docs/**/*localizations*.json',
+    'docs/**/*.fragment.json',
+    'docs/release/ui-strings-*.json',
+    'docs/port/strings/*.json',
+    'docs/localization/*.json',
+    'tools/build_*.py',
+    'tools/add_*.py',
+)
+
+
+def mirror_files():
+    seen = set()
+    for pattern in MIRROR_GLOBS:
+        for name in glob.glob(str(ROOT / pattern), recursive=True):
+            if name not in seen and not name.endswith('cloud1209_copy_polish.py'):
+                seen.add(name)
+                yield pathlib.Path(name)
+
+
+def literal_forms(path, old, new):
+    """(old, new) spellings of a value as it appears between quotes in this kind of file."""
+    forms = [(json.dumps(old, ensure_ascii=False)[1:-1], json.dumps(new, ensure_ascii=False)[1:-1]),
+             (json.dumps(old)[1:-1], json.dumps(new)[1:-1])]
+    if path.suffix == '.py':
+        forms.append((old.replace('\\', '\\\\'), new.replace('\\', '\\\\')))
+    seen, out = set(), []
+    for pair in forms:
+        if pair[0] and pair[0] not in seen:
+            seen.add(pair[0])
+            out.append(pair)
+    return out
+
+
+def mirror(swaps):
+    """Swap old -> new in mirror sources, keeping each file's escaping and quoting.
+
+    Only quoted values are touched, never a quoted string followed by ':' (a JSON key or dict key).
+    """
+    touched = []
+    for path in mirror_files():
+        text = path.read_text(encoding='utf-8')
+        out = text
+        for key, old, new, siblings in swaps:
+            if len(old) < 8 and key.split('.', 1)[-1] not in out:
+                continue
+            for form_old, form_new in literal_forms(path, old, new):
+                pattern = re.compile(r'(\\?["\'])' + re.escape(form_old) + r'(\1)(?!\s*:)')
+
+                def repl(m, form_new=form_new, key=key, siblings=siblings):
+                    if siblings:
+                        # Another key keeps this same text: only swap where our key is the nearest one before it.
+                        before = m.string[:m.start()]
+                        mine = before.rfind(key)
+                        if mine < 0 or any(before.rfind(k) > mine for k in siblings):
+                            return m.group(0)
+                    quote = m.group(1)[-1]
+                    body = form_new
+                    if path.suffix == '.py' and m.group(1) == quote:
+                        # Plain Python literal: escape only the delimiter that the new text adds.
+                        body = re.sub(r'(?<!\\)' + re.escape(quote), '\\' + quote, body)
+                    return m.group(1) + body + m.group(2)
+
+                out = pattern.sub(repl, out)
+        if out != text:
+            if path.suffix == '.json':
+                json.loads(out)
+            else:
+                compile(out, str(path), 'exec')
+            path.write_text(out, encoding='utf-8')
+            touched.append(path.relative_to(ROOT))
+    return touched
+
+
 def main():
     check = '--check' in sys.argv
     changed = 0
+    swaps = []
     for name, entries in EDITS.items():
         path = RES / name
         text = path.read_text(encoding='utf-8')
@@ -309,6 +389,10 @@ def main():
                 if sorted(PLACEHOLDER.findall(old)) != sorted(PLACEHOLDER.findall(new)):
                     raise SystemExit(f'{name}: placeholder mismatch for {key} [{lang}]')
                 changed += 1
+                siblings = [k for k, v in data['strings'].items() if k != key and
+                            v.get('localizations', {}).get(lang, {}).get('stringUnit', {}).get('value') == old and
+                            entries.get(k, (None, None))[LANGS.index(lang)] in (None, old)]
+                swaps.append((key, old, new, siblings))
                 if check:
                     print(f'{name}\t{key}\t{lang}\t{old}\t→\t{new}')
                     continue
@@ -317,6 +401,9 @@ def main():
             json.loads(text)
             path.write_text(text, encoding='utf-8')
     print(f'{"pending" if check else "updated"} {changed} value(s)')
+    if not check and swaps:
+        for path in mirror(swaps):
+            print(f'mirrored into {path}')
 
 
 if __name__ == '__main__':

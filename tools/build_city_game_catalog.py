@@ -115,7 +115,7 @@ STRINGS = {
     'homeReturn.scope.run': ('Stamina for this run only', '仅本局体力'),
     'homeReturn.scope.theme': ('Stamina for this theme only', '仅本主题体力'),
     'homeReturn.failure.locationOff': ('Location services are off. Turn them on in Settings, then try again.', '定位服务已关闭，请在设置中开启后重试。'),
-    'homeReturn.failure.permissionDenied': ('Location permission is not granted. Allow "While Using" in Settings to check manually.', '未授予定位权限。请在设置中允许“使用期间”后手动核验。'),
+    'homeReturn.failure.permissionDenied': ('Location access is off. Allow "While Using" in Settings to check in by hand.', '定位权限未开启。请在设置中选择“使用期间”，再手动打卡。'),
     'homeReturn.failure.lowAccuracy': ('Location accuracy is too low. Move to an open spot and try again.', '定位精度不足，请到开阔处再试。'),
     'homeReturn.failure.staleFix': ('Your location is out of date. Wait a moment and try again.', '定位已过期，请稍候再试。'),
     'homeReturn.failure.cooldown': ('Restore is cooling down. Try again later.', '恢复冷却中，请稍后再试。'),

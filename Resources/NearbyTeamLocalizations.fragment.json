@@ -1350,13 +1350,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This reviewed action can be submitted using an explicitly scoped operation grant."
+            "value": "Checked and ready to submit."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次已核对操作可使用明确限定范围的授权提交。"
+            "value": "已核对，可以提交。"
           }
         }
       }

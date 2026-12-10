@@ -129,7 +129,7 @@
   },
   "im.full.uploadConsent": {
     "en": "Upload this image? You'll confirm again before it's sent.",
-    "zh-Hans": "将此图片上传到已配置服务？发送前还需单独确认。"
+    "zh-Hans": "要上传这张图片吗？发送前还会再确认一次。"
   },
   "im.full.upload": {
     "en": "Confirm image upload",

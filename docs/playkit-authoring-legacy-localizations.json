@@ -288,8 +288,8 @@
     "zh-Hans": "结束时间"
   },
   "playkitLegacy.window.authority": {
-    "en": "The server decides whether this time window is open. These are the configured clock labels, not a device-time unlock.",
-    "zh-Hans": "是否开放由服务端决定。这里展示配置的时刻，不使用设备时间自动解锁。"
+    "en": "Whether this window is open is decided online, not by your phone's clock. These are the set times.",
+    "zh-Hans": "是否开放以线上时间为准，不看手机时间。这里显示的是设定的时间。"
   },
   "playkitLegacy.window.subscribed": {
     "en": "The source service reports a reminder subscription",

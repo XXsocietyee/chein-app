@@ -116,12 +116,12 @@
     "zh-Hans": "当前目的地不可用，请刷新当前任务"
   },
   "walking.error.coordinateUnsupported": {
-    "en": "This coordinate and map-provider combination has not been verified.",
-    "zh-Hans": "此坐标基准与地图供应商组合尚未验证"
+    "en": "This location format doesn't work with the map yet.",
+    "zh-Hans": "这种坐标格式暂时无法在地图上使用。"
   },
   "walking.error.permissionRequired": {
-    "en": "Location permission hasn't been granted. Enable it through the separate location-permission flow.",
-    "zh-Hans": "尚未授权定位，请通过独立定位授权流程开启"
+    "en": "Location access is off. Turn it on to continue.",
+    "zh-Hans": "定位权限未开启，开启后即可继续。"
   },
   "walking.error.permissionDenied": {
     "en": "Location permission is denied. You can change it in system settings.",

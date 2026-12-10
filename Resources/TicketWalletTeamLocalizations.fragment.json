@@ -148,13 +148,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Team information only. This does not join a team, grant admission or change your ticket."
+          "value": "Team info only. Viewing it doesn't join a team, let you in or change your ticket."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "仅查看队伍信息，不会加入队伍、授予入场资格或改变票据。"
+          "value": "仅查看队伍信息，不会加入队伍、改变入场资格或票据。"
         }
       }
     }

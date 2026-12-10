@@ -168,8 +168,8 @@
     "zh-Hans": "重置"
   },
   "searchMap.manualDisclosure": {
-    "en": "Choose a manual search center, then search. Only that center is sent to the configured service for this request. No device location is captured or saved.",
-    "zh-Hans": "选择手动搜索中心后再搜索。仅本次请求将所选中心发送至已配置的服务，不获取或保存设备位置"
+    "en": "Pick a search center, then search. Only that point is sent to our map service for this search. Your device location isn't read or saved.",
+    "zh-Hans": "先选择搜索中心再搜索。本次只会把该中心点发送给地图服务，不会读取或保存你的设备位置。"
   },
   "searchMap.chooseArea": {
     "en": "Choose search center",
