@@ -117,14 +117,6 @@ import SwiftUI
                     .accessibilityIdentifier("club.rolePicker.eventLabel")
                 }
             }
-            // CLB-G16 (MP roles js:195, 312): a `memberId` link starts with that member chosen, once the read has it.
-            .onChange(of: model.options, initial: true) { _, _ in
-                guard memberID.isEmpty, let focusMemberID, canEdit(),
-                      let options = model.accepted(context, access: access),
-                      options.members.contains(where: { $0.id == focusMemberID }) else { return }
-                memberID = String(focusMemberID)
-                applySelection(memberID, roleCode)
-            }
             if model.loading || permit == nil { CYSkeleton(variant: .row, label: "club.loading").accessibilityIdentifier("club.rolePicker.loading") }
             if permit != nil, let failure = model.failure {
                 Label { Text(LocalizedStringKey(failure.localizationKey)).fixedSize(horizontal: false, vertical: true) } icon: {
@@ -153,6 +145,14 @@ import SwiftUI
                 .buttonStyle(.cy(.text, fullWidth: false))
                 .disabled(model.loading || permit == nil).accessibilityIdentifier("club.rolePicker.reload")
             }
+        }
+        // CLB-G16 (MP roles js:195, 312): a `memberId` link starts with that member chosen, once the read has it.
+        .onChange(of: model.options, initial: true) { _, _ in
+            guard memberID.isEmpty, let focusMemberID, canEdit(),
+                  let options = model.accepted(context, access: access),
+                  options.members.contains(where: { $0.id == focusMemberID }) else { return }
+            memberID = String(focusMemberID)
+            applySelection(memberID, roleCode)
         }
     }
     private func memberPicker(_ options: ClubRoleAssignmentOptions, permit: ClubRoleAssignmentReadModel.Permit, readID: UUID) -> some View {

@@ -45340,7 +45340,7 @@
 		"8450890E680AD3D7E0C16BB4" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "text";
-			"path" = "Resources/Story/XmasHuntCatalog.json";
+			"path" = "Resources/XmasHuntCatalog.json";
 			"sourceTree" = "<group>";
 		};
 		"83B3923A7CE4FB6917FD1DE5" = {

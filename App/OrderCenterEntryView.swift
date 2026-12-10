@@ -187,12 +187,12 @@ enum OrderCenterAmountText {
         NSDecimalRound(&cents, &scaled, 0, .plain)
         let centsInt = NSDecimalNumber(decimal: cents).int64Value
         if centsInt <= 0 { return yuan + "0" }
-        let yuan = centsInt / 100
+        let whole = centsInt / 100
         let frac = centsInt % 100
         let digits: String
-        if frac == 0 { digits = String(yuan) }
-        else if frac % 10 == 0 { digits = "\(yuan).\(frac / 10)" }
-        else { digits = String(format: "%d.%02d", yuan, frac) }
+        if frac == 0 { digits = String(whole) }
+        else if frac % 10 == 0 { digits = "\(whole).\(frac / 10)" }
+        else { digits = String(format: "%d.%02d", whole, frac) }
         return yuan + (negative ? "-" : "") + digits
     }
 }

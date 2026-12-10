@@ -119,232 +119,8 @@ import SwiftUI
                     identityShareOwner.acceptSource(loaded, reader: reader, expected: shareContext,
                                                     readID: shareRead, isCurrent: isCurrent())
                     return loaded
-                }) { profile in
-                    Section {
-                        // MP cy-profile `.pc-hero-bg`: default cover `/subpackageMember/images/mer1.jpg` (index.js:399) over the head. Decorative.
-                        MPAsset.BannerCover.subpackageMemberImagesMer1
-                            .resizable()
-                            .scaledToFill()
-                            .accessibilityHidden(true)
-                            .frame(height: 120)
-                            .frame(maxWidth: .infinity)
-                            .clipped()
-                            .listRowInsets(EdgeInsets())
-                        // Mini-program cy-profile identity head: round avatar beside name and level.
-                        // a11y-dt r3: at accessibility sizes the name goes under the avatar (Contacts card) instead of
-                        // squeezing a .title2 name into the width left beside a 64 pt avatar.
-                        let headLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
-                                                                      : AnyLayout(HStackLayout(spacing: CYSpacing.lg))
-                        headLayout {
-                            ProfilePublicAvatar(source: profile.avatar, name: profile.nickname)
-                            VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                                if let name = profile.nickname { Text(verbatim: name).font(.title2.bold()).accessibilityAddTraits(.isHeader).fixedSize(horizontal: false, vertical: true) }
-                                else if isOtherProfile(profile) {
-                                    // identity-sync resolveSelfIdentity: a blank player nickname paints 探索者.
-                                    Text("growth.explorer").font(.title2.bold()).accessibilityAddTraits(.isHeader).fixedSize(horizontal: false, vertical: true)
-                                } else { Text("square.unknownAuthor").font(.title2.bold()).accessibilityAddTraits(.isHeader).fixedSize(horizontal: false, vertical: true) }
-                                if isOtherProfile(profile) {
-                                    // loadUserData forces growthLevel 0 on someone else's page, so Lv.N 城市探索者 is not painted.
-                                    // roleBadge paints CLUB / 官方; a player or a merchant role on this head paints nothing.
-                                    if let badge = publicRoleBadge(profile.role) {
-                                        Text(verbatim: badge).cyText(.bodyCompact).foregroundStyle(.secondary)
-                                    }
-                                    // parseCity reads only userInfo.city. Empty and "—" stay hidden.
-                                    if let city = profile.city {
-                                        Text(verbatim: city)
-                                            .cyText(.bodyCompact)
-                                            .foregroundStyle(.secondary)
-                                            .accessibilityIdentifier("social.profile.city")
-                                    }
-                                } else if let level = profile.level, level > 0 {
-                                    // Own page: MP cy/profile wxml:69 `wx:if="{{growthLevel > 0}}"`.
-                                    HStack(spacing: 6) {
-                                        Text(verbatim: CYLevelText.text(level))
-                                        Text("member.card.levelTitle", tableName: "MemberProfile")
-                                    }.cyText(.bodyCompact, monospacedDigit: true).foregroundStyle(.secondary).accessibilityElement(children: .combine)
-                                }
-                            }
-                        }
-                        // mp-mine r3 (17:10 sweep, e4-self-medals): the separator under the head started at the name, under no
-                        // row content; align it with the card's other separators (row leading edge).
-                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-                        .task(id: "\(profile.id)-\(profile.nickname ?? "")") {
-                            if profile.id == memberID { shareNickname = profile.nickname }
-                        }
-                        if profile.id == memberID, reader.identity.accountID == memberID {
-                            ProfileIdentityShareSection(profile: profile, reader: reader, isCurrent: isCurrent, owner: identityShareOwner)
-                                .id(ProfileIdentityShareViewIdentity(profile: profile, reader: reader))
-                        }
-                        if let actions, actions.identity.accountID != profile.id {
-                            // cy-profile public head: one 关注 pill (处理中… → 已关注). 发消息 was removed
-                            // (de13d8e3, 「移除他人玩家主页 1v1 发消息」). No separate 关系 / 未关注 row.
-                            SocialProfileInlineFollowButton(memberID: profile.id, serverFollowed: profile.isFollowed, coordinator: actions,
-                                                            onConfirmed: bumpRelationRevision) { title, image in
-                                profilePill(title, systemImage: image)
-                            }
-                            .buttonStyle(.cy(.secondary))
-                        }
-                    }
-                    // Someone else's page: 关注 / 粉丝 only (好友 removed). A missing count paints 0
-                    // (`followNum == null ? 0`), and the row stays up even at 0/0.
-                    // Own page keeps 好友 / 关注 / 粉丝, with an em dash when a count was omitted.
-                    if isOtherProfile(profile) {
-                    Section {
-                        let counterLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0))
-                                                                         : AnyLayout(HStackLayout(spacing: 0))
-                        counterLayout {
-                            profileCounter(profile.following ?? 0, id: "following") { Text("member.card.following", tableName: "MemberProfile") }
-                            profileCounter(profile.followers ?? 0, id: "followers") { Text("member.card.fans", tableName: "MemberProfile") }
-                        }
-                    }
-                    } else if showsCounters(profile) {
-                    Section {
-                        let counterLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0))
-                                                                         : AnyLayout(HStackLayout(spacing: 0))
-                        counterLayout {
-                            profileCounter(profile.friends, id: "friends") { Text("member.card.friends", tableName: "MemberProfile") }
-                            profileCounter(profile.following, id: "following") { Text("member.card.following", tableName: "MemberProfile") }
-                            profileCounter(profile.followers, id: "followers") { Text("member.card.fans", tableName: "MemberProfile") }
-                        }
-                    }
-                    }
-                    // Mini-program cy/profile tab order: 我的 (orders, projects), 帖文, 成就, 关于.
-                    // A2-04 / X5 asked for MP underline tabs (2026-07-31); the owner native-iOS ruling (2026-11-24) supersedes it.
-                    // Still not a menu Picker row.
-                    Section {
-                        // Native restyle R2 (spec §3.7): 3-4 nouns switch views, so a system segmented picker.
-                        Picker(selection: $tab) {
-                            ForEach(profileTabs) { item in Text(verbatim: item.title).tag(item.id) }
-                        } label: { Text("social.profileSection") }
-                            .cyAdaptiveSegmented()
-                            .accessibilityElement(children: .contain)
-                            .accessibilityLabel(Text("social.profileSection"))
-                            .accessibilityIdentifier("social.profile.tabs")
-                            .sensoryFeedback(.selection, trigger: tab)
-                    }
-                    switch tab {
-                    case .mine:
-                        // Mini-program 我的 tab: 我的订单, then 我的项目.
-                        if let selfOrdersAccess {
-                            ProfileSelfOrdersEntry(memberID: memberID, social: reader, access: selfOrdersAccess, isCurrent: isCurrent)
-                        }
-                        if let selfProjectsAccess {
-                            ProfileSelfProjectsEntry(memberID: memberID, accountReader: reader, access: selfProjectsAccess, isCurrent: isCurrent,
-                                refreshTrigger: pullRefreshToken)
-                        }
-                    case .posts:
-                        // r8 A1-01: own profile only.
-                        if let actions, actions.identity.accountID == memberID {
-                            OwnProfileComposerHost(actions: actions, offline: reader.isOfflineExample)
-                        }
-                        UGCBlockedFilterContainer(memberID: profile.id, authorName: profile.nickname) {
-                            ProfileAuthorPostsSection(memberID: memberID, accountReader: reader, squareReader: squareReader,
-                                actions: actions, isCurrent: isCurrent, retainedModel: authorPosts, onOpenPost: openAuthorPost)
-                        } blockedPlaceholder: {
-                            UGCBlockedNoticeBanner(
-                                messageKey: "ugc.safety.blockedBanner.profile",
-                                memberID: profile.id,
-                                authorName: profile.nickname
-                            )
-                        }
-                        // r8 A2-08 (MP cy/profile loadMyClubPosts): own club posts follow the community posts.
-                        if let actions, actions.identity.accountID == memberID { OwnProfileClubPostsSection() }
-                    case .achievements:
-                        // Points come first under 成就, as in the mini-program.
-                        if let weeklyPointsAccess {
-                            ProfileWeeklyPointsEntry(memberID: memberID, accountReader: reader,
-                                access: weeklyPointsAccess, isCurrent: isCurrent)
-                        }
-                        if let selfObjectCardsAccess {
-                            ProfileObjectCardsEntry(memberID: memberID, accountReader: reader,
-                                access: selfObjectCardsAccess, isCurrent: isCurrent)
-                        }
-                        if let selfMedalsReader {
-                            ProfileSelfMedalsSection(memberID: memberID, accountReader: reader,
-                                profileReader: selfMedalsReader, isCurrent: isCurrent, refreshTrigger: pullRefreshToken)
-                        }
-                        if let selfGrowthAccess {
-                            ProfileSelfGrowthEntry(memberID: memberID, accountReader: reader,
-                                access: selfGrowthAccess, isCurrent: isCurrent)
-                        }
-                        if !isOtherProfile(profile), let memberAttributesService, isCurrent() {
-                            MemberAttributesSection(service: memberAttributesService)
-                        }
-                        if isOtherProfile(profile) {
-                            // Public 成就: 发布内容 (missing topic or activity paints 0), 获赞 and 粉丝 stay — when omitted.
-                            Section {
-                                let counterLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0))
-                                                                                 : AnyLayout(HStackLayout(spacing: 0))
-                                counterLayout {
-                                    profileCounter(publicPublishedCount(profile), id: "published") { Text("social.published") }
-                                    profileCounter(profile.likes, id: "likes") { Text("social.likes") }
-                                    profileCounter(profile.followers, id: "achievementFans") { Text("social.followers") }
-                                }
-                            }
-                        } else {
-                        Section("social.achievements") {
-                            SocialOptionalCount(title: "social.published", count: profile.published)
-                            SocialOptionalCount(title: "social.likes", count: profile.likes)
-                            LabeledContent {
-                                Text(verbatim: profile.friends.map(String.init) ?? "—")
-                                    .accessibilityLabel(profile.friends.map { Text(verbatim: String($0)) } ?? Text("topic.countUnknown"))
-                            } label: {
-                                Text("member.card.friends", tableName: "MemberProfile")
-                            }.accessibilityIdentifier("social.profile.friends")
-                            SocialOptionalCount(title: "social.followers", count: profile.followers)
-                            SocialOptionalCount(title: "social.followingCount", count: profile.following)
-                        }
-                        }
-                    case .about:
-                        if let personalToolsAccess {
-                            ProfilePersonalToolsEntry(memberID: memberID, social: reader,
-                                access: personalToolsAccess, isCurrent: isCurrent)
-                        }
-                        if let selfCouponAccess {
-                            ProfileSelfCouponEntry(memberID: memberID, accountReader: reader,
-                                access: selfCouponAccess, isCurrent: isCurrent)
-                        }
-                        Section("social.introduction") {
-                            if let introduction = profile.introduction { Text(verbatim: introduction).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
-                            else { Text("social.noIntroduction").foregroundStyle(.secondary) }
-                            if selfEditContext != nil {
-                                Button("profile.selfEdit.open") { selfEditNavigation.open(selfEditContext) }
-                                    .accessibilityIdentifier("profile.selfEdit.open")
-                            }
-                        }
-                        // Someone else's empty 兴趣标签 block is omitted. 还没有兴趣标签 is only the own-page add-interest empty line's stand-in.
-                        if !isOtherProfile(profile) || !profile.interests.isEmpty {
-                        Section("social.interests") {
-                            if profile.interests.isEmpty { Text("social.noInterests").foregroundStyle(.secondary) }
-                            ForEach(profile.interests) { item in Label { Text(verbatim: item.name) } icon: { Image(systemName: "tag") } }
-                        }
-                        }
-                        // joinDate is computed in cy-profile js and is not painted in the wxml. Own page keeps the row.
-                        if !isOtherProfile(profile), let joinDate = profile.joinDate {
-                            Section {
-                                LabeledContent("profile.about.joinDate") { Text(verbatim: LocaleDisplay.civil(joinDate, locale: locale)).monospacedDigit() }
-                                    .accessibilityIdentifier("profile.about.joinDate")
-                            }
-                        }
-                        if !profile.workImages.isEmpty {
-                            Section("social.portfolio") {
-                                // A2-07: MP 探索作品 tap previews full screen (cyp wxml:516-520).
-                                ForEach(Array(profile.workImages.enumerated()), id: \.offset) { index, source in
-                                    Button { workImagePreview = SocialProfileImagePreview(index: index, sources: profile.workImages) } label: {
-                                        SquareImage(source: source)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel(Text("social.portfolio.preview"))
-                                    .accessibilityValue(Text("a11y.value.ofTotal \(index + 1) \(profile.workImages.count)"))
-                                    .accessibilityAddTraits(.isButton)
-                                    .accessibilityIdentifier("social.portfolio.image.\(index)")
-                                }
-                            }
-                        }
-                        if localCoverOwner?.accountID == memberID {
-                            ProfileLocalCoverSection(owner: localCoverOwner, reader: reader, isCurrent: isCurrent)
-                        }
-                    }
+                }) { (profile: SocialPublicProfile) in
+                    profileContent(profile)
                 }
             }
         }
@@ -401,7 +177,7 @@ import SwiftUI
                                 subjectTitle: shareNickname
                             )
                         } label: {
-                            Label("ugc.safety.action.report", tableName: "UGCSafety")
+                            Text("ugc.safety.action.report", tableName: "UGCSafety")
                         }
                         .accessibilityIdentifier("social.profile.safetyMenu")
                     }
@@ -424,6 +200,237 @@ import SwiftUI
     }
     private func bumpRelationRevision() { relationRevision &+= 1 }
     /// Another member's page (`viewer="other"` and the signed-in id is not the subject). A missing account id still counts.
+    @ViewBuilder private func profileContent(_ profile: SocialPublicProfile) -> some View {
+        Section {
+            // MP cy-profile `.pc-hero-bg`: default cover `/subpackageMember/images/mer1.jpg` (index.js:399) over the head. Decorative.
+            MPAsset.BannerCover.subpackageMemberImagesMer1
+                .resizable()
+                .scaledToFill()
+                .accessibilityHidden(true)
+                .frame(height: 120)
+                .frame(maxWidth: .infinity)
+                .clipped()
+                .listRowInsets(EdgeInsets())
+            // Mini-program cy-profile identity head: round avatar beside name and level.
+            // a11y-dt r3: at accessibility sizes the name goes under the avatar (Contacts card) instead of
+            // squeezing a .title2 name into the width left beside a 64 pt avatar.
+            let headLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+                                                          : AnyLayout(HStackLayout(spacing: CYSpacing.lg))
+            headLayout {
+                ProfilePublicAvatar(source: profile.avatar, name: profile.nickname)
+                VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                    if let name = profile.nickname { Text(verbatim: name).font(.title2.bold()).accessibilityAddTraits(.isHeader).fixedSize(horizontal: false, vertical: true) }
+                    else if isOtherProfile(profile) {
+                        // identity-sync resolveSelfIdentity: a blank player nickname paints 探索者.
+                        Text("growth.explorer").font(.title2.bold()).accessibilityAddTraits(.isHeader).fixedSize(horizontal: false, vertical: true)
+                    } else { Text("square.unknownAuthor").font(.title2.bold()).accessibilityAddTraits(.isHeader).fixedSize(horizontal: false, vertical: true) }
+                    if isOtherProfile(profile) {
+                        // loadUserData forces growthLevel 0 on someone else's page, so Lv.N 城市探索者 is not painted.
+                        // roleBadge paints CLUB / 官方; a player or a merchant role on this head paints nothing.
+                        if let badge = publicRoleBadge(profile.role) {
+                            Text(verbatim: badge).cyText(.bodyCompact).foregroundStyle(.secondary)
+                        }
+                        // parseCity reads only userInfo.city. Empty and "—" stay hidden.
+                        if let city = profile.city {
+                            Text(verbatim: city)
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("social.profile.city")
+                        }
+                    } else if let level = profile.level, level > 0 {
+                        // Own page: MP cy/profile wxml:69 `wx:if="{{growthLevel > 0}}"`.
+                        HStack(spacing: 6) {
+                            Text(verbatim: CYLevelText.text(level))
+                            Text("member.card.levelTitle", tableName: "MemberProfile")
+                        }.cyText(.bodyCompact, monospacedDigit: true).foregroundStyle(.secondary).accessibilityElement(children: .combine)
+                    }
+                }
+            }
+            // mp-mine r3 (17:10 sweep, e4-self-medals): the separator under the head started at the name, under no
+            // row content; align it with the card's other separators (row leading edge).
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+            .task(id: "\(profile.id)-\(profile.nickname ?? "")") {
+                if profile.id == memberID { shareNickname = profile.nickname }
+            }
+            if profile.id == memberID, reader.identity.accountID == memberID {
+                ProfileIdentityShareSection(profile: profile, reader: reader, isCurrent: isCurrent, owner: identityShareOwner)
+                    .id(ProfileIdentityShareViewIdentity(profile: profile, reader: reader))
+            }
+            if let actions, actions.identity.accountID != profile.id {
+                // cy-profile public head: one 关注 pill (处理中… → 已关注). 发消息 was removed
+                // (de13d8e3, 「移除他人玩家主页 1v1 发消息」). No separate 关系 / 未关注 row.
+                SocialProfileInlineFollowButton(memberID: profile.id, serverFollowed: profile.isFollowed, coordinator: actions,
+                                                onConfirmed: bumpRelationRevision) { title, image in
+                    profilePill(title, systemImage: image)
+                }
+                .buttonStyle(.cy(.secondary))
+            }
+        }
+        // Someone else's page: 关注 / 粉丝 only (好友 removed). A missing count paints 0
+        // (`followNum == null ? 0`), and the row stays up even at 0/0.
+        // Own page keeps 好友 / 关注 / 粉丝, with an em dash when a count was omitted.
+        if isOtherProfile(profile) {
+        Section {
+            let counterLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0))
+                                                             : AnyLayout(HStackLayout(spacing: 0))
+            counterLayout {
+                profileCounter(profile.following ?? 0, id: "following") { Text("member.card.following", tableName: "MemberProfile") }
+                profileCounter(profile.followers ?? 0, id: "followers") { Text("member.card.fans", tableName: "MemberProfile") }
+            }
+        }
+        } else if showsCounters(profile) {
+        Section {
+            let counterLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0))
+                                                             : AnyLayout(HStackLayout(spacing: 0))
+            counterLayout {
+                profileCounter(profile.friends, id: "friends") { Text("member.card.friends", tableName: "MemberProfile") }
+                profileCounter(profile.following, id: "following") { Text("member.card.following", tableName: "MemberProfile") }
+                profileCounter(profile.followers, id: "followers") { Text("member.card.fans", tableName: "MemberProfile") }
+            }
+        }
+        }
+        // Mini-program cy/profile tab order: 我的 (orders, projects), 帖文, 成就, 关于.
+        // A2-04 / X5 asked for MP underline tabs (2026-07-31); the owner native-iOS ruling (2026-11-24) supersedes it.
+        // Still not a menu Picker row.
+        Section {
+            // Native restyle R2 (spec §3.7): 3-4 nouns switch views, so a system segmented picker.
+            Picker(selection: $tab) {
+                ForEach(profileTabs) { item in Text(verbatim: item.title).tag(item.id) }
+            } label: { Text("social.profileSection") }
+                .cyAdaptiveSegmented()
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(Text("social.profileSection"))
+                .accessibilityIdentifier("social.profile.tabs")
+                .sensoryFeedback(.selection, trigger: tab)
+        }
+        switch tab {
+        case .mine:
+            // Mini-program 我的 tab: 我的订单, then 我的项目.
+            if let selfOrdersAccess {
+                ProfileSelfOrdersEntry(memberID: memberID, social: reader, access: selfOrdersAccess, isCurrent: isCurrent)
+            }
+            if let selfProjectsAccess {
+                ProfileSelfProjectsEntry(memberID: memberID, accountReader: reader, access: selfProjectsAccess, isCurrent: isCurrent,
+                    refreshTrigger: pullRefreshToken)
+            }
+        case .posts:
+            // r8 A1-01: own profile only.
+            if let actions, actions.identity.accountID == memberID {
+                OwnProfileComposerHost(actions: actions, offline: reader.isOfflineExample)
+            }
+            UGCBlockedFilterContainer(memberID: profile.id, authorName: profile.nickname) {
+                ProfileAuthorPostsSection(memberID: memberID, accountReader: reader, squareReader: squareReader,
+                    actions: actions, isCurrent: isCurrent, retainedModel: authorPosts, onOpenPost: openAuthorPost)
+            } blockedPlaceholder: {
+                UGCBlockedNoticeBanner(
+                    messageKey: "ugc.safety.blockedBanner.profile",
+                    memberID: profile.id,
+                    authorName: profile.nickname
+                )
+            }
+            // r8 A2-08 (MP cy/profile loadMyClubPosts): own club posts follow the community posts.
+            if let actions, actions.identity.accountID == memberID { OwnProfileClubPostsSection() }
+        case .achievements:
+            // Points come first under 成就, as in the mini-program.
+            if let weeklyPointsAccess {
+                ProfileWeeklyPointsEntry(memberID: memberID, accountReader: reader,
+                    access: weeklyPointsAccess, isCurrent: isCurrent)
+            }
+            if let selfObjectCardsAccess {
+                ProfileObjectCardsEntry(memberID: memberID, accountReader: reader,
+                    access: selfObjectCardsAccess, isCurrent: isCurrent)
+            }
+            if let selfMedalsReader {
+                ProfileSelfMedalsSection(memberID: memberID, accountReader: reader,
+                    profileReader: selfMedalsReader, isCurrent: isCurrent, refreshTrigger: pullRefreshToken)
+            }
+            if let selfGrowthAccess {
+                ProfileSelfGrowthEntry(memberID: memberID, accountReader: reader,
+                    access: selfGrowthAccess, isCurrent: isCurrent)
+            }
+            if !isOtherProfile(profile), let memberAttributesService, isCurrent() {
+                MemberAttributesSection(service: memberAttributesService)
+            }
+            if isOtherProfile(profile) {
+                // Public 成就: 发布内容 (missing topic or activity paints 0), 获赞 and 粉丝 stay — when omitted.
+                Section {
+                    let counterLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0))
+                                                                     : AnyLayout(HStackLayout(spacing: 0))
+                    counterLayout {
+                        profileCounter(publicPublishedCount(profile), id: "published") { Text("social.published") }
+                        profileCounter(profile.likes, id: "likes") { Text("social.likes") }
+                        profileCounter(profile.followers, id: "achievementFans") { Text("social.followers") }
+                    }
+                }
+            } else {
+            Section("social.achievements") {
+                SocialOptionalCount(title: "social.published", count: profile.published)
+                SocialOptionalCount(title: "social.likes", count: profile.likes)
+                LabeledContent {
+                    Text(verbatim: profile.friends.map(String.init) ?? "—")
+                        .accessibilityLabel(profile.friends.map { Text(verbatim: String($0)) } ?? Text("topic.countUnknown"))
+                } label: {
+                    Text("member.card.friends", tableName: "MemberProfile")
+                }.accessibilityIdentifier("social.profile.friends")
+                SocialOptionalCount(title: "social.followers", count: profile.followers)
+                SocialOptionalCount(title: "social.followingCount", count: profile.following)
+            }
+            }
+        case .about:
+            if let personalToolsAccess {
+                ProfilePersonalToolsEntry(memberID: memberID, social: reader,
+                    access: personalToolsAccess, isCurrent: isCurrent)
+            }
+            if let selfCouponAccess {
+                ProfileSelfCouponEntry(memberID: memberID, accountReader: reader,
+                    access: selfCouponAccess, isCurrent: isCurrent)
+            }
+            Section("social.introduction") {
+                if let introduction = profile.introduction { Text(verbatim: introduction).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
+                else { Text("social.noIntroduction").foregroundStyle(.secondary) }
+                if selfEditContext != nil {
+                    Button("profile.selfEdit.open") { selfEditNavigation.open(selfEditContext) }
+                        .accessibilityIdentifier("profile.selfEdit.open")
+                }
+            }
+            // Someone else's empty 兴趣标签 block is omitted. 还没有兴趣标签 is only the own-page add-interest empty line's stand-in.
+            if !isOtherProfile(profile) || !profile.interests.isEmpty {
+            Section("social.interests") {
+                if profile.interests.isEmpty { Text("social.noInterests").foregroundStyle(.secondary) }
+                ForEach(profile.interests) { item in Label { Text(verbatim: item.name) } icon: { Image(systemName: "tag") } }
+            }
+            }
+            // joinDate is computed in cy-profile js and is not painted in the wxml. Own page keeps the row.
+            if !isOtherProfile(profile), let joinDate = profile.joinDate {
+                Section {
+                    LabeledContent("profile.about.joinDate") { Text(verbatim: LocaleDisplay.civil(joinDate, locale: locale)).monospacedDigit() }
+                        .accessibilityIdentifier("profile.about.joinDate")
+                }
+            }
+            portfolioSection(profile)
+            if localCoverOwner?.accountID == memberID {
+                ProfileLocalCoverSection(owner: localCoverOwner, reader: reader, isCurrent: isCurrent)
+            }
+        }
+
+    }
+    @ViewBuilder private func portfolioSection(_ profile: SocialPublicProfile) -> some View {
+        if !profile.workImages.isEmpty {
+            Section("social.portfolio") {
+                // A2-07: MP 探索作品 tap previews full screen (cyp wxml:516-520).
+                ForEach(Array(profile.workImages.enumerated()), id: \.offset) { index, source in
+                    Button { workImagePreview = SocialProfileImagePreview(index: index, sources: profile.workImages) } label: {
+                        SquareImage(source: source)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("social.portfolio.preview"))
+                    .accessibilityValue(Text("a11y.value.ofTotal \(index + 1) \(profile.workImages.count)"))
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityIdentifier("social.portfolio.image.\(index)")
+                }
+            }
+        }
+    }
     private func isOtherProfile(_ profile: SocialPublicProfile) -> Bool {
         reader.identity.accountID != profile.id
     }

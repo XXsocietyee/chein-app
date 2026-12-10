@@ -43,7 +43,7 @@ public struct SocialPublicProfile: Decodable, Equatable, Identifiable {
         workImages = (v["casePics"].text ?? "").split(separator: ";").compactMap { SocialText.nonempty(String($0)) }
         joinDate = SocialText.nonempty(v["createTime"].text ?? "").map { String($0.prefix(10)).replacingOccurrences(of: "-", with: ".") }
         role = SocialText.nonempty(v["role"].text ?? "")
-        city = paintedCity(v["city"].text)
+        city = Self.paintedCity(v["city"].text)
     }
     /// Empty and "—" stay hidden. A workplace or address field is not a city.
     private static func paintedCity(_ text: String?) -> String? {

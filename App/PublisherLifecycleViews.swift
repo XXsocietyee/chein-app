@@ -587,14 +587,14 @@ import SwiftUI
     private func input() throws -> PublisherPricingInput {
         let exploring = preview?.productType == 2
         // Free explore confirms `guidedPrice` and omits lead cost and team size. The visible tab does not change that.
-        try .init(topicID: topicID, subtype: exploring ? .guided : subtype, leadCost: Decimal(string: cost), teamSize: Int(team), scope: pricingScope,
+        return try PublisherPricingInput(topicID: topicID, subtype: exploring ? .guided : subtype, leadCost: Decimal(string: cost), teamSize: Int(team), scope: pricingScope,
                   ticketPrices: try ticketPriceRows(), freeExplore: exploring)
     }
     /// Preview ignores per-ticket finals, so a half-typed ticket price never blocks 重新计算.
     /// Free explore (`productType == 2`) omits lead cost and team size. Guided sends them, null when empty.
     private func previewInput() throws -> PublisherPricingInput {
         let exploring = preview?.productType == 2
-        try .init(topicID: topicID, subtype: exploring ? .guided : subtype, leadCost: Decimal(string: cost), teamSize: Int(team), scope: pricingScope,
+        return try PublisherPricingInput(topicID: topicID, subtype: exploring ? .guided : subtype, leadCost: Decimal(string: cost), teamSize: Int(team), scope: pricingScope,
                   freeExplore: exploring)
     }
     /// MP confirmPrice sends `ticketPrices` only when the page lists more than one ticket, and only when each row passes ticketPriceError.

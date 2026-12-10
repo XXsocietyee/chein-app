@@ -205,7 +205,7 @@ struct ClubNotificationAudienceOption: Identifiable, Equatable {
     }
     private func audienceRow(_ option: ClubNotificationAudienceOption) -> some View {
         let selected = selection == option.id
-        HStack(alignment: .center, spacing: 12) {
+        return HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(LocalizedStringKey("club.gov.choice." + option.id))
                     .foregroundStyle(CYDS.Tone.text)
