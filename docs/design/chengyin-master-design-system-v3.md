@@ -150,7 +150,8 @@
    - 切换语言启动夹具：
      `xcrun simctl launch <UDID> invalid.example.questify.ios --design-fixture <name> --uitesting-reset-language -AppleLanguages "(en)" -AppleLocale "en_US"`（中文用 `"(zh-Hans)"` / `"zh_CN"`）
    - 每次提交前必跑全套门禁：
-     `python3 tools/check_design_lint.py && python3 tools/check_scaffold.py && python3 tools/check_design_consistency.py && python3 tools/current_ci.py refresh --base HEAD && python3 tools/current_ci.py check`
+     `python3 tools/check_design_lint.py && python3 tools/check_scaffold.py && python3 tools/check_design_consistency.py && python3 tools/check_v3_standard.py && python3 tools/current_ci.py refresh --base HEAD && python3 tools/current_ci.py check`
+   - v3 业主标准门禁（2026-12-10 起必跑，计数只降不升，`check_scaffold.py` 已串联）：`python3 tools/check_v3_standard.py`（`--summary` 看分项，`--list` 看全部命中，修完 `--update` 下调基线 `tools/v3_standard_baseline.json`）。统计：§7 五类弹层之外的 `.sheet` / `.fullScreenCover` / 手画遮罩 / 手画 `✕` / 非破坏性 `.alert`；§10.1 带切换却不用 `CYFloatingCard` + `.cyCardSheet` 的弹层；§5 同一视图多个白色主按钮、非 CY 按钮样式、非 `CYDS.Tone.link` 的蓝色文字链；§6 无深色分组底的 `Form` 与改色 `Toggle`；§8 标题压在照片上却无 `CYProgressiveCardBlur`；§3 未强制暗黑的玩家根（`WindowGroup` / `UIHostingController`）与玩家域强制浅色。确属例外的写进基线 `allowed` 并注明原因。
    - 中英双语门禁（2026-12-09 起必跑，计数只降不升）：`python3 tools/check_l10n.py` 与 `python3 tools/check_locale_format.py`，以当前计数为上限；任何新增硬编码中文或手拼日期/距离/计数的提交都不能合入。翻译规则与术语表见仓库根目录 `TRANSLATION.md`（Xcode 27 代理翻译读取）。
 
 ---
