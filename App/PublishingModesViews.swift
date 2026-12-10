@@ -435,7 +435,7 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
                     .accessibilityIdentifier("publishModes.quick.promptInput")
 
                 Button(action: journey.openAIAction(makeClient: makeAIDraft)) {
-                    Text(verbatim: "生成")
+                    Text("生成")
                         .cyText(.label)
                         .foregroundStyle(CYDS.Tone.onAccent)
                         .padding(.horizontal, CYDS.Space.x5)

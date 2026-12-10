@@ -32,7 +32,7 @@ struct LanguageSwitcher: View {
             Picker(selection: selection) {
                 Text("language.system").tag(AppLanguage.system)
                 Text(verbatim: "English").tag(AppLanguage.english)
-                Text(verbatim: "简体中文").tag(AppLanguage.simplifiedChinese)
+                Text(verbatim: "简体中文").tag(AppLanguage.simplifiedChinese) // l10n: verbatim-ok (endonym, shown in every language)
             } label: { Text("settings.language") }
         } label: {
             if showsMenuTitle {
@@ -50,7 +50,7 @@ struct LanguageSwitcher: View {
         switch selection.wrappedValue {
         case .system: return Text("language.system")
         case .english: return Text(verbatim: "English")
-        case .simplifiedChinese: return Text(verbatim: "简体中文")
+        case .simplifiedChinese: return Text(verbatim: "简体中文") // l10n: verbatim-ok (endonym, shown in every language)
         }
     }
 }

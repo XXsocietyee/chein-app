@@ -12,10 +12,11 @@ struct CYDesignedCover: View {
     var caption: String? = nil
 
     @Environment(\.cyPalette) private var palette
+    @Environment(\.locale) private var locale
     @ScaledMetric(relativeTo: .largeTitle) private var watermark: CGFloat = 96
     @ScaledMetric(relativeTo: .body) private var disc: CGFloat = 36
 
-    private var initial: String { title.trimmingCharacters(in: .whitespacesAndNewlines).first.map(String.init) ?? "城" }
+    private var initial: String { title.trimmingCharacters(in: .whitespacesAndNewlines).first.map(String.init) ?? appLocalized("designedCover.initialFallback", locale: locale) }
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
