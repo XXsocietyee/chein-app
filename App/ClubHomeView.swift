@@ -149,7 +149,16 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                                 .cyText(.cardTitle)
                                 .foregroundStyle(CYDS.Tone.text)
                                 .fixedSize(horizontal: false, vertical: true)
-                            let create = ClubOperationsEntryButton(target: .create, identity: reader.clubIdentity, access: operations.access, coordinator: operations.coordinator, hostApplication: management?.governance)
+                            // MP talent/list onClubApply: a viewer the server says is not a host goes to 申请成为主理人
+                            // (club/apply) first; an unknown status keeps 创建俱乐部, whose page still offers the application.
+                            let hostApply = page?.leader.isClubLeader == false ? management?.governance : nil
+                            let create = Group {
+                                if let hostApply {
+                                    ClubTabHostApplyLink(identity: reader.clubIdentity, governance: hostApply)
+                                } else {
+                                    ClubOperationsEntryButton(target: .create, identity: reader.clubIdentity, access: operations.access, coordinator: operations.coordinator, hostApplication: management?.governance)
+                                }
+                            }
                                 .buttonStyle(.cy(.primary, fullWidth: typeSize.isAccessibilitySize))
                             let aiDesign = Button {
                                 CYHaptics.selection.play()
@@ -743,6 +752,23 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
 }
 
 // MARK: - V11 Club AI Design Sheet (Discord OLED Dark, native detent sheet, no ✕ close button)
+
+/// The player club tab's 申请成为主理人 entry (MP pages/club/apply): pushes the host-status page, which leads to the
+/// become-host form or, for a confirmed host, on to creating a club.
+private struct ClubTabHostApplyLink: View {
+    let identity: ClubReadIdentity?
+    let governance: ClubGovernanceContext
+    var body: some View {
+        NavigationLink {
+            ClubGovernanceReadView(operation: .hostStatus, scope: .init(), identity: identity, access: governance.access, coordinator: governance.coordinator)
+                .environment(\.clubEnrollmentProfile, governance.enrollmentProfile)
+        } label: {
+            Label("club.tab.applyHost", systemImage: "person.badge.plus")
+                .labelStyle(.titleAndIcon)
+        }
+        .accessibilityIdentifier("clubTab.applyHost")
+    }
+}
 
 @MainActor struct CYClubAIDesignSheet: View {
     private struct VibePreset: Identifiable, Equatable {

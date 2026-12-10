@@ -178,6 +178,35 @@ final class ClubPostImageUploadTests: XCTestCase {
         }
     }
 
+    /// cloud-1209 media receipt: an upload ACK whose reviewState is not APPROVED never becomes an attachable reference.
+    func testUploadClientTreatsUnapprovedReviewStateAsReceiptNotImage() async throws {
+        let context = try ClubPostImageUploadContext(accountID: 7, epoch: 1, namespace: "cn.prod", clubID: 3)
+        let approval = try ClubPostImageUploadApproval(baseURL: baseURL, namespace: "cn.prod", accountID: 7, clubID: 3,
+                                                       approvedOrigins: approvedOrigins, nativePicker: true)
+        var reply = #"{"code":200,"assetId":12,"reviewState":"HOLD","url":"https://cdn.example.com/club/held.jpg"}"#
+        let transport = SpyUploadHTTPTransport { _ in (Data(reply.utf8), 200) }
+        let client = ClubPostImageUploadClient(configuration: try APIConfiguration(baseURL: baseURL), transport: transport,
+                                               currentContext: { context }, currentToken: { "tok-7" }, currentApproval: { approval })
+        let image = try makeValidJPEG()
+        do {
+            _ = try await client.upload(image, attemptID: UUID(), context: context)
+            XCTFail("A held image must not be attached")
+        } catch let error as ClubPostImageUploadFailure {
+            XCTAssertEqual(error, .reviewPending)
+            XCTAssertEqual(error.statusKey, "club.community.imageReviewPending")
+        }
+        reply = #"{"code":200,"assetId":13,"reviewState":"REJECTED"}"#
+        do {
+            _ = try await client.upload(image, attemptID: UUID(), context: context)
+            XCTFail("A rejected image must not be attached")
+        } catch let error as ClubPostImageUploadFailure {
+            XCTAssertEqual(error, .reviewRejected)
+        }
+        reply = #"{"code":200,"assetId":14,"reviewState":"APPROVED","url":"https://cdn.example.com/club/ok.jpg"}"#
+        let uploaded = try await client.upload(image, attemptID: UUID(), context: context)
+        XCTAssertEqual(uploaded.reference, "https://cdn.example.com/club/ok.jpg")
+    }
+
     func testDraftControllerRetainsLocalCandidateWhenUploadUnconfiguredAndNeverAutoSubmits() async throws {
         var liveContext: ClubPostImageUploadContext? = try ClubPostImageUploadContext(
             accountID: 7,

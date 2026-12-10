@@ -6035,7 +6035,7 @@ final class AppSession: ObservableObject {
         guard let self else { return AnyView(EmptyView()) }
         return AnyView(SessionTopicDetailView(id: id, session: self))
     }, storyTemplates: clubStoryTemplateContext(viewerRevision: compositionViewerRevision), terminalSessions: clubTerminalSessionContext, ownerFunds: clubOwnerFundsContext()) }
-    private var currentClubOperationsSession: ClubOperationsSession? {
+    var currentClubOperationsSession: ClubOperationsSession? {
         guard let account, let token else { return nil }
         return try? ClubOperationsSession(accountID: account.id, epoch: gate.currentStamp, token: token, storageNamespace: storageScope?.service ?? "")
     }
@@ -6066,7 +6066,7 @@ final class AppSession: ObservableObject {
                     self.compositionViewerRevision == revision
             })
     }
-    lazy var clubOperationsAccess = ClubOperationsSessionAccess(service: clubOperationsService, currentSession: { [weak self] in self?.currentClubOperationsSession }, approvalSource: { [weak self] in guard let self, self.composition.reviewed?.playerWritesEnabled == true, let context = self.currentRuntimeDependencyContext, context.market == .china, let club = self.currentClubOperationsSession, club.identity.accountID == context.session.accountID, club.storageNamespace == context.session.namespace else { return nil }; return MPFirstClubApprovals.operations(context) }, journal: composition.storage.operationJournal(), welcomeNote: clubWelcomeNoteService, welcomeNoteRevision: { [weak self] in self?.compositionViewerRevision ?? 0 }, profileDrafts: { [weak self] in self?.clubProfileDraftContext }, onUnauthorized: { [weak self] captured in
+    lazy var clubOperationsAccess = ClubOperationsSessionAccess(service: clubOperationsService, currentSession: { [weak self] in self?.currentClubOperationsSession }, approvalSource: { [weak self] in guard let self, self.composition.reviewed?.playerWritesEnabled == true, let context = self.currentRuntimeDependencyContext, context.market == .china, let club = self.currentClubOperationsSession, club.identity.accountID == context.session.accountID, club.storageNamespace == context.session.namespace else { return nil }; return MPFirstClubApprovals.operations(context) }, journal: composition.storage.operationJournal(), profileMedia: makeClubProfileMediaService(), welcomeNote: clubWelcomeNoteService, welcomeNoteRevision: { [weak self] in self?.compositionViewerRevision ?? 0 }, profileDrafts: { [weak self] in self?.clubProfileDraftContext }, onUnauthorized: { [weak self] captured in
         guard let self, self.currentClubOperationsSession == captured else { return }
         self.expireIfMatching(error: APIError.unauthorized, stamp: captured.identity.epoch, credential: self.token)
     })

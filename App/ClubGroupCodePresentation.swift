@@ -2,7 +2,8 @@ import SwiftUI
 import UIKit
 
 /// Display the original bounded inline PNG. CLB-group-code-01: the MP sheet saves the code to the album
-/// ("有些玩法要把码打印出来贴在站点上"); the share sheet's 存储图像 does that here. No renewal or redemption.
+/// ("有些玩法要把码打印出来贴在站点上"). cloud-1209: 保存到相册 writes the code straight to Photos (add-only), and the
+/// share sheet stays beside it for sending the code on. No renewal or redemption.
 @MainActor struct ClubGroupCodePresentation: View {
     let value: ClubGovernanceGroupCode
     let current: Bool
@@ -14,6 +15,8 @@ import UIKit
     @Environment(\.scenePhase) private var scenePhase
     @State private var savedBrightness: CGFloat?
     @State private var autoReissuedFor: Date?
+    @State private var saveState: SaveState = .idle
+    private enum SaveState: Equatable { case idle, saving, saved, failed }
     @ScaledMetric(relativeTo: .body) private var codeSide: CGFloat = 240
     private var autoReissueKey: String {
         "\(value.expiresAt.timeIntervalSince1970)|\(current)|\(scenePhase == .active)|\(onReissue != nil)"
@@ -39,13 +42,36 @@ import UIKit
                         }
                         Text("club.gov.codeExpires \(Text(value.expiresAt, style: .timer))")
                             .font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
-                        ShareLink(item: Image(uiImage: image),
-                                  preview: SharePreview(Text("groupCode.image", tableName: "ClubGroupCodeDisplay"), image: Image(uiImage: image))) {
-                            Label("club.groupCode.save", systemImage: "square.and.arrow.down")
-                                .frame(minHeight: 44)
+                        Button {
+                            guard saveState != .saving else { return }
+                            saveState = .saving
+                            Task { @MainActor in
+                                let saved = await TeamInvitePhotoSaver.save(image)
+                                saveState = saved ? .saved : .failed
+                                if saved { CYHaptics.success.play() }
+                            }
+                        } label: {
+                            if saveState == .saved {
+                                Label("club.groupCode.saved", systemImage: "checkmark.circle").frame(minHeight: 44)
+                            } else {
+                                Label("club.groupCode.save", systemImage: "square.and.arrow.down").frame(minHeight: 44)
+                            }
                         }
+                        .buttonStyle(.cy(.primary, fullWidth: false))
+                        .disabled(saveState == .saving)
                         .accessibilityHint(Text("club.groupCode.save.hint"))
                         .accessibilityIdentifier("club.groupCode.save")
+                        if saveState == .failed {
+                            Text("club.groupCode.saveFailed").cyText(.caption).foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                                .accessibilityIdentifier("club.groupCode.saveFailed")
+                        }
+                        ShareLink(item: Image(uiImage: image),
+                                  preview: SharePreview(Text("groupCode.image", tableName: "ClubGroupCodeDisplay"), image: Image(uiImage: image))) {
+                            Label("club.groupCode.share", systemImage: "square.and.arrow.up")
+                                .frame(minHeight: 44)
+                        }
+                        .accessibilityIdentifier("club.groupCode.share")
                     }.frame(maxWidth: .infinity)
                 } else {
                     // mp-club r3 pass 87 (MP club-game-code-sheet wxml:15-19 error state): the sentence plus 重试
@@ -91,6 +117,8 @@ import UIKit
             autoReissuedFor = value.expiresAt
             onReissue()
         }
+        // A new code is a new image: its 保存到相册 starts fresh.
+        .onChange(of: value.expiresAt) { _, _ in saveState = .idle }
         // CLB-group-code-08 (fix-r3-club-b): full brightness while staff scan the code; restored on leave.
         .onAppear {
             guard savedBrightness == nil else { return }
