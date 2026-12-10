@@ -151,6 +151,7 @@ import SwiftUI
             .cyFullScreenCover(item: $workImagePreview) { preview in SocialProfileImagePreviewPager(preview: preview) }
             .cySheet(item: $reportTarget) { target in
                 UGCReportSheet(presentation: target, title: "ugc.safety.sheet.reportMember")
+                    .cySheet()
             }
             .toolbar {
                 if reader.identity.accountID != memberID, memberID > 0,

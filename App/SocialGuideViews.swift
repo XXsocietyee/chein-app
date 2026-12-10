@@ -100,14 +100,14 @@ private enum SocialGuideCopy {
                 .environment(\.socialInformationSceneSheet, true)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        // The scene sheet paints a close icon (aria 关闭玩法详情), not the word 完成.
-                        Button { openedDoc = nil } label: { Image(systemName: "xmark") }
+                        // v3 §7: no hand-drawn ✕ in a sheet; the bar carries the word 关闭 (VoiceOver keeps 关闭玩法详情).
+                        Button { openedDoc = nil } label: { Text("action.close") }
                             .accessibilityLabel(Text("guideXcx.closeDetail", tableName: "ProfileCurrentReview"))
                             .accessibilityIdentifier("social.information.close")
                     }
                 }
             }
-            .presentationDetents([.medium, .large])
+            .cySheet()
         }
     }
 }

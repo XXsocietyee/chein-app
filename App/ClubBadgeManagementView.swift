@@ -56,7 +56,7 @@ import SwiftUI
                 flow.closePicker(); pendingReview = nil; model.changed()
             }
         )) {
-            if let flow = model.flow { memberPickerSheet(flow) }
+            Group { if let flow = model.flow { memberPickerSheet(flow) } }.cySheet()
         }
     }
 

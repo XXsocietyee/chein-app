@@ -242,6 +242,7 @@ public struct ClubChannelMessagingView: View {
                 activeChannelID: Int(selectedChannelID),
                 coordinator: moderationCoordinator
             )
+            .cySheet()
         }
         .cySheet(item: $activeChannelTool) { tool in
             channelToolSheet(for: tool)

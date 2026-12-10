@@ -68,8 +68,8 @@ import SwiftUI
             }
             control = data
         }
-        .sheet(item: $editing) { selection in
-            sheet(selection)
+        .cySheet(item: $editing) { selection in
+            sheet(selection).cySheet(detents: [.large])
         }
         .cyDialogSheet("parityB.shared.offlineStart", isPresented: $confirmingAnchor, titleVisibility: .visible) {
             Button("parityB.shared.offlineConfirm") { Task { await startOfflineRecord() } }

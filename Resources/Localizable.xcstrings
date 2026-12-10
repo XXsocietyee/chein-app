@@ -45261,6 +45261,23 @@
         }
       }
     },
+    "club.quick.calendar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Event calendar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "活动日历"
+          }
+        }
+      }
+    },
     "club.quick.groupCode": {
       "extractionState": "manual",
       "localizations": {
@@ -45274,6 +45291,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "出示二维码"
+          }
+        }
+      }
+    },
+    "club.quick.publicActivities" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Public events"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "公开活动"
           }
         }
       }
@@ -45325,6 +45359,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "设置"
+          }
+        }
+      }
+    },
+    "club.quick.statsOverview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channel stats"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "频道数据"
           }
         }
       }

@@ -52,7 +52,7 @@ import SwiftUI
                     // APPLIED is a historical acknowledgement, never a replacement current value.
                     if let result = ClubWelcomeNoteConfirmedReturn(visit: opened, access: access) { onConfirmed?(result) }
                 })
-            }.id(opened.id)
+            }.cySheet(detents: [.large]).id(opened.id)
         }
         .onChange(of: identity) { _, _ in retire() }
         .onChange(of: club.id) { _, _ in retire() }

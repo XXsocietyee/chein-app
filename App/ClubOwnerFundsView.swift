@@ -196,6 +196,7 @@ extension EnvironmentValues {
                     if owner.current(item, source: current(), active: active()), let support = context.support { support() }
                     else { Text("club.gov.changed") }
                 }
+                .cySheet()
             }
     }
 }

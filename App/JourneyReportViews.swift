@@ -1156,7 +1156,7 @@ struct JourneySettleView: View {
         }
         // Owner rule 2: the MP `st-pop` popup is a native sheet with a detent. The MP mask does not close it, so
         // neither does a swipe; 去分享 moves to the share step (`go` clears `thanksPop`).
-        .sheet(isPresented: $thanksPop) {
+        .cySheet(isPresented: $thanksPop) {
             thanksCard
                 .cyPlainPlayer()
                 .presentationDetents([.medium])
@@ -1905,7 +1905,7 @@ struct JourneyShareCard: View {
         .buttonStyle(.cy(.primary))
         .disabled(issuing)
         .accessibilityIdentifier(identifier)
-        .sheet(item: $shared) { link in
+        .cySheet(item: $shared) { link in
             PlayerShareCardSheet(
                 content: Self.card(title: title, url: link.url, cover: image),
                 titleKey: "playerShare.recapEyebrow",
@@ -1913,6 +1913,7 @@ struct JourneyShareCard: View {
                 backKey: "action.done",
                 showsCopy: true
             )
+            .cySheet()
         }
     }
 
