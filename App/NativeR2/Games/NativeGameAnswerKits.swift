@@ -289,7 +289,7 @@ extension PlayKitScreen {
                         if option.id == mine {
                             // MP `pd__seal-ch` is the character 选, and the seal is not spoken (`aria-hidden`).
                             Label {
-                                Text(verbatim: "选")
+                                Text("playkit.predict.seal")
                             } icon: {
                                 Image(systemName: "seal.fill")
                             }
