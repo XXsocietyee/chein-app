@@ -138,8 +138,7 @@ import SwiftUI
                         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("common.close") { showsPointsHelp = false }.accessibilityIdentifier("member.pointsHelp.close") } }
                 }
                 .themeDomain(.player)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+                .cySheet(detents: [.medium, .large])
             }
             .navigationDestination(isPresented:$showsPassportMessages) { SessionMessagingHome(session: session).cyPushedChrome() }
             // A1-06: 邮票 opens the stamp album and 勋章 the badge wall, as the MP 收集册 piles do.
@@ -185,8 +184,7 @@ import SwiftUI
             .cySheet(isPresented:$showsCooperation) { Group {
                 CooperationBrowserView(reader:session.cooperationReader,onClose:{ showsCooperation=false },peerReader:session.cooperationFlowReader,topicDestination:{ AnyView(SessionTopicDetailView(id:$0,session:session)) }).id(session.cooperationReader.scope)
             }
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
+            .cySheet(detents: [.large])
             }
             .cySheet(isPresented:$showsTicketPass, onDismiss: { ticketPassFocus = nil; if opensWalletAfterPass { opensWalletAfterPass = false; showsTickets = true } }) {
                 TicketPassSheet(reader: session.ticketWalletReader, onClose: { showsTicketPass = false },
@@ -1441,8 +1439,7 @@ private enum CYParticipantAddressStore {
                 }
             )
             .themeDomain(.player)
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
+            .cySheet(detents: [.medium, .large])
         }
         .cyRevolutConfirmModal(
             isPresented: Binding(

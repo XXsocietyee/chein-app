@@ -112,10 +112,12 @@ struct ProfileBadgesView: View {
             }
             if let fly { flyOverlay(fly) }
         }
-        .sheet(item: $sheet) { slot in
+        .cySheet(item: $sheet) { slot in
             NavigationStack {
                 ProfileBadgeDetailView(badge: slot.badge, reader: reader, expectedIdentity: openedAs, media: media)
             }
+            // §7 tier 2: native sheet with detents + grabber in the player scheme (was a bare `.sheet` with no grabber).
+            .cySheet(detents: [.medium, .large])
         }
     }
 

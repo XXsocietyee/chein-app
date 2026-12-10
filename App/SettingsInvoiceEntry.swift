@@ -45,8 +45,7 @@ import SwiftUI
                 Group { LoginView(intent: .player).environmentObject(session) }
                     .background(CYDS.Tone.bg)
                     .themeDomain(.player)
-                    .presentationDetents([.large])
-                    .presentationDragIndicator(.visible)
+                    .cySheet(detents: [.large])
             }
             .onChange(of: session.sessionRevision) { _, _ in login = false }
     }

@@ -187,7 +187,7 @@ import SwiftUI
                                      hasMore: visibleCityResults != nil && pagination.nextPage != nil,
                                      loadingMore: pagination.isLoading, pageFailed: pagination.failure != nil,
                                      loadMore: { startLoadMore() })
-                .presentationDetents([.medium, .large])
+                .cySheet(detents: [.medium, .large])
         }
         .navigationDestination(item: $layerNavigation) { route in
             if route.readerID == ObjectIdentifier(reader), route.scope == reader.scope, reader.isConfigured {
@@ -242,7 +242,7 @@ import SwiftUI
             SearchMapFilterSheet(filter: filter, categories: categories, categoryFailed: categoryFailed,
                                  tag: tag, cityRole: cityRole, sortType: sortType,
                                  applyCityOptions: { tag = $0; cityRole = $1; sortType = $2 }) { filter = $0; invalidate() }
-                .presentationDetents([.large])
+                .cySheet(detents: [.large])
         }
         .task(id: reader.scope) {
             guard !Task.isCancelled else { return }

@@ -279,9 +279,10 @@ enum WalletPayoutCapability {
         return String(format: "%04d-%02d", c.year ?? 0, c.month ?? 0)
     }
     private var monthTitle: String {
-        let month = calendar.component(.month, from: Date())
-        if locale.language.languageCode?.identifier == "zh" { return "\(month)月" }
-        return calendar.shortMonthSymbols[month - 1]
+        // 「12月」 / "Dec" in the app's chosen language (LocaleDisplay rule), on the server calendar.
+        let formatLocale = LocaleDisplay.isChinese(locale) ? Locale(identifier: "zh_Hans_CN") : locale
+        let style = Date.FormatStyle(locale: formatLocale, calendar: calendar, timeZone: calendar.timeZone).month(.abbreviated)
+        return Date().formatted(style)
     }
     private var monthRows: [WalletLedgerRow] {
         monthModel.pager.rows.filter { $0.incomeDirection == .income && ($0.createTime ?? "").hasPrefix(monthPrefix) }
@@ -429,8 +430,7 @@ enum WalletPayoutCapability {
             }.listStyle(.insetGrouped)
                 .appNavigationTitle(key: "wallet.title").navigationBarTitleDisplayMode(.inline)
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .cySheet(detents: [.medium, .large])
     }
     private func walletRow<D: View>(_ title: LocalizedStringKey, icon: String, id: String, @ViewBuilder destination: () -> D) -> some View {
         NavigationLink { destination() } label: {
@@ -725,8 +725,7 @@ extension EnvironmentValues {
                     } }
                     .accessibilityIdentifier("wallet.income.detail")
                 }
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+                .cySheet(detents: [.medium, .large])
             }
     }
     /// Large balance hero (points or money). Unknown stays an em dash, never zero.
@@ -1294,8 +1293,7 @@ enum WalletIncomeSegment: Hashable {
             // does not supply a contact or authorize support configuration/copying.
             .cySheet(isPresented: $showContact) {
                 WithdrawalSupportContactView()
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
+                    .cySheet(detents: [.medium, .large])
             }
             .appSwitcherPrivacyShield()
             .cyDomainScreen(.player)
@@ -1489,11 +1487,11 @@ enum WalletPointsShortTime {
               let month = Int(String(chars[5...6])), let day = Int(String(chars[8...9])),
               (1...12).contains(month), (1...31).contains(day),
               chars[11...12].allSatisfy(\.isNumber), chars[14...15].allSatisfy(\.isNumber) else { return text }
-        let time = String(chars[11...15])
-        guard let locale, !LocaleDisplay.isChinese(locale),
-              let year = Int(String(chars[0...3])), let hour = Int(String(chars[11...12])), let minute = Int(String(chars[14...15])),
-              let localized = LocaleDisplay.monthDay(month: month, day: day, year: year, hour: hour, minute: minute, locale: locale)
-        else { return "\(month)月\(day)日 \(time)" }
+        // Chinese (or no locale) keeps the MP `M月D日 HH:MM`; LocaleDisplay prints both shapes from the wall-clock parts.
+        let shown = locale ?? Locale(identifier: "zh_Hans_CN")
+        guard let year = Int(String(chars[0...3])), let hour = Int(String(chars[11...12])), let minute = Int(String(chars[14...15])),
+              let localized = LocaleDisplay.monthDay(month: month, day: day, year: year, hour: hour, minute: minute, locale: shown)
+        else { return text }
         return localized
     }
 }

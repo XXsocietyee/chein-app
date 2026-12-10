@@ -1140,9 +1140,7 @@ private struct DiscoveryTemplateShelfTitle: ViewModifier {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(action: { dismiss() }) {
-                        Label("action.close", systemImage: "xmark")
-                    }
+                    Button("action.close") { dismiss() }
                     .accessibilityIdentifier("discovery.allCategories.close")
                     .accessibilityLabel(Text("action.close"))
                     .accessibilityValue(Text(verbatim: locale.pick("全部分类", "All categories")))

@@ -806,7 +806,7 @@ import SwiftUI
         }
     }
 
-    /// N-RTEAMS (r10): the review as a system sheet: NavigationStack + Form, inline title, a ✕ cancellation item
+    /// N-RTEAMS (r10): the review as a system sheet: NavigationStack + Form, inline title, a text Close cancellation item (§7: no ✕)
     /// and system buttons (MP subpackageRoam/my-teams/index.wxml review / handle modal).
     private var reviewSheetBody: some View {
         NavigationStack {
@@ -851,8 +851,7 @@ import SwiftUI
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { model.cancel() } label: { Label("action.close", systemImage: "xmark") }
-                        .labelStyle(.iconOnly)
+                    Button("action.close") { model.cancel() }
                         .disabled(model.running)
                 }
             }

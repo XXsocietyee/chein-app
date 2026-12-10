@@ -131,7 +131,7 @@ struct DiscoveryTemplateDetailView: View {
         }) {
             if let session = reader as? AppSession {
                 Group { LoginView(intent: .player).environmentObject(session) }
-                    .presentationDetents([.large]).presentationDragIndicator(.visible)
+                    .cySheet(detents: [.large])
             }
         }
         .toolbar {

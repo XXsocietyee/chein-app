@@ -159,24 +159,21 @@ struct ProfileParticipantsView: View {
                 NavigationStack { ParticipantFormView(reader: reader, coordinator: coordinator, boundPhoneLoader: boundPhoneLoader) }
             }
         }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+        .cySheet(detents: [.large])
         }
         .cySheet(item: $editing, onDismiss: { deletedNotice = nil; refreshID = UUID() }) { target in Group {
             if let coordinator {
                 NavigationStack { ParticipantFormView(id: target.id, reader: reader, coordinator: coordinator, boundPhoneLoader: boundPhoneLoader) }
             }
         }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+        .cySheet(detents: [.large])
         }
         .cySheet(item: $deleting, onDismiss: { refreshID = UUID() }) { target in Group {
             if let coordinator {
                 NavigationStack { ParticipantListDeleteView(id: target.id, reader: reader, coordinator: coordinator) { deletedNotice = UUID() } }
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .cySheet(detents: [.medium, .large])
         }
         .themeDomain(.player)
     }

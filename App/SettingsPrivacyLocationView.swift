@@ -187,8 +187,7 @@ import SwiftUI
                 NavigationStack {
                     AccountComplianceSheet(coordinator: compliance, destination: .roam, market: market, legalReader: legalReader)
                 }
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+                .cySheet(detents: [.medium, .large])
             }
         }
         .themeDomain(.player)

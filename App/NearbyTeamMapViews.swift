@@ -219,7 +219,10 @@ private struct NearbyTeamCardStrip: View {
         } label: {
             ZStack(alignment: .bottomLeading) {
                 RoamEntryCover(source: cover, fallbackArt: MPAsset.BannerCover.homeRouteCityPlaceholder)
-                LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
+                // §8: the title sits on the 6-layer progressive blur (was a flat black gradient).
+                CYProgressiveCardBlur(start: 0.36, scrimOpacity: 0.8) {
+                    RoamEntryCover(source: cover, fallbackArt: MPAsset.BannerCover.homeRouteCityPlaceholder)
+                }
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
                     if let team = row.team {
                         Text(verbatim: "\(team.joinedCount)/\(team.maxMembers)").cyText(.meta, weight: .semibold).foregroundStyle(CYColor.textPrimary)

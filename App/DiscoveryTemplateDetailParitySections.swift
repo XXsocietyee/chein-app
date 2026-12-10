@@ -241,7 +241,7 @@ struct TemplateNodePreviewSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { close() } label: { Label("discovery.templateDetail.preview.close", systemImage: "xmark") }
+                    Button("discovery.templateDetail.preview.close") { close() }
                         .accessibilityLabel(Text("discovery.templateDetail.preview.close"))
                         .accessibilityIdentifier("discovery.templateDetail.preview.close")
                 }

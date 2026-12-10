@@ -1232,8 +1232,7 @@ struct ProfileEditView: View {
                 }
             }.interactiveDismissDisabled(false)
         }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+        .cySheet(detents: [.large])
         }
     }
 }
@@ -1255,8 +1254,7 @@ struct ProfileEditView: View {
                         }
                 }
             }
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
+            .cySheet(detents: [.large])
             }
     }
 }

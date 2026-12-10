@@ -210,10 +210,9 @@ import SwiftUI
                 AccountComplianceSheet(coordinator: makeCoordinator(), destination: destination, market: market, legalReader: legalReader)
             }
         }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+        .cySheet(detents: [.large])
         }
-        .cySheet(item: $npcChatData) { presentation in Group { NPCChatDataView(coordinator: presentation.coordinator) }.presentationDetents([.large]).presentationDragIndicator(.visible) }
+        .cySheet(item: $npcChatData) { presentation in Group { NPCChatDataView(coordinator: presentation.coordinator) }.cySheet(detents: [.large]) }
     }
 }
 /// r11 B-SZ-10: the 营销消息与优惠券 row on its own, so Settings can place it where MP shezhi.wxml:21-22 does

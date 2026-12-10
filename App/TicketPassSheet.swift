@@ -184,8 +184,9 @@ enum CYPassCardPick {
                                 .buttonStyle(.cy(.primary, fullWidth: false))
                                 .accessibilityIdentifier("ticketPass.signIn")
                         } else {
-                            Button(action: onClose) { Text(verbatim: c.t("关闭", "Close")) }
-                                .buttonStyle(.cy(.primary, fullWidth: false))
+                            // §5: closing is a secondary action, never the white primary.
+                            Button(action: onClose) { Text("action.close") }
+                                .buttonStyle(.cy(.secondary, fullWidth: false))
                                 .accessibilityIdentifier("cy.state.empty.action")
                         }
                     } }
