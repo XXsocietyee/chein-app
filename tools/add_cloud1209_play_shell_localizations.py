@@ -65,6 +65,10 @@ S = {
     'playx.advanced.random.count %lld %lld': ('%1$lld of %2$lld turned', '已翻开 %1$lld / %2$lld'),
     'playx.advanced.random.draw': ('Turn one over', '翻开一张'),
     'playx.advanced.random.drawing': ('Turning…', '翻开中…'),
+    # 地点卡 .sheet-dist (MP pages/play/index.wxml)
+    'playPlace.distance': ('Away', '距离'),
+    'playPlace.walk': ('Min walk', '分钟步行'),
+    'playPlace.hours': ('Open', '开放'),
 }
 
 IND = '  '
