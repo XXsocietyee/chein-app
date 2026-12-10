@@ -387,7 +387,8 @@ struct RoamPOIActionRows: View {
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.cancel") { photoSheet = false; model.disarmReverify() } } }
             }
         }.cySheet(detents: [.large]) }
-        .cyFullScreenCover(isPresented: $scanSheet) {
+        // Tier 3 (std-common §7): the camera scanner is a full-screen glass cover; drag down = cancel.
+        .cyFullScreenGlassCover(isPresented: $scanSheet) {
             NativeQRScanner { code in scanSheet = false; submit(.init(photoURL: challengePhoto, code: code)) }
         }
         .cyHapticEvent(.checkInSuccess, trigger: model.checkInSuccess != nil) { old, new in !old && new }

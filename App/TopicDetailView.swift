@@ -2201,6 +2201,9 @@ struct TopicChapterView: View {
                 }
             }
         }.appNavigationTitle("topic.chapter").navigationBarTitleDisplayMode(.inline).cyHideTabBar()
+        // std-refs 12-10 Liquid Dark: chapter stops float as cards on the black canvas with its ambient glow.
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
         .cyDomainScreen(.player)
     }
 }

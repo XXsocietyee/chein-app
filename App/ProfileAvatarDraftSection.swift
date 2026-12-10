@@ -160,35 +160,71 @@ import UIKit
         case .contactQR: return LocalizedStringKey(contactQR)
         }
     }
+    private struct PrimaryAction {
+        let title: LocalizedStringKey
+        let identifier: String?
+        let enabled: Bool
+        let action: () -> Void
+    }
+    /// The single white primary of the sheet: upload while reviewing, use-this-image once uploaded, otherwise select.
+    private var primary: PrimaryAction? {
+        if let review = flow.review {
+            return PrimaryAction(title: "profile.avatar.upload", identifier: "profile.avatar.upload", enabled: flow.ownsTarget) {
+                _ = Task { await presentation.upload(review, flow: flow) }
+            }
+        }
+        if flow.state == .uploaded {
+            return PrimaryAction(title: key("profile.avatar.stage", "profile.case.stage", "profile.contactQR.stage"),
+                                 identifier: "profile.avatar.stage", enabled: flow.canStage) { presentation.stage(flow) }
+        }
+        if flow.state == .unknown || flow.state == .uploading || presentation.selecting { return nil }
+        return PrimaryAction(title: key("profile.avatar.select", "profile.media.select", "profile.media.select"),
+                             identifier: nil, enabled: flow.canSelect) { presentation.pick(flow) }
+    }
     var body: some View {
         NavigationStack {
-            Form {
+            Group {
                 if let crop = presentation.crop {
                     ProfileAvatarCropView(draft: crop, confirm: { presentation.acceptCrop($0, rect: $1, flow: flow) }, cancel: presentation.cancelCrop)
                 } else {
-                    if let preview = presentation.preview, let image = UIImage(data: preview.jpeg) {
-                        Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 240)
-                            .accessibilityLabel(key("profile.avatar.preview", "profile.case.newPreview", "profile.contactQR.newPreview"))
+                    // Liquid Dark (std-refs 12-10): preview card + notes on the canvas, actions pinned at the bottom.
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                            if let preview = presentation.preview, let image = UIImage(data: preview.jpeg) {
+                                Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 240)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(CYDS.Space.x4)
+                                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYLiquid.cardRadius, style: .continuous))
+                                    .accessibilityLabel(key("profile.avatar.preview", "profile.case.newPreview", "profile.contactQR.newPreview"))
+                            }
+                            Text("profile.avatar.uploadDisclosure").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                            if flow.review == nil {
+                                if flow.state == .uploaded {
+                                    Text(key("profile.avatar.uploaded", "profile.case.uploaded", "profile.contactQR.uploaded"))
+                                } else if flow.state == .unknown { Text("profile.avatar.unknown") }
+                                else if flow.state == .uploading || presentation.selecting { ProgressView("profile.avatar.working") }
+                                else if flow.state == .failed { Text("profile.avatar.failed").foregroundStyle(CYDS.Liquid.errorInk) }
+                            }
+                        }
+                        .foregroundStyle(CYDS.Tone.text)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.vertical, CYDS.Space.x4)
                     }
-                    Text("profile.avatar.uploadDisclosure").cyText(.meta)
-                    if let review = flow.review {
-                        Button("profile.avatar.upload") { Task { await presentation.upload(review, flow: flow) } }
-                            .disabled(!flow.ownsTarget).accessibilityIdentifier("profile.avatar.upload")
-                        Button("action.cancel") { flow.cancelReview(review); presentation.cancelCrop() }
-                    } else if flow.state == .uploaded {
-                        Text(key("profile.avatar.uploaded", "profile.case.uploaded", "profile.contactQR.uploaded"))
-                        Button(key("profile.avatar.stage", "profile.case.stage", "profile.contactQR.stage")) { presentation.stage(flow) }
-                            .disabled(!flow.canStage)
-                            .accessibilityIdentifier("profile.avatar.stage")
-                    } else if flow.state == .unknown { Text("profile.avatar.unknown") }
-                    else if flow.state == .uploading || presentation.selecting { ProgressView("profile.avatar.working") }
-                    else {
-                        if flow.state == .failed { Text("profile.avatar.failed") }
-                        Button(key("profile.avatar.select", "profile.media.select", "profile.media.select")) { presentation.pick(flow) }
-                            .disabled(!flow.canSelect)
+                    .cyBottomCTA {
+                        if let primary {
+                            Button(primary.title, action: primary.action)
+                                .buttonStyle(.cy(.primary))
+                                .disabled(!primary.enabled)
+                                .accessibilityIdentifier(primary.identifier ?? "")
+                        }
+                        if let review = flow.review {
+                            Button("action.cancel") { flow.cancelReview(review); presentation.cancelCrop() }
+                                .buttonStyle(.cy(.secondary))
+                        }
                     }
                 }
             }
+            .cyLiquidCanvas()
             .appNavigationTitle(key: kind == .avatar ? "profile.avatar.title" : (kind == .casePicture ? "profile.case.add" : "profile.contactQR.title")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { CYTextPill("action.done") { presentation.close(flow) } } }
         }

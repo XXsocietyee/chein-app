@@ -4,8 +4,24 @@
     "App/ChannelRedeemSheet.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
+    "App/ChapterStoryView.swift": {
+      "raw cover": "pinch-zoom image viewer: a 2-D pan surface; the glass cover drag-to-dismiss would fight panning a zoomed image (closes from its toolbar). Video and start state use .cyFullScreenGlassCover"
+    },
+    "App/ClubActivityReportView.swift": {
+      "extra primary": "one primary per mutually exclusive state: report (target loaded), sign-in, retry (failure branches); back/dismiss actions are .secondary"
+    },
+    "App/ClubOperationsViews.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): signed-out sign-in vs create re-check",
+      "switch popup": "full-page club workspace sheet (NavigationStack, large detent); the segmented control is a list filter inside a pushed governance page, not tabs of the pop-up"
+    },
+    "App/CouponCodeView.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): not-mine back vs expired-login sign-in"
+    },
     "App/JourneyNarrativeView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
+    },
+    "App/MessagingComponents.swift": {
+      "hand close": "inline clear of the reply quote above the composer (like a field ⊗ clear, std-refs §3), not a pop-up close"
     },
     "App/NativeChannelReportSheet.swift": {
       "extra primary": "single primary; the secondary next to it is .secondary (checker counts the unknown-state branch with the other states)"
@@ -16,8 +32,26 @@
     "App/PlayAudioClipView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
+    "App/PlayJourneyContentViews.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): unknown-state recover vs settle; reroll beside settle is .secondary"
+    },
+    "App/PlayKitDecisionProgressViews.swift": {
+      "extra primary": "coin / dice / deck are alternative kit bodies of one card; only one kit renders, each with its one primary"
+    },
+    "App/RoamLiveSessionView.swift": {
+      "extra primary": "one primary per mutually exclusive state: consent (before location consent), start / resume (if-else in the action bar); pause is .secondary, finish .destructive"
+    },
+    "App/RoamPOIActions.swift": {
+      "extra primary": "answer pop-up submit and the signed-out sign-in never render together (different presentation / state)"
+    },
+    "App/SocialPublicProfileView.swift": {
+      "switch popup": "full-screen photo pager (page TabView swipes between photos of one gallery), not tabs/steps of a pop-up; presented as .cyFullScreenGlassCover"
+    },
     "App/TicketPassPresentView.swift": {
       "hand close": "full-height cover: the 48 pt glass ✕ is the std-refs §1 chrome for covers"
+    },
+    "App/TopicDetailView.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): unauthorized sign-in vs unavailable ticket wallet"
     }
   },
   "baseline": {

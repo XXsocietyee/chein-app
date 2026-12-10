@@ -363,8 +363,11 @@ import UIKit
             }
             .onChange(of: showGate) { _, shown in if !shown { presentChapterVideoIfNeeded() } }
             .onChange(of: showStartState) { _, shown in if !shown { presentChapterVideoIfNeeded() } }
-            .fullScreenCover(item: $chapterVideo) { item in
-                ChapterVideoCover(item: item, onClose: { chapterVideo = nil })
+            // Tier 3 (std-common §7): the chapter film is a full-screen glass cover; drag down = skip.
+            .cyFullScreenGlassCover(isPresented: Binding(get: { chapterVideo != nil }, set: { if !$0 { chapterVideo = nil } })) {
+                if let item = chapterVideo {
+                    ChapterVideoCover(item: item, onClose: { chapterVideo = nil })
+                }
             }
             .task(id: segments.map(\.id).joined(separator: "\u{1e}")) {
                 guard !reduceMotion, !segments.isEmpty else { revealSettled = true; return }
@@ -405,7 +408,7 @@ import UIKit
             // Unsaved answers: the one exit guard (system-look back + confirm), swipe back blocked while dirty.
             .cyGuardedBack(when: !dirtyNodes.isEmpty, onBack: leave)
             .overlay { chapterGateOverlay }
-            .cyFullScreenCover(isPresented: $showStartState) { chapterStartState }
+            .cyFullScreenGlassCover(isPresented: $showStartState) { chapterStartState }
             .overlay {
                 if transitionCoverage > 0 { CYLookTransition(kind: lookTransition, coverage: transitionCoverage, uncovering: transitionUncovering).ignoresSafeArea() }
             }
@@ -548,6 +551,8 @@ import UIKit
 
     private var chapterStoryCovers: some View {
         chapterScroll
+            // Pinch-zoom viewer: a 2-D pan surface, so it keeps the plain cover (the glass cover's drag-to-dismiss would
+            // fight panning a zoomed image); it closes from its toolbar. Allowed in tools/v3_standard_baseline.json.
             .cyFullScreenCover(item: $zoomedImage) { item in
                 if visible, scenePhase == .active, imageReader?.enabled == true {
                     ChapterStoryImageViewer(image: item.image, alt: item.alt)
@@ -1016,7 +1021,8 @@ import UIKit
         } else {
             VStack(alignment: .leading, spacing: 28) {
                 Text("chapterStory.end").cyText(.meta).foregroundStyle(CYColor.textTertiary)
-                CYPillButton("chapterStory.return") { leave() }
+                // Same as the story-flow end above: returning is the stroked secondary, not a white primary.
+                CYPillButton("chapterStory.return", style: .secondary) { leave() }
             }
         }
     }

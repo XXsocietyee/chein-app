@@ -30,6 +30,9 @@ typealias NativeChannelNotificationScreenOperation = @MainActor (NativeChannelNo
             }
         }
         .formStyle(.grouped)
+        // The editor and status rows are Form Sections owned by other files, so the Form stays; its system ground is
+        // hidden so the Liquid canvas from `nativeChannelScreen()` shows through (std-refs 12-10).
+        .scrollContentBackground(.hidden)
         .navigationTitle(Text(verbatim: model.scope?.isAccountDefault == true ? c("accountDefault.title") : NativeChannelNotificationPresentation.localized("notification.channel.title", locale: locale)))
         .navigationBarTitleDisplayMode(.inline)
         .nativeChannelScreen()

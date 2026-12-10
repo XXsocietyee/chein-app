@@ -1524,7 +1524,7 @@ import QuestifyCore
                     Button { owner.pause() } label: {
                         Label("roam.live.pause", systemImage: "pause.fill").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                     }
-                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                     .accessibilityIdentifier("roam.live.pause")
                 } else if showsStart {
                     // PL-20 / PL-25: 开始 appears only once location use is allowed. Before that the consent card's
@@ -2655,6 +2655,9 @@ struct RoamCheckinTarget: Identifiable {
                 }
             }
             .navigationTitle(target.place.map { Text(verbatim: $0) } ?? Text("roamSub.w208.stamp.defaultPlace")).navigationBarTitleDisplayMode(.inline)
+            // std-refs 12-10 Liquid Dark: the stamp rows float on the black canvas with its ambient glow.
+            .scrollContentBackground(.hidden)
+            .cyLiquidCanvas()
         }
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
