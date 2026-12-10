@@ -27,6 +27,18 @@ private enum ObjectBadgeWallColumns {
         }
         return (lit, locked)
     }
+    /// MP badge-wall focus hold (`_focusTimer`, 1600 ms).
+    static let focusHold: Double = 1.6
+    /// MP `_resolveFocus`: the play-side `badgeCode` matched against every row the wall shows; a miss is nil (no sentence).
+    static func focusIdentifier(_ slots: [Slot], code: String?) -> String? {
+        guard let code = code?.trimmingCharacters(in: .whitespacesAndNewlines), !code.isEmpty else { return nil }
+        return slots.first { slot in
+            switch slot.badge {
+            case .identity(let value): return value.badgeCode == code
+            case .medal(let value): return value.badgeCode == code
+            }
+        }?.identifier
+    }
 }
 
 /// Additive replacement for the old wall's unrestricted AsyncImage and static detail.
@@ -46,6 +58,8 @@ private enum ObjectBadgeWallColumns {
     @Environment(\.rootSignIn) private var rootSignIn
     /// Opened grid cell (slot identifier). The cell opens the live detail sheet.
     @State private var openSlot: String?
+    /// pp10 (12-10): MP badge-wall `_showFocus` — the play-side badge is scrolled to and ringed for 1.6 s, then the ring fades.
+    @State private var focusCleared = false
     /// Bumped by the partial-result retry; `ProfileReadScreen` reads the wall again.
     @State private var partialReloadToken = 0
     /// BWALL-3: two columns at the default text size, one column when Dynamic Type is an accessibility size.
@@ -58,10 +72,16 @@ private enum ObjectBadgeWallColumns {
         ProfileReadScreen(reader: reader, accessibilityPrefix: "profile.badges", issueCopy: .badgeWall, onSignIn: rootSignIn.signedOutAction(fallback: rootTabSwitch),
                           load: { try await reader.profileBadges() }) { wall in
             let groups = ObjectBadgeWallColumns.split(wall)
+            let focusID = ObjectBadgeWallColumns.focusIdentifier(groups.lit + groups.locked, code: focusBadgeCode)
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: CYDS.Space.section) {
-                    ObjectBadgeWallParityHeader(wall: wall, focusBadgeCode: focusBadgeCode)
-                        .padding(.horizontal, CYDS.Space.pageX)
+                    // pp10 (12-10): MP badge-wall hides the whole list (ring included) when the wall is empty;
+                    // only the cy-empty 还没有点亮勋章 · 去探索 card is painted.
+                    if !wall.isEmpty {
+                        ObjectBadgeWallParityHeader(wall: wall, focusBadgeCode: focusBadgeCode)
+                            .padding(.horizontal, CYDS.Space.pageX)
+                    }
                     if wall.isPartial {
                         // MP badge-wall partial fail: the album head and this error stay, and the grid stays hidden.
                         CYGroupedSectionCard {
@@ -93,24 +113,44 @@ private enum ObjectBadgeWallColumns {
                     }
                     // L09-132: the 徽章墙 / 列表 switch is gone. One grid, 已点亮 then 未解锁.
                     // A partial result shows the album head and the error only, no list.
+                    // pp10 (12-10): MP bw-list-h — a small text3 caption over each two-column grid, page-margin inset.
+                    // The tile labels set their own type, so the caption style stops at the section title.
                     if !wall.isPartial, !groups.lit.isEmpty {
                         Section("profile.badges.unlocked") {
-                            badgeGrid(groups.lit, wall: wall)
+                            badgeGrid(groups.lit, wall: wall, focusID: focusID)
                         }
+                        .cyText(.caption, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .padding(.horizontal, CYDS.Space.pageX)
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     }
                     if !wall.isPartial, !groups.locked.isEmpty {
                         Section("profile.badges.notUnlocked") {
-                            badgeGrid(groups.locked, wall: wall)
+                            badgeGrid(groups.locked, wall: wall, focusID: focusID)
                         }
+                        .cyText(.caption, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .padding(.horizontal, CYDS.Space.pageX)
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     }
                 }
                 .padding(.top, CYDS.Space.x3)
                 .padding(.bottom, CYDS.Space.x8)
             }
+            .onChange(of: focusID, initial: true) { _, id in
+                // MP `_showFocus`: scroll the play-side badge into view, ring it, let the ring go after 1.6 s.
+                guard let id, !wall.isPartial else { return }
+                proxy.scrollTo(id, anchor: .center)
+                withAnimation(CYMotion.Token.exit.resolved(reduceMotion: reduceMotion).delay(ObjectBadgeWallColumns.focusHold)) {
+                    focusCleared = true
+                }
+            }
+            }
             .cyLiquidCanvas()
             .cyMotion(.smooth, value: wall.isPartial)
+            // MP badge-wall opens a badge in place (bw-fly / bw-sheet). This reader-only wall keeps the zoom push (the tile
+            // grows into the detail, cyHeroDestination) because RoamBadgeWallFlowTests walk it back with the bar's back
+            // button; the session 收集册 wall (ProfileBadgesView) draws the MP fly + sheet.
             .navigationDestination(item: $openSlot) { id in
                 if let slot = (groups.lit + groups.locked).first(where: { $0.identifier == id }) {
                     destination(slot.badge, albumID: slot.identifier, wall: wall)
@@ -123,10 +163,21 @@ private enum ObjectBadgeWallColumns {
             .environment(\.profileReadReloadToken, partialReloadToken)
             // The typed internal badge-path entry is not a player feature and is not offered here.
     }
-    @ViewBuilder private func badgeGrid(_ slots: [ObjectBadgeWallColumns.Slot], wall: ProfileBadgeWall) -> some View {
+    @ViewBuilder private func badgeGrid(_ slots: [ObjectBadgeWallColumns.Slot], wall: ProfileBadgeWall, focusID: String? = nil) -> some View {
         LazyVGrid(columns: badgeWallColumns, alignment: .leading, spacing: CYCollectionGrid.spacing) {
             ForEach(Array(slots.enumerated()), id: \.offset) { _, slot in
                 link(slot.badge, identifier: slot.identifier, albumID: slot.identifier, wall: wall).buttonStyle(.plain)
+                    .overlay {
+                        // MP bw-card.is-focus: the read-back badge is ringed, then the ring fades.
+                        if slot.identifier == focusID {
+                            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                                .strokeBorder(CYDS.Tone.text, lineWidth: 1.5)
+                                .opacity(focusCleared ? 0 : 1)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .id(slot.identifier)
             }
         }.padding(.vertical, 4)
     }
@@ -204,8 +255,10 @@ struct ObjectBadgeWallBadgeLabel: View {
             // Titles wrap on word boundaries only (one column at accessibility sizes keeps the width generous).
             Group { if badge.name.isEmpty { Text(badge.familyKey) } else { Text(verbatim: badge.name) } }
                 .allowsTightening(true)
+                // pp10 (12-10): the tile sets its own type and ink (MP bw-cell__name), independent of the section caption.
+                .cyText(.body).foregroundStyle(CYDS.Tone.text)
             // BWALL-5 (MP badge-wall wxml:38): locked → condition ?? 尚未点亮; lit → obtained date ?? 已点亮.
-            Text(verbatim: Self.meta(badge, locale: locale)).cyText(.meta).foregroundStyle(.secondary)
+            Text(verbatim: Self.meta(badge, locale: locale)).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                 // The meta may be a condition or a date; VoiceOver still hears the lit state.
                 .accessibilityValue(Text(badge.isLocked ? "profile.badges.locked" : "profile.badges.unlocked"))
         }
@@ -297,87 +350,56 @@ struct ObjectBadgeWallBadgeLabel: View {
         badge.isLocked ? ChannelCopy.text("如何点亮", "How to unlock", locale: locale)
             : ChannelCopy.text("获得条件", "How it was earned", locale: locale)
     }
-    private var requirement: String {
-        switch badge {
-        case .identity(let value): return value.unlockHint.isEmpty ? value.statement : value.unlockHint
-        case .medal(let value): return value.displayCondition
-        }
-    }
-    private var collectorSerialNumber: String {
-        switch badge {
-        case .identity(let value):
-            let code = value.badgeCode.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !code.isEmpty { return "#\(code)" }
-        case .medal(let value):
-            if let templateID = value.templateID {
-                return String(format: "NO. %04d", templateID)
-            }
-            let code = value.badgeCode.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !code.isEmpty { return "#\(code)" }
-        }
-        let fallbackNumber = Int(CYCoverArt.stableHash(badge.seed) % 9999) + 1
-        return String(format: "NO. %04d", fallbackNumber)
-    }
-    private var turntableAccent: Color {
-        switch badge {
-        case .identity(let value):
-            return CYCollectiblePalette.accent(at: ObjectBadgePresentation.track(category: value.category))
-        case .medal(let value):
-            return value.isAchievement ? CYCollectiblePalette.gold : CYCollectiblePalette.sky
-        }
-    }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CYDS.Space.section) {
                 if !valid {
                     CYGroupedSectionCard { ObjectSessionChangedState() }
                 } else {
-                    CYTurntableCollectibleCard(
-                        title: displayName,
-                        serialNumber: collectorSerialNumber,
-                        categoryLabel: categoryLabel,
-                        isLocked: badge.isLocked,
-                        accentColor: turntableAccent,
-                        autoRotate: !badge.isLocked
-                    ) {
-                        artwork
-                    }
-                    .padding(.horizontal, CYDS.Space.pageX)
-                    CYGroupedSectionCard {
-                        VStack(spacing: CYDS.Space.x2) {
-                            Text(verbatim: displayName)
-                                .cyText(.pageTitle)
-                                .foregroundStyle(CYDS.Tone.text)
-                                .frame(maxWidth: .infinity)
-                                .multilineTextAlignment(.center)
-                                .accessibilityAddTraits(.isHeader)
-                            // G1-collect: MP bw-sh-rar — the category pill under the name, then the statement (bw-sh-desc).
-                            Text(verbatim: categoryLabel)
-                                .cyText(.meta, weight: .semibold)
+                    // pp10 (12-10): MP bw-sheet order — the badge name (bw-sh-name), the badge art (bw-sh-pin), the
+                    // category pill (bw-sh-rar), the statement (bw-sh-desc), the facts (bw-sh-meta) and 查看 3D 徽章
+                    // (the toolbar entry). The spin lives on badge-3d, not in this detail.
+                    Text(verbatim: displayName)
+                        .cyText(.pageTitle)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .frame(maxWidth: .infinity)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .accessibilityAddTraits(.isHeader)
+                    artwork
+                        .frame(width: 168, height: 168)
+                        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                        .cyLockedArt(badge.isLocked)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(verbatim: displayName))
+                    VStack(spacing: CYDS.Space.x2) {
+                        Text(verbatim: categoryLabel)
+                            .cyText(.meta, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .padding(.horizontal, CYDS.Space.x3)
+                            .padding(.vertical, CYDS.Space.x1)
+                            .background(CYDS.Tone.raised, in: Capsule())
+                            .accessibilityIdentifier("objects.badge.category")
+                        if !sheetDescription.isEmpty {
+                            Text(verbatim: sheetDescription)
+                                .cyText(.body)
                                 .foregroundStyle(CYDS.Tone.text2)
-                                .frame(maxWidth: .infinity)
-                                .accessibilityIdentifier("objects.badge.category")
-                            if !sheetDescription.isEmpty {
-                                Text(verbatim: sheetDescription)
-                                    .cyText(.body)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                                    .frame(maxWidth: .infinity)
-                                    .multilineTextAlignment(.center)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
-                        .padding(.vertical, CYDS.Space.x2)
                     }
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, CYDS.Space.pageX)
                     // MP bw-sh-meta: 获得时间 (未点亮 when locked, — when the day is missing), then 如何点亮 / 获得条件 only
-                    // when the badge has a condition. No collection card or share action (the MP sheet has neither).
+                    // when the badge has a condition. Liquid Dark: one card, rows separated by spacing (no hairline).
                     CYGroupedSectionCard {
-                        LabeledContent(ChannelCopy.text("获得时间", "Earned on", locale: locale)) {
-                            Text(verbatim: badge.isLocked ? ChannelCopy.text("未点亮", "Not lit", locale: locale) : (obtained ?? "—"))
+                        LabeledContent {
+                            Text(verbatim: badge.isLocked ? appLocalized("pp10.badgeWall.notLit", locale: locale) : (obtained ?? "—"))
                                 .foregroundStyle(CYDS.Tone.text)
-                        }
+                        } label: { Text("profile.badges.obtained") }
                         .cyText(.body)
                         if !sheetCondition.isEmpty {
-                            Divider().overlay(CYDS.Tone.hairline)
                             LabeledContent(conditionLabel) {
                                 Text(verbatim: sheetCondition)
                                     .foregroundStyle(CYDS.Tone.text)
@@ -411,328 +433,27 @@ struct ObjectBadgeWallBadgeLabel: View {
     }
 }
 
-/// Museum-grade OLED-dark 3D turntable collectible inspection card with horizontal drag-to-rotate
-/// perspective, reflective dark pedestal ellipse, synced specular rim light sweep, optional gentle
-/// idle turntable rotation (paused under Reduce Motion), and foil collector metadata footer.
-@MainActor struct CYTurntableCollectibleCard<Artwork: View>: View {
-    let title: String
-    let serialNumber: String
-    let categoryLabel: String
-    var isLocked: Bool = false
-    var accentColor: Color = CYCollectiblePalette.gold
-    var autoRotate: Bool = true
-    @ViewBuilder let artwork: () -> Artwork
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.locale) private var locale
-    @State private var baseAngle: Double = 0
-    @State private var dragAngle: Double = 0
-    @State private var tiltX: Double = 0
-    @State private var isDragging = false
-    @State private var idleAnchorDate: Date = .now
-    @State private var pausedIdleAngle: Double = 0
-    @State private var lastTurnBucket = 0
-    @State private var fullTurnTick = 0
-
-    private var shouldAutoSpin: Bool {
-        autoRotate && !reduceMotion && !isDragging && !isLocked
-    }
-
-    private func idleAngle(at date: Date) -> Double {
-        guard shouldAutoSpin else { return pausedIdleAngle }
-        let elapsed = max(0, date.timeIntervalSince(idleAnchorDate))
-        return pausedIdleAngle + elapsed * (360.0 / CYMotion.Duration.turntable)
-    }
-
-    private func normalizedDegrees(_ angle: Double) -> Int {
-        let mod = angle.truncatingRemainder(dividingBy: 360)
-        let positive = mod < 0 ? mod + 360 : mod
-        return Int(positive.rounded()) % 360
-    }
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !shouldAutoSpin)) { context in
-            let currentAngle = baseAngle + dragAngle + idleAngle(at: context.date)
-            cardSurface(angle: currentAngle)
-        }
-        .onAppear {
-            idleAnchorDate = .now
-        }
-        .onChange(of: reduceMotion) { _, reduced in
-            if reduced {
-                pausedIdleAngle = idleAngle(at: .now)
-            } else {
-                idleAnchorDate = .now
-            }
-        }
-        .sensoryFeedback(.impact(weight: .medium), trigger: fullTurnTick)
-    }
-
-    private func cardSurface(angle: Double) -> some View {
-        let degrees = normalizedDegrees(angle)
-        return VStack(spacing: 0) {
-            turntableStage(angle: angle)
-            Divider().overlay(isLocked ? CYDS.Tone.hairline : accentColor.opacity(0.40))
-            metadataFooter(degrees: degrees)
-        }
-        .background(CYDS.Tone.bg)
-        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-                .strokeBorder(
-                    isLocked ? CYDS.Tone.hairline : accentColor.opacity(0.32),
-                    lineWidth: CYDS.Size.hairline
-                )
-        }
-    }
-
-    private func turntableStage(angle: Double) -> some View {
-        let radians = angle * .pi / 180.0
-        let lightShift = sin(radians)
-        return ZStack {
-            RadialGradient(
-                colors: [
-                    CYCollectiblePalette.obsidianSurface,
-                    CYDS.Tone.bg
-                ],
-                center: .center,
-                startRadius: 16,
-                endRadius: 190
-            )
-            if !isLocked {
-                CYAmbientGlow(color: accentColor, radius: 112, opacity: 0.26)
-                    .offset(x: CGFloat(lightShift * 18), y: -14)
-                LinearGradient(
-                    colors: [
-                        .clear,
-                        CYCollectiblePalette.champagneLight.opacity(0.14),
-                        .clear
-                    ],
-                    startPoint: UnitPoint(x: 0.20 + lightShift * 0.28, y: 0),
-                    endPoint: UnitPoint(x: 0.80 + lightShift * 0.28, y: 1)
-                )
-                .allowsHitTesting(false)
-            }
-            VStack(spacing: 0) {
-                rotatingArtwork(angle: angle, lightShift: lightShift)
-                    .zIndex(1)
-                turntablePedestal(angle: angle, lightShift: lightShift)
-                    .padding(.top, -CYDS.Space.x2)
-            }
-            .padding(.top, CYDS.Space.x6)
-            .padding(.bottom, CYDS.Space.x4)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(minHeight: 248)
-        .contentShape(Rectangle())
-        .gesture(rotationDragGesture)
-        .onTapGesture(count: 2) {
-            CYMotion.animate(.smooth, reduceMotion: reduceMotion) {
-                baseAngle = 0
-                dragAngle = 0
-                pausedIdleAngle = 0
-                tiltX = 0
-                idleAnchorDate = .now
-                lastTurnBucket = 0
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: title))
-        .accessibilityValue(Text(verbatim: "\(normalizedDegrees(angle))°"))
-        .accessibilityHint(Text(verbatim: ChannelCopy.text("左右拖动可 360° 旋转观赏", "Drag horizontally to rotate 360 degrees", locale: locale)))
-    }
-
-    private func rotatingArtwork(angle: Double, lightShift: Double) -> some View {
-        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-        return artwork()
-            .frame(width: 136, height: 136)
-            .clipShape(shape)
-            .cyLockedArt(isLocked)
-            .overlay {
-                if !isLocked {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .clear, location: 0),
-                            .init(color: CYCollectiblePalette.champagneLight.opacity(0.28), location: 0.5),
-                            .init(color: .clear, location: 1)
-                        ],
-                        startPoint: UnitPoint(x: 0.12 + lightShift * 0.35, y: 0),
-                        endPoint: UnitPoint(x: 0.88 + lightShift * 0.35, y: 1)
-                    )
-                    .clipShape(shape)
-                    .blendMode(.screen)
-                    .allowsHitTesting(false)
-                }
-            }
-            .overlay {
-                shape.strokeBorder(
-                    isLocked ? CYDS.Tone.hairline : accentColor.opacity(0.45),
-                    lineWidth: 1
-                )
-            }
-            .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.48)
-            .rotation3DEffect(.degrees(tiltX), axis: (x: 1, y: 0, z: 0), perspective: 0.60)
-    }
-
-    private func turntablePedestal(angle: Double, lightShift: Double) -> some View {
-        let rimColors: [Color] = isLocked
-            ? [CYDS.Tone.hairline, CYDS.Tone.text3.opacity(0.5), CYDS.Tone.hairline]
-            : [
-                accentColor.opacity(0.22),
-                CYCollectiblePalette.champagneLight.opacity(0.85),
-                accentColor.opacity(0.32),
-                CYDS.Tone.hairline,
-                accentColor.opacity(0.22)
-            ]
-        return ZStack {
-            Ellipse()
-                .fill(
-                    RadialGradient(
-                        colors: [
-                            (isLocked ? CYDS.Tone.text3 : accentColor).opacity(0.26),
-                            .clear
-                        ],
-                        center: .center,
-                        startRadius: 4,
-                        endRadius: 96
-                    )
-                )
-                .frame(width: 204, height: 42)
-                .offset(x: CGFloat(lightShift * 10), y: 4)
-            Ellipse()
-                .fill(
-                    LinearGradient(
-                        colors: [CYDS.Tone.raised, CYCollectiblePalette.obsidianSurface, CYDS.Tone.bg],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-                .frame(width: 184, height: 34)
-            Ellipse()
-                .strokeBorder(
-                    AngularGradient(colors: rimColors, center: .center, angle: .degrees(angle)),
-                    lineWidth: 1.5
-                )
-                .frame(width: 184, height: 34)
-            Ellipse()
-                .strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
-                .frame(width: 138, height: 22)
-            Ellipse()
-                .fill(
-                    RadialGradient(
-                        colors: [
-                            (isLocked ? CYDS.Tone.text3 : CYCollectiblePalette.champagneLight).opacity(0.20),
-                            .clear
-                        ],
-                        center: .center,
-                        startRadius: 2,
-                        endRadius: 48
-                    )
-                )
-                .frame(width: 96, height: 14)
-                .offset(x: CGFloat(lightShift * 12))
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    private func metadataFooter(degrees: Int) -> some View {
-        HStack(spacing: CYDS.Space.x3) {
-            HStack(spacing: CYDS.Space.x1) {
-                Image(systemName: isLocked ? "lock.fill" : "seal.fill")
-                    .accessibilityHidden(true)
-                Text(verbatim: categoryLabel)
-            }
-            .cyText(.caption, weight: .semibold)
-            .foregroundStyle(isLocked ? AnyShapeStyle(CYDS.Tone.text2) : AnyShapeStyle(CYCollectiblePalette.champagneMetallic))
-
-            Spacer(minLength: CYDS.Space.x2)
-
-            Text(verbatim: serialNumber)
-                .cyText(.caption, weight: .semibold)
-                .monospacedDigit()
-                .foregroundStyle(CYDS.Tone.text2)
-
-            HStack(spacing: CYDS.Space.x1) {
-                Image(systemName: "rotate.3d")
-                    .accessibilityHidden(true)
-                Text(verbatim: "\(degrees)°")
-                    .monospacedDigit()
-            }
-            .cyText(.caption, weight: .semibold)
-            .foregroundStyle(CYDS.Tone.text)
-        }
-        .padding(.horizontal, CYDS.Space.x4)
-        .padding(.vertical, CYDS.Space.x3)
-        .background(CYDS.Tone.card)
-    }
-
-    private var rotationDragGesture: some Gesture {
-        DragGesture(minimumDistance: 4)
-            .onChanged { value in
-                if !isDragging {
-                    pausedIdleAngle = idleAngle(at: .now)
-                    isDragging = true
-                }
-                let nextDrag = Double(value.translation.width) * 0.85
-                dragAngle = nextDrag
-                tiltX = min(max(Double(-value.translation.height) * 0.08, -10), 10)
-                let combined = baseAngle + nextDrag + pausedIdleAngle
-                let bucket = Int(floor(combined / 360.0))
-                if bucket != lastTurnBucket {
-                    lastTurnBucket = bucket
-                    fullTurnTick += 1
-                }
-            }
-            .onEnded { _ in
-                baseAngle += dragAngle
-                dragAngle = 0
-                isDragging = false
-                idleAnchorDate = .now
-                CYMotion.animate(.smooth, reduceMotion: reduceMotion) {
-                    tiltX = 0
-                }
-            }
-    }
-}
-
 /// For the existing /badge query route only. Identity category tracks are not rarity.
 @MainActor struct ObjectBadgeRoutePreview: View {
     let parameters: ObjectBadgeDetailParameters
     let expectedScope: UUID
     let currentScope: () -> UUID
     var media: (any ObjectCardImageLoading)? = nil
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.cyPalette) private var palette
     @Environment(\.locale) private var locale
     private var shownName: String? {
-        let name = parameters.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return name.isEmpty || name == "徽章" ? nil : name
+        ObjectBadgeShowroomView.shownName(parameters.name)
     }
     private var displayTitle: String {
-        shownName ?? ChannelCopy.text("徽章", "Badge", locale: locale)
-    }
-    private var categoryLabel: String {
-        let sub = parameters.subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        return sub.isEmpty ? ChannelCopy.text("3D 徽章", "3D Badge", locale: locale) : sub
-    }
-    private var routeSerialNumber: String {
-        let seed = "\(parameters.name)|\(parameters.subtitle)|\(parameters.image)"
-        let number = Int(CYCoverArt.stableHash(seed) % 9999) + 1
-        return String(format: "NO. %04d", number)
+        shownName ?? appLocalized("badge3d.title", locale: locale)
     }
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+            VStack(spacing: CYDS.Space.x2) {
                 if currentScope() == expectedScope {
-                    CYTurntableCollectibleCard(
-                        title: displayTitle,
-                        serialNumber: routeSerialNumber,
-                        categoryLabel: categoryLabel,
-                        isLocked: false,
-                        accentColor: CYCollectiblePalette.gold,
-                        autoRotate: !reduceMotion
-                    ) {
+                    // pp10 (12-10): MP badge-3d fallback — b3__stage holds the static image (aspectFit) on the dark page,
+                    // then b3__name (left out when it is only 徽章) and b3__sub; the host adds the 静态预览 line.
+                    // No card chrome, serial number or drag hint: the MP static preview has none.
+                    Group {
                         if media == nil || parameters.image.isEmpty {
                             MPAsset.BadgeMedal.badgeDemo.resizable().scaledToFit()
                         } else {
@@ -745,33 +466,29 @@ struct ObjectBadgeWallBadgeLabel: View {
                             )
                         }
                     }
+                    .aspectRatio(1, contentMode: .fit)
+                    .frame(maxWidth: 280)
+                    .frame(maxWidth: .infinity)
                     .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.vertical, CYDS.Space.x6)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: displayTitle))
                     .accessibilityIdentifier("objects.badge.turntable")
-
-                    CYGroupedSectionCard {
-                        VStack(spacing: CYDS.Space.x2) {
-                            if let shownName {
-                                Text(verbatim: shownName)
-                                    .cyText(.cardTitle, weight: .bold)
-                                    .foregroundStyle(CYDS.Tone.text)
-                                    .frame(maxWidth: .infinity)
-                                    .multilineTextAlignment(.center)
-                            }
-                            if !parameters.subtitle.isEmpty {
-                                Text(verbatim: parameters.subtitle)
-                                    .cyText(.caption)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                                    .frame(maxWidth: .infinity)
-                                    .multilineTextAlignment(.center)
-                            }
-                            Text(verbatim: ChannelCopy.text("左右拖动 360° 旋转 · 双击回正", "Drag horizontally to rotate 360° · Double-tap to reset", locale: locale))
-                                .cyText(.meta)
-                                .foregroundStyle(CYDS.Tone.text3)
-                                .frame(maxWidth: .infinity)
-                                .multilineTextAlignment(.center)
-                                .accessibilityIdentifier("objects.badge3d.hint")
-                        }
-                        .padding(.vertical, CYDS.Space.x2)
+                    if let shownName {
+                        Text(verbatim: shownName)
+                            .cyText(.cardTitle, weight: .bold)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .frame(maxWidth: .infinity)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, CYDS.Space.pageX)
+                    }
+                    if !parameters.subtitle.isEmpty {
+                        Text(verbatim: parameters.subtitle)
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .frame(maxWidth: .infinity)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, CYDS.Space.pageX)
                     }
                 } else {
                     CYGroupedSectionCard { ObjectSessionChangedState() }

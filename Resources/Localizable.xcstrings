@@ -277107,6 +277107,276 @@
         }
       }
     },
+    "pp10.templateMine.type": {
+      "comment": "Type tag at the top of a node-play card in 我的项目 › 模板 (MP myproject mp-type)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Node play"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "节点玩法"
+          }
+        }
+      }
+    },
+    "pp10.templateMine.auditLabel %@": {
+      "comment": "VoiceOver label of the 审核记录 button on a node-play card; %@ is the template title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View the review record for %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看%@的审核记录"
+          }
+        }
+      }
+    },
+    "pp10.templateMine.deleteLabel %@": {
+      "comment": "VoiceOver label of the 删除 button on a node-play card; %@ is the template title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除%@"
+          }
+        }
+      }
+    },
+    "pp10.orientScore.reread": {
+      "comment": "Button on the orient score empty / signed-out state that reads the round score again",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新读取"
+          }
+        }
+      }
+    },
+    "pp10.orderinfo.when": {
+      "comment": "Order detail (MP 订单明细) row label and hero line: the session / route date and time",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date and time"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日期与时间"
+          }
+        }
+      }
+    },
+    "pp10.orderinfo.chapter %lld": {
+      "comment": "Order detail 权益明细 row when the chapter has no name; %lld is the chapter id (MP '章节 ' + chapterId)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapter %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "章节 %lld"
+          }
+        }
+      }
+    },
+    "pp10.orderinfo.refundPolicy.default": {
+      "comment": "Order detail 退款与客服 card: default refund rule when the server sends no deadline",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once paid, the order's refund deadline decides whether it can go back to the original payment method."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支付成功后将按订单退款截止时间判断是否可原路退款。"
+          }
+        }
+      }
+    },
+    "pp10.orderinfo.refundPolicy.free": {
+      "comment": "Order detail 报名与客服 card: extra line for a free order",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This order was free. Questions about your booking? Contact support."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本单未收取费用。如需咨询报名安排，请联系客服。"
+          }
+        }
+      }
+    },
+    "pp10.points.rank.title": {
+      "comment": "Profile achievements card: label of the overall points rank row (MP cy/profile pc-rank-title).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overall points rank"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "总积分排名"
+          }
+        }
+      }
+    },
+    "pp10.points.rank.reopen": {
+      "comment": "Profile points rank card: subtitle under 登录未成功 when the rank read returns 401 (MP cy/profile sub).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please reopen Chein."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请重新进入城瘾"
+          }
+        }
+      }
+    },
+    "pp10.withdraw.cs.title": {
+      "comment": "Withdrawal page: title of the popup opened by Contact support to withdraw (MP utils/withdraw-cs).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact support to withdraw"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "联系平台客服提现"
+          }
+        }
+      }
+    },
+    "pp10.withdraw.cs.tip": {
+      "comment": "Withdrawal popup body: withdrawals are handled by platform support; the platform does not pay out directly.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm the amount with support in chat. Chein doesn't pay out directly."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在小程序客服会话里确认金额。平台不直接打款。"
+          }
+        }
+      }
+    },
+    "pp10.withdraw.cs.contact": {
+      "comment": "Withdrawal popup: link that opens the platform support contact page.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact support"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "联系客服"
+          }
+        }
+      }
+    },
+    "pp10.withdraw.cs.gotIt": {
+      "comment": "Withdrawal popup: closes the popup.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Got it"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "知道了"
+          }
+        }
+      }
+    },
+    "pp10.badgeWall.notLit": {
+      "comment": "Badge detail sheet (MP badge-wall bw-sheet 获得时间 value): a locked badge has no earned day yet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not lit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未点亮"
+          }
+        }
+      }
+    },
     "playx.phase.paused": {
       "localizations": {
         "en": {

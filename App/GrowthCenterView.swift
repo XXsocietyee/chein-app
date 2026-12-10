@@ -78,9 +78,15 @@ extension RootTabSwitch {
                     CYGroupedSectionCard { GrowthCenterIssueView(issue: .notConfigured) }
                 } else if model.isLoading || model.loadedKey != key {
                     // P10 (MP aria 正在加载积分/足迹/徽章): the skeleton says what is loading.
-                    CYGroupedSectionCard {
-                        CYSkeleton(variant: .merchantMetric, label: "growth.loading")
-                            .accessibilityIdentifier("growth.loading")
+                    // pp10 (12-10): MP growthcenter keeps the page's shape while it reads — score card placeholder,
+                    // 我的足迹 rows, 我的徽章 — so the loading page has the same three blocks in the same order.
+                    VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                        CYGroupedSectionCard {
+                            CYSkeleton(variant: .merchantMetric, label: "growth.loading")
+                                .accessibilityIdentifier("growth.loading")
+                        }
+                        loadingSection("growth.overview")
+                        loadingSection("growth.badges")
                     }
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 } else if let issue = model.issue(key: key) {
@@ -121,8 +127,8 @@ extension RootTabSwitch {
         .cyPlainPlayer()
         // MP onPullDownRefresh: pull to read again, like the toolbar refresh.
         .refreshable { CYHaptics.impactLight.play(); await load() }
-        .appNavigationTitle("growth.title")
-        .navigationBarTitleDisplayMode(.inline)
+        // pp10 (12-10): MP cy-page-title 成长中心 is the page's large left title, not a small bar title.
+        .cyLargePageTitle("growth.title")
         .cyHideTabBar()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -140,22 +146,24 @@ extension RootTabSwitch {
         .onChange(of: ObjectIdentifier(reader)) { _, value in latestReaderID = value; badgePresentationID = UUID() }
     }
     @ViewBuilder private func scoreHero(_ overview: GrowthCenterOverview) -> some View {
-        // B68 gc-score-card: full-bleed dark hero with current points + person/rank card beneath.
-        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            CYFullBleedHero(height: 220, blurStart: 0.28) {
-                MPAsset.BannerCover.coverRoute
-                    .resizable()
-                    .scaledToFill()
-                    .opacity(0.32)
-                    .background(CYDS.Tone.card)
-            } caption: {
-                // MP gc-score-card paints the number and 积分 / EXP. It does not paint 当前积分.
-                scoreHeroHeadline(overview)
-            }
+        // pp10 (12-10): MP gc-score-card is one block — gc-profile-row (avatar + name | score + 积分/EXP), then the
+        // gc-score-rank row (总积分榜 · 第 N 名 | 查看榜单 ›). No banner art: the MP card has none.
+        // MP gc-score-card paints the number and 积分 / EXP. It does not paint 当前积分.
+        CYGroupedSectionCard {
+            scoreHeroHeadline(overview)
+            scoreCardDetails(overview)
+        }
+    }
+    /// Loading placeholder for one titled block (我的足迹 / 我的徽章); VoiceOver hears the one 正在加载 label above.
+    private func loadingSection(_ title: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            growthHeader(title)
+                .padding(.horizontal, CYDS.Space.pageX)
             CYGroupedSectionCard {
-                scoreCardDetails(overview)
+                CYSkeleton(variant: .row, label: "growth.loading")
             }
         }
+        .accessibilityHidden(true)
     }
     @ViewBuilder private func scoreHeroHeadline(_ overview: GrowthCenterOverview) -> some View {
         if let board = overview.rank.value {
@@ -214,7 +222,6 @@ extension RootTabSwitch {
                         .cyNumericRoll(Double(overview.center.value?.points ?? 0))
                 }
                 .accessibilityIdentifier("growth.normal.points")
-                Divider().overlay(CYDS.Tone.hairline)
                 GrowthNormalLeaderboardHoldView()
             } else {
                 // MP wxml:28-33: a failed rank read still paints 总积分榜 and 查看榜单. errorMsg stays off the page.
@@ -263,6 +270,10 @@ extension RootTabSwitch {
             }
         }
         .frame(minHeight: 44)
+        // pp10 (12-10): MP gc-score-rank is a raised 48 pt row inside the score card (Liquid: a raised capsule).
+        .padding(.horizontal, CYDS.Space.x4)
+        .padding(.vertical, CYDS.Space.x1)
+        .background(CYDS.Tone.raised, in: Capsule())
     }
     private func growthHeader(_ key: LocalizedStringKey) -> some View {
         Text(key).cyText(.sectionTitle).foregroundStyle(CYDS.Tone.text)
@@ -315,13 +326,10 @@ extension RootTabSwitch {
                             }
                         } else { GrowthCenterInteger(value: overview.center.value?.experience) }
                     }.accessibilityIdentifier("growth.experience")
-                    Divider().overlay(CYDS.Tone.hairline)
                     GrowthCenterMetricRow("growth.badgeCount") { growthCount(overview.center.value?.badges.count, unit: "u10.growth.unit.badge") }
                         .accessibilityIdentifier("growth.badgeCount")
-                    Divider().overlay(CYDS.Tone.hairline)
                     GrowthCenterMetricRow("growth.completedTopics") { growthCount(overview.completedTopicCount, unit: "u10.growth.unit.topic") }
                         .accessibilityIdentifier("growth.completedTopics")
-                    Divider().overlay(CYDS.Tone.hairline)
                     GrowthCenterMetricRow("growth.mileage") {
                         if let mileage = GrowthCenterFormatting.mileage(overview.progress.value?.totalMileage) {
                             HStack(spacing: 2) {
@@ -388,8 +396,8 @@ extension RootTabSwitch {
                             .accessibilityIdentifier("growthExplore.badges.openHome")
                     }
                 }
+                // pp10 (12-10): Liquid Dark rows are separated by spacing, never a hairline inside the card.
                 ForEach(Array(center.badges.enumerated()), id: \.offset) { index, badge in
-                    if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
                     GrowthBadgeMomentRow(badge: badge)
                         .accessibilityIdentifier("growth.badge.\(index)")
                 }

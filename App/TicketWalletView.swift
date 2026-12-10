@@ -21,6 +21,8 @@ import SwiftUI
     @StateObject private var model = TicketWalletScreenModel<TicketWalletSnapshot>()
     @State private var isVisible = false
     @State private var carouselTicketID: Int?
+    /// pp10: MP signup `wl-start` (开始游戏 / 查看记录) for the centre ticket. The detail re-reads, then starts play.
+    @State private var playTicketID: Int?
     /// The ticket in the middle of the peek carousel (cloud-1205 wallet-springs). Nil: the first one.
     @State private var walletCentreID: Int?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -134,6 +136,12 @@ import SwiftUI
             .onChange(of: pendingOrderProvider?.owner) { _, _ in replacePresentation() }
             .navigationDestination(item: $carouselTicketID) { id in
                 TicketWalletDetailView(id: id, reader: reader, lifecycleCoordinator: orderLifecycleCoordinator, makeTeamCoordinator: makeTeamCoordinator, heroNamespace: walletHero, heroID: id)
+                    .cyPushedChrome(domain: .player)
+            }
+            .navigationDestination(item: $playTicketID) { id in
+                // PLY-21-3: a carousel card never proves the status; the detail re-reads, then starts play.
+                TicketWalletDetailView(id: id, reader: reader, lifecycleCoordinator: orderLifecycleCoordinator,
+                                       makeTeamCoordinator: makeTeamCoordinator, autoStartsPlay: true)
                     .cyPushedChrome(domain: .player)
             }
             .navigationDestination(item: $pendingOrderEntry.target) { target in
@@ -266,6 +274,13 @@ import SwiftUI
                 ) { ticket, role in
                     walletCarouselFace(ticket, role: role)
                 }
+                // pp10 (12-10): MP signup team-entry「我的队伍」follows the centre ticket; no row when it has no team.
+                if let makeTeamCoordinator, let centreTicket = tickets.indices.contains(centre.wrappedValue) ? tickets[centre.wrappedValue] : nil,
+                   !centreTicket.isWalletLocked {
+                    TicketWalletSignupTeamRow(ticket: centreTicket, requestedID: centreTicket.id, makeCoordinator: makeTeamCoordinator)
+                        .id(centreTicket.id)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                }
                 if !companions.isEmpty {
                     // R8-MEM-21-1: companion seats stay under the wallet as 同伴席位 cards.
                     VStack(spacing: CYDS.Space.x3) {
@@ -287,7 +302,17 @@ import SwiftUI
         }
         .cyLiquidCanvas()
         .refreshable { await refreshWallet() }
+        .cyBottomCTA { walletStartButton(tickets.indices.contains(centre.wrappedValue) ? tickets[centre.wrappedValue] : nil) }
         .accessibilityIdentifier("ticketWallet.list")
+    }
+
+    /// MP signup `wl-start`: 开始游戏 (查看记录 once cleared) for the centre ticket, shown only when it has a game and is
+    /// not locked (`!wNoGame && !wLocked`). It pushes the detail with `autoStartsPlay`, which re-reads before play.
+    @ViewBuilder private func walletStartButton(_ ticket: TicketWalletTicket?) -> some View {
+        if let ticket, ticket.hasGame, !ticket.isWalletLocked,
+           ticket.action == .detail, ticket.registrationStatus == 2 {
+            TicketWalletStartButton(cleared: ticket.clearedFlag == true) { playTicketID = ticket.id }
+        }
     }
 
     /// The card face: the wallet row itself (cover, perforation, facts), so every state the list showed still shows.
@@ -440,6 +465,23 @@ import SwiftUI
            model.value(owner: captured) != nil {
             pendingOrderReadOwner = provider.owner
         }
+    }
+}
+
+/// pp10: the deck's one white primary (MP `wl-start`): 开始游戏, or 查看记录 once the route is cleared. The deck's load,
+/// issue and empty states never show at the same time, so this stays the screen's only primary.
+private struct TicketWalletStartButton: View {
+    let cleared: Bool
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Label {
+                Text(LocalizedStringKey(cleared ? "playerJourney.viewRecord" : "playerJourney.start"))
+            } icon: { TicketWalletPlayGlyph() }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.cy(.primary))
+        .accessibilityIdentifier("ticketWallet.start")
     }
 }
 

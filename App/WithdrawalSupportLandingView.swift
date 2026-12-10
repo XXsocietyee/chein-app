@@ -21,6 +21,9 @@ struct WithdrawalOrderLookupRequest {
     @State private var stagesFailed = false
     @State private var loading = false
     @State private var showContact = false
+    /// pp10 (12-10): MP utils/withdraw-cs `showWithdrawCsPopup` — 提现 opens 联系平台客服提现 (tip + 联系客服 + 知道了)
+    /// first; the contact page opens only from that popup. Nothing is sent from either.
+    @State private var showsWithdrawCs = false
     @State private var generation = 0
     @State private var loadedScope: WalletCommerceScope?
     @State private var orderEntry: SupportLookupEntry?
@@ -78,7 +81,7 @@ struct WithdrawalOrderLookupRequest {
                     if stages.disputed.value > 0 { LabeledContent("wallet.disputed", value: amount(stages.disputed, currency: stages.currency)) }
                 } else { Text(LocalizedStringKey(stagesFailed ? "wallet.failed" : "wallet.unavailable")) }
             }
-            WithdrawalApplyParitySection(showContact: $showContact)
+            WithdrawalApplyParitySection(showContact: $showsWithdrawCs)
             // Only an order the user opened from support is shown; no placeholder row otherwise.
             if let lookedUpOrderID {
                 Section {
@@ -97,9 +100,12 @@ struct WithdrawalOrderLookupRequest {
                     .accessibilityIdentifier("withdrawal.apply.history")
             }
         }.cyGroupedSurface()
+            // pp10: Liquid Dark ground (black canvas + one glow) behind the grouped sections on player pages.
+            .scrollContentBackground(.hidden)
+            .walletLiquidCanvas()
             .cyHeroScreen()
             .task(id: reader.scope) {
-                balance = nil; stages = nil; loadedScope = nil; showContact = false
+                balance = nil; stages = nil; loadedScope = nil; showContact = false; showsWithdrawCs = false
                 orderEntry = nil; lookedUpOrderID = nil
                 appearOrderLookup()
                 await load()
@@ -107,6 +113,14 @@ struct WithdrawalOrderLookupRequest {
             .onAppear { appearOrderLookup() }
             .refreshable { await load() }
             .onDisappear { generation += 1; loading = false }
+            .cyRevolutBottomInfoCard(
+                isPresented: $showsWithdrawCs,
+                title: appLocalized("pp10.withdraw.cs.title", locale: locale),
+                message: appLocalized("pp10.withdraw.cs.tip", locale: locale),
+                linkTitle: appLocalized("pp10.withdraw.cs.contact", locale: locale),
+                onLink: { showsWithdrawCs = false; showContact = true },
+                confirmTitle: appLocalized("pp10.withdraw.cs.gotIt", locale: locale)
+            )
             .cySheet(isPresented: $showContact) { WithdrawalSupportContactView() }
             .accessibilityIdentifier("withdrawal.support.landing")
     }

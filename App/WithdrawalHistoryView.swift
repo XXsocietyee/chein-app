@@ -17,25 +17,27 @@ import SwiftUI
         _model = State(initialValue: WithdrawalHistoryCoordinator(reader: reader))
     }
     var body: some View {
-        List {
+        // pp10 (12-10): MP scene-member-withdraw-history is one flat list (`txjl`, in server order, no date sections) with
+        // 加载更多 and an inline 更多提现记录加载失败 under it; Liquid Dark draws it as one grouped card on the canvas.
+        WalletCardScroll {
             switch model.phase {
             case .idle, .loading:
                 // MP `cy-skeleton type="list" count="{{4}}"`.
                 CYSkeleton(variant: .row).accessibilityIdentifier("withdrawal.history.loading")
                 ForEach(0..<3, id: \.self) { _ in CYSkeleton(variant: .row) }
             case .ready:
-                // Revolut-style: rows grouped by China calendar day, tap opens a read-only detail sheet.
-                ForEach(Array(WithdrawalHistoryGrouping.groups(model.rows).enumerated()), id: \.offset) { _, group in
-                    Section {
-                        ForEach(Array(group.rows.enumerated()), id: \.offset) { index, row in
-                            Button { selected = WithdrawalHistorySelection(row: row) } label: {
-                                WithdrawalHistoryRowView(row: row)
-                            }
-                            .buttonStyle(.plain).frame(minHeight: 44)
-                            .accessibilityIdentifier("withdrawal.history.row.\(row.id.map(String.init) ?? "index\(index)")")
+                // MP `txjl_li`: 提现到银行卡 + time on the left, amount + status on the right; tap opens the read-only detail.
+                CYGroupedCard {
+                    ForEach(Array(model.rows.enumerated()), id: \.offset) { index, row in
+                        Button { selected = WithdrawalHistorySelection(row: row) } label: {
+                            WithdrawalHistoryRowView(row: row)
+                                .padding(.horizontal, CYDS.Space.x4)
+                                .padding(.vertical, CYDS.Space.x3)
+                                .frame(minHeight: CYLiquid.rowHeight)
+                                .contentShape(Rectangle())
                         }
-                    } header: {
-                        if let day = group.dayKey { Text(verbatim: day) } else { Text("withdrawal.history.dateUnknown") }
+                        .buttonStyle(CYPressScaleStyle())
+                        .accessibilityIdentifier("withdrawal.history.row.\(row.id.map(String.init) ?? "index\(index)")")
                     }
                 }
                 // FIN-19-1: tixianjilu shows 加载更多 while another page exists.
@@ -48,12 +50,10 @@ import SwiftUI
                 // FIN-19-1: MP scene-member-withdraw-history index.wxml:16 `cy-error` 更多提现记录加载失败 · 重试 (onPageRetry).
                 if model.loadMoreFailed {
                     // mp-states r3: one state with 重试 inside (cy-error), not a label over a separate button row.
-                    Section {
-                        CYEmptyState(systemImage: "exclamationmark.triangle", "withdrawal.history.loadMoreFailed",
-                                     messageIdentifier: "withdrawal.history.loadMoreFailed",
-                                     actionTitle: "wallet.retry", actionIdentifier: "withdrawal.history.loadMoreRetry",
-                                     kind: .failure) { Task { await model.loadMore() } }
-                    }
+                    CYEmptyState(systemImage: "exclamationmark.triangle", "withdrawal.history.loadMoreFailed",
+                                 messageIdentifier: "withdrawal.history.loadMoreFailed",
+                                 actionTitle: "wallet.retry", actionIdentifier: "withdrawal.history.loadMoreRetry",
+                                 kind: .failure) { Task { await model.loadMore() } }
                 }
             case .empty:
                 CYEmptyState(systemImage: "tray", "wallet.withdrawals.emptyTitle", messageIdentifier: "withdrawal.history.empty")
@@ -69,7 +69,9 @@ import SwiftUI
                 state(title: "withdrawal.history.failed.title", detail: nil, image: "exclamationmark.triangle", id: "failed")
             }
         }
-        .cyGroupedSurface()
+        // Player: black canvas + one glow; the merchant coop entry keeps its light page (walletLiquidCanvas reads the domain).
+        .walletLiquidCanvas()
+        .background { if domain == .merchant { Color(uiColor: .systemGroupedBackground).ignoresSafeArea() } }
         // FIN-19-3: the bar carries the inline title (type-and-chrome §2); no second title in the content.
         .cyPageTitle("wallet.withdrawals")
         .cyPushedChrome(domain: domain)

@@ -148,24 +148,19 @@ enum OrientScoreReadIssue: Equatable {
     var body: some View {
         // NAT-10 (native-r2): an inset-grouped List; each MP card is a Section.
         List {
+            // pp10 (12-10): Liquid Dark — the MP `score-card`s are grouped cards with no dividers inside.
             content
+                .listRowSeparator(.hidden)
+                .listSectionSeparator(.hidden)
         }
         .listStyle(.insetGrouped)
-        // N-ORIENT (r10): MP subpackageMember/orient-score is a normal member page, not a game stage;
-        // the score list follows system Light/Dark under the player domain (same rule as N-PLAY-DARK).
+        .scrollContentBackground(.hidden)
+        .cyLiquidCanvas()
+        // N-ORIENT (r10): MP subpackageMember/orient-score is a normal member page (`theme-dark`), not a game stage.
         .cyDomainScreen(.player)
         .cyPlainPlayer()
         .cyPushedChrome(domain: .player)
         .cyPageTitle("orientScore.title")
-        .toolbar {
-            // Mini-program 「选择其他对局」: only when this player has more than one round here.
-            if model.canChooseOther, model.loadedScore != nil {
-                ToolbarItem(placement: .primaryAction) {
-                    CYTextPill("orientScore.choose.other") { Task { await model.chooseAnother() } }
-                        .accessibilityIdentifier("orientScore.chooseOther")
-                }
-            }
-        }
         .task {
             let reader = model
             settlement.reload = { [weak reader] in await reader?.load() }
@@ -191,7 +186,7 @@ enum OrientScoreReadIssue: Equatable {
                 // MP cy-empty title 没有可查看的本人对局, CTA 重新读取. No second sentence.
                 CYEmptyState(systemImage: "tray", "orientScore.empty.title",
                              messageIdentifier: "orientScore.empty",
-                             actionTitle: "重新读取", actionIdentifier: "orientScore.empty.retry") {
+                             actionTitle: "pp10.orientScore.reread", actionIdentifier: "orientScore.empty.retry") {
                     Task { await model.load() }
                 }
             }
@@ -207,6 +202,15 @@ enum OrientScoreReadIssue: Equatable {
             if case .ready(let summary) = model.state {
                 OrientScoreReadyContent(summary: summary, facts: facts, score: model.loadedScore, session: orientScoreSession,
                                         settlement: settlement)
+                // pp10 (12-10): MP orient-score/index.wxml ends with two text buttons, 刷新计分 then 选择其他对局
+                // (`canChoose`: this player has more than one round here). It was a toolbar pill; it now sits last.
+                if model.canChooseOther, model.loadedScore != nil {
+                    Section {
+                        Button("orientScore.choose.other") { Task { await model.chooseAnother() } }
+                            .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                            .accessibilityIdentifier("orientScore.chooseOther")
+                    }
+                }
             }
         }
     }
@@ -217,7 +221,7 @@ enum OrientScoreReadIssue: Equatable {
         case .signIn:
             CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "orientScore.signIn.title",
                          messageIdentifier: "orientScore.signIn",
-                         actionTitle: "重新读取", actionIdentifier: "orientScore.signIn.action") {
+                         actionTitle: "pp10.orientScore.reread", actionIdentifier: "orientScore.signIn.action") {
                 Task { await model.load() }
             }
         case .ownAccount:

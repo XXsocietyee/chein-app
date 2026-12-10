@@ -106,7 +106,7 @@ import SwiftUI
         .cyDomainScreen(.player)
         .cyPlainPlayer()
         .cyHideTabBar(true)
-        .cyBottomCTA { pinnedPrimary }
+        // pp10 (12-10): MP pins only 去支付 / 查看记录; cancel and refund moved to the foot actions (sec-danger).
         .appNavigationTitle("orderLifecycle.title")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -176,16 +176,15 @@ import SwiftUI
             .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
         }
     }
-    /// The first working detail action (cancel / refund) is pinned above the home indicator. fix/1128-cn-pay P1-4: the
-    /// dead 审核支付 is gone; while the order awaits payment, Pay (in the pay step) is the prominent button, so the
-    /// pinned cancel is the secondary style.
+    /// The first working detail action (cancel / refund). pp10 (12-10): MP draws it as the danger button at the foot
+    /// of the order (scene-member-order-detail secondary-actions), so it leads the actions card instead of floating.
     @ViewBuilder private var pinnedPrimary: some View {
         if let detail = coordinator.detail, detail.id == id,
            let action = OrderLifecycleCoordinator.detailActions(detail: detail).first {
             Button { model.prepare(action, orderID: id) } label: {
                 Text(LocalizedStringKey("orderLifecycle.review." + action.rawValue)).frame(maxWidth: .infinity)
             }
-            .modifier(OrderLifecyclePinnedStyle(prominent: detail.summary().state != .pendingPayment))
+            .buttonStyle(.cy(.destructive))
             .disabled(coordinator.isAttemptBlocking(action, orderID: detail.id))
             .accessibilityIdentifier("orderLifecycle.review." + action.rawValue)
         }
@@ -196,8 +195,13 @@ import SwiftUI
     }
 
     /// The accepted order detail, split out so the list body type-checks in reasonable time.
+    /// pp10 (12-10): the MP scene-member-order-detail order, top to bottom: hero (amount · title · status pill) →
+    /// state card → 订单明细 → 支付明细 (+ the gated re-pay) → 退款进度 → 和队友一起出发 → 订单进度 → 凭证 → 权益明细 →
+    /// 退款与客服 (联系客服 · 复制订单号) → the 取消 / 退款 actions at the foot.
     @ViewBuilder private func acceptedDetail(_ detail: OrderLifecycleDetail) -> some View {
             summary(detail)
+            stateNotice(detail)
+            orderFacts(detail)
             payment(detail)
             // Owner 2026-12-01 (v1 without IAP): no re-pay step and no payment note while payment is closed.
             if ReleaseMoneyWriteSwitch.paymentEnabled, detail.summary().state == .pendingPayment, detail.id > 0 {
@@ -216,10 +220,9 @@ import SwiftUI
                     }
                 }
             }
-            timeline(detail)
             refund(detail)
-            reorder(detail)
-            actions(detail)
+            teamEntry(detail)
+            timeline(detail)
             CYGroupedSectionCard {
                 NavigationLink { OrderPassPreviewView(orderID: id, coordinator: coordinator) } label: {
                     HStack {
@@ -235,6 +238,14 @@ import SwiftUI
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("orderLifecycle.pass.open")
             }
+            entitlements(detail)
+            reorder(detail)
+            support(detail)
+            actions(detail)
+    }
+
+    /// MP 和队友一起出发 sits after 支付明细 / 退款进度 and before 订单进度.
+    @ViewBuilder private func teamEntry(_ detail: OrderLifecycleDetail) -> some View {
             if detail.teamOpen, let ownerID = detail.ownerID, let makeTeam = orderTeamCreate {
                 CYGroupedSectionCard {
                     if detail.teamStartedNow {
@@ -261,17 +272,12 @@ import SwiftUI
             }
     }
 
+    /// MP hero (稿 578:2298 D07): the amount first, then the route name, the 日期与时间 line and one status pill.
     private func summary(_ detail: OrderLifecycleDetail) -> some View {
-        let fulfillment = FourShopCompensationPolicy.evaluateSoldContractFulfillment(
-            registrationStatus: detail.registrationStatus,
-            paymentStatus: detail.paymentStatus,
-            verificationStatus: detail.verificationStatus
-        )
-        return CYGroupedSectionCard {
+        CYGroupedSectionCard {
             VStack(alignment: .leading, spacing: 12) {
-                // scene-member-order-detail hero pill: summarizeOrderState `statusText`.
-                OrderStatusChip(title: statusKey(detail), systemImage: "ticket", emphasized: true)
-                    .accessibilityIdentifier("orderLifecycle.state")
+                // money.wxs amount: a missing figure is ¥0, the same as the live hero. Whole yuan has no fraction.
+                amountFigure(detail.payableAmount)
                 HStack(alignment: .center, spacing: 12) {
                     if !typeSize.isAccessibilitySize { OrderCoverTile(systemImage: "ticket", size: 64, seed: detail.title ?? "", fallback: MPAsset.EmptyState.iconTicketEmpty) }
                     Group {
@@ -283,28 +289,126 @@ import SwiftUI
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 }
-                // State card title (refund / after-sales / free signup). The pill already said the status word.
-                if let notice = noticeTitleKey(detail) {
-                    Text(notice)
-                        .cyText(.body, weight: .semibold)
-                        .foregroundStyle(CYDS.Tone.text)
+                if let when = whenText(detail) {
+                    Text(verbatim: when).cyText(.meta).foregroundStyle(CYDS.Tone.text2).monospacedDigit()
                         .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("orderLifecycle.notice")
+                        .accessibilityIdentifier("orderLifecycle.when")
                 }
-                if let sub = statusSub(detail) {
-                    sub
-                        .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if let notice = fulfillment.fulfillmentNotice {
-                    Text(verbatim: c.tr(notice)).cyText(.caption).foregroundStyle(CYDS.Tone.text2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                // money.wxs amount: a missing figure is ¥0, the same as the live hero. Whole yuan has no fraction.
-                amountFigure(detail.payableAmount)
+                // scene-member-order-detail hero pill: summarizeOrderState `statusText`.
+                OrderStatusChip(title: statusKey(detail), systemImage: "ticket", emphasized: true)
+                    .accessibilityIdentifier("orderLifecycle.state")
             }
-            OrderLifecycleField(label: "orderLifecycle.number", value: detail.registrationNumber)
+        }
+    }
+
+    /// MP state card (稿 578:2313): the refund / after-sales / free-signup title and the one hint the pill did not say.
+    @ViewBuilder private func stateNotice(_ detail: OrderLifecycleDetail) -> some View {
+        let fulfillment = FourShopCompensationPolicy.evaluateSoldContractFulfillment(
+            registrationStatus: detail.registrationStatus,
+            paymentStatus: detail.paymentStatus,
+            verificationStatus: detail.verificationStatus
+        )
+        let title = noticeTitleKey(detail)
+        let sub = statusSub(detail)
+        if title != nil || sub != nil || fulfillment.fulfillmentNotice != nil {
+            CYGroupedSectionCard {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    // State card title (refund / after-sales / free signup). The pill already said the status word.
+                    if let title {
+                        Text(title)
+                            .cyText(.body, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("orderLifecycle.notice")
+                    }
+                    if let sub {
+                        sub
+                            .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let notice = fulfillment.fulfillmentNotice {
+                        Text(verbatim: c.tr(notice)).cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    /// MP 订单明细 (wxml:66-87): 订单号 / 票种 × 数量 / 日期与时间 as plain label–value rows.
+    private func orderFacts(_ detail: OrderLifecycleDetail) -> some View {
+        CYGroupedSectionCard("profile.orderParity.section.order") {
+            OrderLifecycleField(label: "profile.orders.number", value: detail.registrationNumber)
             OrderLifecycleField(label: "orderLifecycle.ticket", value: detail.ticketName)
+            OrderLifecycleField(label: "pp10.orderinfo.when", value: whenText(detail))
+        }
+    }
+
+    /// The owner's start (and end) in the app's language; nil when the order carries no readable time.
+    private func whenText(_ detail: OrderLifecycleDetail) -> String? {
+        guard let start = civil(detail.ownerStartDate) else { return nil }
+        guard let end = civil(detail.ownerEndDate), end != start else { return start }
+        return start + " – " + end
+    }
+
+    /// MP 权益明细 (wxml:282-289): chapter name (or 章节 N) and its server status label.
+    @ViewBuilder private func entitlements(_ detail: OrderLifecycleDetail) -> some View {
+        if !detail.entitlements.isEmpty {
+            CYGroupedSectionCard("ticketWallet.entitlements") {
+                ForEach(detail.entitlements) { item in
+                    LabeledContent {
+                        if let label = item.displayStatusLabel { Text(verbatim: label) }
+                    } label: {
+                        if let name = item.chapterName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+                            Text(verbatim: name)
+                        } else {
+                            Text("pp10.orderinfo.chapter \(item.chapterID ?? item.id)")
+                        }
+                    }
+                    .accessibilityIdentifier("orderLifecycle.entitlement.\(item.id)")
+                }
+            }
+        }
+    }
+
+    /// MP 退款与客服 / 报名与客服 (wxml:326-343): the refund rule line, then the 联系客服 · 复制订单号 pair.
+    private func support(_ detail: OrderLifecycleDetail) -> some View {
+        let free = detail.payableAmount == .zero
+        return CYGroupedSectionCard(LocalizedStringKey(free ? "profile.orderP2.supportSection.free" : "profile.orderP2.supportSection")) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                if let deadline = civil(detail.refundDeadline) {
+                    Text("orderLifecycle.refund.deadline") + Text(verbatim: " " + deadline)
+                } else {
+                    Text("pp10.orderinfo.refundPolicy.default")
+                }
+                if free {
+                    Text("pp10.orderinfo.refundPolicy.free").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                }
+            }
+            .cyText(.body)
+            .foregroundStyle(CYDS.Tone.text)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("orderLifecycle.refundPolicy")
+            NavigationLink { ParticipationSupportView() } label: {
+                HStack {
+                    Label("profile.orderP2.contactSupport", systemImage: "message")
+                        .foregroundStyle(CYDS.Tone.text)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right").cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text3)
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: CYDS.Size.touch)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("orderLifecycle.support")
+            if let number = detail.registrationNumber?.trimmingCharacters(in: .whitespacesAndNewlines), !number.isEmpty {
+                // The shared local clipboard action (spoken + visible 已复制 feedback); MP copyOrderNo.
+                NativeCopyTextButton(text: number, title: "profile.orderNumberCopy.open", identifier: "orderLifecycle.copyNumber")
+                    .foregroundStyle(CYDS.Tone.text)
+            }
         }
     }
     private func payment(_ detail: OrderLifecycleDetail) -> some View {
@@ -403,6 +507,7 @@ import SwiftUI
     }
     private func actions(_ detail: OrderLifecycleDetail) -> some View {
         CYGroupedSectionCard("orderLifecycle.actions") {
+            pinnedPrimary
             let reviewable = OrderLifecycleCoordinator.detailActions(detail: detail)
             ForEach(reviewable, id: \.self) { action in
                 if action != reviewable.first {
@@ -746,17 +851,5 @@ struct OrderLifecycleField: View {
         }
         .cySheet(detents: [.large])
         .cyDomainScreen(.player)
-    }
-}
-
-/// fix/1128-cn-pay P1-4: the pinned detail action is prominent unless the order's Pay button is on screen.
-private struct OrderLifecyclePinnedStyle: ViewModifier {
-    let prominent: Bool
-    @ViewBuilder func body(content: Content) -> some View {
-        if prominent {
-            content.buttonStyle(.cy(.primary))
-        } else {
-            content.buttonStyle(.cy(.secondary))
-        }
     }
 }

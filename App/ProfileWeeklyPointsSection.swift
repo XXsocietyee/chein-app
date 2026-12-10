@@ -91,7 +91,6 @@ import Observation
 
 @MainActor struct ProfileWeeklyPointsSection: View {
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.locale) private var locale
     @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     /// Signed out 登录: the sign-in sheet over the page (nil = no dead button).
@@ -131,7 +130,7 @@ import Observation
                         Label("profile.selfOrders.signIn.title", systemImage: "exclamationmark.triangle")
                             .accessibilityIdentifier("profile.weekly.error")
                     } description: {
-                        Text(verbatim: locale.pick("请重新进入小程序", "Open the mini program again."))
+                        Text("pp10.points.rank.reopen")
                     } actions: { CYStateActions {
                         Button("growth.retry") { model.refresh() }
                             .buttonStyle(.cy(.secondary))
@@ -166,7 +165,8 @@ import Observation
         LabeledContent {
             Text(verbatim: rankLine(value)).monospacedDigit()
         } label: {
-            Text("总积分排名")
+            // MP cy/profile pc-rank-title 总积分排名.
+            Text("pp10.points.rank.title")
         }
         .accessibilityIdentifier("profile.weekly.rank")
     }

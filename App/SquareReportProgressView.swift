@@ -25,7 +25,10 @@ struct MemberReportProgressTimeView: View {
     }
     var body: some View {
         let rendered = readIntent()
-        List {
+        // pp10 (12-10): MP report-mine is a dark page of chips + one list of rows; Liquid Dark draws it as a scroll of
+        // grouped cards on the canvas instead of an inset-grouped list (no row dividers).
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
             // PLY-28-1/2: inline bar title; no developer boundary line and no 刷新 pill next to pull-to-refresh.
             if let flow, flow.isCurrent {
                 // mp-mine r3: MP report-mine shows the chips only once there are records; loading, error and
@@ -37,6 +40,8 @@ struct MemberReportProgressTimeView: View {
                     ForEach(MemberReportProgressFilter.allCases) { memberReportProgressText("report.filter.\($0.rawValue)").tag($0) }
                 } label: { memberReportProgressText("report.filter.title") }.cyAdaptiveSegmented().disabled(flow.busy)
                 }
+                if !flow.records.isEmpty {
+                CYGroupedCard {
                 ForEach(flow.records) { record in
                     Button {
                         guard let (original, intent) = rendered, let selected = original.select(record, intent: intent) else { return }
@@ -60,10 +65,10 @@ struct MemberReportProgressTimeView: View {
                                 .font(.body)
                                 .foregroundStyle(.primary)
                                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                                memberReportProgressText("report.stage.\(record.stageKey)")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
+                                // pp10: MP `cy-tag variant={{stageTone}}` — the stage is a status word in its tone.
+                                CYStatusChip(LocalizedStringKey("report.stage." + record.stageKey),
+                                             tone: Self.stageTone(record.stageKey), tableName: "MemberReportProgress")
+                                    .singleLine()
                                     .layoutPriority(1)
                             }
                             // index.wxml shows createText only when timeText returned a string. A missing time is omitted.
@@ -84,33 +89,40 @@ struct MemberReportProgressTimeView: View {
                         Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
                             .foregroundStyle(.tertiary).accessibilityHidden(true)
                         }
+                        .padding(.horizontal, CYDS.Space.x4)
+                        .padding(.vertical, CYDS.Space.x3)
+                        .frame(minHeight: CYLiquid.rowHeight)
                         .contentShape(Rectangle())
                     }
+                    .buttonStyle(CYPressScaleStyle())
                     // PLY-28-6: one VoiceOver element: 对象，原因，阶段 … then the 查看进度 hint.
                     .accessibilityElement(children: .combine)
                     .accessibilityHint(Text("report.progress.viewHint"))
                     .disabled(flow.busy || !flow.reader.allows(.detail))
                     .accessibilityIdentifier("report.progress.row.\(record.id)")
                 }
+                }
+                }
                 if flow.loaded && flow.records.isEmpty {
                     // PLY-28-3: one empty line per filter, as the mini-program.
-                    ContentUnavailableView {
-                        Label { Text(LocalizedStringKey("report.history.empty." + flow.filter.rawValue), tableName: "MemberReportProgress") } icon: { Image(systemName: "tray") }
-                    }.listRowBackground(Color.clear)
+                    CYEmptyState(systemImage: "tray", LocalizedStringKey("report.history.empty." + flow.filter.rawValue),
+                                 tableName: "MemberReportProgress")
                 }
                 if flow.hasMore {
-                    Button {
+                    // MP rp__more 加载更多 + onReachBottom: the shared paging row (shows the next 20 when it scrolls in).
+                    CYLoadMoreRow("wallet.loadMore", isLoading: flow.busy) {
                         guard let (original, intent) = rendered else { return }; original.showMore(intent: intent)
-                    } label: { memberReportProgressText("report.history.more") }.disabled(flow.busy)
+                    }
+                    .accessibilityIdentifier("report.progress.more")
                 }
                 if flow.loaded && !flow.records.isEmpty && !flow.hasMore && !flow.busy {
                     // Source list footer: 已经到底了.
                     Text("u9cde.report.end").font(.footnote).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                        .frame(maxWidth: .infinity)
                         .accessibilityIdentifier("report.progress.end")
                 }
                 // R7-MEM-28-1: the skeleton is for the first load only; a refresh over kept rows stays quiet.
-                if flow.busy && flow.records.isEmpty { CYSkeleton(variant: .row, label: "cy.state.loading").accessibilityIdentifier("report.progress.loading").listRowBackground(Color.clear) }
+                if flow.busy && flow.records.isEmpty { CYSkeleton(variant: .row, label: "cy.state.loading").accessibilityIdentifier("report.progress.loading") }
                 if flow.failure != nil, flow.records.isEmpty {
                     // cy-state-shell kind=data: title 举报记录加载失败, no subtitle, retry painted with action-primary-bg.
                     ContentUnavailableView {
@@ -118,7 +130,7 @@ struct MemberReportProgressTimeView: View {
                     } actions: { CYStateActions {
                         statePrimary("report.retry", identifier: "report.progress.retry") { load(rendered) }
                     } }
-                    .accessibilityIdentifier("report.progress.error").listRowBackground(Color.clear)
+                    .accessibilityIdentifier("report.progress.error")
                 }
             } else if session.account == nil {
                 // cy-access-gate kind=login: cy-empty no-permission, title 登录后查看, cta 登录.
@@ -126,7 +138,7 @@ struct MemberReportProgressTimeView: View {
                     Label { memberReportProgressText("report.signIn.title").accessibilityIdentifier("report.progress.signIn") } icon: { Image(systemName: "lock") }
                 } actions: { CYStateActions {
                     statePrimary("report.signIn.action", identifier: "report.progress.signIn.action") { showsSignIn = true }
-                } }.listRowBackground(Color.clear)
+                } }
             } else {
                 // mp-states r3: reader unavailable while signed in — one state view, not a bare list line.
                 ContentUnavailableView {
@@ -134,10 +146,12 @@ struct MemberReportProgressTimeView: View {
                 } description: {
                     memberReportProgressText("report.error.disabled")
                 }
-                .accessibilityIdentifier("report.progress.unavailable").listRowBackground(Color.clear)
+                .accessibilityIdentifier("report.progress.unavailable")
             }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x3)
         }
-        .listStyle(.insetGrouped)
         .socialLiquidCanvas()
         .cyPushedChrome(domain: .player)
         .navigationTitle(memberReportProgressText("report.history.title")).navigationBarTitleDisplayMode(.inline)
@@ -163,6 +177,15 @@ struct MemberReportProgressTimeView: View {
         .cyToast(message: $refreshToast, tone: .warning)
         .cyDomainScreen(.player)
         .cyPlainPlayer()
+    }
+    /// MP report-common `STAGES[].tone` → cy-tag: SUBMITTED / TRIAGED blue (info), INVESTIGATING / APPEALED warning,
+    /// RESOLVED / CLOSED done (neutral), anything else mono (neutral).
+    static func stageTone(_ stageKey: String) -> CYStatusTone {
+        switch stageKey {
+        case "SUBMITTED", "TRIAGED": return .info
+        case "INVESTIGATING", "APPEALED": return .warning
+        default: return .neutral
+        }
     }
     /// The one white primary of a state shell (§5): retry on a failed first load, or sign in. The states are exclusive.
     private func statePrimary(_ key: String, identifier: String, action: @escaping () -> Void) -> some View {

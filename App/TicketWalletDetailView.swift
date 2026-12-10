@@ -416,7 +416,7 @@ private struct TicketWalletSignupTag: View {
 
 /// 「我的队伍」under the current card. No row when this ticket has no eligible team.
 /// Counts render only when both exist, and never as a filled-in 0/0.
-private struct TicketWalletSignupTeamRow: View {
+struct TicketWalletSignupTeamRow: View {
     let ticket: TicketWalletTicket
     let requestedID: Int
     let makeCoordinator: () -> TeamCoordinator
