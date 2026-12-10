@@ -120,7 +120,7 @@ import SwiftUI
         NavigationLink { OfficialPublishedView(reader: reader, actions: actions, onLogin: onLogin) } label: {
             HStack(spacing: 2) {
                 Text("official.publishedLink")
-                Image(systemName: "chevron.right").font(.caption2).accessibilityHidden(true)
+                Image(systemName: "chevron.right").font(.caption).accessibilityHidden(true)
             }
         }
         .frame(minHeight: 44)
@@ -131,7 +131,7 @@ import SwiftUI
         NavigationLink { OfficialInboxView(reader: reader, actions: actions, publisher: canPublish && publisherScope == reader.scope, onLogin: onLogin) } label: {
             HStack(spacing: 2) {
                 Text("official.inboxLink")
-                Image(systemName: "chevron.right").font(.caption2).accessibilityHidden(true)
+                Image(systemName: "chevron.right").font(.caption).accessibilityHidden(true)
             }
         }
         .frame(minHeight: 44)
