@@ -511,6 +511,40 @@
         }
       }
     },
+    "member.achievements.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your growth starts with your first exploration"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成长记录从第一次探索开始"
+          }
+        }
+      }
+    },
+    "member.achievements.rank" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overall points rank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "总积分排名"
+          }
+        }
+      }
+    },
     "member.attributes.archetype" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -53775,6 +53809,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "场次状态已变化，请重新确认"
+          }
+        }
+      }
+    },
+    "club.topic.loading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading activity details"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在加载活动详情"
           }
         }
       }
@@ -113887,6 +113938,142 @@
         }
       }
     },
+    "homeFeed.hero.myTickets" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My tickets"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的票夹"
+          }
+        }
+      }
+    },
+    "homeFeed.join.club.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start a club, take members along city topics and host meetups. Sign-ups, check-ins and settlement all happen in Chein."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建一个俱乐部，带成员去走城市主题、办线下活动。成员报名、签到和结算都在城瘾里完成。"
+          }
+        }
+      }
+    },
+    "homeFeed.join.club.lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bring your people together."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把同好聚在一起。"
+          }
+        }
+      }
+    },
+    "homeFeed.join.club.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Become a club"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成为俱乐部"
+          }
+        }
+      }
+    },
+    "homeFeed.join.publish.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick a few places in a city and give each one a game: puzzles, photo check-ins, quizzes, treasure hunts. String them into a route, write a story that belongs only there, and that's your city topic."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在一座城里挑几个地点，给每个地点配一个玩法——解谜、拍照打卡、问答、寻物，多个玩法串成一条路线，再写一段只属于那里的故事，就是你的城市主题。"
+          }
+        }
+      }
+    },
+    "homeFeed.join.publish.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publish your city topic"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发布你的城市主题"
+          }
+        }
+      }
+    },
+    "homeFeed.join.shop.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Players follow routes right to your door to check in, linger and spend. Once you join, your shop shows up on nearby players' maps and topics."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "玩家沿着路线走到你店门口，打卡、停留、消费。入驻后你的店会出现在附近玩家的地图和主题里。"
+          }
+        }
+      }
+    },
+    "homeFeed.join.shop.lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make your shop a city landmark."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "让你的店成为城市据点。"
+          }
+        }
+      }
+    },
     "homeFeed.live": {
       "localizations": {
         "en": {
@@ -113984,6 +114171,23 @@
         }
       }
     },
+    "homeFeed.menu.picks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Featured topics"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推荐主题"
+          }
+        }
+      }
+    },
     "homeFeed.more": {
       "localizations": {
         "en": {
@@ -114012,6 +114216,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "更多玩法"
+          }
+        }
+      }
+    },
+    "homeFeed.nearby.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No topics nearby yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "附近暂时没有主题"
           }
         }
       }
@@ -212801,6 +213022,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "未授权"
+          }
+        }
+      }
+    },
+    "nearbyMerchant.unlisted.toast" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not on Chein yet — give them a call"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这家还没在平台建档，先电话联系"
           }
         }
       }
