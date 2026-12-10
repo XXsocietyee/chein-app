@@ -5,12 +5,12 @@ import SwiftUI
 /// category pills and a 2-column frosted glass game card grid.
 struct TemplateGameplayPickerSheet: View {
     enum Category: String, CaseIterable, Identifiable {
-        case all = "全部"
-        case quiz = "问答"
-        case inference = "推理"
-        case interact = "互动"
-        case challenge = "挑战"
-        case marketing = "营销"
+        case all = "templateGameplay.category.all"
+        case quiz = "templateGameplay.category.quiz"
+        case inference = "templateGameplay.category.inference"
+        case interact = "templateGameplay.category.interact"
+        case challenge = "templateGameplay.category.challenge"
+        case marketing = "templateGameplay.category.marketing"
 
         var id: String { rawValue }
         var systemImage: String {
@@ -158,7 +158,7 @@ struct TemplateGameplayPickerSheet: View {
                         applySelection()
                         dismiss()
                     } label: {
-                        Text(verbatim: "完成")
+                        Text("common.done")
                             .cyText(.bodyMedium, weight: .semibold)
                             .foregroundStyle(canConfirm ? CYDS.Tone.link : CYDS.Tone.text3)
                     }
@@ -178,7 +178,7 @@ struct TemplateGameplayPickerSheet: View {
                         ? allItems.count
                         : allItems.filter { $0.category == category }.count
                     CYFilterChip(
-                        verbatim: category.rawValue,
+                        LocalizedStringKey(category.rawValue),
                         systemImage: category.systemImage,
                         count: count,
                         isSelected: selectedCategory == category
@@ -239,7 +239,7 @@ struct TemplateGameplayPickerSheet: View {
                             .cyText(.cardTitle)
                             .foregroundStyle(CYDS.Tone.text)
                     } else if let badge = item.badge {
-                        Text(verbatim: badge)
+                        Text(LocalizedStringKey(badge))
                             .cyText(.micro, weight: .medium)
                             .foregroundStyle(CYDS.Tone.text2)
                             .padding(.horizontal, CYDS.Space.x2)
@@ -248,12 +248,12 @@ struct TemplateGameplayPickerSheet: View {
                     }
                 }
 
-                Text(verbatim: item.title)
+                Text(LocalizedStringKey(item.title))
                     .cyText(.cardTitle)
                     .foregroundStyle(isDisabled ? CYDS.Tone.text2 : CYDS.Tone.text)
                     .lineLimit(1)
 
-                Text(verbatim: item.isInfoOnly ? (infoReason(item) ?? item.summary) : item.summary)
+                Text(LocalizedStringKey(item.isInfoOnly ? (infoReason(item) ?? item.summary) : item.summary))
                     .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.text2)
                     .lineLimit(2)
@@ -327,100 +327,100 @@ struct TemplateGameplayPickerSheet: View {
         // 1. 问答类
         if includeCreator {
             items += [
-                CatalogItem(id: "qaText", title: "文字问答", summary: "出一道题，玩家打字作答", systemImage: "character.cursor.ibeam", category: .quiz, badge: nil, payload: .creatorFamily(.qa, mode: "TYPE", method: .text)),
-                CatalogItem(id: "qaPick", title: "选项问答", summary: "2–4 个选项里选一个", systemImage: "list.bullet", category: .quiz, badge: nil, payload: .creatorFamily(.qa, mode: "PICK", method: .choice)),
-                CatalogItem(id: "qaShot", title: "拍照打卡", summary: "给一句提示词，玩家拍一张交上来", systemImage: "camera", category: .quiz, badge: nil, payload: .creatorFamily(.qa, mode: "SHOT", method: .photo)),
-                CatalogItem(id: "pricePair", title: "猜图", summary: "几张图里挑出正确的那张", systemImage: "photo.on.rectangle.angled", category: .quiz, badge: nil, payload: .creatorFamily(.pricePair, mode: nil, method: .manual)),
-                CatalogItem(id: "blindTaste", title: "闭眼盲品", summary: "蒙眼品尝，凭感官选出答案", systemImage: "eye.slash", category: .quiz, badge: nil, payload: .creatorFamily(.blindTaste, mode: nil, method: .manual)),
-                CatalogItem(id: "predict", title: "竞猜揭晓", summary: "今天押一个，到期商家给答案", systemImage: "flag", category: .quiz, badge: nil, payload: .creatorFamily(.predict, mode: nil, method: .manual)),
-                CatalogItem(id: "photoCheck", title: "拍照审核", summary: "写清要拍到什么，提交后 AI 判定", systemImage: "camera.viewfinder", category: .quiz, badge: "AI", payload: .creatorFamily(.photoCheck, mode: nil, method: .manual)),
-                CatalogItem(id: "objectCard", title: "拍物成卡", summary: "拍下一件东西，生成立体藏品卡", systemImage: "rectangle.stack.badge.plus", category: .quiz, badge: nil, payload: .creatorFamily(.photoCheck, mode: "CARD", method: .manual)),
-                CatalogItem(id: "branch", title: "分支剧情", summary: "选项决定下一段故事走向", systemImage: "arrow.triangle.branch", category: .quiz, badge: nil, payload: .creatorFamily(.branch, mode: nil, method: .manual)),
+                CatalogItem(id: "qaText", title: "templateGameplay.item.qaText.title", summary: "templateGameplay.item.qaText.summary", systemImage: "character.cursor.ibeam", category: .quiz, badge: nil, payload: .creatorFamily(.qa, mode: "TYPE", method: .text)),
+                CatalogItem(id: "qaPick", title: "templateGameplay.item.qaPick.title", summary: "templateGameplay.item.qaPick.summary", systemImage: "list.bullet", category: .quiz, badge: nil, payload: .creatorFamily(.qa, mode: "PICK", method: .choice)),
+                CatalogItem(id: "qaShot", title: "templateGameplay.item.qaShot.title", summary: "templateGameplay.item.qaShot.summary", systemImage: "camera", category: .quiz, badge: nil, payload: .creatorFamily(.qa, mode: "SHOT", method: .photo)),
+                CatalogItem(id: "pricePair", title: "templateGameplay.item.pricePair.title", summary: "templateGameplay.item.pricePair.summary", systemImage: "photo.on.rectangle.angled", category: .quiz, badge: nil, payload: .creatorFamily(.pricePair, mode: nil, method: .manual)),
+                CatalogItem(id: "blindTaste", title: "templateGameplay.item.blindTaste.title", summary: "templateGameplay.item.blindTaste.summary", systemImage: "eye.slash", category: .quiz, badge: nil, payload: .creatorFamily(.blindTaste, mode: nil, method: .manual)),
+                CatalogItem(id: "predict", title: "templateGameplay.item.predict.title", summary: "templateGameplay.item.predict.summary", systemImage: "flag", category: .quiz, badge: nil, payload: .creatorFamily(.predict, mode: nil, method: .manual)),
+                CatalogItem(id: "photoCheck", title: "templateGameplay.item.photoCheck.title", summary: "templateGameplay.item.photoCheck.summary", systemImage: "camera.viewfinder", category: .quiz, badge: "AI", payload: .creatorFamily(.photoCheck, mode: nil, method: .manual)),
+                CatalogItem(id: "objectCard", title: "templateGameplay.item.objectCard.title", summary: "templateGameplay.item.objectCard.summary", systemImage: "rectangle.stack.badge.plus", category: .quiz, badge: nil, payload: .creatorFamily(.photoCheck, mode: "CARD", method: .manual)),
+                CatalogItem(id: "branch", title: "templateGameplay.item.branch.title", summary: "templateGameplay.item.branch.summary", systemImage: "arrow.triangle.branch", category: .quiz, badge: nil, payload: .creatorFamily(.branch, mode: nil, method: .manual)),
             ]
         } else {
             items += [
-                CatalogItem(id: "qaText", title: "文字问答", summary: "出一道题，玩家打字作答", systemImage: "character.cursor.ibeam", category: .quiz, badge: nil, payload: .method(.text)),
-                CatalogItem(id: "qaPick", title: "选项问答", summary: "2–4 个选项里选一个", systemImage: "list.bullet", category: .quiz, badge: nil, payload: .method(.choice)),
-                CatalogItem(id: "qaShot", title: "拍照打卡", summary: "给一句提示词，玩家拍一张交上来", systemImage: "camera", category: .quiz, badge: nil, payload: .method(.photo)),
+                CatalogItem(id: "qaText", title: "templateGameplay.item.qaText.title", summary: "templateGameplay.item.qaText.summary", systemImage: "character.cursor.ibeam", category: .quiz, badge: nil, payload: .method(.text)),
+                CatalogItem(id: "qaPick", title: "templateGameplay.item.qaPick.title", summary: "templateGameplay.item.qaPick.summary", systemImage: "list.bullet", category: .quiz, badge: nil, payload: .method(.choice)),
+                CatalogItem(id: "qaShot", title: "templateGameplay.item.qaShot.title", summary: "templateGameplay.item.qaShot.summary", systemImage: "camera", category: .quiz, badge: nil, payload: .method(.photo)),
             ]
         }
 
         // 2. 推理类
         if includeAdvanced {
             items += [
-                CatalogItem(id: "sort", title: "排序", summary: "把几条线索按正确顺序排好", systemImage: "arrow.up.arrow.down", category: .inference, badge: nil, payload: .advancedGame(.sort)),
-                CatalogItem(id: "match", title: "连线", summary: "两列内容里一一配对", systemImage: "point.3.connected.trianglepath.dotted", category: .inference, badge: nil, payload: .advancedGame(.match)),
-                CatalogItem(id: "classify", title: "分类", summary: "每条归到对的那一类", systemImage: "square.grid.2x2", category: .inference, badge: nil, payload: .advancedGame(.classify)),
+                CatalogItem(id: "sort", title: "templateGameplay.item.sort.title", summary: "templateGameplay.item.sort.summary", systemImage: "arrow.up.arrow.down", category: .inference, badge: nil, payload: .advancedGame(.sort)),
+                CatalogItem(id: "match", title: "templateGameplay.item.match.title", summary: "templateGameplay.item.match.summary", systemImage: "point.3.connected.trianglepath.dotted", category: .inference, badge: nil, payload: .advancedGame(.match)),
+                CatalogItem(id: "classify", title: "templateGameplay.item.classify.title", summary: "templateGameplay.item.classify.summary", systemImage: "square.grid.2x2", category: .inference, badge: nil, payload: .advancedGame(.classify)),
             ]
         }
 
         // 3. 互动类
         if includeCreator {
             items += [
-                CatalogItem(id: "estimate", title: "猜数字", summary: "猜一个数，按接近程度给分", systemImage: "number.circle", category: .interact, badge: nil, payload: .creatorFamily(.estimate, mode: nil, method: .manual)),
-                CatalogItem(id: "hiddenObject", title: "找东西", summary: "在图上点中藏起来的目标", systemImage: "magnifyingglass", category: .interact, badge: nil, payload: .creatorFamily(.hiddenObject, mode: nil, method: .manual)),
-                CatalogItem(id: "random", title: "抽卡", summary: "卡池抽一张，翻开即本关任务", systemImage: "gift", category: .interact, badge: nil, payload: .creatorFamily(.random, mode: nil, method: .manual)),
+                CatalogItem(id: "estimate", title: "templateGameplay.item.estimate.title", summary: "templateGameplay.item.estimate.summary", systemImage: "number.circle", category: .interact, badge: nil, payload: .creatorFamily(.estimate, mode: nil, method: .manual)),
+                CatalogItem(id: "hiddenObject", title: "templateGameplay.item.hiddenObject.title", summary: "templateGameplay.item.hiddenObject.summary", systemImage: "magnifyingglass", category: .interact, badge: nil, payload: .creatorFamily(.hiddenObject, mode: nil, method: .manual)),
+                CatalogItem(id: "random", title: "templateGameplay.item.random.title", summary: "templateGameplay.item.random.summary", systemImage: "gift", category: .interact, badge: nil, payload: .creatorFamily(.random, mode: nil, method: .manual)),
             ]
         }
         if includeAdvanced {
             items += [
-                CatalogItem(id: "coin", title: "抛硬币", summary: "正反面各配一句，抛完照做", systemImage: "dollarsign.circle", category: .interact, badge: nil, payload: .advancedGame(.coin)),
-                CatalogItem(id: "dice", title: "掷骰子", summary: "掷到几就做第几件事", systemImage: "die.face.5", category: .interact, badge: nil, payload: .advancedGame(.dice)),
+                CatalogItem(id: "coin", title: "templateGameplay.item.coin.title", summary: "templateGameplay.item.coin.summary", systemImage: "dollarsign.circle", category: .interact, badge: nil, payload: .advancedGame(.coin)),
+                CatalogItem(id: "dice", title: "templateGameplay.item.dice.title", summary: "templateGameplay.item.dice.summary", systemImage: "die.face.5", category: .interact, badge: nil, payload: .advancedGame(.dice)),
             ]
         }
         if includeCreator {
             items += [
-                CatalogItem(id: "profile", title: "角色建档", summary: "设置问题，填写角色资料", systemImage: "person.text.rectangle", category: .interact, badge: nil, payload: .creatorFamily(.profile, mode: nil, method: .manual)),
-                CatalogItem(id: "note", title: "留言", summary: "写一句话，留给下一位旅人", systemImage: "quote.bubble", category: .interact, badge: nil, payload: .creatorFamily(.note, mode: nil, method: .manual)),
-                CatalogItem(id: "dailySign", title: "今日城市签", summary: "抽取一张当日城市诗签", systemImage: "scroll", category: .interact, badge: nil, payload: .creatorFamily(.dailySign, mode: nil, method: .manual)),
-                CatalogItem(id: "album", title: "相册", summary: "上传照片，翻阅一段回忆", systemImage: "photo.stack", category: .interact, badge: nil, payload: .creatorFamily(.album, mode: nil, method: .manual)),
+                CatalogItem(id: "profile", title: "templateGameplay.item.profile.title", summary: "templateGameplay.item.profile.summary", systemImage: "person.text.rectangle", category: .interact, badge: nil, payload: .creatorFamily(.profile, mode: nil, method: .manual)),
+                CatalogItem(id: "note", title: "templateGameplay.item.note.title", summary: "templateGameplay.item.note.summary", systemImage: "quote.bubble", category: .interact, badge: nil, payload: .creatorFamily(.note, mode: nil, method: .manual)),
+                CatalogItem(id: "dailySign", title: "templateGameplay.item.dailySign.title", summary: "templateGameplay.item.dailySign.summary", systemImage: "scroll", category: .interact, badge: nil, payload: .creatorFamily(.dailySign, mode: nil, method: .manual)),
+                CatalogItem(id: "album", title: "templateGameplay.item.album.title", summary: "templateGameplay.item.album.summary", systemImage: "photo.stack", category: .interact, badge: nil, payload: .creatorFamily(.album, mode: nil, method: .manual)),
             ]
         }
         items.append(
-            CatalogItem(id: "method.manual", title: "自由打卡", summary: "到点手动完成，无额外门槛", systemImage: "checkmark.seal", category: .interact, badge: nil, payload: .method(.manual))
+            CatalogItem(id: "method.manual", title: "templateGameplay.item.method.manual.title", summary: "templateGameplay.item.method.manual.summary", systemImage: "checkmark.seal", category: .interact, badge: nil, payload: .method(.manual))
         )
         if isListed(.preference, current: current) {
             items.append(
-                CatalogItem(id: "method.preference", title: "偏好题组", summary: "官方主题专用偏好题组", systemImage: "slider.horizontal.3", category: .interact, badge: "官方", payload: .method(.preference))
+                CatalogItem(id: "method.preference", title: "templateGameplay.item.method.preference.title", summary: "templateGameplay.item.method.preference.summary", systemImage: "slider.horizontal.3", category: .interact, badge: "templateGameplay.badge.official", payload: .method(.preference))
             )
         }
         items.append(
-            CatalogItem(id: "bingo", title: "九宫格", summary: "走到一处点亮一格，连线换奖", systemImage: "square.grid.3x3", category: .interact, badge: "主题级", payload: .infoOnly(reason: "在主题里配置"))
+            CatalogItem(id: "bingo", title: "templateGameplay.item.bingo.title", summary: "templateGameplay.item.bingo.summary", systemImage: "square.grid.3x3", category: .interact, badge: "templateGameplay.badge.topicLevel", payload: .infoOnly(reason: "templateGameplay.item.bingo.reason"))
         )
 
         // 4. 挑战类
         if includeCreator {
             items += [
-                CatalogItem(id: "check", title: "技能检定", summary: "三档难度 + 成功失败结果", systemImage: "star.circle", category: .challenge, badge: nil, payload: .creatorFamily(.check, mode: nil, method: .manual)),
-                CatalogItem(id: "steps", title: "计步挑战", summary: "同步步数达标即可通关", systemImage: "figure.walk", category: .challenge, badge: nil, payload: .creatorFamily(.steps, mode: nil, method: .manual)),
-                CatalogItem(id: "typeIn", title: "输入挑战", summary: "限时照着一行字准确输入", systemImage: "keyboard", category: .challenge, badge: nil, payload: .creatorFamily(.typeIn, mode: nil, method: .manual)),
+                CatalogItem(id: "check", title: "templateGameplay.item.check.title", summary: "templateGameplay.item.check.summary", systemImage: "star.circle", category: .challenge, badge: nil, payload: .creatorFamily(.check, mode: nil, method: .manual)),
+                CatalogItem(id: "steps", title: "templateGameplay.item.steps.title", summary: "templateGameplay.item.steps.summary", systemImage: "figure.walk", category: .challenge, badge: nil, payload: .creatorFamily(.steps, mode: nil, method: .manual)),
+                CatalogItem(id: "typeIn", title: "templateGameplay.item.typeIn.title", summary: "templateGameplay.item.typeIn.summary", systemImage: "keyboard", category: .challenge, badge: nil, payload: .creatorFamily(.typeIn, mode: nil, method: .manual)),
             ]
         }
         if includeAdvanced {
             items += [
-                CatalogItem(id: "d20", title: "D20 检定", summary: "二十面骰 + 加值，对照 DC 判定", systemImage: "hexagon", category: .challenge, badge: "D20", payload: .d20),
-                CatalogItem(id: "react", title: "变色就点", summary: "屏幕一变色就点，比谁更快", systemImage: "hand.tap", category: .challenge, badge: nil, payload: .advancedGame(.react)),
-                CatalogItem(id: "shake", title: "弹球", summary: "倾斜晃动手机撞够目标次数", systemImage: "iphone.radiowaves.left.and.right", category: .challenge, badge: nil, payload: .advancedGame(.shake)),
-                CatalogItem(id: "quiet", title: "安静挑战", summary: "一直安静到时间到，出声重来", systemImage: "ear.trianglebadge.exclamationmark", category: .challenge, badge: nil, payload: .advancedGame(.quiet)),
-                CatalogItem(id: "compass", title: "罗盘指向", summary: "转向目标方位并保持几秒", systemImage: "safari", category: .challenge, badge: nil, payload: .advancedGame(.compass)),
-                CatalogItem(id: "shout", title: "喊一嗓子", summary: "声音达到音量并连续保持", systemImage: "waveform", category: .challenge, badge: nil, payload: .advancedGame(.shout)),
-                CatalogItem(id: "countdown", title: "倒计时", summary: "规定时间内完成指定任务", systemImage: "timer", category: .challenge, badge: nil, payload: .advancedGame(.countdown)),
-                CatalogItem(id: "stopwatch", title: "精准停表", summary: "盲停在目标秒数，按误差计分", systemImage: "stopwatch", category: .challenge, badge: nil, payload: .advancedGame(.stopwatch)),
+                CatalogItem(id: "d20", title: "templateGameplay.item.d20.title", summary: "templateGameplay.item.d20.summary", systemImage: "hexagon", category: .challenge, badge: "D20", payload: .d20),
+                CatalogItem(id: "react", title: "templateGameplay.item.react.title", summary: "templateGameplay.item.react.summary", systemImage: "hand.tap", category: .challenge, badge: nil, payload: .advancedGame(.react)),
+                CatalogItem(id: "shake", title: "templateGameplay.item.shake.title", summary: "templateGameplay.item.shake.summary", systemImage: "iphone.radiowaves.left.and.right", category: .challenge, badge: nil, payload: .advancedGame(.shake)),
+                CatalogItem(id: "quiet", title: "templateGameplay.item.quiet.title", summary: "templateGameplay.item.quiet.summary", systemImage: "ear.trianglebadge.exclamationmark", category: .challenge, badge: nil, payload: .advancedGame(.quiet)),
+                CatalogItem(id: "compass", title: "templateGameplay.item.compass.title", summary: "templateGameplay.item.compass.summary", systemImage: "safari", category: .challenge, badge: nil, payload: .advancedGame(.compass)),
+                CatalogItem(id: "shout", title: "templateGameplay.item.shout.title", summary: "templateGameplay.item.shout.summary", systemImage: "waveform", category: .challenge, badge: nil, payload: .advancedGame(.shout)),
+                CatalogItem(id: "countdown", title: "templateGameplay.item.countdown.title", summary: "templateGameplay.item.countdown.summary", systemImage: "timer", category: .challenge, badge: nil, payload: .advancedGame(.countdown)),
+                CatalogItem(id: "stopwatch", title: "templateGameplay.item.stopwatch.title", summary: "templateGameplay.item.stopwatch.summary", systemImage: "stopwatch", category: .challenge, badge: nil, payload: .advancedGame(.stopwatch)),
             ]
         }
         items += [
-            CatalogItem(id: "method.gps", title: "GPS 到点", summary: "抵达指定坐标范围解锁", systemImage: "location", category: .challenge, badge: nil, payload: .method(.gps)),
-            CatalogItem(id: "method.sensor", title: "体感感应", summary: "通过手机传感动作触发", systemImage: "gyroscope", category: .challenge, badge: nil, payload: .method(.sensor)),
+            CatalogItem(id: "method.gps", title: "templateGameplay.item.method.gps.title", summary: "templateGameplay.item.method.gps.summary", systemImage: "location", category: .challenge, badge: nil, payload: .method(.gps)),
+            CatalogItem(id: "method.sensor", title: "templateGameplay.item.method.sensor.title", summary: "templateGameplay.item.method.sensor.summary", systemImage: "gyroscope", category: .challenge, badge: nil, payload: .method(.sensor)),
         ]
 
         // 5. 营销类
         if includeCreator {
             items.append(
-                CatalogItem(id: "scan", title: "扫码参与", summary: "扫完立刻回文字、语音或图片", systemImage: "qrcode.viewfinder", category: .marketing, badge: nil, payload: .creatorFamily(.scan, mode: nil, method: .scan))
+                CatalogItem(id: "scan", title: "templateGameplay.item.scan.title", summary: "templateGameplay.item.scan.summary", systemImage: "qrcode.viewfinder", category: .marketing, badge: nil, payload: .creatorFamily(.scan, mode: nil, method: .scan))
             )
         } else {
             items.append(
-                CatalogItem(id: "scan", title: "扫码参与", summary: "扫完立刻回文字、语音或图片", systemImage: "qrcode.viewfinder", category: .marketing, badge: nil, payload: .method(.scan))
+                CatalogItem(id: "scan", title: "templateGameplay.item.scan.title", summary: "templateGameplay.item.scan.summary", systemImage: "qrcode.viewfinder", category: .marketing, badge: nil, payload: .method(.scan))
             )
         }
 
