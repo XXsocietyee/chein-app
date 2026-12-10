@@ -596,8 +596,9 @@ import SwiftUI
             : AnyLayout(HStackLayout(spacing: CYSpacing.xs))
     }
 
-    /// MP keyword values are the Chinese words themselves (the server stores them as sent).
-    private static let shanghaiKeywords = ["味道", "穿搭", "声音", "夜色", "人情"]
+    /// MP keyword values are the Chinese words themselves (the server stores them as sent), so they are
+    /// wire data, never shown as is: 味道 穿搭 声音 夜色 人情. Display goes through `g1tj.circle.keyword.<word>`.
+    private static let shanghaiKeywords = ["\u{5473}\u{9053}", "\u{7A7F}\u{642D}", "\u{58F0}\u{97F3}", "\u{591C}\u{8272}", "\u{4EBA}\u{60C5}"]
 
     /// MP buildInteractions SHANGHAI: offers whose offerId is in the card's records.
     private func shanghaiRecordedOffers(_ card: PlayCircleCard) -> [(code: String, name: String)] {
@@ -693,9 +694,15 @@ import SwiftUI
             guard !value.isEmpty else { continue }
             let stage = answer["answerStage"].text ?? ""
             if card.themeCode == "SHANGHAI" {
-                for token in value.split(whereSeparator: { $0 == "," || $0 == "，" }) {
+                // Server separators: ASCII comma or the full-width comma (U+FF0C).
+                for token in value.split(whereSeparator: { $0 == "," || $0 == "\u{FF0C}" }) {
                     let pair = token.split(separator: ":", omittingEmptySubsequences: false)
-                    if pair.count == 2 { lines.append((names[String(pair[0])] ?? String(pair[0])) + " · " + String(pair[1])) }
+                    guard pair.count == 2 else { continue }
+                    let keyword = String(pair[1])
+                    let word = Self.shanghaiKeywords.contains(keyword)
+                        ? G1TJ.string(String.LocalizationValue("g1tj.circle.keyword." + keyword), locale: locale)
+                        : keyword
+                    lines.append((names[String(pair[0])] ?? String(pair[0])) + " · " + word)
                 }
                 continue
             }

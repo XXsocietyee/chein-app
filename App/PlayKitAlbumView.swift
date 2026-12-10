@@ -125,17 +125,17 @@ import SwiftUI
     ]
 
     init(
-        title: String = "城市九宫格",
+        title: String = PlayKitFallbackCopy.text("playkit.v11.bingo.title"),
         cells: [String] = [
-            "拐角咖啡香", "老建筑门牌", "街头霓虹灯",
-            "手写小黑板", "窗边一束光", "路遇一只猫",
-            "特色招牌字", "独立小书店", "同框合张影"
+            PlayKitFallbackCopy.text("playkit.v11.bingo.cell.cafe"), PlayKitFallbackCopy.text("playkit.v11.bingo.cell.doorplate"), PlayKitFallbackCopy.text("playkit.v11.bingo.cell.neon"),
+            PlayKitFallbackCopy.text("playkit.v11.bingo.cell.chalkboard"), PlayKitFallbackCopy.text("playkit.v11.bingo.cell.light"), PlayKitFallbackCopy.text("playkit.v11.bingo.cell.cat"),
+            PlayKitFallbackCopy.text("playkit.v11.bingo.cell.sign"), PlayKitFallbackCopy.text("playkit.v11.bingo.cell.bookshop"), PlayKitFallbackCopy.text("playkit.v11.bingo.cell.photo")
         ],
-        lineReward: String = "连成一线即可打卡解锁",
+        lineReward: String = PlayKitFallbackCopy.text("playkit.v11.bingo.lineReward"),
         onComplete: ((String) -> Void)? = nil
     ) {
         self.title = title
-        let padded = Array(cells.prefix(9)) + (cells.count < 9 ? (cells.count..<9).map { "格 \($0 + 1)" } : [])
+        let padded = Array(cells.prefix(9)) + (cells.count < 9 ? (cells.count..<9).map { PlayKitFallbackCopy.text("playkit.v11.bingo.cell \($0 + 1)") } : [])
         self.cells = padded
         self.lineReward = lineReward
         self.onComplete = onComplete
@@ -161,7 +161,7 @@ import SwiftUI
                 Text(verbatim: title)
                     .cyText(.pageTitle)
                     .foregroundStyle(CYDS.Tone.text)
-                Text(verbatim: lines > 0 ? "已连成 \(lines) 条线 · \(lineReward)" : "轻点完成对应任务，三格一线即达标")
+                (lines > 0 ? Text("playkit.v11.bingo.lines \(lines)") + Text(verbatim: " · \(lineReward)") : Text("playkit.v11.bingo.hint"))
                     .cyText(.meta)
                     .foregroundStyle(lines > 0 ? CYDS.Tone.success : CYDS.Tone.text2)
             }
@@ -173,13 +173,13 @@ import SwiftUI
             }
 
             HStack {
-                Text(verbatim: "已完成 \(filled.count) / 9")
+                Text("playkit.v11.bingo.progress \(filled.count)")
                     .cyText(.meta, weight: .semibold, monospacedDigit: true)
                     .foregroundStyle(CYDS.Tone.text2)
                 Spacer()
                 if lines > 0 {
                     Label {
-                        Text(verbatim: "\(lines) 线达成")
+                        Text("playkit.v11.bingo.linesBadge \(lines)")
                             .cyText(.caption, weight: .semibold)
                     } icon: {
                         Image(systemName: "sparkles")
@@ -189,7 +189,7 @@ import SwiftUI
             }
 
             if lines > 0 {
-                Button("领取九宫格进度") {
+                Button("playkit.v11.bingo.claim") {
                     CYHaptics.success.play()
                     onComplete?("lines:\(lines)")
                 }
@@ -267,18 +267,18 @@ import SwiftUI
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let defaultStickers: [StickerItem] = [
-        .init(id: "cafe", title: "午后拿铁", symbol: "cup.and.saucer.fill", subtitle: "街角咖啡站"),
-        .init(id: "vinyl", title: "黑胶唱片", symbol: "opticaldisc.fill", subtitle: "独立唱片行"),
-        .init(id: "neon", title: "夜色霓虹", symbol: "moon.stars.fill", subtitle: "老街招牌"),
-        .init(id: "camera", title: "胶片快门", symbol: "camera.aperture", subtitle: "光影留念"),
-        .init(id: "book", title: "口袋书签", symbol: "book.closed.fill", subtitle: "安静书局"),
-        .init(id: "tram", title: "城市漫游", symbol: "tram.fill", subtitle: "沿线记忆")
+        .init(id: "cafe", title: PlayKitFallbackCopy.text("playkit.v11.sticker.cafe.title"), symbol: "cup.and.saucer.fill", subtitle: PlayKitFallbackCopy.text("playkit.v11.sticker.cafe.subtitle")),
+        .init(id: "vinyl", title: PlayKitFallbackCopy.text("playkit.v11.sticker.vinyl.title"), symbol: "opticaldisc.fill", subtitle: PlayKitFallbackCopy.text("playkit.v11.sticker.vinyl.subtitle")),
+        .init(id: "neon", title: PlayKitFallbackCopy.text("playkit.v11.sticker.neon.title"), symbol: "moon.stars.fill", subtitle: PlayKitFallbackCopy.text("playkit.v11.sticker.neon.subtitle")),
+        .init(id: "camera", title: PlayKitFallbackCopy.text("playkit.v11.sticker.camera.title"), symbol: "camera.aperture", subtitle: PlayKitFallbackCopy.text("playkit.v11.sticker.camera.subtitle")),
+        .init(id: "book", title: PlayKitFallbackCopy.text("playkit.v11.sticker.book.title"), symbol: "book.closed.fill", subtitle: PlayKitFallbackCopy.text("playkit.v11.sticker.book.subtitle")),
+        .init(id: "tram", title: PlayKitFallbackCopy.text("playkit.v11.sticker.tram.title"), symbol: "tram.fill", subtitle: PlayKitFallbackCopy.text("playkit.v11.sticker.tram.subtitle"))
     ]
 
     private static let tilts: [Double] = [-3, 2, -2, 2.5, -1.5, 3]
 
     init(
-        title: String = "我的城市贴纸",
+        title: String = PlayKitFallbackCopy.text("playkit.v11.stickerBook.title"),
         stickers: [StickerItem] = Self.defaultStickers,
         onComplete: ((String) -> Void)? = nil
     ) {
@@ -301,7 +301,7 @@ import SwiftUI
                     Text(verbatim: "\(placed.count) / \(stickers.count)")
                         .cyText(.numericTitle, monospacedDigit: true)
                         .foregroundStyle(CYDS.Tone.text)
-                    Text(verbatim: "轻点空槽贴上你的城市贴纸")
+                    Text("playkit.v11.stickerBook.hint")
                         .cyText(.meta)
                         .foregroundStyle(CYDS.Tone.text2)
                 }
@@ -317,7 +317,7 @@ import SwiftUI
             }
 
             if placed.count == stickers.count {
-                Button("收好整册贴纸") {
+                Button("playkit.v11.stickerBook.collect") {
                     CYHaptics.success.play()
                     onComplete?("stickers:\(placed.count)")
                 }
@@ -338,10 +338,10 @@ import SwiftUI
                 Image(systemName: isPlaced ? item.symbol : "plus.circle.dashed")
                     .cyText(.pageTitle)
                     .foregroundStyle(isPlaced ? CYDS.Tone.text : CYDS.Tone.text3)
-                Text(verbatim: isPlaced ? item.title : "待贴上")
+                (isPlaced ? Text(verbatim: item.title) : Text("playkit.v11.stickerBook.empty"))
                     .cyText(.caption, weight: .semibold)
                     .foregroundStyle(isPlaced ? CYDS.Tone.text : CYDS.Tone.text3)
-                    .lineLimit(1)
+                    .lineLimit(2)
             }
             .frame(maxWidth: .infinity)
             .frame(height: 108)
@@ -406,14 +406,14 @@ import SwiftUI
     @State private var timerTask: Task<Void, Never>?
 
     init(
-        eyebrow: String = "沉默点单 · 店员见证制",
-        orderTitle: String = "请给我一杯冰美式 · 少冰",
-        orderDetail: String = "全程不出声，把这张高对比卡片举给店员看并配合手势点单",
+        eyebrow: String = PlayKitFallbackCopy.text("playkit.v11.silentOrder.eyebrow"),
+        orderTitle: String = PlayKitFallbackCopy.text("playkit.v11.silentOrder.orderTitle"),
+        orderDetail: String = PlayKitFallbackCopy.text("playkit.v11.silentOrder.orderDetail"),
         presetOrders: [String] = [
-            "一杯冰美式 · 少冰",
-            "热拿铁 · 换燕麦奶",
-            "气泡美式 · 加柠檬",
-            "手冲单品 · 店员推荐"
+            PlayKitFallbackCopy.text("playkit.v11.silentOrder.preset.icedAmericano"),
+            PlayKitFallbackCopy.text("playkit.v11.silentOrder.preset.oatLatte"),
+            PlayKitFallbackCopy.text("playkit.v11.silentOrder.preset.sparkling"),
+            PlayKitFallbackCopy.text("playkit.v11.silentOrder.preset.pourOver")
         ],
         onComplete: ((String) -> Void)? = nil
     ) {
@@ -451,7 +451,7 @@ import SwiftUI
                     .foregroundStyle(CYDS.Tone.text)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(verbatim: gaveUp ? "本轮已出声" : "全程静音 · 谢谢店员")
+                (gaveUp ? Text("playkit.v11.silentOrder.spoke") : Text("playkit.v11.silentOrder.silent"))
                     .cyText(.meta)
                     .foregroundStyle(gaveUp ? CYDS.Tone.danger : CYDS.Tone.success)
             }
@@ -486,7 +486,7 @@ import SwiftUI
 
             HStack {
                 Label {
-                    Text(verbatim: "已表演 \(clockText)")
+                    Text("playkit.v11.silentOrder.elapsed \(clockText)")
                         .cyText(.meta, monospacedDigit: true)
                 } icon: {
                     Image(systemName: "clock")
@@ -496,7 +496,7 @@ import SwiftUI
             }
 
             HStack(spacing: CYDS.Space.x3) {
-                Button("认输说话") {
+                Button("playkit.v11.silentOrder.giveUp") {
                     gaveUp = true
                     timerTask?.cancel()
                     CYHaptics.impactMedium.play()
@@ -505,7 +505,7 @@ import SwiftUI
                 .buttonStyle(.cy(.secondary))
                 .disabled(gaveUp)
 
-                Button("店员已见证") {
+                Button("playkit.v11.silentOrder.witnessed") {
                     timerTask?.cancel()
                     CYHaptics.success.play()
                     onComplete?(selectedOrder)
@@ -543,12 +543,21 @@ import SwiftUI
     @State private var selectedNotes: Set<String> = []
     @State private var revealed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
+
+    /// Default notes stay Chinese tokens: the joined summary is matched (and, without server options,
+    /// submitted) as is. Only their display goes through the catalog.
+    private static let noteKeys: [String: String] = [
+        "柑橘果酸": "playkit.v11.blindTaste.note.citrus", "焦糖坚果": "playkit.v11.blindTaste.note.caramel",
+        "白花清香": "playkit.v11.blindTaste.note.floral", "黑巧尾韵": "playkit.v11.blindTaste.note.chocolate",
+        "烟熏木质": "playkit.v11.blindTaste.note.smoky", "清甜茶感": "playkit.v11.blindTaste.note.tea"
+    ]
 
     init(
-        eyebrow: String = "闭眼味觉师 · 盲品挑战",
-        title: String = "凭第一口直觉，勾选你尝到的风味",
+        eyebrow: String = PlayKitFallbackCopy.text("playkit.v11.blindTaste.eyebrow"),
+        title: String = PlayKitFallbackCopy.text("playkit.v11.blindTaste.title"),
         notes: [String] = ["柑橘果酸", "焦糖坚果", "白花清香", "黑巧尾韵", "烟熏木质", "清甜茶感"],
-        mysteryAnswer: String = "埃塞俄比亚 · 水洗白花与柑橘调",
+        mysteryAnswer: String = PlayKitFallbackCopy.text("playkit.v11.blindTaste.mysteryAnswer"),
         onComplete: ((String) -> Void)? = nil
     ) {
         self.eyebrow = eyebrow
@@ -570,9 +579,9 @@ import SwiftUI
             }
 
             HStack(spacing: CYDS.Space.x2) {
-                stepBadge(icon: "eye.slash.fill", label: "闭眼")
-                stepBadge(icon: "cup.and.saucer.fill", label: "小口品尝")
-                stepBadge(icon: "sparkles", label: "选风味")
+                stepBadge(icon: "eye.slash.fill", label: "playkit.v11.blindTaste.step.closeEyes")
+                stepBadge(icon: "cup.and.saucer.fill", label: "playkit.v11.blindTaste.step.sip")
+                stepBadge(icon: "sparkles", label: "playkit.v11.blindTaste.step.pick")
             }
 
             LazyVGrid(columns: [GridItem(.flexible(), spacing: CYDS.Space.x2), GridItem(.flexible(), spacing: CYDS.Space.x2)], spacing: CYDS.Space.x2) {
@@ -582,7 +591,7 @@ import SwiftUI
                         HStack(spacing: CYDS.Space.x2) {
                             Image(systemName: on ? "checkmark.circle.fill" : "leaf")
                                 .foregroundStyle(on ? CYDS.Tone.success : CYDS.Tone.text2)
-                            Text(verbatim: note)
+                            Text(verbatim: noteLabel(note))
                                 .cyText(.label, weight: .semibold)
                                 .foregroundStyle(CYDS.Tone.text)
                             Spacer(minLength: 0)
@@ -606,7 +615,7 @@ import SwiftUI
             if revealed {
                 VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                     Label {
-                        Text(verbatim: "风味谜底")
+                        Text("playkit.v11.blindTaste.answer")
                             .cyText(.caption, weight: .semibold)
                     } icon: {
                         Image(systemName: "sparkles")
@@ -617,7 +626,7 @@ import SwiftUI
                         .cyText(.cardTitle)
                         .foregroundStyle(CYDS.Tone.text)
 
-                    Text(verbatim: "你的直觉记录：\(selectedNotes.sorted().joined(separator: "、"))")
+                    Text("playkit.v11.blindTaste.record \(LocaleDisplay.list(selectedNotes.sorted().map(noteLabel), locale: locale))")
                         .cyText(.meta)
                         .foregroundStyle(CYDS.Tone.text2)
                 }
@@ -627,9 +636,10 @@ import SwiftUI
                 .accessibilityIdentifier("playkit.v11.blindTaste.reveal")
             }
 
-            Button(revealed ? "提交品鉴笔记" : "揭晓风味谜底") {
+            Button(revealed ? LocalizedStringKey("playkit.v11.blindTaste.submit") : LocalizedStringKey("playkit.v11.blindTaste.reveal")) {
                 if revealed {
-                    onComplete?(selectedNotes.sorted().joined(separator: "、"))
+                    // Wire summary: PlayKitNewGameForms splits it on U+3001 to match the first pick.
+                    onComplete?(selectedNotes.sorted().joined(separator: "\u{3001}"))
                 } else {
                     CYHaptics.success.play()
                     CYMotion.animate(.morph, reduceMotion: reduceMotion) {
@@ -645,10 +655,14 @@ import SwiftUI
         .accessibilityIdentifier("playkit.v11.blindTaste")
     }
 
-    private func stepBadge(icon: String, label: String) -> some View {
+    private func noteLabel(_ note: String) -> String {
+        Self.noteKeys[note].map { appLocalized(String.LocalizationValue($0), locale: locale) } ?? note
+    }
+
+    private func stepBadge(icon: String, label: LocalizedStringKey) -> some View {
         HStack(spacing: CYDS.Space.x1) {
             Image(systemName: icon)
-            Text(verbatim: label)
+            Text(label)
         }
         .cyText(.caption, weight: .medium)
         .foregroundStyle(CYDS.Tone.text2)
@@ -683,14 +697,15 @@ import SwiftUI
     @State private var eqPhase = 0
     @State private var playTask: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
 
     private static let baseHeights: [CGFloat] = [12, 22, 30, 18, 36, 26, 40, 24, 34, 20, 28, 16, 12]
 
     init(
-        eyebrow: String = "治愈音乐角",
-        trackTitle: String = "雨夜街角电台",
-        artistLine: String = "店主私藏歌单",
-        lyricPrompt: String = "戴上耳机，在窗边听完这一段旋律",
+        eyebrow: String = PlayKitFallbackCopy.text("playkit.v11.musicCorner.eyebrow"),
+        trackTitle: String = PlayKitFallbackCopy.text("playkit.v11.musicCorner.trackTitle"),
+        artistLine: String = PlayKitFallbackCopy.text("playkit.v11.musicCorner.artistLine"),
+        lyricPrompt: String = PlayKitFallbackCopy.text("playkit.v11.musicCorner.lyricPrompt"),
         durationSeconds: Int = 168,
         onComplete: ((String) -> Void)? = nil
     ) {
@@ -733,7 +748,7 @@ import SwiftUI
                     }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text(verbatim: isPlaying ? "暂停播放" : "开始播放"))
+                .accessibilityLabel(isPlaying ? Text("playkit.v11.musicCorner.pause") : Text("playkit.v11.musicCorner.play"))
 
                 VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                     equalizerRow
@@ -750,7 +765,7 @@ import SwiftUI
                     .strokeBorder(CYDS.Tone.hairline, lineWidth: 0.5)
             )
 
-            Text(verbatim: "「\(lyricPrompt)」")
+            Text(verbatim: appQuoted(lyricPrompt, locale: locale))
                 .cyText(.bodyCompact)
                 .foregroundStyle(CYDS.Tone.text2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -758,7 +773,7 @@ import SwiftUI
             ProgressView(value: progress)
                 .tint(CYDS.Tone.link)
 
-            Button("完成音乐角打卡") {
+            Button("playkit.v11.musicCorner.checkIn") {
                 stopPlayback()
                 CYHaptics.success.play()
                 onComplete?(trackTitle)

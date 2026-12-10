@@ -786,7 +786,7 @@ struct CYBadgeStampItem: Identifiable, Equatable {
 /// - Floating OLED dark glass `添加笔记...` input pill at the bottom; NO `✕` close button
 struct CYBadgeStampModal: View {
     let item: CYBadgeStampItem
-    var doneTitle: String = "完成"
+    var doneTitle: String = cyDSDefaultCopy("action.done", "Done")
     var detailTitle: String? = nil
     var onOpenDetail: (() -> Void)? = nil
 
@@ -805,7 +805,7 @@ struct CYBadgeStampModal: View {
 
     init(
         item: CYBadgeStampItem,
-        doneTitle: String = "完成",
+        doneTitle: String = cyDSDefaultCopy("action.done", "Done"),
         detailTitle: String? = nil,
         onOpenDetail: (() -> Void)? = nil
     ) {
@@ -880,7 +880,7 @@ struct CYBadgeStampModal: View {
                     Button {
                         onOpenDetail()
                     } label: {
-                        Text(verbatim: detailTitle ?? "查看完整详情")
+                        (detailTitle.map { Text(verbatim: $0) } ?? Text("cy.ds.badgeStamp.viewDetails"))
                             .cyText(.label)
                             .foregroundStyle(CYDS.Tone.link)
                     }
@@ -1159,7 +1159,7 @@ struct CYBadgeStampModal: View {
             TextField(
                 "",
                 text: $noteText,
-                prompt: Text(verbatim: "添加笔记...").foregroundStyle(CYDS.Tone.text3)
+                prompt: Text("cy.ds.badgeStamp.notePlaceholder").foregroundStyle(CYDS.Tone.text3)
             )
             .cyText(.bodyCompact)
             .foregroundStyle(CYDS.Tone.text)
@@ -1210,7 +1210,7 @@ struct CYBadgeStampModal: View {
                     .cyText(.caption, weight: .semibold)
                     .foregroundStyle(item.isUnlocked ? CYDS.Tone.success : CYDS.Tone.text3)
                     .accessibilityHidden(true)
-                Text(verbatim: item.isUnlocked ? "已点亮" : "未解锁")
+                (item.isUnlocked ? Text("cy.ds.badgeStamp.unlocked") : Text("cy.ds.badgeStamp.locked"))
                     .cyText(.caption, weight: .semibold)
                     .foregroundStyle(item.isUnlocked ? CYDS.Tone.text : CYDS.Tone.text2)
             }
@@ -1233,7 +1233,7 @@ struct CYBadgeStampModal: View {
         let clamped = min(max(rawProgress, 0), 1)
         return VStack(alignment: .leading, spacing: CYDS.Space.x2) {
             HStack {
-                Text(verbatim: item.progressLabel ?? "解锁进度")
+                (item.progressLabel.map { Text(verbatim: $0) } ?? Text("cy.ds.badgeStamp.progress"))
                     .cyText(.caption, weight: .medium)
                     .foregroundStyle(CYDS.Tone.text2)
                 Spacer(minLength: 0)

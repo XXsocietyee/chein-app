@@ -45,7 +45,7 @@ struct NativeGameHUDModel: Equatable {
     @Environment(\.locale) private var locale
 
     private func attemptsLabel(_ count: Int) -> String {
-        locale.language.languageCode?.identifier == "en" ? "\(count) attempts" : "已尝试 \(count) 次"
+        appLocalized("nativeGames.hud.attempts \(count)", locale: locale)
     }
 
     /// Motion spec §6.3 数字变化: score, tries, attempts and hint counts roll instead of jumping.

@@ -374,11 +374,11 @@ extension EnvironmentValues {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .reward: return "完成奖励"
-            case .story: return "节点剧情"
-            case .voice: return "语音播报"
-            case .feedback: return "结果反馈"
-            case .tools: return "工具与高级设置"
+            case .reward: return "templateAuthor.reward"
+            case .story: return "templateAuthor.module.story"
+            case .voice: return "templateAuthor.module.voice"
+            case .feedback: return "templateAuthor.feedback.title"
+            case .tools: return "templateAuthor.module.tools"
             }
         }
     }
@@ -944,15 +944,15 @@ extension EnvironmentValues {
     }
 
     private enum QuickParticipationMode: String, CaseIterable, Identifiable {
-        case direct = "直接进入"
-        case scan = "扫码参与"
-        case gps = "到达定位"
+        case direct = "templateAuthor.participation.direct"
+        case scan = "templateAuthor.participation.scan"
+        case gps = "templateAuthor.participation.gps"
         var id: String { rawValue }
         var subtitle: String {
             switch self {
-            case .direct: return "玩家点开节点即可直接开始"
-            case .scan: return "扫描现场二维码后触发玩法"
-            case .gps: return "到达指定定位范围后解锁"
+            case .direct: return "templateAuthor.participation.direct.subtitle"
+            case .scan: return "templateAuthor.participation.scan.subtitle"
+            case .gps: return "templateAuthor.participation.gps.subtitle"
             }
         }
         var systemImage: String {
@@ -1410,7 +1410,7 @@ extension EnvironmentValues {
                             .foregroundStyle(CYDS.Tone.text2)
                     }
                     if !model.draft.finishEnabled {
-                        addModuleCard(title: "玩法", detail: "") { model.draft.finishEnabled = true }
+                        addModuleCard(title: appLocalized("templateAuthor.finish", locale: locale), detail: "") { model.draft.finishEnabled = true }
                     }
                     if !model.draft.rewardEnabled {
                         addModuleCard(title: appLocalized("templateAuthor.reward", locale: locale), detail: appLocalized("templateAuthor.addModule.rewardDetail", locale: locale)) { model.draft.rewardEnabled = true }
@@ -1504,7 +1504,7 @@ extension EnvironmentValues {
                                 Text(verbatim: locale.pick("玩家怎么参与", "How players join"))
                                     .cyText(.bodyMedium, weight: .semibold)
                                     .foregroundStyle(CYDS.Tone.text)
-                                Text(verbatim: activeParticipationMode.rawValue)
+                                Text(LocalizedStringKey(activeParticipationMode.rawValue))
                                     .cyText(.caption)
                                     .foregroundStyle(CYDS.Tone.text2)
                             }
@@ -1578,13 +1578,13 @@ extension EnvironmentValues {
                                 .accessibilityHidden(true)
 
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: bingoSelected ? appLocalized("templateAuthor.bingo.title", locale: locale) : activeCatalog.title)
+                                Text(LocalizedStringKey(bingoSelected ? "templateAuthor.bingo.title" : activeCatalog.title))
                                     .cyText(.bodyMedium, weight: .semibold)
                                     .foregroundStyle(CYDS.Tone.text)
-                                Text(verbatim: bingoSelected ? appLocalized("templateAuthor.bingo.summary", locale: locale) : activeCatalog.summary)
+                                Text(LocalizedStringKey(bingoSelected ? "templateAuthor.bingo.summary" : activeCatalog.summary))
                                     .cyText(.caption)
                                     .foregroundStyle(CYDS.Tone.text2)
-                                    .lineLimit(1)
+                                    .lineLimit(2)
                             }
 
                             Spacer(minLength: CYDS.Space.x2)
@@ -1649,35 +1649,35 @@ extension EnvironmentValues {
                     optionalModuleRow(
                         sheet: .reward,
                         icon: "gift",
-                        title: "完成奖励",
+                        title: OptionalModuleSheet.reward.title,
                         isOn: model.draft.rewardEnabled
                     )
                     Divider().overlay(CYDS.Tone.hairline.opacity(0.35))
                     optionalModuleRow(
                         sheet: .story,
                         icon: "book.pages",
-                        title: "节点剧情",
+                        title: OptionalModuleSheet.story.title,
                         isOn: model.draft.storyEnabled
                     )
                     Divider().overlay(CYDS.Tone.hairline.opacity(0.35))
                     optionalModuleRow(
                         sheet: .voice,
                         icon: "waveform",
-                        title: "语音播报",
+                        title: OptionalModuleSheet.voice.title,
                         isOn: model.draft.voiceEnabled
                     )
                     Divider().overlay(CYDS.Tone.hairline.opacity(0.35))
                     optionalModuleRow(
                         sheet: .feedback,
                         icon: "bubble.left.and.bubble.right",
-                        title: "结果反馈",
+                        title: OptionalModuleSheet.feedback.title,
                         isOn: hasOutcomeFeedbackConfigured
                     )
                     Divider().overlay(CYDS.Tone.hairline.opacity(0.35))
                     optionalModuleRow(
                         sheet: .tools,
                         icon: "wrench.and.screwdriver",
-                        title: "工具与高级设置",
+                        title: OptionalModuleSheet.tools.title,
                         isOn: hasToolsConfigured
                     )
                 }
@@ -1695,7 +1695,7 @@ extension EnvironmentValues {
                     .frame(width: 24)
                     .accessibilityHidden(true)
 
-                Text(verbatim: title)
+                Text(LocalizedStringKey(title))
                     .cyText(.bodyMedium, weight: .medium)
                     .foregroundStyle(CYDS.Tone.text)
 
@@ -1737,10 +1737,10 @@ extension EnvironmentValues {
                                     .frame(width: 40, height: 40)
                                     .background(selected ? CYDS.Tone.accent : CYDS.Tone.raised, in: Circle())
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(verbatim: mode.rawValue)
+                                    Text(LocalizedStringKey(mode.rawValue))
                                         .cyText(.bodyMedium, weight: .semibold)
                                         .foregroundStyle(CYDS.Tone.text)
-                                    Text(verbatim: mode.subtitle)
+                                    Text(LocalizedStringKey(mode.subtitle))
                                         .cyText(.caption)
                                         .foregroundStyle(CYDS.Tone.text2)
                                 }
@@ -1904,7 +1904,7 @@ extension EnvironmentValues {
                 .padding(.bottom, CYDS.Space.x8)
             }
             .background(CYDS.Tone.bg.ignoresSafeArea())
-            .navigationTitle(Text(verbatim: sheet.title))
+            .navigationTitle(Text(LocalizedStringKey(sheet.title)))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

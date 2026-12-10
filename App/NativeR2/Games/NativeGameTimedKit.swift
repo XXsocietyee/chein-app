@@ -824,6 +824,7 @@ private extension NativeGameTimedKit {
     let finished: Bool
     let doneText: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -856,7 +857,7 @@ private extension NativeGameTimedKit {
             .frame(maxWidth: .infinity, minHeight: 260)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: [kicker, clock, finished ? doneText : nil].compactMap { $0 }.joined(separator: "，")))
+            .accessibilityLabel(Text(verbatim: appJoinedList([kicker, clock, finished ? doneText : nil].compactMap { $0 }, locale: locale)))
             .accessibilityIdentifier("nativeGames.countdown.clock")
         }
     }

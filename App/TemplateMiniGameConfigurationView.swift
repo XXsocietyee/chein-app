@@ -5,7 +5,7 @@ import CoreLocation
 private final class TemplateCompassHeadingSampler: NSObject, ObservableObject, @preconcurrency CLLocationManagerDelegate {
     @Published var liveDegrees: Int?
     @Published var isCapturing = false
-    @Published var statusText: String?
+    @Published var statusText: LocalizedStringKey?
 
     private var manager: CLLocationManager?
     private var pendingCapture: ((Int) -> Void)?
@@ -21,7 +21,7 @@ private final class TemplateCompassHeadingSampler: NSObject, ObservableObject, @
 
     func captureCurrentHeading(onCapture: @escaping (Int) -> Void) {
         guard CLLocationManager.headingAvailable() else {
-            statusText = "当前设备不支持磁力计，可使用下方快捷方位"
+            statusText = "templateCompass.status.unsupported"
             return
         }
         statusText = nil
@@ -32,7 +32,7 @@ private final class TemplateCompassHeadingSampler: NSObject, ObservableObject, @
             liveDegrees = degrees
             onCapture(degrees)
             pendingCapture = nil
-            statusText = "已取当前朝向 \(degrees)°"
+            statusText = "templateCompass.status.captured \(degrees)"
             return
         }
         isCapturing = true
@@ -58,7 +58,7 @@ private final class TemplateCompassHeadingSampler: NSObject, ObservableObject, @
                 pending(degrees)
                 self.pendingCapture = nil
                 self.isCapturing = false
-                self.statusText = "已取当前朝向 \(degrees)°"
+                self.statusText = "templateCompass.status.captured \(degrees)"
                 self.manager?.stopUpdatingHeading()
             }
         }
@@ -69,7 +69,7 @@ private final class TemplateCompassHeadingSampler: NSObject, ObservableObject, @
             guard let self else { return }
             self.isCapturing = false
             self.pendingCapture = nil
-            self.statusText = "无法读取罗盘，请使用下方快捷方位"
+            self.statusText = "templateCompass.status.failed"
             self.manager?.stopUpdatingHeading()
         }
     }
@@ -90,10 +90,10 @@ private final class TemplateCompassHeadingSampler: NSObject, ObservableObject, @
     private var section: String { game.section }
 
     private static let compassPresets: [(label: String, degrees: Int)] = [
-        ("北 0°", 0),
-        ("东 90°", 90),
-        ("南 180°", 180),
-        ("西 270°", 270)
+        ("templateCompass.preset.north", 0),
+        ("templateCompass.preset.east", 90),
+        ("templateCompass.preset.south", 180),
+        ("templateCompass.preset.west", 270)
     ]
 
     var body: some View {
@@ -162,7 +162,7 @@ private final class TemplateCompassHeadingSampler: NSObject, ObservableObject, @
                     Image(systemName: "safari.fill")
                         .cyText(.bodyMedium)
                         .foregroundStyle(CYDS.Tone.text)
-                    Text(verbatim: headingSampler.isCapturing ? "正在读取当前朝向…" : "对准当前方向取值")
+                    Text(LocalizedStringKey(headingSampler.isCapturing ? "templateCompass.capturing" : "templateCompass.capture"))
                         .cyText(.bodyMedium, weight: .semibold)
                         .foregroundStyle(CYDS.Tone.text)
                     Spacer(minLength: 0)
@@ -186,7 +186,7 @@ private final class TemplateCompassHeadingSampler: NSObject, ObservableObject, @
                         presetTick += 1
                         model.draft.advanced.set(section, "bearing", .string(String(preset.degrees)))
                     } label: {
-                        Text(verbatim: preset.label)
+                        Text(LocalizedStringKey(preset.label))
                             .cyText(.caption, weight: isSelected ? .semibold : .medium)
                             .foregroundStyle(isSelected ? CYDS.Tone.onAccent : CYDS.Tone.text)
                             .frame(maxWidth: .infinity)
@@ -198,7 +198,7 @@ private final class TemplateCompassHeadingSampler: NSObject, ObservableObject, @
             }
 
             if let statusText = headingSampler.statusText {
-                Text(verbatim: statusText)
+                Text(statusText)
                     .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.text2)
             }

@@ -7,23 +7,30 @@ struct PrefabSceneEditorialMeta {
     let chapterIndex: Int
     let totalChapters: Int
 
-    static func forScene(_ scene: PrefabPreviewScene) -> Self {
+    /// `locale` picks the language of the kicker and mood chip (the reader's app language).
+    static func forScene(_ scene: PrefabPreviewScene, locale: Locale = .current) -> Self {
         let index = (PrefabPreviewScene.allCases.firstIndex(of: scene) ?? 0) + 1
         let total = PrefabPreviewScene.allCases.count
+        let keys = labelKeys(scene)
+        return .init(kicker: appLocalized(keys.kicker, locale: locale), cosmos: appLocalized(keys.cosmos, locale: locale),
+                     chapterIndex: index, totalChapters: total)
+    }
+
+    private static func labelKeys(_ scene: PrefabPreviewScene) -> (kicker: String.LocalizationValue, cosmos: String.LocalizationValue) {
         switch scene {
-        case .prologue: return .init(kicker: "预制人生 · 序章", cosmos: "无", chapterIndex: index, totalChapters: total)
-        case .register: return .init(kicker: "新生儿登记", cosmos: "醒来", chapterIndex: index, totalChapters: total)
-        case .boot: return .init(kicker: "系统启动", cosmos: "醒来", chapterIndex: index, totalChapters: total)
-        case .walk: return .init(kicker: "第 1 站", cosmos: "城市", chapterIndex: index, totalChapters: total)
-        case .hall: return .init(kicker: "在现场", cosmos: "城市", chapterIndex: index, totalChapters: total)
-        case .birth: return .init(kicker: "01 出生", cosmos: "午后", chapterIndex: index, totalChapters: total)
-        case .dream1: return .init(kicker: "第一个梦", cosmos: "午后", chapterIndex: index, totalChapters: total)
-        case .learning: return .init(kicker: "02 学习", cosmos: "粉笔灰", chapterIndex: index, totalChapters: total)
-        case .dream2: return .init(kicker: "第二个梦", cosmos: "静止", chapterIndex: index, totalChapters: total)
-        case .career: return .init(kicker: "好像只是眨了一下眼", cosmos: "眨眼", chapterIndex: index, totalChapters: total)
-        case .work: return .init(kicker: "03 工作", cosmos: "日光灯", chapterIndex: index, totalChapters: total)
-        case .dream3: return .init(kicker: "第三个梦", cosmos: "无", chapterIndex: index, totalChapters: total)
-        case .flow: return .init(kicker: "终章 · 身份归档", cosmos: "无", chapterIndex: index, totalChapters: total)
+        case .prologue: return ("playx.prefab.meta.kicker.prologue", "playx.prefab.meta.cosmos.none")
+        case .register: return ("playx.prefab.meta.kicker.register", "playx.prefab.meta.cosmos.waking")
+        case .boot: return ("playx.prefab.meta.kicker.boot", "playx.prefab.meta.cosmos.waking")
+        case .walk: return ("playx.prefab.meta.kicker.walk", "playx.prefab.meta.cosmos.city")
+        case .hall: return ("playx.prefab.meta.kicker.hall", "playx.prefab.meta.cosmos.city")
+        case .birth: return ("playx.prefab.meta.kicker.birth", "playx.prefab.meta.cosmos.afternoon")
+        case .dream1: return ("playx.prefab.meta.kicker.dream1", "playx.prefab.meta.cosmos.afternoon")
+        case .learning: return ("playx.prefab.meta.kicker.learning", "playx.prefab.meta.cosmos.chalkDust")
+        case .dream2: return ("playx.prefab.meta.kicker.dream2", "playx.prefab.meta.cosmos.stillness")
+        case .career: return ("playx.prefab.meta.kicker.career", "playx.prefab.meta.cosmos.blink")
+        case .work: return ("playx.prefab.meta.kicker.work", "playx.prefab.meta.cosmos.fluorescent")
+        case .dream3: return ("playx.prefab.meta.kicker.dream3", "playx.prefab.meta.cosmos.none")
+        case .flow: return ("playx.prefab.meta.kicker.flow", "playx.prefab.meta.cosmos.none")
         }
     }
 }
@@ -157,10 +164,11 @@ struct PrefabStoryStatHUD: View {
     @State private var transitionPulse = 0
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
     private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
     private var sceneMeta: PrefabSceneEditorialMeta {
-        PrefabSceneEditorialMeta.forScene(scene.story.scene)
+        PrefabSceneEditorialMeta.forScene(scene.story.scene, locale: locale)
     }
 
     private var resolvedEndingIndex: Int {
@@ -174,16 +182,6 @@ struct PrefabStoryStatHUD: View {
         if story.dreams >= 2 && obsCount == 0 { return 5 }
         return 0
     }
-
-    private static let endingShareTitles = ["标准版本", "交接", "边界", "共处", "出走", "回收"]
-    private static let endingShareQuotes = [
-        "“你看，我现在站得直直的，双手贴在裤缝边。”",
-        "“接手的是一个更年轻的你。他站得比你更直。”",
-        "“世界允许你存在，却不会完全接纳你。”",
-        "“他无所住，生其心。”",
-        "“你看。我现在站得直直的。”——然后它走出了屏幕。",
-        "“V1.9 · 开始吧。”",
-    ]
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -548,11 +546,11 @@ struct PrefabStoryStatHUD: View {
                 .tint(CYDS.Tone.accent)
                 .accessibilityLabel(Text("playx.prefab.walk.progress"))
             if scene.waitingForRoute {
-                choiceCard("playx.prefab.route.direct", tag: "沿原路", icon: "arrow.forward") { try scene.chooseRoute(0, now: now) }
-                choiceCard("playx.prefab.route.detour", tag: "幸运 +1", icon: "sparkles") { try scene.chooseRoute(1, now: now) }
+                choiceCard("playx.prefab.route.direct", tag: "playx.prefab.tag.direct", icon: "arrow.forward") { try scene.chooseRoute(0, now: now) }
+                choiceCard("playx.prefab.route.detour", tag: "playx.prefab.tag.luck", icon: "sparkles") { try scene.chooseRoute(1, now: now) }
             } else if scene.waitingForSign {
-                choiceCard("playx.prefab.sign.skip", tag: "继续前进", icon: "arrow.right") { try scene.skipSign(now: now) }
-                photoChoiceCard("sign", label: "playx.prefab.sign.photo", tag: "幸运 +1 · 拍照")
+                choiceCard("playx.prefab.sign.skip", tag: "playx.prefab.tag.keepGoing", icon: "arrow.right") { try scene.skipSign(now: now) }
+                photoChoiceCard("sign", label: "playx.prefab.sign.photo", tag: "playx.prefab.tag.luckPhoto")
             } else {
                 CYPillButton("playx.prefab.walk.start") { scene.startWalk(now: now) }
                     .disabled(scene.walking)
@@ -561,16 +559,16 @@ struct PrefabStoryStatHUD: View {
             Text("playx.prefab.hall.instructions")
                 .cyText(.body)
                 .foregroundStyle(CYDS.Tone.text)
-            photoChoiceCard("hall", label: "playx.prefab.hall.arrivePhoto", tag: "现场签到 · 拍照")
+            photoChoiceCard("hall", label: "playx.prefab.hall.arrivePhoto", tag: "playx.prefab.tag.checkInPhoto")
         case .birth:
             if scene.story.step == 0 {
-                choiceCard("playx.prefab.birth.0", tag: "观察", icon: "eye") { try scene.chooseBirth(0) }
-                choiceCard("playx.prefab.birth.1", tag: "念头 · 午后", icon: "sun.max") { try scene.chooseBirth(1) }
-                choiceCard("playx.prefab.birth.2", tag: "沉默", icon: "ellipsis.bubble") { try scene.chooseBirth(2) }
+                choiceCard("playx.prefab.birth.0", tag: "playx.prefab.tag.observe", icon: "eye") { try scene.chooseBirth(0) }
+                choiceCard("playx.prefab.birth.1", tag: "playx.prefab.tag.thoughtAfternoon", icon: "sun.max") { try scene.chooseBirth(1) }
+                choiceCard("playx.prefab.birth.2", tag: "playx.prefab.tag.silence", icon: "ellipsis.bubble") { try scene.chooseBirth(2) }
             } else if scene.story.step == 1 {
                 holdControl
             } else if scene.story.step == 2 {
-                photoChoiceCard("window", label: "playx.prefab.window.photo", tag: "窗外影像")
+                photoChoiceCard("window", label: "playx.prefab.window.photo", tag: "playx.prefab.tag.windowView")
             } else {
                 TextField("playx.prefab.window.note", text: $text, axis: .vertical)
                     .cyText(.body)
@@ -578,7 +576,7 @@ struct PrefabStoryStatHUD: View {
                     .lineLimit(2...4)
                     .padding(CYDS.Space.x3)
                     .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-                choiceCard("playx.prefab.window.save", tag: "写入台账", icon: "square.and.pencil") {
+                choiceCard("playx.prefab.window.save", tag: "playx.prefab.tag.ledger", icon: "square.and.pencil") {
                     try scene.leaveWindowNote(text)
                     text = ""
                 }
@@ -593,7 +591,7 @@ struct PrefabStoryStatHUD: View {
         case .learning:
             if scene.story.step == 0 {
                 ForEach(0..<2, id: \.self) { value in
-                    choiceCard("playx.prefab.quiz.\(scene.quizIndex).\(value)", tag: "题 \(scene.quizIndex + 1)/3", icon: "questionmark.circle") {
+                    choiceCard("playx.prefab.quiz.\(scene.quizIndex).\(value)", tag: "playx.prefab.tag.quiz \(scene.quizIndex + 1)", icon: "questionmark.circle") {
                         try scene.answerQuiz(value)
                     }
                 }
@@ -604,7 +602,7 @@ struct PrefabStoryStatHUD: View {
                     .foregroundStyle(CYDS.Tone.text)
                     .padding(CYDS.Space.x3)
                     .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-                choiceCard("playx.prefab.count.save", tag: "记录观察", icon: "number") {
+                choiceCard("playx.prefab.count.save", tag: "playx.prefab.tag.logObservation", icon: "number") {
                     guard let value = Int(count) else { throw PlayExperienceError.invalidAction }
                     try scene.recordCount(value, now: now)
                 }
@@ -618,40 +616,40 @@ struct PrefabStoryStatHUD: View {
                         .cyText(.meta)
                         .foregroundStyle(CYDS.Tone.text2)
                 }
-                choiceCard("playx.prefab.teacher.0", tag: "规则 DC 9", icon: "die.face.3") { try scene.chooseTeacher(0, rolls: dice()) }
-                choiceCard("playx.prefab.teacher.1", tag: "看向窗外", icon: "window.vertical.open") { try scene.chooseTeacher(1, rolls: dice()) }
-                choiceCard("playx.prefab.teacher.2", tag: "心流 DC 10", icon: "heart") { try scene.chooseTeacher(2, rolls: dice()) }
-                choiceCard("playx.prefab.teacher.3", tag: "跳过", icon: "forward") { try scene.chooseTeacher(3, rolls: dice()) }
+                choiceCard("playx.prefab.teacher.0", tag: "playx.prefab.tag.rule9", icon: "die.face.3") { try scene.chooseTeacher(0, rolls: dice()) }
+                choiceCard("playx.prefab.teacher.1", tag: "playx.prefab.tag.lookOutside", icon: "window.vertical.open") { try scene.chooseTeacher(1, rolls: dice()) }
+                choiceCard("playx.prefab.teacher.2", tag: "playx.prefab.tag.flow10", icon: "heart") { try scene.chooseTeacher(2, rolls: dice()) }
+                choiceCard("playx.prefab.teacher.3", tag: "playx.prefab.tag.skip", icon: "forward") { try scene.chooseTeacher(3, rolls: dice()) }
             } else {
-                choiceCard("playx.prefab.teacherWindow.0", tag: "移开目光", icon: "eye.slash") { try scene.chooseTeacherWindow(0, rolls: dice()) }
-                choiceCard("playx.prefab.teacherWindow.1", tag: "精确 DC 10", icon: "scope") { try scene.chooseTeacherWindow(1, rolls: dice()) }
+                choiceCard("playx.prefab.teacherWindow.0", tag: "playx.prefab.tag.lookAway", icon: "eye.slash") { try scene.chooseTeacherWindow(0, rolls: dice()) }
+                choiceCard("playx.prefab.teacherWindow.1", tag: "playx.prefab.tag.precision10", icon: "scope") { try scene.chooseTeacherWindow(1, rolls: dice()) }
             }
         case .career:
             if scene.story.step == 0 {
                 Text("playx.prefab.sticker.instructions")
                     .cyText(.body)
                     .foregroundStyle(CYDS.Tone.text)
-                choiceCard("playx.prefab.sticker.place", tag: "贴上坐标", icon: "mappin.circle") {
-                    try scene.placeSticker("未加载地图")
+                choiceCard("playx.prefab.sticker.place", tag: "playx.prefab.tag.pin", icon: "mappin.circle") {
+                    try scene.placeSticker(PlayPrefabSceneMachine.mapStickerLabel)
                 }
             } else {
                 ForEach(Array(PlayPrefabSceneMachine.jobs.enumerated()), id: \.offset) { index, name in
-                    choiceCard("playx.prefab.job.\(index)", tag: "职业", icon: "briefcase") {
+                    choiceCard("playx.prefab.job.\(index)", tag: "playx.prefab.tag.career", icon: "briefcase") {
                         try scene.chooseCareer(name)
                     }
                 }
             }
         case .work:
             if scene.story.step == 0 {
-                choiceCard("playx.prefab.boss.0", tag: "顺从", icon: "checkmark") { try scene.chooseBoss(0, rolls: dice()) }
-                choiceCard("playx.prefab.boss.1", tag: "规则 DC 10", icon: "die.face.4") { try scene.chooseBoss(1, rolls: dice()) }
-                choiceCard("playx.prefab.boss.2", tag: "心流 DC 11", icon: "heart") { try scene.chooseBoss(2, rolls: dice()) }
-                choiceCard("playx.prefab.boss.3", tag: "念头 · 午后", icon: "sun.max") { try scene.chooseBoss(3, rolls: dice()) }
+                choiceCard("playx.prefab.boss.0", tag: "playx.prefab.tag.comply", icon: "checkmark") { try scene.chooseBoss(0, rolls: dice()) }
+                choiceCard("playx.prefab.boss.1", tag: "playx.prefab.tag.rule10", icon: "die.face.4") { try scene.chooseBoss(1, rolls: dice()) }
+                choiceCard("playx.prefab.boss.2", tag: "playx.prefab.tag.flow11", icon: "heart") { try scene.chooseBoss(2, rolls: dice()) }
+                choiceCard("playx.prefab.boss.3", tag: "playx.prefab.tag.thoughtAfternoon", icon: "sun.max") { try scene.chooseBoss(3, rolls: dice()) }
             } else {
                 Text("playx.prefab.phone.privacy")
                     .cyText(.bodyCompact)
                     .foregroundStyle(CYDS.Tone.text2)
-                photoChoiceCard("phone", label: "playx.prefab.phone.photo", tag: "屏幕切片 · 拍照")
+                photoChoiceCard("phone", label: "playx.prefab.phone.photo", tag: "playx.prefab.tag.screenPhoto")
             }
         case .flow:
             endingSummaryCard
@@ -676,11 +674,13 @@ struct PrefabStoryStatHUD: View {
 
     private var endingSummaryCard: some View {
         let idx = resolvedEndingIndex
-        let identityTitle = Self.endingShareTitles[idx]
-        let identityQuote = Self.endingShareQuotes[idx]
+        let titleKey = "playx.prefab.ending.\(idx).title", quoteKey = "playx.prefab.share.quote.\(idx)"
+        let identityTitle = appLocalized(String.LocalizationValue(stringLiteral: titleKey), locale: locale)
+        let identityQuote = appLocalized(String.LocalizationValue(stringLiteral: quoteKey), locale: locale)
         let playerName = scene.story.profile.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let displayName = playerName.isEmpty ? "匿名行者" : playerName
-        let sharePayload = "《预制人生》身份归档 · \(identityTitle)\n\(displayName)\(scene.story.job.isEmpty ? "" : " · \(scene.story.job)")\n\(identityQuote)"
+        let displayName = playerName.isEmpty ? appLocalized("playx.prefab.share.anonymous", locale: locale) : playerName
+        let header = appLocalized("playx.prefab.share.header \(identityTitle)", locale: locale)
+        let sharePayload = "\(header)\n\(displayName)\(scene.story.job.isEmpty ? "" : " · \(jobName)")\n\(identityQuote)"
 
         return VStack(alignment: .leading, spacing: CYDS.Space.x3) {
             HStack(spacing: CYDS.Space.x2) {
@@ -688,12 +688,12 @@ struct PrefabStoryStatHUD: View {
                     .cyText(.meta)
                     .foregroundStyle(CYDS.Tone.text2)
                     .accessibilityHidden(true)
-                Text(verbatim: "身份档案 · \(displayName)")
+                Text("playx.prefab.identity.archive \(displayName)")
                     .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.text2)
                 Spacer(minLength: 0)
                 if !scene.story.job.isEmpty {
-                    Text(verbatim: scene.story.job)
+                    Text(verbatim: jobName)
                         .cyText(.caption)
                         .foregroundStyle(CYDS.Tone.text)
                         .padding(.horizontal, CYDS.Space.x2)
@@ -715,7 +715,7 @@ struct PrefabStoryStatHUD: View {
             ShareLink(item: sharePayload) {
                 HStack(spacing: CYDS.Space.x2) {
                     Image(systemName: "square.and.arrow.up")
-                    Text(verbatim: "分享身份称号「\(identityTitle)」")
+                    Text("playx.prefab.share.button \(identityTitle)")
                 }
                 .cyText(.label)
                 .foregroundStyle(CYDS.Tone.text)
@@ -734,6 +734,13 @@ struct PrefabStoryStatHUD: View {
         )
     }
 
+    /// The chosen job in the reader's language; the story state keeps the engine's Chinese job value.
+    private var jobName: String {
+        let job = scene.story.job
+        guard let index = PlayPrefabSceneMachine.jobs.firstIndex(of: job) else { return job }
+        return appLocalized(String.LocalizationValue(stringLiteral: "playx.prefab.job.\(index)"), locale: locale)
+    }
+
     private func endingGuideRow(index: Int, isCurrent: Bool) -> some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x1) {
             HStack {
@@ -742,7 +749,7 @@ struct PrefabStoryStatHUD: View {
                     .foregroundStyle(CYDS.Tone.text)
                 Spacer(minLength: 0)
                 if isCurrent {
-                    Text(verbatim: "当前倾向")
+                    Text("playx.prefab.ending.current")
                         .cyText(.caption)
                         .foregroundStyle(CYDS.Tone.onAccent)
                         .padding(.horizontal, CYDS.Space.x2)
@@ -788,7 +795,7 @@ struct PrefabStoryStatHUD: View {
             .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
     }
 
-    private func choiceCard(_ key: String, tag: String, icon: String, action: @escaping () throws -> Void) -> some View {
+    private func choiceCard(_ key: String, tag: LocalizedStringKey, icon: String, action: @escaping () throws -> Void) -> some View {
         Button {
             act(action)
         } label: {
@@ -804,7 +811,7 @@ struct PrefabStoryStatHUD: View {
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: CYDS.Space.x2)
-                Text(verbatim: tag)
+                Text(tag)
                     .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.text2)
                     .padding(.horizontal, CYDS.Space.x2)
@@ -824,7 +831,7 @@ struct PrefabStoryStatHUD: View {
         .disabled(scene.check != nil)
     }
 
-    private func photoChoiceCard(_ key: String, label: String, tag: String) -> some View {
+    private func photoChoiceCard(_ key: String, label: String, tag: LocalizedStringKey) -> some View {
         let disabled = key == "hall" ? !model.canCapture : !model.canCapturePhoto
         return Button {
             photoKey = key
@@ -841,7 +848,7 @@ struct PrefabStoryStatHUD: View {
                     .foregroundStyle(CYDS.Tone.text)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: CYDS.Space.x2)
-                Text(verbatim: tag)
+                Text(tag)
                     .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.text2)
                     .padding(.horizontal, CYDS.Space.x2)
