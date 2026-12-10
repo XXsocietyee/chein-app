@@ -252,12 +252,17 @@ enum RoamDeviceFixGCJ {
     }
 }
 
+/// pp11 poi-detail: MP scene-roam-poi-detail draws 收藏 in the node card's action row (wxml:47-55) and the
+/// check-in CTA with its pending / recovery rows in the footer (wxml:79-83, 103-108). `.all` keeps one block.
+enum RoamPOIActionRowsPart: Equatable { case all, favorite, checkIn }
+
 /// Favorite + check-in controls for the 你的状态 section.
 struct RoamPOIActionRows: View {
     let node: RoamNodeDetail
     let actions: RoamPOIActions
     @ObservedObject var model: RoamPOIActionModel
     var ownerID: String? = nil
+    var part: RoamPOIActionRowsPart = .all
     var onReload: () -> Void = {}
     @Environment(\.openURL) private var openURL
     @Environment(\.challengePOIPhotoUploader) private var makePhotoUploader
@@ -278,20 +283,32 @@ struct RoamPOIActionRows: View {
     private var needRedeem: Bool { model.needRedeemOverride ?? node.needRedeem }
 
     var body: some View {
-        Group {
-            Button { model.toggleFavorite(poiID: node.poiId, current: favorited, actions: actions) } label: {
+        // The favorite half carries no sheets or haptics, so a second instance on the same model never doubles them.
+        if part == .favorite { favoriteRows } else { checkInBlock }
+    }
+
+    /// MP wxml:47-49: 收藏 / 已收藏, 处理中… while the write runs; VoiceOver keeps 收藏 / 取消收藏 (the MP aria-label).
+    @ViewBuilder private var favoriteRows: some View {
+        Button { model.toggleFavorite(poiID: node.poiId, current: favorited, actions: actions) } label: {
             HStack {
-                Label(LocalizedStringKey(favorited ? "roam.poi.action.unfavorite" : "roam.poi.action.favorite"),
+                Label(LocalizedStringKey(model.favoritePhase == .working ? "officialAction.working" : (favorited ? "roamSub.w208.poi.favorited" : "roam.poi.action.favorite")),
                       systemImage: favorited ? "heart.fill" : "heart")
                 if model.favoritePhase == .working { Spacer(); ProgressView() }
             }.frame(minHeight: 44)
         }
         .disabled(model.favoritePhase == .working)
+        .accessibilityLabel(Text(LocalizedStringKey(favorited ? "roam.poi.action.unfavorite" : "roam.poi.action.favorite")))
         .accessibilityIdentifier("roam.poi.favorite")
         if case .failed(let failure) = model.favoritePhase {
             // mp-states r3: MP scene-roam-poi-detail.wxml:46 cy-error 收藏状态没有更新 · sub · 重试.
             failureRow(failure, title: "roam.poi.favorite.failed", retry: { model.toggleFavorite(poiID: node.poiId, current: favorited, actions: actions) })
         }
+    }
+
+    /// The check-in half (pending / CTA / receipts) and every sheet the check-in opens.
+    private var checkInBlock: some View {
+        Group {
+        if part == .all { favoriteRows }
         // RPOI-3: while an attempt is pending (or storage is broken) the MP only offers 查询 / 重新现场核验.
         if (model.pending != nil || model.storageFailed) && !completed { pendingRows }
         if node.isPublished && !completed && model.pending == nil && !model.storageFailed {

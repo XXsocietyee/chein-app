@@ -553,170 +553,52 @@ private struct RoamStampImage: View {
     var readOnlyScope: RoamStampAlbumReadOnlyScope? = nil
     var allowsRemoteImages = true
     var canShowStamp: Bool { readOnlyScope?.isCurrent ?? true }
-    @Environment(\.locale) private var locale
-    @State private var showPrinterSheet = false
-    /// N-ALBUM (r10): the stamp detail as an inset-grouped List: an image row, then LabeledContent
-    /// (MP subpackageP3/stamp-album/index/index.wxml detail: photo, caption, number, date). No flip, foil or gradient.
+    @Environment(\.dismiss) private var dismiss
+    @QuestifyReduceMotion private var reduceMotion
+    /// pp11 (MP subpackageP3/pages/stamp-album/index/index.wxml:38-41 `al-fly`): opening a stamp is not a new page in
+    /// the MP. That stamp flies to the middle of the screen (74 % of the width, the collage's 4:5 tile, tilted -2°)
+    /// over a dimmed veil, and a tap anywhere flies it back. The album's hero zoom is the flight; this page is only the
+    /// enlarged perforated stamp on the veil. No caption rows, no extra actions (the MP fly has none).
     var body: some View {
-        List {
-            if canShowStamp {
-                RoamExperienceNotice(offline: offline)
-                Section {
-                    if offline {
-                        // Sweep 22:20 (P24): the same bundled MP photo as the album tile.
-                        NativeStampAlbumTile.offlineArt(for: stamp.id, fill: false)
-                            .clipShape(.rect(cornerRadius: CYRadius.card))
-                            .frame(maxWidth: .infinity, minHeight: 140)
-                            .accessibilityLabel(Text("roam.experience.sampleArt"))
-                    } else if allowsRemoteImages && (readOnlyScope?.allowsRemoteImages ?? true) {
-                        RoamStampImage(source: stamp.picUrl)
-                            .motionR2Tilt() // motion r2 R13: the stamp turns with the phone
-                    } else {
-                        Label("roam.experience.imageUnavailable", systemImage: "photo")
-                    }
-                    if let caption = stamp.caption, !caption.isEmpty {
-                        Text(verbatim: caption).font(.headline).multilineTextAlignment(.leading)
-                    }
-                    LabeledContent {
-                        Text(verbatim: String(format: "NO. %04d", stamp.id % 10000)).monospacedDigit()
-                    } label: {
-                        Label("roam.experience.cityStamp", systemImage: "envelope.badge")
-                    }
-                    if let date = stamp.createTime {
-                        // Same locale date as the album card (was the raw server "2026-11-01 10:30:00" string).
-                        Text(verbatim: LocaleDisplay.civil(date.replacingOccurrences(of: "T", with: " "), locale: locale)).font(.footnote).foregroundStyle(.secondary)
-                    }
+        GeometryReader { proxy in
+            let width = (proxy.size.width * 0.74).rounded()
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                if canShowStamp {
+                    NativeStampAlbumTile(stamp: stamp, offline: offline,
+                                         allowsRemoteImages: allowsRemoteImages && (readOnlyScope?.allowsRemoteImages ?? true))
+                        .frame(width: width, height: (width * 1.25).rounded())
+                        .rotationEffect(.degrees(reduceMotion ? 0 : -2))
+                        // MP top = 46 % of the window height minus half the stamp: a little above the centre.
+                        .offset(y: -proxy.size.height * 0.04)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(LocalizedStringKey(offline ? "roam.experience.sampleArt" : "pp11.stampAlbum.flyLabel")))
+                        .accessibilityAddTraits(.isImage)
+                        .accessibilityAction { dismiss() }
+                        .accessibilityAction(named: Text("action.close")) { dismiss() }
+                        .accessibilityIdentifier("roam.stamp.detail.fly")
+                } else {
+                    RoamStampReadOnlyUnavailable().padding(.horizontal, CYDS.Space.pageX)
                 }
-                Section {
-                    Button {
-                        showPrinterSheet = true
-                    } label: {
-                        HStack(spacing: CYDS.Space.x2) {
-                            Image(systemName: "printer.fill")
-                                .cyText(.cardTitle)
-                                .accessibilityHidden(true)
-                            Text(verbatim: ChannelCopy.text("打印印章明信片", "Print stamp postcard", locale: locale))
-                                .cyText(.label)
-                        }
-                        .foregroundStyle(CYDS.Tone.text)
-                        .frame(maxWidth: .infinity, minHeight: CYDS.Size.button)
-                        .cyGlass(in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: CYDS.Space.x2, leading: 0, bottom: CYDS.Space.x2, trailing: 0))
-                    .accessibilityLabel(Text(verbatim: ChannelCopy.text("打印印章明信片", "Print stamp postcard", locale: locale)))
-                    .accessibilityIdentifier("roam.stamp.detail.printPostcard")
-                }
-            } else { RoamStampReadOnlyUnavailable() }
+                Spacer(minLength: 0)
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
         }
-        .listStyle(.insetGrouped)
-        .cyPageTitle("roam.experience.cityStamp").cyHideTabBar()
+        .overlay(alignment: .top) {
+            if canShowStamp, offline { RoamExperienceNotice(offline: offline).padding(.horizontal, CYDS.Space.pageX) }
+        }
+        .contentShape(Rectangle())
+        // MP `closeFly`: a tap on the veil (or the stamp) flies it back.
+        .onTapGesture { dismiss() }
+        .accessibilityAction(.escape) { dismiss() }
+        .cyPageTitle("roam.experience.cityStamp")
+        .cyLiquidCanvas()
+        .cyHideTabBar()
         .cyDomainScreen(.player)
         .cyPlainPlayer()
-        .sheet(isPresented: $showPrinterSheet) {
-            RoamStampPostcardPrinterSheet(
-                stamp: stamp,
-                offline: offline,
-                allowsRemoteImages: allowsRemoteImages && (readOnlyScope?.allowsRemoteImages ?? true)
-            )
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
-            .themeDomain(.player)
-        }
     }
 }
 
-@MainActor private struct RoamStampPostcardPrinterSheet: View {
-    let stamp: RoamAlbumStamp
-    let offline: Bool
-    let allowsRemoteImages: Bool
-    @State private var isTorn = false
-    @Environment(\.locale) private var locale
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var serialText: String { String(format: "NO. %04d", stamp.id % 10000) }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                Text(verbatim: ChannelCopy.text("打印印章明信片", "Print stamp postcard", locale: locale))
-                    .cyText(.sheetTitle)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .accessibilityAddTraits(.isHeader)
-
-                VStack(spacing: 0) {
-                    RoamStampPrinterView(torn: isTorn)
-                    postcardBody
-                        .offset(y: isTorn ? CYDS.Space.x3 : -CYDS.Space.x2)
-                }
-
-                Button {
-                    withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) {
-                        isTorn.toggle()
-                    }
-                } label: {
-                    Text(verbatim: isTorn
-                         ? ChannelCopy.text("重新装纸打印", "Print another copy", locale: locale)
-                         : ChannelCopy.text("撕下印章明信片", "Tear off postcard", locale: locale))
-                        .frame(maxWidth: .infinity, minHeight: CYDS.Size.button)
-                }
-                .buttonStyle(.cy(.primary))
-                .accessibilityIdentifier("roam.stamp.printer.tearButton")
-            }
-            .padding(CYDS.Space.x4)
-        }
-        .background(CYDS.Tone.bg)
-        .cyPlainPlayer()
-        .sensoryFeedback(.impact(weight: .medium), trigger: isTorn)
-        .accessibilityIdentifier("roam.stamp.printer.sheet")
-    }
-
-    private var postcardBody: some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            HStack {
-                Text(verbatim: ChannelCopy.text("城市印章明信片", "City stamp postcard", locale: locale))
-                    .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.text2)
-                Spacer(minLength: CYDS.Space.x2)
-                Text(verbatim: serialText)
-                    .cyText(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(CYDS.Tone.text2)
-            }
-
-            Group {
-                if offline {
-                    NativeStampAlbumTile.offlineArt(for: stamp.id, fill: false)
-                        .frame(maxWidth: .infinity, minHeight: 160, maxHeight: 220)
-                } else if allowsRemoteImages {
-                    RoamStampImage(source: stamp.picUrl)
-                } else {
-                    Label("roam.experience.imageUnavailable", systemImage: "photo")
-                        .cyText(.meta)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .frame(maxWidth: .infinity, minHeight: 120)
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-
-            if let caption = stamp.caption, !caption.isEmpty {
-                Text(verbatim: caption)
-                    .cyText(.cardTitle)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if let date = stamp.createTime {
-                Text(verbatim: LocaleDisplay.civil(date.replacingOccurrences(of: "T", with: " "), locale: locale))
-                    .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.text2)
-            }
-        }
-        .padding(CYDS.Space.x4)
-        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-    }
-}
 struct RoamCityStampDraftView: View {
     let offline: Bool
     @State private var draft = RoamCityStampDraft()
@@ -815,11 +697,9 @@ final class RoamAlbumPageOwner: ObservableObject {}
     func shopBadge() async throws -> RoamShopBadge? { throw APIError.notConfigured }
 }
 private struct RoamStampReadOnlyUnavailable: View {
-    @Environment(\.locale) private var locale
     var body: some View {
-        Text(verbatim: locale.language.languageCode?.identifier == "zh"
-             ? "此集邮册已不属于当前查看会话。请返回后重新打开。"
-             : "This album is no longer part of the current viewing session. Go back and open it again.")
+        // pp11: the catalog key with the same zh-Hans / en text (was an inline locale switch).
+        Text("stampAlbum.scopeExpired")
             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("roam.experience.album.scopeExpired")
     }

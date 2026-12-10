@@ -387,19 +387,40 @@ struct NearbyTeamListRow: View {
     }
 }
 
-/// Corner controls 范围 N km · 我的队伍 (· N).
+/// MP nearby corner controls `mt-corners`: 范围 N km · 地图样式 · 我的队伍 (· N). 范围 and 地图样式 open their pickers.
 struct NearbyTeamCornerBar: View {
     @Environment(\.locale) private var locale
     let radius: Int
     let mineCount: Int
+    /// Current style name, spoken as the 地图样式 button's value (MP aria-label 地图样式).
+    var mapStyleTitle: String = ""
+    var openRange: (() -> Void)? = nil
+    var openMapStyle: (() -> Void)? = nil
     let openMine: () -> Void
+    private var rangeValue: String {
+        LocaleDisplay.isChinese(locale) ? NearbyTeamPresentation.rangeText(radius) : (LocaleDisplay.radius(meters: Double(radius), locale: locale) ?? NearbyTeamPresentation.rangeText(radius))
+    }
     var body: some View {
-        HStack(spacing: 12) {
-            CYStatusChip("nearby.w208.range \(LocaleDisplay.isChinese(locale) ? NearbyTeamPresentation.rangeText(radius) : (LocaleDisplay.radius(meters: Double(radius), locale: locale) ?? NearbyTeamPresentation.rangeText(radius)))", tone: .neutral, systemImage: "scope")
-                .accessibilityIdentifier("nearby.w208.range")
-            CYPillButton(mineCount > 0 ? "nearby.w208.myTeams.count \(mineCount)" : "nearby.w208.myTeams", style: .secondary, fullWidth: false, action: openMine)
-                .accessibilityIdentifier("nearby.w208.myTeams")
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { controls }
+            VStack(alignment: .leading, spacing: 12) { controls }
         }
+    }
+    @ViewBuilder private var controls: some View {
+        if let openRange {
+            CYPillButton("nearby.w208.range \(rangeValue)", style: .secondary, systemImage: "scope", fullWidth: false, action: openRange)
+                .accessibilityIdentifier("nearby.w208.range")
+        } else {
+            CYStatusChip("nearby.w208.range \(rangeValue)", tone: .neutral, systemImage: "scope")
+                .accessibilityIdentifier("nearby.w208.range")
+        }
+        if let openMapStyle {
+            CYPillButton("roamTools.mapStyle", style: .secondary, systemImage: "map", fullWidth: false, action: openMapStyle)
+                .accessibilityValue(Text(verbatim: mapStyleTitle))
+                .accessibilityIdentifier("nearby.mapStyle")
+        }
+        CYPillButton(mineCount > 0 ? "nearby.w208.myTeams.count \(mineCount)" : "nearby.w208.myTeams", style: .secondary, systemImage: "person.2", fullWidth: false, action: openMine)
+            .accessibilityIdentifier("nearby.w208.myTeams")
     }
 }
 
