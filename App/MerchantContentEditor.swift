@@ -167,6 +167,19 @@ import SwiftUI
                     }
             }
         }
+        // pp7: MP cy-date-range-sheet 选择可配合日期 and the 可配合时间 sheet (start 至 end, 完成). Tier 2 layered sheets.
+        .cyLayeredSheet(isPresented: $showsApplyDates) {
+            PP7ApplyDateRangeSheet(start: applyDays?.lowerBound ?? Date(), end: applyDays?.upperBound ?? Date()) { start, end in
+                applyStart = start; applyEnd = max(start, end); applyDays = start...max(start, end)
+                dirty = true; model.cancel(); showsApplyDates = false
+            }
+        }
+        .cyLayeredSheet(isPresented: $showsApplyHours, detents: [.medium]) {
+            PP7ApplyHoursSheet(current: text["cooperateDate"] ?? "") { value in
+                binding("cooperateDate").wrappedValue = value
+                showsApplyHours = false
+            }
+        }
         .modifier(MerchantRegistrationAvailabilityPresentation(editor: $availabilityEditor,
             context: currentAvailabilityContext, source: currentAvailabilitySource,
             replacement: availabilityReplacement, canEdit: canEditAvailability,
@@ -194,9 +207,11 @@ import SwiftUI
         .interactiveDismissDisabled(dirty || c.busy)
         .cyModalConfirm(
             isPresented: $discard,
-            title: appLocalized("merchant.content.discardTitle", locale: locale),
-            cancelTitle: appLocalized("merchant.content.keepEditing", locale: locale),
-            confirmTitle: appLocalized("merchant.content.discard", locale: locale),
+            // pp7: MP merchantapply onSheetRequestClose copy (放弃这次报名？ / 继续填写 / 放弃) on the registration form.
+            title: appLocalized(isRegistrationForm ? "pp7.merchantApply.discard.title" : "merchant.content.discardTitle", locale: locale),
+            message: isRegistrationForm ? appLocalized("pp7.merchantApply.discard.message", locale: locale) : "",
+            cancelTitle: appLocalized(isRegistrationForm ? "club.ops.create.keep" : "merchant.content.keepEditing", locale: locale),
+            confirmTitle: appLocalized(isRegistrationForm ? "pp7.merchantApply.discard.confirm" : "merchant.content.discard", locale: locale),
             isDestructive: true,
             onCancel: { discard = false },
             onConfirm: { discard = false; model.invalidate(); dismiss() }
@@ -378,6 +393,7 @@ import SwiftUI
         let reply = await gap.fetchMerchantPrefillInfo()
         guard !Task.isCancelled, service.scope == scope, case .ok(let data, _) = reply else { return }
         applyShop = MerchantApplyShop(data)
+        prefillApplyHoursFromShop()
     }
     private func binding(_ name: String) -> Binding<String> { Binding(get: { text[name] ?? "" }, set: {
         if Self.addressFields.contains(name), text[name]?.utf8.elementsEqual($0.utf8) != true { addressGeneration = UUID(); addressConfirmation = nil }
@@ -620,6 +636,7 @@ import SwiftUI
             if text[name] == nil { text[name] = value[name].display ?? "" }
         }
         templateID = value["templateId"].integer ?? 0; dirty = false
+        prefillApplyHoursFromShop()
     }
     private func registrationDraft() -> MerchantRegistrationContentDraft {
         var draft = MerchantRegistrationContentDraft(detail: .object(text.mapValues { .string($0) }))

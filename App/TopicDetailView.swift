@@ -1156,10 +1156,11 @@ struct TopicDetailView: View {
                 VStack(alignment: .leading, spacing: CYDS.Space.x4) {
                     // MP `story-sec` heading: 章节, or 护照 for free exploration.
                     Text(value.productType == 2 ? "tabBar.passport" : "topic.chapters")
-                        .cyText(.sectionTitle)
-                        .foregroundStyle(CYDS.Tone.text)
+                        .cyText(.meta, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .accessibilityAddTraits(.isHeader)
-                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.horizontal, CYDS.Space.pageX + CYDS.Space.x1)
+                        .padding(.bottom, -CYDS.Space.x2)
                     ForEach(Array(value.chapters.enumerated()), id: \.offset) { idx, chapter in
                         storyPreviewChapterCard(chapter, index: idx + 1, topic: value)
                     }
@@ -1304,12 +1305,10 @@ struct TopicDetailView: View {
                 TopicMerchantCardsBlock(cards: merchants, owned: value.isSignUp, counted: false, onSelect: openMerchant)
             }
 
-            if !value.chapters.isEmpty {
+            // pp7 (MP index.wxml:430-454): city orienteering lists each non-ending chapter that has stops; free
+            // exploration has no fixed route, so no chapter list. The paywall lives on the 剧情 tab only.
+            if value.productType != 2, !routeChapters(value).isEmpty {
                 chaptersSectionCard(value)
-            }
-
-            if value.showStoryPaywall {
-                paywallSectionCard(value)
             }
         }
         .id(TopicXcxTab.route.anchor)
@@ -1677,24 +1676,25 @@ struct TopicDetailView: View {
         }
     }
 
+    /// MP route list: `!chapter.isEnding && chapter.nodes.length`.
+    private func routeChapters(_ value: TopicDetail) -> [TopicChapter] {
+        value.chapters.filter { !$0.nodes.isEmpty && !TopicXcxFacts.isEndingChapterName($0.title) }
+    }
+
     private func chaptersSectionCard(_ value: TopicDetail) -> some View {
-        Group {
-            if value.chapters.isEmpty {
-                CYGroupedSectionCard(value.productType == 2 ? "tabBar.passport" : "topic.chapters") {
-                    TopicXcxStoryEmpty()
-                }
-            } else {
-                VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                    ForEach(Array(value.chapters.enumerated()), id: \.offset) { _, chapter in
-                        storyChapterCard(chapter, topic: value)
-                    }
-                }
+        let chapters = routeChapters(value)
+        // MP `processChaptersList`: stop numbers run on across chapters (1, 2, 3 … over the whole route).
+        let starts: [Int] = chapters.indices.map { idx in chapters[..<idx].reduce(0) { $0 + $1.nodes.count } }
+        return VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            ForEach(Array(chapters.enumerated()), id: \.offset) { idx, chapter in
+                storyChapterCard(chapter, topic: value, firstStop: starts[idx] + 1)
             }
         }
         .transition(.cyBlurSwap(distance: CYMotion.Distance.micro, reduceMotion: reduceMotion))
     }
 
-    private func storyChapterCard(_ chapter: TopicChapter, topic: TopicDetail) -> some View {
+    /// pp7: the route card is the chapter title + its stops (MP `chart-tit` + node list); the chapter's story stays on 剧情.
+    private func storyChapterCard(_ chapter: TopicChapter, topic: TopicDetail, firstStop: Int = 1) -> some View {
         CYGroupedSectionCard {
             HStack(alignment: .center, spacing: CYDS.Space.x2) {
                 Text(verbatim: chapter.title)
@@ -1710,34 +1710,18 @@ struct TopicDetailView: View {
                 }
             }
             TopicChapterMetaStrip(chapter: chapter)
-            if let desc = chapter.description?.trimmingCharacters(in: .whitespacesAndNewlines), !desc.isEmpty, desc != "null" {
-                Text(verbatim: desc)
-                    .cyText(.bodyCompact)
-                    .foregroundStyle(CYDS.Tone.text2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
             if !chapter.nodes.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(chapter.nodes.enumerated()), id: \.offset) { nodeIndex, node in
                         storyTimelineNodeRow(
                             node,
-                            index: nodeIndex + 1,
+                            index: firstStop + nodeIndex,
                             isLast: nodeIndex == chapter.nodes.count - 1,
                             topic: topic
                         )
                     }
                 }
                 .padding(.top, CYDS.Space.x1)
-            }
-            if chapter.locked, sellsSelfPlay(topic) {
-                Button {
-                    asSignedIn { showingSelfPlay = true }
-                } label: {
-                    Label("topicXcx.paywall.unlock", systemImage: "lock.open.fill")
-                        .frame(maxWidth: .infinity)
-                }
-                // §5: the bottom action bar holds the page's single white primary; in-content unlocks are secondary.
-                .buttonStyle(.cy(.secondary))
             }
         }
         .accessibilityIdentifier(chapter.locked ? "topic.chapter.\(chapter.id).locked" : "topic.chapter.\(chapter.id)")
