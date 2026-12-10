@@ -1422,19 +1422,9 @@ import UIKit
                     .buttonStyle(.plain)
                     .disabled(!model.fullEdit)
                     .accessibilityIdentifier("projectEdit.addChapter")
-                    Button {
-                        var node = ProjectEditNode()
-                        node.name = isChinese ? "未命名素材" : "Untitled material"
-                        node.nodeTime = 30
-                        if let next = try? ProjectEditPendingMaterials.saving(node, kind: .place, in: model.draft) { model.draft = next }
-                    } label: {
-                        Text(verbatim: isChinese ? "录入地点" : "Add a place")
-                            .cyText(.button, weight: .semibold)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!model.fullEdit)
-                    .accessibilityIdentifier("projectEdit.capturePlace")
-                    .padding(.top, CYDS.Space.x2)
+                    // cloud-1209 publish-pages: MP 录入地点 opens the place form (lease-checked) instead of saving an untitled material.
+                    ProjectPlaceCaptureButton(model: model, identifier: "projectEdit.capturePlace")
+                        .padding(.top, CYDS.Space.x2)
                 }
                 .padding(.horizontal, CYDS.Space.x4)
                 .padding(.vertical, CYDS.Space.x8)

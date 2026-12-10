@@ -298,7 +298,7 @@ import UniformTypeIdentifiers
                 Text(verbatim: text).cyText(.body).foregroundStyle(CYDS.Tone.text)
                 Spacer(minLength: CYDS.Space.x3)
                 if storyUndo.canUndo {
-                    Button { undoStoryMove() } label: { Text(verbatim: isChinese ? "撤销" : "Undo") }
+                    Button { undoStoryMove() } label: { Text("projectStory.undo.action") }
                         .buttonStyle(.cy(.text, fullWidth: false))
                         .accessibilityIdentifier("projectEdit.storyUndo")
                 }
@@ -1168,7 +1168,7 @@ import UniformTypeIdentifiers
         guard model.fullEdit else { return }
         var current = chapter.wrappedValue
         guard var blocks = current.blocks, let index = blocks.firstIndex(where: { $0.id == id && $0.kind == .gallery }) else { return }
-        storyUndo.record(blocks, message: isChinese ? "已删除" : "Deleted")
+        storyUndo.record(blocks, message: String(localized: LocalizedStringResource("projectStory.undo.deleted", locale: storyImageLocale)))
         blocks.remove(at: index)
         current.blocks = blocks
         chapter.wrappedValue = current
@@ -1178,33 +1178,40 @@ import UniformTypeIdentifiers
     private func moveBlock(id draggedID: String, to destinationID: String) -> Bool {
         guard model.fullEdit, draggedID != destinationID else { return false }
         var c = chapter.wrappedValue
-        storyUndo.record(c.blocks, message: isChinese ? "已移到" : "Moved")
         guard var blocks = c.blocks,
               let fromIndex = blocks.firstIndex(where: { $0.id == draggedID }),
               let toIndex = blocks.firstIndex(where: { $0.id == destinationID }) else { return false }
         let targetIndex = toIndex > fromIndex ? toIndex + 1 : toIndex
+        let previousBlocks = blocks
         withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) {
             blocks.move(fromOffsets: IndexSet(integer: fromIndex), toOffset: targetIndex)
             c.blocks = blocks
             chapter.wrappedValue = c
         }
         CYHaptics.impactLight.play()
+        storyUndo.record(previousBlocks, message: storyMovedMessage((blocks.firstIndex { $0.id == draggedID } ?? 0) + 1))
         return true
     }
 
     private func moveBlock(at index: Int, offset: Int) {
         guard model.fullEdit else { return }
         var c = chapter.wrappedValue
-        storyUndo.record(c.blocks, message: isChinese ? "已移到" : "Moved")
         guard var blocks = c.blocks else { return }
         let next = index + offset
         guard blocks.indices.contains(index), blocks.indices.contains(next) else { return }
+        let previousBlocks = blocks
         withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) {
             blocks.swapAt(index, next)
             c.blocks = blocks
             chapter.wrappedValue = c
         }
         CYHaptics.impactLight.play()
+        storyUndo.record(previousBlocks, message: storyMovedMessage(next + 1))
+    }
+
+    /// MP `_storyUndoBar('已移到第 ' + (to + 1) + ' 位')` (cloud-1209 publish-pages).
+    private func storyMovedMessage(_ position: Int) -> String {
+        String(localized: LocalizedStringResource("projectStory.undo.moved \(position)", locale: storyImageLocale))
     }
 
     private func moveNode(id draggedID: String, to destinationID: String) -> Bool {

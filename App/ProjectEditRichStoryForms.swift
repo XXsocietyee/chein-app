@@ -633,6 +633,8 @@ struct ProjectEditRichBlockSummary: View {
                 Text(verbatim: block.dreamImages[index]["url"]?.text ?? "").font(.caption)
                 Text(verbatim: block.dreamImages[index]["line"]?.text ?? "")
             } }
+            if block.kind == .branch { ProjectStoryBranchSummary(block: block) } // cloud-1209 publish-pages
+            if block.kind == .gallery { ProjectStoryGallerySummary(block: block) } // cloud-1209 publish-pages
             if block.kind == .mood { Text(verbatim: block.fieldText("mood")) }
             if block.kind == .thought { Text(verbatim: block.fieldText("thoughtKey")) }
             if block.kind == .odd { Text(verbatim: block.fieldText("level")) }

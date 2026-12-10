@@ -372,15 +372,8 @@ extension EnvironmentValues {
     private enum OptionalModuleSheet: String, Identifiable {
         case reward, story, voice, feedback, tools
         var id: String { rawValue }
-        var title: String {
-            switch self {
-            case .reward: return "完成奖励"
-            case .story: return "节点剧情"
-            case .voice: return "语音播报"
-            case .feedback: return "结果反馈"
-            case .tools: return "工具与高级设置"
-            }
-        }
+        /// 完成奖励 / 节点剧情 / 语音播报 / 结果反馈 / 工具与高级设置
+        var titleKey: LocalizedStringKey { LocalizedStringKey("templateAuthor.r1209.module." + rawValue) }
     }
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -710,7 +703,7 @@ extension EnvironmentValues {
                             HStack(spacing: CYDS.Space.x1) {
                                 Image(systemName: "play.circle")
                                     .cyText(.bodyMedium)
-                                Text(verbatim: locale.pick("查看预览", "Preview"))
+                                Text("templateAuthor.r1209.preview")
                                     .cyText(.bodyCompact, weight: .semibold)
                                     .lineLimit(1)
                             }
@@ -944,17 +937,12 @@ extension EnvironmentValues {
     }
 
     private enum QuickParticipationMode: String, CaseIterable, Identifiable {
-        case direct = "直接进入"
-        case scan = "扫码参与"
-        case gps = "到达定位"
+        case direct, scan, gps
         var id: String { rawValue }
-        var subtitle: String {
-            switch self {
-            case .direct: return "玩家点开节点即可直接开始"
-            case .scan: return "扫描现场二维码后触发玩法"
-            case .gps: return "到达指定定位范围后解锁"
-            }
-        }
+        /// 直接进入 / 扫码参与 / 到达定位
+        var titleKey: LocalizedStringKey { LocalizedStringKey("templateAuthor.r1209.join." + rawValue) }
+        /// 玩家点开节点即可直接开始 / 扫描现场二维码后触发玩法 / 到达指定定位范围后解锁
+        var subtitleKey: LocalizedStringKey { LocalizedStringKey("templateAuthor.r1209.join." + rawValue + ".detail") }
         var systemImage: String {
             switch self {
             case .direct: return "checkmark.circle"
@@ -999,7 +987,7 @@ extension EnvironmentValues {
     }
 
     private var venueDisplayText: String {
-        guard let raw = model.draft.usageLocation, !raw.isEmpty else { return locale.pick("请选择", "Select") }
+        guard let raw = model.draft.usageLocation, !raw.isEmpty else { return appLocalized("templateAuthor.r1209.select", locale: locale) }
         if let preset = TemplateVenuePreset(storedValue: raw) {
             return appLocalized(String.LocalizationValue(stringLiteral: preset.labelKey), locale: locale)
         }
@@ -1128,13 +1116,13 @@ extension EnvironmentValues {
         )
         return TemplateGlassModuleCard {
             VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                TemplateSectionTitle(title: locale.pick("模板信息", "Template info"))
+                TemplateSectionTitle(title: appLocalized("templateAuthor.r1209.templateInfo", locale: locale))
 
                 // 玩法看点 * + 0/30 counter + light-gray rounded multi-line textarea
                 VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                     HStack(alignment: .firstTextBaseline) {
                         HStack(spacing: CYDS.Space.x1) {
-                            Text(verbatim: locale.pick("玩法看点", "Highlights"))
+                            Text("templateAuthor.r1209.highlights")
                                 .cyText(.bodyMedium, weight: .semibold)
                                 .foregroundStyle(CYDS.Tone.text)
                             Text(verbatim: "*")
@@ -1179,7 +1167,7 @@ extension EnvironmentValues {
                     // 外部游戏 keeps 所需材料 in 工具与高级设置.
                     if model.draft.externalGame == nil {
                     VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                        Text(verbatim: locale.pick("所需材料", "Materials"))
+                        Text("templateAuthor.r1209.materials")
                             .cyText(.bodyMedium, weight: .semibold)
                             .foregroundStyle(CYDS.Tone.text)
                         TextField(
@@ -1199,7 +1187,7 @@ extension EnvironmentValues {
                     }
 
                     VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                        Text(verbatim: locale.pick("商铺类型", "Venue type"))
+                        Text("templateAuthor.r1209.venueType")
                             .cyText(.bodyMedium, weight: .semibold)
                             .foregroundStyle(CYDS.Tone.text)
                         Button { venueSheet = true } label: {
@@ -1231,7 +1219,7 @@ extension EnvironmentValues {
                 // 玩法类别 * chips + `+ 添加类别`
                 VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                     HStack(spacing: CYDS.Space.x1) {
-                        Text(verbatim: locale.pick("玩法类别", "Categories"))
+                        Text("templateAuthor.r1209.categories")
                             .cyText(.bodyMedium, weight: .semibold)
                             .foregroundStyle(CYDS.Tone.text)
                         Text(verbatim: "*")
@@ -1244,7 +1232,7 @@ extension EnvironmentValues {
                         HStack(spacing: CYDS.Space.x2) {
                             ForEach(selectedCategoryIDs, id: \.self) { id in
                                 HStack(spacing: CYDS.Space.x1) {
-                                    Text(verbatim: categoryNames[id] ?? locale.pick("类别 #\(id)", "Category #\(id)"))
+                                    Text(verbatim: categoryNames[id] ?? appLocalized("templateAuthor.r1209.categoryNumber \(id)", locale: locale))
                                         .cyText(.caption, weight: .medium)
                                         .foregroundStyle(CYDS.Tone.text)
                                     Button { removeCategoryID(id) } label: {
@@ -1253,7 +1241,7 @@ extension EnvironmentValues {
                                             .foregroundStyle(CYDS.Tone.text2)
                                     }
                                     .buttonStyle(.plain)
-                                    .accessibilityLabel(Text(verbatim: locale.pick("删除类别", "Remove category")))
+                                    .accessibilityLabel(Text("templateAuthor.r1209.removeCategory"))
                                 }
                                 .padding(.horizontal, CYDS.Space.x3)
                                 .frame(minHeight: CYDS.Size.chip)
@@ -1264,7 +1252,7 @@ extension EnvironmentValues {
                                 HStack(spacing: CYDS.Space.x1) {
                                     Image(systemName: "plus")
                                         .cyText(.micro, weight: .semibold)
-                                    Text(verbatim: locale.pick("添加类别", "Add category"))
+                                    Text("templateAuthor.r1209.addCategory")
                                         .cyText(.caption, weight: .semibold)
                                 }
                                 .foregroundStyle(CYDS.Tone.text)
@@ -1289,7 +1277,7 @@ extension EnvironmentValues {
     private var ruleStepsCard: some View {
         TemplateGlassModuleCard {
             VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                TemplateSectionTitle(title: locale.pick("玩法规则", "Game rules"))
+                TemplateSectionTitle(title: appLocalized("templateAuthor.r1209.gameRules", locale: locale))
 
                 if !model.ruleSteps.isEditable {
                     VStack(alignment: .leading, spacing: CYDS.Space.x2) {
@@ -1405,12 +1393,12 @@ extension EnvironmentValues {
             ScrollView {
                 VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                     if model.draft.finishEnabled && model.draft.rewardEnabled {
-                        Text(verbatim: locale.pick("全部模块已添加", "Every module is already added"))
+                        Text("templateAuthor.r1209.allModulesAdded")
                             .cyText(.body)
                             .foregroundStyle(CYDS.Tone.text2)
                     }
                     if !model.draft.finishEnabled {
-                        addModuleCard(title: "玩法", detail: "") { model.draft.finishEnabled = true }
+                        addModuleCard(title: appLocalized("templateAuthor.r1209.gameplay", locale: locale), detail: "") { model.draft.finishEnabled = true }
                     }
                     if !model.draft.rewardEnabled {
                         addModuleCard(title: appLocalized("templateAuthor.reward", locale: locale), detail: appLocalized("templateAuthor.addModule.rewardDetail", locale: locale)) { model.draft.rewardEnabled = true }
@@ -1421,15 +1409,15 @@ extension EnvironmentValues {
             }
             .background(CYDS.Tone.bg.ignoresSafeArea())
             .cyTransparentEdgeNav()
-            .navigationTitle(Text(verbatim: locale.pick("添加模块", "Add a module")))
+            .navigationTitle(Text("templateAuthor.modules.add"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { addModuleSheet = false } label: { Text(verbatim: locale.pick("退出", "Leave")) }
+                    Button { addModuleSheet = false } label: { Text("templateAuthor.r1209.leave") }
                         .accessibilityLabel(Text("templateAuthor.addModule.leave.a11y"))
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button { addModuleSheet = false } label: { Text(verbatim: locale.pick("完成", "Done")) }
+                    Button { addModuleSheet = false } label: { Text("templateAuthor.r1209.done") }
                         .accessibilityLabel(Text("templateAuthor.addModule.done.a11y"))
                 }
             }
@@ -1466,7 +1454,7 @@ extension EnvironmentValues {
     @ViewBuilder
     private func gameplayModulesSection(activeCatalog: TemplateGameplayPickerSheet.CatalogItem) -> some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            Text(verbatim: locale.pick("玩法模块", "Gameplay modules"))
+            Text("templateAuthor.r1209.modules")
                 .cyText(.cardTitle, weight: .bold)
                 .foregroundStyle(CYDS.Tone.text)
                 .padding(.top, CYDS.Space.x1)
@@ -1475,10 +1463,10 @@ extension EnvironmentValues {
             if gameplayModulesEmpty {
                 TemplateGlassModuleCard {
                     VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                        Text(verbatim: locale.pick("还没有添加玩法模块", "No gameplay module yet"))
+                        Text("templateAuthor.modules.empty")
                             .cyText(.body)
                             .foregroundStyle(CYDS.Tone.text)
-                        Button { addModuleSheet = true } label: { Text(verbatim: locale.pick("添加模块", "Add a module")) }
+                        Button { addModuleSheet = true } label: { Text("templateAuthor.modules.add") }
                             .buttonStyle(.cy(.secondary))
                             .accessibilityIdentifier("templateAuthor.emptyModules")
                     }
@@ -1501,10 +1489,10 @@ extension EnvironmentValues {
                                 .accessibilityHidden(true)
 
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: locale.pick("玩家怎么参与", "How players join"))
+                                Text("templateAuthor.r1209.participation")
                                     .cyText(.bodyMedium, weight: .semibold)
                                     .foregroundStyle(CYDS.Tone.text)
-                                Text(verbatim: activeParticipationMode.rawValue)
+                                Text(activeParticipationMode.titleKey)
                                     .cyText(.caption)
                                     .foregroundStyle(CYDS.Tone.text2)
                             }
@@ -1512,7 +1500,7 @@ extension EnvironmentValues {
                             Spacer(minLength: CYDS.Space.x2)
 
                             HStack(spacing: CYDS.Space.x1) {
-                                Text(verbatim: locale.pick("选择", "Choose"))
+                                Text("templateAuthor.r1209.choose")
                                     .cyText(.caption, weight: .semibold)
                                 Image(systemName: "chevron.right")
                                     .cyText(.micro, weight: .semibold)
@@ -1546,11 +1534,11 @@ extension EnvironmentValues {
                             .background(CYDS.Tone.accent, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
                             .accessibilityHidden(true)
 
-                        Text(verbatim: locale.pick("玩法", "Gameplay"))
+                        Text("templateAuthor.r1209.gameplay")
                             .cyText(.cardTitle, weight: .bold)
                             .foregroundStyle(CYDS.Tone.text)
 
-                        Text(verbatim: locale.pick("核心", "Core"))
+                        Text("templateAuthor.r1209.core")
                             .cyText(.micro, weight: .semibold)
                             .foregroundStyle(CYDS.Tone.text2)
                             .padding(.horizontal, CYDS.Space.x2)
@@ -1590,7 +1578,7 @@ extension EnvironmentValues {
                             Spacer(minLength: CYDS.Space.x2)
 
                             Button { openGameplayCard(.picker(selection: bingoSelected ? "bingo" : activeCatalog.id)) } label: {
-                                Text(verbatim: locale.pick("更换", "Change"))
+                                Text("templateAuthor.r1209.change")
                                     .cyText(.caption, weight: .semibold)
                                     .foregroundStyle(CYDS.Tone.text)
                                     .padding(.horizontal, CYDS.Space.x3)
@@ -1649,35 +1637,30 @@ extension EnvironmentValues {
                     optionalModuleRow(
                         sheet: .reward,
                         icon: "gift",
-                        title: "完成奖励",
                         isOn: model.draft.rewardEnabled
                     )
                     Divider().overlay(CYDS.Tone.hairline.opacity(0.35))
                     optionalModuleRow(
                         sheet: .story,
                         icon: "book.pages",
-                        title: "节点剧情",
                         isOn: model.draft.storyEnabled
                     )
                     Divider().overlay(CYDS.Tone.hairline.opacity(0.35))
                     optionalModuleRow(
                         sheet: .voice,
                         icon: "waveform",
-                        title: "语音播报",
                         isOn: model.draft.voiceEnabled
                     )
                     Divider().overlay(CYDS.Tone.hairline.opacity(0.35))
                     optionalModuleRow(
                         sheet: .feedback,
                         icon: "bubble.left.and.bubble.right",
-                        title: "结果反馈",
                         isOn: hasOutcomeFeedbackConfigured
                     )
                     Divider().overlay(CYDS.Tone.hairline.opacity(0.35))
                     optionalModuleRow(
                         sheet: .tools,
                         icon: "wrench.and.screwdriver",
-                        title: "工具与高级设置",
                         isOn: hasToolsConfigured
                     )
                 }
@@ -1686,7 +1669,7 @@ extension EnvironmentValues {
         }
     }
 
-    private func optionalModuleRow(sheet: OptionalModuleSheet, icon: String, title: String, isOn: Bool) -> some View {
+    private func optionalModuleRow(sheet: OptionalModuleSheet, icon: String, isOn: Bool) -> some View {
         Button { activeModuleSheet = sheet } label: {
             HStack(spacing: CYDS.Space.x3) {
                 Image(systemName: icon)
@@ -1695,13 +1678,13 @@ extension EnvironmentValues {
                     .frame(width: 24)
                     .accessibilityHidden(true)
 
-                Text(verbatim: title)
+                Text(sheet.titleKey)
                     .cyText(.bodyMedium, weight: .medium)
                     .foregroundStyle(CYDS.Tone.text)
 
                 Spacer(minLength: CYDS.Space.x2)
 
-                Text(verbatim: isOn ? locale.pick("已开启", "On") : locale.pick("未开启", "Off"))
+                Text(LocalizedStringKey(isOn ? "templateAuthor.r1209.on" : "templateAuthor.r1209.off"))
                     .cyText(.caption, weight: isOn ? .semibold : .regular)
                     .foregroundStyle(isOn ? CYDS.Tone.success : CYDS.Tone.text2)
 
@@ -1737,10 +1720,10 @@ extension EnvironmentValues {
                                     .frame(width: 40, height: 40)
                                     .background(selected ? CYDS.Tone.accent : CYDS.Tone.raised, in: Circle())
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(verbatim: mode.rawValue)
+                                    Text(mode.titleKey)
                                         .cyText(.bodyMedium, weight: .semibold)
                                         .foregroundStyle(CYDS.Tone.text)
-                                    Text(verbatim: mode.subtitle)
+                                    Text(mode.subtitleKey)
                                         .cyText(.caption)
                                         .foregroundStyle(CYDS.Tone.text2)
                                 }
@@ -1768,7 +1751,7 @@ extension EnvironmentValues {
                 .padding(.bottom, CYDS.Space.x6)
             }
             .background(CYDS.Tone.bg.ignoresSafeArea())
-            .navigationTitle(Text(verbatim: locale.pick("玩家怎么参与", "How players join")))
+            .navigationTitle(Text("templateAuthor.r1209.participation"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -1904,12 +1887,12 @@ extension EnvironmentValues {
                 .padding(.bottom, CYDS.Space.x8)
             }
             .background(CYDS.Tone.bg.ignoresSafeArea())
-            .navigationTitle(Text(verbatim: sheet.title))
+            .navigationTitle(Text(sheet.titleKey))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button { activeModuleSheet = nil } label: {
-                        Text(verbatim: locale.pick("完成", "Done"))
+                        Text("templateAuthor.r1209.done")
                             .cyText(.bodyMedium, weight: .semibold)
                             .foregroundStyle(CYDS.Tone.link)
                     }
