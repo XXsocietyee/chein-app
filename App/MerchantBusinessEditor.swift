@@ -226,7 +226,7 @@ struct MerchantBusinessEditorContext: Identifiable {
             .accessibilityIdentifier("merchant.business.editor.content")
         if aftercareAllowsEvidence(row) || !evidence.isEmpty {
             VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                Text(decision == .evidence ? "pqm.aftercare.respond.evidenceLabel" : "pqm.aftercare.respond.evidenceOptional")
+                Text(LocalizedStringKey(decision == .evidence ? "pqm.aftercare.respond.evidenceLabel" : "pqm.aftercare.respond.evidenceOptional"))
                     .cyText(.label).foregroundStyle(CYColor.textSecondary)
                 // Parity aftercare-detail P1: no raw storage-key field; evidence is added through 补充凭证 below.
                 if !evidence.isEmpty {
@@ -272,7 +272,7 @@ struct MerchantBusinessEditorContext: Identifiable {
             }
             if aftercareAllowsEvidence(row) {
                 LabeledContent("pqm.aftercare.respond.evidenceRow") {
-                    Text(evidence.isEmpty ? "pqm.aftercare.respond.evidenceNone" : "pqm.aftercare.respond.evidenceOne")
+                    Text(LocalizedStringKey(evidence.isEmpty ? "pqm.aftercare.respond.evidenceNone" : "pqm.aftercare.respond.evidenceOne"))
                 }
             }
         }

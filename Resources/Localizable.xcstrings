@@ -216621,6 +216621,4646 @@
         }
       }
     },
+    "pqm.merchantinfo.gated.title": {
+      "comment": "Merchant topic workspace: explainer title for a step the app cannot do yet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not in the app yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂未在 App 内开放"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.gated.message": {
+      "comment": "Merchant topic workspace: explainer body / inline note for a gated step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish this step in the Chein mini program for now."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这一步请先在城瘾小程序里完成。"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.gated.tag": {
+      "comment": "Merchant topic workspace: trailing tag on a row whose action is not in the app yet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not in app yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂未开放"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.gate.title": {
+      "comment": "Merchant topic workspace: title of the card that explains a greyed quick action",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not available right now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时不能用"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.gate.merchantCity": {
+      "comment": "Merchant topic workspace: why 俱乐部 / 商家 quick actions are greyed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "City orienteering routes you publish as a shop are hosted by you alone. You can't invite clubs or shops."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商家发的城市定向只能自己带，不能邀俱乐部和商家"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.gate.noRecruitChapter": {
+      "comment": "Merchant topic workspace: why the 商家 quick action is greyed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No stop is open to shops yet. Open them one by one in More › Chapter controls."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有开放商家承接的站，去「更多 › 章节控制」逐站打开"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.qa.club": {
+      "comment": "Merchant topic workspace quick action",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clubs"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "俱乐部"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.qa.merchant": {
+      "comment": "Merchant topic workspace quick action",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shops"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商家"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.qa.customer": {
+      "comment": "Merchant topic workspace quick action",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Customers"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "客户"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.qa.qr": {
+      "comment": "Merchant topic workspace quick action",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "二维码"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.qa.more": {
+      "comment": "Merchant topic workspace quick action and drawer title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.qa.scan": {
+      "comment": "Merchant topic workspace quick action (join view)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扫码"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.sales.settle": {
+      "comment": "Merchant topic workspace: action on the Sales section header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settlement"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结算"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.ledger": {
+      "comment": "Merchant topic workspace: action on the Redemptions section header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ledger"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "台账"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.topic": {
+      "comment": "Merchant topic workspace: topic card section header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Topic"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.topic.open": {
+      "comment": "Merchant topic workspace: topic card link line",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open story and games"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开剧情与玩法"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.topic.stops %lld": {
+      "comment": "Merchant topic workspace: topic card structure suffix (stop count)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": " · %lld stop"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": " · %lld stops"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · %lld 站"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress": {
+      "comment": "Merchant topic workspace: progress timeline header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Progress"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "进度"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.config": {
+      "comment": "Host progress step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up topic"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配置主题"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.publish": {
+      "comment": "Host progress step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publish"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发布"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.publish.reviewing": {
+      "comment": "Host progress step status",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In review"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审核中"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.publish.pending": {
+      "comment": "Host progress step status",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not published"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待发布"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.publish.subReviewing": {
+      "comment": "Host progress sub-item",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recruiting starts once the platform approves"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "平台审核通过后开始招商"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.publish.sub": {
+      "comment": "Host progress sub-item",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publish to start recruiting; tickets can come later"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发布后先开始招商，票务可以之后再配"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.edit": {
+      "comment": "Host progress sub-item link",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去编辑"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.recruit": {
+      "comment": "Host progress step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recruit partners"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "招商"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.recruit.status": {
+      "comment": "Host progress step status",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Awaiting invites"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待邀约"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.clubs %lld": {
+      "comment": "Host progress sub-item: accepted clubs",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clubs: %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "俱乐部 %lld 家"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.viewClubs": {
+      "comment": "Host progress sub-item link",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See clubs"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "看俱乐部"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.inviteClubs": {
+      "comment": "Host progress sub-item link",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去邀约"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.merchantsStops %lld %lld": {
+      "comment": "Host progress sub-item: filled/total stops",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shops %1$lld/%#@stop@"
+          },
+          "substitutions": {
+            "stop": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg stop"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg stops"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商家 %1$lld/%2$lld 站"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.merchantsChapters %lld %lld": {
+      "comment": "Host progress sub-item: filled/total chapters (free exploration)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shops %1$lld/%#@chapter@"
+          },
+          "substitutions": {
+            "chapter": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg chapter"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg chapters"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商家 %1$lld/%2$lld 章"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.pendingSuffix %lld": {
+      "comment": "Host progress sub-item suffix: pending applications",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": " · %lld request to handle"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": " · %lld requests to handle"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · %lld 个申请待处理"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.handle": {
+      "comment": "Host progress sub-item link",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handle"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去处理"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.recruitMerchants": {
+      "comment": "Host progress sub-item link",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find shops"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去招商"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.ticket": {
+      "comment": "Host progress step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up tickets"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配置票务"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.ticket.status": {
+      "comment": "Host progress step status",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not set"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待配置"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.ticket.sub": {
+      "comment": "Host progress sub-item",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set ticket types and prices in the topic setup, then submit for sale"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "票种和票价在主题配置里设，配好后提交开售"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.configure": {
+      "comment": "Host progress sub-item link",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去配置"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.sale": {
+      "comment": "Host progress step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ticket sales"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "售票"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.sold %lld": {
+      "comment": "Host progress sub-item: tickets sold",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld sold"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已售 %lld 份"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.viewCustomers": {
+      "comment": "Host progress sub-item link",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See customers"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "看客户"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.verify": {
+      "comment": "Host progress step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redeem on site"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核销接待"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.verify.sub": {
+      "comment": "Host progress sub-item",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Players show their entry code; scan to redeem"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "玩家到店出示入场码，扫码核销"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.scan": {
+      "comment": "Host progress sub-item link",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去扫码"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.settle": {
+      "comment": "Progress step (host and join)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settlement"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结算"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.settle.lock": {
+      "comment": "Host progress: when the settlement step unlocks",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5th of each month"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每月 5 日"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.progress.settle.sub": {
+      "comment": "Host progress sub-item",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last month's redeemed tickets settle on the 5th"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每月 5 日结算上月已核销部分"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.primary.viewCustomers": {
+      "comment": "Merchant topic workspace bottom primary",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View customers"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看客户"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.primary.awaitingReview": {
+      "comment": "Merchant topic workspace bottom primary (disabled)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for review"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待审核中"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.primary.continueEditing": {
+      "comment": "Merchant topic workspace bottom primary",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep editing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续编辑"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.primary.recruit": {
+      "comment": "Merchant topic workspace bottom primary",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find shops"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去招商"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.primary.configureTickets": {
+      "comment": "Merchant topic workspace bottom primary",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up tickets"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配置票务"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.primary.verify": {
+      "comment": "Merchant topic workspace bottom primary",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redeem"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去核销"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.primary.viewSettlement": {
+      "comment": "Merchant topic workspace bottom primary",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View settlement"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看结算"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.primary.scanVerify": {
+      "comment": "Merchant topic workspace bottom primary (coop partner)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan to redeem"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扫码核销"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.primary.editResubmit": {
+      "comment": "Merchant topic workspace bottom primary (rejected)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit and resubmit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改并重新提交"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.primary.settlementReport": {
+      "comment": "Merchant topic workspace bottom primary / More row",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View settlement report"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看结算报告"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.primary.contactToQuit": {
+      "comment": "Merchant topic workspace bottom primary / More row",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact support to withdraw"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "联系客服申请退出"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.primary.cancel": {
+      "comment": "Merchant topic workspace bottom primary / More row",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel participation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消参与"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.rules.host.short": {
+      "comment": "Merchant topic workspace bottom bar rules line (collapsed, host)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What can I still change?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "哪些内容还能改"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.rules.host.full": {
+      "comment": "Merchant topic workspace bottom bar rules line (expanded, host)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once on sale, dates, stops and prices are locked. Name, description and cover can change anytime."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开卖后日期、节点和票价不能再改，名称、描述和封面可以随时改。"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.rules.join.short": {
+      "comment": "Merchant topic workspace bottom bar rules line (collapsed, join)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Withdrawal and pause rules"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出与暂停规则"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.rules.join.full": {
+      "comment": "Merchant topic workspace bottom bar rules line (expanded, join)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Withdrawal and pause rules: you can ask to withdraw up to 3 days before the session starts. Once it starts you can't withdraw or pause; for emergencies, contact support."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出与暂停规则：场次开始前 3 天可申请退出，开始后不能退出或暂停，紧急情况请联系客服。"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.rules.expanded": {
+      "comment": "VoiceOver value of the rules line",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expanded"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已展开"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.rules.collapsed": {
+      "comment": "VoiceOver value of the rules line",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collapsed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已收起"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.state.rejected": {
+      "comment": "Join view status",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not approved"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未通过"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.state.pending": {
+      "comment": "Join view status",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In review"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审核中"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.state.confirmed": {
+      "comment": "Join view status",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmed · not started"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已确认 · 未开始"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.state.ended": {
+      "comment": "Join view status / progress tag",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ended"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已结束"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.state.cooped": {
+      "comment": "Join view status (coop partner)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partnership agreed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合作已达成"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.noReason": {
+      "comment": "Join view: rejection without a reason",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No reason given"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未填写驳回原因"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.sub.pending": {
+      "comment": "Join view status line",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can start preparing once the topic's publisher confirms"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题发布者确认后即可开始准备"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.sub.startTBD": {
+      "comment": "Join view status line",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start date to be announced"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始时间待定"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.sub.running": {
+      "comment": "Join view status line",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Players can redeem at your shop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "玩家可到店核销"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.daysLeft %lld": {
+      "comment": "Join view: days until start / end",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld day to go"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld days to go"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还有 %lld 天"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.tbd": {
+      "comment": "Join view progress time not known",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TBD"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待定"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.tbdShort": {
+      "comment": "Join view: share rate not set",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TBD"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待定"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.headcount %lld": {
+      "comment": "Join view head chip: players in this session",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld this session"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本场 %lld 人"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.detailFailed": {
+      "comment": "Join view: registration detail read failed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your registration details didn't load."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "报名详情没读到"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.rejectTitle": {
+      "comment": "Join view rejection section header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Why it wasn't approved"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未通过原因"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.metric.pending": {
+      "comment": "Join view redemption metric",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For me to redeem"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待我核销"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.metric.verified": {
+      "comment": "Join view redemption metric",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redeemed by me"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我已核销"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.metric.total": {
+      "comment": "Join view redemption metric",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Players this session"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本场总人数"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.showQr": {
+      "comment": "Join view redemption section button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show QR code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出示二维码"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.assignedChapter": {
+      "comment": "Join view section header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapter I host"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "承接的章节"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.assignedNode": {
+      "comment": "Join view section header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop I host"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "承接的节点"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.currentChapter": {
+      "comment": "Join view card eyebrow",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current chapter"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前承接章节"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.currentNode": {
+      "comment": "Join view card eyebrow",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current stop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前承接节点"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.unassigned": {
+      "comment": "Join view card: no chapter or stop yet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not assigned yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待分配"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.shareRate": {
+      "comment": "Join view card footer label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revenue share"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分润比例"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.shared": {
+      "comment": "Join view card footer label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared so far"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已分润"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.startHosting": {
+      "comment": "Join view card action",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start hosting"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始接待"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.progress.submitted": {
+      "comment": "Join progress step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registration sent"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "报名已提交"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.progress.rejected": {
+      "comment": "Join progress step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not approved"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审核未通过"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.progress.start": {
+      "comment": "Join progress step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start hosting"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始接待"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.progress.resubmitFirst": {
+      "comment": "Join progress detail",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It's scheduled after you edit and resubmit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改完重新提交后才会排期"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.progress.reviewing": {
+      "comment": "Join progress step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host is reviewing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主办方审核中"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.progress.reviewEta": {
+      "comment": "Join progress detail",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usually decided in 1–2 working days"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一般 1–2 个工作日出结果"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.progress.end": {
+      "comment": "Join progress step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结束"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.progress.approved": {
+      "comment": "Join progress step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approved"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审核通过"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.progress.approvedTag": {
+      "comment": "Join progress tag",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approved"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已通过"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.progress.notStarted": {
+      "comment": "Join progress tag",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not started"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未开始"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.progress.verified %lld": {
+      "comment": "Join progress detail",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld redeemed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已核销 %lld 人"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.progress.verifiedTotal %lld": {
+      "comment": "Join progress detail",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld redeemed in total"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共核销 %lld 人"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.progress.settled": {
+      "comment": "Join progress tag",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已结算"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.progress.unsettled": {
+      "comment": "Join progress tag",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Awaiting settlement"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待结算"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.join.progress.reportReady": {
+      "comment": "Join progress detail",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settlement report is ready"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结算报告已生成"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.play.title": {
+      "comment": "Join view section header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What's played at this stop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这一站玩什么"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.play.notConfigured": {
+      "comment": "Join view: no template",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No game template yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没配置玩法模板"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.play.unnamedTemplate": {
+      "comment": "Join view: template without a name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Game template not set"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未配置玩法模板"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.play.verify.text": {
+      "comment": "Join view: how the shop verifies",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Players answer a text question; you check the passphrase"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "玩家答文字题，你对暗号"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.play.verify.photo": {
+      "comment": "Join view: how the shop verifies",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Players check in with a photo; you confirm"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "玩家拍照打卡，你确认"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.play.verify.choice": {
+      "comment": "Join view: how the shop verifies",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Players pick an option; you confirm"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "玩家选选项，你确认"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.play.difficulty %@": {
+      "comment": "Join view game chip",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Difficulty %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "难度 %@"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.play.answer": {
+      "comment": "Join view: answer label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answer"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "答案"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.play.reward": {
+      "comment": "Join view reward block title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Players get"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "玩家可获得"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.play.xp %lld": {
+      "comment": "Join view reward: exploration points",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%lld exploration"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "探索值 +%lld"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.play.creator": {
+      "comment": "Join view: creator note",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You created this game"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你是此玩法创作者"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.prep.title": {
+      "comment": "Join view section header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before you open"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开场前要准备"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.prep.materials": {
+      "comment": "Join view prep label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What you need"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所需材料"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.prep.templateDone": {
+      "comment": "Join view prep checklist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Game template set"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "玩法模板已配置"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.prep.templateMissing": {
+      "comment": "Join view prep checklist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No game template chosen yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没选玩法模板"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.prep.perkDone": {
+      "comment": "Join view prep checklist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In-store perk and check method set"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "到店权益/验证方式已配置"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.prep.perkMissing": {
+      "comment": "Join view prep checklist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No in-store perk or check method yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没配到店权益或验证方式"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.prep.imageDone": {
+      "comment": "Join view prep checklist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Venue photo uploaded"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "现场图片已上传"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.prep.imageMissing": {
+      "comment": "Join view prep checklist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No venue photo yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没上传现场图片"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.prep.hint": {
+      "comment": "Join view prep hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before you open, check tonight's sign-up list once more"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开场前记得核一遍今晚的报名名单"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.coop.title": {
+      "comment": "Join view (coop partner) section header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your partnership on this route"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你与这条路线的合作"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.coop.terms": {
+      "comment": "Join view (coop partner) label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terms"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合作条款"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.coop.accepted": {
+      "comment": "Join view (coop partner) label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agreed on"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "达成时间"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.noPhone": {
+      "comment": "Drawer row: party has no phone",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No phone left"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未留电话"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.club.accepted": {
+      "comment": "Clubs drawer summary",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partnered"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已合作"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.club.waiting": {
+      "comment": "Clubs drawer summary",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Awaiting reply"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等回复"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.club.candidates": {
+      "comment": "Clubs drawer summary",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can invite"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可邀约"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.club.invited": {
+      "comment": "Clubs drawer group header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invited"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已邀约"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.club.candidatesTitle": {
+      "comment": "Clubs drawer group header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clubs you can invite"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以邀约的俱乐部"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.club.emptyJoin": {
+      "comment": "Clubs drawer empty state (join)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No club leads groups on this route yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这条路线还没有俱乐部带团"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.club.titleJoin": {
+      "comment": "Clubs drawer title (join)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clubs on this project"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本项目的俱乐部"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.club.status.cooped": {
+      "comment": "Clubs drawer row status",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partnered"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合作中"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.club.status.waiting": {
+      "comment": "Clubs drawer row status",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Awaiting their reply"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待对方确认"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.merchant.title": {
+      "comment": "Shops drawer title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recruit shops"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "招商"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.merchant.taken": {
+      "comment": "Shops drawer summary",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stops filled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已招站点"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.merchant.pending": {
+      "comment": "Shops drawer summary",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requests to handle"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待处理申请"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.merchant.open": {
+      "comment": "Shops drawer summary",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still open"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没人接"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.merchant.stations": {
+      "comment": "Shops drawer group header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stops"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "站点"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.merchant.stationsGated": {
+      "comment": "Shops drawer stops footer",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changing a stop's tier or inviting shops to it isn't in the app yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改档位、为这一站招商暂未在 App 内开放。"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.merchant.unnamedStation": {
+      "comment": "Shops drawer stop without a name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untitled stop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未命名站点"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.merchant.stationTaken": {
+      "comment": "Shops drawer stop status",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taken"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已承接"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.merchant.stationOff": {
+      "comment": "Shops drawer stop status",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not open"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未开放"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.merchant.cap %lld": {
+      "comment": "Shops drawer stop terms",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Up to %lld shop"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Up to %lld shops"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最多 %lld 家"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.merchant.capUnlimited": {
+      "comment": "Shops drawer stop terms",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Any number of shops"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不限家数"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.tier.PERK": {
+      "comment": "Shops drawer stop tier",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perk tier"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "权益档"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.tier.TRAFFIC": {
+      "comment": "Shops drawer stop tier",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traffic tier"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "引流档"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.tier.REVSHARE": {
+      "comment": "Shops drawer stop tier",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paid tier"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "计酬档"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.merchant.reviews": {
+      "comment": "Shops drawer group header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapter applications"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "章节承接申请"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.merchant.confirmed": {
+      "comment": "Shops drawer group header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已确认"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.merchant.inviteNone": {
+      "comment": "Shops drawer shop status",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No invite sent"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未发邀约"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.merchant.inviteSent": {
+      "comment": "Shops drawer shop status",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite pending"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "邀约待接受"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.merchant.awarded": {
+      "comment": "Shops drawer shop status",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已中标"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.merchant.approved": {
+      "comment": "Shops drawer shop status",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approved"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已通过"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.merchant.selfSupplied": {
+      "comment": "Shops drawer group header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supplied by you"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自己承接"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.merchant.openStops": {
+      "comment": "Shops drawer group header",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nobody yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没人接"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.merchant.empty": {
+      "comment": "Shops drawer empty state",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This route has no stops set up yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这条路线还没有配置节点"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.merchant.emptyDetail": {
+      "comment": "Shops drawer empty state detail",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up stops first so shops have somewhere to join."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先把节点配好，商家才有可承接的站。"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.merchant.addStops": {
+      "comment": "Shops drawer action (gated)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add stops"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去加节点"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.customers.title": {
+      "comment": "Customers card title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Customers"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "客户"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.customers.failed": {
+      "comment": "Customers card error",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The customer list didn't load"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "客户名单加载失败"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.customers.sold": {
+      "comment": "Customers card summary",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sold"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已售"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.customers.notArrived": {
+      "comment": "Customers card summary / tab / group",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not arrived"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没到店"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.customers.contacted": {
+      "comment": "Customers card summary / tab / row status",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In touch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已接洽"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.customers.refunded": {
+      "comment": "Customers card summary / group / row status",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refunded"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已退款"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.customers.filter.all": {
+      "comment": "Customers card tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.customers.notSelling": {
+      "comment": "Customers card: topic not on sale yet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not on sale"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未售票"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.customers.empty.none": {
+      "comment": "Customers card empty",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No sign-ups yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无报名"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.customers.empty.noneTab": {
+      "comment": "Customers card empty",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No orders yet, so this tab is empty too"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有人下单，这一档也是空的"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.customers.empty.pending": {
+      "comment": "Customers card empty (not arrived tab)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone has arrived"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有还没到店的客户"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.customers.empty.contacted": {
+      "comment": "Customers card empty (in touch tab)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No customer in touch yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有客户接洽"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.customers.empty.arrived": {
+      "comment": "Customers card empty (redeemed tab)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No redeemed customers"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有已核销的客户"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.customers.empty.filtered": {
+      "comment": "Customers card empty",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching customers"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有符合条件的客户"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.customers.noName": {
+      "comment": "Customers card row without a name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No name left"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未留姓名"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.customers.noSession": {
+      "comment": "Customers card row without a session",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No session chosen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未指定场次"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.customers.state.notArrived": {
+      "comment": "Customers card row status",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not arrived"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未到店"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.broadcast.title": {
+      "comment": "Customers card footer button and broadcast sheet title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Targeted broadcast"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定向广播"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.broadcast.to": {
+      "comment": "Broadcast sheet recipients label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send to"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发给"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.broadcast.people %lld": {
+      "comment": "Broadcast sheet recipients count",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld person"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld people"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 人"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.broadcast.scope.all": {
+      "comment": "Broadcast sheet scope chip",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All ticket holders"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部买票玩家"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.broadcast.field": {
+      "comment": "Broadcast sheet field label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Message"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内容"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.broadcast.placeholder": {
+      "comment": "Broadcast sheet field placeholder",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Say something, like: rain on Saturday, stop 3 moves indoors"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写点什么，比如：周六下雨，第三站改到室内"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.broadcast.send": {
+      "comment": "Broadcast sheet send button (disabled)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.group.edit": {
+      "comment": "More drawer group (host)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.group.chapter": {
+      "comment": "More drawer group (host)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapter controls (host only)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "章节控制(只有主办方能动)"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.group.hostOps": {
+      "comment": "More drawer group (host)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This stop (when you also host it)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本站运营(主办方自己也接待时)"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.group.finish": {
+      "comment": "More drawer group (host)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结束"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.group.ops": {
+      "comment": "More drawer group (join)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This stop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本站运营"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.group.other": {
+      "comment": "More drawer group (join)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.group.registration": {
+      "comment": "More drawer group (join)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My registration"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的报名"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.group.prepare": {
+      "comment": "More drawer group (join)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up first"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先配起来"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.perk": {
+      "comment": "More drawer row",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perk wallet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "权益票夹"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.topic": {
+      "comment": "More drawer row",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prices and topic content"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "票价与主题内容"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.topicSub": {
+      "comment": "More drawer row subtitle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change prices, chapters and stops"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改票价 / 章节 / 节点"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.noEditRight": {
+      "comment": "More drawer row subtitle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can't edit right now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前没有编辑资格"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.unavailable": {
+      "comment": "More drawer row tag",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unavailable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不可用"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.editable": {
+      "comment": "More drawer row tag",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可改"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.chapterOpen": {
+      "comment": "More drawer row",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open shop applications"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开放商家承接申请"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.chapterFinish": {
+      "comment": "More drawer row",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End this chapter"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结束本章"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.howto": {
+      "comment": "More drawer row",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How to host this stop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这一站怎么接待"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.howtoSub": {
+      "comment": "More drawer row subtitle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes for shops"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商家须知"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.service": {
+      "comment": "More drawer row",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service hours and capacity"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务时段与接待容量"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.customer": {
+      "comment": "More drawer row",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Customers · who's coming / who hasn't"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "客户 · 谁要来 / 谁还没来"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.pause": {
+      "comment": "More drawer row",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause hosting"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂停接待"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.pauseSub": {
+      "comment": "More drawer row subtitle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs an approved backup plan"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需已审核的备用方案"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.review": {
+      "comment": "More drawer row",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop recap"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本站复盘"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.support": {
+      "comment": "More drawer row",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact support"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "联系客服"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.supportSub": {
+      "comment": "More drawer row subtitle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact support to make changes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改请联系客服"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.quitSub": {
+      "comment": "More drawer row subtitle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once confirmed you can't cancel yourself"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已确认承接后不能自行取消"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.editRegistration": {
+      "comment": "More drawer row",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit what I offer"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改承接内容"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.more.editLocked": {
+      "comment": "More drawer row subtitle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approved, can't be changed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已过审，不可修改"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.qr.hostTitle": {
+      "comment": "QR sheet title (host)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Topic QR code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本主题二维码"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.qr.hostDesc": {
+      "comment": "QR sheet description (host)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Players scan it in WeChat to open this topic"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "玩家用微信扫一扫，直接进入这个主题"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.qr.stationTitle": {
+      "comment": "QR sheet title (join)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop check-in code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本站打卡码"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.qr.stationDesc": {
+      "comment": "QR description (join)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valid long term; save it and put it up"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "长期有效，可保存后张贴"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.qr.unavailable": {
+      "comment": "QR sheet: no code",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The check-in code couldn't be generated yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打卡码暂时没能生成"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.profit.title": {
+      "comment": "Profit sheet title / progress link",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revenue share details"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分润明细"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.profit.unavailable": {
+      "comment": "Profit sheet gated state",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revenue share details aren't in the app yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分润明细暂未在 App 内开放"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.profit.detail": {
+      "comment": "Profit sheet gated detail",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Records appear once the topic is on sale and tickets are redeemed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开售并核销后会出现分润记录。"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.profit.all": {
+      "comment": "Profit sheet row",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All earnings"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部收益"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.browse.detail": {
+      "comment": "Merchant topic browse tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Details"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "详情"
+          }
+        }
+      }
+    },
+    "pqm.merchantinfo.browse.guide": {
+      "comment": "Merchant topic browse tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Task guide"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任务向导"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.formTitle.AGREE": {
+      "comment": "Merchant aftercare respond card, form title / 处理意见 (AGREE)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agree to the refund request"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同意退款申请"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.formTitle.REJECT": {
+      "comment": "Merchant aftercare respond card, form title / 处理意见 (REJECT)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disagree with the refund request"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不同意退款申请"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.formTitle.EVIDENCE": {
+      "comment": "Merchant aftercare respond card, form title / 处理意见 (EVIDENCE)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add evidence"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "补充凭证"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.confirmTitle.AGREE": {
+      "comment": "Merchant aftercare respond card, confirm step title (AGREE)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm agreement"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认同意"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.confirmTitle.REJECT": {
+      "comment": "Merchant aftercare respond card, confirm step title (REJECT)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm disagreement"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认不同意"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.confirmTitle.EVIDENCE": {
+      "comment": "Merchant aftercare respond card, confirm step title (EVIDENCE)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm evidence"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认补充凭证"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.submit.AGREE": {
+      "comment": "Merchant aftercare respond card, confirm step button (AGREE)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm agreement"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认同意"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.submit.REJECT": {
+      "comment": "Merchant aftercare respond card, confirm step button (REJECT)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm disagreement"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认不同意"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.submit.EVIDENCE": {
+      "comment": "Merchant aftercare respond card, confirm step button (EVIDENCE)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Submit evidence"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提交凭证"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.consequence.AGREE": {
+      "comment": "Merchant aftercare respond card, confirm step consequence (AGREE)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is your opinion as the merchant. The refund follows the platform's review."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这是商家意见，退款以平台审核结果为准"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.consequence.REJECT": {
+      "comment": "Merchant aftercare respond card, confirm step consequence (REJECT)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is your opinion as the merchant and doesn't reject the request by itself. The platform reviews it and decides the final result."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这是商家意见，不会直接驳回申请。提交后由平台审核，最终结果以平台审核为准。"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.consequence.EVIDENCE": {
+      "comment": "Merchant aftercare respond card, confirm step consequence (EVIDENCE)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evidence is review material only. It doesn't change the refund or payout status by itself. The platform reviews it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "凭证只作为平台审核材料，不会直接改变退款或打款状态。提交后由平台审核。"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.reasonLabel": {
+      "comment": "Merchant aftercare respond card, text field label (REJECT)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reason for disagreeing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不同意的原因"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.noteLabel": {
+      "comment": "Merchant aftercare respond card, text field label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note (optional)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "说明（选填）"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.evidenceLabel": {
+      "comment": "Merchant aftercare respond card, evidence label (EVIDENCE)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evidence for review"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审核凭证"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.evidenceOptional": {
+      "comment": "Merchant aftercare respond card, evidence label",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evidence for review (optional)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审核凭证（选填）"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.decisionRow": {
+      "comment": "Merchant aftercare respond card, confirm summary row",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decision"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "处理意见"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.noteRow": {
+      "comment": "Merchant aftercare respond card, confirm summary row",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "说明"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.evidenceRow": {
+      "comment": "Merchant aftercare respond card, confirm summary row",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evidence for review"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审核凭证"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.notFilled": {
+      "comment": "Merchant aftercare respond card, confirm summary, empty note",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not filled in"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未填写"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.evidenceOne": {
+      "comment": "Merchant aftercare respond card, confirm summary, evidence uploaded",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 uploaded"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已上传 1 张"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.evidenceNone": {
+      "comment": "Merchant aftercare respond card, confirm summary, no evidence",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not uploaded"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未上传"
+          }
+        }
+      }
+    },
+    "pqm.aftercare.respond.step %lld %lld": {
+      "comment": "Merchant aftercare respond card, VoiceOver label of the step dots",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Step %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %1$lld 步，共 %2$lld 步"
+          }
+        }
+      }
+    },
     "npcQuick.publicRules.title": {
       "extractionState": "manual",
       "localizations": {

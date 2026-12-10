@@ -108,7 +108,11 @@ class MerchantOperationsSourceTests(unittest.TestCase):
         self.assertIn('cancelTitle: appLocalized("merchant.operations.keepEditing", locale: locale)', views)
         self.assertIn('model.discard(); Task { await model.load() }', views)
         self.assertIn('confirmation.draft.reviewLines', editor)
-        self.assertIn('frame(minWidth: 44, minHeight: 44)', editor)
+        # pq-merchant 12-10: the example-only add button moved into the grid as the MP `dg-add` tile
+        # (pages/merchant/decor/gallery/index.wxml); the tile is a full grid cell (min 96 pt).
+        grid = self.text('App/MerchantGalleryGrid.swift')
+        self.assertIn('.accessibilityIdentifier("merchant.operations.gallery.add")', grid)
+        self.assertIn('.frame(maxWidth: .infinity, minHeight: 96)', grid)
 
     def test_private_template_detail_and_first_page_stay_explicit(self):
         service = self.text('Core/MerchantOperationsService.swift')
