@@ -19,6 +19,9 @@ S = {
     # 完成 banner, mode 2 (MP pages/play/index.wxml .banner)
     'playx.finish.banner.shopDay': ('This round of exploring is done', '本轮探索已完成'),
     'playx.finish.banner.shopDay.claim': ('See what today brought', '看看这一天的收获'),
+    # 游玩工具 人物表 / 各站奖励 subtitles (MP pages/play/index.wxml:406, :414)
+    'playTools.cast.subtitle': ('Everyone on this route', '这条线上的人'),
+    'playTools.rewards.subtitle %lld': ({'one': '%lld stop done', 'other': '%lld stops done'}, '已完成 %lld 站'),
 }
 
 IND = '  '

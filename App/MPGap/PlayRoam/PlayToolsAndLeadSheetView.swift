@@ -27,6 +27,11 @@ public struct PlayToolsAndLeadSheetView: View {
     public var showsContentRows: Bool = true
     /// PLAY-r11-2: 证据卡 (station name + passText of finished stations); empty hides the row.
     public var evidenceCards: [PlayEvidenceCard] = []
+    /// MP 游玩工具 人物表 (`cast.on`, `openCastBill`), subtitle 这条线上的人. Nil hides the row. Set through `configured`.
+    public var openCastBill: (() -> Void)? = nil
+    /// MP 游玩工具 各站奖励 (`topicId`, `openJourneyRewards` → GET /api/play/journey/backpack), subtitle 已完成 N 站.
+    /// Nil hides the row. Set through `configured`.
+    public var rewardsDestination: (() -> AnyView)? = nil
     /// mp-journey r3: MP 游玩工具 city rows 自动记录足迹 / 到点提醒 follow the location permission (`gpsOk`).
     /// nil hides both rows; tapping an off row asks for location (MP `onLocationRowTap`).
     public var locationOn: Bool? = nil
@@ -191,6 +196,17 @@ public struct PlayToolsAndLeadSheetView: View {
                 leadSection
                 contactSection
                 contentSection
+                if let openCastBill {
+                    Section {
+                        Button(action: openCastBill) {
+                            Label {
+                                Text("playTools.cast")
+                                Text("playTools.cast.subtitle")
+                            } icon: { Image(systemName: "person.2") }
+                        }
+                        .accessibilityIdentifier("playTools.castBill")
+                    }
+                }
                 evidenceSection
                 if !thoughts.isEmpty {
                     Section("playTools.thoughts.section") {
@@ -606,6 +622,18 @@ public struct PlayToolsAndLeadSheetView: View {
                     LabeledContent("playTools.evidence") { Text("playTools.evidence.count \(evidenceCards.count)").monospacedDigit() }
                 }
                 .accessibilityIdentifier("playTools.evidence.list")
+            }
+        }
+        // MP index.wxml:414 各站奖励 (`openJourneyRewards`), between 证据卡 and 背包与任务.
+        if let rewardsDestination {
+            Section {
+                NavigationLink { rewardsDestination() } label: {
+                    Label {
+                        Text("playTools.rewards")
+                        Text("playTools.rewards.subtitle \(completedCount)")
+                    } icon: { Image(systemName: "gift") }
+                }
+                .accessibilityIdentifier("playTools.rewardsList")
             }
         }
         // G8 tools_popups #7 (MP index.wxml:416): 背包与任务 with its status line, right after 证据卡 / 各站奖励.

@@ -952,6 +952,20 @@ struct PlayThemeMusicKey: Equatable {
         )
         .configured { sheet in
             sheet.showsMusic = PlayToolsFacts.musicAvailable(model.snapshot)
+            if castModel?.config != nil {
+                // MP 游玩工具 人物表 (`openCastBill`): the sheet closes first, then the roster opens.
+                sheet.openCastBill = {
+                    showPlayTools = false
+                    Task { try? await Task.sleep(for: .milliseconds(350)); showingCastRoster = true }
+                }
+            }
+            if model.snapshot?.result.topicID != nil, let narrative = narrativeModel?(.backpack) {
+                // MP 游玩工具 各站奖励: GET /api/play/journey/backpack, rows named after the stations.
+                let names = journeyNodeNames
+                sheet.rewardsDestination = { [narrativeImageReader, makeAudio, mediaScope] in
+                    AnyView(JourneyNarrativeView(model: narrative, imageReader: narrativeImageReader, makeAudio: makeAudio, mediaScope: mediaScope, nodeNames: names))
+                }
+            }
             sheet.showsNarration = PlayToolsFacts.narrationAvailable(extras: model.extras, stories: model.chapterStories)
             sheet.lowAccuracy = PlayArrivalAccuracy.isLow(Self.locationAuthorized ? CLLocationManager().location?.horizontalAccuracy : nil)
             sheet.leadBusy = model.leadToolBusy || !model.canWrite || model.leaderOutcomeUnknown
