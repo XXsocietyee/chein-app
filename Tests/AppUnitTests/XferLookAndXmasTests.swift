@@ -161,9 +161,17 @@ import CoreLocation
         XCTAssertTrue(hints.allSatisfy { Double($0.meters) > XmasRouteFacts.longStretch })
         XCTAssertEqual(route.line(in: city).count, 6)
         XCTAssertEqual(XmasRouteStyle.letter(at: 2), "C")
-        XCTAssertEqual(XmasRouteStyle.duration(minutes: 99), "1.5 小时")
-        XCTAssertEqual(XmasRouteStyle.duration(minutes: 120), "2 小时")
-        XCTAssertEqual(XmasRouteStyle.duration(minutes: 45), "45 分钟")
+        let zh = Locale(identifier: "zh-Hans"), en = Locale(identifier: "en_US")
+        XCTAssertEqual(XmasRouteStyle.duration(minutes: 99, locale: zh), "1.5 小时")
+        XCTAssertEqual(XmasRouteStyle.duration(minutes: 120, locale: zh), "2 小时")
+        XCTAssertEqual(XmasRouteStyle.duration(minutes: 45, locale: zh), "45 分钟")
+        XCTAssertEqual(XmasRouteStyle.duration(minutes: 99, locale: en), "1.5 hr")
+        XCTAssertEqual(XmasRouteStyle.duration(minutes: 45, locale: en), "45 min")
+        // The row line: Chinese keeps 公里, US English reads miles; paid stops are counted.
+        XCTAssertTrue(XmasRouteStyle.summary(city: city, route: route, locale: zh).hasPrefix("走路 "))
+        XCTAssertTrue(XmasRouteStyle.summary(city: city, route: route, locale: zh).contains("5 棵树"))
+        XCTAssertTrue(XmasRouteStyle.summary(city: city, route: route, locale: en).contains("5 trees"))
+        XCTAssertTrue(XmasRouteStyle.summary(city: city, route: route, locale: en).hasSuffix("1 paid stop"))
     }
 
     func testNearestRouteTap() {

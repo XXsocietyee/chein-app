@@ -37,6 +37,7 @@ struct CYSouvenirCard: View {
     var dateText: String = ""
     @QuestifyReduceMotion private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.locale) private var locale
     @State private var turn = CYSouvenirCardTurn()
     @State private var dragBase: Double?
     @State private var tilt: Double = 0
@@ -69,7 +70,7 @@ struct CYSouvenirCard: View {
     }
 
     private var accessibilityText: String {
-        ([title, subtitle ?? ""] + stats.compactMap { $0.value }).filter { !$0.isEmpty }.joined(separator: "，")
+        LocaleDisplay.list([title, subtitle ?? ""] + stats.compactMap { $0.value }, locale: locale)
     }
 
     private var drag: some Gesture {

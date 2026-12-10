@@ -27,16 +27,19 @@ enum CYChapterGateVariant: String, Equatable {
     }
 }
 
-/// 1 → 一, 10 → 十, 12 → 十二, 20 → 二十, 35 → 三十五 (MP `gates.js chineseNo`).
+/// 1 → 一, 10 → 十, 12 → 十二, 20 → 二十, 35 → 三十五 (MP `gates.js chineseNo`): the zh-Hans spell-out numbering.
 enum CYChineseNumeral {
-    private static let digits = Array("零一二三四五六七八九")
+    private static let speller: NumberFormatter = {
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: "zh-Hans")
+        formatter.numberStyle = .spellOut
+        return formatter
+    }()
 
     static func text(_ value: Int) -> String {
         let n = max(0, value)
-        if n < 10 { return String(digits[n]) }
-        if n < 20 { return "十" + (n % 10 == 0 ? "" : String(digits[n % 10])) }
-        if n < 100 { return String(digits[n / 10]) + "十" + (n % 10 == 0 ? "" : String(digits[n % 10])) }
-        return String(n)
+        guard n < 100 else { return String(n) }
+        return speller.string(from: NSNumber(value: n)) ?? String(n)
     }
 }
 
@@ -213,16 +216,24 @@ struct CYGateBrush: View {
     @QuestifyReduceMotion private var reduceMotion
     @State private var written = 0
     @State private var sealed = false
+    @Environment(\.locale) private var locale
 
-    private var characters: [String] { Array("第" + CYChineseNumeral.text(max(1, number)) + "章").map(String.init) }
+    /// 「第三章」 one brush character at a time in Chinese; "Chapter 3" one word at a time in English.
+    private var characters: [String] {
+        let chinese = LocaleDisplay.isChinese(locale)
+        let numeral = chinese ? CYChineseNumeral.text(max(1, number)) : String(max(1, number))
+        let title = appLocalized("chapterGate.brush.title \(numeral)", locale: locale)
+        return chinese ? title.map(String.init) : title.split(separator: " ").map(String.init)
+    }
 
     var body: some View {
         let ink = look.colors.ink.swiftUIColor
         HStack(alignment: .bottom, spacing: CYSpacing.md) {
-            HStack(spacing: 2) {
+            HStack(spacing: LocaleDisplay.isChinese(locale) ? 2 : CYSpacing.sm) {
                 ForEach(Array(characters.enumerated()), id: \.offset) { index, character in
                     Text(verbatim: character)
-                        .font(CYGateBrushFont.kai(64))
+                        // English words are wider than the brush characters: a smaller size keeps "Chapter 12" on one line.
+                        .font(CYGateBrushFont.kai(LocaleDisplay.isChinese(locale) ? 64 : 44))
                         .foregroundStyle(ink)
                         .mask(alignment: .leading) {
                             Rectangle().scaleEffect(x: index < written || reduceMotion ? 1 : 0, anchor: .leading)

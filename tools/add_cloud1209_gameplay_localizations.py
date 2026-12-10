@@ -81,7 +81,31 @@ XFER = {
     'xmasHunt.done.home': ('Back to home', '回到首页'),
 }
 
-MERGE = {}
+MERGE = {
+    # 纸本 brush gate: 「第三章」 (zh numeral from CYChineseNumeral) / "Chapter 3".
+    'chapterGate.brush.title %@': ('Chapter %@', '第%@章'),
+    # 圣诞寻树 route row: distance · time · trees · paid stops.
+    'xmasHunt.route.summary %@ %@ %@': ('%1$@ walk · about %2$@ · %3$@', '走路 %1$@ · 约 %2$@ · %3$@'),
+    'xmasHunt.route.km %@': ('%@ km', '%@ 公里'),
+    'xmasHunt.route.trees %lld': ({'one': '%lld tree', 'other': '%lld trees'}, '%lld 棵树'),
+    'xmasHunt.route.paid %lld': ({'one': '%lld paid stop', 'other': '%lld paid stops'}, '含 %lld 处收费'),
+    'xmasHunt.duration.minutes %lld': ('%lld min', '%lld 分钟'),
+    'xmasHunt.duration.hours %@': ('%@ hr', '%@ 小时'),
+    # The prize on the Christmas card (prototype XM_PRIZE).
+    'xmasHunt.prize.title': ('Christmas postcard set', '圣诞限定明信片一套'),
+    'xmasHunt.prize.place': ('Partner stores', '活动合作门店'),
+    # Lookup tokens (never shown): landmark words that mark a rest place, item words that pick the item art.
+    'xmasHunt.restWord.mall': ('Mall', '商场'),
+    'xmasHunt.restWord.square': ('Plaza', '广场'),
+    'xmasHunt.restWord.centre': ('Center', '中心'),
+    'xmasHunt.restWord.complex': ('Shopping complex', '城'),
+    'xmasHunt.restWord.hub': ('Hub', '汇'),
+    'playkit.itemArt.cake': ('Cake', '糕'),
+    'playkit.itemArt.tea': ('Tea', '茶'),
+    'playkit.itemArt.charm': ('Charm', '护身符'),
+    'playkit.itemArt.plaster': ('Bandage', '创可贴'),
+    'playkit.itemArt.ticket': ('Ticket', '车票'),
+}
 
 PIECES = {}
 

@@ -223,9 +223,10 @@ extension EnvironmentValues {
 
 extension View {
     /// Enters theme play: the story reader, station sheet, games, HUD and in-play pop-ups. Every DS component in
-    /// this subtree takes the route look (colours, radius, cut, pop-up surface). A nil look keeps the legacy look.
+    /// this subtree takes the route look (colours, radius, cut, pop-up surface). A nil look keeps the legacy look: it also
+    /// clears a look inherited from a presenter (for example the 圣诞寻树 picker), so one topic's look never paints another.
     func cyThemePlay(_ look: CYThemeLook?) -> some View {
-        environment(\.cyInThemePlay, look != nil).cyThemeLook(look)
+        environment(\.cyInThemePlay, look != nil).environment(\.cyThemeLook, look).cyThemeLook(look)
     }
 
     /// Leaves theme play for a subtree shown from inside it (settlement, ranking, rating, share, passport, wallet,

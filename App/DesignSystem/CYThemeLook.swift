@@ -47,8 +47,10 @@ struct CYThemeLook: Equatable, Hashable {
     func resolved(chapterPalette raw: String?) -> CYThemeLook {
         guard !paletteSet else { return self }
         var next = self
+        // 圣诞 comes only from the topic look the server sends for the 圣诞寻树 topics, never from a chapter atmosphere:
+        // a chapter (or a look without a palette) can never fall back to XMAS.
         let chapter = raw.flatMap { Palette(rawValue: $0) } ?? .black
-        next.palette = chapter == .xmas && style != .stardust ? .black : chapter
+        next.palette = chapter == .xmas ? .black : chapter
         return next
     }
 

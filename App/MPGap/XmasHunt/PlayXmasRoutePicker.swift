@@ -62,6 +62,7 @@ struct PlayXmasRoutePicker: View {
     @State private var openTopic: Int?
     @State private var tappedTree: XmasTree?
     @QuestifyReduceMotion private var reduceMotion
+    @Environment(\.locale) private var locale
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -76,7 +77,10 @@ struct PlayXmasRoutePicker: View {
         .onAppear { camera = .rect(Self.rect(city.routes.flatMap { $0.line(in: city) })) }
         .cyFeedback(.select, trigger: selected)
         .navigationDestination(item: $openTopic) { id in
-            topicDestination?(id) ?? AnyView(EmptyView())
+            (topicDestination?(id) ?? AnyView(EmptyView()))
+                // The topic paints its own look (its server look_json); the picker's 圣诞 look must not carry over.
+                .environment(\.cyThemeLook, nil)
+                .environment(\.cyInThemePlay, false)
         }
     }
 
@@ -225,10 +229,7 @@ struct PlayXmasRoutePicker: View {
     }
 
     private func summary(_ route: XmasRoute) -> String {
-        var text = "走路 \(route.km.formatted(.number.precision(.fractionLength(0...1)))) 公里 · 约 \(XmasRouteStyle.duration(minutes: route.mins)) · \(city.trees(of: route).count) 棵树"
-        let paid = XmasRouteFacts.paidTrees(city: city, route: route).count
-        if paid > 0 { text += " · 含 \(paid) 处收费" }
-        return text
+        XmasRouteStyle.summary(city: city, route: route, locale: locale)
     }
 
     private func routeDetail(_ route: XmasRoute, index: Int) -> some View {

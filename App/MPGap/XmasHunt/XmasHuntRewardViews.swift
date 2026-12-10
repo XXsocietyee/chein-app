@@ -12,10 +12,13 @@ struct XmasFinaleFlow: View {
     let cityName: String
     let routeName: String
     var ending: String?
-    var prize = XmasPrize.standard
+    /// Nil: the standard prize in the reader's language.
+    var prize: XmasPrize? = nil
     let store: XmasCardStore
     var onAnotherRoute: (() -> Void)?
     let onHome: () -> Void
+    @Environment(\.locale) private var locale
+    private var shownPrize: XmasPrize { prize ?? .standard(locale: locale) }
 
     enum Stage { case garland, card, done }
     @State private var stage: Stage = .garland
@@ -31,7 +34,7 @@ struct XmasFinaleFlow: View {
                     .transition(.opacity)
             case .card:
                 if let record {
-                    XmasCardView(record: record, prize: prize) { advance(.done) }
+                    XmasCardView(record: record, prize: shownPrize) { advance(.done) }
                         .transition(.opacity)
                 }
             case .done:
@@ -54,7 +57,7 @@ struct XmasFinaleFlow: View {
     private func makeRecord() {
         guard record == nil else { return }
         let card = XmasCardRecord(serial: .make(), city: cityName, route: routeName, date: XmasCardRecord.dateText(Date()),
-                                  ending: ending, tiles: tiles, prize: prize.title)
+                                  ending: ending, tiles: tiles, prize: shownPrize.title)
         store.add(card)
         record = card
     }
@@ -65,7 +68,12 @@ struct XmasPrize: Equatable {
     let title: String
     let place: String
     let until: String
-    static let standard = XmasPrize(title: "圣诞限定明信片一套", place: "活动合作门店", until: "12 月 31 日")
+    /// 圣诞限定明信片一套 at the partner stores until 12月31日 / Christmas postcard set at partner stores until Dec 31.
+    static func standard(locale: Locale) -> XmasPrize {
+        XmasPrize(title: appLocalized("xmasHunt.prize.title", locale: locale),
+                  place: appLocalized("xmasHunt.prize.place", locale: locale),
+                  until: LocaleDisplay.monthDay(month: 12, day: 31, locale: locale) ?? "12/31")
+    }
 }
 
 /// A bauble pulls back to its size (soft spring), the greeting holds, then the night's trees hang on the garland one
@@ -184,8 +192,11 @@ struct XmasTileImage: View {
 /// 领取码; 保存到相册 / 发给朋友 / 收好了.
 struct XmasCardView: View {
     let record: XmasCardRecord
-    var prize = XmasPrize.standard
+    /// Nil: the standard prize in the reader's language.
+    var prize: XmasPrize? = nil
     let onKeep: () -> Void
+    @Environment(\.locale) private var locale
+    private var shownPrize: XmasPrize { prize ?? .standard(locale: locale) }
     @QuestifyReduceMotion private var reduceMotion
     @State private var whole = false
     @State private var saveState: SaveState = .idle
@@ -234,9 +245,9 @@ struct XmasCardView: View {
     private var prizeBlock: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x1) {
             Text("xmasHunt.card.prizeKicker").cyText(.caption).foregroundStyle(.secondary)
-            Text(verbatim: prize.title).cyText(.cardTitle)
+            Text(verbatim: shownPrize.title).cyText(.cardTitle)
             HStack(spacing: CYDS.Space.x1) {
-                Text("xmasHunt.card.prizeWhere \(prize.place) \(prize.until)").cyText(.meta)
+                Text("xmasHunt.card.prizeWhere \(shownPrize.place) \(shownPrize.until)").cyText(.meta)
                 Text(verbatim: record.serial.code).cyText(.meta, weight: .bold, monospacedDigit: true)
                     .textSelection(.enabled)
                     .accessibilityIdentifier("xmasHunt.card.code")

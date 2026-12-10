@@ -21,7 +21,9 @@ enum CYThemeEdge {
         case "MOSS", "": name = "DEFAULT"
         default: name = raw
         }
-        return CYThemeLook.Palette(rawValue: name) ?? .black
+        // A mood never picks 圣诞: that palette comes only from a 圣诞寻树 topic look.
+        let palette = CYThemeLook.Palette(rawValue: name) ?? .black
+        return palette == .xmas ? .black : palette
     }
 
     /// Keep the topic look's style when one is already in the environment.

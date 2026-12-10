@@ -70,11 +70,17 @@ struct XmasTree: Codable, Identifiable, Equatable, Hashable {
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lng) }
     /// The short name before 「 · 」.
     var shortName: String { name.components(separatedBy: " · ").first ?? name }
+    /// Words in a landmark's (Chinese) server name that make it a rest place: 商场 / 广场 / 中心 / 城 / 汇. Lookup tokens
+    /// on server data, never shown; each maps to its catalog key (i18n r2 token form).
+    static let restWords: KeyValuePairs<String, String> = [
+        "商场": "xmasHunt.restWord.mall", "广场": "xmasHunt.restWord.square", "中心": "xmasHunt.restWord.centre",
+        "城": "xmasHunt.restWord.complex", "汇": "xmasHunt.restWord.hub",
+    ]
     /// Prototype `xmRest`: a place where a family can sit down, warm up or find a toilet.
     var isRestPlace: Bool {
         switch kind {
         case "mall", "hotel", "market", "shop", "cafe": return true
-        case "landmark": return ["商场", "广场", "中心", "城", "汇"].contains { name.contains($0) }
+        case "landmark": return Self.restWords.contains { name.contains($0.key) }
         default: return false
         }
     }
@@ -117,9 +123,26 @@ enum XmasRouteStyle {
     static var colors: [UInt32] { CYXmasTone.routeHex }
     static func color(at index: Int) -> UInt32 { colors[((index % colors.count) + colors.count) % colors.count] }
     static func letter(at index: Int) -> String { String(UnicodeScalar(UInt8(65 + max(0, min(index, 25))))) }
-    /// Prototype `xmHm`: minutes, or half hours from 90 minutes on.
-    static func duration(minutes: Int) -> String {
-        minutes >= 90 ? "\((Double(minutes) / 30).rounded() / 2) 小时".replacingOccurrences(of: ".0 ", with: " ") : "\(minutes) 分钟"
+    /// Prototype `xmHm`: minutes, or half hours from 90 minutes on (「45 分钟」「1.5 小时」 / "45 min", "1.5 hr").
+    static func duration(minutes: Int, locale: Locale) -> String {
+        guard minutes >= 90 else { return appLocalized("xmasHunt.duration.minutes \(minutes)", locale: locale) }
+        let hours = LocaleDisplay.number((Double(minutes) / 30).rounded() / 2, fractionDigits: 0...1, locale: locale)
+        return appLocalized("xmasHunt.duration.hours \(hours)", locale: locale)
+    }
+
+    /// The route row's one line: 「走路 2.4 公里 · 约 1.5 小时 · 5 棵树 · 含 1 处收费」 / "2.4 km walk · about 1.5 hr · 5 trees · 1 paid stop"
+    /// (miles in the US, `LocaleDisplay`).
+    static func summary(city: XmasCity, route: XmasRoute, locale: Locale) -> String {
+        let kilometres = LocaleDisplay.number(route.km, fractionDigits: 0...1, locale: locale)
+        let distance = LocaleDisplay.distanceArgument(meters: route.km * 1000,
+                                                      zhText: appLocalized("xmasHunt.route.km \(kilometres)", locale: locale),
+                                                      locale: locale)
+        let trees = appLocalized("xmasHunt.route.trees \(city.trees(of: route).count)", locale: locale)
+        let walk = duration(minutes: route.mins, locale: locale)
+        var text = appLocalized("xmasHunt.route.summary \(distance) \(walk) \(trees)", locale: locale)
+        let paid = XmasRouteFacts.paidTrees(city: city, route: route).count
+        if paid > 0 { text += " · " + appLocalized("xmasHunt.route.paid \(paid)", locale: locale) }
+        return text
     }
 }
 

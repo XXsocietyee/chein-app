@@ -136,15 +136,20 @@ struct CYStopRecapList: View {
 enum PlayXferArt {
     static let base = "https://chengyin-oss.oss-cn-shanghai.aliyuncs.com/upload/xfer-20261207/"
 
-    private static let items: [(keys: [String], file: String)] = [
-        (["糕"], "cake"), (["茶"], "tea"), (["护身符", "平安符", "符"], "charm"),
-        (["创可贴", "创口贴", "膏药"], "plaster"), (["车票", "船票", "旧票"], "ticket"),
+    /// MP `itemArtFor` words in the (Chinese) item name, in match order. Lookup tokens on server data, never shown; each
+    /// maps to its catalog key (i18n r2 token form), whose last part is the art file.
+    private static let items: KeyValuePairs<String, String> = [
+        "糕": "playkit.itemArt.cake", "茶": "playkit.itemArt.tea",
+        "护身符": "playkit.itemArt.charm", "平安符": "playkit.itemArt.charm", "符": "playkit.itemArt.charm",
+        "创可贴": "playkit.itemArt.plaster", "创口贴": "playkit.itemArt.plaster", "膏药": "playkit.itemArt.plaster",
+        "车票": "playkit.itemArt.ticket", "船票": "playkit.itemArt.ticket", "旧票": "playkit.itemArt.ticket",
     ]
 
     /// MP `itemArtFor`: item name → still URL.
     static func item(named name: String) -> URL? {
-        guard let hit = items.first(where: { entry in entry.keys.contains { name.contains($0) } }) else { return nil }
-        return URL(string: base + "items/" + hit.file + ".png")
+        guard let hit = items.first(where: { name.contains($0.key) }),
+              let file = hit.value.split(separator: ".").last else { return nil }
+        return URL(string: base + "items/" + String(file) + ".png")
     }
 
     /// MP `PET_KIND` (prototype `character.js` CHAR_KIND): five outfits by topic, the cat elsewhere.

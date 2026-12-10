@@ -43,7 +43,7 @@ enum XmasHuntFixtures {
 
     static var card: XmasCardRecord {
         XmasCardRecord(serial: XmasCardSerial(number: "No.42817", code: "K7QD-3MZP"), city: city.name, route: city.routes[0].name,
-                       date: "2026.12.24", ending: "示例结局", tiles: tiles, prize: XmasPrize.standard.title)
+                       date: "2026.12.24", ending: "示例结局", tiles: tiles, prize: XmasPrize.standard(locale: Locale(identifier: "zh-Hans")).title)
     }
 
     static var store: XmasCardStore {
