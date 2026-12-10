@@ -681,6 +681,12 @@ struct ClubGovernanceReadView: View {
                         .accessibilityIdentifier("club.gov.loading")
                         .padding(.horizontal, CYDS.Space.pageX)
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                } else if loading, operation == .topicOverview, snapshot == nil {
+                    // pp3 (MP topic-detail wxml:23): the first topic read is a detail skeleton, 正在加载活动详情.
+                    CYSkeleton(variant: .detail, label: "club.topic.loading")
+                        .accessibilityIdentifier("club.gov.loading")
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 } else if loading {
                     // k60-states F8 (P42): the shared club governance read host loads with row placeholders, not a spinner.
                     CYSkeleton(variant: .row, label: "club.loading")
@@ -2023,7 +2029,6 @@ struct ClubGovernanceReadView: View {
                                         .buttonStyle(.plain)
                                         .accessibilityIdentifier("club.topic.more.rules")
                                     }
-                                    CYGroupedSectionCard { link(.topicSettings); Divider().overlay(CYDS.Tone.hairline); link(.topicStats); Divider().overlay(CYDS.Tone.hairline); enrollmentLink(focusTopicID: scope.topicID) }
                                     // CLB-r9-topic-detail-02 / CLB-G12 (MP topic-detail wxml:426-500): one 更多; 编辑主题内容 (fabu ?id),
                                     // 确认终价 while pricing (lifecycle 2, organiser's canDirect), 承接审核 with canReviewChapterApplications.
                                     if let topicID = scope.topicID, scope.clubID != nil, canDirect || stats["canReviewChapterApplications"] == .bool(true) {
@@ -2054,6 +2059,9 @@ struct ClubGovernanceReadView: View {
                                         }
                                         .accessibilityIdentifier("club.topic.more")
                                     }
+                                    // pp3 (MP topic-detail wxml:474-540): 编辑主题内容 / 确认终价 / 承接审核 lead the settings block, then the
+                                    // switches + 结束主题 (活动设置); 活动数据 and 报名名册 are native extras after them.
+                                    CYGroupedSectionCard { link(.topicSettings); Divider().overlay(CYDS.Tone.hairline); link(.topicStats); Divider().overlay(CYDS.Tone.hairline); enrollmentLink(focusTopicID: scope.topicID) }
                                 }
                                 .padding(.top, CYDS.Space.x3)
                                 .padding(.bottom, CYDS.Space.x8)
@@ -2092,9 +2100,10 @@ struct ClubGovernanceReadView: View {
                     ClubTopicStoryCard(value: value, nodeCount: stats["nodeCount"].int)
                 }.accessibilityIdentifier("club.gov.openStory")
             } header: { Text("club.topic.card.title") }
-            // mp-club r3 (MP topic-detail wxml:134): 接下来 appears only when there are sessions (no empty placeholder);
-            // the 管理场次 link keeps the section for those who may add one.
-            if !(value["activityList"].array ?? []).isEmpty || (scope.clubID != nil && stats["canManageSessions"] == .bool(true)) {
+            // mp-club r3 (MP topic-detail wxml:134): 接下来 appears only when there are sessions (no empty placeholder).
+            // pp3 (MP topic-detail wxml:133): 接下来 is drawn only when the topic has sessions; with none, the bottom
+            // primary becomes 去开场 and the 暂无场次 note sits above the bar (sessionHint, below).
+            if !(value["activityList"].array ?? []).isEmpty {
             Section {
                 let sessions = value["activityList"].array ?? []
                 let groupCodePage = ClubGroupCodePage.project(value: value, scope: scope, capability: .init(permissions: snapshot.permissions, scope: scope))
@@ -2135,10 +2144,7 @@ struct ClubGovernanceReadView: View {
                         // control lives on the director page (ROUTE), so no per-session rows here.
                     }
                 }
-            } header: { Text("club.topic.upcoming") } footer: {
-                // CLB-r11-topic-detail-02 (MP topic-detail/index.js:419, wxml:316): paidSessionsBlocked → paymentNotice.
-                if stats["paidSessionsBlocked"] == .bool(true) { Text("club.topic.paidSessionsBlocked") }
-            }
+            } header: { Text("club.topic.upcoming") }
             }
             }
             ClubTerminalSessionEntry(snapshot: snapshot, context: terminalContext, snapshotGeneration: terminalGeneration,
@@ -2151,6 +2157,21 @@ struct ClubGovernanceReadView: View {
             if let activityID = scope.activityID, canDirect {
                 topicOpsTimeRow(activityID: activityID, sessions: value["activityList"].array ?? [], ended: topicDisplay.state == .ended)
                 ClubTopicDirectorEmbeddedMount(activityID: activityID, topicID: scope.topicID)
+            }
+            // pp3 (MP topic-detail wxml:311-313): sessionHint (暂无场次 when the primary is 去开场) and the paymentNotice
+            // (CLB-r11-topic-detail-02, index.js:465 paidSessionsBlocked) are page notes after the director block.
+            if topicPrimaryPlan(state: ClubTopicDetailPort.stateKey(value), stats: stats, sessions: value["activityList"].array ?? []) == .openSession {
+                Text("topic.noTickets")
+                    .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .accessibilityIdentifier("club.topic.sessionHint")
+            }
+            if stats["paidSessionsBlocked"] == .bool(true) {
+                Text("club.topic.paidSessionsBlocked")
+                    .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .accessibilityIdentifier("club.topic.paymentNotice")
             }
             // CLB-topic-detail-02: the phase primary is the pinned footer (`topicPrimaryFooter`), not the last row.
         
@@ -2249,13 +2270,8 @@ struct ClubGovernanceReadView: View {
                 if value["canManage"] == .bool(true) {
                     // CLB-topic-detail-06 (MP topic-detail/index.wxml:503-530): three inline switches, not a pushed form.
                     ClubTopicSettingsInlineToggles(value: value, scope: scope, coordinator: coordinator)
-                    // mp-club r3 pass 8 (MP topic-detail wxml:648 topic-name, club-topic-end-confirm js observers): the topic name
-                    // heads the 结束主题 confirm. Display only: the draft keeps just the cancellationEpoch anchor.
-                    edit(.endTopic, seed: ["cancellationEpoch": value["cancellationEpoch"], "topicName": value["topicName"]])
-                    // G2 pages-ops (MP topic-detail/index.wxml:535,539): row sub line + foot under 结束主题.
-                    Text("club.gov.endTopic.subtitle").font(.footnote).foregroundStyle(.secondary)
-                    Text("club.gov.endTopic.footer").font(.footnote).foregroundStyle(.secondary)
                 }
+                // pp3 (MP topic-detail wxml:505-539): the chapter rows follow the 开放商家承接 switch and come before 结束主题.
                 Section("club.gov.chapters") { ForEach(Array((value["chapters"].array ?? []).enumerated()), id: \.offset) { _, row in
                     ClubGovernanceFactRows(value: row, fields: ["name", "category", "recruiting", "merchantCount", "finishTime"])
                     if let id = row["chapterId"].int, value["canManage"] == .bool(true) {
@@ -2263,6 +2279,14 @@ struct ClubGovernanceReadView: View {
                         edit(.chapterRecruit, scope: target); edit(.chapterFinish, scope: target)
                     }
                 } }
+                if value["canManage"] == .bool(true) {
+                    // mp-club r3 pass 8 (MP topic-detail wxml:648 topic-name, club-topic-end-confirm js observers): the topic name
+                    // heads the 结束主题 confirm. Display only: the draft keeps just the cancellationEpoch anchor.
+                    edit(.endTopic, seed: ["cancellationEpoch": value["cancellationEpoch"], "topicName": value["topicName"]])
+                    // G2 pages-ops (MP topic-detail/index.wxml:535,539): row sub line + foot under 结束主题.
+                    Text("club.gov.endTopic.subtitle").font(.footnote).foregroundStyle(.secondary)
+                    Text("club.gov.endTopic.footer").font(.footnote).foregroundStyle(.secondary)
+                }
             }
             if operation == .topicCustomers {
                 ClubGovernanceFactRows(value: value, fields: ["soldCount", "pendingCount", "verifiedCount"], showUnknown: true)
@@ -3019,16 +3043,19 @@ struct ClubGovernanceEventView: View {
                 } else { Text("club.story.noStory").cyText(.meta).foregroundStyle(CYDS.Tone.text2) }
             }
         }
+        // MP topic-story wxml:85-88: the title 本章玩法 with the count 「N 个」 on the trailing side; pp3: like 本章剧情,
+        // the section head sits above its card, not inside it.
+        HStack {
+            Text("club.story.chapterPlaysTitle")
+            Spacer(minLength: 0)
+            Text("club.story.playCount \(chapter.gameplay.count)")
+        }
+        .cyText(.meta, weight: .semibold)
+        .foregroundStyle(CYDS.Tone.text2)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        .padding(.horizontal, CYDS.Space.pageX)
         CYGroupedSectionCard {
-            // MP topic-story wxml:85-88: the title 本章玩法 with the count 「N 个」 on the trailing side.
-            HStack {
-                Text("club.story.chapterPlaysTitle")
-                Spacer(minLength: 0)
-                Text("club.story.playCount \(chapter.gameplay.count)")
-            }
-            .cyText(.meta, weight: .semibold)
-            .foregroundStyle(CYDS.Tone.text2)
-            .accessibilityElement(children: .combine)
             if chapter.gameplay.isEmpty {
                 ClubStoryEmptyState(title: "club.story.noPlays", detail: "club.story.awaitingPlays")
             }
