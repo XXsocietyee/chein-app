@@ -81,6 +81,10 @@ public struct TopicSummary: Decodable, Equatable, Identifiable {
     public var favoriteCategoryText: String? {
         categoryNames.isEmpty ? nil : categoryNames.joined(separator: " · ")
     }
+    /// MP `feed-card.js` `feedTags` (topic list): category names except the 城市漫步 wire category, at most two.
+    public var topicListFeedTags: [String] {
+        Array(categoryNames.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty && $0 != "城市漫步" }.prefix(2))
+    }
     private struct CategoryLabel: Decodable {
         let categoryName: String?
         init(from decoder: Decoder) throws {
