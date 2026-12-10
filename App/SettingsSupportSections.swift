@@ -146,7 +146,7 @@ import UIKit
             }
         }
         .scrollContentBackground(.hidden)
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .cyPageTitle("settingsNative.sound.title")
         .cyTransparentEdgeNav()
         .themeDomain(.player)
@@ -198,7 +198,7 @@ import UIKit
             .listRowBackground(CYDS.Tone.card)
         }
         .scrollContentBackground(.hidden)
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .navigationTitle(Text(LocalizedStringKey(feature.titleKey)))
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()

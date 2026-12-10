@@ -49,7 +49,7 @@ enum SettingsSupportSafetyCopy {
             .listRowBackground(CYDS.Tone.card)
         }
         .scrollContentBackground(.hidden)
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .navigationTitle(Text("settings.supportSafety.title"))
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()

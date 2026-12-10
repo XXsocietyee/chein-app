@@ -133,70 +133,64 @@ struct PhoneSignInForm<AppleContent: View>: View {
     @State private var shakes = 0
     private enum Field { case phone, code }
 
-    /// Native r2: a grouped Form on OLED dark canvas with Revolut 4-state phone field and 3+3 OTP boxes;
-    /// validation and status sit in the section footer; the page title is the navigation bar's.
+    /// Liquid Dark (std-refs 1694/1709, Revolut "Check your messages"): black canvas with one ambient glow, large left
+    /// title + subtitle, country chip + capsule phone field, 3-dash-3 code cells, status under the fields, and the one
+    /// white sign-in capsule pinned above the safe area / keyboard. The legal note sits right above that button.
     var body: some View {
-        Form {
-            if phoneEnabled {
-                Section {
-                    HStack(alignment: .top, spacing: CYDS.Space.x2) {
-                        countryMenu
-                        phoneInput
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                if phoneEnabled {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                        HStack(alignment: .top, spacing: CYDS.Space.x2) {
+                            countryMenu
+                            phoneInput
+                        }
+                        sendButton
+                        if !(smsSent || !code.isEmpty || issueKey != nil) { status }
                     }
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    sendButton
-                        .listRowBackground(CYDS.Tone.card)
-                } header: {
-                    Text("auth.phone.subtitle").textCase(nil)
-                } footer: {
-                    if !(smsSent || !code.isEmpty || issueKey != nil) { status }
-                }
-                if smsSent || !code.isEmpty || issueKey != nil {
-                    Section {
-                        codeField
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
-                    } header: {
-                        Text("auth.phone.codeHint").textCase(nil)
-                    } footer: {
-                        status
+                    if smsSent || !code.isEmpty || issueKey != nil {
+                        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                            Text("auth.phone.codeHint")
+                                .cyText(.label)
+                                .foregroundStyle(CYDS.Tone.text2)
+                            codeField
+                            status
+                        }
                     }
-                }
-                Section {
-                    primary
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                }
-                if showsApple {
-                    Section {
-                        apple()
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
-                    } header: {
-                        Text("auth.phone.or").textCase(nil)
+                    if showsApple {
+                        VStack(alignment: .center, spacing: CYDS.Space.x3) {
+                            Text("auth.phone.or")
+                                .cyText(.bodyCompact)
+                                .foregroundStyle(CYDS.Tone.text2)
+                            apple()
+                        }
+                        .frame(maxWidth: .infinity)
                     }
+                } else if issueKey != nil {
+                    // Owner 11-28 04:30: no regional "not available" notice; a gated phone channel renders nothing (P27).
+                    status
                 }
-            } else if issueKey != nil {
-                // Owner 11-28 04:30: no regional "not available" notice; a gated phone channel renders nothing (P27).
-                Section {} footer: { status }
-            }
-            if notConfigured {
-                Section {
+                if notConfigured {
                     Label("auth.notConfigured", systemImage: "info.circle")
+                        .cyText(.bodyCompact)
                         .foregroundStyle(CYDS.Tone.text2)
-                        .listRowBackground(CYDS.Tone.card)
                 }
             }
-            if showsLegalFootnote {
-                Section {} footer: { legalFootnote }
+            .cyText(.bodyCompact)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x3)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .cyLargeTitle("auth.channels.phoneTitle", subtitle: "auth.phone.subtitle")
+        .cyBottomCTA {
+            VStack(spacing: CYDS.Space.x3) {
+                if showsLegalFootnote { legalFootnote }
+                if phoneEnabled { primary }
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .cyTransparentEdgeNav()
-        .scrollDismissesKeyboard(.interactively)
-        .navigationTitle(Text("auth.channels.phoneTitle"))
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: code) { _, value in
             let digits = String(value.filter { $0.isASCII && $0.isNumber }.prefix(6))
@@ -272,12 +266,14 @@ struct PhoneSignInForm<AppleContent: View>: View {
             let remaining = cooldownUntil == nil ? cooldown
                 : AuthChannelCoordinator.smsCooldownRemaining(until: cooldownUntil, now: context.date)
             Button { focus = nil; onSend() } label: {
-                HStack(spacing: 6) {
-                    if isSending { ProgressView() }
+                Group {
                     if remaining > 0 { Text("auth.phone.resendIn \(remaining)").monospacedDigit() }
                     else { Text(hasSentBefore ? "auth.channels.resendCode" : "auth.channels.sendCode") }
                 }
+                .frame(maxWidth: .infinity)
             }
+            // std-refs §5: secondary capsule; the spinner replaces the label while the code is being sent (1689).
+            .buttonStyle(.cy(.secondary, busy: isSending))
             .disabled(!canSend(cooldown: remaining))
             .accessibilityIdentifier("auth.channels.sendCode")
         }
@@ -286,7 +282,7 @@ struct PhoneSignInForm<AppleContent: View>: View {
     private var hasError: Bool { issueKey != nil && !issueIsSoft }
 
     private var codeField: some View {
-        CYRevolutOTPField(code: $code, length: 6)
+        CYCodeField(code: $code, length: 6)
             .focused($focus, equals: .code)
             .disabled(locked)
             .accessibilityIdentifier("auth.channels.code")
@@ -317,13 +313,19 @@ struct PhoneSignInForm<AppleContent: View>: View {
     }
 
     private var legalFootnote: some View {
+        // std-refs §5: the legal line above the pinned CTA, 13 pt text2 centred, links in `Tone.link`.
         VStack(spacing: 4) {
-            Text("auth.channels.legalConsent").multilineTextAlignment(.center)
+            Text("auth.channels.legalConsent")
+                .cyText(.label)
+                .foregroundStyle(CYDS.Tone.text2)
+                .multilineTextAlignment(.center)
             HStack(spacing: 16) {
                 Button("auth.channels.userAgreement") { focus = nil; onAgreement?() }.disabled(onAgreement == nil)
                 Button("auth.channels.privacyPolicy") { focus = nil; onPrivacy?() }.disabled(onPrivacy == nil)
             }
             .buttonStyle(.plain)
+            .cyText(.label)
+            .foregroundStyle(CYDS.Tone.link)
             .frame(minHeight: 44)
         }
         .frame(maxWidth: .infinity)
