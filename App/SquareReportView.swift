@@ -35,10 +35,9 @@ extension EnvironmentValues {
             : appLocalized("squareReport.title", locale: locale)
     }
     private var confirmBody: String {
-        ChannelCopy.text(
-            isComment ? "确认举报这条评论？举报后将提交平台审核。" : "确认举报这条内容？举报后将提交平台审核。",
-            isComment ? "Report this comment? It will be sent for platform review." : "Report this content? It will be sent for platform review.",
-            locale: locale)
+        isComment
+            ? ChannelCopy.text("确认举报这条评论？举报后将提交平台审核。", "Report this comment? It will be sent for platform review.", locale: locale)
+            : ChannelCopy.text("确认举报这条内容？举报后将提交平台审核。", "Report this content? It will be sent for platform review.", locale: locale)
     }
     var body: some View {
         Group {
