@@ -493,21 +493,18 @@ extension OfficialEventDetailView {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("gap.signup.storageError")
             }
-            if case .busy? = signupFlow?.phase {
-                ProgressView { Text("playerGap.signup.busy") }
-                    .frame(maxWidth: .infinity, minHeight: CYDS.Size.button)
-                    .accessibilityIdentifier("gap.signup.busy")
-            } else {
-                Button {
-                    beginFreeSignup(event: event)
-                } label: {
-                    Text(LocalizedStringKey(OfficialDetailCTA.signup.key))
-                        .frame(maxWidth: .infinity)
+            let busy: Bool = { if case .busy? = signupFlow?.phase { return true }; return false }()
+            Button {
+                beginFreeSignup(event: event)
+            } label: {
+                CYBusyLabel(busy: busy) {
+                    Text(busy ? LocalizedStringKey("playerGap.signup.busy") : LocalizedStringKey(OfficialDetailCTA.signup.key))
                 }
-                .buttonStyle(.cy(.primary))
-                .disabled(!freeSignupCanStart)
-                .accessibilityIdentifier("gap.signup.submit")
+                .frame(maxWidth: .infinity)
             }
+            .buttonStyle(.cy(.primary))
+            .disabled(!freeSignupCanStart)
+            .accessibilityIdentifier(busy ? "gap.signup.busy" : "gap.signup.submit")
         }
     }
 
