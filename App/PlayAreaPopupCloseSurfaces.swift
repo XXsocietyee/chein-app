@@ -643,11 +643,15 @@ struct PlayCloseResultSheet: View {
 
     // MARK: Organizer — pages/activity/components/event-attendance (organizer=true)
 
-    private static let organizerFields: [(key: String, label: String)] = [
-        ("phone", "公开值班电话"), ("role", "值班岗位"), ("backupPhone", "备用电话（选填）"), ("backupRole", "备用岗位"),
-        ("dutyStart", "值班开始（北京时间 YYYY-MM-DDTHH:mm）"), ("dutyEnd", "值班结束（北京时间 YYYY-MM-DDTHH:mm）"),
-        ("meetingName", "集合点名称"), ("meetingAddress", "集合点地址"), ("latitude", "纬度"), ("longitude", "经度"),
-        ("checkinOpenAt", "签到开始（北京时间 YYYY-MM-DDTHH:mm）"), ("checkinCloseAt", "签到结束（北京时间 YYYY-MM-DDTHH:mm）")
+    private static let organizerFields: [(key: String, zh: String, en: String)] = [
+        ("phone", "公开值班电话", "Public duty phone"), ("role", "值班岗位", "Duty post"),
+        ("backupPhone", "备用电话（选填）", "Backup phone (optional)"), ("backupRole", "备用岗位", "Backup post"),
+        ("dutyStart", "值班开始（北京时间 YYYY-MM-DDTHH:mm）", "Duty starts (Beijing time, YYYY-MM-DDTHH:mm)"),
+        ("dutyEnd", "值班结束（北京时间 YYYY-MM-DDTHH:mm）", "Duty ends (Beijing time, YYYY-MM-DDTHH:mm)"),
+        ("meetingName", "集合点名称", "Meeting point name"), ("meetingAddress", "集合点地址", "Meeting point address"),
+        ("latitude", "纬度", "Latitude"), ("longitude", "经度", "Longitude"),
+        ("checkinOpenAt", "签到开始（北京时间 YYYY-MM-DDTHH:mm）", "Check-in opens (Beijing time, YYYY-MM-DDTHH:mm)"),
+        ("checkinCloseAt", "签到结束（北京时间 YYYY-MM-DDTHH:mm）", "Check-in closes (Beijing time, YYYY-MM-DDTHH:mm)")
     ]
     private static let organizerTimes: Set<String> = ["dutyStart", "dutyEnd", "checkinOpenAt", "checkinCloseAt"]
 
@@ -662,7 +666,7 @@ struct PlayCloseResultSheet: View {
                     retryTitle: nil,
                     retryText: Text(verbatim: PlayCloseCopy.text("重试读取", "Read again", locale)),
                     retryIdentifier: "attendance.organizer.retry",
-                    onRetry: { Task { await load() } }
+                    onRetry: { _ = Task { await load() } }
                 )
             } else if let snapshot {
                 Text(verbatim: dutyLabel(snapshot.dutyState))
@@ -698,7 +702,7 @@ struct PlayCloseResultSheet: View {
                     Text(verbatim: snapshot.receivingReason)
                 }
                 ForEach(Self.organizerFields, id: \.key) { field in
-                    CYField(label: PlayCloseCopy.text(field.label, field.label, locale), text: formBinding(field.key), isDisabled: busy)
+                    CYField(label: PlayCloseCopy.text(field.zh, field.en, locale), text: formBinding(field.key), isDisabled: busy)
                 }
                 Toggle(isOn: $publicConfirmed) {
                     Text(verbatim: PlayCloseCopy.text("我已确认以上岗位电话可公开，并负责其有效性",
@@ -770,14 +774,14 @@ struct PlayCloseResultSheet: View {
 
     private func dutyWindow(_ snapshot: OfficialAttendanceSnapshot) -> String {
         guard let start = snapshot.dutyStartMs, let end = snapshot.dutyEndMs else { return "" }
-        return "\(beijingStamp(start)) 至 \(beijingStamp(end))"
+        return PlayCloseCopy.text("\(beijingStamp(start)) 至 \(beijingStamp(end))", "\(beijingStamp(start)) to \(beijingStamp(end))", locale)
     }
 
     private func checkinWindow(_ snapshot: OfficialAttendanceSnapshot) -> String {
         guard let start = snapshot.checkinOpenAtMs, let end = snapshot.checkinCloseAtMs else {
             return PlayCloseCopy.text("尚未配置", "Not set yet", locale)
         }
-        return "\(beijingStamp(start)) 至 \(beijingStamp(end))"
+        return PlayCloseCopy.text("\(beijingStamp(start)) 至 \(beijingStamp(end))", "\(beijingStamp(start)) to \(beijingStamp(end))", locale)
     }
 
     private func beijingStamp(_ ms: Double) -> String {
