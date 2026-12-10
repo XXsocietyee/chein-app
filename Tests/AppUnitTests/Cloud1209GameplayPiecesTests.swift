@@ -12,11 +12,11 @@ import SwiftUI
         super.tearDown()
     }
 
-    func testFlagIsOffByDefault() {
+    func testFlagIsOnByDefault() {
         UserDefaults.standard.removeObject(forKey: flagKey)
-        XCTAssertFalse(NativeR2Flags.gameplayPieces)
-        UserDefaults.standard.set(true, forKey: flagKey)
         XCTAssertTrue(NativeR2Flags.gameplayPieces)
+        UserDefaults.standard.set(false, forKey: flagKey)
+        XCTAssertFalse(NativeR2Flags.gameplayPieces)
     }
 
     func testLineEntranceDurations() {

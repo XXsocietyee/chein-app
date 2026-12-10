@@ -6,9 +6,9 @@ import QuestifyCore
 #endif
 
 extension NativeR2Flags {
-    /// 迷雾 Mist v2 on the live roam screen (narrow fog, streets, loops, riddles, pocket). Default off;
-    /// `-nativeR2.mistV2 YES` (or a stored `true`) turns it on. Off: the roam screen is unchanged.
-    static var mistV2: Bool { isEnabled("nativeR2.mistV2", default: false) }
+    /// 迷雾 Mist v2 on the live roam screen (narrow fog, streets, loops, riddles, pocket). Default ON since 12-10;
+    /// `-nativeR2.mistV2 NO` (or a stored `false`) turns it off.
+    static var mistV2: Bool { isEnabled("nativeR2.mistV2", default: true) }
 }
 
 /// The city's street data (`MistStreets.json` in the app bundle, schema `MistStreetCatalog`, built offline by
