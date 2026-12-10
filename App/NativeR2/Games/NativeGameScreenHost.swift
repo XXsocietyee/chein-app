@@ -184,7 +184,8 @@ extension PlayKitScreen {
         }
         // MP accusation: the kit owns its bar — 指认 X while investigating, nothing while 结果确认中, 继续 at the ending.
         if accusationProjection != nil { return model.isCurrent ? nativeChildSubmit : nil }
-        if presentation != .inline, nativeShowsContinue {
+        // Predict keeps 已经选了 after a pick. 继续故事 is outside that button.
+        if presentation != .inline, nativeShowsContinue, !nativePredictHoldsItsButton {
             // MP compare: 继续 (not 继续故事) once marked right or out of tries.
             return NativeGameSubmit(title: Text(kind == .compare ? "playkit.hangman.continue" : "playkit.story.continue"), enabled: true,
                                     identifier: "playkit.story.continue", action: { dismiss() })
@@ -538,20 +539,7 @@ extension PlayKitScreen {
         switch kind {
         case .qa: return accusationProjection != nil ? nativeChildSubmit : nativeQASubmit
         case .trueFalse, .imageGuess: return nativeKitSubmitC
-        case .predict:
-            // MP: after the pick the button stays as a disabled 已经选了.
-            if let mine = raw["myOptionKey"].text, !mine.isEmpty {
-                return NativeGameSubmit(title: Text("playkit.predict.committed"), enabled: false,
-                                        identifier: "playkit.predict.committed", action: {})
-            }
-            if raw["skipped"].bool == true { return nil }
-            // MP: a closed round the player never picked in offers only 不选，继续 (SKIP_CLOSED_PREDICT).
-            if raw["closed"].bool == true {
-                return nativeSubmit("SKIP_CLOSED_PREDICT", [:], valid: true, title: Text("playkit.predict.skip"),
-                                    identifier: "playkit.predict.skip")
-            }
-            return nativeSubmit("SUBMIT_PREDICT", ["optionKey": .string(selected.first ?? "")], valid: !selected.isEmpty,
-                                title: Text("playkit.predict.commit"))
+        case .predict: return nativePredictSubmit
         case .estimate: return nativeEstimateSubmit
         case .pricePair:
             guard !projection.complete else { return nil }

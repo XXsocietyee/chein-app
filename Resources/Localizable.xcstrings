@@ -246424,6 +246424,23 @@
         }
       }
     },
+    "playkit.predict.seal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picked"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选"
+          }
+        }
+      }
+    },
     "playkit.predict.skip" : {
       "extractionState" : "manual",
       "localizations" : {
