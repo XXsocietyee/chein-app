@@ -198,12 +198,15 @@ private func passportDuration(_ seconds: Int, locale: Locale) -> String {
 @MainActor struct RoamPassportRecordView: View {
     let reader: any RoamPassportHistoryReading
     let owner: RoamPassportHistoryOwner
+    /// Local archive for the same session. The live page shows 分享足迹卡 only when that supplement exists.
+    let localReader: (any RoamExperienceReading)?
     @State private var model: RoamPassportRecordCoordinator
+    @State private var showShare = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     init(reader: any RoamPassportHistoryReading, sessionID: String, localReader: (any RoamExperienceReading)? = nil, owner: RoamPassportHistoryOwner? = nil) {
-        self.reader = reader; self.owner = owner ?? .init(reader)
+        self.reader = reader; self.localReader = localReader; self.owner = owner ?? .init(reader)
         _model = State(initialValue: .init(reader: reader, sessionID: sessionID, localReader: localReader))
     }
     var body: some View {
@@ -214,67 +217,152 @@ private func passportDuration(_ seconds: Int, locale: Locale) -> String {
             else if !reader.isConfigured { Text(LocalizedStringKey("roam.notConfigured")) }
             else if scenePhase == .active && model.isVisible {
                 if model.isMissing {
-                    CYEmptyState(systemImage: "questionmark.folder", "roam.experience.recordMissing")
+                    // Scene empty: 找不到这次漫游 + 返回漫游历史.
+                    CYEmptyState(systemImage: "info.circle", "roam.experience.recordMissing",
+                                 actionTitle: "roamSub.w208.session.missingBack", action: { dismiss() })
                         .accessibilityIdentifier("roam.serverHistory.detail.missing")
-                } else if let error = model.error { RoamExperienceIssue(error: error) { Task { await model.read(retry) } } }
-                if let fact = model.fact {
-                    Section {
-                        Text("roam.experience.cityWalk").cyText(.cardTitle).cyWrapText()
-                        if let date = passportDate(fact.timestamp) { Text(date, format: .dateTime.year().month().day().weekday(.abbreviated).hour().minute()) }
-                        else { passportText("dateUnknown") }
-                        LabeledContent { Text(verbatim: fact.distanceKM.map { LocaleDisplay.walkedKilometers($0, locale: locale) } ?? "—") } label: { passportText("distance") }
-                        LabeledContent { Text(verbatim: fact.shops.map(String.init) ?? "—") } label: { passportText("shops") }
-                        LabeledContent { Text(verbatim: fact.durationSeconds.map { passportDuration(Int($0), locale: locale) } ?? "—") } label: { passportText("duration") }
-                        RoamPassportTrackView(track: model.track, places: model.supplement?.pois.map(\.point) ?? [])
-                        passportText("trackBoundary").cyText(.meta).foregroundStyle(.secondary)
-                    }
-                    if let local = model.supplement {
-                        Section {
-                            if let zone = local.meaningfulZone { Text(verbatim: zone) }
-                            LabeledContent { Text(verbatim: String(local.photos.count)) } label: { passportText("photos") }
-                            passportText("localBoundary").cyText(.meta).foregroundStyle(.secondary)
-                        } header: { passportText("localSupplement") }
-                    }
+                } else if let error = model.error {
+                    RoamExperienceIssue(error: error, retry: { Task { await model.read(retry) } }, failureTitle: "roam.session.openFailed")
                 }
-                if model.busy { ProgressView { Text("roamSub.w208.history.loading") } }
+                if let fact = model.fact {
+                    sessionBody(fact)
+                }
+                if model.busy { ProgressView { Text("roam.session.loading") } }
                 else if model.fact == nil && model.error == nil { Button("action.retry") { Task { await model.read(retry) } }.accessibilityIdentifier("roam.serverHistory.detail.retry") }
             }
         }.cyGroupedSurface()
-        .navigationTitle(passportText("recordTitle")).navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(Text("roamSub.w208.session.title")).navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if let fact = model.fact {
-                ToolbarItem(placement: .topBarTrailing) {
-                    ShareLink(item: shareSummary(for: fact)) {
-                        Label("roam.share.title", systemImage: "square.and.arrow.up")
-                    }
-                    .accessibilityIdentifier("roam.serverHistory.detail.share")
-                }
-            }
             ToolbarItem(placement: .confirmationAction) { CYTextPill("action.close") { dismiss() } }
+        }
+        .cySheet(isPresented: $showShare) {
+            Group {
+                if let record = model.supplement, let localReader, scenePhase == .active {
+                    NavigationStack { RoamHistoryShareView(record: record, reader: localReader, sessionFootprintCopy: true) }
+                }
+            }.cySheet(detents: [.large])
         }
         .task {
             guard scenePhase == .active, owner == RoamPassportHistoryOwner(reader), !Task.isCancelled else { return }
             model.activate(); await model.read(model.intent())
         }
-        .onChange(of: scenePhase) { _, phase in if phase == .active { model.activate() } else { model.suspend() } }
-        .onChange(of: RoamPassportHistoryOwner(reader)) { _, _ in model.suspend() }
-        .onDisappear { model.suspend() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { model.activate() } else { showShare = false; model.suspend() }
+        }
+        .onChange(of: RoamPassportHistoryOwner(reader)) { _, _ in showShare = false; model.suspend() }
+        .onChange(of: model.supplement?.ts) { _, ts in if ts == nil { showShare = false } }
+        .onDisappear { showShare = false; model.suspend() }
         .privacySensitive().accessibilityIdentifier("roam.serverHistory.detail")
         .cyDomainScreen(.player)
     }
-    private func shareSummary(for fact: RoamPassportHistoryFact) -> String {
-        let title = model.supplement?.meaningfulZone ?? appLocalized("roam.experience.cityWalk", locale: locale)
-        var parts: [String] = [title]
-        if let km = fact.distanceKM {
-            parts.append(LocaleDisplay.walkedKilometers(km, locale: locale))
+    /// `subpackageRoam/session` body for a server record (`scene-roam-session` with `serverFact`).
+    @ViewBuilder private func sessionBody(_ fact: RoamPassportHistoryFact) -> some View {
+        let places = model.supplement?.pois ?? []
+        let medals = [model.supplement?.medal, model.supplement?.shopMedalName].compactMap { $0 }.filter { !$0.isEmpty }
+        Section {
+            sessionDateLine(fact)
+            HStack(alignment: .firstTextBaseline) {
+                Text("roamSub.w208.session.routeEyebrow").cyText(.cardTitle).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                routeDate(fact)
+            }
+            if let record = model.supplement, let localReader, record.track.count >= 2 {
+                RoamSavedRouteReplayView(reader: localReader, record: record)
+            } else {
+                RoamPassportTrackView(track: model.track, places: places.map(\.point))
+            }
+            sessionStat("roam.experience.distance", fact.distanceKM.map { LocaleDisplay.walkedKilometers($0, locale: locale) } ?? appLocalized("roam.session.zeroKm", locale: locale))
+            sessionStat("roam.experience.duration", fact.durationSeconds.map { passportDuration(Int($0), locale: locale) } ?? "—")
+            LabeledContent { Text("roamSub.w208.session.shopsValue \(Int(fact.shops ?? 0))") } label: { Text("roam.experience.shops") }
+            LabeledContent { Text("roam.session.arrivedValue \(model.supplement?.footprintCount ?? 0)") } label: { Text("roam.session.arrived") }
+            sessionStat("roam.experience.explorePct", exploreText)
         }
-        if let seconds = fact.durationSeconds {
-            parts.append(passportDuration(Int(seconds), locale: locale))
+        Section {
+            Text("roam.experience.rewards").cyText(.sectionTitle).accessibilityAddTraits(.isHeader)
+            if medals.isEmpty {
+                Text("roam.experience.rewardsEmpty").foregroundStyle(CYColor.textSecondary)
+            }
+            ForEach(Array(medals.enumerated()), id: \.offset) { _, medal in
+                HStack(spacing: 12) {
+                    Image(systemName: "star.fill").foregroundStyle(CYColor.brand).frame(width: 32).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: medal).cyText(.cardTitle)
+                        Text("roamSub.w208.session.medalCategory").cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
         }
-        if let stops = fact.shops {
-            parts.append(LocaleDisplay.isChinese(locale) ? "\(stops) 站" : "\(stops) stops")
+        Section {
+            Text("roam.experience.recordedPlaces").cyText(.sectionTitle).accessibilityAddTraits(.isHeader)
+            if places.isEmpty {
+                Text("roam.experience.recordedPlacesEmpty").foregroundStyle(CYColor.textSecondary)
+            }
+            ForEach(Array(places.enumerated()), id: \.offset) { _, place in
+                HStack(spacing: 12) {
+                    Image(systemName: place.cat == "merchant" ? "storefront" : (place.cat == "park" ? "leaf" : "mappin"))
+                        .foregroundStyle(CYColor.textSecondary).frame(width: 32).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: place.name).cyText(.cardTitle)
+                        Text("roamSub.w208.share.lit").cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
         }
-        return parts.joined(separator: " · ")
+        if model.supplement != nil, localReader != nil {
+            Section {
+                Button { showShare = true } label: {
+                    Label("roam.share.title", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.cy(.primary, fullWidth: true))
+                .accessibilityIdentifier("roam.serverHistory.detail.share")
+            }
+        }
+    }
+    /// Scene explore: a percent above 100, or none at all, paints 0.
+    private var exploreText: String {
+        let value = model.supplement?.explorePct
+        let shown = value.flatMap { (0...100).contains($0) ? $0 : nil } ?? 0
+        return "\(shown)%"
+    }
+    /// Route-card date (`dateFull`), without the start clock that sits on the page subtitle.
+    @ViewBuilder private func routeDate(_ fact: RoamPassportHistoryFact) -> some View {
+        if let date = sessionClock(fact) {
+            Text(date, format: .dateTime.month().day().weekday(.abbreviated))
+                .cyText(.caption).foregroundStyle(CYColor.textSecondary)
+        } else {
+            Text("roamSub.w208.history.dateUnavailable").cyText(.caption).foregroundStyle(CYColor.textSecondary)
+        }
+    }
+    private func sessionStat(_ label: LocalizedStringKey, _ value: String) -> some View {
+        LabeledContent { Text(verbatim: value).accessibilityLabel(PageTemplateVoiceOver.spoken(value, locale: locale)) } label: { Text(label) }
+    }
+    @ViewBuilder private func sessionDateLine(_ fact: RoamPassportHistoryFact) -> some View {
+        if let date = sessionClock(fact) {
+            HStack(spacing: 4) {
+                Text(date, format: .dateTime.month().day().weekday(.abbreviated))
+                if let start = sessionStartText(fact) { Text(verbatim: "· " + start).monospacedDigit() }
+            }
+            .cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
+            .accessibilityElement(children: .combine)
+        } else {
+            Text("roamSub.w208.history.dateUnavailable").cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
+        }
+    }
+    /// Page subtitle date: `startedAt`, else the record timestamp (`sessionDateParts`).
+    private func sessionClock(_ fact: RoamPassportHistoryFact) -> Date? {
+        if let started = fact.startedAt, let date = passportDate(started) { return date }
+        return passportDate(fact.timestamp)
+    }
+    /// `formatStartTime`: zero-padded `HH:mm` of the start. Empty when the record has no start.
+    private func sessionStartText(_ fact: RoamPassportHistoryFact) -> String? {
+        guard let date = fact.startedAt.flatMap(passportDate) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        guard let hour = parts.hour, let minute = parts.minute else { return nil }
+        return String(format: "%02d:%02d", hour, minute)
     }
 }
 private func passportDate(_ timestamp: Int64) -> Date? {
@@ -284,6 +372,14 @@ private func passportDate(_ timestamp: Int64) -> Date? {
 private struct RoamPassportTrackView: View {
     let track: [RoamHistoryPoint]
     let places: [RoamHistoryPoint]
+    @Environment(\.locale) private var locale
+    /// Server session with no drawable route (`serverFact` is always set on this page).
+    static func serverRouteMissing(_ locale: Locale) -> String {
+        locale.pick(
+            "这台设备没有本次路线；仅显示平台记录的完成统计",
+            "This device doesn't have this route. Only the platform's completion stats are shown."
+        )
+    }
     private var validTrackCoordinates: [CLLocationCoordinate2D] {
         track.compactMap { point in
             guard (-90...90).contains(point.lat), (-180...180).contains(point.lng),
@@ -333,8 +429,9 @@ private struct RoamPassportTrackView: View {
             let sketch = RoamRouteSketch(track: track, places: places)
             ZStack {
                 RoundedRectangle(cornerRadius: CYRadius.card).fill(CYColor.brand.opacity(0.08))
-                if sketch.track.isEmpty { Text("roam.experience.noTrack").cyText(.meta) }
-                else {
+                if sketch.track.isEmpty {
+                Text(verbatim: Self.serverRouteMissing(locale)).cyText(.meta).multilineTextAlignment(.center)
+            } else {
                     Canvas { context, size in
                         var path = Path()
                         for (index, point) in sketch.track.enumerated() {
@@ -348,7 +445,7 @@ private struct RoamPassportTrackView: View {
                     }.padding(8).accessibilityHidden(true)
                 }
             }.frame(height: 180).accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(sketch.track.isEmpty ? "roam.experience.noTrack" : "roam.experience.routeSketch"))
+                .accessibilityLabel(sketch.track.isEmpty ? Text(verbatim: Self.serverRouteMissing(locale)) : Text("roam.experience.routeSketch"))
         }
     }
 }
