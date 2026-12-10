@@ -2310,7 +2310,7 @@ struct CYRevolutBottomInfoCard: View {
         message: String,
         linkTitle: String? = nil,
         onLink: (() -> Void)? = nil,
-        confirmTitle: String = "知道了",
+        confirmTitle: String = cyDSDefaultCopy("cy.ds.gotIt", "Got it"),
         onConfirm: @escaping () -> Void
     ) {
         self.title = title
@@ -2388,7 +2388,7 @@ extension View {
         message: String,
         linkTitle: String? = nil,
         onLink: (() -> Void)? = nil,
-        confirmTitle: String = "知道了",
+        confirmTitle: String = cyDSDefaultCopy("cy.ds.gotIt", "Got it"),
         onConfirm: (() -> Void)? = nil
     ) -> some View {
         modifier(

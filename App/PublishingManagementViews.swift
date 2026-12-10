@@ -60,7 +60,7 @@ import SwiftUI
                     .frame(height: CYDS.Size.hairline)
 
                 if hasRowOps && !busy && !failed {
-                    Text(verbatim: "长按卡片可上下架 / 删除")
+                    Text("myProject.longPressHint")
                         .cyText(.caption)
                         .foregroundStyle(CYDS.Tone.text3)
                         .padding(.horizontal, CYDS.Space.pageX)
@@ -385,26 +385,26 @@ import SwiftUI
     }
     private func roleLabel(for project: PublishingProject) -> String {
         if let rawRole = project.raw["roleText"]?.text, !rawRole.isEmpty { return rawRole }
-        if let rawRole = project.raw["role"]?.text, rawRole == "contractor" || rawRole == "undertaker" { return "承办" }
-        return "主办"
+        if let rawRole = project.raw["role"]?.text, rawRole == "contractor" || rawRole == "undertaker" { return appLocalized("myProject.role.coHost", locale: locale) }
+        return appLocalized("myProject.role.host", locale: locale)
     }
     private func projectTypeLabel(for project: PublishingProject) -> String {
         if let text = project.raw["projectTypeText"]?.text, !text.isEmpty { return text }
         switch project.resource.kind {
-        case .topic: return "专业主题"
-        case .activity: return "活动"
-        case .template: return "模板"
+        case .topic: return appLocalized("myProject.type.topic", locale: locale)
+        case .activity: return appLocalized("myProject.type.activity", locale: locale)
+        case .template: return appLocalized("myProject.type.template", locale: locale)
         }
     }
     private func fallbackStateText(for state: String) -> String {
         switch state {
-        case "draft": return "草稿"
-        case "pending": return "审核中"
-        case "running": return "进行中"
-        case "notStarted": return "未开始"
-        case "offline": return "已下架"
-        case "rejected": return "已驳回"
-        case "completed": return "已完成"
+        case "draft": return appLocalized("myProject.state.draft", locale: locale)
+        case "pending": return appLocalized("myProject.state.pending", locale: locale)
+        case "running": return appLocalized("myProject.state.running", locale: locale)
+        case "notStarted": return appLocalized("myProject.state.notStarted", locale: locale)
+        case "offline": return appLocalized("myProject.state.offline", locale: locale)
+        case "rejected": return appLocalized("myProject.state.rejected", locale: locale)
+        case "completed": return appLocalized("myProject.state.completed", locale: locale)
         default: return state
         }
     }
@@ -453,8 +453,8 @@ import SwiftUI
     private func scheduleText(for project: PublishingProject) -> String? {
         let start = project.raw["startTime"]?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let end = project.raw["endTime"]?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !start.isEmpty, let startDay = Self.formatMonthDay(start) else { return nil }
-        let endDay = Self.formatMonthDay(end)
+        guard !start.isEmpty, let startDay = Self.formatMonthDay(start, locale: locale) else { return nil }
+        let endDay = Self.formatMonthDay(end, locale: locale)
         let startClock = Self.formatClock(start)
         let endClock = Self.formatClock(end)
         if let endDay, endDay != startDay {
@@ -463,12 +463,12 @@ import SwiftUI
         if let startClock, let endClock {
             return "\(startDay) \(startClock)—\(endClock)"
         }
-        return startClock.map { "\(startDay) \($0)" } ?? "\(startDay) 全天"
+        return startClock.map { "\(startDay) \($0)" } ?? appLocalized("myProject.schedule.allDay \(startDay)", locale: locale)
     }
-    private static func formatMonthDay(_ raw: String) -> String? {
+    private static func formatMonthDay(_ raw: String, locale: Locale) -> String? {
         let parts = raw.prefix(10).split(separator: "-")
         guard parts.count == 3, let month = Int(parts[1]), let day = Int(parts[2]) else { return nil }
-        return "\(month)月\(day)日"
+        return LocaleDisplay.monthDay(month: month, day: day, year: Int(parts[0]) ?? 2000, locale: locale)
     }
     private static func formatClock(_ raw: String) -> String? {
         guard raw.count >= 16 else { return nil }
@@ -484,11 +484,11 @@ import SwiftUI
         let views = project.raw["viewCount"]?.integer ?? 0
         let ownerLabel: String
         switch project.ownerType {
-        case "club": ownerLabel = "俱乐部"
-        case "merchant": ownerLabel = "商家"
-        default: ownerLabel = "个人"
+        case "club": ownerLabel = appLocalized("publishModes.filter.club", locale: locale)
+        case "merchant": ownerLabel = appLocalized("publishModes.filter.merchant", locale: locale)
+        default: ownerLabel = appLocalized("publishModes.filter.member", locale: locale)
         }
-        return "\(project.signupCount) 报名 · \(views) 浏览 · \(ownerLabel)"
+        return appLocalized("myProject.statsLine \(project.signupCount) \(views)", locale: locale) + " · " + ownerLabel
     }
     /// The result destination must not escape into detail editors or lifecycle actions.
     func openProject(_ resource: PublishedResource) { guard !readOnly else { return }; openResource(resource) }

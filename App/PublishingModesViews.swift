@@ -94,9 +94,9 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
     @State private var showManualEditor = false
 
     private static let inspirationPrompts: [String] = [
-        "老城建筑与咖啡",
-        "周末亲子探险",
-        "雨天室内漫游"
+        "publishModes.quick.idea.oldTown",
+        "publishModes.quick.idea.familyWeekend",
+        "publishModes.quick.idea.rainyDay"
     ]
 
     var body: some View {
@@ -186,7 +186,7 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
                     .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.link)
                     .accessibilityHidden(true)
-                Text(verbatim: "还可生成 \(simplePage.quotaText) 次")
+                Text("publishModes.quick.quotaLeft \(simplePage.quotaText)")
                     .cyText(.caption, monospacedDigit: true)
                     .foregroundStyle(CYDS.Tone.text)
             }
@@ -203,14 +203,14 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
             Button {
                 draft.wrappedValue.product = draft.wrappedValue.product == .city ? .freeExplore : .city
             } label: {
-                Text(verbatim: draft.wrappedValue.product == .freeExplore ? "自由探索 · 章节承接路线" : "城市定向 · 集合式路线")
+                (draft.wrappedValue.product == .freeExplore ? Text("publishModes.quick.kicker.free") : Text("publishModes.quick.kicker.city"))
                     .cyText(.label)
                     .foregroundStyle(CYDS.Tone.link)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("publishModes.quick.modeToggle")
 
-            Text(verbatim: hasDraft ? "这条路线，已经有了轮廓。" : "嗨，想做一条什么样的路线？")
+            (hasDraft ? Text("publishModes.quick.heroTitleDraft") : Text("publishModes.quick.heroTitle"))
                 .cyText(.display)
                 .foregroundStyle(CYDS.Tone.text)
                 .fixedSize(horizontal: false, vertical: true)
@@ -219,12 +219,12 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
 
     private var inspirationSection: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            Text(verbatim: "可以从这些灵感开始")
+            Text("publishModes.quick.inspirationTitle")
                 .cyText(.meta)
                 .foregroundStyle(CYDS.Tone.text2)
 
             QuickPublishChipFlow(spacing: CYDS.Space.x3) {
-                ForEach(Self.inspirationPrompts, id: \.self) { idea in
+                ForEach(Self.inspirationPrompts.map { appLocalized(String.LocalizationValue(stringLiteral: $0), locale: locale) }, id: \.self) { idea in
                     Button {
                         promptInput = idea
                     } label: {
@@ -256,7 +256,7 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
             }
         } label: {
             HStack(spacing: CYDS.Space.x1) {
-                Text(verbatim: "手动填写或进入专业编辑器")
+                Text("publishModes.quick.manualToggle")
                     .cyText(.meta)
                     .foregroundStyle(CYDS.Tone.text2)
                 Image(systemName: (showManualEditor || hasDraft) ? "chevron.down" : "chevron.right")
@@ -424,7 +424,7 @@ private extension View { func publishFormChrome() -> some View { modifier(Publis
                     .foregroundStyle(CYDS.Tone.danger)
                     .accessibilityHidden(true)
 
-                TextField("描述你想做的路线", text: $promptInput, axis: .vertical)
+                TextField("publishModes.quick.promptPlaceholder", text: $promptInput, axis: .vertical)
                     .cyText(.body)
                     .foregroundStyle(CYDS.Tone.text)
                     .lineLimit(1...3)
@@ -1658,6 +1658,10 @@ struct ActivityPublishingTimeRangeDraft {
     @Published private(set) var lockUnavailable = false
     private var ignoredCompletedRequest: String?
     private var context: Context?
+    /// Shown as the rejection reason; the owner has no view locale, so it follows the in-app language choice.
+    private static var originalRequestRejected: String {
+        String(localized: LocalizedStringResource("publishModes.activity.requestRejected", defaultValue: "The original publish request was declined", locale: AppLanguageRuntime.active?.locale ?? .current))
+    }
     private var service: PublishingService?
     private var visit = UUID()
     private var operation: Operation?
@@ -1705,7 +1709,7 @@ struct ActivityPublishingTimeRangeDraft {
             lockUnavailable = false
             if pending { outcome = .unknown }
             else if receipt?.committed == true { outcome = .acknowledged }
-            else if receipt?.state == "REJECTED" { outcome = .rejected("原创建请求已拒绝") }
+            else if receipt?.state == "REJECTED" { outcome = .rejected(Self.originalRequestRejected) }
         } catch { lockUnavailable = true }
     }
     func startAnotherActivity() -> Bool {
@@ -1722,7 +1726,7 @@ struct ActivityPublishingTimeRangeDraft {
             if resume { result = try await service.resumeActivityProcessing(session: account) }
             else { result = try await service.readActivityOutcome(session: account) }
             guard isCurrent(value) else { return }
-            receipt = result; outcome = result.committed ? .acknowledged : result.state == "REJECTED" ? .rejected("原创建请求已拒绝") : .unknown
+            receipt = result; outcome = result.committed ? .acknowledged : result.state == "REJECTED" ? .rejected(Self.originalRequestRejected) : .unknown
             operation = nil; busy = false; refreshLock()
         } catch {
             guard isCurrent(value) else { return }; receiptReadUnavailable = true; operation = nil; busy = false

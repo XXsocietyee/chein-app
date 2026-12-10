@@ -1,5 +1,11 @@
 import SwiftUI
 
+/// Copy for String-typed design-system defaults and model labels, which have no view locale:
+/// it follows the in-app language choice (`AppLanguageRuntime`), falling back to the system.
+func cyDSDefaultCopy(_ key: StaticString, _ english: String.LocalizationValue) -> String {
+    String(localized: LocalizedStringResource(key, defaultValue: english, locale: AppLanguageRuntime.active?.locale ?? .current))
+}
+
 // G11 design system: segmented control and the row / toast names.
 // Chips are `CYChip` (CYChipRow.swift); tabs with an indicator are `CYTabs`.
 
@@ -795,7 +801,7 @@ struct CYRevolutOTPField: View {
 /// Revolut iOS 26 floating 44pt pure-white circular scroll-down button (`IMG_1700–1703`)
 /// positioned above the keyboard on long forms.
 struct CYRevolutScrollDownPill: View {
-    var accessibilityLabel: String = "向下滚动"
+    var accessibilityLabel: String = cyDSDefaultCopy("cy.ds.scrollDown", "Scroll down")
     let action: () -> Void
 
     @State private var tapTick = 0
@@ -1012,12 +1018,13 @@ struct CYInviteCandidate: Identifiable, Hashable {
 struct CYParticipantInvitePicker: View {
     let candidates: [CYInviteCandidate]
     @Binding var selectedIDs: Set<String>
-    var searchLabel: String = "搜索参与者"
-    var searchPlaceholder: String = "输入姓名或角色"
-    var confirmTitle: String = "发送邀请"
-    var emptyConfirmTitle: String = "确认选择"
+    var searchLabel: String = cyDSDefaultCopy("cy.ds.invite.search", "Search participants")
+    var searchPlaceholder: String = cyDSDefaultCopy("cy.ds.invite.placeholder", "Name or role")
+    var confirmTitle: String = cyDSDefaultCopy("cy.ds.invite.send", "Send invites")
+    var emptyConfirmTitle: String = cyDSDefaultCopy("cy.ds.invite.confirm", "Confirm choice")
     let onConfirm: ([CYInviteCandidate]) -> Void
 
+    @Environment(\.locale) private var locale
     @State private var query = ""
     @State private var isDropdownOpen = false
     @State private var impactTick = 0
@@ -1042,7 +1049,7 @@ struct CYParticipantInvitePicker: View {
     }
 
     private var countLabel: String {
-        "\(selectedIDs.count) 人"
+        appLocalized("cy.ds.invite.count \(selectedIDs.count)", locale: locale)
     }
 
     private var springAnimation: Animation? {
@@ -2387,7 +2394,7 @@ struct CYFluidBubbleAccordion: View {
             }
             .buttonStyle(.plain)
             .disabled(!canUp)
-            .accessibilityLabel(Text(verbatim: "上一个"))
+            .accessibilityLabel(Text("cy.ds.previous"))
 
             Button {
                 guard canDown else { return }
@@ -2402,7 +2409,7 @@ struct CYFluidBubbleAccordion: View {
             }
             .buttonStyle(.plain)
             .disabled(!canDown)
-            .accessibilityLabel(Text(verbatim: "下一个"))
+            .accessibilityLabel(Text("cy.ds.next"))
         }
     }
 }
@@ -2496,8 +2503,8 @@ struct CYFluidDialog<Content: View>: View {
     @Binding var isPresented: Bool
     let title: String
     var subtitle: String? = nil
-    var cancelTitle: String = "取消"
-    var confirmTitle: String = "确认"
+    var cancelTitle: String = cyDSDefaultCopy("action.cancel", "Cancel")
+    var confirmTitle: String = cyDSDefaultCopy("cy.ds.confirm", "Confirm")
     var confirmRole: ButtonRole? = nil
     let onConfirm: () -> Void
     @ViewBuilder let content: () -> Content
@@ -2601,8 +2608,8 @@ extension View {
         isPresented: Binding<Bool>,
         title: String,
         subtitle: String? = nil,
-        cancelTitle: String = "取消",
-        confirmTitle: String = "确认",
+        cancelTitle: String = cyDSDefaultCopy("action.cancel", "Cancel"),
+        confirmTitle: String = cyDSDefaultCopy("cy.ds.confirm", "Confirm"),
         confirmRole: ButtonRole? = nil,
         onConfirm: @escaping () -> Void,
         @ViewBuilder content: @escaping () -> Content = { EmptyView() }
@@ -2682,10 +2689,10 @@ enum CYProfilePresenceStatus: String, CaseIterable, Identifiable, Equatable, Sen
 
     var title: String {
         switch self {
-        case .online: return "在线"
-        case .exploring: return "探索中"
-        case .busy: return "勿扰"
-        case .invisible: return "隐身"
+        case .online: return cyDSDefaultCopy("cy.ds.presence.online", "Online")
+        case .exploring: return cyDSDefaultCopy("cy.ds.presence.exploring", "Exploring")
+        case .busy: return cyDSDefaultCopy("cy.ds.presence.busy", "Do not disturb")
+        case .invisible: return cyDSDefaultCopy("cy.ds.presence.invisible", "Invisible")
         }
     }
 
@@ -2732,6 +2739,7 @@ struct CYExpandableProfileTabBar<ID: Hashable>: View {
     private let onOpenProfile: () -> Void
     private let onStatusChange: ((CYProfilePresenceStatus) -> Void)?
 
+    @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var tabThumb
     @Namespace private var morphNamespace
@@ -2744,9 +2752,9 @@ struct CYExpandableProfileTabBar<ID: Hashable>: View {
     init(
         _ items: [CYTabBarItem<ID>],
         selection: Binding<ID>,
-        profileTitle: String = "我的",
+        profileTitle: String = cyDSDefaultCopy("cy.ds.tabBar.profile", "Me"),
         avatarURL: URL? = nil,
-        avatarInitial: String = "我",
+        avatarInitial: String = cyDSDefaultCopy("cy.ds.tabBar.avatarInitial", "Me"),
         status: Binding<CYProfilePresenceStatus>,
         isExpanded: Binding<Bool>? = nil,
         isMinimized: Bool = false,
@@ -2773,9 +2781,9 @@ struct CYExpandableProfileTabBar<ID: Hashable>: View {
     init(
         _ items: [CYTabBarItem<ID>],
         selection: Binding<ID>,
-        profileTitle: String = "我的",
+        profileTitle: String = cyDSDefaultCopy("cy.ds.tabBar.profile", "Me"),
         avatarURL: URL? = nil,
-        avatarInitial: String = "我",
+        avatarInitial: String = cyDSDefaultCopy("cy.ds.tabBar.avatarInitial", "Me"),
         initialStatus: CYProfilePresenceStatus = .online,
         isExpanded: Binding<Bool>? = nil,
         isMinimized: Bool = false,
@@ -2951,7 +2959,7 @@ struct CYExpandableProfileTabBar<ID: Hashable>: View {
     private var expandedBarRow: some View {
         HStack(spacing: CYDS.Space.x2) {
             expandedActionCircle(
-                title: "频道",
+                title: appLocalized("cy.ds.tabBar.channels", locale: locale),
                 systemImage: "bubble.left.and.bubble.right.fill",
                 glassID: "expandableBar.channels",
                 accessibilityID: "expandableTabBar.channels"
@@ -2961,7 +2969,7 @@ struct CYExpandableProfileTabBar<ID: Hashable>: View {
             }
 
             expandedActionCircle(
-                title: "发布",
+                title: appLocalized("cy.ds.tabBar.publish", locale: locale),
                 systemImage: "plus.circle.fill",
                 glassID: "expandableBar.publish",
                 accessibilityID: "expandableTabBar.publish"
@@ -3055,7 +3063,7 @@ struct CYExpandableProfileTabBar<ID: Hashable>: View {
                 .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(verbatim: "切换状态"))
+            .accessibilityLabel(Text("cy.ds.tabBar.switchStatus"))
             .accessibilityValue(Text(verbatim: currentStatus.title))
             .accessibilityIdentifier("expandableTabBar.statusTrigger")
         }
@@ -3277,11 +3285,11 @@ enum CYStatusKind: String, CaseIterable, Hashable, Sendable {
 
     var defaultLabel: String {
         switch self {
-        case .approved: return "已通过"
-        case .completed: return "已完成"
-        case .pending: return "未通过"
-        case .canceled: return "已取消"
-        case .neutral: return "已结束"
+        case .approved: return cyDSDefaultCopy("cy.ds.status.approved", "Approved")
+        case .completed: return cyDSDefaultCopy("cy.ds.status.completed", "Completed")
+        case .pending: return cyDSDefaultCopy("cy.ds.status.pending", "Not approved")
+        case .canceled: return cyDSDefaultCopy("cy.ds.status.canceled", "Canceled")
+        case .neutral: return cyDSDefaultCopy("cy.ds.status.neutral", "Ended")
         }
     }
 }

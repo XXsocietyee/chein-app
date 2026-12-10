@@ -578,9 +578,9 @@ struct CYFlashlightOfflineView<TicketPreview: View>: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     init(
-        headline: String = "暂无网络连接",
-        message: String? = "请检查网络设置后重试",
-        retryTitle: String = "重试",
+        headline: String = cyDSDefaultCopy("cy.ds.offline.headline", "No connection"),
+        message: String? = cyDSDefaultCopy("cy.ds.offline.message", "Check your network settings and try again."),
+        retryTitle: String = cyDSDefaultCopy("action.retry", "Retry"),
         onRetry: @escaping () -> Void,
         @ViewBuilder ticketPreview: () -> TicketPreview
     ) {
@@ -703,9 +703,9 @@ struct CYFlashlightOfflineView<TicketPreview: View>: View {
 
 extension CYFlashlightOfflineView where TicketPreview == EmptyView {
     init(
-        headline: String = "暂无网络连接",
-        message: String? = "请检查网络设置后重试",
-        retryTitle: String = "重试",
+        headline: String = cyDSDefaultCopy("cy.ds.offline.headline", "No connection"),
+        message: String? = cyDSDefaultCopy("cy.ds.offline.message", "Check your network settings and try again."),
+        retryTitle: String = cyDSDefaultCopy("action.retry", "Retry"),
         onRetry: @escaping () -> Void
     ) {
         self.init(
