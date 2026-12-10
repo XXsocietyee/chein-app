@@ -4,20 +4,29 @@ import SwiftUI
 @MainActor struct OfficialActionSheet: View {
     let coordinator: OfficialActionCoordinator
     let command: OfficialActionCommand
-    /// Optional source confirmation copy (e.g. official-inbox modal title/content).
+    /// Optional source confirmation copy (official-inbox modal title/content).
     var noticeTitleKey: String? = nil
     var noticeBodyKey: String? = nil
     /// R7-PC-C5-2: tells the inbox card while the write runs (MP official-inbox/index.js:177-193 `busyId`).
     var onBusyChange: ((Bool) -> Void)? = nil
+    /// Inbox write applied. The card toasts 已接受 or 已更新 and this sheet closes.
+    var onAcknowledged: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model: OfficialActionPresentationModel
     init(coordinator: OfficialActionCoordinator, command: OfficialActionCommand,
-         noticeTitleKey: String? = nil, noticeBodyKey: String? = nil, onBusyChange: ((Bool) -> Void)? = nil) {
+         noticeTitleKey: String? = nil, noticeBodyKey: String? = nil, onBusyChange: ((Bool) -> Void)? = nil,
+         onAcknowledged: (() -> Void)? = nil) {
         self.coordinator = coordinator; self.command = command
         self.noticeTitleKey = noticeTitleKey; self.noticeBodyKey = noticeBodyKey
-        self.onBusyChange = onBusyChange
+        self.onBusyChange = onBusyChange; self.onAcknowledged = onAcknowledged
         _model = StateObject(wrappedValue: OfficialActionPresentationModel(coordinator: coordinator, command: command))
+    }
+    private var inboxConfirmation: Bool { noticeTitleKey != nil }
+    private var inboxAccepts: Bool {
+        if case .respond(_, _, .accept, _) = command { return true }
+        return false
     }
     var body: some View {
         NavigationStack {
@@ -26,12 +35,17 @@ import SwiftUI
                     form
                 } else { ContentUnavailableView("officialAction.stale", systemImage: "arrow.clockwise") }
             }
-            .cyPageTitle("officialAction.review")
+            .modifier(OfficialActionPageTitle(noticeTitleKey: noticeTitleKey))
             .toolbar { ToolbarItem(placement: .cancellationAction) {
                 Button("officialAction.close") { model.disappear(); dismiss() }.disabled(model.busy)
             } }
             .interactiveDismissDisabled(model.busy)
             .onChange(of: model.busy) { _, busy in onBusyChange?(busy) }
+            .onChange(of: model.outcome) { _, outcome in
+                guard inboxConfirmation, outcome == .applied else { return }
+                onAcknowledged?()
+                dismiss()
+            }
             .onAppear { model.appear(isActive: scenePhase == .active) }
             .onChange(of: scenePhase) { _, phase in model.sceneChanged(isActive: phase == .active) }
             .onChange(of: coordinator.identity) { _, _ in model.synchronizeIdentity() }
@@ -42,31 +56,33 @@ import SwiftUI
     }
     private var form: some View {
         Form {
-            Section {
-                Label("officialAction.reviewNotice", systemImage: "lock.shield")
-                Text(LocalizedStringKey(command.titleKey)).font(.headline).accessibilityAddTraits(.isHeader)
-                Text("officialAction.noOutcomePromise").foregroundStyle(.secondary)
-            }
-            if noticeTitleKey != nil || noticeBodyKey != nil {
+            if inboxConfirmation {
                 Section {
-                    if let noticeTitleKey { Text(LocalizedStringKey(noticeTitleKey)).font(.headline).accessibilityAddTraits(.isHeader) }
-                    if let noticeBodyKey { Text(LocalizedStringKey(noticeBodyKey)).foregroundStyle(.secondary) }
+                    if let noticeBodyKey { Text(LocalizedStringKey(noticeBodyKey)) }
                 }.accessibilityIdentifier("official.inbox.confirmation.\(command.scope)")
+            } else {
+                Section {
+                    Label("officialAction.reviewNotice", systemImage: "lock.shield")
+                    Text(LocalizedStringKey(command.titleKey)).font(.headline).accessibilityAddTraits(.isHeader)
+                    Text("officialAction.noOutcomePromise").foregroundStyle(.secondary)
+                }
             }
             if let review = model.review {
-                Section("officialAction.target") {
-                    Text(review.command.scope).textSelection(.enabled)
-                    if let event = review.snapshot.event { Text(event.title) }
-                    if let invite = review.snapshot.invite { Text(invite.title) }
-                    // Exact immutable payload, including explicit audience/channel and location details.
-                    if let body = review.body, let object = try? JSONSerialization.jsonObject(with: body),
-                       let pretty = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]) {
-                        Text(String(decoding: pretty, as: UTF8.self)).font(.body.monospaced())
-                            .textSelection(.enabled).accessibilityIdentifier("officialAction.reviewPayload")
+                if !inboxConfirmation {
+                    Section("officialAction.target") {
+                        Text(review.command.scope).textSelection(.enabled)
+                        if let event = review.snapshot.event { Text(event.title) }
+                        if let invite = review.snapshot.invite { Text(invite.title) }
+                        // Exact immutable payload, including explicit audience/channel and location details.
+                        if let body = review.body, let object = try? JSONSerialization.jsonObject(with: body),
+                           let pretty = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]) {
+                            Text(String(decoding: pretty, as: UTF8.self)).font(.body.monospaced())
+                                .textSelection(.enabled).accessibilityIdentifier("officialAction.reviewPayload")
+                        }
                     }
                 }
                 Section {
-                    Button { model.submit(review) } label: { Text("officialAction.confirm").frame(maxWidth: .infinity) }
+                    Button { model.submit(review) } label: { confirmLabel.frame(maxWidth: .infinity) }
                         .buttonStyle(.borderedProminent).controlSize(.large)
                         .disabled(!model.canConfirm)
                         .accessibilityIdentifier("officialAction.confirm").e1ActionRow()
@@ -90,10 +106,17 @@ import SwiftUI
                 }
             }
             if let rejectionReason = model.rejectionReason { Text(rejectionReason).accessibilityIdentifier("officialAction.rejectionReason") }
-            if let receipt = model.receipt { receiptView(receipt) }
+            if let receipt = model.receipt, !inboxConfirmation { receiptView(receipt) }
         }
         .formStyle(.grouped)
         .modifier(OfficialActionSheetHaptics(outcome: model.outcome))
+    }
+    @ViewBuilder private var confirmLabel: some View {
+        if inboxConfirmation {
+            Text(verbatim: inboxAccepts ? locale.pick("确认接受", "Confirm acceptance") : locale.pick("确认", "Confirm"))
+        } else {
+            Text("officialAction.confirm")
+        }
     }
     @ViewBuilder private func receiptView(_ receipt: OfficialActionReceipt) -> some View {
         Section("officialAction.result") {
@@ -109,6 +132,19 @@ import SwiftUI
             case .acknowledged: Text("officialAction.acknowledged")
             }
             Text("officialAction.refreshFacts").foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Inbox confirmations use the live modal title. Other actions keep the review title.
+private struct OfficialActionPageTitle: ViewModifier {
+    let noticeTitleKey: String?
+    @Environment(\.locale) private var locale
+    func body(content: Content) -> some View {
+        if let noticeTitleKey {
+            content.cyPageTitle(verbatim: appLocalized(String.LocalizationValue(stringLiteral: noticeTitleKey), locale: locale))
+        } else {
+            content.cyPageTitle("officialAction.review")
         }
     }
 }
@@ -221,6 +257,7 @@ import SwiftUI
     let invite: OfficialPartyInvite
     /// Kept for callers; the source shows organizer controls without a client-side publisher check.
     let publisher: Bool
+    /// Callers may still pass the service window. The live card paints it in the scope line, not as 场次时间 here.
     var window: OfficialServiceWindow? = nil
     /// R7-PC-C5-3: inside the invite's own card (no second 回应 section).
     var embedded = false
@@ -235,6 +272,26 @@ import SwiftUI
     /// R7-PC-C5-2: MP official-inbox/index.wxml:20-32 — 正在提交，请稍候 on the card and its buttons disabled while the write runs.
     @State private var writing = false
     private var actions: [OfficialResponseAction] { OfficialInboxPresentation.actions(for: invite) }
+    /// official-inbox/index.wxml: the pressed button reads 正在拒绝… / 正在接受… / 正在退出… while that write runs.
+    @ViewBuilder private func buttonTitle(_ action: OfficialResponseAction) -> some View {
+        if writing, reviewedAction == action {
+            switch action {
+            case .decline: Text(verbatim: locale.pick("正在拒绝…", "Declining…"))
+            case .accept: Text(verbatim: locale.pick("正在接受…", "Accepting…"))
+            case .withdraw: Text(verbatim: locale.pick("正在退出…", "Withdrawing…"))
+            }
+        } else {
+            Text(LocalizedStringKey(OfficialInboxPresentation.buttonKey(action)))
+        }
+    }
+    /// official-inbox/index.wxml aria-label. Accept stays 接受本场职责 even when the confirm title is 接受主办邀约.
+    private func spokenLabel(_ action: OfficialResponseAction) -> LocalizedStringKey {
+        switch action {
+        case .decline: return "official.privateParity.inbox.confirm.declineTitle"
+        case .accept: return "official.privateParity.inbox.confirm.acceptTitle"
+        case .withdraw: return "official.privateParity.inbox.confirm.withdrawTitle"
+        }
+    }
     var body: some View {
         Group {
             // Embedded: one row, so the sheet and toast below attach to a single view.
@@ -250,7 +307,11 @@ import SwiftUI
                 OfficialActionSheet(coordinator: coordinator, command: reviewed,
                                     noticeTitleKey: reviewedAction.map { OfficialInboxPresentation.confirmationTitleKey(invite, action: $0) },
                                     noticeBodyKey: reviewedAction.map { OfficialInboxPresentation.confirmationBodyKey(invite, action: $0) },
-                                    onBusyChange: { busy in writing = busy })
+                                    onBusyChange: { busy in writing = busy },
+                                    onAcknowledged: {
+                                        let accepted = reviewedAction == .accept
+                                        toastMessage = accepted ? locale.pick("已接受", "Accepted") : locale.pick("已更新", "Updated")
+                                    })
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
@@ -272,12 +333,6 @@ import SwiftUI
                     .accessibilityIdentifier("official.inbox.retry.\(invite.id)")
                 }
                 .accessibilityElement(children: .contain)
-            }
-            if let window {
-                LabeledContent("official.privateParity.inbox.window") {
-                    OfficialPrivateFactsText.window(window, locale: locale)
-                        .accessibilityLabel(OfficialPrivateFactsText.spokenWindow(window, locale: locale))
-                }.font(.subheadline).accessibilityIdentifier("official.inbox.actionWindow.\(invite.id)")
             }
             if OfficialInboxPresentation.showsOrganizerTransferNotice(invite) {
                 // K50-P03 lane-layout: the MP oi-summary is one line (official-inbox/index.wxml:28).
@@ -302,10 +357,11 @@ import SwiftUI
                     lastReviewed = (command, action)
                     actionFailed = false
                 } label: {
-                    Text(LocalizedStringKey(OfficialInboxPresentation.buttonKey(action))).frame(maxWidth: .infinity)
+                    buttonTitle(action).frame(maxWidth: .infinity)
                 }
                     .modifier(OfficialInboxActionButtonStyle(prominent: action == .accept))
                     .disabled(writing)
+                    .accessibilityLabel(Text(spokenLabel(action)))
                     .accessibilityIdentifier("official.inbox.\(action.rawValue.lowercased()).\(invite.id)").e1ActionRow()
             }
             if writing {
