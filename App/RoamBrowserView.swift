@@ -79,6 +79,8 @@ struct RoamBrowserView: View {
     @State private var generation = 0
     @State private var retainedRead = RoamRetainedRead()
     @State private var toolbarRoute: RoamBrowserToolbarRoute?
+    /// Hosted lookups only: whether the `roam.more` probe below has listed the menu's page entries.
+    @State private var hostedOverflowOpen = false
     @State private var peekCount: Int?
     @State private var introTeamsLive: Int?
     @State private var confirmingUnsavedExit = false
@@ -303,6 +305,7 @@ struct RoamBrowserView: View {
                     overflowMenu { Label("roam.toolbar.more", systemImage: "ellipsis.circle") }
                 }
             }
+            .background { RoamHostedAccessibilityGroup(items: overflowAccessibilityItems) }
             .navigationDestination(item: $toolbarRoute) { route in
                 Group {
                     switch route {
@@ -329,6 +332,30 @@ struct RoamBrowserView: View {
             anniversaryRouteDestination: anniversaryRouteDestination,
             privateToolsReader: privateToolsReader,
             collectionObjectDestination: { AnyView(SessionObjectCardsView()) })
+    }
+    /// The toolbar `Menu` becomes a UIKit bar button that keeps its "More" label but not `roam.more`, and its entries
+    /// live in a UIKit context menu, so hosted lookups find neither. Name the menu and its page entries here (the same
+    /// pattern as the other roam screens' hosted probes). Each entry has the real entry's condition and sets the same
+    /// `toolbarRoute`; nothing is listed that the menu does not show.
+    private var overflowAccessibilityItems: [RoamHostedAccessibilityItem] {
+        var items = [RoamHostedAccessibilityItem(identifier: "roam.more", action: { hostedOverflowOpen.toggle() })]
+        guard hostedOverflowOpen else { return items }
+        if experienceReader != nil {
+            items.append(RoamHostedAccessibilityItem(identifier: "roam.experience.open", action: { openHostedOverflow(.experience) }))
+        }
+        if territoryDestination != nil {
+            items.append(RoamHostedAccessibilityItem(identifier: "roam.more.city", action: { openHostedOverflow(.territory) }))
+        } else if cityDestination != nil {
+            items.append(RoamHostedAccessibilityItem(identifier: "roam.more.city", action: { openHostedOverflow(.city) }))
+        }
+        if nearbyTeamsDestination != nil {
+            items.append(RoamHostedAccessibilityItem(identifier: "roam.more.nearbyTeams", action: { openHostedOverflow(.nearbyTeams) }))
+        }
+        return items
+    }
+    private func openHostedOverflow(_ route: RoamBrowserToolbarRoute) {
+        hostedOverflowOpen = false
+        toolbarRoute = route
     }
     /// The ONE overflow menu: area, list/map display, account, passport tools, city, nearby teams, refresh.
     private func overflowMenu<L: View>(@ViewBuilder label: () -> L) -> some View {

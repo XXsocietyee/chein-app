@@ -107,7 +107,9 @@ import UIKit
         let privateTools: (any RoamPrivateToolsServing)? = includePrivate ? r.privateTools : nil
         let host = UIHostingController(rootView: NavigationStack {
             RoamExperienceHubView(reader: r.reader, toolsReader: tools, privateToolsReader: privateTools)
-        }.environment(\.locale, Locale(identifier: "en_US")))
+        // A hosting controller outside the app's SwiftUI scene does not report `.active`, and the anniversary/recap pages
+        // only read in the foreground. Same injection as RoamAnniversaryHistoryRecoveryTests.
+        }.environment(\.locale, Locale(identifier: "en_US")).environment(\.scenePhase, .active))
         let window = hostedSceneWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         window.rootViewController = host; window.makeKeyAndVisible()
         host.loadViewIfNeeded(); host.view.layoutIfNeeded(); return window

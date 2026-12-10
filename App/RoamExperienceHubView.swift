@@ -102,6 +102,9 @@ import UIKit
                 activeOfficial = await gapService?.activeOfficialForRoam()
             }
             .onDisappear { passport.invalidate() }
+            // Hosted lookups list this hub's row ids but not the screen id below; the passport and history screens, which
+            // carry a hosted probe in their background, do expose theirs. Same probe, no action.
+            .background { RoamHostedAccessibilityGroup(items: [RoamHostedAccessibilityItem(identifier: "roam.experience.hub")]) }
             // A screen-level identifier is only exposed when the screen is an accessibility container (iOS 27 SwiftUI drops
             // it otherwise); `.contain` keeps every child element as it was.
             .accessibilityElement(children: .contain)

@@ -257,8 +257,9 @@ import UIKit
     }
     private func open(_ entry: Entry, in window: UIWindow) async throws {
         switch entry {
-        case .hub, .passport: try await tap("roam.tools.recap.open", in: window)
-        case .hubHistory:
+        case .passport: try await tap("roam.tools.recap.open", in: window)
+        // 77bb2cd1d (PR #213) removed the tools section from the hub: its only 月度回顾 entry is now inside 漫游记录.
+        case .hub, .hubHistory:
             try await tap("roam.experience.history.open", in: window)
             try await tap("roamSub.w208.history.tool.recap", in: window)
         case .passportHistory:
