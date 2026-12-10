@@ -128005,6 +128005,276 @@
         }
       }
     },
+    "merchant.customers.manage": {
+      "comment": "Customer list: the 管理 menu button next to 筛选 (pages/merchant/customer/index.wxml)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理"
+          }
+        }
+      }
+    },
+    "merchant.customers.batchSelect": {
+      "comment": "Customer list 管理 menu: start picking customers to tag together",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tag in bulk"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "批量标签"
+          }
+        }
+      }
+    },
+    "merchant.customers.batchCancel": {
+      "comment": "Customer list: leave bulk-tag picking mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel bulk"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消批量"
+          }
+        }
+      }
+    },
+    "merchant.customerFilters.segment": {
+      "comment": "Customer filter sheet: first group header (全部 / 回头客 / 新客 / 有备注)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Customer type"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "客户类型"
+          }
+        }
+      }
+    },
+    "merchant.onboarding.wizardMeta": {
+      "comment": "Merchant application wizard head, left meta label (apply/index.wxml:8)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merchant sign-up"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商家入驻"
+          }
+        }
+      }
+    },
+    "merchant.onboarding.stepCount %lld %lld": {
+      "comment": "Merchant application wizard head, current step / step count",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld / %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld / %2$lld"
+          }
+        }
+      }
+    },
+    "merchant.onboarding.headline.1": {
+      "comment": "Merchant application step 1 headline",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First, meet your store"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先认识你的店"
+          }
+        }
+      }
+    },
+    "merchant.onboarding.headline.2": {
+      "comment": "Merchant application step 2 headline",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show players how to find you"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "告诉大家怎样找到你"
+          }
+        }
+      }
+    },
+    "merchant.onboarding.headline.3": {
+      "comment": "Merchant application step 3 headline",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add what review needs"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "补齐审核需要的资料"
+          }
+        }
+      }
+    },
+    "merchant.onboarding.headline.identity": {
+      "comment": "Merchant application identity step headline",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Owner's real name"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "经营者实名"
+          }
+        }
+      }
+    },
+    "merchant.onboarding.headline.review": {
+      "comment": "Merchant application review step headline",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check your application"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认这份入驻信息"
+          }
+        }
+      }
+    },
+    "merchant.onboarding.hoursPlaceholder": {
+      "comment": "Merchant application business hours row placeholder",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to set days and hours"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点击设置营业日与时段"
+          }
+        }
+      }
+    },
+    "merchant.onboarding.descriptionPlaceholder": {
+      "comment": "Merchant application store intro field placeholder",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tell people about your brand, signature products or services."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "介绍你的品牌、特色产品或服务，让用户快速了解你。"
+          }
+        }
+      }
+    },
+    "merchantCoop.decor.reload": {
+      "comment": "Brand center / hosting settings load-failure retry button (MP cy-error retry=\"重新载入\").",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新载入"
+          }
+        }
+      }
+    },
+    "merchantCoop.aiNpc.intro.back": {
+      "comment": "AI store character first-visit intro card: VoiceOver label of the round back button that returns to the previous step.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一步"
+          }
+        }
+      }
+    },
     "merchant.acceptedProject.boundary": {
       "localizations": {
         "en": {

@@ -434,10 +434,11 @@ import SwiftUI
     @StateObject private var noteDrafts: MerchantCustomerNoteDraft
     @State private var discardNoteDraftGeneration: UUID?
     @State private var keyword = ""
-    @FocusState private var aftercareSearchFocused: Bool
     @State private var segment = "all"
     @State private var teamAccessDetailsExpanded = false
     @StateObject private var customerFilterDisclosure = MerchantCustomerFilterDisclosure()
+    /// pp4 12-10: MP 管理 → 批量标签 picking mode; the per-row checkboxes show only while it is on.
+    @State private var customerSelecting = false
     @State private var customerContactFlow: MerchantCustomerContactFlow?
     @State private var sourceType = 0
     @State private var sourceStart = ""
@@ -580,13 +581,10 @@ import SwiftUI
                 } else if model.listFilters.isActive(for: snapshot.document.query), snapshot.document.sections.allSatisfy({ visibleRows($0, in: snapshot.document).isEmpty }) {
                     if isAftercare {
                         // MC7-16-2 (aftercare/index.wxml:70-71): 没有找到 + 清除搜索.
-                        ContentUnavailableView {
-                            Label("merchant.aftercare.notFound", systemImage: "magnifyingglass")
-                        } actions: {
-                            Button("merchant.business.aftercare.clearSearch") { model.listFilters.aftercareKeyword = "" }
-                        }
+                        CYEmptyState(systemImage: "magnifyingglass", "merchant.aftercare.notFound",
+                                     messageIdentifier: "merchant.business.list.noMatches",
+                                     actionTitle: "merchant.business.aftercare.clearSearch") { model.listFilters.aftercareKeyword = "" }
                         .listRowBackground(Color.clear)
-                        .accessibilityIdentifier("merchant.business.list.noMatches")
                     } else {
                     Text(LocalizedStringKey("merchant.business.list.noMatches"))
                         .cyText(.meta)
@@ -609,13 +607,16 @@ import SwiftUI
                 } else if case .customer = query, let detail = snapshot.document.customerDetail {
                     MerchantCustomerDetailSections(detail: detail, access: snapshot.access) { row in
                         rowActions(row, access: snapshot.access)
+                    } editActions: {
+                        customerEditActions(snapshot)
                     }
                 } else if let progress = snapshot.document.aftercareProgress {
                     // Source detail puts the decision actions (or the read-only line) right under the hero.
-                    if let refund = snapshot.document.rows.first(where: { $0.kind == .refund }), refundDecisionRow == nil {
-                        Section { rowActions(refund, access: snapshot.access) }
+                    MerchantAftercareProgressView(progress: progress) {
+                        if let refund = snapshot.document.rows.first(where: { $0.kind == .refund }), refundDecisionRow == nil {
+                            Section { rowActions(refund, access: snapshot.access) }
+                        }
                     }
-                    MerchantAftercareProgressView(progress: progress)
                 } else if query == .verificationRecords {
                     // Parity X5: 已核销 / 已撤销 chip tabs with counts and day groups (pages/merchant/verify-records).
                     MerchantVerificationAppendList(reader: reader, snapshot: snapshot)
@@ -889,31 +890,15 @@ import SwiftUI
     }
     @ViewBuilder private var filters: some View {
         if case .customers = query {
+            // pp4 12-10 (customer/index.wxml:7-10): the hero subtitle leads, above 筛选 · 管理 and the search.
+            if let snapshot = state.snapshot, state.isCurrent, state.failureKey == nil, case .customers = snapshot.document.query {
+                Section { MerchantCustomerListHero(summary: MerchantCustomerListParity.summary(snapshot.document.summary)) }
+            }
             Section("merchant.business.filters") {
-                TextField("merchant.business.search", text: $keyword).submitLabel(.search).onSubmit(applyCustomerFilter)
-                    .accessibilityIdentifier("merchant.business.keyword")
-                if customerQueryDestination != nil, let expected = state.snapshot,
-                   expected.document.query == query, case .customers(let applied) = query {
-                    let expectedRevision = model.revision
-                    let appliedExactly = MerchantCustomerAppliedQuery.sameFilter(applied, customerFilterDraft)
-                    Button("merchant.business.customers.manageFilter") {
-                        guard scenePhase == .active else { return }
-                        customerQueryRoute = model.customerEngagementSelection(query: query, draft: customerFilterDraft,
-                            expected: expected, revision: expectedRevision)
-                    }.disabled(!appliedExactly || !state.isCurrent || state.isBusy || state.isLocked || state.failureKey != nil)
-                        .accessibilityIdentifier("merchant.business.customers.manageAppliedFilter")
-                    if !appliedExactly {
-                        Text("merchant.business.customers.applyFirst")
-                            .font(.footnote).foregroundStyle(CYColor.dangerText)
-                    }
-                }
-                Picker("merchant.business.segment", selection: $segment) {
-                    ForEach(["all", "repeat", "new", "noted"], id: \.self) { Text(LocalizedStringKey("merchant.business.segment." + String($0))).tag($0) }
-                }.accessibilityIdentifier("merchant.business.segment")
                 let expansion = customerFilterExpansion
                 // MC7-14-1 (customer/index.wxml:16-18,132-181): 筛选 (筛选 · n when active) opens a sheet —
-                // 取消 · 筛选客户 · 重置, the filter groups, then 查看客户 applies and closes.
-                let activeFilterCount = (sourceType != 0 ? 1 : 0) + (tagID != 0 ? 1 : 0)
+                // 取消 · 筛选客户 · 重置, the filter groups, then 查看客户 applies and closes. 客户类型 counts as one condition.
+                let activeFilterCount = (segment != "all" ? 1 : 0) + (sourceType != 0 ? 1 : 0) + (tagID != 0 ? 1 : 0)
                     + (sourceStart.isEmpty && sourceEnd.isEmpty ? 0 : 1)
                 Button { expansion.wrappedValue = true } label: {
                     Label {
@@ -927,21 +912,27 @@ import SwiftUI
                 .cySheet(isPresented: expansion) {
                     NavigationStack {
                         Form {
+                            // Source filter sheet order: 客户类型, 客户来源, 来源时间, 客户标签.
+                            Section("merchant.customerFilters.segment") {
+                                Picker("merchant.business.segment", selection: $segment) {
+                                    ForEach(["all", "repeat", "new", "noted"], id: \.self) { Text(LocalizedStringKey("merchant.business.segment." + String($0))).tag($0) }
+                                }.accessibilityIdentifier("merchant.business.segment")
+                            }
                             Section {
                             Picker("merchant.business.sourceType", selection: $sourceType) {
                                 Text("merchant.business.segment.all").tag(0)
                                 Text("merchant.business.state.TOPIC").tag(1)
                                 Text("merchant.business.state.ACTIVITY").tag(2)
                             }
-                            Picker("merchant.business.tag", selection: $tagID) {
-                                Text("merchant.business.segment.all").tag(0)
-                                ForEach(availableTags, id: \.self) { id in Text(tagName(id)).tag(id) }
-                            }
                             // MC7-14-9: the date range is picked only (no free-text 开始/结束 fields).
                             MerchantCRMDateRangePicker(context: state.isCurrent && !state.isBusy
                                 ? .init(scope: reader.scope, authorization: reader.authorizationGeneration, merchantID: state.snapshot?.access.merchantID) : nil,
                                 start: sourceStart, end: sourceEnd) { value in
                                 sourceStart = value.start; sourceEnd = value.end
+                            }
+                            Picker("merchant.business.tag", selection: $tagID) {
+                                Text("merchant.business.segment.all").tag(0)
+                                ForEach(availableTags, id: \.self) { id in Text(tagName(id)).tag(id) }
                             }
                             }
                             Section {
@@ -964,7 +955,7 @@ import SwiftUI
                                     .accessibilityIdentifier("merchant.business.customers.closeFilters")
                             }
                             ToolbarItem(placement: .confirmationAction) {
-                                Button("merchant.customerFilters.reset") { sourceType = 0; tagID = 0; sourceStart = ""; sourceEnd = "" }
+                                Button("merchant.customerFilters.reset") { segment = "all"; sourceType = 0; tagID = 0; sourceStart = ""; sourceEnd = "" }
                                     .disabled(activeFilterCount == 0)
                                     .accessibilityIdentifier("merchant.business.customers.resetFilters")
                             }
@@ -972,6 +963,46 @@ import SwiftUI
                     }
                     .presentationDetents([.fraction(0.62), .large])
                     .presentationDragIndicator(.visible)
+                }
+                // Source 管理 (customer/index.wxml:19-21,96-118): one anchored menu — 批量标签 / 取消批量 and the
+                // segment / export / outreach workspace for the applied filter. Rows appear only with their permission.
+                let canSegment = state.snapshot?.access.allows("merchant:crm:segment") == true
+                let manageExpected: MerchantBusinessSnapshot? = {
+                    guard customerQueryDestination != nil, let expected = state.snapshot, expected.document.query == query else { return nil }
+                    return expected
+                }()
+                let appliedExactly: Bool = {
+                    guard case .customers(let applied) = query else { return false }
+                    return MerchantCustomerAppliedQuery.sameFilter(applied, customerFilterDraft)
+                }()
+                if canSegment || manageExpected != nil {
+                    Menu {
+                        if canSegment {
+                            Button(customerSelecting ? LocalizedStringKey("merchant.customers.batchCancel") : LocalizedStringKey("merchant.customers.batchSelect")) {
+                                customerSelecting.toggle(); selection = []
+                            }
+                            .accessibilityIdentifier("merchant.business.customers.batchMode")
+                        }
+                        if let expected = manageExpected {
+                            let expectedRevision = model.revision
+                            Button("merchant.business.customers.manageFilter") {
+                                guard scenePhase == .active else { return }
+                                customerQueryRoute = model.customerEngagementSelection(query: query, draft: customerFilterDraft,
+                                    expected: expected, revision: expectedRevision)
+                            }.disabled(!appliedExactly || !state.isCurrent || state.isBusy || state.isLocked || state.failureKey != nil)
+                                .accessibilityIdentifier("merchant.business.customers.manageAppliedFilter")
+                        }
+                    } label: {
+                        Label("merchant.customers.manage", systemImage: "ellipsis.circle")
+                            .frame(minHeight: CYSpacing.minTouchTarget)
+                    }
+                    .accessibilityIdentifier("merchant.business.customers.manage")
+                }
+                CYFormSearchRow(prompt: Text("merchant.business.search"), text: $keyword,
+                                identifier: "merchant.business.keyword", onSubmit: applyCustomerFilter)
+                if manageExpected != nil, !appliedExactly {
+                    Text("merchant.business.customers.applyFirst")
+                        .font(.footnote).foregroundStyle(CYColor.dangerText)
                 }
                 if let expected = state.snapshot, expected.document.query == query, state.isCurrent,
                    case .customers(let applied) = query,
@@ -991,45 +1022,35 @@ import SwiftUI
                         .accessibilityIdentifier("merchant.business.customers.clearFilters")
                 }
             }
+            // Source batch bar (customer/index.wxml:30-37): 已选 n / 100 · 取消批量 · 添加, only while picking.
+            if customerSelecting, let snapshot = state.snapshot, snapshot.access.allows("merchant:crm:segment") {
+                Section {
+                    Button(MerchantOpsCopy.text("merchantOps.customer.batchTag.count %lld", selection.count)) { editor = .init(kind: .tag(selection.sorted().compactMap { try? .init($0) })) }
+                        .disabled(selection.isEmpty)
+                        .accessibilityIdentifier("merchant.business.batchTag")
+                    Button("merchant.customers.batchCancel") { customerSelecting = false; selection = [] }
+                        .accessibilityIdentifier("merchant.business.customers.batchCancel")
+                }
+            }
         }
         if case .aftercare(let bucket, _) = query {
+            // pp4 12-10 (aftercare/index.wxml:9-13): 待回应 · 处理中 · 已完成 stay mounted above the state chain.
             Section {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: CYDS.Space.x2) {
-                        ForEach(MerchantAftercareBucket.allCases, id: \.self) { option in
-                            let selected = bucket == option
-                            Button {
+                CYSegmented(MerchantAftercareBucket.allCases.map { CYSegment($0, LocalizedStringKey("merchant.business.bucket." + String($0.rawValue))) },
+                            selection: Binding(get: { bucket }, set: { option in
                                 guard bucket != option else { return }
                                 query = .aftercare(option, page: 1); Task { await reload() }
-                            } label: {
-                                Text(LocalizedStringKey("merchant.business.bucket." + String(option.rawValue)))
-                                    .cyText(.meta, weight: selected ? .semibold : .regular)
-                                    .foregroundStyle(selected ? CYDS.Tone.onAccent : CYDS.Tone.text)
-                                    .lineLimit(1)
-                                    .fixedSize(horizontal: true, vertical: false)
-                                    .padding(.horizontal, CYDS.Space.x3)
-                                    .padding(.vertical, CYDS.Space.x2)
-                                    .background(selected ? CYDS.Tone.accent : CYDS.Tone.card, in: Capsule())
-                                    .overlay(Capsule().strokeBorder(selected ? Color.clear : CYDS.Tone.hairline, lineWidth: 1))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(selected ? .isSelected : [])
-                        }
-                    }
-                    .padding(.horizontal, CYDS.Space.x4)
-                    .padding(.vertical, 2)
-                }
-                .listRowInsets(EdgeInsets())
+                            }))
+                .listRowInsets(EdgeInsets(top: 0, leading: CYDS.Space.x4, bottom: 0, trailing: CYDS.Space.x4))
                 .listRowBackground(Color.clear)
                 .accessibilityIdentifier("merchant.business.bucket")
             }
+            // Source: the search lives inside the ready list only (no search over an empty or failed bucket).
+            if state.snapshot?.document.rows.isEmpty == false {
             Section {
-                TextField("merchant.business.aftercare.search", text: $model.listFilters.aftercareKeyword)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
-                    .focused($aftercareSearchFocused).onSubmit { aftercareSearchFocused = false }
-                    .accessibilityLabel(Text("merchant.business.aftercare.search"))
+                CYFormSearchRow(prompt: Text("merchant.business.aftercare.search"), text: $model.listFilters.aftercareKeyword,
+                                identifier: "merchant.business.aftercare.keyword")
                     .accessibilityHint(Text("merchant.business.aftercare.searchScope"))
-                    .accessibilityIdentifier("merchant.business.aftercare.keyword")
                 if !model.listFilters.aftercareKeyword.isEmpty {
                     // MC7-16-2: while more pages exist, say the search covers only the loaded cases, with 加载更多.
                     if let loaded = state.snapshot, loaded.document.hasMore {
@@ -1042,6 +1063,7 @@ import SwiftUI
                     Button("merchant.business.aftercare.clearSearch") { model.listFilters.aftercareKeyword = "" }
                         .accessibilityIdentifier("merchant.business.aftercare.clearSearch")
                 }
+            }
             }
         }
         if reviewSource == nil, case .reviews = query {
@@ -1119,9 +1141,11 @@ import SwiftUI
         return "\(title) \(count)"
     }
     @ViewBuilder private func summary(_ document: MerchantBusinessDocument) -> some View {
-        if !document.summary.isEmpty || document.query == .overview || MerchantReviewSummaryPresentation(document: document) != nil {
+        if case .customers = document.query {
+            // pp4 12-10: the customer hero line renders above the filters (see `filters`); MP shows no summary card here.
+            EmptyView()
+        } else if !document.summary.isEmpty || document.query == .overview || MerchantReviewSummaryPresentation(document: document) != nil {
             Section("merchant.business.summary") {
-                if case .customers = document.query { MerchantCustomerListHero(summary: MerchantCustomerListParity.summary(document.summary)) }
                 if case .redemptions = document.query,
                    let strip = MerchantLedgerParity.summary(document.summary, canReadFinance: state.snapshot?.access.allows("merchant:finance:read") == true) {
                     MerchantLedgerSummaryStrip(summary: strip)
@@ -1176,7 +1200,7 @@ import SwiftUI
         } else if isDirectory, let destination = row.destination {
             VStack(alignment: .leading, spacing: 8) {
             HStack {
-                if row.kind == .customer, access.allows("merchant:crm:segment"), let id = Int(row.id) {
+                if row.kind == .customer, customerSelecting, access.allows("merchant:crm:segment"), let id = Int(row.id) {
                     Button { if selection.contains(id) { selection.remove(id) } else if selection.count < 100 { selection.insert(id) } } label: {
                         Image(systemName: selection.contains(id) ? "checkmark.circle.fill" : "circle").frame(minWidth: 44, minHeight: 44)
                     }.buttonStyle(.plain)
@@ -1322,24 +1346,21 @@ import SwiftUI
             }
         }
     }
-    @ViewBuilder private func pageActions(_ snapshot: MerchantBusinessSnapshot) -> some View {
+    /// pp4 12-10 (customer/detail/index.wxml:88-93): the note / tag entry points live in the 标签与备注 card footer.
+    @ViewBuilder private func customerEditActions(_ snapshot: MerchantBusinessSnapshot) -> some View {
         if case .customer(let id) = query, snapshot.access.allows("merchant:crm:segment") {
-            Section("merchant.business.localActions") {
-                Button(noteDrafts.hasDraft(corrects: nil) ? "merchant.noteDraft.continueNew" : "merchant.business.addNote") { editor = noteDrafts.open(customer: id, corrects: nil) }.accessibilityIdentifier("merchant.business.addNote")
-                Button("merchant.business.assignTag") { editor = .init(kind: .tag([id])) }
-                if noteDrafts.hasDrafts {
-                    Text("merchant.noteDraft.saved").font(.footnote).foregroundStyle(.secondary)
-                    Button("merchant.noteDraft.discard", role: .destructive) { discardNoteDraftGeneration = noteDrafts.generation }
-                        .accessibilityIdentifier("merchant.noteDraft.discard")
-                }
+            Button(noteDrafts.hasDraft(corrects: nil) ? "merchant.noteDraft.continueNew" : "merchant.business.addNote") { editor = noteDrafts.open(customer: id, corrects: nil) }.accessibilityIdentifier("merchant.business.addNote")
+            Button("merchant.business.assignTag") { editor = .init(kind: .tag([id])) }
+            if noteDrafts.hasDrafts {
+                Text("merchant.noteDraft.saved").font(.footnote).foregroundStyle(.secondary)
+                Button("merchant.noteDraft.discard", role: .destructive) { discardNoteDraftGeneration = noteDrafts.generation }
+                    .accessibilityIdentifier("merchant.noteDraft.discard")
             }
         }
+    }
+    @ViewBuilder private func pageActions(_ snapshot: MerchantBusinessSnapshot) -> some View {
         if case .customers = query, !snapshot.document.hasMore, let total = snapshot.document.summary["all"]?.integer, total > 0 {
             MerchantCustomerListFooter(total: total)
-        }
-        if case .customers = query, !selection.isEmpty, snapshot.access.allows("merchant:crm:segment") {
-            Button(MerchantOpsCopy.text("merchantOps.customer.batchTag.count %lld", selection.count)) { editor = .init(kind: .tag(selection.sorted().compactMap { try? .init($0) })) }
-                .accessibilityIdentifier("merchant.business.batchTag")
         }
         // MC7-29-11: without the reviewed operator grant the invite would end on 提交暂不可用, so it stays hidden.
         if query == .operators, snapshot.access.canManageOperators,
