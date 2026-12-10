@@ -341,9 +341,7 @@ func invoiceTitleLine(_ title: InvoiceLaunchTitle) -> String {
                 .accessibilityIdentifier("invoice.signedOut")
         } else if model.issue == "unavailable" {
             // Source 发票功能暂未开放 has no retry: a retry cannot turn the switch on (FIN-11-7).
-            ContentUnavailableView {
-                Label { invoiceText("unavailable") } icon: { Image(systemName: "lock") }
-            }
+            CYEmptyState(systemImage: "lock", "unavailable", tableName: "InvoiceLaunchUI")
                 .accessibilityIdentifier("invoice.unavailable")
         } else if model.issue == "loadFailed", model.overview != nil {
             // The last list stays; the failed refresh is stated in place with a retry (X5).

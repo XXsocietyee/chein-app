@@ -25,6 +25,59 @@ extension View {
     func appSwitcherPrivacyShield() -> some View { modifier(AppSwitcherPrivacyShieldModifier()) }
 }
 
+/// Liquid Dark (std-refs 12-10): player wallet pages sit on the black canvas with one ambient glow; the merchant /
+/// editor domains keep their light page. Apply inside the page's `themeDomain` / `cyDomainScreen` so it reads it.
+private struct WalletLiquidCanvasModifier: ViewModifier {
+    @Environment(\.themeDomain) private var domain
+    var enabled = true
+    @ViewBuilder func body(content: Content) -> some View {
+        if enabled, domain != .merchant, domain != .topicEditor {
+            content.cyLiquidCanvas()
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    func walletLiquidCanvas(_ enabled: Bool = true) -> some View { modifier(WalletLiquidCanvasModifier(enabled: enabled)) }
+}
+
+/// Liquid Dark page body: a lazy scroll of grouped cards, 16 pt page margins and 24 pt between groups
+/// (replaces the inset-grouped `List`; rows stay lazy so paging `.onAppear` triggers still fire on scroll).
+struct WalletCardScroll<Content: View>: View {
+    private let content: Content
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 24) { content }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, 16)
+        }
+    }
+}
+
+/// Group heading above a grouped card (13 pt secondary, sentence case), the scroll-page counterpart of a List header.
+struct WalletGroupHeading<Trailing: View>: View {
+    private let title: Text
+    private let trailing: Trailing
+    init(_ title: Text, @ViewBuilder trailing: () -> Trailing) { self.title = title; self.trailing = trailing() }
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            title.cyText(.label).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            trailing
+        }
+        .padding(.horizontal, 4)
+    }
+}
+
+extension WalletGroupHeading where Trailing == EmptyView {
+    init(_ title: Text) { self.init(title) { EmptyView() } }
+}
+
 /// A denied capability is unavailable; transient/business failures remain retryable.
 enum WalletReadFailurePresentation {
     static func isUnavailable(_ error: Error) -> Bool {
@@ -159,7 +212,6 @@ enum WalletPayoutCapability {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var format: WalletFormatting { .init(locale: locale) }
-    private func t(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
     let reader: WalletCommerceReader
     let visibility: WalletCommerceVisibility
     let onCooperationFinance: () -> Void
@@ -179,9 +231,10 @@ enum WalletPayoutCapability {
         return value.balance.value == 0
     }
     var body: some View {
-        List {
+        WalletCardScroll {
             if visibility.income {
-                Section {
+                // Liquid Dark: the balance hero floats on the canvas (no card), as the Revolut balance header.
+                VStack(spacing: 0) {
                     if earnings.loading {
                         CYSkeleton(variant: .merchantMetric, label: "wallet.earnings.loadingWords").accessibilityIdentifier("wallet.earnings.loading")
                     } else if let value = earnings.value, reader.isConfigured,
@@ -197,16 +250,20 @@ enum WalletPayoutCapability {
                             unavailable: earnings.unavailable, failedKey: "wallet.earnings.loadFailed",
                             loginKey: "wallet.earnings.signInRequired", deniedKey: "wallet.earnings.denied") { Task { await loadEarnings() } }
                     }
-                }.accessibilityIdentifier("wallet.earnings.overview")
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("wallet.earnings.overview")
             }
             quickActions
             // MP scene-asset-earnings: the 还没有收益 empty (去发布路线) sits under the action row, not inside the hero.
-            if showsZeroBalanceOnly { Section { WalletEarningsEmptyNote() } }
+            if showsZeroBalanceOnly { CYGroupedCard { WalletEarningsEmptyNote() } }
             if !showsZeroBalanceOnly {
                 if visibility.income { monthIncomeSection }
                 if visibility.assets { assetsSection }
             }
-        }.listStyle(.insetGrouped)
+        }
+            .walletLiquidCanvas()
             .cyLargePageTitle("wallet.title") // PC-D-5-5
             .cyHideTabBar()
             .task(id: reader.scope) {
@@ -237,15 +294,13 @@ enum WalletPayoutCapability {
     @ViewBuilder private var quickActions: some View {
         let items = quickItems
         if !items.isEmpty {
-            Section {
-                // AX sizes: four quarter-width buttons would wrap their labels letter by letter, so they stack full width.
-                quickActionLayout {
-                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                        item.primary(index == 0)
-                    }
-                    WalletQuickAction(title: appLocalized("wallet.more", locale: locale), icon: "ellipsis", id: "wallet.more.open") { showsMore = true }
-                }.frame(maxWidth: .infinity)
-            }
+            // AX sizes: four quarter-width buttons would wrap their labels letter by letter, so they stack full width.
+            quickActionLayout {
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                    item.primary(index == 0)
+                }
+                WalletQuickAction(title: appLocalized("wallet.more", locale: locale), icon: "ellipsis", id: "wallet.more.open") { showsMore = true }
+            }.frame(maxWidth: .infinity)
         }
     }
     private var quickActionLayout: AnyLayout {
@@ -289,15 +344,21 @@ enum WalletPayoutCapability {
     }
     /// 本月收入明细: this month's income rows, or the empty card. "All" opens the full income detail.
     private var monthIncomeSection: some View {
-        Section {
+        VStack(alignment: .leading, spacing: 8) {
+            WalletGroupHeading(Text("wallet.monthIncome.title")) {
+                NavigationLink { incomeDestination } label: {
+                    Text(verbatim: monthTitle + " ") + Text("wallet.all")
+                }.buttonStyle(.cy(.link)).accessibilityIdentifier("wallet.month.all")
+            }
+            CYGroupedCard {
             if monthModel.pager.hasLoadedPage, monthModel.pager.loadedScope == reader.scope {
                 if monthRows.isEmpty {
-                    ContentUnavailableView("wallet.monthIncome.empty", systemImage: "chart.line.uptrend.xyaxis")
+                    CYEmptyState(systemImage: "chart.line.uptrend.xyaxis", "wallet.monthIncome.empty")
                         .accessibilityIdentifier("wallet.month.empty")
                 } else {
-                    VStack(spacing: 0) {
-                        ForEach(Array(monthRows.prefix(3).enumerated()), id: \.element.id) { index, row in
-                            if index > 0 { Divider() }
+                    // Liquid Dark: rows are separated by spacing, never a divider inside the card.
+                    VStack(spacing: 8) {
+                        ForEach(monthRows.prefix(3)) { row in
                             HStack(alignment: .firstTextBaseline, spacing: 12) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(verbatim: row.changeReason ?? appLocalized("wallet.entry", locale: locale))
@@ -324,42 +385,36 @@ enum WalletPayoutCapability {
             } else {
                 Text(verbatim: WalletIncomeDetailPageModel.unknownMoney).foregroundStyle(.secondary).frame(maxWidth: .infinity)
             }
-        } header: {
-            HStack(alignment: .firstTextBaseline) {
-                Text("wallet.monthIncome.title")
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                NavigationLink { incomeDestination } label: {
-                    Text(verbatim: monthTitle + " ") + Text("wallet.all")
-                }.buttonStyle(.cy(.link)).accessibilityIdentifier("wallet.month.all")
-            }.textCase(nil)
+            }
         }
     }
     /// 我的资产: icon rows with trailing amounts. Known rows open the existing assets screen.
     /// MP earnings-overview: 待结算 adds the complaint-period amounts; 客诉处理中 appears only when disputed > 0;
     /// amountsKnown false draws 可提现 / 待结算 as 金额待确认, never an em dash and never 0.
     private var assetsSection: some View {
-        Section {
-            let phase = WalletFundsStageClassifier.phase(WalletFundsStageClassifier.input(reader: reader, funds: funds))
+        let phase = WalletFundsStageClassifier.phase(WalletFundsStageClassifier.input(reader: reader, funds: funds))
+        return VStack(alignment: .leading, spacing: 8) {
+            WalletGroupHeading(Text("wallet.assets"))
+            CYGroupedCard {
             if phase == .unknown {
-                VStack(spacing: 0) {
+                VStack(spacing: 8) {
                     assetRow("creditcard", "wallet.assets.withdrawableLabel", nil)
-                    Divider()
                     assetRow("clock.arrow.circlepath", "wallet.pendingSettlement", nil)
                 }
                 .accessibilityIdentifier("wallet.assets.unknown")
             } else if WalletFundsStageClassifier.showsAmounts(phase), let stages = funds.value {
             NavigationLink { WalletAssetsView(reader: reader) } label: {
-                VStack(spacing: 0) {
+                VStack(spacing: 8) {
                     assetRow("creditcard", "wallet.assets.withdrawableLabel", assetAmount(stages.withdrawable, stages.currency))
-                    Divider()
                     assetRow("clock.arrow.circlepath", "wallet.pendingSettlement", pendingAmountText(stages))
                     if stages.disputed.value > 0 {
-                        Divider()
                         assetRow("exclamationmark.bubble", "wallet.disputed", assetAmount(stages.disputed, stages.currency))
                     }
                 }
-            }.accessibilityIdentifier("wallet.assets.open")
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(CYPressScaleStyle())
+            .accessibilityIdentifier("wallet.assets.open")
             } else if phase == .failed {
                 // MP earnings-overview assets error is the same tappable line as the month row.
                 Button("wallet.monthIncome.retry") { Task { await loadFunds() } }
@@ -368,10 +423,10 @@ enum WalletPayoutCapability {
             } else {
                 WalletFundsStagesInline(reader: reader, funds: funds) { Task { await loadFunds() } }
             }
-        } header: {
-            Text("wallet.assets")
-                .accessibilityAddTraits(.isHeader).textCase(nil)
-        }.accessibilityIdentifier("wallet.earnings.stages.home")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("wallet.earnings.stages.home")
     }
     private func assetAmount(_ amount: WalletAmount, _ currency: String?) -> String {
         guard let symbol = WalletCurrencySymbol.symbol(currency, locale: locale) else { return format.amount(amount, currency: currency) }
@@ -404,7 +459,7 @@ enum WalletPayoutCapability {
     /// 更多: the navigation rows that are not quick actions (destinations and gates unchanged).
     private var moreSheet: some View {
         NavigationStack {
-            List {
+            WalletCardScroll { CYGroupedCard {
                 // R7-PC-D5-2: MP order 本人俱乐部结算 · 个人收款 · 提现记录 · 邀请记录. 分析 is a quick action and 我的资产 is
                 // on the page, so neither repeats here.
                 // Owner 2026-12-01 (v1 without IAP): settlement and payout-receiver rows follow the payout switch.
@@ -427,16 +482,16 @@ enum WalletPayoutCapability {
                 // FIN-18-1: one 积分明细 contract on every entry, the MP points-history read (`api/points/list`).
                 if visibility.points { walletRow("wallet.points", icon: "star.circle", id: "wallet.points.open") { WalletLedgerView(reader: reader, kind: .assetPoints) } }
                 if visibility.mall { walletRow("wallet.mall", icon: "bag", id: "wallet.mall.open") { WalletProductsView(reader: reader) } }
-            }.listStyle(.insetGrouped)
+            } }
+                .walletLiquidCanvas()
                 .appNavigationTitle(key: "wallet.title").navigationBarTitleDisplayMode(.inline)
         }
         .cySheet(detents: [.medium, .large])
     }
     private func walletRow<D: View>(_ title: LocalizedStringKey, icon: String, id: String, @ViewBuilder destination: () -> D) -> some View {
-        NavigationLink { destination() } label: {
-            Label(title, systemImage: icon)
-        }
-        .accessibilityIdentifier(id)
+        NavigationLink { destination() } label: { WalletLinkRow(systemImage: icon, title: title) }
+            .buttonStyle(CYPressScaleStyle())
+            .accessibilityIdentifier(id)
     }
     private func loadMonth() async {
         guard visibility.income, isVisible, scenePhase == .active else { return }
@@ -457,8 +512,10 @@ enum WalletPayoutCapability {
     let reader: WalletCommerceReader
     @StateObject private var funds = WalletScreen<WalletFundsStages>()
     var body: some View {
-        List {
-            Section("wallet.fundStages") {
+        WalletCardScroll {
+            VStack(alignment: .leading, spacing: 8) {
+            WalletGroupHeading(Text("wallet.fundStages"))
+            CYGroupedCard {
                 if funds.loading { CYSkeleton(variant: .row, label: "wallet.loading").accessibilityIdentifier("wallet.assets.loading") }
                 else if let value = funds.value, funds.loadedScope == reader.scope {
                     if !value.amountsKnown {
@@ -485,18 +542,28 @@ enum WalletPayoutCapability {
                         LabeledContent("wallet.available", value: format.amount(value.withdrawable, currency: value.currency))
                             .accessibilityIdentifier("wallet.assets.available")
                     }
-                    Text("wallet.notPayout")
+                    Text("wallet.notPayout").foregroundStyle(.secondary)
                 } else { WalletIssueView(reader: reader, requiresLogin: funds.requiresLogin, unavailable: funds.unavailable) { Task { await load() } } }
             }
-            Section {
+            }
+            CYGroupedCard {
                 // R11-PC-D-1: same 暂无提现权限 gate + CS popup as the quick row (MP earnings/index.js:61-76).
-                if WalletPayoutCapability.isOn { NavigationLink("withdrawal.support.title") { WalletWithdrawPermissionGate() }.accessibilityIdentifier("wallet.assets.withdraw") }
-                NavigationLink("wallet.balanceLedger") { WalletLedgerView(reader: reader, kind: .balance) }
+                // v1 (no IAP): `WalletPayoutCapability.isOn` is off, so the withdraw row is not built.
+                if WalletPayoutCapability.isOn {
+                    NavigationLink { WalletWithdrawPermissionGate() } label: { WalletLinkRow(systemImage: "arrow.up.right", title: "withdrawal.support.title") }
+                        .buttonStyle(CYPressScaleStyle())
+                        .accessibilityIdentifier("wallet.assets.withdraw")
+                }
+                NavigationLink { WalletLedgerView(reader: reader, kind: .balance) } label: { WalletLinkRow(systemImage: "list.bullet.rectangle", title: "wallet.balanceLedger") }
+                    .buttonStyle(CYPressScaleStyle())
                     .accessibilityIdentifier("wallet.assets.balanceLedger")
-                NavigationLink("wallet.pointsLedger") { WalletLedgerView(reader: reader, kind: .assetPoints) }
+                NavigationLink { WalletLedgerView(reader: reader, kind: .assetPoints) } label: { WalletLinkRow(systemImage: "star.circle", title: "wallet.pointsLedger") }
+                    .buttonStyle(CYPressScaleStyle())
                     .accessibilityIdentifier("wallet.assets.pointsLedger")
             }
-        }.appNavigationTitle("wallet.assets").navigationBarTitleDisplayMode(.inline).cyHideTabBar().task(id: reader.scope) { funds.clear(); await load() }
+        }
+            .walletLiquidCanvas()
+            .appNavigationTitle("wallet.assets").navigationBarTitleDisplayMode(.inline).cyHideTabBar().task(id: reader.scope) { funds.clear(); await load() }
             .onChange(of: funds.loading) { _, isLoading in
                 if WalletLoadAnnouncement.shouldAnnounce(wasLoading: true, isLoading: isLoading, hasValue: funds.value != nil) {
                     AccessibilityNotification.Announcement(WalletLoadAnnouncement.text(locale: locale)).post()
@@ -542,6 +609,14 @@ extension EnvironmentValues {
         set { self[WalletLedgerZoomArrivalKey.self] = newValue }
     }
 }
+/// Liquid Dark: true when the ledger sits inside a host that already paints `walletLiquidCanvas` (no second glow).
+private struct WalletLedgerEmbeddedKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var walletLedgerEmbedded: Bool {
+        get { self[WalletLedgerEmbeddedKey.self] }
+        set { self[WalletLedgerEmbeddedKey.self] = newValue }
+    }
+}
 
 @MainActor struct WalletLedgerView: View {
     @Environment(\.scenePhase) private var scenePhase
@@ -559,6 +634,8 @@ extension EnvironmentValues {
     private var format: WalletFormatting { .init(locale: locale) }
     let reader: WalletCommerceReader
     let kind: WalletLedgerKind
+    /// True when embedded in a page that already paints the Liquid Dark canvas (the income tabs).
+    @Environment(\.walletLedgerEmbedded) private var embedded
     @StateObject private var model = WalletPagerScreen()
     @State private var direction = "all"
     @State private var incomeDetail: WalletIncomeDetailSelection?
@@ -594,7 +671,7 @@ extension EnvironmentValues {
         return points ? pointsHistorySorted(base) : base
     }
     var body: some View {
-        List {
+        WalletCardScroll {
             if !points { balanceHero }
             // Everything below the balance header exists only at the end of the zoom: it fades in from about 50% of it.
             Group {
@@ -613,29 +690,28 @@ extension EnvironmentValues {
                 if filtered.isEmpty && !model.pager.isLoading && !model.pager.failed {
                     if income || points || kind == .balance {
                         // mp-mine r3: 余额流水 uses the one empty pattern too (OWNER RULE 2), same key and id.
-                        ContentUnavailableView(LocalizedStringKey(WalletPointsLedgerEmptyState.key(direction: direction, isIncomeLedger: income, isPointsLedger: points, incomeFilter: incomeFilter)), systemImage: "tray")
-                            .accessibilityIdentifier("wallet.ledger.empty").listRowBackground(Color.clear)
+                        CYEmptyState(systemImage: "tray", LocalizedStringKey(WalletPointsLedgerEmptyState.key(direction: direction, isIncomeLedger: income, isPointsLedger: points, incomeFilter: incomeFilter)))
+                            .accessibilityIdentifier("wallet.ledger.empty")
                     } else {
                         Text(LocalizedStringKey(WalletPointsLedgerEmptyState.key(direction: direction, isIncomeLedger: income, isPointsLedger: points, incomeFilter: incomeFilter))).accessibilityIdentifier("wallet.ledger.empty")
                     }
                 }
+                // Liquid Dark: each month / day is a heading over one grouped card of rows (no dividers).
                 if points || kind == .balance {
                     ForEach(WalletPointsMonthGroup.group(shownRows)) { group in
-                        Text(verbatim: group.headerText(isEnglish: locale.language.languageCode?.identifier == "en"))
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .accessibilityAddTraits(.isHeader)
-                            .accessibilityIdentifier("wallet.ledger.monthGroup.\(group.id)")
-                        ForEach(group.rows) { row in ledgerRowButton(row) }
+                        VStack(alignment: .leading, spacing: 8) {
+                            WalletGroupHeading(Text(verbatim: group.headerText(isEnglish: locale.language.languageCode?.identifier == "en")))
+                                .accessibilityIdentifier("wallet.ledger.monthGroup.\(group.id)")
+                            CYGroupedCard { ForEach(group.rows) { row in ledgerRowButton(row) } }
+                        }
                     }
                 } else {
                     ForEach(WalletIncomeDay.group(filtered)) { group in
-                        Text(verbatim: group.headerText(isEnglish: locale.language.languageCode?.identifier == "en"))
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .accessibilityAddTraits(.isHeader)
-                            .accessibilityIdentifier("wallet.ledger.dateGroup.\(group.id)")
-                        ForEach(group.rows) { row in ledgerRowButton(row) }
+                        VStack(alignment: .leading, spacing: 8) {
+                            WalletGroupHeading(Text(verbatim: group.headerText(isEnglish: locale.language.languageCode?.identifier == "en")))
+                                .accessibilityIdentifier("wallet.ledger.dateGroup.\(group.id)")
+                            CYGroupedCard { ForEach(group.rows) { row in ledgerRowButton(row) } }
+                        }
                     }
                 }
                 // FIN-18-8: 已经到底了 only once the list was paged (more than one page of 20), as MP `paged`.
@@ -656,17 +732,19 @@ extension EnvironmentValues {
                 // MP points-history first load: cy-skeleton type=list count=3, aria 正在加载内容, no visible amount.
                 // k60 #29: every ledger's first page loads as row skeletons; the spinner stays only for the next page.
                 if !model.pager.hasLoadedPage {
-                    CYSkeleton(variant: .row, label: points ? "passLibrary.loading" : "wallet.loading").listRowBackground(Color.clear)
+                    CYSkeleton(variant: .row, label: points ? "passLibrary.loading" : "wallet.loading")
                 } else if !points {
-                    ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                    ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity)
                 }
             }
             else if !pointsLedgerUntrusted, hasLocalMore, model.pager.hasLoadedPage, reader.isConfigured, reader.scope != nil {
                 Button("wallet.loadMore") { shownCount += Self.pointsPageSize }
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("wallet.ledger.loadMore")
             }
             else if !pointsLedgerUntrusted, model.pager.hasLoadedPage, model.pager.hasMore, !model.pager.failed, reader.isConfigured, reader.scope != nil {
                 Button("wallet.loadMore") { Task { await model.load(reader, kind: kind) } }
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("wallet.ledger.loadMore")
                     // R7-PC-D4-4 (MP income-detail.js:39-42 onReachBottom): the next page loads when the end scrolls in;
                     // the button stays as the fallback.
@@ -675,6 +753,7 @@ extension EnvironmentValues {
             }
             .opacity(historyArrived || !historyWaitsForZoom ? 1 : 0)
         }
+            .walletLiquidCanvas(!embedded)
             .onAppear {
                 guard historyWaitsForZoom, !historyArrived else { return }
                 withAnimation(CYMotion.enter.delay(CYMotion.Delay.afterEnter)) { historyArrived = true }
@@ -695,10 +774,10 @@ extension EnvironmentValues {
             .appSwitcherPrivacyShield()
             .cySheet(item: $incomeDetail) { selection in
                 NavigationStack {
-                    List {
+                    WalletCardScroll {
                         if let row = (income ? model.pager.incomeDetailRow(selection, reader: reader) : model.pager.ledgerTransactionDetailRow(selection, reader: reader)) {
-                            Section { ledgerRow(row) }
-                            Section {
+                            CYGroupedCard { ledgerRow(row) }
+                            CYGroupedCard {
                                 LabeledContent {
                                     Text(verbatim: "#\(row.id)")
                                 } label: {
@@ -717,6 +796,7 @@ extension EnvironmentValues {
                                 .accessibilityIdentifier("wallet.income.detail.retired")
                         }
                     }
+                    .walletLiquidCanvas()
                     .privacySensitive()
                     .appNavigationTitle("wallet.income").navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .confirmationAction) {
@@ -947,7 +1027,9 @@ enum WalletIncomeSegment: Hashable {
             #endif
             incomeBody
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }.appNavigationTitle("wallet.income").navigationBarTitleDisplayMode(.inline).themeDomain(merchantView ? .merchant : .player).cyHideTabBar()
+        }
+        .walletLiquidCanvas() // merchant chrome (MP theme=merchant) keeps its light page
+        .appNavigationTitle("wallet.income").navigationBarTitleDisplayMode(.inline).themeDomain(merchantView ? .merchant : .player).cyHideTabBar()
             .onChange(of: scenePhase) { _, phase in
                 guard financeAccess != nil else { return }
                 if phase != .active { hold.background() } else { hold.foreground() }
@@ -992,17 +1074,13 @@ enum WalletIncomeSegment: Hashable {
         switch revenue.state {
         case .ready(let rows): G6RevenueAllocationsView(rows: rows)
         case .error:
-            ContentUnavailableView {
-                Label("g6.revenue.unavailable", systemImage: "exclamationmark.circle")
-            } actions: { CYStateActions {
-                Button("action.retry") { Task { await revenue.load(g6) } }
-                    .buttonStyle(.cy(.secondary))
-                    .accessibilityIdentifier("g6.revenue.retry")
-            } }
+            CYEmptyState(systemImage: "exclamationmark.circle", "g6.revenue.unavailable",
+                         actionTitle: "action.retry", actionIdentifier: "g6.revenue.retry", action: retryRevenue)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         default: EmptyView()
         }
     }
+    private func retryRevenue() { Task { await revenue.load(g6) } }
     private var incomeLedger: some View {
         VStack(alignment: .leading, spacing: 12) {
             // PC-D-4-3 (MC-41): 收益明细 is drawn once, by the bar; no second in-content title.
@@ -1048,6 +1126,7 @@ enum WalletIncomeSegment: Hashable {
     }
     private var incomeLedgerList: some View {
         WalletLedgerView(reader: reader, kind: .income(filter)).id(filter.rawValue)
+            .environment(\.walletLedgerEmbedded, true) // the income host already paints the canvas
             .opacity(organizerShown ? 0 : 1)
             .allowsHitTesting(!organizerShown)
             .accessibilityHidden(organizerShown)
@@ -1074,33 +1153,70 @@ enum WalletIncomeSegment: Hashable {
     @State private var keyword = ""
     @State private var submittedKeyword = ""
     @State private var sort = 0
+    @State private var showsSort = false
     @State private var isVisible = false
     @State private var pendingLoad: Task<Void, Never>?
+    /// The five catalogue orders (`wallet.sort.0` … `wallet.sort.4`) as picker options.
+    private var sortOptions: [(id: Int, title: String, detail: String?)] {
+        var out: [(id: Int, title: String, detail: String?)] = []
+        for value in 0..<5 {
+            out.append((id: value, title: appLocalized(String.LocalizationValue(stringLiteral: "wallet.sort." + String(value)), locale: locale), detail: nil))
+        }
+        return out
+    }
+    private var sortSelection: Binding<Int?> {
+        Binding(get: { sort }, set: { next in
+            if let next { sort = next }
+            showsSort = false
+        })
+    }
     var body: some View {
-        List {
-            NavigationLink("wallet.cart") { WalletCartView(reader: reader) }
-            Picker("wallet.sort", selection: $sort) {
-                ForEach(0..<5) { value in Text(LocalizedStringKey("wallet.sort." + String(value))).tag(value) }
-            }.onChange(of: sort) { _, _ in scheduleLoad() }
-            if model.loading { CYSkeleton(variant: .card, label: "wallet.loading").listRowBackground(Color.clear) }
+        WalletCardScroll {
+            CYGroupedCard {
+                NavigationLink { WalletCartView(reader: reader) } label: { WalletLinkRow(systemImage: "cart", title: "wallet.cart") }
+                    .buttonStyle(CYPressScaleStyle())
+                // Liquid Dark: the single-choice sort opens the picker sheet instead of an inline menu picker.
+                CYCardRow(systemImage: "arrow.up.arrow.down", title: "wallet.sort",
+                          subtitle: LocalizedStringKey("wallet.sort." + String(sort)), action: { showsSort = true })
+                    .accessibilityIdentifier("wallet.sort.open")
+            }
+            if model.loading { CYSkeleton(variant: .card, label: "wallet.loading") }
             else if let page = model.value, model.loadedScope == reader.scope {
-                if page.rows.isEmpty { ContentUnavailableView("wallet.empty", systemImage: "gift").listRowBackground(Color.clear) }
-                ForEach(page.rows) { item in
-                    NavigationLink { WalletProductView(reader: reader, productID: item.id) } label: {
-                        VStack(alignment: .leading) {
-                            Text(verbatim: item.productName ?? appLocalized("wallet.product", locale: locale))
-                            Text(format.points(item.price)).font(.subheadline).foregroundStyle(.secondary)
-                        }.accessibilityElement(children: .combine)
+                if page.rows.isEmpty { ContentUnavailableView("wallet.empty", systemImage: "gift") }
+                if !page.rows.isEmpty {
+                    CYGroupedCard {
+                        ForEach(page.rows) { item in
+                            NavigationLink { WalletProductView(reader: reader, productID: item.id) } label: {
+                                HStack {
+                                    VStack(alignment: .leading) {
+                                        Text(verbatim: item.productName ?? appLocalized("wallet.product", locale: locale))
+                                        Text(format.points(item.price)).font(.subheadline).foregroundStyle(.secondary)
+                                    }.accessibilityElement(children: .combine)
+                                    Spacer(minLength: 8)
+                                    Image(systemName: "chevron.forward").imageScale(.small).foregroundStyle(.tertiary).accessibilityHidden(true)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(CYPressScaleStyle())
+                        }
                     }
                 }
-                if let total = page.total, total > page.rows.count { Text("wallet.sourceLimited") }
+                if let total = page.total, total > page.rows.count { Text("wallet.sourceLimited").foregroundStyle(.secondary) }
             } else if model.failed || !reader.isConfigured || reader.scope == nil {
                 WalletIssueView(reader: reader, requiresLogin: model.requiresLogin, unavailable: model.unavailable) { scheduleLoad() }
             } else {
                 // An interrupted read is retryable, not a reported business failure.
                 Button("wallet.retry") { scheduleLoad() }.frame(minHeight: 44)
+                    .buttonStyle(.cy(.secondary))
             }
-        }.appNavigationTitle("wallet.mall").navigationBarTitleDisplayMode(.inline).cyHideTabBar().searchable(text: $keyword)
+        }
+        .onChange(of: sort) { _, _ in scheduleLoad() }
+        .cySheet(isPresented: $showsSort) {
+            CYPickerSheet(title: "wallet.sort", options: sortOptions, selection: sortSelection, onClose: { showsSort = false })
+                .cySheet(detents: [.medium, .large])
+        }
+        .walletLiquidCanvas()
+        .appNavigationTitle("wallet.mall").navigationBarTitleDisplayMode(.inline).cyHideTabBar().searchable(text: $keyword)
             .onSubmit(of: .search) { submitSearch() }
             .onChange(of: keyword) { _, value in
                 // Clearing or cancelling search must restore the unfiltered catalogue.
@@ -1155,26 +1271,34 @@ enum WalletIncomeSegment: Hashable {
     let productID: Int
     @StateObject private var model = WalletScreen<WalletProduct>()
     var body: some View {
-        List {
-            if model.loading { CYSkeleton(variant: .detail, label: "wallet.loading").listRowBackground(Color.clear) }
+        WalletCardScroll {
+            if model.loading { CYSkeleton(variant: .detail, label: "wallet.loading") }
             else if let item = model.value, model.loadedScope == reader.scope {
                 Text(verbatim: item.productName ?? appLocalized("wallet.product", locale: locale)).font(.title3.bold())
-                LabeledContent("wallet.price", value: format.points(item.price))
-                LabeledContent("wallet.stock", value: format.count(item.stock))
-                ForEach(item.skuList ?? []) { sku in
-                    VStack(alignment: .leading) {
-                        Text(verbatim: sku.skuName ?? appLocalized("wallet.sku", locale: locale))
-                        Text(format.points(sku.price))
-                        LabeledContent("wallet.stock", value: format.count(sku.stock))
-                    }.accessibilityElement(children: .combine)
+                CYGroupedCard {
+                    LabeledContent("wallet.price", value: format.points(item.price))
+                    LabeledContent("wallet.stock", value: format.count(item.stock))
+                }
+                if let skus = item.skuList, !skus.isEmpty {
+                    CYGroupedCard {
+                        ForEach(skus) { sku in
+                            VStack(alignment: .leading) {
+                                Text(verbatim: sku.skuName ?? appLocalized("wallet.sku", locale: locale))
+                                Text(format.points(sku.price))
+                                LabeledContent("wallet.stock", value: format.count(sku.stock))
+                            }.accessibilityElement(children: .combine)
+                        }
+                    }
                 }
                 if let html = item.detailHtml {
                     // Plain accessible text only: never execute HTML or load remote resources.
                     Text(verbatim: html.replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression))
                 }
-                Text("wallet.dormant").accessibilityIdentifier("wallet.dormant")
+                Text("wallet.dormant").foregroundStyle(.secondary).accessibilityIdentifier("wallet.dormant")
             } else { WalletIssueView(reader: reader, requiresLogin: model.requiresLogin) { Task { await load() } } }
-        }.appNavigationTitle("wallet.product").navigationBarTitleDisplayMode(.inline).cyHideTabBar().task(id: reader.scope) { model.clear(); await load() }.onDisappear { model.cancel() }
+        }
+        .walletLiquidCanvas()
+        .appNavigationTitle("wallet.product").navigationBarTitleDisplayMode(.inline).cyHideTabBar().task(id: reader.scope) { model.clear(); await load() }.onDisappear { model.cancel() }
         .cyDomainScreen(.player)
     }
     private func load() async { await model.load(reader) { try await $0.product(id: productID, token: $1) } }
@@ -1186,10 +1310,12 @@ enum WalletIncomeSegment: Hashable {
     @StateObject private var model = WalletScreen<WalletPage<WalletCartItem>>()
     @State private var selected = Set<Int>()
     var body: some View {
-        List {
-            if model.loading { CYSkeleton(variant: .row, label: "wallet.loading").listRowBackground(Color.clear) }
+        WalletCardScroll {
+            if model.loading { CYSkeleton(variant: .row, label: "wallet.loading") }
             else if let page = model.value, model.loadedScope == reader.scope {
-                if page.rows.isEmpty { ContentUnavailableView("wallet.empty", systemImage: "cart").listRowBackground(Color.clear) }
+                if page.rows.isEmpty { CYEmptyState(systemImage: "cart", "wallet.empty") }
+                if !page.rows.isEmpty {
+                CYGroupedCard {
                 ForEach(page.rows) { item in
                     Toggle(isOn: Binding(get: { selected.contains(item.id) }, set: { yes in
                         if yes { selected.insert(item.id) } else { selected.remove(item.id) }
@@ -1202,13 +1328,24 @@ enum WalletIncomeSegment: Hashable {
                         }
                     }.accessibilityIdentifier("wallet.cart.\(item.id)")
                 }
-                if !selected.isEmpty {
-                    NavigationLink("wallet.preview") { WalletCheckoutView(reader: reader, cartIDs: selected.sorted()) }
                 }
-                if let total = page.total, total > page.rows.count { Text("wallet.sourceLimited") }
-                Text("wallet.dormant")
+                }
+                if let total = page.total, total > page.rows.count { Text("wallet.sourceLimited").foregroundStyle(.secondary) }
+                Text("wallet.dormant").foregroundStyle(.secondary)
             } else { WalletIssueView(reader: reader, requiresLogin: model.requiresLogin) { Task { await load() } } }
-        }.appNavigationTitle("wallet.cart").navigationBarTitleDisplayMode(.inline).cyHideTabBar().task(id: reader.scope) { selected = []; model.clear(); await load() }
+        }
+        // Liquid Dark: the one primary (preview the selection) floats above the safe area, only while rows are selected.
+        .cyBottomCTA {
+            if !selected.isEmpty, model.value != nil, model.loadedScope == reader.scope {
+                NavigationLink { WalletCheckoutView(reader: reader, cartIDs: selected.sorted()) } label: {
+                    Text("wallet.preview").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.cy(.primary))
+                .accessibilityIdentifier("wallet.cart.preview")
+            }
+        }
+        .walletLiquidCanvas()
+        .appNavigationTitle("wallet.cart").navigationBarTitleDisplayMode(.inline).cyHideTabBar().task(id: reader.scope) { selected = []; model.clear(); await load() }
             .onDisappear { model.cancel() }.refreshable { selected = []; await load() }
         .cyDomainScreen(.player)
     }
@@ -1221,9 +1358,10 @@ enum WalletIncomeSegment: Hashable {
     let cartIDs: [Int]
     @StateObject private var model = WalletScreen<WalletCheckoutPreview>()
     var body: some View {
-        List {
-            if model.loading { CYSkeleton(variant: .formSection, label: "wallet.loading").listRowBackground(Color.clear) }
+        WalletCardScroll {
+            if model.loading { CYSkeleton(variant: .formSection, label: "wallet.loading") }
             else if let preview = model.value, model.loadedScope == reader.scope {
+                CYGroupedCard {
                 LabeledContent("wallet.productAmount", value: format.points(preview.productAmount))
                 LabeledContent("wallet.deliveryFee", value: format.points(preview.deliveryFee))
                 LabeledContent("wallet.taxFee", value: format.points(preview.taxFee))
@@ -1232,14 +1370,19 @@ enum WalletIncomeSegment: Hashable {
                 LabeledContent("wallet.pointsBalance", value: format.points(preview.pointBalance))
                 if let enough = preview.hasEnoughPoints { Text(LocalizedStringKey(enough ? "wallet.sufficient" : "wallet.insufficient")) }
                 else { Text("wallet.balanceUnknown") }
+                }
+                CYGroupedCard {
                 if let address = preview.address {
                     LabeledContent("wallet.addressReference", value: String(address.id))
                     if let phone = address.maskedPhone { Text(verbatim: phone) }
                 } else { Text("wallet.addressMissing") }
-                Text("wallet.previewOnly").accessibilityIdentifier("wallet.previewOnly")
-                Text("wallet.dormant")
+                }
+                Text("wallet.previewOnly").foregroundStyle(.secondary).accessibilityIdentifier("wallet.previewOnly")
+                Text("wallet.dormant").foregroundStyle(.secondary)
             } else { WalletIssueView(reader: reader, requiresLogin: model.requiresLogin) { Task { await load() } } }
-        }.appNavigationTitle("wallet.preview").navigationBarTitleDisplayMode(.inline).cyHideTabBar().task(id: reader.scope) { model.clear(); await load() }.onDisappear { model.cancel() }
+        }
+        .walletLiquidCanvas()
+        .appNavigationTitle("wallet.preview").navigationBarTitleDisplayMode(.inline).cyHideTabBar().task(id: reader.scope) { model.clear(); await load() }.onDisappear { model.cancel() }
         .cyDomainScreen(.player)
     }
     private func load() async { await model.load(reader) { try await $0.checkout(cartIDs: cartIDs, token: $1) } }
@@ -1252,11 +1395,17 @@ enum WalletIncomeSegment: Hashable {
     @StateObject private var model = WalletScreen<WalletPage<WalletWithdrawalRecord>>()
     @State private var showContact = false
     var body: some View {
-        List {
-            Label("bank.withdrawal.historyNotice", systemImage: "info.circle")
-            if model.loading { CYSkeleton(variant: .row, label: "wallet.loading").listRowBackground(Color.clear) }
+        WalletCardScroll {
+            CYGroupedCard {
+                Label("bank.withdrawal.historyNotice", systemImage: "info.circle")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if model.loading { CYSkeleton(variant: .row, label: "wallet.loading") }
             else if let page = model.value, model.loadedScope == reader.scope {
-                if page.rows.isEmpty { ContentUnavailableView("wallet.withdrawals.emptyTitle", systemImage: "tray").accessibilityIdentifier("wallet.withdrawals.empty").listRowBackground(Color.clear) }
+                if page.rows.isEmpty { CYEmptyState(systemImage: "tray", "wallet.withdrawals.emptyTitle").accessibilityIdentifier("wallet.withdrawals.empty") }
+                if !page.rows.isEmpty {
+                CYGroupedCard {
                 ForEach(page.rows) { item in
                     VStack(alignment: .leading, spacing: 4) {
                         Text("wallet.withdrawal.rowTitle").font(.headline)
@@ -1275,19 +1424,23 @@ enum WalletIncomeSegment: Hashable {
                         }
                     }.accessibilityElement(children: .combine).accessibilityIdentifier("wallet.withdrawal.\(item.id)")
                 }
-                if let total = page.total, total > page.rows.count { Text("wallet.sourceLimited") }
+                }
+                }
+                if let total = page.total, total > page.rows.count { Text("wallet.sourceLimited").foregroundStyle(.secondary) }
             } else {
                 // MP scene-member-withdraw-history wxml:18: 提现记录加载失败 / 当前身份不能查看提现记录.
                 WalletIssueView(reader: reader, requiresLogin: model.requiresLogin, unavailable: model.unavailable,
                                 failedKey: "withdrawal.history.failed.title", deniedKey: "withdrawal.history.denied.title") { Task { await load() } }
             }
+            // v1 (no IAP): payout is off, so the support contact entry is not built.
             if showsSupportContact, WalletPayoutCapability.isOn {
-                Section {
-                    Button("withdrawal.support.contact") { showContact = true }
-                        .accessibilityIdentifier("wallet.withdrawals.support")
-                }
+                Button("withdrawal.support.contact") { showContact = true }
+                    .buttonStyle(.cy(.secondary))
+                    .accessibilityIdentifier("wallet.withdrawals.support")
             }
-        }.appNavigationTitle("wallet.withdrawals").navigationBarTitleDisplayMode(.inline).cyHideTabBar().task(id: reader.scope) { showContact = false; model.clear(); await load() }
+        }
+        .walletLiquidCanvas()
+        .appNavigationTitle("wallet.withdrawals").navigationBarTitleDisplayMode(.inline).cyHideTabBar().task(id: reader.scope) { showContact = false; model.clear(); await load() }
             .onDisappear { model.cancel() }.refreshable { await load() }
             // Uses the inherited, independently reviewed support reader. History access
             // does not supply a contact or authorize support configuration/copying.
@@ -1320,13 +1473,15 @@ enum WalletMaskedAccountSpeech {
     let reader: WalletCommerceReader
     @StateObject private var model = WalletScreen<[WalletPointsTask]>()
     var body: some View {
-        List {
-            if model.loading { CYSkeleton(variant: .row, label: "wallet.loading").accessibilityIdentifier("wallet.tasks.loading").listRowBackground(Color.clear) }
+        WalletCardScroll {
+            if model.loading { CYSkeleton(variant: .row, label: "wallet.loading").accessibilityIdentifier("wallet.tasks.loading") }
             else if let rows = model.value, model.loadedScope == reader.scope {
                 // OWN-D-01.a: earn rules, then eventType 14 as 「积分消耗」 (`mp:subpackageMember/components/cy/profile/index.wxml:658-686`).
                 let rules = WalletPointsRules(rows)
                 // mp-states r3: MP profile wxml:660 cy-empty 暂无积分任务.
-                if rules.earn.isEmpty && rules.spend.isEmpty { ContentUnavailableView("wallet.tasks.empty", systemImage: "list.bullet").accessibilityIdentifier("wallet.tasks.empty").listRowBackground(Color.clear) }
+                if rules.earn.isEmpty && rules.spend.isEmpty { CYEmptyState(systemImage: "list.bullet", "wallet.tasks.empty").accessibilityIdentifier("wallet.tasks.empty") }
+                if !rules.earn.isEmpty {
+                CYGroupedCard {
                 ForEach(rules.earn) { item in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(verbatim: item.title ?? appLocalized("wallet.entry", locale: locale))
@@ -1336,8 +1491,12 @@ enum WalletMaskedAccountSpeech {
                         LabeledContent("wallet.doneCount") { Text(verbatim: item.pointsNum == nil ? PointsHistoryPageModel.unknownMark : format.count(item.pointsNum)).accessibilityLabel(item.pointsNum == nil ? Text("growth.unknownValue") : Text(verbatim: item.pointsNum == nil ? PointsHistoryPageModel.unknownMark : format.count(item.pointsNum))) }
                     }.accessibilityElement(children: .combine)
                 }
+                }
+                }
                 if !rules.spend.isEmpty {
-                    Section("wallet.points.spendRules") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        WalletGroupHeading(Text("wallet.points.spendRules"))
+                        CYGroupedCard {
                         ForEach(rules.spend) { item in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(verbatim: item.title ?? appLocalized("wallet.entry", locale: locale))
@@ -1350,10 +1509,13 @@ enum WalletMaskedAccountSpeech {
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("wallet.points.spendRule")
                         }
+                        }
                     }
                 }
             } else { WalletIssueView(reader: reader, requiresLogin: model.requiresLogin, unavailable: model.unavailable) { Task { await load() } } }
-        }.appNavigationTitle("wallet.tasks").navigationBarTitleDisplayMode(.inline).cyHideTabBar().task(id: reader.scope) { model.clear(); await load() }.onDisappear { model.cancel() }
+        }
+        .walletLiquidCanvas()
+        .appNavigationTitle("wallet.tasks").navigationBarTitleDisplayMode(.inline).cyHideTabBar().task(id: reader.scope) { model.clear(); await load() }.onDisappear { model.cancel() }
         .cyDomainScreen(.player)
     }
     private func load() async { await model.load(reader) { try await $0.pointsTasks(token: $1) } }
@@ -1383,7 +1545,7 @@ enum WalletLoadAnnouncement {
         wasLoading && !isLoading && hasValue
     }
     static func text(locale: Locale) -> String {
-        ChannelCopy.text("钱包数据已更新", "Wallet figures updated", locale: locale)
+        appLocalized("wallet.loadAnnouncement.updated", locale: locale)
     }
 }
 
@@ -1424,6 +1586,23 @@ private struct WalletQuickAction: View {
     }
 }
 extension WalletQuickAction: Identifiable {}
+
+/// A navigation row inside a grouped card (Liquid Dark): the card row with a trailing chevron. The enclosing
+/// `NavigationLink` stays the control, so destinations, gates and identifiers are unchanged.
+private struct WalletLinkRow: View {
+    let systemImage: String?
+    let title: LocalizedStringKey
+    var subtitle: LocalizedStringKey? = nil
+    var body: some View {
+        CYCardRow(systemImage: systemImage, title: title, subtitle: subtitle, action: nil, trailing: {
+            Image(systemName: "chevron.forward")
+                .imageScale(.small)
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        })
+        .contentShape(Rectangle())
+    }
+}
 
 enum WalletCurrencySymbol {
     /// nil only when the currency is truly unknown (nil/blank); a known code without a glyph shows the code.
@@ -1519,18 +1698,17 @@ extension EnvironmentValues {
             case .loading: CYSkeleton(variant: .formSection, label: "wallet.loading").padding(.horizontal).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             case .allowed: WithdrawalSupportContactView()
             case .denied:
-                ContentUnavailableView("wallet.withdraw.noPermission", systemImage: "lock")
+                CYEmptyState(systemImage: "lock", "wallet.withdraw.noPermission")
                     .accessibilityIdentifier("wallet.withdraw.noPermission")
             case .failed:
-                ContentUnavailableView {
-                    Label("wallet.withdraw.permissionFailed", systemImage: "exclamationmark.triangle")
-                } actions: { CYStateActions {
-                    Button("action.retry") { Task { await load() } }.buttonStyle(.cy(.secondary))
-                } }
+                CYEmptyState(systemImage: "exclamationmark.triangle", "wallet.withdraw.permissionFailed",
+                             actionTitle: "action.retry", action: retry)
             }
         }
+        .walletLiquidCanvas()
         .task { await load() }
     }
+    private func retry() { Task { await load() } }
     private func load() async {
         guard let readPermission else { phase = .allowed; return }
         phase = .loading

@@ -42,21 +42,16 @@ import SwiftUI
                     .padding(.horizontal, CYDS.Space.pageX)
                 if let overview = model.overview {
                     if rows.isEmpty {
-                        ContentUnavailableView {
-                            Label {
-                                Text(LocalizedStringKey(InvoiceLaunchHistoryRules.emptyKey(total: overview.applications.count, filter: filter)),
+                        CYEmptyState(systemImage: "tray",
+                                     LocalizedStringKey(InvoiceLaunchHistoryRules.emptyKey(total: overview.applications.count, filter: filter)),
                                      tableName: "InvoiceLaunchUI")
-                            } icon: {
-                                Image(systemName: "tray")
-                            }
-                        }
                         .padding(.top, CYDS.Space.x6)
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     } else {
                         LazyVStack(spacing: CYDS.Space.x3) {
                             ForEach(rows, id: \.id) { row in
-                                CYGroupedSectionCard {
-                                    VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                                CYGroupedCard {
+                                    VStack(alignment: .leading, spacing: CYDS.Space.x4) {
                                         NavigationLink {
                                             InvoiceLaunchDetailView(model: model, applicationID: row.id, onSignIn: onSignIn)
                                         } label: {
@@ -65,13 +60,13 @@ import SwiftUI
                                         }
                                         .buttonStyle(.plain)
                                         .accessibilityIdentifier("invoice.history.row.\(row.id)")
-                                        Divider().overlay(CYDS.Tone.hairline)
                                         // Source orderbox_li_bot: 开票金额：¥… then 撤回申请 (outline) and 查看详情 (solid).
                                         historyFooter(row)
                                     }
                                 }
                             }
                         }
+                        .padding(.horizontal, CYDS.Space.pageX)
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     }
                 }
@@ -79,20 +74,19 @@ import SwiftUI
             .padding(.top, CYDS.Space.x3)
             .padding(.bottom, CYDS.Space.x8)
         }
-        .background(CYDS.Tone.bg)
+        .cyLiquidCanvas()
         .cyMotion(.smooth, value: filter)
         .cyMotion(.smooth, value: rows.map(\.id))
         // Source cy-footer-bar 管理抬头 + 申请开票 stays visible above the list (FIN-11-9).
-        // Native r2: the system bottom toolbar carries the two actions.
-        .toolbar {
-            ToolbarItemGroup(placement: .bottomBar) {
-                if model.overview != nil {
-                    Button { openTitles = true } label: { Text("manageTitlesShort", tableName: "InvoiceLaunchUI") }
+        // Liquid Dark: the two actions float as capsules above the home indicator (secondary, then the one primary).
+        .cyBottomCTA {
+            if model.overview != nil {
+                HStack(spacing: CYDS.Space.x3) {
+                    Button { openTitles = true } label: { Text("manageTitlesShort", tableName: "InvoiceLaunchUI").frame(maxWidth: .infinity) }
                         .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("invoice.titles.entry")
-                    Spacer()
                     if model.allows(.apply) {
-                        Button { openApply = true } label: { Text("apply", tableName: "InvoiceLaunchUI") }
+                        Button { openApply = true } label: { Text("apply", tableName: "InvoiceLaunchUI").frame(maxWidth: .infinity) }
                             .buttonStyle(.cy(.primary))
                             .accessibilityIdentifier("invoice.apply.entry")
                     }
@@ -198,9 +192,10 @@ import SwiftUI
             NavigationLink {
                 InvoiceLaunchDetailView(model: model, applicationID: row.id, onSignIn: onSignIn)
             } label: {
-                Text(verbatim: locale.pick("查看详情", "View details"))
+                Text("profile.orders.viewDetails")
             }
-            .buttonStyle(.cy(.primary, fullWidth: false))
+            // One white primary per screen (申请开票 below); the row action is the dark capsule.
+            .buttonStyle(.cy(.secondary, fullWidth: false))
             .accessibilityIdentifier("invoice.history.detail.\(row.id)")
         }
         return ViewThatFits(in: .horizontal) {
@@ -311,6 +306,6 @@ private func invoiceLaunchWallClock(_ value: String, locale: Locale) -> String {
 func invoiceLaunchOrderName(_ order: InvoiceLaunchOrder, locale: Locale) -> String {
     let title = order.orderTitle ?? ""
     let ticket = order.ticketName ?? ""
-    let head = title.isEmpty ? locale.pick("报名订单", "Registration order") : title
+    let head = title.isEmpty ? appLocalized("invoice.order.registrationFallback", locale: locale) : title
     return ticket.isEmpty ? head : head + " · " + ticket
 }

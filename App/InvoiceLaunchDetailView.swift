@@ -14,101 +14,122 @@ import SwiftUI
         return pending.kind == .cancel && pending.targetID == applicationID
     }
     var body: some View {
-        List {
-            InvoiceLaunchStateSection(model: model, retry: { await model.loadDetail(applicationID) },
-                                      onSignIn: onSignIn, loadFailedKey: "detailLoadFailed")
-            // MP invoice-detail `cy-skeleton type="form-section" count="2"` while the detail loads
-            // (the shared state section already shows its spinner when the overview is missing too).
-            if model.detail?.id != applicationID, model.issue == nil, !(model.busy && model.overview == nil) {
-                Section { CYSkeleton(variant: .formSection) }
-                    .accessibilityIdentifier("invoice.detail.skeleton")
-            }
-            if let row = model.detail, row.id == applicationID {
-                Section {
-                    // MP state-notice: headline leading, tag trailing. 驳回原因 sits under that row.
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(verbatim: noticeHeadline(row))
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(.primary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            Text(verbatim: noticeTag(row))
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(noticeTagColor(row))
-                        }
-                        if row.status == .rejected, !cancelPending, let reason = row.rejectReason, !reason.isEmpty {
-                            Text(verbatim: appLocalized("g6a11y.labelValue \(invoiceString("rejectReason")) \(reason)", locale: locale))
-                                .font(.caption)
-                                .foregroundStyle(CYDS.Tone.text3)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("invoice.detail.notice")
+        // Liquid Dark: grouped cards on the canvas; the one action rides the bottom CTA.
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x6) {
+                InvoiceLaunchStateSection(model: model, retry: { await model.loadDetail(applicationID) },
+                                          onSignIn: onSignIn, loadFailedKey: "detailLoadFailed")
+                // MP invoice-detail `cy-skeleton type="form-section" count="2"` while the detail loads
+                // (the shared state section already shows its spinner when the overview is missing too).
+                if model.detail?.id != applicationID, model.issue == nil, !(model.busy && model.overview == nil) {
+                    CYSkeleton(variant: .formSection)
+                        .accessibilityIdentifier("invoice.detail.skeleton")
                 }
-                Section {
-                    LabeledContent { Text(verbatim: row.titleName) } label: { invoiceText("titleName") }
-                    // MP: 抬头类型 hides when empty; anything but COMPANY reads 个人.
-                    if !row.titleType.isEmpty {
-                        LabeledContent { invoiceText(row.titleType == "COMPANY" ? "COMPANY" : "PERSONAL") } label: { invoiceText("titleType") }
-                    }
-                    if let tax = row.taxNoMasked, !tax.isEmpty {
-                        LabeledContent { Text(verbatim: tax).speechSpellsOutCharacters() } label: { invoiceText("taxNo") }
-                    }
-                    // Source 开票单位: the application issuer, hidden when the server sends none.
-                    if let issuer = row.issuerName?.trimmingCharacters(in: .whitespacesAndNewlines), !issuer.isEmpty {
-                        LabeledContent { Text(verbatim: issuer) } label: { invoiceText("issuer") }
-                    }
-                    if row.status == .issued {
-                        if let number = row.invoiceNo, !number.isEmpty {
-                            LabeledContent { Text(verbatim: number).speechSpellsOutCharacters().textSelection(.enabled) } label: { invoiceText("invoiceNo") }
+                if let row = model.detail, row.id == applicationID {
+                    CYGroupedCard {
+                        // MP state-notice: headline leading, tag trailing. 驳回原因 sits under that row.
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(verbatim: noticeHeadline(row))
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Text(verbatim: noticeTag(row))
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(noticeTagColor(row))
+                            }
+                            if row.status == .rejected, !cancelPending, let reason = row.rejectReason, !reason.isEmpty {
+                                Text(verbatim: appLocalized("g6a11y.labelValue \(invoiceString("rejectReason")) \(reason)", locale: locale))
+                                    .font(.caption)
+                                    .foregroundStyle(CYDS.Tone.text3)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
-                        // Source hides 开具时间 when timeText is empty.
-                        let issued = invoiceLaunchLiveTime(row.issuedAt, locale: locale)
-                        if !issued.isEmpty {
-                            LabeledContent { Text(verbatim: issued) } label: { invoiceText("issuedAt") }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("invoice.detail.notice")
+                    }
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        sectionHeader("information")
+                        CYGroupedCard {
+                            LabeledContent { Text(verbatim: row.titleName) } label: { invoiceText("titleName") }
+                            // MP: 抬头类型 hides when empty; anything but COMPANY reads 个人.
+                            if !row.titleType.isEmpty {
+                                LabeledContent { invoiceText(row.titleType == "COMPANY" ? "COMPANY" : "PERSONAL") } label: { invoiceText("titleType") }
+                            }
+                            if let tax = row.taxNoMasked, !tax.isEmpty {
+                                LabeledContent { Text(verbatim: tax).speechSpellsOutCharacters() } label: { invoiceText("taxNo") }
+                            }
+                            // Source 开票单位: the application issuer, hidden when the server sends none.
+                            if let issuer = row.issuerName?.trimmingCharacters(in: .whitespacesAndNewlines), !issuer.isEmpty {
+                                LabeledContent { Text(verbatim: issuer) } label: { invoiceText("issuer") }
+                            }
+                            if row.status == .issued {
+                                if let number = row.invoiceNo, !number.isEmpty {
+                                    LabeledContent { Text(verbatim: number).speechSpellsOutCharacters().textSelection(.enabled) } label: { invoiceText("invoiceNo") }
+                                }
+                                // Source hides 开具时间 when timeText is empty.
+                                let issued = invoiceLaunchLiveTime(row.issuedAt, locale: locale)
+                                if !issued.isEmpty {
+                                    LabeledContent { Text(verbatim: issued) } label: { invoiceText("issuedAt") }
+                                }
+                            }
                         }
                     }
-                } header: { invoiceText("information") }
-                Section {
-                    ForEach(row.orders, id: \.orderId) { order in
-                        LabeledContent {
-                            Text(verbatim: invoiceLaunchLiveAmount(order.amount, locale: locale)).monospacedDigit()
-                        } label: { Text(verbatim: invoiceLaunchOrderName(order, locale: locale)) }
-                    }
-                    LabeledContent {
-                        Text(verbatim: invoiceLaunchLiveAmount(row.totalAmount, locale: locale)).monospacedDigit()
-                    } label: { invoiceText("invoiceAmount") }
-                } header: { invoiceText("includedOrders") }
-                Section {
-                    if row.status == .submitted && !cancelPending && model.allows(.cancel) {
-                        Button(role: .destructive) { confirmsCancel = true } label: { invoiceText("withdraw").frame(maxWidth: .infinity) }
-                            .buttonStyle(.cy(.destructive))
-                            .accessibilityIdentifier("invoice.cancel")
-                    }
-                    // Source 重新申请 on a rejected application (FIN-12-1). Apply stays behind the existing permit.
-                    if row.status == .rejected && !cancelPending && model.allows(.apply) {
-                        Button { reapplying = true } label: { invoiceText("reapply").frame(maxWidth: .infinity) }
-                            .buttonStyle(.cy(.primary))
-                            .accessibilityIdentifier("invoice.reapply")
-                    }
-                    if cancelPending {
-                        Button { Task { await model.refresh(manual: true); await model.loadDetail(applicationID) } } label: { invoiceText("refresh").frame(maxWidth: .infinity) }
-                            .buttonStyle(.cy(.primary))
-                            .disabled(model.busy)
-                            .accessibilityIdentifier("invoice.detail.refresh")
+                    VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                        sectionHeader("includedOrders")
+                        CYGroupedCard {
+                            ForEach(row.orders, id: \.orderId) { order in
+                                LabeledContent {
+                                    Text(verbatim: invoiceLaunchLiveAmount(order.amount, locale: locale)).monospacedDigit()
+                                } label: { Text(verbatim: invoiceLaunchOrderName(order, locale: locale)) }
+                            }
+                            LabeledContent {
+                                Text(verbatim: invoiceLaunchLiveAmount(row.totalAmount, locale: locale)).monospacedDigit()
+                            } label: { invoiceText("invoiceAmount") }
+                        }
                     }
                     // Source 联系客服 (FIN-12-2): the app's read-only support page.
-                    NavigationLink { ParticipationSupportView() } label: {
-                        Label { invoiceText("contactSupport") } icon: { Image(systemName: "message").accessibilityHidden(true) }
+                    CYGroupedCard {
+                        NavigationLink { ParticipationSupportView() } label: {
+                            CYCardRow(systemImage: "message", title: LocalizedStringKey(invoiceString("contactSupport")), action: nil) {
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(CYDS.Tone.text3)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("invoice.detail.support")
                     }
-                    .accessibilityIdentifier("invoice.detail.support")
+                }
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x3)
+        }
+        .cyLiquidCanvas()
+        .cyBottomCTA {
+            if let row = model.detail, row.id == applicationID {
+                if row.status == .submitted && !cancelPending && model.allows(.cancel) {
+                    Button(role: .destructive) { confirmsCancel = true } label: { invoiceText("withdraw").frame(maxWidth: .infinity) }
+                        .buttonStyle(.cy(.destructive))
+                        .accessibilityIdentifier("invoice.cancel")
+                }
+                // Source 重新申请 on a rejected application (FIN-12-1). Apply stays behind the existing permit.
+                if row.status == .rejected && !cancelPending && model.allows(.apply) {
+                    Button { reapplying = true } label: { invoiceText("reapply").frame(maxWidth: .infinity) }
+                        .buttonStyle(.cy(.primary))
+                        .accessibilityIdentifier("invoice.reapply")
+                }
+                if cancelPending {
+                    Button { Task { await model.refresh(manual: true); await model.loadDetail(applicationID) } } label: { invoiceText("refresh").frame(maxWidth: .infinity) }
+                        .buttonStyle(.cy(.primary, busy: model.busy))
+                        .disabled(model.busy)
+                        .accessibilityIdentifier("invoice.detail.refresh")
                 }
             }
         }
-        .listStyle(.insetGrouped)
         .cyPageTitle(verbatim: invoiceString("detail"))
         .task(id: applicationID) {
             // A deep link lands here first: read the overview so permits and the pending state are known.
@@ -131,6 +152,14 @@ import SwiftUI
         .cyToast(verbatimMessage: $toast, tone: .warning)
         .cyPushedChrome(domain: .player)
         .cyDomainScreen(.player)
+    }
+    /// Group caption above a card (13 pt medium text2, the inset-grouped header it replaces).
+    private func sectionHeader(_ key: String) -> some View {
+        invoiceText(key)
+            .cyText(.meta, weight: .semibold)
+            .foregroundStyle(CYDS.Tone.text2)
+            .padding(.horizontal, CYDS.Space.x1)
+            .accessibilityAddTraits(.isHeader)
     }
     /// Source state-notice headline. A pending withdraw replaces the status line.
     private func noticeHeadline(_ row: InvoiceLaunchApplication) -> String {

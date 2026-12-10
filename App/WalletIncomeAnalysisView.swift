@@ -19,7 +19,7 @@ import Accessibility
     private func text(_ key: String) -> Text { Text(LocalizedStringKey("wallet.analysis." + key), tableName: "WalletIncomeAnalysis") }
     private func readText(_ key: String) -> Text { Text(LocalizedStringKey("wallet.analysis.read." + key), tableName: "WalletIncomeAnalysisRead") }
     var body: some View {
-        List {
+        WalletCardScroll {
             // PC-D-6-3: the page title is drawn once, by the bar (no in-content hero header).
             if !reader.isConfigured { text("unavailable") }
             else if reader.scope == nil || model.requiresLogin {
@@ -31,10 +31,8 @@ import Accessibility
                 }
             }
             else if model.loading {
-                Section {
-                    CYSkeleton(variant: .merchantMetric, label: "wallet.loading")
-                        .listRowBackground(Color.clear)
-                }.accessibilityIdentifier("wallet.analysis.loading")
+                CYSkeleton(variant: .merchantMetric, label: "wallet.loading")
+                    .accessibilityIdentifier("wallet.analysis.loading")
             }
             else if model.unavailable { text("unavailable") }
             else if model.failed {
@@ -45,19 +43,16 @@ import Accessibility
                     Button { Task { await load() } } label: { text("retry") }
                         .buttonStyle(.cy(.primary))
                 } }
-                .listRowBackground(Color.clear)
             } else if let slice = model.displayedResult(for: reader) {
                 content(slice)
             } else {
                 // mp-mine r3 (P42): the frame before the first read starts is the same skeleton as the read itself,
                 // so the page never swaps a spinner for a skeleton.
-                Section {
-                    CYSkeleton(variant: .merchantMetric, label: "wallet.loading")
-                        .listRowBackground(Color.clear)
-                }.accessibilityIdentifier("wallet.analysis.loading")
+                CYSkeleton(variant: .merchantMetric, label: "wallet.loading")
+                    .accessibilityIdentifier("wallet.analysis.loading")
             }
         }
-        .listStyle(.insetGrouped)
+        .walletLiquidCanvas()
         .navigationTitle(Text("wallet.analysis.title", tableName: "WalletIncomeAnalysis"))
         .navigationBarTitleDisplayMode(.inline)
         .cyHideTabBar()
@@ -86,7 +81,7 @@ import Accessibility
         let currencies = WalletIncomeAnalysisPresentation.currencies(slice.rows)
         let currency = selectedCurrency.flatMap { currencies.contains($0) ? $0 : nil } ?? currencies.first
         let summary = WalletIncomeAnalysisPresentation(rows: slice.rows, mode: mode, currency: currency, now: measuredAt)
-        Section {
+        CYGroupedCard {
             // Mini-program `an-seg` 收入 / 提现 first; read-mechanics notes are not user copy.
             if slice.isPartial {
                 CYSectionFailure {
@@ -122,7 +117,9 @@ import Accessibility
         if slice.rows.isEmpty, slice.isPartial {
             readText("noVerifiedRecords")
         } else if let drawnCurrency {
-            Section {
+            VStack(alignment: .leading, spacing: 8) {
+            WalletGroupHeading(text("months"))
+            CYGroupedCard {
                 if let current = summary.months.last {
                     VStack(alignment: .leading, spacing: 4) {
                         // MP an-card__k: 「{月}收入」 / 「{月}提现」 (was the raw yyyy-MM id).
@@ -155,9 +152,12 @@ import Accessibility
                             title: String(localized: LocalizedStringResource("wallet.analysis.months", table: "WalletIncomeAnalysis", locale: locale))))
                     DisclosureGroup { monthRows(summary, currency: drawnCurrency) } label: { text("months") }
                 } else { monthRows(summary, currency: drawnCurrency) }
-            } header: { text("months") }
+            }
+            }
             if mode == .income {
-                Section {
+                VStack(alignment: .leading, spacing: 8) {
+                WalletGroupHeading(text("sources"))
+                CYGroupedCard {
                     if summary.sources.isEmpty { text("noSources") }
                     ForEach(summary.sources) { source in
                         VStack(alignment: .leading, spacing: 6) {
@@ -166,7 +166,8 @@ import Accessibility
                                 .tint(.green).accessibilityHidden(true)
                         }.accessibilityElement(children: .combine)
                     }
-                } header: { text("sources") }
+                }
+                }
             }
         } else { text("currencyUnknown") }
     }

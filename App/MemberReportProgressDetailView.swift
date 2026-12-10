@@ -25,98 +25,105 @@ import SwiftUI
     }
     var body: some View {
         let rendered = readIntent()
-        List {
-            // PLY-29-5: the title is the bar's inline title; pull-to-refresh replaces the 刷新 pill.
-            if let flow, flow.detailRecord != nil {
-                if let record = displayedRecord(flow) {
-                    let stage = normalizedStage(record.stage)
-                    // Source report-detail head card: 「对象举报 · 原因」 with the stage tag on the right, then the hint,
-                    // 提交于, ETA, and the privacy line. 提交于 is omitted when the time does not format.
-                    Section {
-                        VStack(alignment: .leading, spacing: 6) {
-                            headLayout {
-                                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                                    Text(verbatim: copy("report.target.\(record.targetKey)"))
-                                    Text(verbatim: "·").accessibilityHidden(true)
-                                    Text(verbatim: reasonText(flow: flow, record: record))
+        // Liquid Dark: grouped cards on the canvas instead of an inset-grouped list.
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYDS.Space.x6) {
+                // PLY-29-5: the title is the bar's inline title; pull-to-refresh replaces the 刷新 pill.
+                if let flow, flow.detailRecord != nil {
+                    if let record = displayedRecord(flow) {
+                        let stage = normalizedStage(record.stage)
+                        // Source report-detail head card: 「对象举报 · 原因」 with the stage tag on the right, then the hint,
+                        // 提交于, ETA, and the privacy line. 提交于 is omitted when the time does not format.
+                        CYGroupedCard {
+                            VStack(alignment: .leading, spacing: 6) {
+                                headLayout {
+                                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                        Text(verbatim: copy("report.target.\(record.targetKey)"))
+                                        Text(verbatim: "·").accessibilityHidden(true)
+                                        Text(verbatim: reasonText(flow: flow, record: record))
+                                    }
+                                    .font(.headline)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    stageChip(stage)
                                 }
-                                .font(.headline)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                stageChip(stage)
-                            }
-                            // PLY-29-3: mini-program stage hint (report-common STAGES[].hint); an unrecognised
-                            // stage reads 状态暂时无法识别，请稍后刷新 as in MP normalizeReport.
-                            Text(verbatim: copy(stageHintKey(stage)))
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                            if let submitted = record.createTime?.display() {
-                                HStack(spacing: 4) {
-                                    Text("u9cde.report.submittedAt")
-                                    Text(verbatim: submitted).monospacedDigit()
-                                }
-                                .font(.subheadline)
-                                .foregroundStyle(CYColor.textTertiary)
-                            }
-                            // Round 4: MP head-card ETA line 「预计 … 前给出结论」 while the stage is not RESOLVED/CLOSED.
-                            if stage != "RESOLVED" && stage != "CLOSED", let eta = record.estimatedResolveAt?.display() {
-                                Text("report.eta \(eta)", tableName: "MemberReportProgress")
+                                // PLY-29-3: mini-program stage hint (report-common STAGES[].hint); an unrecognised
+                                // stage reads 状态暂时无法识别，请稍后刷新 as in MP normalizeReport.
+                                Text(verbatim: copy(stageHintKey(stage)))
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                if let submitted = record.createTime?.display() {
+                                    HStack(spacing: 4) {
+                                        Text("u9cde.report.submittedAt")
+                                        Text(verbatim: submitted).monospacedDigit()
+                                    }
                                     .font(.subheadline)
                                     .foregroundStyle(CYColor.textTertiary)
+                                }
+                                // Round 4: MP head-card ETA line 「预计 … 前给出结论」 while the stage is not RESOLVED/CLOSED.
+                                if stage != "RESOLVED" && stage != "CLOSED", let eta = record.estimatedResolveAt?.display() {
+                                    Text("report.eta \(eta)", tableName: "MemberReportProgress")
+                                        .font(.subheadline)
+                                        .foregroundStyle(CYColor.textTertiary)
+                                }
+                                // MP head card ends with the privacy line (wxml privacyText), above 处理结论.
+                                // Liquid Dark: spacing, not a divider, sets it apart inside the card.
+                                if record.anonymityPolicy == "SUBJECT_HIDDEN" {
+                                    memberReportProgressText("report.privacy.source")
+                                        .font(.footnote).foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .padding(.top, CYDS.Space.x2)
+                                }
                             }
-                            // MP head card ends with the privacy line (wxml privacyText), above 处理结论.
-                            if record.anonymityPolicy == "SUBJECT_HIDDEN" {
-                                Divider()
-                                memberReportProgressText("report.privacy.source")
-                                    .font(.footnote).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("report.detail.head")
+                        }
+                        if let summary = trimmed(record.decisionSummary) {
+                            groupBlock("u9cde.report.decision") {
+                                Text(verbatim: summary).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        if let description = trimmed(record.description) {
+                            groupBlock("u9cde.report.yourNote") {
+                                Text(verbatim: description)
                                     .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("report.detail.head")
-                    }
-                    if let summary = trimmed(record.decisionSummary) {
-                        Section { Text(verbatim: summary).fixedSize(horizontal: false, vertical: true) } header: { Text("u9cde.report.decision") }
-                    }
-                    if let description = trimmed(record.description) {
-                        Section {
-                            Text(verbatim: description)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        } header: { Text("u9cde.report.yourNote") }
-                    }
-                    Section {
-                        if let timeline = record.timeline, !timeline.isEmpty {
-                            ForEach(Array(timeline.enumerated()), id: \.offset) { index, event in
-                                timelineRow(event, index: index, count: timeline.count, stage: record.stage)
+                        groupBlock("u9cde.report.progress") {
+                            if let timeline = record.timeline, !timeline.isEmpty {
+                                ForEach(Array(timeline.enumerated()), id: \.offset) { index, event in
+                                    timelineRow(event, index: index, count: timeline.count, stage: record.stage)
+                                }
+                            } else {
+                                Text("u9cde.report.progressEmpty")
+                                    .font(.body)
+                                    .foregroundStyle(CYColor.textTertiary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("report.timeline.empty")
                             }
-                        } else {
-                            Text("u9cde.report.progressEmpty")
-                                .font(.body)
-                                .foregroundStyle(CYColor.textTertiary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("report.timeline.empty")
                         }
-                    } header: { Text("u9cde.report.progress") }
-                    // mp-mine r3: MP report-detail puts 提交申诉 / 申诉已受理 after the timeline (wxml appealable / appealing).
-                    if stage == "APPEALED" {
-                        Section {} footer: {
+                        // mp-mine r3: MP report-detail puts 提交申诉 / 申诉已受理 after the timeline (wxml appealable / appealing).
+                        if stage == "APPEALED" {
                             memberReportProgressText("report.appealed.note")
+                                .font(.footnote)
+                                .foregroundStyle(CYDS.Tone.text2)
                                 .fixedSize(horizontal: false, vertical: true)
+                                .padding(.horizontal, CYDS.Space.x1)
                                 .accessibilityIdentifier("report.detail.appealed")
                         }
-                    }
-                    if keepsAppeal(flow), let client = session.playerCapabilityClient() {
-                        ReportAppealSection(reportID: Int(record.id), client: client,
-                                            stageLabel: { CommunityTrustPlayerService.stageLabels[$0] },
-                                            readBack: { load(readIntent()) },
-                                            retention: $appealRetention)
-                    }
-                    // R7-MEM-29-1: MP report-detail 查看我的全部举报 is inside the ready page, centered.
-                    Section {
+                        if keepsAppeal(flow), let client = session.playerCapabilityClient() {
+                            CYGroupedCard {
+                                ReportAppealSection(reportID: Int(record.id), client: client,
+                                                    stageLabel: { CommunityTrustPlayerService.stageLabels[$0] },
+                                                    readBack: { load(readIntent()) },
+                                                    retention: $appealRetention)
+                            }
+                        }
+                        // R7-MEM-29-1: MP report-detail 查看我的全部举报 is inside the ready page, centered.
                         Group {
                             if returnsToList {
                                 Button { dismiss() } label: { allReportsLabel }
@@ -126,32 +133,24 @@ import SwiftUI
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("report.progress.detail.allReports")
-                    }
-                } else if let failure = flow.failure {
-                    failureState(failure, rendered: rendered)
-                } else {
-                    // k60 #130 (P42): first read is the page skeleton (MP cy-skeleton type feed-card, count 2).
-                    Section {
+                    } else if let failure = flow.failure {
+                        failureState(failure, rendered: rendered)
+                    } else {
+                        // k60 #130 (P42): first read is the page skeleton (MP cy-skeleton type feed-card, count 2).
                         CYSkeleton(variant: .feedCard, label: "cy.state.loading")
-                            .listRowBackground(Color.clear)
                             .accessibilityIdentifier("report.detail.loading")
                     }
+                } else {
+                    // mp-states r3: reader unavailable — one state view with a title, the reason as description.
+                    CYEmptyState(systemImage: "lock", "report.unavailable.title", tableName: "MemberReportProgress",
+                                 detail: "report.error.disabled")
+                        .accessibilityIdentifier("report.detail.unavailable")
                 }
-            } else {
-                // mp-states r3: reader unavailable — one state view with a title, the reason as description.
-                ContentUnavailableView {
-                    Label {
-                        Text("report.unavailable.title", tableName: "MemberReportProgress")
-                    } icon: {
-                        Image(systemName: "lock")
-                    }
-                } description: {
-                    Text("report.error.disabled", tableName: "MemberReportProgress")
-                }
-                .accessibilityIdentifier("report.detail.unavailable").listRowBackground(Color.clear)
             }
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.vertical, CYDS.Space.x3)
         }
-        .listStyle(.insetGrouped)
+        .cyLiquidCanvas()
         .cyPushedChrome(domain: .player)
         .navigationTitle(memberReportProgressText("report.detail.title")).navigationBarTitleDisplayMode(.inline)
         .cyRefreshable {
@@ -240,8 +239,20 @@ import SwiftUI
             Label(shown(title), systemImage: systemImage)
         }
     }
+    /// Caption (13 pt medium text2) over one grouped card, the inset-grouped section it replaces.
+    private func groupBlock<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
+        let rows = content()
+        return VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            Text(title)
+                .cyText(.meta, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text2)
+                .padding(.horizontal, CYDS.Space.x1)
+                .accessibilityAddTraits(.isHeader)
+            CYGroupedCard { rows }
+        }
+    }
     private var allReportsLabel: some View {
-        Text(verbatim: CoreLoopCopy(locale: locale).t("查看我的全部举报", "View all my reports"))
+        Text("member.report.viewAllMine")
             .font(.body)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .center)
