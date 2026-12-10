@@ -888,36 +888,17 @@ struct TopicXcxToolbarActions: View {
     /// R7-PC-B1-22 (MP index.wxml:545 `cy-share-card`): the share card beside the system share; nil hides it.
     var posterCover: String? = nil
     var posterSubtitle: String? = nil
+    @Environment(\.locale) private var locale
     @State private var showsPoster = false
     var body: some View {
         HStack(spacing: 0) {
-            if let shareURL, let shareTitle {
+            if shareURL != nil, shareTitle != nil {
                 Button { showsPoster = true } label: {
                     Image(systemName: "photo.on.rectangle")
                         .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                 }
                 .accessibilityLabel(Text("topicShare.poster"))
                 .accessibilityIdentifier("topic.cta.poster")
-                .cySheet(isPresented: $showsPoster) {
-                    NavigationStack {
-                        ScrollView {
-                            VStack(spacing: CYSpacing.lg) {
-                                TopicSharePosterCardView(coverURL: posterCover, topicName: shareTitle, subtitle: posterSubtitle,
-                                                         shareURLString: shareURL.absoluteString)
-                                ShareLink(item: shareURL, subject: Text(verbatim: shareTitle)) {
-                                    Label("mp.common.share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
-                                }
-                                .buttonStyle(.cy(.primary))
-                                .accessibilityIdentifier("topic.poster.share")
-                            }
-                            .padding(CYSpacing.pageHorizontal)
-                        }
-                        .navigationTitle(Text("topicShare.poster"))
-                        .navigationBarTitleDisplayMode(.inline)
-                    }
-                    .cyPlayerSheetGlass()
-                    .cyDomainSheet(detents: [.half, .full])
-                }
             }
             if let onToggleFavorite {
                 Button(action: onToggleFavorite) {
@@ -931,13 +912,27 @@ struct TopicXcxToolbarActions: View {
                 .accessibilityLabel(Text(LocalizedStringKey(isFavorited == true ? "topic.favorite.remove" : "topic.favorite.add"))) // MP aria 取消收藏 / 收藏主题
                 .accessibilityIdentifier("topic.cta.favorite")
             }
-            if let shareURL {
-                ShareLink(item: shareURL, subject: shareTitle.map { Text(verbatim: $0) }) {
+            if shareURL != nil, shareTitle != nil {
+                Button { showsPoster = true } label: {
                     Image(systemName: "square.and.arrow.up")
                         .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                 }
                 .accessibilityLabel(Text("topic.share.mp")) // MP topic/index.wxml:113 aria 分享主题
                 .accessibilityIdentifier("topic.cta.share")
+            }
+        }
+        .cySheet(isPresented: $showsPoster) {
+            if let shareURL, let shareTitle {
+                PlayerShareCardSheet(
+                    content: TopicShareImageCard.content(title: shareTitle, subtitle: posterSubtitle, url: shareURL, locale: locale),
+                    coverHTTPS: posterCover,
+                    titleKey: "topicShare.poster",
+                    saveKey: "playerShare.session.save",
+                    backKey: "action.done",
+                    showsCopy: true
+                )
+                .cyPlayerSheetGlass()
+                .cyDomainSheet(detents: [.half, .full])
             }
         }
     }
@@ -1000,10 +995,11 @@ struct TopicXcxRouteSection: View {
         return { card in if card.memberID > 0 { openedMerchantMemberID = card.memberID } }
     }
     private func loadRouteProgress() async {
-        guard topic.isSignUp, let service = makeGapService?() else { routeProgress = (0, 0); return }
-        guard let data = await service.fetchTopicRouteNodes(topicID: topic.id).data,
-              let total = data["total"].tolerantInteger, total > 0, !Task.isCancelled else { routeProgress = (0, 0); return }
-        routeProgress = (min(total, max(0, data["doneCount"].tolerantInteger ?? 0)), total)
+        let fallback = TopicRouteProgress.fallback(topic)
+        guard topic.isSignUp, let service = makeGapService?() else { routeProgress = fallback; return }
+        let data = await service.fetchTopicRouteNodes(topicID: topic.id).data
+        guard !Task.isCancelled else { return }
+        routeProgress = TopicRouteProgress.bought(data) ?? fallback
     }
     private var routeNoteText: String {
         let separator = appLocalized("i18nR3.clauseSeparator", locale: locale)
@@ -1047,7 +1043,7 @@ struct TopicXcxRouteSection: View {
     }
     var body: some View {
         CYGroupedSectionCard(topic.productType == 2 ? "topicXcx.tab.places" : "topicXcx.tab.route") {
-            // Flow gap PC-B-1-5: the route map. Progress / teams need a play read, so they stay off on the detail.
+            // Route map. Progress is the buyer's /api/play/nodes read, or 0 of the known stop count.
             let pins = Self.mapPins(topic)
             if !pins.isEmpty || !merchantCards.isEmpty {
                 TopicRouteMapAndTeamsSection(pins: pins, completedCount: routeProgress.done, totalCount: routeProgress.total, isFreeExplore: topic.productType == 2,
@@ -1478,6 +1474,32 @@ extension EnvironmentValues {
 
 private struct TopicRouteProgressKey: Hashable { let topicID: Int; let bought: Bool }
 
+/// MP `pages/topic/index/index.js` `_loadProgress` and `topic-motion.js` `progressFallback`.
+/// Bought + `/api/play/nodes` `total > 0` uses that total and `doneCount`. Otherwise done is 0 and the
+/// total is the chapter node count, or `locationCount` when that is larger. An unknown total is never full.
+enum TopicRouteProgress {
+    static func fallback(_ topic: TopicDetail) -> (done: Int, total: Int) {
+        let nodes = topic.chapters.reduce(0) { $0 + $1.nodes.count }
+        return (0, max(nodes, topic.locationCount ?? 0))
+    }
+
+    static func bought(_ data: PlayWireValue?) -> (done: Int, total: Int)? {
+        guard let data, let total = data["total"].tolerantInteger, total > 0 else { return nil }
+        return (min(total, max(0, data["doneCount"].tolerantInteger ?? 0)), total)
+    }
+}
+
+private struct TopicSessionActivityDetailKey: EnvironmentKey {
+    static let defaultValue: (@MainActor (Int) async throws -> ActivityDetailAccess)? = nil
+}
+extension EnvironmentValues {
+    /// Session picker reads `POST /api/activity/info` for the club gate. Nil keeps the topic's own tickets.
+    var topicSessionActivityDetail: (@MainActor (Int) async throws -> ActivityDetailAccess)? {
+        get { self[TopicSessionActivityDetailKey.self] }
+        set { self[TopicSessionActivityDetailKey.self] = newValue }
+    }
+}
+
 private struct TopicRouteGapServiceKey: EnvironmentKey {
     static let defaultValue: (@MainActor () -> PlayerContentGapService?)? = nil
 }
@@ -1493,6 +1515,108 @@ extension AppSession {
     func makeTopicRouteGapService() -> PlayerContentGapService? {
         guard (account?.id ?? 0) > 0, let token, let api = regionalConfiguration?.apiConfiguration else { return nil }
         return PlayerContentGapService(baseURL: api.baseURL, token: { token }, transport: runtimeHTTPTransport)
+    }
+}
+
+/// MP `cy-merchant-cards` (pages/topic/components/cy/merchant-cards): horizontal cards, not a shop count.
+struct TopicMerchantCardsBlock: View {
+    let cards: [TopicFreeExploreMerchantCard]
+    var owned = false
+    /// Details uses 参与商家 · N 家. The route tab's heading is 参与商家.
+    var counted = true
+    var onSelect: ((TopicFreeExploreMerchantCard) -> Void)? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            Group {
+                if counted {
+                    Text("topic.merchant.count \(cards.count)")
+                        .accessibilityIdentifier("topic.detail.merchants")
+                } else {
+                    Text("topicRoute.merchants.title")
+                        .accessibilityIdentifier("topic.route.merchants")
+                }
+            }
+                .cyText(.meta, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text2)
+                .padding(.horizontal, CYDS.Space.pageX)
+                .accessibilityAddTraits(.isHeader)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: CYDS.Space.x3) {
+                    ForEach(cards) { card in
+                        TopicMerchantCardFace(card: card, owned: owned, onSelect: onSelect)
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+            }
+        }
+        .accessibilityIdentifier("topic.merchants")
+    }
+}
+
+private struct TopicMerchantCardFace: View {
+    let card: TopicFreeExploreMerchantCard
+    let owned: Bool
+    var onSelect: ((TopicFreeExploreMerchantCard) -> Void)? = nil
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            if let cover = card.coverURL, !cover.isEmpty {
+                CYCachedAsyncImage(cover, role: .cover)
+                    .frame(height: 112)
+                    .frame(maxWidth: .infinity)
+                    .clipped()
+                    .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                    .accessibilityHidden(true)
+            }
+            if let gift = card.gift, !gift.isEmpty {
+                Text("topic.merchant.gift \(gift)")
+                    .cyText(.micro, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .lineLimit(2)
+            }
+            Text(verbatim: card.merchantName)
+                .cyText(.cardTitle)
+                .foregroundStyle(CYDS.Tone.text)
+                .lineLimit(2)
+            if let perk = card.perkTitle, !perk.isEmpty {
+                Text(verbatim: perk)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .lineLimit(3)
+            }
+            if let blurb = card.blurb, !blurb.isEmpty, blurb != card.perkTitle {
+                Text(verbatim: blurb)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .lineLimit(2)
+            }
+            HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                if let place = card.address, !place.isEmpty {
+                    Text(verbatim: place)
+                        .cyText(.micro)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if onSelect != nil, card.memberID > 0 {
+                    Button {
+                        onSelect?(card)
+                    } label: {
+                        Text(owned ? "topic.merchant.redeem" : "topic.merchant.look")
+                    }
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
+                    .accessibilityIdentifier("topic.merchant.open.\(card.id)")
+                }
+            }
+        }
+        .padding(CYDS.Space.x3)
+        .frame(width: 240, alignment: .leading)
+        .background(CYDS.Tone.card, in: shape)
+        .overlay(shape.strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("topic.merchant.card.\(card.id)")
     }
 }
 
@@ -1571,8 +1695,8 @@ struct TopicXcxMoreMenu: View {
                 }
                 .accessibilityIdentifier("topic.cta.favorite")
             }
-            if let shareURL {
-                ShareLink(item: shareURL, subject: Text(verbatim: topic.name)) {
+            if shareURL != nil {
+                Button { showsPoster = true } label: {
                     Label("topic.share.mp", systemImage: "square.and.arrow.up")
                 }
                 .accessibilityIdentifier("topic.cta.share")
@@ -1640,27 +1764,14 @@ struct TopicXcxMoreMenu: View {
         .accessibilityIdentifier("topic.safety.menu")
         .cySheet(isPresented: $showsPoster) {
             if let shareURL {
-                NavigationStack {
-                    ScrollView {
-                        VStack(spacing: CYSpacing.lg) {
-                            TopicSharePosterCardView(
-                                coverURL: topic.imageURL,
-                                topicName: topic.name,
-                                subtitle: topic.subtitle,
-                                shareURLString: shareURL.absoluteString
-                            )
-                            ShareLink(item: shareURL, subject: Text(verbatim: topic.name)) {
-                                Label("mp.common.share", systemImage: "square.and.arrow.up")
-                                    .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
-                            }
-                            .buttonStyle(.cy(.primary))
-                            .accessibilityIdentifier("topic.poster.share")
-                        }
-                        .padding(CYSpacing.pageHorizontal)
-                    }
-                    .navigationTitle(Text("topicShare.poster"))
-                    .navigationBarTitleDisplayMode(.inline)
-                }
+                PlayerShareCardSheet(
+                    content: TopicShareImageCard.content(title: topic.name, subtitle: topic.subtitle, url: shareURL, locale: locale),
+                    coverHTTPS: topic.imageURL,
+                    titleKey: "topicShare.poster",
+                    saveKey: "playerShare.session.save",
+                    backKey: "action.done",
+                    showsCopy: true
+                )
                 .cyPlayerSheetGlass()
                 .cyDomainSheet(detents: [.half, .full])
             }

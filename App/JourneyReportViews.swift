@@ -1906,9 +1906,33 @@ struct JourneyShareCard: View {
         .disabled(issuing)
         .accessibilityIdentifier(identifier)
         .sheet(item: $shared) { link in
-            JourneyActivityShareSheet(items: (title.map { [$0 as Any] } ?? []) + [link.url as Any] + (image.map { [$0 as Any] } ?? []))
-                .presentationDetents([.medium, .large])
+            PlayerShareCardSheet(
+                content: Self.card(title: title, url: link.url, cover: image),
+                titleKey: "playerShare.recapEyebrow",
+                saveKey: "playerShare.session.save",
+                backKey: "action.done",
+                showsCopy: true
+            )
         }
+    }
+
+    /// Recap card for the issued link. MP `subpackageJourney/utils/share-card.js` and settle/report share.
+    /// The QR is the issued `chein://` landing or the topic https link, never a WeChat code.
+    static func card(title: String?, url: URL, cover: UIImage?) -> CYShareCardContent {
+        let scan = PlayerShareScanLink.accepts(url) ? url : nil
+        let heading = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return CYShareCardContent(
+            kind: .medal,
+            eyebrow: appLocalized("playerShare.recapEyebrow", locale: .current),
+            title: heading.isEmpty ? appLocalized("mp.settle.thisRun", locale: .current) : heading,
+            showsPlace: false,
+            artSeed: url.absoluteString,
+            artSymbol: "flag.checkered",
+            brand: appLocalized("share.card.brand", locale: .current),
+            mpRouteArt: cover == nil,
+            coverImageData: cover.flatMap { $0.pngData() },
+            scanURL: scan
+        )
     }
 }
 

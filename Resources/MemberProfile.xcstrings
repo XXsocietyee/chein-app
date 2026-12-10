@@ -673,6 +673,22 @@
         }
       }
     },
+    "member.media.refreshStatus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh media status"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新媒体状态"
+          }
+        }
+      }
+    },
     "member.media.signedOut": {
       "localizations": {
         "en": {
@@ -684,7 +700,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "登录后查看我的媒体"
+            "value": "登录查看本人媒体"
           }
         }
       }
@@ -796,7 +812,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "模型"
+            "value": "3D 模型"
           }
         }
       }

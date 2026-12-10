@@ -312,7 +312,9 @@ enum MPParityRoute: Hashable, Identifiable {
         case .journeySeats(let id):
             if let make = bindings.journeySeats { JourneySeatsHost(binding: make(id)) } else { unavailable }
         case .journeyPromo:
-            if let make = bindings.journeyPromo { JourneyPromoHost(binding: make()) } else { unavailable }
+            if let make = bindings.journeyPromo {
+                JourneyPromoHost(binding: make(), inviteUserID: bindings.revealAccountKey?())
+            } else { unavailable }
         case .journeyReport(let scope):
             if let make = bindings.journeyReport { JourneyReportHost(binding: make(scope), scope: scope) } else { unavailable }
         case .journeySettle(let scope):

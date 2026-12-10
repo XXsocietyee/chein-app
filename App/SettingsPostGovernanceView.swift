@@ -160,8 +160,17 @@ struct PostGovernanceRow: Identifiable, Equatable {
     @ViewBuilder private var content: some View {
         switch phase {
         case .loading:
-            CYSkeleton(variant: .row, label: "mpd.common.loading") // k60 #24, P42 (label is the VoiceOver text)
-                .accessibilityIdentifier("settings.postGov.loading")
+            // MP pg-loading paints 正在加载…. `mpd.common.loading` is 加载中…, so the words stay inline.
+            VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                Text(verbatim: ChannelCopy.text("正在加载…", "Loading…", locale: locale))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                CYSkeleton(variant: .row, labelText: Text(verbatim: ChannelCopy.text("正在加载…", "Loading…", locale: locale))) // k60 #24, P42
+                    .accessibilityHidden(true)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("settings.postGov.loading")
         case .signedOut:
             ContentUnavailableView {
                 Label("mpd.postGov.signedOut", systemImage: "person.crop.circle.badge.questionmark")
@@ -190,7 +199,9 @@ struct PostGovernanceRow: Identifiable, Equatable {
                 ForEach(rows) { row in rowView(row) }
                 if loadingMore || (snapshot?.enforcements.count ?? 0) >= pages * 30 {
                     // mp-mine r3: MP pg-more 加载更多 / 加载中… on the shared paging row (loads when it scrolls in).
+                    // Spoken label stays 加载更多处置记录 while the visible title stays 加载更多 / 加载中….
                     CYLoadMoreRow("mpd.postGov.more", isLoading: loadingMore) { loadMore() }
+                        .accessibilityLabel(Text(verbatim: ChannelCopy.text("加载更多处置记录", "Load more action records", locale: locale)))
                         .accessibilityIdentifier("settings.postGov.more")
                 }
             }
@@ -226,14 +237,13 @@ struct PostGovernanceRow: Identifiable, Equatable {
             if !row.decisionReason.isEmpty {
                 Text("mpd.postGov.decision \(row.decisionReason)").font(.subheadline).foregroundStyle(.secondary)
             }
-            if row.canAppeal, pendingUnknown(row) {
-                // MP pg-warn `pendingUnknown`: an appeal went out but the server shows none yet.
-                // The native journal never re-sends an unknown dispatch, so the row asks for a
-                // pull-to-refresh check instead of offering a second submit.
-                Label { Text("mpd.postGov.pendingRow") } icon: { Image(systemName: "clock.badge.questionmark") }
+            if pendingUnknown(row) {
+                // MP pg-warn is its own row: it stays up when canAppeal is also true, and does not replace 提交申诉.
+                Label { Text("mpd.postGov.unknown") } icon: { Image(systemName: "clock.badge.questionmark") }
                     .font(.footnote).foregroundStyle(CYColor.warningText)
                     .accessibilityIdentifier("settings.postGov.pending.\(row.id)")
-            } else if row.canAppeal {
+            }
+            if row.canAppeal {
                 appealArea(row)
             }
         }
@@ -251,6 +261,7 @@ struct PostGovernanceRow: Identifiable, Equatable {
         if editingID != row.id {
             Button("mpd.postGov.appeal") { reason = ""; notice = nil; editingID = row.id }
                 .buttonStyle(.cy(.text, fullWidth: false))
+                .accessibilityLabel(Text(verbatim: ChannelCopy.text("对这条处置提交申诉", "Submit an appeal for this action", locale: locale)))
                 .accessibilityIdentifier("settings.postGov.appeal.\(row.id)")
         } else {
             VStack(alignment: .leading, spacing: 8) {
@@ -271,12 +282,14 @@ struct PostGovernanceRow: Identifiable, Equatable {
                         .accessibilityIdentifier("settings.postGov.count")
                     if !typeSize.isAccessibilitySize { Spacer() }
                     Button("action.cancel") { editingID = nil; reason = "" }.buttonStyle(.cy(.text, fullWidth: false)).disabled(submitting)
+                        .accessibilityLabel(Text(verbatim: ChannelCopy.text("取消申诉", "Cancel appeal", locale: locale)))
                         .accessibilityIdentifier("settings.postGov.cancel")
                     Button { Task { await submit(action) } } label: {
                         Text(LocalizedStringKey(submitting ? "mpd.postGov.submitting" : "mpd.postGov.submit"))
                     }
                     .buttonStyle(.cy(.primary))
                     .disabled(submitting || !coordinator.service.allows(action))
+                    .accessibilityLabel(Text(verbatim: ChannelCopy.text("提交申诉", "Submit appeal", locale: locale)))
                     .accessibilityIdentifier("settings.postGov.submit")
                 }
                 if !coordinator.service.allows(action) {

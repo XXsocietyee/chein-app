@@ -387,7 +387,15 @@ import SwiftUI
                     SquareDetailCompletionCard(post: post, cover: cardFacts.playCover, showsTitleRow: !post.strava.showsActivity, scope: reader.scope)
                     SquareRelatedTopicLink(post: post, source: .init(id: id, generation: contentGeneration), squareReader: reader) { relatedTopic = $0 }
                 } else if post.isTopicTemplate || post.referenceTitle != nil {
-                    SquareDetailPlayCard(post: post, source: .init(id: id, generation: contentGeneration), reader: reader) { openPlay($0) }
+                    SquareDetailPlayCard(
+                        post: post,
+                        source: .init(id: id, generation: contentGeneration),
+                        reader: reader,
+                        signedIn: actions?.identity.accountID != nil,
+                        signIn: signedOutSignIn,
+                        onSelectTopic: { openPlay($0) },
+                        onOpenTopic: { relatedTopic = $0 }
+                    )
                 } else {
                     SquareRelatedTopicLink(post: post, source: .init(id: id, generation: contentGeneration), squareReader: reader) { relatedTopic = $0 }
                 }
@@ -457,8 +465,10 @@ import SwiftUI
     private func detailHeaderLine(_ post: SquarePost) -> some View {
         HStack(alignment: .center, spacing: CYDS.Space.x1) {
             HStack(spacing: CYDS.Space.x1) {
-                if let name = post.nickname, !name.isEmpty {
-                    Text(verbatim: name).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text).lineLimit(1)
+                if let name = post.nickname?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+                    // MP detail/index.wxml: @nickname when the post has a play cover; the bare nickname otherwise.
+                    let shown = SquarePostCardFacts(post).hasPlayCover ? "@\(name)" : name
+                    Text(verbatim: shown).cyText(.cardTitle).foregroundStyle(CYDS.Tone.text).lineLimit(1)
                 } else {
                     Text("square.unknownAuthor").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text).lineLimit(1)
                 }
@@ -648,6 +658,23 @@ import SwiftUI
             .accessibilityLabel(Text("social.editor.createPost"))
             .accessibilityHint(Text("mp.common.signIn"))
 
+            Button {
+                CYHaptics.selection.play()
+                signIn()
+            } label: {
+                Image(systemName: post.isBookmarked == 1 ? "star.fill" : "star")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: actionIconSize, height: actionIconSize)
+                    .foregroundStyle(post.isBookmarked == 1 ? CYDS.Tone.warning : CYDS.Tone.text2)
+                    .frame(minHeight: CYDS.Size.touch)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityAddTraits(post.isBookmarked == 1 ? .isSelected : [])
+            .accessibilityLabel(Text(LocalizedStringKey(post.isBookmarked == 1 ? "square.bookmark.remove" : "square.bookmark.add")))
+            .accessibilityHint(Text("mp.common.signIn"))
+            .accessibilityIdentifier("square.detail.bookmark.signIn")
+
             if let route = makeShareRoute(for: post) {
                 ShareLink(item: route.url, preview: SharePreview(Self.sharePreviewTitle(route.payload.excerpt))) {
                     Image(systemName: "paperplane")
@@ -665,7 +692,7 @@ import SwiftUI
         .buttonStyle(.plain)
     }
 
-    /// Threads minimal action bar: ♡ count · 💬 count · ↻ · (bookmark if v1) · ✈.
+    /// Threads minimal action bar: ♡ count · 💬 count · ↻ · 收藏 · ✈. The star is on every post.
     private func postActions(_ post: SquarePost, actions: SocialActionCoordinator) -> some View {
         let canRepost = SquareShareCard.build(id: post.id, audience: post.audience, lifecycle: post.lifecycle, contents: post.contents, images: post.images).includesPost
         return postActionLayout {
@@ -741,27 +768,25 @@ import SwiftUI
                 .accessibilityLabel(Text("social.editor.createPost"))
             }
 
-            if post.generation == .communityV1 {
-                Button {
-                    CYHaptics.selection.play()
-                    bookmarkTapped(post, actions: actions)
-                } label: {
-                    Image(systemName: post.isBookmarked == 1 ? "star.fill" : "star")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: actionIconSize, height: actionIconSize)
-                        .cyIconSwap(value: post.isBookmarked == 1)
-                        .cySuccessBounce(trigger: post.isBookmarked == 1)
-                        .foregroundStyle(post.isBookmarked == 1 ? CYDS.Tone.warning : CYDS.Tone.text2)
-                        .frame(minHeight: CYDS.Size.touch)
-                        .contentShape(Rectangle())
-                }
-                .disabled(instantBusy)
-                .accessibilityAddTraits(post.isBookmarked == 1 ? .isSelected : [])
-                .accessibilityLabel(Text(LocalizedStringKey(post.isBookmarked == 1 ? "square.bookmark.remove" : "square.bookmark.add")))
-                .accessibilityHint(Text("social.editor.bookmark"))
-                .accessibilityIdentifier("square.detail.bookmark")
+            Button {
+                CYHaptics.selection.play()
+                bookmarkTapped(post, actions: actions)
+            } label: {
+                Image(systemName: post.isBookmarked == 1 ? "star.fill" : "star")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: actionIconSize, height: actionIconSize)
+                    .cyIconSwap(value: post.isBookmarked == 1)
+                    .cySuccessBounce(trigger: post.isBookmarked == 1)
+                    .foregroundStyle(post.isBookmarked == 1 ? CYDS.Tone.warning : CYDS.Tone.text2)
+                    .frame(minHeight: CYDS.Size.touch)
+                    .contentShape(Rectangle())
             }
+            .disabled(instantBusy)
+            .accessibilityAddTraits(post.isBookmarked == 1 ? .isSelected : [])
+            .accessibilityLabel(Text(LocalizedStringKey(post.isBookmarked == 1 ? "square.bookmark.remove" : "square.bookmark.add")))
+            .accessibilityHint(Text("social.editor.bookmark"))
+            .accessibilityIdentifier("square.detail.bookmark")
 
             if let route = makeShareRoute(for: post) {
                 ShareLink(item: route.url, preview: SharePreview(Self.sharePreviewTitle(route.payload.excerpt))) {
@@ -877,7 +902,7 @@ import SwiftUI
                         .accessibilityIdentifier("square.delete.legacyPostEntry")
                 }
             }
-            if post.generation != .unknown {
+            if post.generation != .unknown, actions.identity.accountID != post.memberID {
                 Button(LocalizedStringKey(postReported(post) ? "social1128.reported" : "square.report"), systemImage: "exclamationmark.bubble") {
                     if post.generation == .legacySquare { editor = .init(purpose: .report, target: .post(post.id), text: "") }
                     else if let target = try? SquareReportTarget(post: post) { reportTarget = .init(target: target) }
@@ -992,11 +1017,6 @@ import SwiftUI
                         .accessibilityIdentifier("social.comment.actions.\(comment.id)")
                     }
                 }
-                if let name = comment.replyName(in: comments.items) {
-                    Text("square.replyingTo \(name)")
-                        .cyText(.caption)
-                        .foregroundStyle(CYDS.Tone.text3)
-                }
                 if let contents = comment.contents {
                     Text(verbatim: contents)
                         .cyText(.bodyCompact)
@@ -1065,7 +1085,7 @@ import SwiftUI
                     .accessibilityLabel(comment.likeCount.map { Text("square.xcx.likesA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
             }
 
-            if let actions, actions.identity.accountID != nil, comment.generation != .unknown {
+            if let actions, let viewer = actions.identity.accountID, comment.memberID != viewer, comment.generation != .unknown {
                 Button { reportComment(comment) } label: {
                     Text(LocalizedStringKey(commentReported(comment) ? "social1128.reported" : "square.report"))
                         .cyText(.caption)
@@ -1164,7 +1184,10 @@ import SwiftUI
         instantOrReview(.action(.like, enabled: post.isLiked != 1), target: .post(post.id),
                         fallback: .init(purpose: .like, target: .post(post.id), text: ""), actions: actions)
     }
+    /// MP `favoriteClick`: sign in, then `community.request` `POST /api/creativesquare/bookmark` with `id`, `bookmark` (1 or 0), and `request_id`.
+    /// That client rewrites the call onto the existing community bookmark. This card does not open a second write.
     private func bookmarkTapped(_ post: SquarePost, actions: SocialActionCoordinator) {
+        guard post.id > 0 else { return }
         instantOrReview(.action(.bookmark, enabled: post.isBookmarked != 1), target: .post(post.id),
                         fallback: .init(purpose: .bookmark, target: .post(post.id), text: "", enabled: post.isBookmarked != 1), actions: actions)
     }
@@ -1179,10 +1202,18 @@ import SwiftUI
         if contentGeneration == .communityV1, post.isLiked == 1 { return }
         likeTapped(post, actions: actions)
     }
+    /// Like stays on the community writer. Bookmark follows `favoriteClick` for every post: the same community bookmark, sent at once.
+    private func sendsBookmarkNow(_ command: SocialActionCommand) -> Bool {
+        if case .postAction(.bookmark, _, _) = command { return true }
+        return false
+    }
     /// v1 with a live community writer: send now. Otherwise (legacy square, writes off) the reviewed editor opens.
+    /// Bookmark does not open that editor. A writer that cannot send shows 操作失败.
     private func instantOrReview(_ command: SocialActionCommand, target: SocialActionTarget, fallback: EditorRoute,
                                  actions: SocialActionCoordinator) {
-        guard contentGeneration == .communityV1, actions.availability(for: command, target: target) == .approved else {
+        let bookmark = sendsBookmarkNow(command)
+        guard (contentGeneration == .communityV1 || bookmark), actions.availability(for: command, target: target) == .approved else {
+            if bookmark { instantMessage = "i18nR3.actionFailed"; return }
             editor = fallback
             return
         }
@@ -1196,8 +1227,22 @@ import SwiftUI
         let outcome = await actions.sendImmediately(command, target: target, ownerID: instantOwner)
         instantBusy = false
         guard captured == key else { return }
-        instantMessage = outcome.messageKey
+        if sendsBookmarkNow(command) {
+            if outcome == .signedOut { instantMessage = nil; signedOutSignIn?(); return }
+            instantMessage = bookmarkFailureKey(outcome)
+        } else {
+            instantMessage = outcome.messageKey
+        }
         if outcome == .confirmed { await refreshAfterWrite(comments: target.commentID != nil) }
+    }
+    /// MP bookmark success paints no toast; the star follows the re-read. A response that is not code 200 shows 操作失败.
+    /// A dropped request shows 网络错误，请重试. The writer does not return `res.msg`, so a refusal uses the fallback sentence.
+    private func bookmarkFailureKey(_ outcome: SquareInstantActionOutcome) -> String? {
+        switch outcome {
+        case .confirmed, .signedOut: return nil
+        case .unknown: return "club.follow.networkFailed"
+        case .rejected, .notSent: return "i18nR3.actionFailed"
+        }
     }
     /// Server-confirmed state: re-read the post (counts, liked / saved) or the comment thread in place.
     private func refreshAfterWrite(comments refreshComments: Bool) async {
@@ -1405,17 +1450,22 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
     }
 }
 
-/// MP square/detail `feed-play-card` (fix-parity C-S1): the 可直接开局的模板 badge, 看看模板 (copy the template into an
-/// editable topic, then open it in the editor) and 试玩 (the related topic, where play starts). The copy is only offered
-/// once the topic-template write is live; the topic link keeps its own access checks.
+/// MP `cy-feed-play-card` on square/detail (de13d8e3): subtitle from `buildFeedPlaySubtitle`, 看看模板
+/// (remix when `isTopicTemplate`, otherwise the topic), and 试玩 (`goPlay`). The card body opens the topic.
 @MainActor private struct SquareDetailPlayCard: View {
     let post: SquarePost
     let source: SquareContentRoute
     let reader: any SquareReading
+    var signedIn = false
+    var signIn: (() -> Void)? = nil
     let onSelectTopic: (SquareRelatedTopicSelection) -> Void
+    let onOpenTopic: (SquareRelatedTopicSelection) -> Void
     @Environment(\.topicTemplateCopiedDestination) private var copiedDestination
     @Environment(\.topicEditorDestination) private var editorDestination
+    @Environment(\.squareRelatedTopic) private var relatedTopicContext
+    @StateObject private var remix = TopicTemplateUseModel(writer: TopicTemplateUseFactory.makeUser(), readOnly: false)
     @State private var copiedDraft: CopiedTopicDraft?
+    private var remixable: Bool { post.isTopicTemplate && (post.topicID ?? 0) > 0 }
     private var coverURL: URL? {
         guard let raw = SquarePostCardFacts(post).playCover?.trimmingCharacters(in: .whitespacesAndNewlines),
               !raw.isEmpty, let url = URL(string: raw), url.scheme != nil else { return nil }
@@ -1423,33 +1473,42 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            HStack(spacing: CYDS.Space.x3) {
-                coverThumbnail
-                VStack(alignment: .leading, spacing: 2) {
-                    if post.isTopicTemplate {
-                        Text("square.xcx.templateBadge")
-                            .cyText(.caption)
-                            .foregroundStyle(CYDS.Tone.text2)
+            Button(action: openSportTopic) {
+                HStack(spacing: CYDS.Space.x3) {
+                    coverThumbnail
+                    VStack(alignment: .leading, spacing: 2) {
+                        if post.isTopicTemplate {
+                            Text("square.xcx.templateBadge")
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.text2)
+                        }
+                        if let title = post.referenceTitle {
+                            Text(verbatim: title)
+                                .cyText(.cardTitle)
+                                .foregroundStyle(CYDS.Tone.text)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        playSubtitle
                     }
-                    if let title = post.referenceTitle {
-                        Text(verbatim: title)
-                            .cyText(.cardTitle)
-                            .foregroundStyle(CYDS.Tone.text)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.text3)
-                    .accessibilityHidden(true)
-            }
-            if post.isTopicTemplate, let topicID = post.topicID, topicID > 0, TopicTemplateUseFactory.isLive {
-                TopicTemplateUseSection(templateID: topicID, scope: nil, readOnly: false) { topicID in
-                    if let copiedDestination { copiedDestination(topicID) } else { copiedDraft = CopiedTopicDraft(id: topicID) }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .accessibilityHidden(true)
                 }
             }
-            SquareRelatedTopicLink(post: post, source: source, squareReader: reader, titleKey: "square.play.try", onSelect: onSelectTopic)
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("square.detail.playCard.topic")
+            HStack(spacing: CYDS.Space.x2) {
+                Button(action: viewTemplate) {
+                    Text("gap.square.viewTemplate")
+                }
+                .buttonStyle(.cy(.secondary, fullWidth: false))
+                .disabled(remixable && remix.state == .using)
+                .accessibilityIdentifier("square.detail.viewTemplate")
+                SquareRelatedTopicLink(post: post, source: source, squareReader: reader, titleKey: "square.play.try", onSelect: onSelectTopic)
+            }
+            remixFailureLine
         }
         .padding(CYDS.Space.x3)
         .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
@@ -1459,9 +1518,82 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
         )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("square.detail.playCard")
+        .onChange(of: remix.openRequest) { _, request in
+            guard let request else { return }
+            if let copiedDestination { copiedDestination(request.topicId) } else { copiedDraft = CopiedTopicDraft(id: request.topicId) }
+        }
         .navigationDestination(item: $copiedDraft) { draft in
             if let editorDestination { editorDestination(draft.id, nil) }
         }
+    }
+    @ViewBuilder private var playSubtitle: some View {
+        switch SquarePostCardFacts(post).playSubtitle {
+        case .completedNodes(let total)?:
+            Text("square.xcx.play.completedNodes \(total)").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+        case .progress(let done, let total)?:
+            Text("square.xcx.play.progress \(done) \(total)").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+        case .completed?:
+            Text("square.xcx.play.completed").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+        case .inProgress?:
+            Text("square.xcx.play.inProgress").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+        case nil:
+            EmptyView()
+        }
+    }
+    /// MP `goSportTopic`: the card opens the related topic. No topic id means the tap does nothing.
+    private func openSportTopic() {
+        guard let context = relatedTopicContext, context.squareScope == reader.scope,
+              let route = SquareRelatedTopicRoute(post: post, source: source) else { return }
+        let selected = SquareRelatedTopicSelection(route: route, squareScope: context.squareScope, topicScope: context.reader.scope)
+        guard selected.isCurrent(squareScope: reader.scope, topicScope: context.reader.scope) else { return }
+        onOpenTopic(selected)
+    }
+    /// MP `topic-template-remix.js`: a response that is not code 200 with a topic id shows the server message,
+    /// or 模板改编失败 when it sent none. A dropped request shows 网络错误，请重试, not the topic page's 结果未确认 line.
+    @ViewBuilder private var remixFailureLine: some View {
+        if remixable {
+            switch remix.state {
+            case .failed(let message):
+                remixRefusalText(message)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("square.detail.viewTemplate.message")
+            case .unknown:
+                Text("square.detail.remixNetwork")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("square.detail.viewTemplate.message")
+            case .unavailable, .readOnly:
+                if let message = TopicTemplateUseModel.message(for: remix.state) {
+                    Text(verbatim: message)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("square.detail.viewTemplate.message")
+                }
+            default:
+                EmptyView()
+            }
+        }
+    }
+    /// The topic page's empty refusal is 使用模板失败. This card uses 模板改编失败 for that same empty case.
+    @ViewBuilder private func remixRefusalText(_ message: String) -> some View {
+        let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        let generic = W8Text.t("使用模板失败", "Could not use this template")
+        if trimmed.isEmpty || trimmed == generic {
+            Text("square.detail.remixFailed")
+        } else {
+            Text(verbatim: trimmed)
+        }
+    }
+    /// MP `看看模板`: a template remixes (`goRemixTemplate`, sign in first); any other play card opens the topic.
+    private func viewTemplate() {
+        guard remixable, let topicID = post.topicID else { openSportTopic(); return }
+        guard signedIn else { signIn?(); return }
+        guard remix.state != .using else { return }
+        Task { await remix.use(id: topicID, scope: nil) }
     }
     @ViewBuilder private var coverThumbnail: some View {
         let shape = RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
@@ -1625,19 +1757,21 @@ struct SquareDetailMedalPill: View {
     var body: some View {
         let g = gold ?? 0, s = silver ?? 0, b = bronze ?? 0
         if g > 0 || s > 0 || b > 0 {
-            Label {
-                Text("fixr9.ap.square.medals \(g + s + b)")
-            } icon: {
+            // MP completion-share-card paints the medal images, then the bare sum. The spoken label keeps 枚奖牌.
+            HStack(spacing: 2) {
                 HStack(spacing: 2) {
                     if g > 0 { MPAsset.BadgeMedal.medalGold.resizable().scaledToFit() }
                     if s > 0 { MPAsset.BadgeMedal.medalSilver.resizable().scaledToFit() }
                     if b > 0 { MPAsset.BadgeMedal.medalBronze.resizable().scaledToFit() }
                 }
                 .frame(height: min(medalHeight, 40))
-                .accessibilityHidden(true)
+                Text(verbatim: String(g + s + b))
+                    .monospacedDigit()
             }
             .cyText(.meta)
             .foregroundStyle(CYDS.Tone.text2)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("fixr9.ap.square.medals \(g + s + b)"))
             .accessibilityIdentifier("square.detail.medals")
         }
     }

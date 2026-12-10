@@ -83,8 +83,9 @@ extension EnvironmentValues {
                 CYSkeleton(variant: .row, label: "team.orient.progressLoading")
                     .accessibilityIdentifier("team.orient.loading")
             } else if ownerIncomplete && board == nil {
+                // MP wxml:118 error title is always 队伍进度加载失败 (boardMessage is not painted).
                 CYSectionFailure {
-                    G1TJ.text("g1tj.team.ownerIncomplete")
+                    Text("team.orient.progressFailed")
                 } actions: {
                     Button { Task { await load() } } label: { Text("action.retry") }
                 }
@@ -116,21 +117,26 @@ extension EnvironmentValues {
                     ScrollView(.horizontal, showsIndicators: false) {
                         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
                             GridRow {
-                                Text("team.orient.member")
+                                // MP wxml:126 the header name cell is empty.
+                                Text(verbatim: "")
+                                    .accessibilityHidden(true)
+                                ForEach(board.tasks) { task in
+                                    Group {
+                                        // MP index.js:329 `name || '未命名任务'`.
+                                        if task.title.isEmpty { Text("official.untitledTask") }
+                                        else { Text(verbatim: task.title) }
+                                    }
                                     .cyText(.caption)
                                     .foregroundStyle(.secondary)
-                                ForEach(board.tasks) { task in
-                                    Text(verbatim: task.title)
-                                        .cyText(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(2)
+                                    .lineLimit(2)
                                 }
                             }
                             Divider()
                             ForEach(board.members) { member in
                                 GridRow {
                                     Group {
-                                        if member.name.isEmpty { Text("team.orient.member") } else { Text(verbatim: member.name) }
+                                        // MP index.js:336 `m.name || '城瘾玩家'`.
+                                        if member.name.isEmpty { G1TJ.text("g1tj.team.unnamedPlayer") } else { Text(verbatim: member.name) }
                                     }
                                         .cyText(.meta)
                                     ForEach(board.tasks) { task in
@@ -188,6 +194,17 @@ extension EnvironmentValues {
         }
     }
 
+    /// MP wxml:141 `title || '玩家队伍'`, plus ` · 我的队伍` when `mine` (or this page's team id).
+    private func rankingName(_ row: TeamOrientRankingRow) -> Text {
+        let base: Text = row.teamName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? Text("nearby.untitled")
+            : Text(verbatim: row.teamName)
+        if row.mine || row.isMyTeam(currentTeamID: detail.team.id) {
+            return base + Text(verbatim: " · ") + Text("team.orient.myTeam")
+        }
+        return base
+    }
+
     private var rankingTitle: some View {
         Text("team.orient.rankingTitle")
             .cyText(.sectionTitle)
@@ -211,26 +228,12 @@ extension EnvironmentValues {
                         .cyText(.bodyMedium)
                         .monospacedDigit()
                         .frame(minWidth: 32, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 6) {
-                            Text(verbatim: row.teamName.isEmpty ? "#\(row.teamID)" : row.teamName)
-                                .cyText(.bodyMedium)
-                            if row.isMyTeam(currentTeamID: detail.team.id) {
-                                Label { Text("team.orient.myTeam") } icon: { Image(systemName: "person.fill") }
-                                    .labelStyle(.titleAndIcon)
-                                    .font(.caption)
-                                    .foregroundStyle(.tint)
-                            }
-                        }
-                        if let duration = row.durationText {
-                            Text(verbatim: duration)
-                                .cyText(.meta)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
+                    rankingName(row)
+                        .cyText(.bodyMedium)
                     Spacer()
-                    Text(verbatim: "\(row.completedCount) / \(row.totalTasks)")
-                        .accessibilityLabel(Text("a11y.value.ofTotalText \(String(describing: row.completedCount)) \(String(describing: row.totalTasks))"))
+                    // MP wxml:142 `teamDoneCount / (totalTasks || 0)`.
+                    Text(verbatim: row.paintedScore)
+                        .accessibilityLabel(Text("a11y.value.ofTotalText \(String(describing: row.teamDoneCount ?? row.completedCount)) \(String(describing: row.totalTasks))"))
                         .cyText(.numericBody)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
@@ -240,7 +243,7 @@ extension EnvironmentValues {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(reduceMotion ? nil : .default, value: ranking.map(\.completedCount))
+        .animation(reduceMotion ? nil : .default, value: ranking.map { $0.paintedScore })
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("team.orient.ranking")
     }

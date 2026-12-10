@@ -81,6 +81,10 @@ public struct TopicSummary: Decodable, Equatable, Identifiable {
     public var favoriteCategoryText: String? {
         categoryNames.isEmpty ? nil : categoryNames.joined(separator: " · ")
     }
+    /// MP `feed-card.js` `feedTags` (topic list): category names except the 城市漫步 wire category, at most two.
+    public var topicListFeedTags: [String] {
+        Array(categoryNames.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty && $0 != "城市漫步" }.prefix(2))
+    }
     private struct CategoryLabel: Decodable {
         let categoryName: String?
         init(from decoder: Decoder) throws {
@@ -237,12 +241,17 @@ public struct TopicMerchant: Decodable, Equatable {
     public let merchantID: Int
     public let slogan: String?
     public let coverImage: String?
+    /// `mmsMerchant.description` / `logo`. Blank stays nil. Cover falls through to the signup photo, then the logo.
+    public let shopDescription: String?
+    public let logo: String?
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: TopicKey.self)
         let merchant = try? c.nestedContainer(keyedBy: TopicKey.self, forKey: TopicKey("mmsMerchant"))
         merchantID = merchant?.int("id") ?? 0
         slogan = merchant?.text("slogan").flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
         coverImage = merchant?.text("coverImage").flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+        shopDescription = merchant?.text("description").flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+        logo = merchant?.text("logo").flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
         memberID = c.int("memberId") ?? 0
         name = merchant?.text("name") ?? c.text("name") ?? ""
         businessTime = merchant?.text("businessTime") ?? c.text("businessTime")

@@ -81,20 +81,15 @@ import SwiftUI
     }
     var body: some View {
         if let fact {
-            Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    Label { Text("profile.currentReview.rejected", tableName: "ProfileCurrentReview") }
-                        icon: { Image(systemName: "exclamationmark.circle").accessibilityHidden(true) }
-                    (fact.liveWhenRead ? Text("profile.currentReview.liveWhenRead", tableName: "ProfileCurrentReview") : Text("profile.currentReview.notLiveWhenRead", tableName: "ProfileCurrentReview"))
-                        .cyText(.bodyCompact).foregroundStyle(.secondary)
-                    Text("profile.currentReview.notImageBinding", tableName: "ProfileCurrentReview")
-                        .cyText(.meta).foregroundStyle(.secondary)
-                }
+            // gerenziliao.js loadProfileReview: only a rejected avatar paints memberAvatarText, one line.
+            (fact.liveWhenRead ? Text("profile.edit.avatarRejectedLive") : Text("profile.edit.avatarRejectedHidden"))
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text2)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CYDS.Space.pageX)
                 .privacySensitive()
-                .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("profile.currentReview.rejected")
-            }
         }
     }
 }

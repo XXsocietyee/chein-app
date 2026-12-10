@@ -52,9 +52,9 @@ import SwiftUI
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction { Task { await model.load() } }
             case .empty:
-                // A failed refresh of a card that had nothing to show keeps that card and the failure.
-                // With no failure, this is the MP missing-param state 链接已失效 · 返回 (character/index.wxml:10).
-                if model.isCurrent, model.issue != nil, let card {
+                // 链接已失效 only when the ready card has no attributes and no RPG block (character/index.wxml:10).
+                // A failed refresh keeps the last card. An RPG block stays on screen even with no attributes.
+                if model.isCurrent, let card, card.rpgSheet != nil || model.issue != nil {
                     readyCard(card)
                 } else {
                     CYEmptyState(systemImage: "link.badge.plus", "characterCard.empty", messageIdentifier: "characterCard.empty",

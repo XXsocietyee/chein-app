@@ -59,6 +59,9 @@ import UIKit
                         rewardCollectionDestination: { target in
                             AnyView(PlayRewardBadgeCollectionView(target: target, reader: session.profileReader,
                                 growthReader: session.growthCenterReader, isCurrent: { model.identity != nil }).id(session.profileReader.identity))
+                        },
+                        characterReadback: { topicID, activityID in
+                            session.characterCardReadback(topicID: topicID, activityID: activityID, scope: scope)
                         })
                         .environment(\.playThemeReplay, PlayThemeReplayBridge.binding(session: session, scope: scope, topicID: model.snapshot?.result.topicID))
                         .environment(\.inGameChannelHost, session.inGameChannelHost)

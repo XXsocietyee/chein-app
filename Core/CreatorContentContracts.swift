@@ -24,6 +24,9 @@ public struct CreatorContentProject: Decodable, Equatable, Identifiable {
     public let title: String
     public let cover: String?
     public let projectTypeText: String?
+    /// `projectTypeText` the server sends on a join card with a pending chapter invite (`_pendingChapterInvite`).
+    /// Matched server data, never shown.
+    public static let pendingChapterInviteTypeText = "受邀"
     public let state: String?
     public let stateText: String?
     public let publishStatus: String?

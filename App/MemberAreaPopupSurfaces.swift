@@ -195,7 +195,7 @@ struct MemberBundleSwapConfirmSheet: View {
         MemberConfirmSheet(
             title: appLocalized("memberPopup.bundleSwapConfirmSheet.1", locale: locale),
             message: String(format: appLocalized("memberPopup.bundleSwapConfirmSheet.2", locale: locale), locale: locale, merchantName),
-            confirmTitle: appLocalized("memberPopup.bundleSwapConfirmSheet.3", locale: locale),
+            confirmTitle: ChannelCopy.text("确定", "OK", locale: locale),
             isDestructive: false,
             confirmIdentifier: "freeExplore.swap.confirm",
             onConfirm: onConfirm

@@ -53,6 +53,10 @@ import QuestifyCore
     let offlineExample: Bool
     let localHistoryReader: (any RoamExperienceReading)?
     let albumMetadataReader: RoamAlbumMetadataReader?
+    /// MP `roamDemoPois` / `roamNpcEvent`. Missing reader stays off: a demo pin is never implied.
+    let featureFlags: (() async -> LaunchFeatureFlags)?
+    /// Device tile memory for the footprint edge (`buildFootprintHint` revealed set). Nil reads none.
+    let tileMemoryReader: (any RoamExperienceReading)?
     /// A fixture map + fog behind the HUD. nil: the live marker map with this walk's own fog (gap #24, `RoamLiveFogHost`).
     private(set) var fogMap: RoamLiveFogMap? = nil
     func withFogMap(_ value: RoamLiveFogMap?) -> Self { var copy = self; copy.fogMap = value; return copy }
@@ -128,6 +132,17 @@ import QuestifyCore
     @State private var selectedPlaceID: Int?
     /// MP `onMarkerTap`: one map selection for place pins and merchant pins (ids of the two layers may collide).
     @State private var mapPick: RoamLiveMapPick?
+    /// Dev seeds (`selectDemoRoamPois`) only when `roamDemoPois` is exactly on. Release builds stay off.
+    @State private var demoPinsEnabled = false
+    /// MP `roamNpcEvent === true`. The footprint card and the 72 m circle stay off otherwise.
+    @State private var footprintEdgeEnabled = false
+    @State private var footprintHint: RoamFootprintHint?
+    /// MP `closeFootprintHint`: dismissed for the rest of this map visit.
+    @State private var footprintDismissed = false
+    /// MP `closeNearbyBanner` keys (`shop:` + id) for the demo merchant card.
+    @State private var dismissedDemoBanners: Set<Int> = []
+    /// Seed offsets are taken once from the map centre (`_initWorld`), not from every later fix.
+    @State private var demoCenter: RoamCoordinate?
     /// MP BL-02 (`utils/roam-idle.js`): display-only stationary detector; never touches time, distance or reveal.
     @State private var idle = RoamLiveIdleDetector()
     /// ROAM-r11-1: the official event carried in from 去漫游 (MP onLoad `eventId` / `missionCode`).
@@ -138,8 +153,9 @@ import QuestifyCore
     @Environment(\.roamDiscoverDestinations) private var discoverDestinations
     /// MP P-32 `liveCards`: nearby activity + team cards from the map home's entry read; nil hides the strip.
     @Environment(\.roamLiveCards) private var liveCards
-    init(controller: RoamLiveSessionController, offlineExample: Bool = false, localHistoryReader: (any RoamExperienceReading)? = nil, albumMetadataReader: RoamAlbumMetadataReader? = nil, browsePresentation: RoamPausedBrowsePresentation? = nil) {
+    init(controller: RoamLiveSessionController, offlineExample: Bool = false, localHistoryReader: (any RoamExperienceReading)? = nil, albumMetadataReader: RoamAlbumMetadataReader? = nil, tileMemoryReader: (any RoamExperienceReading)? = nil, featureFlags: (() async -> LaunchFeatureFlags)? = nil, browsePresentation: RoamPausedBrowsePresentation? = nil) {
         self.offlineExample = offlineExample; self.localHistoryReader = localHistoryReader; self.albumMetadataReader = albumMetadataReader
+        self.tileMemoryReader = tileMemoryReader; self.featureFlags = featureFlags
         _browse = StateObject(wrappedValue: browsePresentation ?? RoamPausedBrowsePresentation())
         _model = StateObject(wrappedValue: RoamLiveViewModel(controller, offlineExample: offlineExample))
     }
@@ -194,6 +210,22 @@ import QuestifyCore
                 )
                 .padding(.top, CYDS.Space.x2)
                 .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .overlay(alignment: .top) {
+            // MP prompt-slot: the footprint card yields to visit, the event overlay, the nearby banner, and a reward modal.
+            // The 72 m circle is painted from `footprintHint.show`, which is separate from that slot.
+            if demoMerchantBanner != nil || showsFootprintCard {
+                VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                    if let banner = demoMerchantBanner {
+                        demoMerchantBannerCard(banner)
+                    }
+                    if showsFootprintCard, let hint = footprintHint {
+                        footprintEdgeCard(hint)
+                    }
+                }
+                .padding(.horizontal, CYSpacing.md)
+                .padding(.top, CYDS.Space.x2)
             }
         }
         .overlay(alignment: .trailing) {
@@ -390,7 +422,10 @@ import QuestifyCore
         return FogPresentation(projection)
     }
     private func livePinName(_ place: RoamPlace) -> String {
-        place.name.isEmpty ? appLocalized("roam.unnamed", locale: locale) : place.name
+        let name = place.name.isEmpty ? appLocalized("roam.unnamed", locale: locale) : place.name
+        // MP marker callout: `演示点 · 非真实` plus the name.
+        guard place.isDemoBrowse else { return name }
+        return appLocalized("roam.demo.markerPrefix", locale: locale) + name
     }
     private func liveShopName(_ shop: RoamRouteNode) -> String {
         shop.addressName.isEmpty ? appLocalized("nativeR2.mapHome.kind.merchant", locale: locale) : shop.addressName
@@ -422,7 +457,11 @@ import QuestifyCore
         .cyMotion(.morph, value: mapPick)
         .cyPinPopOut(item: placePinBinding(place), anchor: .bottom, alignment: .bottom) { selectedPlace in
             CYPinPlaceCard(title: livePinName(selectedPlace), url: RoamLivePhotoPin.url(for: selectedPlace)) {
-                Text(verbatim: selectedPlace.address ?? "")
+                if selectedPlace.isDemoBrowse {
+                    Text("roam.demo.browseCaption")
+                } else {
+                    Text(verbatim: selectedPlace.address ?? "")
+                }
             }
             .fixedSize()
             .offset(y: -(CYPhotoPin.side + CYDS.Space.x3))
@@ -461,7 +500,7 @@ import QuestifyCore
                 // G11 (refs-1201/places.jpg): every nearby place is a round photo pin with a label; the selected pin
                 // pops its place card. A participating shop with a cover shows the photo (MP photo-pins.js `pinPhoto`,
                 // media allowlist); the others show the node-level symbol (MP `buildNodeLevelMarkerStyle`).
-                ForEach(owner.places.filter { $0.coordinate != nil }) { place in
+                ForEach(mapPlaces.filter { $0.coordinate != nil }) { place in
                     if let point = place.coordinate {
                         Annotation(livePinName(place),
                                    coordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude),
@@ -483,6 +522,11 @@ import QuestifyCore
                         .annotationTitles(.hidden)
                         .tag(RoamLiveMapPick.shop(shop.id))
                     }
+                }
+                if let hint = footprintHint, !footprintDismissed {
+                    MapCircle(center: CLLocationCoordinate2D(latitude: hint.coordinate.latitude, longitude: hint.coordinate.longitude),
+                              radius: RoamFootprintHint.circleRadiusM)
+                        .foregroundStyle(Color.white.opacity(0.12))
                 }
             }
                 // MP maps set show-location="{{false}}": no locate-me button (fix-r11 N-r11-2). Compass + scale stay.
@@ -530,6 +574,20 @@ import QuestifyCore
                 if !saved { runners = [] }
             }
             return saved
+        }
+    }
+    /// MP `retryEventReport`. Unknown stays unknown (no second send, no zero). A failed report is sent again.
+    private func retryOfficialEventReport() async {
+        guard officialHandoff.eventReport == .failed,
+              let actions = officialArrival?.actions,
+              let eventID = officialHandoff.target?.eventID, eventID > 0 else { return }
+        do {
+            let review = try await actions.prepare(.complete(eventID))
+            _ = try await actions.confirm(review)
+            officialHandoff.markEventReport(.confirmed)
+        } catch {
+            let mark = RoamEventReportMark.classify(error)
+            if mark != .idle { officialHandoff.markEventReport(mark) }
         }
     }
     /// ROAM-r11-1: MP 官方活动 · 到达验证 overlay, shown only in an event context.
@@ -1195,7 +1253,7 @@ import QuestifyCore
         // A ZStack keeps one identity: swapping in the report must not run the session's onDisappear (pause).
         ZStack {
             if let finishReport {
-                RoamFinishReportView(report: finishReport, history: model.finishedHistory)
+                RoamFinishReportView(report: finishReport, history: model.finishedHistory, onRetryEventReport: { Task { await retryOfficialEventReport() } })
             } else {
                 sessionContent
             }
@@ -1213,7 +1271,14 @@ import QuestifyCore
         }
         .onChange(of: owner.lastFix) { _, fix in
             if owner.phase == .active, let fix { idle.update(fix.coordinate, at: fix.measuredAt) } else { idle.reset() }
+            captureDemoCenterIfNeeded()
+            if footprintHint == nil, !footprintDismissed { Task { await loadFootprintHint() } }
         }
+        .onChange(of: owner.firstShopDiscovery?.id) { _, id in
+            // First merchant discovery clears the footprint hint so it cannot return after the reward card closes.
+            if id != nil { footprintDismissed = true; footprintHint = nil }
+        }
+        .task { await loadRoamMapParity() }
         .onChange(of: scenePhase) { _, value in
             if value != .active { browse.retire() }
             owner.setForeground(value == .active)
@@ -1544,6 +1609,7 @@ import QuestifyCore
                 if nearbyExpanded || owner.busy || owner.error != nil || owner.registeredShopUnresolved(shop) || owner.registeredShopConfirmed(shop) {
                     VStack(alignment: .leading, spacing: 8) {
                         if shop.addressName.isEmpty { Text("roam.unnamed").cyText(.cardTitle) } else { Text(verbatim: shop.addressName).cyText(.cardTitle) }
+                        goHereButton(name: liveShopName(shop), identifier: "shop.\(shop.id)") { goToShop(shop) }
                         if let meters = shop.distance, meters.isFinite, meters > 0 {
                             Text("roam.live.topic.meters \(Int(meters.rounded()))").cyText(.meta).foregroundStyle(.secondary)
                                 .accessibilityIdentifier("roam.live.shop.distance")
@@ -1577,11 +1643,14 @@ import QuestifyCore
                     }.padding(.vertical, CYDS.Space.x1)
                 }
             }
-            ForEach(owner.places) { place in
+            ForEach(mapPlaces) { place in
                 if nearbyExpanded || owner.busy || owner.error != nil || owner.actionUnresolved(place, shop: false) || owner.actionUnresolved(place, shop: true)
                     || owner.actionConfirmed(place, shop: false) || owner.actionConfirmed(place, shop: true) {
                     VStack(alignment: .leading, spacing: 8) {
                         RoamTitle(place.name).cyText(.cardTitle)
+                        if place.isDemoBrowse {
+                            demoPlaceFacts(place)
+                        } else {
                         if selectedPlaceID == place.id {
                             RoamLivePlaceCardFacts(place: place, showsBody: owner.merchantDescription(for: place) == nil, distanceMeters: placeDistance(place))
                         }
@@ -1593,20 +1662,196 @@ import QuestifyCore
                         if selectedPlaceID == place.id {
                             placeCardActions(place)
                         }
+                        }
                     }.padding(.vertical, CYDS.Space.x1)
                 }
             }
         }
     }
+    /// Server places plus dev seeds offset from the player (`_initWorld` `P(x, y)`), only while `roamDemoPois` is on.
+    private var mapPlaces: [RoamPlace] {
+        guard demoPinsEnabled, let center = demoCenter else { return owner.places }
+        let existing = Set(owner.places.map(\.id))
+        return owner.places + RoamDemoPins.places(around: center).filter { !existing.contains($0.id) }
+    }
+    private func captureDemoCenterIfNeeded() {
+        guard demoPinsEnabled, demoCenter == nil, let center = playerMapCoordinate else { return }
+        demoCenter = center
+    }
+    private var playerMapCoordinate: RoamCoordinate? {
+        guard let point = weatherPoint else { return nil }
+        return RoamCoordinate(latitude: point.latitude, longitude: point.longitude)
+    }
+    /// MP nearby banner (`NEAR_M` 80): a merchant this close shows the banner and takes the prompt slot.
+    private var nearbyMerchantWithinBanner: Bool {
+        guard let here = playerMapCoordinate else { return false }
+        if owner.registeredShops.contains(where: { shop in
+            guard let point = shop.coordinate else { return false }
+            return RoamExperienceMath.distanceMeters(here, point) <= 80
+        }) { return true }
+        return mapPlaces.contains { place in
+            guard place.type == 2, let point = place.coordinate else { return false }
+            return RoamExperienceMath.distanceMeters(here, point) <= 80
+        }
+    }
+    /// Nearest undismissed demo merchant inside the banner radius. The card says 仅浏览 and 演示点 · 非真实商家.
+    private var demoMerchantBanner: RoamPlace? {
+        guard let here = playerMapCoordinate else { return nil }
+        return mapPlaces
+            .filter { place in
+                guard place.isDemoBrowse, place.type == 2, !dismissedDemoBanners.contains(place.id), let point = place.coordinate else { return false }
+                return RoamExperienceMath.distanceMeters(here, point) <= 80
+            }
+            .min { lhs, rhs in
+                let left = lhs.coordinate.map { RoamExperienceMath.distanceMeters(here, $0) } ?? .greatestFiniteMagnitude
+                let right = rhs.coordinate.map { RoamExperienceMath.distanceMeters(here, $0) } ?? .greatestFiniteMagnitude
+                return left < right
+            }
+    }
+    /// Footprint card only when its prompt slot wins. The circle stays while the hint is showing.
+    private var showsFootprintCard: Bool {
+        guard footprintHint != nil, !footprintDismissed else { return false }
+        if checkin != nil { return false }
+        if owner.firstShopDiscovery != nil { return false }
+        if officialArrival != nil, officialHandoff.target != nil { return false }
+        if nearbyMerchantWithinBanner { return false }
+        return true
+    }
+    @ViewBuilder private func demoMerchantBannerCard(_ place: RoamPlace) -> some View {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: place.name).cyText(.label)
+                Spacer(minLength: CYSpacing.sm)
+                Text("roam.demo.browseOnly").cyText(.meta)
+                Button { dismissedDemoBanners.insert(place.id) } label: { Image(systemName: "xmark").accessibilityHidden(true) }
+                    .accessibilityLabel(Text("roam.demo.bannerClose"))
+                    .accessibilityIdentifier("roam.live.demoBanner.close")
+            }
+            Text("roam.demo.merchantBanner").cyText(.meta).foregroundStyle(.secondary)
+        }
+        .padding(CYSpacing.sm)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cyGlass(in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("roam.live.demoBanner")
+    }
+    @ViewBuilder private func footprintEdgeCard(_: RoamFootprintHint) -> some View {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            HStack {
+                Text("roam.footprintEdge.title").cyText(.label)
+                Spacer(minLength: CYSpacing.sm)
+                Button {
+                    footprintDismissed = true
+                    footprintHint = nil
+                } label: { Image(systemName: "xmark").accessibilityHidden(true) }
+                    .accessibilityLabel(Text("roam.footprintEdge.close"))
+                    .accessibilityIdentifier("roam.live.footprintEdge.close")
+            }
+            Text("roam.footprintEdge.body").cyText(.bodyCompact).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(CYSpacing.sm)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cyGlass(in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("roam.live.footprintEdge")
+    }
+    /// Demo row: 仅浏览 replaces check-in. Merchants also get 去这儿, which only recenters (a seed has no roam id).
+    @ViewBuilder private func demoPlaceFacts(_ place: RoamPlace) -> some View {
+        if place.type == 2 { Text("roam.demo.merchantBanner").cyText(.meta) }
+        Text("roam.demo.browseOnly").cyText(.meta)
+        if selectedPlaceID == place.id {
+            Text("roam.demo.browseCaption").cyText(.caption).foregroundStyle(CYColor.warningText)
+            Text("roam.demo.checkInBlocked").cyText(.meta).foregroundStyle(.secondary)
+        }
+        if place.type == 2 {
+            goHereButton(name: place.name, identifier: "demo.\(place.id)") { goToDemoMerchant(place) }
+        }
+    }
+    @ViewBuilder private func goHereButton(name: String, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text("roam.goHere")
+        }
+        .buttonStyle(.cy(.text, .l, fullWidth: false))
+        .accessibilityLabel(Text("roam.goHere.a11y \(name)"))
+        .accessibilityIdentifier("roam.live.goHere.\(identifier)")
+    }
+    /// MP `onShopStripGo`: close the strip, open the place when the pin carries a roam id, otherwise move the map there.
+    private func goToShop(_ shop: RoamRouteNode) {
+        nearbyExpanded = false
+        if let nodeID = shop.nodeId, nodeID > 0, let place = owner.places.first(where: { $0.id == nodeID }) {
+            mapPick = .place(place.id)
+            selectedPlaceID = place.id
+            sessionDetent = .medium
+            sessionSheetShown = true
+            nearbyExpanded = true
+            return
+        }
+        if let point = shop.coordinate { recenter(on: point) }
+    }
+    /// A demo merchant has no `_roamId`, so 去这儿 only moves the map and closes the strip.
+    private func goToDemoMerchant(_ place: RoamPlace) {
+        nearbyExpanded = false
+        if let point = place.coordinate { recenter(on: point) }
+    }
+    private func recenter(on coordinate: RoamCoordinate) {
+        let center = CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude)
+        let region = MKCoordinateRegion(center: center, latitudinalMeters: 600, longitudinalMeters: 600)
+        if reduceMotion { mapCamera = .region(region) } else { withAnimation(CYMotion.smooth) { mapCamera = .region(region) } }
+    }
+    private func loadRoamMapParity() async {
+        if let featureFlags {
+            let flags = await featureFlags()
+            applyRoamFlags(flags)
+            // `app.loadFeatureFlags` can arrive after the map. One short retry, then stay silent.
+            if !footprintEdgeEnabled {
+                try? await Task.sleep(for: .milliseconds(1200))
+                guard !Task.isCancelled else { return }
+                applyRoamFlags(await featureFlags())
+            }
+        }
+        captureDemoCenterIfNeeded()
+        await loadFootprintHint()
+    }
+    private func applyRoamFlags(_ flags: LaunchFeatureFlags) {
+        #if DEBUG
+        demoPinsEnabled = flags.isOn("roamDemoPois")
+        #else
+        demoPinsEnabled = false
+        #endif
+        footprintEdgeEnabled = flags.isOn("roamNpcEvent")
+    }
+    /// `buildFootprintHint`: latest saved track edge, current fix is only the validity gate, empty tiles stay silent.
+    private func loadFootprintHint() async {
+        guard footprintEdgeEnabled, !footprintDismissed, let current = playerMapCoordinate else {
+            if !footprintEdgeEnabled || playerMapCoordinate == nil { footprintHint = nil }
+            return
+        }
+        let records = (try? localHistoryReader?.history()) ?? []
+        var revealed = Set<String>()
+        if let reader = tileMemoryReader ?? localHistoryReader {
+            var after = 0
+            for _ in 0..<4 {
+                guard let page = try? await reader.tilePage(afterID: after, limit: 2000) else { break }
+                revealed.formUnion(page.tiles)
+                if !page.hasMore || page.nextAfterId <= after { break }
+                after = page.nextAfterId
+            }
+        }
+        guard !Task.isCancelled, !footprintDismissed else { return }
+        footprintHint = RoamFootprintHint.build(records: records, current: current, revealedTiles: revealed)
+    }
     /// MP paceCard actions after 确认到点 / 已到达 (pages/roam/index.wxml:412-413): 开始挑战 (city nodes) → 导航 (has a point).
+    /// A demo pin hides both (`!paceCard.demo` on 导航; seeds have no challenge).
     @ViewBuilder private func placeCardActions(_ place: RoamPlace) -> some View {
-        if place.type == 1, let challenge = discoverDestinations?.challenge {
+        if place.isDemoBrowse { EmptyView() }
+        else if place.type == 1, let challenge = discoverDestinations?.challenge {
             NavigationLink { challenge(place.id) } label: {
                 Label("nativeR2.mapHome.card.challenge", systemImage: "flag.checkered")
             }
             .accessibilityIdentifier("roam.live.place.challenge")
         }
-        if let point = place.coordinate, let makeMaps = discoverDestinations?.makeExternalMaps, let scope = discoverDestinations?.mapsScope {
+        if !place.isDemoBrowse, let point = place.coordinate, let makeMaps = discoverDestinations?.makeExternalMaps, let scope = discoverDestinations?.mapsScope {
             PlatformExternalMapHost(destination: .init(name: place.name, address: place.address, latitude: point.latitude, longitude: point.longitude),
                                     scope: scope, makeModel: makeMaps)
                 .accessibilityIdentifier("roam.live.place.navigate")

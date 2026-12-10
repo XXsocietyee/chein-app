@@ -231,18 +231,14 @@ import UIKit
                         guard current(target) else { return }
                         owner.open(target, source: source, current: currentSource(), active: active())
                     } label: {
-                        // r4 · MC-29: a settlement row is title, status, date line and one amount; 原始 / 调整 / 净额 live
-                        // behind the row on the detail page. An unverified amount is "—" with a 待核验 tag, never 0.
+                        // Live topic row: unverified amount is 「待核验」 in the amount slot (the status chip
+                        // repeats it). Never an em dash plus a second tag, and never 0. 原始应结 stays on the detail.
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 Text(verbatim: row.name).font(.headline)
                                     .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: 8)
-                                if let amount = row.amountText { Text(verbatim: amount).monospacedDigit() }
-                                else {
-                                    Text(verbatim: ClubOpsGovernanceCount.unknownDisplay).monospacedDigit()
-                                        .accessibilityHidden(true)
-                                }
+                                topicAmount(row)
                                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                                     .accessibilityHidden(true)
                             }
@@ -252,13 +248,6 @@ import UIKit
                                 } icon: {
                                     Image(systemName: row.status == .credited ? "checkmark.circle.fill" : "circle")
                                         .foregroundStyle(row.status == .credited ? CYColor.successText : Color.secondary)
-                                }
-                                if row.amountText == nil {
-                                    Label {
-                                        Text("clubOps.settlement.rowUnverified", tableName: "ClubOpsCustomer")
-                                    } icon: {
-                                        Image(systemName: "questionmark.circle").foregroundStyle(CYColor.warningText)
-                                    }
                                 }
                             }
                             .font(.subheadline)
@@ -272,6 +261,16 @@ import UIKit
                         .accessibilityHint(Text("club.settlementDetail.open"))
                 }
             }
+        }
+    }
+    @ViewBuilder private func topicAmount(_ row: ClubSettlementDetailRecord) -> some View {
+        if row.status == .unverified {
+            Text("clubOps.settlement.rowUnverified", tableName: "ClubOpsCustomer").monospacedDigit()
+        } else if let amount = row.amountText {
+            Text(verbatim: amount).monospacedDigit()
+        } else {
+            Text(verbatim: ClubOpsGovernanceCount.unknownDisplay).monospacedDigit()
+                .accessibilityHidden(true)
         }
     }
     private func current(_ target: ClubSettlementDetailTarget) -> Bool {
@@ -304,11 +303,9 @@ import UIKit
                     Text("club.settlementDetail.perspective")
                     Text(LocalizedStringKey(row.status.localizationKey))
                     LabeledContent(LocalizedStringKey(row.amountLabelKey)) {
+                        // Live `buildClubSettlementDetail`: a missing amount is 「待核算」, not an em dash and not 金额待核验.
                         if let amount = row.amountText { Text(verbatim: LocaleDisplay.yuanAmounts(in: amount, locale: locale)) }
-                        else {
-                            Text(verbatim: ClubOpsGovernanceCount.unknownDisplay)
-                                .accessibilityLabel(Text("club.settlementDetail.amountUnknown"))
-                        }
+                        else { Text("merchantCoop.settlement.pendingNet") }
                     }
                 }
                 Section("club.settlementDetail.breakdown") {

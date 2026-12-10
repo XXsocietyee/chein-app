@@ -17,7 +17,7 @@ struct TemplateGameplayPickerSheet: View {
         var id: String { rawValue }
         /// Chip label. The older categories keep their MP names; 外部游戏 comes from the catalog.
         var label: String {
-            self == .external ? String(localized: "templateExternalGame.category") : rawValue
+            self == .external ? appLocalized("templateExternalGame.category", locale: .current) : rawValue
         }
         var systemImage: String {
             switch self {
@@ -40,6 +40,9 @@ struct TemplateGameplayPickerSheet: View {
         case infoOnly(reason: String)
         /// 外部游戏: the floating card goes on to 导入游戏 when no game is imported yet.
         case externalGame
+        case namedSection(String)
+        /// MP `node-game-catalog.js` bingo: `section` is empty. Confirm selects it and opens no node form.
+        case themeBingo
     }
 
     struct CatalogItem: Identifiable, Equatable {
@@ -71,6 +74,9 @@ struct TemplateGameplayPickerSheet: View {
     let commitCreatorFamily: ((TemplateCreatorFamily, String?, TemplateAuthoringMethod) -> Void)?
     /// Enables `diceRoll` in `d20` mode.
     let commitD20: (() -> Void)?
+    let commitSection: ((String) -> Void)?
+    /// Selects 九宫格. The live section is empty, so this does not open a node form.
+    let commitBingo: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
@@ -86,6 +92,8 @@ struct TemplateGameplayPickerSheet: View {
         commitGame: ((TemplateAdvancedGame) -> Void)? = nil,
         commitCreatorFamily: ((TemplateCreatorFamily, String?, TemplateAuthoringMethod) -> Void)? = nil,
         commitD20: (() -> Void)? = nil,
+        commitSection: ((String) -> Void)? = nil,
+        commitBingo: (() -> Void)? = nil,
         activeKey: String? = nil
     ) {
         self.current = current
@@ -94,6 +102,8 @@ struct TemplateGameplayPickerSheet: View {
         self.commitGame = commitGame
         self.commitCreatorFamily = commitCreatorFamily
         self.commitD20 = commitD20
+        self.commitSection = commitSection
+        self.commitBingo = commitBingo
         _selection = State(initialValue: activeKey ?? Self.defaultSelectionID(for: current))
     }
 
@@ -229,7 +239,7 @@ struct TemplateGameplayPickerSheet: View {
     }
 
     private func gameCard(_ item: CatalogItem) -> some View {
-        TemplateGameplayCatalogCard(item: item, isSelected: selection == item.id && !item.isInfoOnly, locked: locked) {
+        TemplateGameplayCatalogCard(item: item, isSelected: selection == item.id, locked: locked) {
             selection = item.id
             selectTick += 1
         }
@@ -267,6 +277,10 @@ struct TemplateGameplayPickerSheet: View {
             }
         case .infoOnly, .externalGame:
             break
+        case .namedSection(let section):
+            commitSection?(section)
+        case .themeBingo:
+            commitBingo?()
         }
     }
 
@@ -340,9 +354,11 @@ struct TemplateGameplayPickerSheet: View {
                 CatalogItem(id: "method.preference", title: "偏好题组", summary: "官方主题专用偏好题组", systemImage: "slider.horizontal.3", category: .interact, badge: "官方", payload: .method(.preference))
             )
         }
-        items.append(
-            CatalogItem(id: "bingo", title: "九宫格", summary: "走到一处点亮一格，连线换奖", systemImage: "square.grid.3x3", category: .interact, badge: "主题级", payload: .infoOnly(reason: "在主题里配置"))
-        )
+        items += [
+            CatalogItem(id: "bingo", title: appLocalized("templateAuthor.bingo.title", locale: .current), summary: appLocalized("templateAuthor.bingo.summary", locale: .current), systemImage: "square.grid.3x3", category: .interact, badge: appLocalized("templateAuthor.bingo.badge", locale: .current), payload: .themeBingo),
+            CatalogItem(id: "barter", title: appLocalized("templateAuthor.barter.title", locale: .current), summary: appLocalized("templateAuthor.barter.summary", locale: .current), systemImage: "arrow.left.arrow.right", category: .interact, badge: nil, payload: .namedSection("barter")),
+            CatalogItem(id: "mixer", title: appLocalized("templateAuthor.mixer.title", locale: .current), summary: appLocalized("templateAuthor.mixer.summary", locale: .current), systemImage: "slider.horizontal.3", category: .interact, badge: nil, payload: .namedSection("mixer")),
+        ]
 
         // 4. 挑战类
         if includeCreator {
@@ -391,10 +407,10 @@ struct TemplateGameplayPickerSheet: View {
     /// Detects the active catalog item for a draft so the editor header & picker stay in sync.
     static var externalItem: CatalogItem {
         CatalogItem(id: TemplateExternalGameImportMachine.externalItemID,
-                    title: String(localized: "templateExternalGame.item.title"),
-                    summary: String(localized: "templateExternalGame.item.summary"),
+                    title: appLocalized("templateExternalGame.item.title", locale: .current),
+                    summary: appLocalized("templateExternalGame.item.summary", locale: .current),
                     systemImage: "shippingbox", category: .external,
-                    badge: String(localized: "templateExternalGame.item.badge"), payload: .externalGame)
+                    badge: appLocalized("templateExternalGame.item.badge", locale: .current), payload: .externalGame)
     }
 
     static func activeItem(for draft: TemplateAuthoringDraft) -> CatalogItem {
@@ -417,6 +433,9 @@ struct TemplateGameplayPickerSheet: View {
             let mode = draft.advanced.text("qa", "mode")
             let targetID = mode == "PICK" ? "qaPick" : (mode == "SHOT" ? "qaShot" : "qaText")
             if let match = items.first(where: { $0.id == targetID }) { return match }
+        }
+        for section in ["barter", "mixer"] where draft.advanced.enabled(section) {
+            if let match = items.first(where: { $0.id == section }) { return match }
         }
         for family in draft.advanced.enabledCreatorFamilies where family != .qa && family != .photoCheck {
             if let match = items.first(where: { $0.id == family.rawValue }) { return match }
@@ -473,7 +492,8 @@ struct TemplateGameplayCatalogCard: View {
     let select: () -> Void
 
     var body: some View {
-        let isDisabled = locked || item.isInfoOnly
+        let isMuted = locked || item.isInfoOnly
+        let isDisabled = locked
         let cardShape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
 
         return Button {
@@ -491,11 +511,7 @@ struct TemplateGameplayCatalogCard: View {
 
                     Spacer(minLength: 4)
 
-                    if isSelected {
-                        Image(systemName: "checkmark.circle.fill")
-                            .cyText(.cardTitle)
-                            .foregroundStyle(CYDS.Tone.text)
-                    } else if let badge = item.badge {
+                    if let badge = item.badge, item.id == "bingo" || !isSelected {
                         Text(verbatim: badge)
                             .cyText(.micro, weight: .medium)
                             .foregroundStyle(CYDS.Tone.text2)
@@ -503,11 +519,16 @@ struct TemplateGameplayCatalogCard: View {
                             .padding(.vertical, CYDS.Space.x1)
                             .background(CYDS.Tone.raised, in: Capsule())
                     }
+                    if isSelected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .cyText(.cardTitle)
+                            .foregroundStyle(CYDS.Tone.text)
+                    }
                 }
 
                 Text(verbatim: item.title)
                     .cyText(.cardTitle)
-                    .foregroundStyle(isDisabled ? CYDS.Tone.text2 : CYDS.Tone.text)
+                    .foregroundStyle(isMuted ? CYDS.Tone.text2 : CYDS.Tone.text)
                     .lineLimit(1)
 
                 Text(verbatim: item.isInfoOnly ? (item.infoReason ?? item.summary) : item.summary)
@@ -528,7 +549,7 @@ struct TemplateGameplayCatalogCard: View {
                     lineWidth: isSelected ? 1.5 : CYDS.Size.hairline
                 )
             )
-            .opacity(isDisabled ? 0.55 : 1)
+            .opacity(isMuted ? 0.55 : 1)
             .contentShape(cardShape)
         }
         .buttonStyle(.plain)

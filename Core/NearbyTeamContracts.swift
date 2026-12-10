@@ -7,12 +7,20 @@ public enum NearbyViewerStatus: String, Codable { case none = "NONE", pending = 
 }
 /// Query context is manually selected/injected. It is never location, ticket, or membership evidence.
 public struct NearbyQueryContext: Equatable {
+    /// Stepped range sheet (`map-team.js` `RADII`). 全部距离 is not one of these steps.
     public static let radii = [1000, 3000, 5000, 10000, 20000]
+    /// Cold open (`nearby/index.js` `DEFAULT_RADIUS`, 2026-12-02): 20 km.
+    public static let defaultRadius = 20000
+    /// `map-team.js` `ALL_RADIUS`. The 2026-10-27 note: 全部 is every distance, not the 20 km step.
+    public static let allRadius = 50000
     public let latitude: Double
     public let longitude: Double
     public let radius: Int
     public init(latitude: Double, longitude: Double, radius: Int = 3000) { self.latitude = latitude; self.longitude = longitude; self.radius = radius }
-    public var valid: Bool { latitude.isFinite && longitude.isFinite && (-90...90).contains(latitude) && (-180...180).contains(longitude) && Self.radii.contains(radius) }
+    public var valid: Bool {
+        latitude.isFinite && longitude.isFinite && (-90...90).contains(latitude) && (-180...180).contains(longitude)
+            && (Self.radii.contains(radius) || radius == Self.allRadius)
+    }
     public func nextRadius() -> Self { .init(latitude: latitude, longitude: longitude, radius: Self.radii[((Self.radii.firstIndex(of: radius) ?? -1) + 1) % Self.radii.count]) }
 }
 /// Preserve server expiry provenance and representation. Never synthesize now + 24h.

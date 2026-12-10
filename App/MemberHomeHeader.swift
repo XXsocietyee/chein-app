@@ -553,11 +553,10 @@ import SwiftUI
     }
 }
 
-/// mp-mine r3: MP cy-profile 关于 (self, player) top-to-bottom — 个人介绍 with 编辑, 兴趣标签 (添加兴趣 when none),
-/// 加入时间 — from the identity card's own `/api/user/info` read (no second request). Nothing until that read is ready.
+/// MP cy-profile 关于 (self, player) at de13d8e3: 个人介绍 with 编辑, then 兴趣标签 (添加兴趣 when none).
+/// The live about block does not paint 加入时间. Nothing until the identity read is ready.
 @MainActor struct MemberAboutSection: View {
     let snapshot: MemberIdentitySnapshot?
-    @Environment(\.locale) private var locale
     var onEdit: (() -> Void)? = nil
     var groupedCard = false
     var body: some View {
@@ -592,12 +591,6 @@ import SwiftUI
                 .accessibilityIdentifier("member.about.addInterest")
             }
         }
-        if let joinDate = snapshot.joinDate, !joinDate.isEmpty {
-            CYGroupedSectionCard {
-                LabeledContent("profile.about.joinDate") { Text(verbatim: LocaleDisplay.civil(joinDate, locale: locale)).monospacedDigit() }
-                    .accessibilityIdentifier("member.about.joinDate")
-            }
-        }
     }
 
     @ViewBuilder private func formBody(_ snapshot: MemberIdentitySnapshot) -> some View {
@@ -619,12 +612,6 @@ import SwiftUI
                     Label { Text("member.about.addInterest") } icon: { Image(systemName: "plus") }
                 }
                 .accessibilityIdentifier("member.about.addInterest")
-            }
-        }
-        if let joinDate = snapshot.joinDate, !joinDate.isEmpty {
-            Section {
-                LabeledContent("profile.about.joinDate") { Text(verbatim: LocaleDisplay.civil(joinDate, locale: locale)).monospacedDigit() }
-                    .accessibilityIdentifier("member.about.joinDate")
             }
         }
     }
@@ -782,8 +769,8 @@ private struct MemberAssetRoll: ViewModifier {
     }
 }
 
-/// mp-mine r3 (14:13 visual check): MP cy-profile 成就 tab head (`pc-achievement-metrics`, wxml:288-321): 积分 (opens
-/// 积分明细) with 如何获取积分, then 连续打卡 and 累计打卡; the caller adds the 总积分排名 → 成长中心 row. Unknown reads "—".
+/// MP cy-profile 成就 tab at de13d8e3: 积分 (opens 积分明细) with 如何获取积分, then 累计打卡.
+/// 连续探索 stays on the identity header (`pc-gamer-meta`), not a second row here. The caller adds 总积分排名 → 成长中心.
 @MainActor struct MemberAchievementMetricsSection<Trailing: View>: View {
     let growth: any GrowthCenterReading
     var refreshToken: Int = 0
@@ -794,7 +781,6 @@ private struct MemberAssetRoll: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
     @State private var points: Int?
-    @State private var streakDays: Int?
     @State private var checkins: Int?
 
     var body: some View {
@@ -822,15 +808,6 @@ private struct MemberAssetRoll: ViewModifier {
                         .accessibilityIdentifier("member.achievements.pointsHelp")
                 }
             }
-        }
-        // G8 mine-settings: MP index.wxml:75 words the streak 连续探索：N天 (member.card.streak + member.card.days).
-        if let streakDays {
-            LabeledContent {
-                (Text(verbatim: "\(streakDays)").monospacedDigit() + Text("member.card.days", tableName: "MemberProfile"))
-            } label: {
-                Label { Text("member.card.streak", tableName: "MemberProfile") } icon: { Image(systemName: "flame") }
-            }
-            .accessibilityIdentifier("member.achievements.streak")
         }
         if let checkins {
             LabeledContent {
@@ -882,7 +859,6 @@ private struct MemberAssetRoll: ViewModifier {
         let scope = growth.scope
         guard let overview = try? await growth.overview(), !Task.isCancelled, scope == growth.scope else { return }
         points = overview.center.value?.points
-        streakDays = overview.progress.value?.streakDays
         checkins = overview.progress.value?.totalCheckins
     }
 }

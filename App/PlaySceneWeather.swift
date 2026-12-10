@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// fix/1128c-ai-weather (inventory B2 / C1 / C2), level A. The play scene's weather:
-/// - a SURVIVAL theme look draws the author's story weather (`StoryClimate`, MP look-fx) and no live chip;
+/// - a SURVIVAL theme look draws its sky (palette → weather, `CYThemeLook.weatherScene`) and 圣诞 its calm snow, no live chip;
 /// - otherwise the live weather at the route's first placed node, merged with the topic's
 ///   `api/play/environment` snapshot so the scene matches the server's weather gates; the chip opens the weather
 ///   events (`weather_event_rule`) with their server reasons.
@@ -14,8 +14,8 @@ struct PlaySceneWeather: ViewModifier {
     @State private var eventsShown = false
 
     func body(content: Content) -> some View {
-        if let story = look?.storyClimate {
-            content.overlay { CYWeatherScene(spec: .init(story: story), strength: 0.7) }
+        if let spec = look?.weatherScene {
+            content.overlay { CYWeatherScene(spec: spec, strength: 0.7) }
         } else {
             content
                 .modifier(MapSceneWeather(latitude: latitude, longitude: longitude, topicID: topicID,

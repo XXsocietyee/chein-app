@@ -274,7 +274,11 @@ public struct PlayChapter: Decodable, Equatable, Identifiable {
 public struct PlayRouteAttribute: Equatable {
     public let label: String
     public let value: Double
-    public init(label: String, value: Double) { self.label = label; self.value = value }
+    /// Route attribute key. `sys.` keys are hidden from the d20 HUD (`play-hud-overlays.js`). Nil when the payload has no key.
+    public let key: String?
+    public init(label: String, value: Double, key: String? = nil) { self.label = label; self.value = value; self.key = key }
+    /// MP `loadHudCharacter`: a row counts only when its key does not start with `sys.`.
+    public var countsForAttributeHUD: Bool { !(key ?? "").hasPrefix("sys.") }
     /// MP prints the raw number: integers without a fraction.
     public var valueText: String {
         if value.rounded() == value, abs(value) < 1_000_000_000_000 { return String(Int64(value)) }
@@ -283,7 +287,7 @@ public struct PlayRouteAttribute: Equatable {
     static func filtered(_ raw: [PlayWireValue]?) -> [PlayRouteAttribute] {
         (raw ?? []).compactMap { item in
             guard item.object != nil, let label = item["label"].text, let value = item["value"].double, value.isFinite else { return nil }
-            return PlayRouteAttribute(label: label, value: value)
+            return PlayRouteAttribute(label: label, value: value, key: item["key"].text)
         }
     }
 }

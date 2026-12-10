@@ -782,10 +782,16 @@ struct RoamAnniversaryReadIntent {
                     .accessibilityIdentifier("roam.tools.recap.error")
             }
             if (loading || !lifetime.ready) && page == nil {
-                // mp-roam-b r3 (k60-states #93): MP `tu-loading` 正在读取当月记录… → P42 metric skeleton (routes · places · stamps), same words for VoiceOver.
+                // MP monthly-recap wxml:13 paints 正在读取当月记录… (`tu-loading`). The metric skeleton keeps the same words for VoiceOver.
                 Section {
                     CYSkeleton(variant: .merchantMetric, label: "roam.tools.recap.loading")
                         .accessibilityIdentifier("roam.tools.recap.loading")
+                        .listRowBackground(Color.clear)
+                    Text("roam.tools.recap.loading")
+                        .cyText(.meta)
+                        .foregroundStyle(CYColor.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityHidden(true)
                         .listRowBackground(Color.clear)
                 }
             }

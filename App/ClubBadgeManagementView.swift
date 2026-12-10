@@ -79,7 +79,8 @@ import SwiftUI
             if flow.screenState == .loading {
                 CYSkeleton(variant: .row, label: "club.badges.loading")
             } else if model.working {
-                ProgressView { Text("loading", tableName: "ClubBadge") }
+                // MP badges wxml:14: a refresh over the list says 正在确认勋章列表…
+                ProgressView { Text("club.badges.confirming") }
                     .frame(maxWidth: .infinity)
             }
             switch flow.screenState {

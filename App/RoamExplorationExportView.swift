@@ -399,7 +399,14 @@ private struct RoamExportFileSaveLink: View {
         }
         Section {
             if model.phase == .reading {
+                // MP exploration-export wxml:40 paints 正在读取下一块… (`tu-loading`). The skeleton keeps the same words for VoiceOver.
                 CYSkeleton(label: "roam.export.reading").accessibilityIdentifier("roam.export.reading")
+                Text("roam.export.reading")
+                    .cyText(.meta)
+                    .foregroundStyle(CYColor.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityHidden(true)
+                    .listRowBackground(Color.clear)
             } else if model.phase != .complete {
                 CYPillButton(LocalizedStringKey(model.read > 0 ? "roam.export.readNext" : "roam.export.startReading")) { owner.readNext() }
                     .listRowBackground(Color.clear)

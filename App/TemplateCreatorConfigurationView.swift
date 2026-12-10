@@ -7,12 +7,19 @@ import Combine
     var embedded: Bool = false
 
     private var issues: [TemplateCreatorIssue] { model.draft.advanced.creatorIssues(family) }
-    private var usesHotspotPlacement: Bool { family == .hiddenObject && TemplateHotspotPlacement(model.draft.advanced).isSupported && TemplateHotspotPlacement(model.draft.advanced).sceneURL != nil }
     private var usesPredictionPlan: Bool { family == .predict && TemplatePredictionPlan(model.draft.advanced).isSupported }
     /// MP `editor-layout.js` `answerRuleRows`: 奖励分 / 次数上限 / 次数用完后 are edited in the editor's 高级设置 group
     /// (`TemplateAuthoringAnswerRuleFields`), so this page leaves them out.
     private var answerRuleFieldIDs: [String] { TemplateCreatorAnswerRules.fieldIDs(family, advanced: model.draft.advanced) }
-    private var configurationFields: [TemplateCreatorField] { TemplateCreatorSchema.fields(family).filter { (!usesHotspotPlacement || $0.id != "hotspots") && (!usesPredictionPlan || !TemplatePredictionPlan.managedFields.contains($0.id)) && !answerRuleFieldIDs.contains($0.id) } }
+    private var configurationFields: [TemplateCreatorField] {
+        TemplateCreatorSchema.fields(family).filter { field in
+            if family == .hiddenObject && field.id == "hotspots" { return false }
+            if family == .random && field.id == "items" { return false }
+            if usesPredictionPlan && TemplatePredictionPlan.managedFields.contains(field.id) { return false }
+            if answerRuleFieldIDs.contains(field.id) { return false }
+            return true
+        }
+    }
 
     var body: some View {
         if embedded {
@@ -82,12 +89,12 @@ import Combine
                     } else {
                         TemplateCreatorFieldsView(model: model, family: family, fields: configurationFields, path: [])
                     }
-                    if usesHotspotPlacement {
+                    if family == .random {
+                        TemplateRandomCardList(model: model)
+                    }
+                    if family == .hiddenObject {
                         Divider()
-                        NavigationLink { TemplateHotspotPlacementView(model: model) } label: {
-                            glassLinkRow(systemImage: "scope") { Text("templateHotspots.title") }
-                        }
-                        .buttonStyle(.plain)
+                        TemplateHiddenObjectScene(model: model)
                     }
                     if usesPredictionPlan {
                         Divider()
@@ -391,7 +398,9 @@ import Combine
                 .buttonStyle(.plain)
             }
         case .rows(let fields, let minimum, let maximum, _):
-            if TemplateEffectList.isEffectPath(family, path), TemplateEffectList(model.draft.advanced, family: family, path: path).isSupported {
+            if family == .hiddenObject, path == [.field("hotspots")] {
+                EmptyView()
+            } else if TemplateEffectList.isEffectPath(family, path), TemplateEffectList(model.draft.advanced, family: family, path: path).isSupported {
                 NavigationLink { TemplateEffectListView(model: model, family: family, path: path, titleKey: field.labelKey) } label: {
                     countRowLabel(field.labelKey, count: rows.count)
                 }
@@ -432,7 +441,10 @@ import Combine
                                 } else if field.id == "options", let index = branchStepIndex, let step = branchStep {
                                     TemplateBranchAddRowButton(model: model, stepIndex: index).id(step.id)
                                 } else {
-                                    Button("creator.add") { model.draft.advanced.addCreatorRow(family, path: path, field: field) }
+                                    Button { model.draft.advanced.addCreatorRow(family, path: path, field: field) } label: {
+                                        if family == .random && field.id == "items" { Text("creator.random.addCard.title") } else { Text("creator.add") }
+                                    }
+                                        .accessibilityIdentifier(family == .random && field.id == "items" ? "creator.random.addCard" : "creator.add")
                                         .foregroundStyle(rows.count >= maximum ? CYDS.Tone.text3 : CYDS.Tone.link)
                                         .disabled(rows.count >= maximum)
                                 }
@@ -928,5 +940,219 @@ enum TemplateCheckPresetText {
         .onAppear { controller.viewAppeared(sceneIsActive: scenePhase == .active) }
         .onDisappear { controller.viewDisappeared() }
         .onChange(of: scenePhase) { _, phase in controller.sceneChanged(isActive: phase == .active) }
+    }
+}
+
+/// `temp/index.wxml` random items: each card, then 添加卡片. `addRandomItem` appends one row.
+@MainActor private struct TemplateRandomCardList: View {
+    @ObservedObject var model: TemplateAuthoringModel
+    private var field: TemplateCreatorField? { TemplateCreatorSchema.fields(.random).first { $0.id == "items" } }
+    private var rows: [TemplateAuthoringJSON] { model.draft.advanced.creatorValue(.random, path: [.field("items")])?.array ?? [] }
+    private var cardFields: [TemplateCreatorField] {
+        guard let field, case .rows(let fields, _, _, _) = field.kind else { return [] }
+        return fields.filter { ["id", "label", "weight", "content"].contains($0.id) }
+    }
+    private var maximum: Int {
+        guard let field, case .rows(_, _, let maximum, _) = field.kind else { return 0 }
+        return maximum
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            ForEach(rows.indices, id: \.self) { index in
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    HStack {
+                        Text("creator.random.cardNumber \(index + 1)")
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text)
+                        Spacer(minLength: 0)
+                        Button { remove(index) } label: {
+                            Image(systemName: "xmark")
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityLabel(Text("creator.delete"))
+                    }
+                    ForEach(cardFields) { card in
+                        TemplateCreatorFieldView(model: model, family: .random, field: card, path: [.field("items"), .index(index), .field(card.id)])
+                    }
+                }
+            }
+            Button(action: add) {
+                HStack(spacing: CYDS.Space.x2) {
+                    Image(systemName: "plus")
+                        .accessibilityHidden(true)
+                    Text("creator.random.addCard.title")
+                }
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(rows.count >= maximum ? CYDS.Tone.text3 : CYDS.Tone.link)
+            .disabled(rows.count >= maximum)
+            .accessibilityIdentifier("creator.random.addCard")
+        }
+    }
+    private func add() {
+        guard let field, rows.count < maximum else { return }
+        model.draft.advanced.addCreatorRow(.random, path: [.field("items")], field: field)
+    }
+    private func remove(_ index: Int) {
+        var copy = rows
+        guard copy.indices.contains(index) else { return }
+        copy.remove(at: index)
+        model.draft.advanced.setCreatorValue(.random, path: [.field("items")], entry: .array(copy))
+    }
+}
+
+/// `temp/index.wxml` hidden-object scene. Arm a target, then tap the frame. An unarmed tap does nothing.
+@MainActor private struct TemplateHiddenObjectScene: View {
+    @ObservedObject var model: TemplateAuthoringModel
+    @State private var armed = -1
+    @State private var toast: String?
+    @Environment(\.locale) private var locale
+    private var placement: TemplateHotspotPlacement { .init(model.draft.advanced) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            Text("templateHotspots.scene.prompt")
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
+            scene
+            ForEach(Array(placement.targets.enumerated()), id: \.element.id) { index, target in
+                targetRow(index, target)
+            }
+            Button(action: addTarget) {
+                HStack(spacing: CYDS.Space.x2) {
+                    Image(systemName: "plus")
+                        .accessibilityHidden(true)
+                    Text("templateHotspots.add")
+                }
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(CYDS.Tone.link)
+            .accessibilityIdentifier("creator.hotspots.add")
+        }
+        .cyToast(verbatimMessage: $toast)
+    }
+
+    private var scene: some View {
+        GeometryReader { geometry in
+            ZStack {
+                if let url = placement.sceneURL {
+                    CYAsyncImage(url: url) { phase in
+                        if let image = phase.image {
+                            image.resizable().scaledToFit()
+                        } else {
+                            Color.clear
+                        }
+                    }
+                } else if placement.sceneReference.isEmpty {
+                    Text("templateHotspots.scene.needsLink")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .multilineTextAlignment(.center)
+                        .padding(CYDS.Space.x3)
+                }
+                Color.clear
+                    .contentShape(Rectangle())
+                    .gesture(SpatialTapGesture().onEnded { event in
+                        place(event.location, geometry.size)
+                    })
+                ForEach(Array(placement.targets.enumerated()), id: \.element.id) { index, target in
+                    if let point = target.point {
+                        Text(verbatim: "\(index + 1)")
+                            .cyText(.caption, weight: .bold)
+                            .foregroundStyle(CYDS.Tone.onAccent)
+                            .padding(CYDS.Space.x2)
+                            .background(armed == index ? CYDS.Tone.accent : CYDS.Tone.text, in: Circle())
+                            .position(x: geometry.size.width * CGFloat(point.x), y: geometry.size.height * CGFloat(point.y))
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 220)
+        .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("templateHotspots.scene.a11y"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("creator.hotspots.canvas")
+    }
+
+    private func targetRow(_ index: Int, _ target: TemplateHotspotPlacement.Target) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            HStack {
+                Text("templateHotspots.targetNumber \(index + 1)")
+                    .cyText(.body)
+                    .foregroundStyle(CYDS.Tone.text)
+                Spacer(minLength: 0)
+                Button { remove(target.id) } label: { Image(systemName: "xmark") }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(CYDS.Tone.text2)
+                    .accessibilityLabel(Text("creator.delete"))
+            }
+            TextField("", text: labelBinding(target.id), prompt: Text("templateHotspots.label.prompt"))
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
+                .accessibilityIdentifier("creator.hotspots.label." + target.id)
+            HStack {
+                Button { armed = armed == index ? -1 : index } label: {
+                    Text(LocalizedStringKey(armed == index ? "templateHotspots.armed" : "templateHotspots.mark"))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(CYDS.Tone.link)
+                .accessibilityLabel(Text("templateHotspots.arm.a11y \(index + 1)"))
+                .accessibilityIdentifier("creator.hotspots.arm." + target.id)
+                Spacer(minLength: 0)
+                Text(LocalizedStringKey(target.point == nil ? "templateHotspots.unplaced" : "templateHotspots.placed"))
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text2)
+            }
+        }
+    }
+
+    private func labelBinding(_ id: String) -> Binding<String> {
+        Binding(get: {
+            TemplateHotspotPlacement(model.draft.advanced).targets.first { $0.id == id }?.label ?? ""
+        }, set: { text in
+            let current = TemplateHotspotPlacement(model.draft.advanced)
+            guard let next = current.applying(.label(id, text), to: model.draft.advanced) else { return }
+            model.draft.advanced = next
+        })
+    }
+
+    private func place(_ location: CGPoint, _ size: CGSize) {
+        guard armed >= 0 else { return }
+        guard size.width > 0, size.height > 0 else {
+            toast = appLocalized("templateHotspots.notLoaded", locale: locale)
+            return
+        }
+        let targets = placement.targets
+        guard targets.indices.contains(armed) else { armed = -1; return }
+        let id = targets[armed].id
+        guard let next = placement.applying(.place(id, x: Double(location.x), y: Double(location.y), width: Double(size.width), height: Double(size.height)), to: model.draft.advanced) else { return }
+        armed = -1
+        model.draft.advanced = next
+    }
+
+    private func addTarget() {
+        let current = placement
+        if current.isSupported {
+            guard current.canAdd else { return }
+            let id = "spot_" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
+            guard let next = current.applying(.add(id), to: model.draft.advanced) else { return }
+            model.draft.advanced = next
+            return
+        }
+        guard let field = TemplateCreatorSchema.fields(.hiddenObject).first(where: { $0.id == "hotspots" }) else { return }
+        model.draft.advanced.addCreatorRow(.hiddenObject, path: [.field("hotspots")], field: field)
+    }
+
+    private func remove(_ id: String) {
+        let current = placement
+        guard let index = current.targets.firstIndex(where: { $0.id == id }) else { return }
+        guard let next = current.applying(.remove(id), to: model.draft.advanced) else { return }
+        if armed == index { armed = -1 }
+        model.draft.advanced = next
     }
 }

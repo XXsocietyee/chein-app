@@ -118,19 +118,90 @@ final class K60PresetContractTests: XCTestCase {
 
     func testOfficialRouteListIsBareGetAndDecodesMPRowFields() async throws {
         let recorder = K60PresetRecorder()
-        recorder.replies = [Data(#"{"code":200,"data":[{"id":12,"name":"West Lake loop","city":"Hangzhou","previewImg":"https://cdn.preset-k60.test/r12.png","totalDistance":"4.5","totalTime":95},{"id":"13","name":""}]}"#.utf8)]
+        recorder.replies = [
+            Data(#"{"code":200,"data":[{"id":12,"name":"West Lake loop","city":"Hangzhou","previewImg":"https://cdn.preset-k60.test/r12.png","totalDistance":"4.5","totalTime":95},{"id":"13","name":""}]}"#.utf8),
+            Data(#"""
+            {"code":200,"data":{"total":3,"rows":[
+              {"id":9913001,"name":"线路9913001","productType":1,"contentPublisherType":"PLATFORM","cityName":"上海","imgArr":["a.jpg","b.jpg"],"imgUrl":"c.jpg"},
+              {"id":1,"name":"俱乐部","productType":1,"contentPublisherType":"CLUB","cityName":"上海","imgUrl":"a.jpg"},
+              {"id":2,"name":"自由","productType":2,"contentPublisherType":"PLATFORM","cityName":"上海","imgUrl":"a.jpg"},
+              {"id":3,"name":"  ","productType":"1","contentPublisherType":"PLATFORM","cityName":"上海"},
+              null,
+              "not-a-topic"
+            ]}}
+            """#.utf8)
+        ]
         let service = RoamService(configuration: try APIConfiguration(baseURL: k60PresetBase), transport: recorder)
         let rows = try await service.officialRoutes(token: "k60-preset-token")
+        XCTAssertEqual(recorder.requests.count, 2)
         let request = try XCTUnwrap(recorder.requests.first)
         XCTAssertEqual(request.httpMethod, "GET")
         XCTAssertEqual(request.url?.path, "/api/preset/route/list")
         XCTAssertNil(request.url?.query)
-        XCTAssertEqual(rows.count, 1)
+        let topic = recorder.requests[1]
+        XCTAssertEqual(topic.httpMethod, "POST")
+        XCTAssertEqual(topic.url?.path, "/api/topic/list")
+        XCTAssertNil(topic.url?.query)
+        XCTAssertEqual(topic.value(forHTTPHeaderField: "Authorization"), "k60-preset-token")
+        let body = String(data: topic.httpBody ?? Data(), encoding: .utf8) ?? ""
+        for (key, value) in ["pageNum": "1", "pageSize": "50", "product_type": "CLASSIC"] {
+            XCTAssertTrue(body.contains("name=\"\(key)\"\r\n\r\n\(value)\r\n"), key)
+        }
+        XCTAssertEqual(rows.map(\.id), ["12", "9913001"])
+        XCTAssertEqual(rows.map(\.kind), [.preset, .topic])
         let row = try XCTUnwrap(rows.first)
-        XCTAssertEqual(row.id, "12")
         XCTAssertEqual(row.name, "West Lake loop")
         XCTAssertEqual(row.previewImage, "https://cdn.preset-k60.test/r12.png")
         XCTAssertEqual(OfficialRouteFormat.meta(row, chinese: false), "Hangzhou · 4.5 km · 1 h 35 min")
+        let city = rows[1]
+        XCTAssertEqual(city.name, "线路9913001")
+        XCTAssertEqual(city.city, "上海")
+        XCTAssertEqual(city.previewImage, "a.jpg")
+        XCTAssertEqual(OfficialRouteFormat.meta(city, chinese: true), "上海")
+    }
+
+    func testOfficialRouteListAppendsLaterTopicPagesAndErrorsOnlyWhenBothReadsFail() async throws {
+        let serviceBase = try APIConfiguration(baseURL: k60PresetBase)
+        let both = K60PresetRecorder()
+        both.replies = [Data(#"{"code":500}"#.utf8), Data(#"{"code":500}"#.utf8)]
+        do {
+            _ = try await RoamService(configuration: serviceBase, transport: both).officialRoutes(token: "k60-preset-token")
+            XCTFail("both reads failed")
+        } catch {
+            XCTAssertFalse(error is CancellationError)
+        }
+        XCTAssertEqual(both.requests.map(\.url?.path), ["/api/preset/route/list", "/api/topic/list"])
+
+        let topicsOnly = K60PresetRecorder()
+        topicsOnly.replies = [
+            Data(#"{"code":500}"#.utf8),
+            Data(#"{"code":200,"data":{"total":1,"rows":[{"id":9,"name":"外滩","productType":1,"contentPublisherType":"PLATFORM","cityName":"上海","imgUrl":"a.jpg;b.jpg"}]}}"#.utf8)
+        ]
+        let topicRows = try await RoamService(configuration: serviceBase, transport: topicsOnly).officialRoutes(token: "k60-preset-token")
+        XCTAssertEqual(topicRows.map(\.kind), [.topic])
+        XCTAssertEqual(topicRows.first?.previewImage, "a.jpg")
+
+        let presetsOnly = K60PresetRecorder()
+        presetsOnly.replies = [Data(#"{"code":200,"data":[]}"#.utf8), Data(#"{"code":500}"#.utf8)]
+        let empty = try await RoamService(configuration: serviceBase, transport: presetsOnly).officialRoutes(token: "k60-preset-token")
+        XCTAssertTrue(empty.isEmpty)
+
+        let pages = K60PresetRecorder()
+        func page(_ id: Int, total: Int) -> Data {
+            Data(#"{"code":200,"data":{"total":\#(total),"rows":[{"id":\#(id),"name":"线路\#(id)","productType":1,"contentPublisherType":"PLATFORM","cityName":"上海"}]}}"#.utf8)
+        }
+        pages.replies = [Data(#"{"code":200,"data":[]}"#.utf8), page(1, total: 120), page(2, total: 120), page(3, total: 120)]
+        let paged = try await RoamService(configuration: serviceBase, transport: pages).officialRoutes(token: "k60-preset-token")
+        XCTAssertEqual(paged.map(\.id), ["1", "2", "3"])
+        let topicPaths = pages.requests.filter { $0.url?.path == "/api/topic/list" }
+        XCTAssertEqual(topicPaths.count, 3)
+        let third = String(data: topicPaths[2].httpBody ?? Data(), encoding: .utf8) ?? ""
+        XCTAssertTrue(third.contains("name=\"pageNum\"\r\n\r\n3\r\n"))
+
+        let capped = K60PresetRecorder()
+        capped.replies = [Data(#"{"code":200,"data":[]}"#.utf8), page(1, total: 10000), page(2, total: 10000), page(3, total: 10000), page(4, total: 10000), page(5, total: 10000)]
+        _ = try await RoamService(configuration: serviceBase, transport: capped).officialRoutes(token: "k60-preset-token")
+        XCTAssertEqual(capped.requests.filter { $0.url?.path == "/api/topic/list" }.count, 4)
     }
 
     func testOfficialRouteInfoIsGetWithIDAndDecodesOrderedNodes() async throws {

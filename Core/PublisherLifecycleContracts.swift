@@ -21,17 +21,30 @@ public struct PublisherPricingInput: Equatable {
     public let scope: String?
     /// Per-ticket finals. Preview ignores them. Confirm sends them, and `guidedPrice` becomes the minimum, when there is more than one.
     public let ticketPrices: [PublisherTicketPrice]
-    public init(topicID: Int, subtype: PublisherPriceSubtype, leadCost: Decimal? = nil, teamSize: Int? = nil, scope: String? = nil, ticketPrices: [PublisherTicketPrice] = []) throws {
+    /// Free explore (`productType == 2`). Preview uses `subType: free` and confirm omits lead cost and team size.
+    /// The confirm button's group-size rule is separate: an empty guided team still builds this request.
+    public let freeExplore: Bool
+    public init(topicID: Int, subtype: PublisherPriceSubtype, leadCost: Decimal? = nil, teamSize: Int? = nil, scope: String? = nil, ticketPrices: [PublisherTicketPrice] = [], freeExplore: Bool = false) throws {
         guard topicID > 0 else { throw PublisherLifecycleError.incomplete }
-        if subtype == .guided { guard let leadCost, !leadCost.isNaN, leadCost >= 0, let teamSize, teamSize > 0 else { throw PublisherLifecycleError.incomplete } }
+        if let leadCost, leadCost.isNaN { throw PublisherLifecycleError.incomplete }
         if let scope, scope != "MERCHANT" { throw PublisherLifecycleError.incomplete }
         self.topicID = topicID; self.subtype = subtype; self.leadCost = leadCost; self.teamSize = teamSize
-        self.scope = scope; self.ticketPrices = ticketPrices
+        self.scope = scope; self.ticketPrices = ticketPrices; self.freeExplore = freeExplore
     }
+    /// Guided preview and confirm send `leadCost` and `teamSize`, JSON null when the field is empty (`index.js` preview / confirmPrice).
+    /// Free explore omits both. Self-play omits both. A team size of 0 is sent as 0; it does not block building the request.
     var fields: [String: ProjectEditJSON] {
-        var result: [String: ProjectEditJSON] = ["topicId": .number(Decimal(topicID)), "subType": .string(subtype.rawValue)]
+        var result: [String: ProjectEditJSON] = ["topicId": .number(Decimal(topicID))]
         if let scope { result["scope"] = .string(scope) }
-        if subtype == .guided { result["leadCost"] = leadCost.map(ProjectEditJSON.number); result["teamSize"] = teamSize.map { .number(Decimal($0)) } }
+        if freeExplore {
+            result["subType"] = .string("free")
+            return result
+        }
+        result["subType"] = .string(subtype.rawValue)
+        if subtype == .guided {
+            result["leadCost"] = leadCost.map(ProjectEditJSON.number) ?? .null
+            result["teamSize"] = teamSize.map { .number(Decimal($0)) } ?? .null
+        }
         return result
     }
 }
@@ -153,6 +166,10 @@ public struct PublisherLifecycleReview: Equatable, Identifiable {
     let createdAt: Date
 }
 public enum PublisherLifecycleOutcome: Equatable { case acknowledged(message: String?, newTopicID: Int?), rejected(String), notSent, unknown }
+public extension PublisherLifecycleOutcome {
+    /// MP confirmPrice: an acknowledged server note naming 支付资质 opens the 终价已确认 modal before the toast.
+    static func namesPaymentQualification(_ note: String) -> Bool { note.contains("支付资质") }
+}
 enum PublisherValue {
     static func number(_ value: ProjectEditJSON?) -> Decimal? { if case .number(let n)? = value { return n }; return nil }
     static func integer(_ value: ProjectEditJSON?) -> Int? { value?.integer ?? value?.text.flatMap(Int.init) }

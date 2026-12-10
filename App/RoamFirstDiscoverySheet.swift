@@ -33,8 +33,9 @@ extension EnvironmentValues {
     }
 }
 
-/// MP 首次发现商家 sheet (`pages/roam/index.wxml:960-990`, index.js:4643-4733): 选一份见面礼 — 领优惠券, 做微任务 and,
-/// when the server recommends one, the nearby explore day; 先继续走 closes it.
+/// MP 首次发现商家 sheet (`pages/roam/index.wxml` 首次发现, `index.js` `_finishVisit` / `closeDiscoverReward`):
+/// cover → name → 选一份见面礼 → 领优惠券, 做微任务, and, when the visit was recorded, the nearby explore day.
+/// 先继续走 closes it. The cover shows only for a safe https image.
 @MainActor struct RoamFirstDiscoverySheet: View {
     let place: RoamPlace
     let destinations: RoamDiscoverDestinations
@@ -44,60 +45,80 @@ extension EnvironmentValues {
 
     var body: some View {
         NavigationStack {
-            List {
-                // mp-roam r3: MP `dr-content` order is cover (`poi.imgUrl`) → name → 选一份见面礼; the cover shows only
-                // when the shop has a safe https image (no grey placeholder slab).
-                if let cover = place.coverImage, QuestifyCardArtwork.safeURL(cover) != nil {
-                    Section {
+            // Base `.psheet` grows with its content (capped). Half and full stay so a pushed wallet or task page has room.
+            CYSheet("roam.discover.title", detents: [.half, .full]) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                    if let cover = place.coverImage, QuestifyCardArtwork.safeURL(cover) != nil {
                         RoamEntryCover(source: cover)
                             .frame(height: 160)
-                            .listRowInsets(EdgeInsets())
+                            .frame(maxWidth: .infinity)
+                            .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+                            .accessibilityIdentifier("roam.discover.cover")
                     }
-                    .accessibilityIdentifier("roam.discover.cover")
-                }
-                Section {
-                    Text(verbatim: place.name).font(.title3.weight(.semibold))
-                    Text("roam.discover.pick").foregroundStyle(.secondary)
-                }
-                Section {
-                    NavigationLink { destinations.coupons() } label: {
-                        Label { VStack(alignment: .leading) { Text("roam.discover.coupon"); Text("roam.discover.couponHint").font(.footnote).foregroundStyle(.secondary) } }
-                            icon: { Image(systemName: "ticket") }
-                    }
-                    .simultaneousGesture(TapGesture().onEnded { trackDiscoverReward() })
-                    .accessibilityIdentifier("roam.discover.coupon")
-                    NavigationLink { destinations.tasks() } label: {
-                        Label { VStack(alignment: .leading) { Text("roam.discover.task"); Text("roam.discover.taskHint").font(.footnote).foregroundStyle(.secondary) } }
-                            icon: { Image(systemName: "flag") }
-                    }
-                    .simultaneousGesture(TapGesture().onEnded { trackDiscoverReward() })
-                    .accessibilityIdentifier("roam.discover.task")
-                    if let exploreDay {
-                        NavigationLink { destinations.activity(exploreDay.id) } label: {
-                            Label { VStack(alignment: .leading) {
-                                if exploreDay.title.isEmpty {
-                                    Text("roam.discover.exploreDayFallback")
-                                } else {
-                                    Text(verbatim: exploreDay.title)
-                                }
-                                Text("roam.discover.exploreDayHint \(exploreDay.distanceM ?? 0)").font(.footnote).foregroundStyle(.secondary)
-                            } } icon: { Image(systemName: "point.topleft.down.to.point.bottomright.curvepath") }
+                    Text(verbatim: place.name)
+                        .cyText(.pageTitle)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("roam.discover.pick")
+                        .cyText(.label)
+                        .foregroundStyle(CYColor.textTertiary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(alignment: .top, spacing: CYDS.Space.x2) {
+                        NavigationLink { destinations.coupons() } label: {
+                            option(title: Text("roam.discover.coupon"), hint: Text("roam.discover.couponHint"), systemImage: "ticket")
                         }
-                        .simultaneousGesture(TapGesture().onEnded { trackExploreDayClick(exploreDay.id) })
-                        .onAppear { trackExploreDayShown(exploreDay.id) }
-                        .accessibilityIdentifier("roam.discover.exploreDay")
+                        .buttonStyle(.plain)
+                        .simultaneousGesture(TapGesture().onEnded { trackDiscoverReward() })
+                        .accessibilityIdentifier("roam.discover.coupon")
+                        NavigationLink { destinations.tasks() } label: {
+                            option(title: Text("roam.discover.task"), hint: Text("roam.discover.taskHint"), systemImage: "flag")
+                        }
+                        .buttonStyle(.plain)
+                        .simultaneousGesture(TapGesture().onEnded { trackDiscoverReward() })
+                        .accessibilityIdentifier("roam.discover.task")
+                        if let exploreDay {
+                            NavigationLink { destinations.activity(exploreDay.id) } label: {
+                                option(
+                                    title: exploreDay.title.isEmpty ? Text("roam.discover.exploreDayFallback") : Text(verbatim: exploreDay.title),
+                                    hint: Text("roam.discover.exploreDayHint \(exploreDay.distanceM ?? 0)"),
+                                    systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                            }
+                            .buttonStyle(.plain)
+                            .simultaneousGesture(TapGesture().onEnded { trackExploreDayClick(exploreDay.id) })
+                            .onAppear { trackExploreDayShown(exploreDay.id) }
+                            .accessibilityIdentifier("roam.discover.exploreDay")
+                        }
                     }
                 }
-                Section {
-                    Button("roam.discover.skip") { dismiss() }
-                        .accessibilityIdentifier("roam.discover.skip")
+            } footer: {
+                Button { dismiss() } label: {
+                    HStack(spacing: CYDS.Space.x1) {
+                        Text("roam.discover.skip")
+                        Image(systemName: "arrow.right").accessibilityHidden(true)
+                    }
                 }
+                .buttonStyle(.cy(.text, .l))
+                .accessibilityIdentifier("roam.discover.skip")
             }
-            .navigationTitle(Text("roam.discover.title"))
-            .navigationBarTitleDisplayMode(.inline)
         }
-        .presentationDetents([.medium, .large])
+        .cyDomainScreen(.player)
         .task { exploreDay = await destinations.exploreDay() }
+    }
+
+    private func option(title: Text, hint: Text, systemImage: String) -> some View {
+        VStack(spacing: CYDS.Space.x1) {
+            Image(systemName: systemImage)
+                .foregroundStyle(CYColor.brand)
+                .accessibilityHidden(true)
+            title
+                .cyText(.body, weight: .bold)
+                .multilineTextAlignment(.center)
+            hint
+                .cyText(.micro)
+                .foregroundStyle(CYColor.textTertiary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     /// `roam_discover_reward_click`. Place id only: no shop name, address, or street.

@@ -576,7 +576,8 @@ struct PassLibraryView: View {
     @ViewBuilder private var libraryPhaseContent: some View {
         switch phase {
         case .loading:
-            CYSkeleton(variant: .card, label: "passLibrary.loading") // k60 #91, P42
+            // library/index.wxml: `cy-skeleton type="list" count="3"`.
+            CYSkeleton(variant: .row, label: "passLibrary.loading")
                 .padding(.horizontal, CYDS.Space.pageX)
                 .accessibilityIdentifier("passLibrary.loading")
                 .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
@@ -614,13 +615,13 @@ struct PassLibraryView: View {
                 .accessibilityIdentifier("passLibrary.empty")
                 .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
         case .ready(let cards):
-            CYGroupedSectionCard {
-                ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
-                    if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
+            // library/index.wxss: one photo card per row, 24rpx apart.
+            VStack(spacing: CYDS.Space.x3) {
+                ForEach(cards) { card in
                     Group {
                         if let onOpenTopic {
                             Button { onOpenTopic(card.id) } label: { PassLibraryCardView(card: card) }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.cyPressable)
                         } else {
                             PassLibraryCardView(card: card)
                         }
@@ -628,27 +629,25 @@ struct PassLibraryView: View {
                     .accessibilityIdentifier("passLibrary.card.\(card.id)")
                 }
             }
+            .padding(.horizontal, CYDS.Space.pageX)
             .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
         }
     }
 }
 
-/// Native r2: a list row (Music / Books style): cover thumbnail, title, kind · minutes, "¥0 with pass" and the city.
+/// `library/index.wxml` photo card: cover, top row (城, ¥0 可玩, city), then title, data, tags and the chevron.
+/// At accessibility sizes the same blocks sit under the cover so the text is not clipped on the artwork.
 struct PassLibraryCardView: View {
     let card: PassLibraryCard
     @ScaledMetric(relativeTo: .caption) private var pinSize: CGFloat = 12
-    @ScaledMetric(relativeTo: .body) private var thumbWidth: CGFloat = 88
+    /// `photo-card__logo` is 56rpx.
+    @ScaledMetric(relativeTo: .caption) private var markSide: CGFloat = 28
+    /// `photo-card__arrow` is 24rpx.
+    @ScaledMetric(relativeTo: .caption) private var chevronSide: CGFloat = 12
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// a11y-dt r3: at accessibility sizes the scaled cover (~250 pt) left the text a sliver; the row stacks
-    /// (cover, then the same texts in the same order) and titles / tags are no longer cut at two lines.
+    /// style/photo-card.wxss: 343 × 214.
+    private var aspect: CGFloat { 343.0 / 214.0 }
     private var stacked: Bool { typeSize.isAccessibilitySize }
-    private var rowLayout: AnyLayout {
-        stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-    }
-    private var factsLayout: AnyLayout {
-        stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
-    }
-    private var textLines: Int? { stacked ? nil : 2 }
 
     private var kindText: Text? {
         switch card.kind {
@@ -659,51 +658,117 @@ struct PassLibraryCardView: View {
     }
 
     var body: some View {
-        rowLayout {
-            cover
-                .frame(width: stacked ? 88 : thumbWidth, height: (stacked ? 88 : thumbWidth) * 0.75)
-                .clipped()
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                // mp-mine r3: MP library card top row (wxml:17-22) — the 「城」 mark, ¥0 可玩 and the city — above the title.
-                Group {
-                    factsLayout {
-                        // parity/g1-template: MP `photo-card__logo` 城, drawn on every card.
-                        Text("mp.library.cityMark").font(.footnote.weight(.bold)).foregroundStyle(.secondary)
-                            .accessibilityHidden(true)
-                        if card.freeWithPass {
-                            Text("mp.library.free").font(.footnote.weight(.semibold)).foregroundStyle(.tint)
-                        }
-                        if let city = card.city {
-                            // MP `/images/cards/pin.svg`.
-                            Label { Text(verbatim: city) } icon: { MPAsset.FeatureIcon.pin.resizable().scaledToFit().frame(width: pinSize, height: pinSize) }
-                                .font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                Text(verbatim: card.title).font(.headline).lineLimit(textLines)
-                if kindText != nil || card.minutes != nil {
-                    HStack(spacing: 4) {
-                        if let kindText { kindText }
-                        if kindText != nil && card.minutes != nil { Text(verbatim: "·").accessibilityHidden(true) }
-                        if let minutes = card.minutes { Text("mp.library.minutes \(minutes)") }
-                    }
-                    .font(.subheadline).foregroundStyle(.secondary)
-                }
-                // MP lb-card__tags: native r2 has no capsule chrome, so the tags read as one secondary footnote line.
-                if !card.tags.isEmpty {
-                    Text(verbatim: card.tags.joined(separator: " · "))
-                        .font(.footnote).foregroundStyle(.secondary).lineLimit(textLines)
-                        .accessibilityIdentifier("passLibrary.card.tags")
-                }
-            }
-            if !stacked { Spacer(minLength: 0) }
+        Group {
+            if stacked { stackedCard } else { photoCard }
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text("mp.library.open \(card.title)"))
         // a11y-dt r3: the label replaced every child, so ¥0 可玩 / city / kind / minutes / tags were never spoken.
         .accessibilityValue(spokenFacts)
+    }
+
+    private var photoCard: some View {
+        CYPhotoCard(aspectRatio: aspect) {
+            cover
+        } caption: {
+            caption(onPhoto: true)
+        }
+        .overlay(alignment: .top) {
+            topChrome(onPhoto: true)
+                .padding(CYDS.Space.x4)
+        }
+    }
+
+    private var stackedCard: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            cover
+                .frame(maxWidth: .infinity)
+                .aspectRatio(aspect, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            topChrome(onPhoto: false)
+            caption(onPhoto: false)
+        }
+    }
+
+    /// wxml top row: 城 on every card, ¥0 可玩 only when the server said `passCovered`, city when it has one.
+    /// The lemon price plate has no palette token, so the plate uses the accent fill and ink text.
+    private func topChrome(onPhoto: Bool) -> some View {
+        HStack(alignment: .center, spacing: CYDS.Space.x2) {
+            Text("mp.library.cityMark")
+                .cyText(.label, weight: .black)
+                .foregroundStyle(CYDS.Tone.onAccent)
+                .frame(width: markSide, height: markSide)
+                .background(CYDS.Tone.accent, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
+                .accessibilityHidden(true)
+            if card.freeWithPass {
+                Text("mp.library.free")
+                    .cyText(.caption, weight: .heavy)
+                    .foregroundStyle(CYDS.Tone.onAccent)
+                    .padding(.horizontal, CYDS.Space.x2)
+                    .padding(.vertical, CYDS.Space.x1)
+                    .background(CYDS.Tone.accent, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+            }
+            Spacer(minLength: CYDS.Space.x2)
+            if let city = card.city?.trimmingCharacters(in: .whitespacesAndNewlines), !city.isEmpty {
+                Label {
+                    Text(verbatim: city)
+                } icon: {
+                    MPAsset.FeatureIcon.pin.resizable().scaledToFit().frame(width: pinSize, height: pinSize)
+                }
+                .cyText(.label)
+                .foregroundStyle(onPhoto ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+            }
+        }
+    }
+
+    private func caption(onPhoto: Bool) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            Text(verbatim: card.title)
+                .cyText(.cardTitle)
+                .foregroundStyle(onPhoto ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .lineLimit(onPhoto ? 2 : nil)
+                .fixedSize(horizontal: false, vertical: !onPhoto)
+            if let dataLine {
+                dataLine
+                    .cyText(.meta)
+                    .foregroundStyle(onPhoto ? AnyShapeStyle(.white.opacity(0.85)) : AnyShapeStyle(.secondary))
+                    .lineLimit(onPhoto ? 2 : nil)
+                    .fixedSize(horizontal: false, vertical: !onPhoto)
+            }
+            HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                if !card.tags.isEmpty { tagRow(onPhoto: onPhoto) }
+                Spacer(minLength: CYDS.Space.x2)
+                MPAsset.FeatureIcon.chevron.resizable().scaledToFit()
+                    .frame(width: chevronSide, height: chevronSide)
+                    .foregroundStyle(onPhoto ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    /// `pass-library.js` `data`: kind and minutes, joined when both exist. A missing duration is omitted.
+    private var dataLine: Text? {
+        var parts: [Text] = []
+        if let kindText { parts.append(kindText) }
+        if let minutes = card.minutes { parts.append(Text("mp.library.minutes \(minutes)")) }
+        guard let first = parts.first else { return nil }
+        return parts.dropFirst().reduce(first) { $0 + Text(verbatim: " · ") + $1 }
+    }
+
+    private func tagRow(onPhoto: Bool) -> some View {
+        HStack(spacing: CYDS.Space.x2) {
+            ForEach(Array(card.tags.enumerated()), id: \.offset) { _, tag in
+                Text(verbatim: tag)
+                    .cyText(.caption)
+                    .foregroundStyle(onPhoto ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+                    .lineLimit(onPhoto ? 1 : nil)
+                    .padding(.horizontal, CYDS.Space.x2)
+                    .padding(.vertical, CYDS.Space.x1)
+                    .cyGlass(in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+            }
+        }
+        .accessibilityIdentifier("passLibrary.card.tags")
     }
 
     /// The card's visible facts in MP order, read after the title.

@@ -191,6 +191,7 @@ public final class ClubPostImageDisabledUploader: ClubPostImageUploading {
 /// Requires an explicit `ClubPostImageUploadApproval` matching the active account, epoch, namespace, and club.
 @MainActor
 public final class ClubPostImageUploadClient: ClubPostImageUploading {
+    /// Post images stay on the existing upload (`chengyinhub-xcx/utils/transport/upload-client.js`). No second host.
     nonisolated public static let path = "api/common/uploadOSS"
     nonisolated public static let businessType = "COMMUNITY_POST" // MP post-compose:448; backend UploadImagePolicy rejects other bizTypes
 

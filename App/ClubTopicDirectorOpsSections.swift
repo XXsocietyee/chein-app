@@ -178,6 +178,7 @@ import SwiftUI
     let revision: Int
     let onApplied: () -> Void
     @Environment(\.popupCloseActions) private var actions
+    @Environment(\.locale) private var locale
     @State private var status: PlayPlanFallbackStatus?
     @State private var editing = false
     @State private var draft = ""
@@ -216,13 +217,14 @@ import SwiftUI
             NavigationStack {
                 Form {
                     Section {
-                        TextField("club.topic.planFallback.placeholder", text: $draft, axis: .vertical)
+                        Text("club.topic.planFallback.placeholder")
+                        TextField("", text: $draft, prompt: Text(verbatim: locale.pick("说明本场无法继续执行方案的原因", "Say why this session cannot keep following the plan")), axis: .vertical)
                             .lineLimit(3...8)
                             .accessibilityIdentifier("club.topic.planFallback.reasonField")
                     } footer: {
                         if let draftError { Text(draftError).foregroundStyle(CYColor.dangerText) }
-                        // CLB-r10-nat-topic-detail-07: the length rule in the footer, no n/500 counter.
-                        else { Text("club.topic.planFallback.lengthRule") }
+                        // MP chapter sheet caption: 确认收尾后继续 (the error replaces it).
+                        else { Text(verbatim: locale.pick("确认收尾后继续", "Confirm the wrap-up to continue")) }
                     }
                 }
                 .navigationTitle(Text("club.topic.planFallback.title"))
@@ -230,7 +232,7 @@ import SwiftUI
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("common.cancel") { editing = false } }
                     ToolbarItem(placement: .confirmationAction) {
-                        CYTextPill("club.topic.planFallback.next") {
+                        CYTextPill("club.topic.planFallback.confirm") {
                             guard (try? PlayPlanFallbackStatus.validatedReason(draft)) != nil else {
                                 draftError = "club.topic.planFallback.reasonRequired"
                                 return

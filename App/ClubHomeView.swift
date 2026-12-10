@@ -6,14 +6,6 @@ import UIKit
 /// Place inside the root's existing NavigationStack. This view never uses entry role as access.
 @MainActor
 struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
-    /// The server said how many clubs this account owns and the limit, and there is no room left.
-    static func atCreationLimit(_ page: ClubTabPageModel?) -> Bool {
-        guard let page, page.leader != .hidden else { return false }
-        switch page.leader.quota {
-        case .full, .over: return true
-        case .within, .unknown: return false
-        }
-    }
     @ObservedObject var reader: Reader
     var onSignIn: (() -> Void)? = nil
     var actionCoordinator: ClubActionCoordinator? = nil
@@ -142,39 +134,30 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                         }
                         .accessibilityIdentifier("clubTab.adoptedAIPlan")
                     }
-                    // Mini-program talent/list: 「创建你自己的俱乐部」 stays pinned above the list; merchants never see it.
-                    if !discoveryScope.isMerchantViewer, let operations = management?.operations, !Self.atCreationLimit(page) {
+                    // Mini-program talent/list: the create row stays above a non-empty list and is hidden when the
+                    // list is empty (the empty state owns 创建俱乐部). Merchants never see it.
+                    let playerListEmpty = !discoveryScope.isMerchantViewer && ClubTabPresentation.isEmpty(home, nearby: nearby, merchant: false)
+                    if !discoveryScope.isMerchantViewer, let operations = management?.operations, !playerListEmpty {
                         CYGroupedSectionCard {
                             let prompt = Text("club.tab.createPrompt")
                                 .cyText(.cardTitle)
                                 .foregroundStyle(CYDS.Tone.text)
                                 .fixedSize(horizontal: false, vertical: true)
-                            // MP talent/list onClubApply: a viewer the server says is not a host goes to 申请成为主理人
-                            // (club/apply) first; an unknown status keeps 创建俱乐部, whose page still offers the application.
-                            let hostApply = page?.leader.isClubLeader == false ? management?.governance : nil
+                            // pages/talent/list/index.js onClubApply: a player who is not a leader opens club/apply.
+                            // The same host-status page (`ClubGovernanceReadView` `.hostStatus`) submits become-leader.
                             let create = Group {
-                                if let hostApply {
-                                    ClubTabHostApplyLink(identity: reader.clubIdentity, governance: hostApply)
+                                if page?.leader.isClubLeader == false, let governance = management?.governance {
+                                    ClubCreateHostApplicationLink(identity: reader.clubIdentity, governance: governance,
+                                                                  title: "club.ops.create", systemImage: "plus.circle")
                                 } else {
                                     ClubOperationsEntryButton(target: .create, identity: reader.clubIdentity, access: operations.access, coordinator: operations.coordinator, hostApplication: management?.governance)
                                 }
                             }
-                                .buttonStyle(.cy(.primary, fullWidth: typeSize.isAccessibilitySize))
-                            let aiDesign = Button {
-                                CYHaptics.selection.play()
-                                showingAIDesignSheet = true
-                            } label: {
-                                Label("AI 策划", systemImage: "sparkles")
-                            }
-                            .buttonStyle(.cy(.secondary, fullWidth: typeSize.isAccessibilitySize))
-                            .accessibilityIdentifier("clubTab.openAIDesign")
+                            .buttonStyle(.cy(.primary, fullWidth: typeSize.isAccessibilitySize))
                             if typeSize.isAccessibilitySize {
-                                VStack(alignment: .leading, spacing: CYDS.Space.x3) { prompt; create; aiDesign }
+                                VStack(alignment: .leading, spacing: CYDS.Space.x3) { prompt; create }
                             } else {
-                                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                                    HStack(spacing: CYDS.Space.x3) { prompt; Spacer(minLength: CYDS.Space.x2); create.fixedSize().layoutPriority(1) }
-                                    aiDesign
-                                }
+                                HStack(spacing: CYDS.Space.x3) { prompt; Spacer(minLength: CYDS.Space.x2); create.fixedSize().layoutPriority(1) }
                             }
                         }
                     }
@@ -230,8 +213,8 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             if community != nil { topTab = tab }
             requestedTopTab?.wrappedValue = nil
         }
-        // MP pages/talent/list/index.wxml:12: centered top title 「俱乐部」.
-        .cyRootHeader(.club, titleKey: "club.title")
+        // MP pages/talent/list/index.wxml:19: the page title is 发现. The tab label stays 俱乐部.
+        .cyRootHeader(.club, titleKey: "club.tab.title")
         .navigationBarTitleDisplayMode(.inline)
         .cyTransparentEdgeNav()
         .toolbar {
@@ -337,6 +320,14 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         let keys = ClubTabPresentation.emptyKeys(merchant: false)
         return ContentUnavailableView {
             Label { Text(LocalizedStringKey(keys.title)).accessibilityIdentifier("clubTab.empty") } icon: { Image(systemName: "person.3") }
+        } actions: {
+            // MP talent/list wxml:88: an empty player list is 还没有俱乐部 with the 创建俱乐部 button, not a second banner.
+            if keys.offersCreate, let operations = management?.operations {
+                CYStateActions {
+                    ClubOperationsEntryButton(target: .create, identity: reader.clubIdentity, access: operations.access, coordinator: operations.coordinator, hostApplication: management?.governance)
+                        .buttonStyle(.cy(.primary, fullWidth: false))
+                }
+            }
         }
         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
     }
@@ -752,23 +743,6 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
 }
 
 // MARK: - V11 Club AI Design Sheet (Discord OLED Dark, native detent sheet, no ✕ close button)
-
-/// The player club tab's 申请成为主理人 entry (MP pages/club/apply): pushes the host-status page, which leads to the
-/// become-host form or, for a confirmed host, on to creating a club.
-private struct ClubTabHostApplyLink: View {
-    let identity: ClubReadIdentity?
-    let governance: ClubGovernanceContext
-    var body: some View {
-        NavigationLink {
-            ClubGovernanceReadView(operation: .hostStatus, scope: .init(), identity: identity, access: governance.access, coordinator: governance.coordinator)
-                .environment(\.clubEnrollmentProfile, governance.enrollmentProfile)
-        } label: {
-            Label("club.tab.applyHost", systemImage: "person.badge.plus")
-                .labelStyle(.titleAndIcon)
-        }
-        .accessibilityIdentifier("clubTab.applyHost")
-    }
-}
 
 @MainActor struct CYClubAIDesignSheet: View {
     private struct VibePreset: Identifiable, Equatable {

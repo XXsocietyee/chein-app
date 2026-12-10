@@ -10,6 +10,9 @@ import UIKit
 @MainActor struct RoamHistoryShareView: View {
     let record: RoamHistoryRecord
     let reader: any RoamExperienceReading
+    /// Session deep-link sheet only. While the card is drawing the status is 正在生成足迹卡, and the close control is 返回本次漫游.
+    /// Other callers keep 生成足迹卡供核对 and 完成.
+    let sessionFootprintCopy: Bool
     private let presentationOwner: RoamHistoryLiveOwner
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
@@ -42,11 +45,12 @@ import UIKit
     @State private var squareText = ""
     @State private var squarePosting = false
     @State private var squareUnknown = false
-    init(record: RoamHistoryRecord, reader: any RoamExperienceReading, photoSaveModel: RoamSharePhotoSaveModel? = nil) {
+    init(record: RoamHistoryRecord, reader: any RoamExperienceReading, photoSaveModel: RoamSharePhotoSaveModel? = nil, sessionFootprintCopy: Bool = false) {
         let model = photoSaveModel ?? RoamSharePhotoSaveModel()
         _photoSave = StateObject(wrappedValue: model)
         _presentation = StateObject(wrappedValue: .init(photoSave: model))
         self.record = record; self.reader = reader
+        self.sessionFootprintCopy = sessionFootprintCopy
         presentationOwner = RoamHistoryLiveOwner(reader: reader)
     }
     private var isBusy: Bool { photoSave.inFlight || albumGuide.pending != nil || machine.state.isExporting }
@@ -71,7 +75,20 @@ import UIKit
             .background(CYColor.bgPage.ignoresSafeArea())
             .scrollDismissesKeyboard(.interactively)
             .cyPageTitle("roam.share.title")
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.done") { presentation.retire(); invalidateImage(); dismiss() }.accessibilityIdentifier("roam.share.done") } }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button {
+                        presentation.retire(); invalidateImage(); dismiss()
+                    } label: {
+                        if sessionFootprintCopy {
+                            Text(verbatim: locale.pick("返回本次漫游", "Back to this roam"))
+                        } else {
+                            Text("action.done")
+                        }
+                    }
+                    .accessibilityIdentifier("roam.share.done")
+                }
+            }
             .background(RoamShareNativeLifetime(presentation: presentation).frame(width: 0, height: 0))
             .onAppear { presentation.appear() }
             .modifier(RoamShareSquareCompose(isPresented: $squareComposing, text: $squareText, onPublish: publishToSquare))
@@ -198,6 +215,11 @@ import UIKit
                     .disabled(isBusy || systemShare != nil || photoSave.state.phase == .sourceChanged)
                     .accessibilityIdentifier("roam.share.system")
             }
+        } else if sessionFootprintCopy, machine.state.isRendering {
+            ProgressView {
+                Text(verbatim: locale.pick("正在生成足迹卡", "Generating the footprint card"))
+            }
+            .accessibilityIdentifier("roam.share.sessionPreparing")
         } else {
             CYSharePrepareButton(title: "roam.share.prepare", state: machine.state, identifier: "roam.share.prepare") { prepare() }
         }

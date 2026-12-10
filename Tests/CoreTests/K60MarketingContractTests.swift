@@ -420,14 +420,11 @@ final class K60MarketingContractTests: XCTestCase {
         let t = Recorder()
         let source = try JourneyLoopSource(configuration: try configuration(), transport: t)
         ReleaseMoneyWriteSwitch.testDerivation = nil
-        do {
-            _ = try await source.issueReferralToken(targetType: 1, targetID: "990014", token: sessionToken)
-            XCTFail("payout switch closed")
-        } catch JourneyRefusal.moneyOff {
-        } catch { XCTFail("unexpected \(error)") }
-        XCTAssertTrue(t.requests.isEmpty)
-
-        ReleaseMoneyWriteSwitch.testDerivation = { $0 == .payout }
+        defer { ReleaseMoneyWriteSwitch.testDerivation = nil }
+        // The token is a share credential. kind(for:) is nil, so the POST is sent while payouts stay off.
+        XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: "/api/marketing/referral/token"))
+        XCTAssertFalse(ReleaseMoneyWriteSwitch.payoutEnabled)
+        XCTAssertTrue(G6CapabilitySource.hiddenPaths.contains("/api/marketing/attribution/claim"))
         t.reply = envelope(#"{"token":"ref-k60","targetType":1,"targetId":990014}"#)
         let reply = try await source.issueReferralToken(targetType: 1, targetID: "990014", token: sessionToken)
         let request = try XCTUnwrap(t.requests.first)

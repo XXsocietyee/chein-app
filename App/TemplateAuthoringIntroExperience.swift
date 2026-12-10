@@ -79,10 +79,17 @@ import Combine
         request = task; return task
     }
     func continueAction(_ advance: @escaping () -> Void) -> () -> Void {
+        let open = openCreate(advance)
+        return { _ = open() }
+    }
+    /// MP `goCreate` → `wx.navigateTo` `/pages/publish/temp/index` (de13d8e3).
+    /// False when this visit cannot open the create page; the intro then shows `navigationError`.
+    func openCreate(_ advance: @escaping () -> Void) -> () -> Bool {
         let captured = permit()
         return { [weak self] in
-            guard let self, self.accepts(captured), self.canContinue else { return }
+            guard let self, self.accepts(captured), self.canContinue else { return false }
             self.retire(); advance()
+            return true
         }
     }
 }
@@ -95,7 +102,12 @@ import Combine
     @StateObject private var controller: TemplateAuthoringIntroController
     @State private var readerRevision: UInt64 = 0
     @State private var beginTaps = 0
+    /// MP `navigationError`. Empty until `goCreate` fails; the subtitle is this string.
+    @State private var navigationError = ""
+    /// One successful open per visit, so a second tap cannot paint a false navigation failure.
+    @State private var openedCreate = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Cover circle size; grows a little with Dynamic Type.
     @ScaledMetric(relativeTo: .body) private var circleSide: CGFloat = 64
@@ -107,8 +119,6 @@ import Combine
     var body: some View {
         let key = LoadKey(scope:controller.scope(),readerRevision:readerRevision,active:scenePhase == .active)
         let permit = controller.permit()
-        let baseAdvance = controller.continueAction(onContinue)
-        let advance: () -> Void = { beginTaps += 1; baseAdvance() }
         // Mini-program publish/template-intro: real featured covers as circles (the MP canvas `tiField`, up to 14 merged
         // from 精选 → 热门 → 最新), the two-line value proposition, then one primary action (开始创建). No captions.
         // Native form: a static grid of circular covers; it never moves, so Reduce Motion needs no fallback.
@@ -164,18 +174,56 @@ import Combine
             }
             .fixedSize(horizontal:false,vertical:true)
             .accessibilityElement(children:.combine).accessibilityAddTraits(.isHeader).accessibilityIdentifier("publishParity.intro.value")
-            Button(action:advance) { Text("templateAuthor.begin").frame(maxWidth: .infinity) }
+            // MP template-intro index.wxml (de13d8e3) `ti-cta`: cy-inline-error above 开始创建 when `navigationError` is set.
+            // Title is exactly 创建页面没有打开; sub is the navigation error; 重试 calls goCreate again.
+            // Featured-example failure stays the block above (精选示例暂未加载 / 精选示例加载失败，请重试).
+            if !navigationError.isEmpty {
+                CYSectionFailure(detail: Text(verbatim: navigationError)) {
+                    Text(verbatim: navigationFailureTitle)
+                } actions: {
+                    Button(action: { goCreate() }) { Text("action.retry") }
+                        .accessibilityIdentifier("templateIntro.navigationRetry")
+                }
+                .accessibilityIdentifier("templateIntro.navigationError")
+            }
+            Button(action: { goCreate() }) { Text("templateAuthor.begin").frame(maxWidth: .infinity) }
                 .buttonStyle(.cy(.primary, .l))
                 .sensoryFeedback(.impact(weight: .light), trigger: beginTaps)
-                .disabled(!controller.canContinue || scenePhase != .active).accessibilityIdentifier("templateAuthor.begin")
+                .disabled(!controller.canContinue || scenePhase != .active || openedCreate).accessibilityIdentifier("templateAuthor.begin")
         }
         .padding(.vertical,8)
         .task(id:key) {
             guard scenePhase == .active else { controller.retire(); return }
+            openedCreate = false
             controller.activate(); let task = controller.load(controller.permit()); await task?.value
         }
         .onReceive(reader?.discoveryPresentationChanges ?? Empty<Void,Never>().eraseToAnyPublisher()) { _ in controller.retire(); readerRevision &+= 1 }
         .onChange(of:scenePhase) { _, phase in if phase != .active { controller.retire() } }
         .onDisappear { controller.retire() }
+    }
+
+    /// MP `goCreate`. Clears `navigationError`, then opens the create page. The fail path stores
+    /// `创建页面没有打开，请重试` (index.js fail callback) and the inline error offers 重试.
+    private func goCreate() {
+        guard scenePhase == .active, !openedCreate else { return }
+        beginTaps += 1
+        navigationError = ""
+        if controller.openCreate(onContinue)() {
+            openedCreate = true
+            return
+        }
+        navigationError = navigationFailureDetail
+    }
+
+    private var prefersChinese: Bool {
+        locale.language.languageCode?.identifier == "zh" || locale.identifier.lowercased().hasPrefix("zh")
+    }
+    /// MP cy-inline-error `title`.
+    private var navigationFailureTitle: String {
+        prefersChinese ? "创建页面没有打开" : "Couldn’t open the create page"
+    }
+    /// MP `navigationError` after `wx.navigateTo` fail.
+    private var navigationFailureDetail: String {
+        prefersChinese ? "创建页面没有打开，请重试" : "The create page didn’t open. Please try again."
     }
 }

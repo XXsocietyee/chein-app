@@ -1,67 +1,63 @@
 import SwiftUI
 
-/// Same-page P005 passport header. Existing Hub links below remain the only history/album routes.
+/// pages/roam/index passport tab (`_loadIntroPassport`): four readings 漫游 / 探店 / 活跃日 / 公里.
+/// Hub links below stay the history and album routes. Anniversary, monthly recap, exploration
+/// goals, capsule, and export are their own screens and are not drawn here.
 @MainActor struct RoamPassportOverviewView: View {
     let phase: RoamPassportOverviewState.Phase
     let retry: () -> Void
     /// BL-41 official-events card destination (single event detail, or the official task list).
     var officialEventDestination: ((Int?) -> AnyView)? = nil
     @Environment(\.roamPassportHistoryReader) private var serverReader
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var showingOpeningIntro = false
+    @Environment(\.locale) private var locale
 
     var body: some View {
-        // pages/roam _loadIntroPassport: server completed facts are the passport stats when the owner read exists.
-        Group {
-            if let serverReader, serverReader.isConfigured {
-                RoamPassportServerSummarySection(reader: serverReader)
-                Section {
-                    OfficialRoamActiveCardView(destination: officialEventDestination)
-                    replayIntroButton
-                }
-            } else {
-                localOverview
-            }
-        }
-        .cyTransparentEdgeNav()
-        .fullScreenCover(isPresented: $showingOpeningIntro) {
-            CYRoamOpeningIntroOverlay {
-                showingOpeningIntro = false
-            }
+        // Server completed facts are the passport stats when the owner read exists.
+        if let serverReader, serverReader.isConfigured {
+            RoamPassportServerSummarySection(reader: serverReader)
+            Section { OfficialRoamActiveCardView(destination: officialEventDestination) }
+        } else {
+            localOverview
         }
     }
 
-    private var replayIntroButton: some View {
-        Button {
-            CYHaptics.selection.play()
-            showingOpeningIntro = true
-        } label: {
-            HStack(spacing: CYDS.Space.x1) {
-                Image(systemName: "sparkles")
-                Text("roam.passport.replayIntro")
-            }
-        }
-        .buttonStyle(.cy(.text, fullWidth: false))
-        .accessibilityIdentifier("roam.passport.replayIntro")
-    }
-
-    @ViewBuilder private func secondaryStats(_ summary: RoamPassportSummary) -> some View {
-        statTile("roam.passport.shopVisits") {
+    @ViewBuilder private func readings(_ summary: RoamPassportSummary) -> some View {
+        stat("parityB.passport.trips") {
+            Text(summary.trips, format: .number)
+        }.accessibilityIdentifier("roam.passport.trips")
+        stat("parityB.passport.shops") {
             if let shops = summary.knownShopVisits { Text(shops, format: .number) }
-            else { Text("roam.passport.unknown").accessibilityLabel(Text("roam.passport.unknown.a11y")) }
+            else { unknown }
         }.accessibilityIdentifier("roam.passport.shops")
-        statTile("roam.passport.activeDays") {
+        stat("parityB.passport.days") {
             if let days = summary.activeDays { Text(days, format: .number) }
-            else { Text("roam.passport.unknown").accessibilityLabel(Text("roam.passport.unknown.a11y")) }
+            else { unknown }
         }.accessibilityIdentifier("roam.passport.days")
-        statTile("roam.experience.knownDistance") {
+        stat(LocalizedStringKey(LocaleDisplay.usesMiles(locale) ? "parityB.passport.mi" : "parityB.passport.km")) {
             if let distance = summary.knownKilometers {
-                Text(distance, format: .number.precision(.fractionLength(1))) + Text(verbatim: " km")
-            } else { Text("roam.passport.unknown").accessibilityLabel(Text("roam.passport.unknown.a11y")) }
+                Text(LocaleDisplay.roadNumber(kilometers: distance, locale: locale), format: .number.precision(.fractionLength(1)))
+            } else { unknown }
         }.accessibilityIdentifier("roam.passport.distance")
     }
 
-    private func statTile<Value: View>(_ label: LocalizedStringKey, @ViewBuilder value: () -> Value) -> some View {
+    /// R-02 first read: the same four readings, each value an em dash, not a spinner.
+    /// Loaded identifiers stay off this row so a placeholder is not a finished read.
+    @ViewBuilder private var loadingReadings: some View {
+        stat("parityB.passport.trips") { loadingValue }
+        stat("parityB.passport.shops") { loadingValue }
+        stat("parityB.passport.days") { loadingValue }
+        stat(LocalizedStringKey(LocaleDisplay.usesMiles(locale) ? "parityB.passport.mi" : "parityB.passport.km")) { loadingValue }
+    }
+
+    private var unknown: some View {
+        Text("roam.passport.unknown").accessibilityLabel(Text("roam.passport.unknown.a11y"))
+    }
+
+    private var loadingValue: some View {
+        Text(verbatim: RoamPassportSummary.unknownText).accessibilityLabel(Text("roam.loading"))
+    }
+
+    private func stat<Value: View>(_ label: LocalizedStringKey, @ViewBuilder value: () -> Value) -> some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x1) {
             Text(label)
                 .cyText(.caption)
@@ -72,114 +68,27 @@ import SwiftUI
                 .foregroundStyle(CYDS.Tone.text)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, CYDS.Space.x3)
-        .padding(.vertical, CYDS.Space.x2)
-        .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 
-    private func passportLuxuryCard(_ summary: RoamPassportSummary) -> some View {
-        let cardShape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-        let foilBorder = LinearGradient(
-            colors: [
-                CYNight.foilA.opacity(0.65),
-                CYNight.lanternHot.opacity(0.45),
-                CYNight.foilC.opacity(0.30),
-                CYDS.Tone.hairline
-            ],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-        return VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-            HStack(alignment: .center, spacing: CYDS.Space.x3) {
-                Image(systemName: "globe.asia.australia.fill")
-                    .foregroundStyle(CYNight.lantern)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                    Text("roam.passport.title")
-                        .cyText(.cardTitle)
-                        .foregroundStyle(CYDS.Tone.text)
-                    Text("roam.passport.subtitle")
-                        .cyText(.caption)
-                        .foregroundStyle(CYDS.Tone.text2)
-                }
-                Spacer(minLength: CYDS.Space.x2)
-                replayIntroButton
-            }
-
-            // Design pass roam (P1 one glance, one number): walks taken is the hero; shops, days and
-            // distance sit in a quiet row under it (stacked when English runs long, P12).
-            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                Text("roam.experience.trips")
-                    .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.text2)
-                CYLiveCounter(summary.trips, label: "roam.experience.trips", style: .data2XL)
-            }
-            .accessibilityIdentifier("roam.passport.trips")
-
-            Divider()
-
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: CYDS.Space.x2) { secondaryStats(summary) }
-                VStack(alignment: .leading, spacing: CYDS.Space.x2) { secondaryStats(summary) }
-            }
-
-            districtStampProgress(summary)
+    @ViewBuilder private func readingRow<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: CYDS.Space.x3) { content() }
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) { content() }
         }
-        .padding(CYDS.Space.x4)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CYDS.Tone.card, in: cardShape)
-        .overlay(cardShape.strokeBorder(foilBorder, lineWidth: 1))
-    }
-
-    private func districtStampProgress(_ summary: RoamPassportSummary) -> some View {
-        let collected = max(summary.knownShopVisits ?? 0, summary.trips)
-        let step = 12
-        let target = collected == 0 ? step : ((collected / step) + 1) * step
-        let progress = min(1, max(0, Double(collected) / Double(target)))
-        let barShape = RoundedRectangle(cornerRadius: CYDS.Radius.pill, style: .continuous)
-        let fillGradient = LinearGradient(
-            colors: [CYNight.foilA, CYNight.lanternHot],
-            startPoint: .leading,
-            endPoint: .trailing
-        )
-        return VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            HStack {
-                Text("roam.passport.zoneProgress")
-                    .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.text2)
-                Spacer()
-                Text(verbatim: "\(collected)/\(target)")
-                    .cyText(.caption, monospacedDigit: true)
-                    .foregroundStyle(CYNight.lantern)
-            }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    barShape.fill(CYDS.Tone.raised)
-                    barShape
-                        .fill(fillGradient)
-                        .frame(width: max(progress > 0 ? CYDS.Space.x2 : 0, geo.size.width * progress))
-                        .animation(CYMotion.Token.smooth.resolved(reduceMotion: reduceMotion), value: progress)
-                }
-            }
-            .frame(height: CYDS.Space.x2)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("roam.passport.districtProgress")
     }
 
     private var localOverview: some View {
         Section("roam.passport.title") {
             switch phase {
             case .unloaded:
-                CYSkeleton(label: "roam.loading").accessibilityIdentifier("roam.passport.loading")
+                readingRow { loadingReadings }
+                    .accessibilityIdentifier("roam.passport.loading")
             case .failed(let error):
-                RoamExperienceIssue(error: error, retry: retry)
+                RoamExperienceIssue(error: error, retry: retry, failureTitle: "roam.w208.passport.failed")
                     .accessibilityIdentifier("roam.passport.error")
             case .loaded(let summary):
-                passportLuxuryCard(summary)
-                    .listRowInsets(EdgeInsets(top: CYDS.Space.x2, leading: CYDS.Space.pageX, bottom: CYDS.Space.x2, trailing: CYDS.Space.pageX))
-                    .listRowBackground(Color.clear)
+                readingRow { readings(summary) }
                 OfficialRoamActiveCardView(destination: officialEventDestination)
                 if summary.trips == 0 {
                     CYEmptyState(systemImage: "figure.walk", "roam.experience.historyEmpty")

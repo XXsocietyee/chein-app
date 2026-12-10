@@ -1,48 +1,85 @@
 import SwiftUI
 
-/// Only mounted after the existing Photos writer has confirmed this exact card.
-/// No clipboard assignment, external-app launch or upload is performed here.
+/// Shown only after Photos has saved this exact card.
+/// Live guide is `pages/roam/index.js` `_shareToAlbumGuide`: one modal, no clipboard write.
 struct RoamShareAlbumGuideView: View {
     let guide: RoamShareAlbumGuideState.Guide
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    CYStatusChip("roam.albumGuide.saved", tone: .success, systemImage: "checkmark.circle")
-                        .accessibilityIdentifier("roam.albumGuide.saved")
-                    Text(LocalizedStringKey(guide.destination == .moments ? "roam.albumGuide.momentsSteps" : "roam.albumGuide.xiaohongshuSteps"))
-                    Text("roam.albumGuide.notPosted").foregroundStyle(.secondary)
-                        .accessibilityIdentifier("roam.albumGuide.notPosted")
-                    CYSectionHeader("roam.albumGuide.copyTitle")
-                    Text(verbatim: RoamShareAlbumGuideCopy.text(guide.copy, locale: locale))
-                        .textSelection(.enabled)
-                        .accessibilityIdentifier("roam.albumGuide.copy")
-                    Text("roam.albumGuide.copyHint").cyText(.meta).foregroundStyle(.secondary)
-                }.padding()
-            }.navigationTitle(LocalizedStringKey(guide.destination == .moments ? "roam.albumGuide.moments" : "roam.albumGuide.xiaohongshu")).navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .confirmationAction) {
-                    Button("action.done") { dismiss() }.accessibilityIdentifier("roam.albumGuide.done")
-                } }
+        CYSheet(verbatim: titleText) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                Text(verbatim: leadText)
+                    .cyText(.body)
+                    .foregroundStyle(CYColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("roam.albumGuide.saved")
+                Text(verbatim: RoamShareAlbumGuideCopy.text(guide.copy, locale: locale))
+                    .cyText(.body)
+                    .foregroundStyle(CYColor.textPrimary)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("roam.albumGuide.copy")
+            }
+        } footer: {
+            Button { dismiss() } label: {
+                Text(verbatim: ChannelCopy.text("知道了", "Got it", locale: locale))
+            }
+            .buttonStyle(.cy(.primary, .l))
+            .accessibilityIdentifier("roam.albumGuide.done")
         }
+        .cyDomainScreen(.player)
+    }
+
+    private var channel: (zh: String, en: String) {
+        guide.destination == .moments ? ("朋友圈", "Moments") : ("小红书", "Xiaohongshu")
+    }
+
+    /// `去` + channel + `发布`.
+    private var titleText: String {
+        ChannelCopy.text("去\(channel.zh)发布", "Post to \(channel.en)", locale: locale)
+    }
+
+    /// Modal body before the suggested line. The line itself stays selectable and is not copied to the clipboard.
+    private var leadText: String {
+        ChannelCopy.text(
+            "足迹卡已存到相册，打开\(channel.zh)选它就行。文案参考（可长按复制）：",
+            "The footprint card is in Photos. Open \(channel.en) and choose it. Suggested text (touch and hold to copy):",
+            locale: locale)
     }
 }
 
 enum RoamShareAlbumGuideCopy {
+    /// MP `_shareCopy`: date or 今天, shops, km, explore percent, `#城瘾CityFog`. A missing metric reads 0.
+    /// Zone, photos and medal names never enter the line.
     static func text(_ copy: RoamShareAlbumGuideState.Copy, locale: Locale) -> String {
-        var parts: [String] = []
-        if let date = copy.recordedAt { parts.append(date.formatted(.dateTime.year().month().day().locale(locale))) }
-        if let shops = copy.shops {
-            parts.append(appLocalized("roam.experience.shops", locale: locale) + ": " + shops.formatted(.number.locale(locale)))
+        String(
+            format: appLocalized("roam.share.square.copy", locale: locale),
+            dateWord(copy.recordedAt, locale: locale),
+            max(0, copy.shops ?? 0),
+            kilometerArgument(copy.kilometers),
+            max(0, copy.explorationPercent ?? 0))
+    }
+
+    /// Current-session walks say 今天. An earlier day uses the China `M月D日` the history card stores.
+    private static func dateWord(_ date: Date?, locale: Locale) -> String {
+        guard let date else { return ChannelCopy.text("今天", "Today", locale: locale) }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: 8 * 3600) ?? .gmt
+        if calendar.isDateInToday(date) { return ChannelCopy.text("今天", "Today", locale: locale) }
+        if ChannelCopy.isChinese(locale) {
+            let parts = calendar.dateComponents([.month, .day], from: date)
+            return "\(parts.month ?? 1)月\(parts.day ?? 1)日"
         }
-        if let distance = copy.kilometers {
-            parts.append(distance.formatted(.number.precision(.fractionLength(0...1)).locale(locale)) + " km")
-        }
-        if let exploration = copy.explorationPercent {
-            parts.append(appLocalized("roam.albumGuide.exploration", locale: locale) + ": " + exploration.formatted(.number.locale(locale)) + "%")
-        }
-        parts.append("#城瘾CityFog")
-        return parts.joined(separator: " · ")
+        return date.formatted(.dateTime.month(.abbreviated).day().locale(locale))
+    }
+
+    /// `formatDistance` prints one decimal. A missing distance is the metric fallback 0, not `0.0`.
+    private static func kilometerArgument(_ kilometers: Double?) -> String {
+        guard let kilometers, kilometers.isFinite, kilometers >= 0 else { return "0" }
+        return String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), kilometers)
     }
 }

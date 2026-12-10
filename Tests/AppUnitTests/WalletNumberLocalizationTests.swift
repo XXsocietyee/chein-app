@@ -92,7 +92,8 @@ final class WalletNumberLocalizationTests: XCTestCase {
         let missing = try row(#"{"id":2,"changeType":1}"#)
         let format = WalletFormatting(locale: english)
         XCTAssertEqual(format.signed(unknown, points: false, income: true), "-1,234.50")
-        XCTAssertEqual(format.signed(missing, points: false, income: true), appLocalized("wallet.unknown", locale: english))
+        XCTAssertEqual(format.signed(missing, points: false, income: true), "—")
+        XCTAssertNotEqual(format.signed(missing, points: false, income: true), "0")
     }
 
     func testPointLedgerUsesPointAmountAndPreservesItsExplicitExpenseSign() throws {

@@ -25,11 +25,10 @@ import SwiftUI
             ForEach(model.rows) { row in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline) {
-                        if let name = row.topicName { Text(verbatim: name).cyText(.bodyMedium) }
-                        else { Text("profile.complaint.unnamed").cyText(.bodyMedium) }
+                        // index.js maps topicName and statusText with || ''. A missing value stays blank.
+                        Text(verbatim: row.topicName ?? "").cyText(.bodyMedium)
                         Spacer(minLength: 8)
-                        if let status = row.statusText { Text(verbatim: status).cyText(.meta) }
-                        else { Text("profile.complaintProgress.statusUnknown").cyText(.meta) }
+                        Text(verbatim: row.statusText ?? "").cyText(.meta)
                     }
                     if let reason = row.reason { Text(verbatim: reason).cyText(.bodyCompact) }
                     if let note = row.handleNote {

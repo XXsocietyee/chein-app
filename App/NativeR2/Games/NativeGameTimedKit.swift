@@ -283,14 +283,15 @@ import SwiftUI
                 }
             }
             .padding(.vertical, 8)
-            // MP `sw__mid bindtap="onStop"`: the whole stage is the stop button (paused: no stop).
+            // MP `sw__mid bindtap="onStop"`: the whole stage is the stop (paused: no stop).
+            // Live aria-label is 点屏幕任意处停 while it runs, and 再来一局 once a miss still has chances.
+            // There is no separate 停止 button.
             .contentShape(Rectangle())
             .onTapGesture { stopwatchStop() }
             .accessibilityElement(children: .ignore)
             .accessibilityAction { stopwatchStop() }
-            .accessibilityHint(kind == .stopwatch && timing.phase == .running ? Text("playkit.stopwatch.tapStop") : Text(verbatim: ""))
-            .accessibilityValue(clockAccessibilityValue)
-            .accessibilityLabel(Text(kind == .stopwatch && running && elapsed >= 1000 ? "playkit.stopwatch.hidden" : "playkit.challenge.clock"))
+            .accessibilityValue(stopwatchStageSpoken == nil ? clockAccessibilityValue : Text(verbatim: ""))
+            .accessibilityLabel(stopwatchStageSpoken ?? Text(kind == .stopwatch && running && elapsed >= 1000 ? "playkit.stopwatch.hidden" : "playkit.challenge.clock"))
             .sensoryFeedback(.impact(weight: .medium), trigger: timing.phase == .running, condition: CYHapticTransition.isOn)
             .sensoryFeedback(trigger: timing.phase == .measured, measuredFeedback)
             if !validConfiguration {
@@ -518,7 +519,7 @@ import SwiftUI
                     }
                     .accessibilityLabel(Text("playkit.type.terminal.inputA11y"))
                     .accessibilityIdentifier("playkit.type.field")
-                Text(LocalizedStringKey(terminalMessageKey(passed: passed, mistyped: mistyped)))
+                terminalMessageKey(passed: passed, mistyped: mistyped)
                     .foregroundStyle(CYColor.successText.opacity(0.7))
                     .accessibilityIdentifier("playkit.type.terminal.message")
             }
@@ -538,18 +539,24 @@ import SwiftUI
             .joined(separator: "\n")
     }
 
-    private func terminalMessageKey(passed: Bool, mistyped: Bool) -> String {
-        if passed { return "playkit.type.terminal.booting" }
-        if timing.phase == .measured { return "playkit.type.terminal.confirming" }
-        if mistyped { return "playkit.type.terminal.mistyped" }
-        if (segment["attempts"].integer ?? 0) > 0 { return "playkit.type.terminal.retype" }
-        return "playkit.type.terminal.firstKey"
+    /// MP `terminal__message` (`playkit-typein/index.wxml`): passed, then arming, then the rest.
+    /// Arming is the type-in count-in (3-2-1). That sentence has no catalog key.
+    private func terminalMessageKey(passed: Bool, mistyped: Bool) -> Text {
+        if passed { return Text("playkit.type.terminal.booting") }
+        if countIn != nil {
+            return Text(verbatim: ChannelCopy.text("正在连接…", "Connecting…", locale: locale))
+        }
+        if timing.phase == .measured { return Text("playkit.type.terminal.confirming") }
+        if mistyped { return Text("playkit.type.terminal.mistyped") }
+        if (segment["attempts"].integer ?? 0) > 0 { return Text("playkit.type.terminal.retype") }
+        return Text("playkit.type.terminal.firstKey")
     }
 
     // MARK: Bottom-bar action
 
     private var submitKey: String {
-        "\(countIn ?? 0)|\(timing.phase.rawValue)|\(reaction.phase.rawValue)|\(enabled)|\(active)|\(input.isEmpty)|\(validConfiguration)|\(timing.isPaused)|\(lastStopMs ?? -1)"
+        let passed = kind == .typeIn && segment["passed"].bool == true
+        return "\(countIn ?? 0)|\(timing.phase.rawValue)|\(reaction.phase.rawValue)|\(enabled)|\(active)|\(input.isEmpty)|\(validConfiguration)|\(timing.isPaused)|\(lastStopMs ?? -1)|\(passed)"
     }
 
     private var primaryAction: NativeGameSubmit? {
@@ -565,17 +572,30 @@ import SwiftUI
                 return nil
             }
         }
+        if kind == .typeIn, segment["passed"].bool == true {
+            // MP playkit-typein: after a pass the button's visible text and spoken label are both 已完成.
+            let done = ChannelCopy.text("已完成", "Completed", locale: locale)
+            return NativeGameSubmit(title: Text(verbatim: done), enabled: false,
+                                    identifier: "playkit.challenge.submit", action: {},
+                                    accessibilityLabel: Text(verbatim: done))
+        }
         if countIn != nil {
+            if kind == .typeIn {
+                // MP playkit-typein arming: the button reads 正在连接… (stopwatch count-in stays 准备中).
+                let connecting = ChannelCopy.text("正在连接…", "Connecting…", locale: locale)
+                return NativeGameSubmit(title: Text(verbatim: connecting), enabled: false,
+                                        identifier: "playkit.challenge.countIn", action: {},
+                                        accessibilityLabel: Text(verbatim: connecting))
+            }
             return NativeGameSubmit(title: Text("playkit.sensor.preparing"), enabled: false,
                                     identifier: "playkit.challenge.countIn", action: {})
         }
         switch timing.phase {
         case .idle, .interrupted:
             // MP 再来一局 after a missed stop that still has chances: the same START_CHALLENGE, next 第 N 局.
-            let again = kind == .stopwatch && stopwatchOutcome == false && (Self.triesLeft(segment: segment) ?? 1) > 0
-            return NativeGameSubmit(title: Text(LocalizedStringKey(again ? "playkit.stopwatch.again" : "playkit.challenge.start")),
+            return NativeGameSubmit(title: Text(LocalizedStringKey(stopwatchAgain ? "playkit.stopwatch.again" : "playkit.challenge.start")),
                                     enabled: enabled && validConfiguration,
-                                    identifier: again ? "nativeGames.stopwatch.again" : "playkit.challenge.start", action: { start() },
+                                    identifier: stopwatchAgain ? "nativeGames.stopwatch.again" : "playkit.challenge.start", action: { start() },
                                     accessibilityLabel: kind == .countdown ? Text("playkit.countdown.startA11y") : nil)
         case .running:
             if kind == .countdown {
@@ -584,13 +604,13 @@ import SwiftUI
                                         identifier: "playkit.countdown.running", action: {},
                                         accessibilityLabel: Text("playkit.countdown.runningA11y"))
             }
-            return NativeGameSubmit(title: Text(kind == .stopwatch ? "playkit.stopwatch.stop" : "playkit.type.finishSubmit"),
+            // MP playkit-stopwatch paints no 停止 button; the stage tap is the stop.
+            if kind == .stopwatch { return nil }
+            return NativeGameSubmit(title: Text("playkit.type.finishSubmit"),
                                     enabled: enabled && !timing.isPaused
                                         && !(kind == .typeIn && input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty),
                                     identifier: "playkit.challenge.measure", action: {
                 timing.measure(now: ProcessInfo.processInfo.systemUptime); elapsed = timing.elapsedMilliseconds; typingFocused = false
-                // MP playkit-stopwatch `onStop`: the stop itself is the submit (SUBMIT_STOPWATCH with the stopped reading).
-                if kind == .stopwatch, timing.phase == .measured { lastStopMs = timing.elapsedMilliseconds; reviewMeasurement() }
                 // MP playkit-typein 打完提交: one tap ends the run and submits.
                 if kind == .typeIn, timing.phase == .measured { reviewMeasurement() }
             })
@@ -617,6 +637,17 @@ import SwiftUI
     private var stopwatchOutcome: Bool? {
         guard let stopped = stopwatchReadoutMs, let tolerance = segment["toleranceMs"].integer else { return nil }
         return abs(stopped - Int(seconds * 1000)) <= tolerance
+    }
+    /// MP `phase === 'over'`: a missed stop that still has chances. The stage and the footer are 再来一局.
+    private var stopwatchAgain: Bool {
+        kind == .stopwatch && stopwatchOutcome == false && (Self.triesLeft(segment: segment) ?? 1) > 0
+    }
+    /// MP `sw__mid` aria-label: 点屏幕任意处停 while the run is going, 再来一局 once the miss has settled.
+    private var stopwatchStageSpoken: Text? {
+        guard kind == .stopwatch else { return nil }
+        if timing.phase == .running { return Text("playkit.stopwatch.tapStop") }
+        if timing.phase != .measured, stopwatchAgain { return Text("playkit.stopwatch.again") }
+        return nil
     }
     private var typeInPrompt: String {
         let text = segment["target"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -698,10 +729,17 @@ import SwiftUI
         var next = payload; next[PlayKitChallengeAttempt.key] = .int(id); return next
     }
     /// MP stopwatch `onStop` from a tap on the stage (not while paused, MP: 暂停中不接受停).
+    /// Once the run is over with chances left, the same control is 再来一局.
     private func stopwatchStop() {
-        guard kind == .stopwatch, enabled, timing.phase == .running, !timing.isPaused else { return }
-        timing.measure(now: ProcessInfo.processInfo.systemUptime); elapsed = timing.elapsedMilliseconds
-        if timing.phase == .measured { lastStopMs = timing.elapsedMilliseconds; reviewMeasurement() }
+        guard kind == .stopwatch, enabled else { return }
+        if timing.phase == .running {
+            guard !timing.isPaused else { return }
+            timing.measure(now: ProcessInfo.processInfo.systemUptime); elapsed = timing.elapsedMilliseconds
+            if timing.phase == .measured { lastStopMs = timing.elapsedMilliseconds; reviewMeasurement() }
+            return
+        }
+        // The in-flight submit still owns the measured phase; 再来一局 starts the next round once that has settled.
+        if timing.phase != .measured, stopwatchAgain { start() }
     }
     /// MP stopwatch `clockText`: mm:ss.xx.
     static func stopwatchBarText(_ milliseconds: Int) -> String {

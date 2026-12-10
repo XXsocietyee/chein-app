@@ -92,12 +92,44 @@ import SwiftUI
     }
 }
 
-/// MP L09-023 `moneyText`: −¥ with the site amount format (¥0 for zero), never a bare "-12.00".
+/// MP L09-023 `moneyText` plus the wxml fallback `money.amount2(null)`.
+/// A real zero is `¥0`. Any other amount is `−¥` plus whole yuan with no fraction, one decimal otherwise,
+/// and two decimals only when the hundredths place is non-zero (`−¥12.3`, `−¥8`, `−¥0.01`).
+/// Chinese paints that string. `moneyText` returns null for a missing or invalid amount, and
+/// `amount2(null)` is `¥0`, so the Chinese row and detail sheet paint `¥0` (not a dash, not 金额待确认).
+/// Other languages keep `LocaleDisplay` for a real amount, and "—" when the amount is missing.
 enum WithdrawalAmountDisplay {
     static func text(_ row: WithdrawalHistoryRow, locale: Locale) -> String {
-        guard let amount = row.receivedAmount else { return "—" }
-        // Shared money policy: narrow `¥` in every locale (en never `CN¥`), the minus as U+2212 like the ledger.
+        guard let amount = row.receivedAmount else {
+            return LocaleDisplay.isChinese(locale) ? siteYuan(0, locale: locale) : "—"
+        }
+        if LocaleDisplay.isChinese(locale) { return siteYuan(amount, locale: locale) }
         return LocaleDisplay.money(amount, negative: amount != 0, locale: locale)
+    }
+
+    /// `utils/money-format.js` `yuan` for a non-negative amount, with the withdrawal sign.
+    /// A value that rounds to 0 cents is `¥0`, including a non-zero amount smaller than half a fen.
+    private static func siteYuan(_ amount: Decimal, locale: Locale) -> String {
+        let digits = siteDigits(amount)
+        let yuan = LocaleDisplay.currencySymbol(locale: locale)
+        return digits == "0" ? yuan + digits : "−" + yuan + digits
+    }
+
+    /// `decimalText`: round half-up to fen, then drop a trailing zero.
+    private static func siteDigits(_ amount: Decimal) -> String {
+        var magnitude = amount < 0 ? -amount : amount
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &magnitude, 2, .plain)
+        var scaled = rounded * 100
+        var centsDecimal = Decimal()
+        NSDecimalRound(&centsDecimal, &scaled, 0, .plain)
+        let cents = NSDecimalNumber(decimal: centsDecimal).int64Value
+        if cents <= 0 { return "0" }
+        let whole = cents / 100
+        let frac = cents % 100
+        if frac == 0 { return String(whole) }
+        if frac % 10 == 0 { return "\(whole).\(frac / 10)" }
+        return "\(whole).\(frac / 10)\(frac % 10)"
     }
 }
 
@@ -130,14 +162,15 @@ struct WithdrawalHistoryRowView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
-    /// a11y-dt r3: a missing time / amount shows "—" but is spoken "Unknown" / "未知", not "dash".
+    /// a11y-dt r3: a missing time shows "—" but is spoken "Unknown" / "未知", not "dash".
     private var timeText: Text {
         if let time = row.createTime { return Text(verbatim: LocaleDisplay.civil(time, locale: locale)) }
         return Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue"))
     }
     private var amountText: Text {
-        if row.receivedAmount == nil { return Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue")) }
-        return Text(verbatim: WithdrawalAmountDisplay.text(row, locale: locale))
+        let shown = WithdrawalAmountDisplay.text(row, locale: locale)
+        if shown == "—" { return Text(verbatim: shown).accessibilityLabel(Text("growth.unknownValue")) }
+        return Text(verbatim: shown)
     }
     private var tone: CYStatusTone {
         switch row.status {
@@ -164,10 +197,11 @@ struct WithdrawalHistoryDetailSheet: View {
             List {
                 Section {
                     LabeledContent("withdrawal.history.detail.amount") {
-                        if row.receivedAmount == nil {
-                            Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue"))
+                        let shown = WithdrawalAmountDisplay.text(row, locale: locale)
+                        if shown == "—" {
+                            Text(verbatim: shown).accessibilityLabel(Text("growth.unknownValue"))
                         } else {
-                            Text(verbatim: WithdrawalAmountDisplay.text(row, locale: locale)).monospacedDigit()
+                            Text(verbatim: shown).monospacedDigit()
                         }
                     }
                     LabeledContent("withdrawal.history.detail.status") { Text(LocalizedStringKey(row.statusKey)) }

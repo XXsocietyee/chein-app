@@ -99,7 +99,8 @@ public struct PlayThemeLookTokens: Equatable, Sendable {
     }
 
     private static let styles: Set<String> = ["STARDUST", "PAPER", "SURVIVAL", "CYBER"]
-    private static let palettes: Set<String> = ["DEFAULT", "BLUE", "RED", "YELLOW", "WHITE"]
+    /// XMAS = the 圣诞 look (owner decision 4, backend `ThemeLook.java` PALETTES); only meaningful with STARDUST.
+    private static let palettes: Set<String> = ["DEFAULT", "BLUE", "RED", "YELLOW", "WHITE", "XMAS"]
     private static let neons: Set<String> = ["YELLOW_CYAN", "CYAN_PINK", "RED_CYAN"]
     private static let climates: Set<String> = ["CLEAR", "RAIN", "STORM", "SAND"]
     private static let volatilities: Set<String> = ["CALM", "SHIFTING", "VIOLENT"]

@@ -471,15 +471,51 @@ public struct TopicSharePosterCardView: View {
                     }
                 }
                 Spacer()
-                MPAsset.BrandLogo.cyLogoMark
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 44, height: 44)
-                    .accessibilityLabel(Text("topicShare.qrCode"))
+                TopicShareScanMark(shareURLString: shareURLString)
             }
         }
         .padding(CYSpacing.md)
         .background(CYColor.bgElevated)
         .clipShape(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
+    }
+}
+
+/// Local QR of the topic https link. The mini-program `cy-share-card` kind `theme` loads a WeChat code
+/// from `/api/topic/share-code`; that image is not drawn here.
+struct TopicShareScanMark: View {
+    let shareURLString: String
+    @State private var memo = CYQRCodeMemo()
+
+    var body: some View {
+        if let url = URL(string: shareURLString), PlayerShareScanLink.accepts(url),
+           let image = memo.image(key: url.absoluteString, render: { CYQRCodeRenderer.image(for: url.absoluteString) }) {
+            Image(uiImage: image)
+                .interpolation(.none)
+                .resizable()
+                .scaledToFit()
+                .padding(4)
+                .frame(width: 72, height: 72)
+                .cyQRQuietZone(cornerRadius: CYRadius.sm)
+                .accessibilityLabel(Text("playerShare.qr"))
+        }
+    }
+}
+
+enum TopicShareImageCard {
+    /// `pages/topic/index/index.js` `openShareCard` kind `theme`.
+    static func content(title: String, subtitle: String?, url: URL, locale: Locale) -> CYShareCardContent {
+        let scan = PlayerShareScanLink.accepts(url) ? url : nil
+        return CYShareCardContent(
+            kind: .route,
+            eyebrow: appLocalized("playerShare.topicEyebrow", locale: locale),
+            title: title,
+            subtitle: subtitle,
+            showsPlace: false,
+            artSeed: url.absoluteString,
+            artSymbol: "map",
+            brand: appLocalized("share.card.brand", locale: locale),
+            mpRouteArt: true,
+            scanURL: scan
+        )
     }
 }

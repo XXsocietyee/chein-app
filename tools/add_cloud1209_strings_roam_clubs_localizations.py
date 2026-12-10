@@ -57,9 +57,6 @@ S = {
     'roam.nearbyTeam.joined %lld %lld': ('%1$lld/%2$lld joined', '%1$lld/%2$lld 人'),
     'roam.hangout.spotsLeft %lld': (('%lld spot left', '%lld spots left'), '余 %lld 位'),
     'roam.hangout.full': ('Full', '已满员'),
-    'roam.passport.replayIntro': ('Opening', '开场动画'),
-    'roam.passport.subtitle': ('Chein roam passport', '城瘾漫游护照'),
-    'roam.passport.zoneProgress': ('Zone stamp progress', '区域印章进度'),
     'roam.opening.cityFallback': ('City roam', '城市漫游'),
     'roam.opening.subtitle': ('Part the fog and record every step', '拨开迷雾，记录你的每一步'),
     'roam.opening.enter': ('Start roaming', '进入漫游'),
@@ -250,16 +247,12 @@ S = {
     'square.talent.bailu.club': ('Pearl River Finds Society', '珠江风物探索会'),
     'square.talent.bailu.bio': ('An easy, unhurried free-exploration route to the everyday life of Dongshankou and Yongqingfang.', '用一条轻松不赶路的自由探索路线，带你读懂东山口与永庆坊的烟火气。'),
     'square.talent.bailu.route': ('“Dongshankou Arcade Half-Day Roam”', '《东山口骑楼半日漫游》'),
-    'club.tab.applyHost': ('Become a host', '申请成为主理人'),
     'club.community.imageReviewPending': ("Sent for review. Try this image again once it's approved.", '图片已提交审核，通过后请重试此图片'),
     'club.community.imageReviewRejected': ("This image didn't pass review. Pick another one.", '图片未通过审核，请换一张'),
     'club.community.imageLimitReached': ('You can add up to 9 images', '最多添加 9 张图片'),
     'club.community.invalidImage': ("This image can't be used. Pick another one.", '这张图片无法使用，请换一张'),
     'club.community.imageUploadUnconfiguredLocalDraft': ("Image saved to this draft. Uploads aren't available right now.", '图片已保存在草稿中，暂时无法上传'),
     'club.community.imageUploadCancelled': ('Upload cancelled', '已取消上传'),
-    'club.groupCode.saved': ('Saved to Photos', '已保存到相册'),
-    'club.groupCode.saveFailed': ("Couldn't save. Allow Chein to add photos in Settings, then try again.", '保存失败，请在设置中允许城瘾添加照片后重试'),
-    'club.groupCode.share': ('Share', '分享'),
 }
 
 

@@ -671,7 +671,12 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
         .cyHideTabBar()
         .task(id: readKey) { showShare = false; selectedMedal = nil; load() }
         .onChange(of: readKey) { _, _ in showShare = false; selectedMedal = nil }
-        .cySheet(isPresented: $showShare) { Group { if let record = currentRecord { NavigationStack { RoamHistoryShareView(record: record, reader: reader) } } }.cySheet(detents: [.large]) }
+        .cySheet(isPresented: $showShare) {
+            // subpackageRoam/session: image card, 正在生成足迹卡, 保存到相册, 返回本次漫游.
+            // The map-home C2 composer stays on the finish report.
+            Group { if let record = currentRecord { RoamSessionShareSheet(record: record) } }
+                .cySheet(detents: [.large])
+        }
         .cySheet(item: $selectedMedal) { medal in
             Group {
                 if currentRecord == medal.record {
@@ -716,5 +721,81 @@ struct RoamHexagon: Shape {
         path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + h * 0.25))
         path.closeSubpath()
         return path
+    }
+}
+
+/// Session footprint card. MP `subpackageRoam/session/index.wxml` (正在生成足迹卡 / 保存到相册 / 返回本次漫游).
+/// The save button reads 保存到相册 / Save to Photos from `playerShare.session.save`, the same words as `saveShareCard`.
+/// The canvas in `index.js` `_drawShareCard` has no QR. This card adds a local QR of the snapshot
+/// link, or `https://www.chengyinhub.com/pages/roam/index` when publish does not return a token
+/// (the same fallback as `onShareAppMessage`). That https URL opens in Safari until the association
+/// file is hosted. It does not open the app.
+@MainActor struct RoamSessionShareSheet: View {
+    let record: RoamHistoryRecord
+    @Environment(\.locale) private var locale
+    @Environment(\.roamShareSnapshotPublisher) private var makePublisher
+    @State private var content: CYShareCardContent?
+
+    var body: some View {
+        Group {
+            if let content {
+                PlayerShareCardSheet(
+                    content: content,
+                    style: CYShareCardStyle(template: .poster, ratio: .story, tint: .ink),
+                    titleKey: "roam.share.title",
+                    saveKey: "playerShare.session.save",
+                    backKey: "playerShare.session.back",
+                    generatingKey: "playerShare.session.generating"
+                )
+            } else {
+                ProgressView { Text("playerShare.session.generating") }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityIdentifier("playerShare.generating")
+            }
+        }
+        .task { await prepare() }
+    }
+
+    private func prepare() async {
+        var scan = PlayerShareScanLink.https("/pages/roam/index")
+        if let publisher = makePublisher?() {
+            let reason = await publisher.publish(record, includeRoute: true, routeName: record.meaningfulZone)
+            if case .ready(let token) = reason,
+               let link = RoamShareSnapshotPublisher.link(token: token), PlayerShareScanLink.accepts(link) {
+                scan = link
+            }
+        }
+        guard !Task.isCancelled else { return }
+        content = Self.card(record, scan: scan, locale: locale)
+    }
+
+    /// Stat order matches `_drawShareCard`: distance km, 探索度, 处到达. Brand 城瘾 · CityFog.
+    static func card(_ record: RoamHistoryRecord, scan: URL?, locale: Locale) -> CYShareCardContent {
+        let kilometres: String? = {
+            guard let distance = record.distance, distance.isFinite, distance >= 0 else { return nil }
+            return String(format: "%.1f", distance)
+        }()
+        let explored = record.explorePct.map { "\($0)%" }
+        let title = record.meaningfulZone ?? appLocalized("playerShare.session.fallbackTitle", locale: locale)
+        return CYShareCardContent(
+            kind: .walk,
+            eyebrow: appLocalized("roamSub.w208.share.brand.session", locale: locale),
+            title: title,
+            subtitle: record.dateLine ?? record.date,
+            place: nil,
+            showsPlace: false,
+            stats: [
+                CYShareStat(appLocalized("playerShare.session.km", locale: locale), kilometres),
+                CYShareStat(appLocalized("roam.experience.explorePct", locale: locale), explored),
+                CYShareStat(appLocalized("roam.share.card.footprints", locale: locale), String(record.footprintCount))
+            ],
+            silhouette: CYShareCardContent.silhouette(latitudes: record.track.map(\.lat), longitudes: record.track.map(\.lng)),
+            artSeed: "roam-\(record.ts)",
+            artSymbol: "figure.walk",
+            caption: appLocalized("playerShare.session.complete", locale: locale),
+            brand: appLocalized("roamSub.w208.share.brand.session", locale: locale),
+            mpRouteArt: record.track.isEmpty,
+            scanURL: scan
+        )
     }
 }

@@ -174,6 +174,8 @@ extension EnvironmentValues {
     @State private var flipped = false
     @State private var renamedTitle: String?
     @State private var renameToast: LocalizedStringKey?
+    /// MP cy-spin-card hint stays 加载中 until this card's frames have settled, then 拖动转一圈.
+    @State private var spinReady = false
     @Environment(\.locale) private var locale
     private var isFoil: Bool { card.cardStyle != "plain" }
     private var shownTitle: String { renamedTitle ?? ObjectCardTitleOverrides.shared.title(for: card) }
@@ -187,6 +189,15 @@ extension EnvironmentValues {
                     // G1-collect: MP oc-big__stage is the card alone (no style / image-source rows on the detail).
                     artwork
                     if card.hasRotationFrames {
+                        // MP cy-spin-card sc__hint: 加载中 until the frames settle, then 拖动转一圈.
+                        Group {
+                            if spinReady { Text("playCard.dragHint") }
+                            else { Text("playx.phase.loading") }
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .accessibilityIdentifier("objects.dragHint")
                         HStack {
                             Button("objects.previous") { move(-1) }.accessibilityIdentifier("objects.frame.previous")
                             Spacer()
@@ -234,8 +245,13 @@ extension EnvironmentValues {
             .accessibilityIdentifier("objects.detail")
     }
     private var artwork: some View {
-        ObjectCardArtwork(url: card.frame(at: frame), label: card.title, media: media,
-            expectedScope: expectedScope, currentScope: { reader.scope })
+        // MP cy-spin-card broken photo: title, or 这张卡, then 照片没读出来. An empty card name is 藏品.
+        ObjectCardArtwork(url: card.frame(at: frame),
+            label: shownTitle.isEmpty ? appLocalized("objects.item", locale: locale) : shownTitle,
+            media: media, expectedScope: expectedScope, currentScope: { reader.scope },
+            brokenTitle: shownTitle,
+            hidesLoadingWords: card.hasRotationFrames,
+            onVisualSettled: { spinReady = true })
             .frame(maxWidth: .infinity, minHeight: 240)
             .accessibilityValue(card.hasRotationFrames ? Text("carousel.position \(frame + 1) \(card.frames.count)") : Text(verbatim: ""))
             .accessibilityHint(card.hasRotationFrames ? Text("objects.framesHint") : Text(verbatim: ""))
@@ -280,29 +296,34 @@ extension EnvironmentValues {
     }
 }
 
-/// Collection tile: artwork on a raised plate, title, one state chip, place. Foil cards catch the light; a generating card says so.
+/// Collection tile: artwork on a raised plate, title, and place. An empty title is 藏品.
+/// A generating card says 3D 生成中. The live pile does not paint 闪卡 or 普通.
 @MainActor struct ObjectCardTile: View {
     let card: ObjectCard
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
     var media: (any ObjectCardImageLoading)? = nil
     let expectedScope: UUID
     let currentScope: () -> UUID
-    private var isFoil: Bool { card.cardStyle != "plain" }
+    /// MP fly name and sheet title: a card with no title is 藏品.
+    private var paintedTitle: String {
+        let title = ObjectCardTitleOverrides.shared.title(for: card)
+        return title.isEmpty ? appLocalized("objects.item", locale: locale) : title
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             ZStack {
                 RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous).fill(CYColor.bgRaised)
-                ObjectCardArtwork(url: card.thumbnail, label: card.title, media: media, expectedScope: expectedScope, currentScope: currentScope)
+                ObjectCardArtwork(url: card.thumbnail, label: paintedTitle, media: media, expectedScope: expectedScope, currentScope: currentScope)
                     .padding(CYSpacing.sm)
             }
             .frame(height: 132)
             .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
-            Text(verbatim: ObjectCardTitleOverrides.shared.title(for: card))
+            Text(verbatim: paintedTitle)
                 .cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
                 .lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            // The pile never paints 闪卡 / 普通. 3D 生成中 is the live generating line.
             if card.generating { CYStatusChip("objects.generating", tone: .info, systemImage: "hourglass") }
-            else if isFoil { CYStatusChip("objects.foil", tone: .info, systemImage: "sparkles") }
-            else { CYStatusChip("objects.plain") }
             if !card.place.isEmpty {
                 Text(verbatim: card.place).cyText(.meta).foregroundStyle(CYColor.textSecondary)
                     .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
@@ -324,6 +345,10 @@ extension EnvironmentValues {
     let currentScope: () -> UUID
     /// MP `cy-spin-card` broken photo: when set, a failed image shows this title (or 这张卡) + 照片没读出来.
     var brokenTitle: String? = nil
+    /// When the spin-card hint owns the loading sentence, the spinner stays wordless.
+    var hidesLoadingWords: Bool = false
+    /// Fired when this attempt finishes or will not load. A cancelled attempt does not fire.
+    var onVisualSettled: (() -> Void)? = nil
     @Environment(\.locale) private var locale
     @State private var image: UIImage?
     @State private var loadedKey: Key?
@@ -338,7 +363,7 @@ extension EnvironmentValues {
             else if let image, loadedKey == key { Image(uiImage: image).resizable().scaledToFit() }
             else {
                 Image(systemName: "photo").cyText(.display).accessibilityHidden(true)
-                if loading { ProgressView("objects.loading") }
+                if loading { if hidesLoadingWords { ProgressView() } else { ProgressView("objects.loading") } }
                 else if failed, let brokenTitle {
                     Text(verbatim: brokenTitle.isEmpty ? appLocalized("playCard.thisCard", locale: locale) : brokenTitle).font(.headline)
                     Text("playCard.photoUnreadable").cyText(.meta)
@@ -353,7 +378,7 @@ extension EnvironmentValues {
     private func load() async {
         generation = UUID(); let run = generation
         image = nil; loadedKey = nil; failed = false; loading = false
-        guard let media, !url.isEmpty, currentScope() == expectedScope else { return }
+        guard let media, !url.isEmpty, currentScope() == expectedScope else { onVisualSettled?(); return }
         let captured = key; loading = true
         defer { if run == generation { loading = false } }
         do {
@@ -372,8 +397,14 @@ extension EnvironmentValues {
             guard let decoded = downsampled else { throw ObjectCardMediaFailure.unsupportedImage }
             guard !Task.isCancelled, run == generation, captured == key, currentScope() == expectedScope else { return }
             loadedKey = captured; image = decoded
+            onVisualSettled?()
         } catch is CancellationError { }
-        catch { if run == generation, captured == key, currentScope() == expectedScope { failed = true } }
+        catch {
+            if run == generation, captured == key, currentScope() == expectedScope {
+                failed = true
+                onVisualSettled?()
+            }
+        }
     }
 }
 

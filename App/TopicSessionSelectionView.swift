@@ -12,6 +12,8 @@ struct TopicSessionSelectionView: View {
     var activityDestination: ((Int) -> AnyView)? = nil
     /// R7-PC-B1-13: the ticket the player tapped on the topic page (MP preselects it by name).
     var preferredTicketName: String? = nil
+    /// MP `goGateClub`: the sheet closes first, then the host opens the club. Nil hides 去加入俱乐部.
+    var onJoinClub: ((Int) -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -19,6 +21,8 @@ struct TopicSessionSelectionView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// R7-PC-B1-13: MP pages/topic/index/index.js:1312-1351 goes from a picked session straight to baoming (checkout).
     @Environment(\.topicSessionRegistrationDestination) private var registrationDestination
+    /// MP session-picker `pickActivity` → `POST /api/activity/info`. Nil keeps the topic ticket list (fixtures).
+    @Environment(\.topicSessionActivityDetail) private var activityDetail
 
     @State private var flow = TopicSessionSelectionFlow()
     @State private var path: [Int] = []
@@ -26,6 +30,18 @@ struct TopicSessionSelectionView: View {
     @State private var pickedTicketOffset: Int?
     @State private var selectionTick = 0
     @State private var confirmTick = 0
+    @State private var ticketRead: ActivityTicketRead = .skipped
+    @State private var ticketRequest = 0
+
+    /// Result of one activity-info read. `.skipped` means this host has no reader, so the topic tickets stay.
+    private enum ActivityTicketRead: Equatable {
+        case skipped
+        case idle
+        case loading
+        case ready
+        case failed
+        case gate(message: String, clubID: Int?)
+    }
 
     private var paymentsOpen: Bool { ReleaseMoneyWriteSwitch.paymentEnabled }
 
@@ -86,6 +102,10 @@ struct TopicSessionSelectionView: View {
     }
 
     private var canProceed: Bool {
+        switch ticketRead {
+        case .skipped, .ready: break
+        case .idle, .loading, .failed, .gate: return false
+        }
         guard case .ready = resolution, activeActivity != nil, !paidSessionLocked else { return false }
         if !detail.tickets.isEmpty {
             guard let ticket = activeTicket, isTicketSelectable(ticket) else { return false }
@@ -106,7 +126,9 @@ struct TopicSessionSelectionView: View {
             }
             .background(CYDS.Tone.bg.ignoresSafeArea())
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if case .ready = resolution {
+                if case .gate(_, let clubID) = ticketRead, let clubID, clubID > 0, onJoinClub != nil {
+                    clubGateBar(clubID)
+                } else if case .ready = resolution {
                     stickyCheckoutBar
                 }
             }
@@ -346,6 +368,43 @@ struct TopicSessionSelectionView: View {
 
     @ViewBuilder
     private var ticketContent: some View {
+        switch ticketRead {
+        case .idle:
+            stateCard(title: "topic.sessionSelection.pickDate", systemImage: "calendar", identifier: "topic.sessionSelection.pickDate")
+        case .loading:
+            CYSkeleton(variant: .card, label: "topic.sessionSelection.tickets")
+                .padding(.horizontal, CYDS.Space.pageX)
+                .accessibilityIdentifier("topic.sessionSelection.ticketsLoading")
+        case .failed:
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                ContentUnavailableView {
+                    Label("topic.sessionSelection.ticketsFailed", systemImage: "exclamationmark.triangle")
+                } actions: { CYStateActions {
+                    Button("action.retry") {
+                        if let id = pickedActivityID { Task { await loadActivityTickets(id) } }
+                    }
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
+                    .accessibilityIdentifier("topic.sessionSelection.ticketsRetry")
+                } }
+                .accessibilityIdentifier("topic.sessionSelection.ticketsFailed")
+            }
+            .padding(.horizontal, CYDS.Space.pageX)
+        case .gate(let message, _):
+            Text(verbatim: message.isEmpty ? appLocalized("activity.clubRequired", locale: locale) : message)
+                .cyText(.bodyCompact)
+                .foregroundStyle(CYDS.Tone.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(CYDS.Space.x4)
+                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                .padding(.horizontal, CYDS.Space.pageX)
+                .accessibilityIdentifier("topic.sessionSelection.gate")
+        case .skipped, .ready:
+            topicTicketList
+        }
+    }
+
+    @ViewBuilder
+    private var topicTicketList: some View {
         if detail.tickets.isEmpty, case .ready = resolution {
             VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                 sectionHeader("topic.sessionSelection.tickets")
@@ -475,6 +534,17 @@ struct TopicSessionSelectionView: View {
         }
     }
 
+    private func clubGateBar(_ clubID: Int) -> some View {
+        Button("activity.requiredClub.open") {
+            onJoinClub?(clubID)
+        }
+        .buttonStyle(.cy(.primary, fullWidth: true))
+        .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.top, CYDS.Space.x4)
+        .padding(.bottom, CYDS.Space.x3)
+        .accessibilityIdentifier("topic.sessionSelection.joinClub")
+    }
+
     // MARK: - Floating Bottom Sticky CTA Bar
 
     private var stickyCheckoutBar: some View {
@@ -560,8 +630,17 @@ struct TopicSessionSelectionView: View {
     }
 
     private func seedInitialSelection() {
+        let readsActivity = activityDetail != nil
         if pickedActivityID == nil {
-            pickedActivityID = resolution.activities.first?.id
+            // MP: one day goes straight to its tickets; several days wait on 先选一个日期.
+            if readsActivity && resolution.activities.count > 1 {
+                ticketRead = .idle
+            } else {
+                pickedActivityID = resolution.activities.first?.id
+            }
+        }
+        if readsActivity, resolution.activities.count == 1, let id = pickedActivityID {
+            Task { await loadActivityTickets(id) }
         }
         if pickedTicketOffset == nil, !detail.tickets.isEmpty {
             let preferred = preferredTicketName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -578,6 +657,33 @@ struct TopicSessionSelectionView: View {
         selectionTick += 1
         withAnimation(reduceMotion ? nil : CYMotion.snappy) {
             pickedActivityID = activity.id
+        }
+        if activityDetail != nil {
+            Task { await loadActivityTickets(activity.id) }
+        }
+    }
+
+    /// MP `pickActivity`: a `gate` reply replaces the tickets. A missing reader never reaches this.
+    private func loadActivityTickets(_ activityID: Int) async {
+        guard let activityDetail else { ticketRead = .skipped; return }
+        ticketRequest += 1
+        let request = ticketRequest
+        ticketRead = .loading
+        do {
+            let access = try await activityDetail(activityID)
+            guard request == ticketRequest, pickedActivityID == activityID else { return }
+            switch access {
+            case .clubRequired(let clubID, let message):
+                let text = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                ticketRead = .gate(message: text, clubID: clubID)
+            case .allowed:
+                ticketRead = .ready
+            case .cancelled:
+                ticketRead = .failed
+            }
+        } catch {
+            guard request == ticketRequest else { return }
+            ticketRead = .failed
         }
     }
 

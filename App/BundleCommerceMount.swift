@@ -665,6 +665,8 @@ enum BundleCommerceFailure {
 @MainActor private struct BundleCommerceCancelForm: View {
     let host: FreeExploreBundleReadHost
     let reservationID: FreeExploreLaunchID
+    /// Free-explore page choice (MP `data-waiver`). Nil keeps the hub list's waiver toggle.
+    var useWaiver: Bool? = nil
     @Environment(\.locale) private var locale
     @State private var tools: BundleCommerceCancelTools?
     @State private var phase: BundleCommercePhase = .loading
@@ -672,7 +674,8 @@ enum BundleCommerceFailure {
     var body: some View {
         Group {
             if let tools {
-                BundleCommerceCancelHolder(tools: tools, registrationID: host.registrationID, reservationText: reservationID.text)
+                BundleCommerceCancelHolder(tools: tools, registrationID: host.registrationID,
+                                            reservationText: reservationID.text, useWaiver: useWaiver)
             } else {
                 BundleCommerceStatus(
                     phase: phase,
@@ -704,17 +707,20 @@ enum BundleCommerceFailure {
     let tools: BundleCommerceCancelTools
     let registrationID: FreeExploreLaunchID
     let reservationText: String
+    let useWaiver: Bool?
 
-    init(tools: BundleCommerceCancelTools, registrationID: FreeExploreLaunchID, reservationText: String) {
+    init(tools: BundleCommerceCancelTools, registrationID: FreeExploreLaunchID, reservationText: String, useWaiver: Bool?) {
         self.tools = tools
         self.registrationID = registrationID
         self.reservationText = reservationText
+        self.useWaiver = useWaiver
         _model = StateObject(wrappedValue: FreeExploreCancelModel(canceler: tools.canceler))
     }
 
     var body: some View {
         BundleCancelView(model: model, canceler: tools.canceler, service: tools.service,
-                         registrationID: registrationID, reservationID: reservationText)
+                         registrationID: registrationID, reservationID: reservationText,
+                         chosenUseWaiver: useWaiver)
             .themeDomain(.player)
     }
 }
@@ -983,16 +989,18 @@ enum BundleCommerceFailure {
     }
 }
 
-/// MKT-7-3b: the free-explore page's 取消预约 / 更换商家 / 商家评价 (MP free-explore/index.wxml:44,58-62).
+/// MKT-7-3b: the free-explore page's 取消预约 / 使用每月免费取消 / 更换商家 / 商家评价.
 /// Shown in a sheet over the bundle page so the read host is not retired by a push.
 enum FreeExploreBundleAction: Identifiable, Hashable {
-    case cancel(FreeExploreLaunchID)
+    /// `useWaiver` is the free-explore button the player tapped (MP `data-waiver`).
+    case cancel(FreeExploreLaunchID, useWaiver: Bool)
     case exitSwap
     case review
 
     var id: String {
         switch self {
-        case .cancel(let reservation): return "cancel." + reservation.text
+        case .cancel(let reservation, let useWaiver):
+            return "cancel." + reservation.text + (useWaiver ? ".waiver" : ".plain")
         case .exitSwap: return "exitSwap"
         case .review: return "review"
         }
@@ -1006,7 +1014,8 @@ enum FreeExploreBundleAction: Identifiable, Hashable {
 
     var body: some View {
         switch action {
-        case .cancel(let reservation): BundleCommerceCancelForm(host: host, reservationID: reservation)
+        case .cancel(let reservation, let useWaiver):
+            BundleCommerceCancelForm(host: host, reservationID: reservation, useWaiver: useWaiver)
         case .exitSwap: BundleExitSwapView(host: host).themeDomain(.player)
         case .review: BundleCommerceReviewHub(model: model)
         }

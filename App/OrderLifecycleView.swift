@@ -267,7 +267,6 @@ import SwiftUI
     }
 
     private func summary(_ detail: OrderLifecycleDetail) -> some View {
-        let state = detail.summary()
         let fulfillment = FourShopCompensationPolicy.evaluateSoldContractFulfillment(
             registrationStatus: detail.registrationStatus,
             paymentStatus: detail.paymentStatus,
@@ -275,7 +274,8 @@ import SwiftUI
         )
         return CYGroupedSectionCard {
             VStack(alignment: .leading, spacing: 12) {
-                OrderStatusChip(title: LocalizedStringKey("orderLifecycle.state." + state.state.rawValue), systemImage: "ticket", emphasized: true)
+                // scene-member-order-detail hero pill: summarizeOrderState `statusText`.
+                OrderStatusChip(title: statusKey(detail), systemImage: "ticket", emphasized: true)
                     .accessibilityIdentifier("orderLifecycle.state")
                 HStack(alignment: .center, spacing: 12) {
                     if !typeSize.isAccessibilitySize { OrderCoverTile(systemImage: "ticket", size: 64, seed: detail.title ?? "", fallback: MPAsset.EmptyState.iconTicketEmpty) }
@@ -288,18 +288,25 @@ import SwiftUI
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 }
-                Group {
-                    if let reason = state.serverReason { Text(verbatim: reason) }
-                    else { Text(LocalizedStringKey(state.explanationKey)) }
+                // State card title (refund / after-sales / free signup). The pill already said the status word.
+                if let notice = noticeTitleKey(detail) {
+                    Text(notice)
+                        .cyText(.body, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("orderLifecycle.notice")
                 }
-                .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-                .fixedSize(horizontal: false, vertical: true)
+                if let sub = statusSub(detail) {
+                    sub
+                        .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let notice = fulfillment.fulfillmentNotice {
                     Text(verbatim: c.tr(notice)).cyText(.caption).foregroundStyle(CYDS.Tone.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                // Revolut hero: unknown amount is an em dash, never 0.
-                OrderAmountHero(label: "orderLifecycle.amount", amount: detail.payableAmount, currencyCode: detail.currency)
+                // money.wxs amount: a missing figure is ¥0, the same as the live hero. Whole yuan has no fraction.
+                amountFigure(detail.payableAmount)
             }
             Divider().overlay(CYDS.Tone.hairline)
             OrderLifecycleField(label: "orderLifecycle.number", value: detail.registrationNumber)
@@ -318,31 +325,25 @@ import SwiftUI
                     .accessibilityIdentifier("orderLifecycle.payment.unknown")
             }
             Text("orderLifecycle.payment.caution").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
-            OrderLifecycleField(label: "orderLifecycle.payment.deadline", value: detail.payExpireTime)
+            OrderLifecycleField(label: "orderLifecycle.payment.deadline", value: civil(detail.payExpireTime) ?? present(detail.payExpireTime))
         }
     }
-    /// a11y-dt r3: the step icon is hidden from VoiceOver, so done / not yet is spoken as the row value.
+    /// a11y-dt r3: the step icon is hidden from VoiceOver, so done / current is spoken as the row value.
     private static let stepDoneKey: LocalizedStringKey = "comp.steps.state.done"
-    private static let stepPendingKey: LocalizedStringKey = "comp.steps.state.todo"
+    private static let stepCurrentKey: LocalizedStringKey = "comp.steps.state.current"
+    /// Live `buildOrderTimeline`: created, paid, a real first scan, then refund or verification.
     private func timeline(_ detail: OrderLifecycleDetail) -> some View {
-        let rows = detail.timeline()
+        let rows = progressSteps(detail)
         return CYGroupedSectionCard("orderLifecycle.timeline.title") {
-            // Native r2: one row per step, a tinted SF Symbol for done / pending (no drawn rail).
-            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
+            ForEach(rows) { row in
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(LocalizedStringKey(row.labelKey))
-                            .cyText(.body)
-                            .foregroundStyle(row.done ? CYDS.Tone.text : CYDS.Tone.text2)
-                        // A completed step with no server time is an em dash (OrderInfoPageModel.snapshot rule).
+                        row.title
+                            .cyText(.body, weight: .semibold)
+                            .foregroundStyle(CYDS.Tone.text)
                         if let time = row.time {
-                            Text(verbatim: LocaleDisplay.civil(time, locale: locale))
+                            Text(verbatim: time)
                                 .cyText(.caption).foregroundStyle(CYDS.Tone.text2).monospacedDigit()
-                        } else if row.done {
-                            Text(verbatim: OrderInfoPageModel.unknownMark)
-                                .cyText(.caption).foregroundStyle(CYDS.Tone.text2)
-                                .accessibilityLabel(Text("topic.countUnknown"))
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
@@ -352,29 +353,32 @@ import SwiftUI
                         .accessibilityHidden(true)
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityValue(Text(row.done ? Self.stepDoneKey : Self.stepPendingKey))
+                .accessibilityValue(Text(row.done ? Self.stepDoneKey : Self.stepCurrentKey))
                 .accessibilityIdentifier("orderLifecycle.timeline." + row.id)
             }
-            Text("orderLifecycle.timeline.zone").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
         }
     }
     @ViewBuilder private func refund(_ detail: OrderLifecycleDetail) -> some View {
         if detail.refundApplication != nil || detail.refundReason != nil || detail.refundDeadline != nil {
             CYGroupedSectionCard("orderLifecycle.refund.title") {
-                if let payout = TicketExpiryAndOrderStatusRules.payoutSummary(
+                if let key = liveRefundStatusKey(detail),
+                   let payout = TicketExpiryAndOrderStatusRules.payoutSummary(
                     status: detail.refundApplication?.applicationStatus,
                     payoutStatus: detail.refundApplication?.payoutStatus,
                     refundAmount: detail.refundApplication?.amount,
                     applicationPresent: detail.refundApplication != nil
-                ) {
-                    LabeledContent("orderLifecycle.refund.status") {
-                        Text(verbatim: c.tr(payout.label))
-                    }
+                   ) {
+                    LabeledContent("orderLifecycle.refund.status") { Text(key) }
+                        .accessibilityIdentifier("orderLifecycle.refund.status")
                     Text(verbatim: c.tr(payout.hint)).cyText(.caption).foregroundStyle(CYDS.Tone.text2)
                 }
                 OrderLifecycleField(label: "orderLifecycle.refund.reason", value: detail.refundReason)
-                OrderLifecycleField(label: "orderLifecycle.refund.deadline", value: detail.refundDeadline)
-                if let amount = detail.refundApplication?.amount { LabeledContent("orderLifecycle.refund.amount") { AmountLabel(amount: amount) } }
+                OrderLifecycleField(label: "orderLifecycle.refund.deadline", value: civil(detail.refundDeadline) ?? present(detail.refundDeadline))
+                if let amount = detail.refundApplication?.amount {
+                    LabeledContent("orderLifecycle.refund.amount") {
+                        Text(verbatim: OrderProgressMoney.yuan(amount, locale: locale)).monospacedDigit()
+                    }
+                }
                 Text("orderLifecycle.refund.caution").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
             }
         }
@@ -439,6 +443,216 @@ import SwiftUI
             }
         }
     }
+
+    /// Hero pill word. Under-review refunds say 退款审核中; every other state keeps its catalog word.
+    private func statusKey(_ detail: OrderLifecycleDetail) -> LocalizedStringKey {
+        let state = detail.summary().state
+        if state == .refunding {
+            let payout = detail.refundApplication?.payoutStatus
+            if detail.refundApplication?.applicationStatus == 0, payout != 2, payout != 3 {
+                return "profile.orderParity.refundApplication.review"
+            }
+        }
+        return LocalizedStringKey("orderLifecycle.state." + state.rawValue)
+    }
+
+    /// State-card title. Only the refund, after-sales, and free-signup titles the live card still prints.
+    private func noticeTitleKey(_ detail: OrderLifecycleDetail) -> LocalizedStringKey? {
+        let state = detail.summary().state
+        if detail.payableAmount == .zero, (state == .notStarted || state == .inProgress) {
+            return "profile.orderParity.notice.free"
+        }
+        switch state {
+        case .refunding: return "profile.orderParity.notice.refunding"
+        case .refunded: return "profile.orderParity.notice.refunded"
+        case .manualRefund: return "profile.orderParity.notice.manualRefund"
+        default: return nil
+        }
+    }
+
+    /// `orderHint` from scene-member-order-detail, using only facts this detail carries.
+    private func statusSub(_ detail: OrderLifecycleDetail) -> Text? {
+        let summary = detail.summary()
+        let state = summary.state
+        if state == .pendingPayment, let shown = civil(detail.payExpireTime) {
+            return Text(verbatim: locale.pick("请在 \(shown) 前完成支付", "Pay by \(shown)"))
+        }
+        if state == .refunding || state == .refunded {
+            if let reason = summary.serverReason, !reason.isEmpty { return Text(verbatim: c.tr(reason)) }
+            return refundProgressSentence(summary.explanationKey)
+        }
+        if state == .manualRefund {
+            if let reason = summary.serverReason, !reason.isEmpty { return Text(verbatim: c.tr(reason)) }
+            return Text("profile.orderParity.timeline.manualDefault")
+        }
+        if state == .completed {
+            if detail.verificationStatus == 1 {
+                return Text(verbatim: locale.pick("本次订单已核销", "This order has been redeemed"))
+            }
+            if detail.ownerType == 1 { return Text("playx.routeNotice.ended") }
+            return Text(verbatim: locale.pick("本次活动已结束", "This event has ended"))
+        }
+        if detail.registrationStatus == 2, detail.paymentStatus == 2 { return nil }
+        if detail.registrationStatus == 1 || detail.paymentStatus == 0 || detail.paymentStatus == 1 {
+            return Text(verbatim: locale.pick("请完成支付后使用票夹", "Finish payment before using your tickets"))
+        }
+        if detail.registrationStatus == 2, detail.paymentStatus == nil {
+            return Text(verbatim: locale.pick("支付结果待确认，请刷新订单后查看票夹", "Payment is still confirming. Refresh the order, then open your tickets"))
+        }
+        if state == .cancelled || state == .expired {
+            return Text(verbatim: locale.pick("订单已关闭，如有疑问请联系客服", "This order is closed. Contact support if you need help"))
+        }
+        if let reason = summary.serverReason, !reason.isEmpty { return Text(verbatim: c.tr(reason)) }
+        return Text(LocalizedStringKey(summary.explanationKey))
+    }
+
+    private func refundProgressSentence(_ key: String) -> Text {
+        if key.hasSuffix("refundAccepted") {
+            return Text(verbatim: locale.pick(
+                "微信已受理原路退款，到账以微信退款通知为准",
+                "WeChat accepted the refund. Arrival follows the WeChat refund notice"))
+        }
+        if key.hasSuffix("refundUpdating") {
+            return Text(verbatim: locale.pick(
+                "退款进度更新中，请以微信退款通知为准",
+                "Refund progress is updating. Follow the WeChat refund notice"))
+        }
+        return Text(LocalizedStringKey(key))
+    }
+
+    /// Live `payoutSummary` text: 退款成功 / 退款审核中 / 正在退款. A zero or rejected application has no status word.
+    private func liveRefundStatusKey(_ detail: OrderLifecycleDetail) -> LocalizedStringKey? {
+        guard let application = detail.refundApplication else { return nil }
+        let payout = application.payoutStatus
+        if payout == 1 || payout == 4 { return "orderLifecycle.state.refunded" }
+        if payout == 2 || payout == 3 { return "orderLifecycle.state.refunding" }
+        if let amount = application.amount, !(amount > 0) { return nil }
+        if application.applicationStatus == 2 { return nil }
+        if application.applicationStatus == 0 { return "profile.orderParity.refundApplication.review" }
+        return "orderLifecycle.state.refunding"
+    }
+
+    private func amountFigure(_ amount: Decimal?) -> some View {
+        let figure = OrderProgressMoney.yuan(amount, locale: locale)
+        return VStack(alignment: .leading, spacing: 2) {
+            Text("orderLifecycle.amount").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+            Text(verbatim: figure)
+                .cyText(.dataXL)
+                .foregroundStyle(CYDS.Tone.text)
+                .monospacedDigit()
+                .privacySensitive()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("orderLifecycle.amount")
+    }
+
+    private func civil(_ raw: String?) -> String? {
+        guard let shown = OrderLifecycleTime.display(raw, locale: locale), !shown.isEmpty else { return nil }
+        return shown
+    }
+
+    private func progressSteps(_ detail: OrderLifecycleDetail) -> [OrderProgressStep] {
+        let state = detail.summary().state
+        func step(_ id: String, _ title: Text, _ raw: String?, _ done: Bool) -> OrderProgressStep {
+            OrderProgressStep(id: id, title: title, time: civil(raw), done: done)
+        }
+        let created = step("created", Text("orderLifecycle.timeline.created"), detail.createTime, true)
+        let paid = detail.paymentStatus == 2 || state == .refunding || state == .refunded
+        if !paid {
+            if state == .cancelled {
+                return [created, step("cancelled", Text("orderLifecycle.timeline.cancelled"), nil, true)]
+            }
+            return [created, step("payment", Text("orderLifecycle.timeline.awaitingPayment"), nil, false)]
+        }
+        let paidTitle: Text = detail.payableAmount == .zero
+            ? Text("profile.orderParity.timeline.free")
+            : Text("motion2.pay.done")
+        var rows = [created, step("paid", paidTitle, detail.paymentTime, true)]
+        if civil(detail.firstSuccessfulScanAt) != nil {
+            let scanTitle: Text = OrderInAppRepayPolicy.isSelfPlayPass(detail.purchaseKind)
+                ? Text("play.prep.start")
+                : Text("profile.orderParity.timeline.firstScan")
+            rows.append(step("first_scan", scanTitle, detail.firstSuccessfulScanAt, true))
+        }
+        if state == .refunding || state == .refunded {
+            let refundTime = present(detail.refundApplication?.payoutTime) ?? present(detail.refundApplication?.updateTime)
+            let finished = state == .refunded
+            let title: Text = finished ? Text("orderLifecycle.state.refunded") : Text("orderLifecycle.state.refunding")
+            rows.append(step("refund", title, refundTime, finished))
+            return rows
+        }
+        let verified = detail.verificationStatus == 1
+        if OrderInAppRepayPolicy.isSelfPlayPass(detail.purchaseKind), !verified, state != .manualRefund {
+            return rows
+        }
+        let verificationTitle: Text
+        if verified {
+            verificationTitle = Text("orderLifecycle.timeline.verified")
+        } else if state == .manualRefund {
+            verificationTitle = Text("profile.orderParity.timeline.notVerified")
+        } else if detail.productType == 1 {
+            verificationTitle = Text(verbatim: locale.pick("到集合点开场", "Start at the meeting point"))
+        } else {
+            verificationTitle = Text("profile.orderParity.timeline.awaitingStore")
+        }
+        rows.append(step("verification", verificationTitle, verified ? detail.verificationTime : nil, verified))
+        if state == .manualRefund {
+            let settled = detail.manualRefundCaseStatus == "NO_REFUND"
+                || detail.manualRefundCaseStatus == "MANUAL_REFUND_EVIDENCE_VERIFIED"
+            let title: Text
+            if let reason = present(detail.refundReason) {
+                title = Text(verbatim: c.tr(reason))
+            } else {
+                title = Text("profile.orderParity.timeline.manualDefault")
+            }
+            rows.append(step("manualRefund", title, nil, settled))
+        }
+        return rows
+    }
+
+    private func present(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
+    }
+}
+
+/// One 订单进度 row. `done` is the filled step; the last open step is current. Empty times stay off the row.
+private struct OrderProgressStep: Identifiable {
+    let id: String
+    let title: Text
+    let time: String?
+    let done: Bool
+}
+
+/// `utils/wxs/money.wxs` `amount`: empty is ¥0; whole yuan has no fraction; one decimal otherwise;
+/// two decimals only when the hundredths are non-zero. Chinese paints that string; other languages keep
+/// `LocaleDisplay.money` (two decimals), as `AmountLabel` did.
+private enum OrderProgressMoney {
+    static func yuan(_ value: Decimal?, locale: Locale) -> String {
+        let yuan = LocaleDisplay.currencySymbol(locale: locale)
+        guard let value, !value.isNaN else {
+            return LocaleDisplay.isChinese(locale) ? yuan + "0" : LocaleDisplay.money(0, locale: locale)
+        }
+        if !LocaleDisplay.isChinese(locale) { return LocaleDisplay.money(value, locale: locale) }
+        let negative = value < 0
+        let magnitude = negative ? -value : value
+        var cents = Decimal()
+        var scaled = magnitude * 100
+        NSDecimalRound(&cents, &scaled, 0, .plain)
+        let n = NSDecimalNumber(decimal: cents).int64Value
+        if n == 0 { return yuan + "0" }
+        let body: String
+        if n % 100 == 0 {
+            body = String(n / 100)
+        } else if n % 10 == 0 {
+            body = "\(n / 100).\((n % 100) / 10)"
+        } else {
+            body = String(format: "%lld.%02lld", n / 100, n % 100)
+        }
+        return yuan + (negative ? "-" : "") + body
+    }
 }
 
 struct OrderLifecycleField: View {
@@ -456,6 +670,7 @@ struct OrderLifecycleField: View {
 }
 
 @MainActor private struct OrderLifecycleReviewView: View {
+    @Environment(\.locale) private var locale
     let review: OrderLifecycleReview
     let canSimulate: Bool
     let canDispatch: Bool
@@ -482,11 +697,15 @@ struct OrderLifecycleField: View {
                     }
                     CYGroupedSectionCard {
                         OrderLifecycleField(label: "orderLifecycle.number", value: review.detail.registrationNumber)
-                        LabeledContent("orderLifecycle.amount") { AmountLabel(amount: review.detail.payableAmount) }
+                        LabeledContent("orderLifecycle.amount") {
+                            Text(verbatim: OrderProgressMoney.yuan(review.detail.payableAmount, locale: locale)).monospacedDigit()
+                        }
                         if review.action != .payment, let refund = review.detail.cancelRefundAmount {
                             // MP order-refund-amount.js `cancelConfirmDeadline`: the server's amount for this cancellation.
-                            LabeledContent("orderLifecycle.refund.returnAmount") { AmountLabel(amount: refund) }
-                                .accessibilityIdentifier("orderLifecycle.refund.returnAmount")
+                            LabeledContent("orderLifecycle.refund.returnAmount") {
+                                Text(verbatim: OrderProgressMoney.yuan(refund, locale: locale)).monospacedDigit()
+                            }
+                            .accessibilityIdentifier("orderLifecycle.refund.returnAmount")
                         }
                         OrderLifecycleField(label: "orderLifecycle.refund.reason", value: review.detail.refundReason)
                         OrderLifecycleField(label: "orderLifecycle.refund.deadline", value: review.detail.refundDeadline)

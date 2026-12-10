@@ -294,6 +294,42 @@ import FoundationNetworking
         XCTAssertNil(try ClubWorkbenchTiles.sessionsThisWeek(snapshot(truncated: false), now: sunday))
     }
 
+    /// topic-detail `countText`: a missing pendingVerifyCount is not zero. A real zero on every row is zero.
+    func testWorkbenchPendingVerifyAggregatesOnlyKnownIntegers() throws {
+        func row(_ value: ClubGovernanceValue) -> ClubGovernanceValue {
+            .object(["pendingVerifyCount": value])
+        }
+        XCTAssertNil(ClubWorkbenchTiles.pendingVerifyCount(across: []))
+        XCTAssertNil(ClubWorkbenchTiles.pendingVerifyCount(across: [row(.string("0"))]))
+        XCTAssertNil(ClubWorkbenchTiles.pendingVerifyCount(across: [row(.integer(2)), .object([:])]))
+        XCTAssertNil(ClubWorkbenchTiles.pendingVerifyCount(across: [row(.integer(-1))]))
+        XCTAssertEqual(ClubWorkbenchTiles.pendingVerifyCount(across: [row(.integer(0)), row(.integer(0))]), 0)
+        XCTAssertEqual(ClubWorkbenchTiles.pendingVerifyCount(across: [row(.integer(1)), row(.integer(0)), row(.integer(4))]), 5)
+        XCTAssertNil(ClubWorkbenchTiles.pendingVerifyCount(across: [row(.integer(Int.max)), row(.integer(1))]))
+
+        let month = try XCTUnwrap(ClubEventMonth(year: 2026, month: 11))
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-11-04T04:00:00Z"))
+        let known = try ClubCalendarSessionsSnapshot(value: .object([
+            "clubId": .integer(81), "month": .string(month.key), "scope": .string("GOVERNOR"), "truncated": .bool(false),
+            "updatedAt": .null, "sessions": .array([])
+        ]), clubID: 81, month: month)
+        let filled = ClubWorkbenchCounts(topicStats: [row(.integer(2))], calendar: known, now: now)
+        XCTAssertEqual(filled.pendingCheckins, 2)
+        XCTAssertEqual(filled.sessionsThisWeek, 0)
+        let unread = ClubWorkbenchCounts(topicStats: nil, calendar: nil, now: now)
+        XCTAssertNil(unread.pendingCheckins)
+        XCTAssertNil(unread.sessionsThisWeek)
+        let partial = ClubWorkbenchCounts(topicStats: [row(.string("3"))], calendar: known, now: now)
+        XCTAssertNil(partial.pendingCheckins)
+        XCTAssertEqual(partial.sessionsThisWeek, 0)
+
+        let previous = ReleaseMoneyWriteSwitch.testDerivation
+        ReleaseMoneyWriteSwitch.testDerivation = nil
+        defer { ReleaseMoneyWriteSwitch.testDerivation = previous }
+        XCTAssertFalse(ReleaseMoneyWriteSwitch.payoutEnabled)
+        XCTAssertFalse(ReleaseMoneyWriteSwitch.refundEnabled)
+    }
+
     /// `pages/club/payout-receiver/index.js` `resolveClub` posts `api/club/settlement/mine` with `{}`.
     func testSettlementMinePinsEmptyPost() async throws {
         let previous = ReleaseMoneyWriteSwitch.testDerivation

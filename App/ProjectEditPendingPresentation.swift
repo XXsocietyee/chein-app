@@ -7,6 +7,12 @@ import SwiftUI
     var body: some View {
         if let materials = model.draft.pendingMaterials, !materials.isEmpty {
             Section("projectPending.title") {
+                Text(verbatim: locale.language.languageCode?.identifier == "zh" ? "待编排区" : "Pending")
+                    .font(.headline)
+                if model.draft.preserved["creationAnchor"]?.text == "place" || materials.contains(where: { $0.kind == .place }) {
+                    Button { capturePlace() } label: { Text(verbatim: locale.language.languageCode?.identifier == "zh" ? "继续录入地点" : "Add another place") }
+                        .accessibilityIdentifier("projectPending.capturePlace")
+                }
                 Text("projectPending.localOnly")
                 if controller.saveUnconfirmed { Text("projectPending.saveUnconfirmed").accessibilityIdentifier("projectPending.saveUnconfirmed") }
                 if controller.actionUnavailable { Text("projectPending.unavailable") }
@@ -18,6 +24,10 @@ import SwiftUI
                         Text(verbatim: material.node.name).font(.headline).accessibilityIdentifier("projectPending.name." + material.id)
                         Text(verbatim: material.node.description)
                         Text(verbatim: material.node.address)
+                        Text(verbatim: ProjectEditPendingPlaceState.label(configured: ProjectEditPendingPlaceState.configured(material.node)))
+                            .font(.caption)
+                            .foregroundStyle(ProjectEditPendingPlaceState.configured(material.node) ? Color.secondary : CYColor.dangerText)
+                            .accessibilityIdentifier("projectPending.state." + material.id)
                         if !material.node.imgUrl.isEmpty { Text(verbatim: material.node.imgUrl).font(.caption) }
                         // a11y-dt r3: three borderless text actions in one List row; each label is 44 pt tall and the
                         // row stacks at accessibility sizes so Remove never runs off the edge.
@@ -58,6 +68,14 @@ import SwiftUI
                     }.disabled(target == nil)
                 }
             }
+        }
+    }
+    private func capturePlace() {
+        var node = ProjectEditNode()
+        node.name = locale.language.languageCode?.identifier == "zh" ? "未命名素材" : "Untitled material"
+        node.nodeTime = 30
+        if let next = try? ProjectEditPendingMaterials.saving(node, kind: .place, in: model.draft) {
+            model.draft = next
         }
     }
 }

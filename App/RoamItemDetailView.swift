@@ -207,6 +207,7 @@ struct RoamItemDetailView: View {
             } else {
                 Section {
                     Label(item.kindLabel, systemImage: item.symbol)
+                    if case .place(let place) = item, place.isDemoBrowse { demoBrowseNotice(place) }
                     if reader.isOfflineExample { Text("roam.offlineExample").cyText(.meta) }
                 }
             }
@@ -230,7 +231,8 @@ struct RoamItemDetailView: View {
             else if merchantFailed {
                 merchantRetrySection(node: node)
             }
-            Section { RoamPOINodeParityCard(node: node, stampDestination: stampDestination, showsFavorite: poiActions == nil) }
+            Section { RoamPOINodeParityCard(node: node, stampDestination: place.isDemoBrowse ? nil : stampDestination, showsFavorite: poiActions == nil && !place.isDemoBrowse) }
+            if !place.isDemoBrowse {
             Section("roam.yourStatus") {
                 let isCompleted = poiActionModel.completedOverride ?? node.completed
                 Label(LocalizedStringKey(isCompleted ? "roam.completed" : "roam.notCompleted"), systemImage: isCompleted ? "checkmark.circle" : "circle")
@@ -258,6 +260,7 @@ struct RoamItemDetailView: View {
                 }
                 .accessibilityIdentifier("roam.detail.citynodeCode")
             }
+            }
             Section("roam.about") {
                 if let text = node.description ?? place.description { Text(verbatim: text) }
                 if let address = node.merchantAddress ?? place.address { LabeledContent("roam.address", value: address) }
@@ -271,7 +274,9 @@ struct RoamItemDetailView: View {
                     }
                 }
                 if let xp = place.xp, xp >= 0 { LabeledContent("roam.potentialXP") { Text(xp, format: .number) } }
-                PlatformExternalMapHost(destination: .init(name: node.name, address: node.merchantAddress ?? place.address, latitude: node.coordinate?.latitude, longitude: node.coordinate?.longitude), scope: mediaScope, makeModel: makeExternalMaps)
+                if !place.isDemoBrowse {
+                    PlatformExternalMapHost(destination: .init(name: node.name, address: node.merchantAddress ?? place.address, latitude: node.coordinate?.latitude, longitude: node.coordinate?.longitude), scope: mediaScope, makeModel: makeExternalMaps)
+                }
             }
             // Official place extras (play, Xiaohongshu, quotes, player reviews, photo credit); hidden without a binding.
             // MP scene-roam-poi-detail order: node card + 收藏/导航/投一张, 地点详情, then 玩家评价 — so the
@@ -282,25 +287,38 @@ struct RoamItemDetailView: View {
     /// P15 header. The challenge is the one prominent capsule (P3) while it is open; stamp camera and share follow
     /// as bordered capsules. Function audit P1-19: no 扫海报码 — the MP poi-detail actions are 收藏 / 导航 / 投一张 only,
     /// and the poster scan had no working camera (`cameraEnabled: false`). Same destinations and identifiers as the rows they replace.
+    @ViewBuilder private func demoBrowseNotice(_ place: RoamPlace) -> some View {
+        Text("roam.demo.browseCaption").cyText(.bodyCompact)
+        if place.type == 2 {
+            Text("roam.demo.merchantBanner").cyText(.meta)
+            Text("roam.demo.browseOnly").cyText(.meta)
+        }
+        Text("roam.demo.checkInBlocked").cyText(.meta).foregroundStyle(.secondary)
+            .accessibilityIdentifier("roam.demo.browseOnly")
+    }
     private func placeHeader(place: RoamPlace, node: RoamNodeDetail) -> some View {
         let isCompleted = poiActionModel.completedOverride ?? node.completed
         let name = node.name.isEmpty ? place.name : node.name
         let status: RoamPlaceLiveStatus = !node.isPublished ? .unpublished : (isCompleted ? .completed : .open)
         return RoamPlaceHeaderView(name: name, kind: item.kindLabel, symbol: item.symbol,
                                    area: node.merchantAddress ?? place.address, status: status) {
-            if node.isPublished && !node.completed {
-                NavigationLink { ChallengePOIHostView(node: node, reader: reader) } label: {
-                    Label("design.roam.place.action.challenge", systemImage: "flag.checkered")
+            if place.isDemoBrowse {
+                demoBrowseNotice(place)
+            } else {
+                if node.isPublished && !node.completed {
+                    NavigationLink { ChallengePOIHostView(node: node, reader: reader) } label: {
+                        Label("design.roam.place.action.challenge", systemImage: "flag.checkered")
+                    }
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
+                    .accessibilityIdentifier("roam.poiChallenge.open")
                 }
-                .buttonStyle(.cy(.primary, .l, fullWidth: false))
-                .accessibilityIdentifier("roam.poiChallenge.open")
+                NavigationLink { if let stampDestination { stampDestination() } else { AnyView(RoamStampCameraView()) } } label: {
+                    Label("design.roam.place.action.stamp", systemImage: "camera")
+                }
+                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
+                .accessibilityIdentifier("media.stamp.open")
+                poiShareButton.buttonStyle(.cy(.secondary, .l, fullWidth: false))
             }
-            NavigationLink { if let stampDestination { stampDestination() } else { AnyView(RoamStampCameraView()) } } label: {
-                Label("design.roam.place.action.stamp", systemImage: "camera")
-            }
-            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
-            .accessibilityIdentifier("media.stamp.open")
-            poiShareButton.buttonStyle(.cy(.secondary, .l, fullWidth: false))
         }
     }
     private func merchantRetrySection(node: RoamNodeDetail) -> some View {

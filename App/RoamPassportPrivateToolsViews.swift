@@ -746,9 +746,15 @@ extension RoamGoalState {
             if creating { form }
             Section {
                 if model.isBusy && model.rows.isEmpty {
-                    // N-TOOLS (r10); mp-roam-b r3 (k60-states #52): MP `tu-loading` 正在读取… → P42 row skeleton, same words for VoiceOver.
+                    // MP exploration-goals wxml:52 paints 正在读取… (`tu-loading`). The row skeleton keeps the same words for VoiceOver.
                     CYSkeleton(variant: .row, label: "roam.private.loading")
                         .accessibilityIdentifier("roam.goals.loading")
+                        .listRowBackground(Color.clear)
+                    Text("roam.private.loading")
+                        .cyText(.meta)
+                        .foregroundStyle(CYColor.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityHidden(true)
                         .listRowBackground(Color.clear)
                 }
                 ForEach(model.rows) { row in

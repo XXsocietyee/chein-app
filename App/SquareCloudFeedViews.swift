@@ -227,6 +227,8 @@ struct SquareCloudPostActions: View {
     private struct ActionItem: Identifiable {
         let id: String
         let title: String
+        /// Spoken name when it differs from the visible label (MP aria-label).
+        let spoken: String
         let systemImage: String
         var isDanger = false
         let identifier: String
@@ -287,6 +289,7 @@ struct SquareCloudPostActions: View {
         Button(role: item.isDanger ? .destructive : nil) { select(item.id) } label: {
             Label { Text(verbatim: item.title) } icon: { Image(systemName: item.systemImage) }
         }
+        .accessibilityLabel(Text(verbatim: item.spoken))
         .accessibilityIdentifier(item.identifier)
     }
 
@@ -306,18 +309,42 @@ struct SquareCloudPostActions: View {
             result.append(ActionItem(
                 id: "bookmark",
                 title: bookmarked ? appLocalized("square.cloud.removeBookmark", locale: locale) : appLocalized("square.cloud.bookmark", locale: locale),
+                spoken: bookmarked
+                    ? appLocalized("square.cloud.removeBookmark", locale: locale)
+                    : appLocalized("square.bookmark.add", locale: locale),
                 systemImage: bookmarked ? "star.fill" : "star",
                 identifier: "square.cloud.actions.bookmark"
             ))
         }
         if owner, onEdit != nil {
-            result.append(ActionItem(id: "edit", title: appLocalized("square.edit", locale: locale), systemImage: "pencil", identifier: "square.cloud.actions.edit"))
+            result.append(ActionItem(
+                id: "edit",
+                title: appLocalized("square.edit", locale: locale),
+                spoken: locale.pick("编辑这条帖文", "Edit this post"),
+                systemImage: "pencil",
+                identifier: "square.cloud.actions.edit"
+            ))
         }
         if owner, onDelete != nil {
-            result.append(ActionItem(id: "delete", title: appLocalized("square.cloud.delete", locale: locale), systemImage: "trash", isDanger: true, identifier: "square.cloud.actions.delete"))
+            result.append(ActionItem(
+                id: "delete",
+                title: appLocalized("square.cloud.delete", locale: locale),
+                spoken: locale.pick("删除这条帖文", "Delete this post"),
+                systemImage: "trash",
+                isDanger: true,
+                identifier: "square.cloud.actions.delete"
+            ))
         }
-        if onReport != nil {
-            result.append(ActionItem(id: "report", title: appLocalized("square.report", locale: locale), systemImage: "exclamationmark.triangle", isDanger: true, identifier: "square.cloud.actions.report"))
+        // MP post-actions wxml:31: 举报 is only on someone else's post. The owner row is 删除.
+        if !owner, onReport != nil {
+            result.append(ActionItem(
+                id: "report",
+                title: appLocalized("square.report", locale: locale),
+                spoken: locale.pick("举报这条帖文", "Report this post"),
+                systemImage: "exclamationmark.triangle",
+                isDanger: true,
+                identifier: "square.cloud.actions.report"
+            ))
         }
         return result
     }

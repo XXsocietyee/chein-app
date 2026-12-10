@@ -28,20 +28,20 @@ struct GrowthCenterIssueView: View {
     @Environment(\.rootSignIn) private var rootSignIn
     var body: some View {
         Group {
-            if issue == .network {
+            if issue == .network, !usesSlotTitle {
                 CYEmptyState(systemImage: "wifi.slash", LocalizedStringKey(issue.localizationKey),
                              messageIdentifier: "growth.issue",
                              actionTitle: retry == nil ? nil : "growth.retry",
                              actionIdentifier: "growth.retry",
                              kind: .offline,
                              action: retry)
-            } else if issue == .login, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+            } else if issue == .login, !usesSlotTitle, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                 // GROWTH-3: MP access gate — 登录 instead of a dead-end line (mp-states r3: the sign-in sheet over this page).
                 CYEmptyState(systemImage: "lock", issueTitle,
                              messageIdentifier: "growth.issue",
                              actionTitle: "auth.signIn", actionIdentifier: "growthCenter.signIn",
                              action: signIn)
-            } else if issue == .login || issue == .notConfigured {
+            } else if (issue == .login && !usesSlotTitle) || issue == .notConfigured {
                 Label {
                     Text(issue == .login ? issueTitle : LocalizedStringKey(issue.localizationKey))
                 } icon: { Image(systemName: issue == .login ? "lock" : "info.circle").accessibilityHidden(true) }
@@ -53,6 +53,7 @@ struct GrowthCenterIssueView: View {
                              detailVerbatim: serverDetail,
                              messageIdentifier: "growth.issue",
                              // G1-collect: MP growthcenter wxml:12 — the page-level 当前身份不能查看成长记录 CTA reads 刷新.
+                             // A slot that names its own failure (leaderboard 401) keeps 重新加载, not the sign-in button.
                              actionTitle: retry == nil ? nil : (issue == .denied && deniedTitle == nil ? "growth.refresh" : (retryTitle ?? "growth.retry")),
                              actionIdentifier: "growth.retry",
                              kind: .failure,
@@ -62,12 +63,21 @@ struct GrowthCenterIssueView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// MP copy: 登录后查看成长记录 / 当前身份不能查看成长记录 (growthcenter wxml:10-11); slot titles win where given.
+    /// Badge and leaderboard slots pass retryTitle or deniedTitle with their own sentence.
+    /// The profile card passes only failedTitle, so its network and sign-in lines stay shared.
+    private var usesSlotTitle: Bool { failedTitle != nil && (deniedTitle != nil || retryTitle != nil) }
+    /// MP copy: 登录后查看成长记录 / 当前身份不能查看成长记录 (growthcenter wxml:10-11).
+    /// 成长数据没有加载出来 and 排行榜加载失败 win on that slot for HTTP, network, and leaderboard 401.
     private var issueTitle: LocalizedStringKey {
         switch issue {
-        case .login: return "mp.growth.signInRequired"
+        case .login:
+            if usesSlotTitle, let failedTitle { return failedTitle }
+            return "mp.growth.signInRequired"
         case .denied: return deniedTitle ?? "mp.growth.denied"
-        case .failed, .server: if let failedTitle { return failedTitle }
+        case .failed, .server:
+            if let failedTitle { return failedTitle }
+        case .unavailable, .network:
+            if usesSlotTitle, let failedTitle { return failedTitle }
         default: break
         }
         return LocalizedStringKey(issue.localizationKey)

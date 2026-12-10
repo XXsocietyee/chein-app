@@ -15,11 +15,11 @@ import SwiftUI
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.dismiss) private var dismiss
 
-    /// PLY-21-7: MP「+ 去探索主题」is `wx.switchTab('/pages/index/index')` (signup/index.js:701).
+    /// Empty-state 去探索 is `wx.switchTab('/pages/index/index')` (signup/index.js `goExplore`).
     /// Only the root TabView installs a live switch, so hosts outside it keep the button hidden.
     private var explore: (() -> Void)? {
         guard rootTabSwitch.isAvailable else { return nil }
-        // mp-nav r3: switchTab closes the page in the MP, so a pushed wallet pops first (on 首页 the tab is already selected).
+        // switchTab closes the page, so a pushed wallet pops first (on 首页 the tab is already selected).
         let close = onClose, select = rootTabSwitch, pushed = isPushed, pop = dismiss
         return { close?(); if pushed { pop() }; select(.home) }
     }
@@ -43,7 +43,9 @@ import SwiftUI
     static func play(_ session: AppSession) -> TicketWalletPlayProvider {
         TicketWalletPlayProvider(reader: session.ticketWalletReader, revision: session.sessionRevision,
             currentRevision: { session.sessionRevision }) { entry in
-            AnyView(SessionPlayRuntimeView(session: session, destination: .journey(entry.scope))
+            // MP `_ticketTarget`: 开始游戏 / 查看记录 opens play with this registration id (signup/index.js).
+            AnyView(SessionPlayRuntimeView(session: session, destination: .journey(entry.scope),
+                registrationID: entry.registrationID)
                 .environment(\.playThemeAuxiliaryProvider, session.playThemeAuxiliaryProvider)
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {

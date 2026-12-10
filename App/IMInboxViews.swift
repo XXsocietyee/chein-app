@@ -96,8 +96,26 @@ struct IMUnreadBadge: View {
 struct IMInboxRow: View {
     let conversation: MessagingConversation
     @Environment(\.cyPalette) private var palette
+    @Environment(\.locale) private var locale
     @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 56
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// MP im/list/index.wxml row aria-label: 打开{昵称}的会话.
+    static func openConversationLabel(_ conversation: MessagingConversation, locale: Locale) -> String {
+        let name = spokenName(conversation, locale: locale)
+        return ChannelCopy.text("打开\(name)的会话", "Open \(name)'s conversation", locale: locale)
+    }
+    static func spokenName(_ conversation: MessagingConversation, locale: Locale) -> String {
+        if IMConversationTitlePolicy.usesAssistantTitle(conversation) {
+            return appLocalized("messaging.system", locale: locale)
+        }
+        if let name = conversation.counterparty?.nickname, !name.isEmpty { return name }
+        switch conversation.kind {
+        case .system: return appLocalized("messaging.system", locale: locale)
+        case .merchant: return appLocalized("messaging.official", locale: locale)
+        case .group: return appLocalized("messaging.group", locale: locale)
+        default: return appLocalized("messaging.member", locale: locale)
+        }
+    }
     var body: some View {
         HStack(alignment: .center) {
             IMRemoteAvatar(url: conversation.kind == .system ? nil : IMRemoteAvatar<EmptyView>.url(conversation.counterparty?.avatar)) {
@@ -155,6 +173,8 @@ struct IMInboxRow: View {
             }
         }
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(verbatim: Self.openConversationLabel(conversation, locale: locale)))
+        .accessibilityAddTraits(.isButton)
     }
     @ViewBuilder private var officialChip: some View {
         if conversation.kind == .merchant {

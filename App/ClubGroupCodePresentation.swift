@@ -1,9 +1,51 @@
+import Photos
 import SwiftUI
 import UIKit
 
-/// Display the original bounded inline PNG. CLB-group-code-01: the MP sheet saves the code to the album
-/// ("有些玩法要把码打印出来贴在站点上"). cloud-1209: 保存到相册 writes the code straight to Photos (add-only), and the
-/// share sheet stays beside it for sending the code on. No renewal or redemption.
+/// MP `pages/club/components/club-game-code-sheet/index.js` `saveToAlbum` fail split.
+enum ClubGroupCodeAlbumOutcome: Equatable {
+    case saved, missingImage, denied, writeFailed, cancelled
+}
+
+enum ClubGroupCodeAlbumSave {
+    static func classify(message: String) -> ClubGroupCodeAlbumOutcome {
+        let text = message.lowercased()
+        if text.contains("auth deny") || text.contains("authorize") || text.contains("denied") { return .denied }
+        if text.contains("cancel") { return .cancelled }
+        return .writeFailed
+    }
+}
+
+/// Add-only Photos write of the inline PNG. Does not download a remote code image.
+@MainActor
+enum ClubGroupCodePhotoSaver {
+    static func save(_ image: UIImage) async -> ClubGroupCodeAlbumOutcome {
+        guard let usage = Bundle.main.object(forInfoDictionaryKey: "NSPhotoLibraryAddUsageDescription") as? String,
+              !usage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .writeFailed }
+        guard let data = image.pngData() else { return .missingImage }
+        guard await CYPermissionSystemPrompt.precede(.photos) else { return .cancelled }
+        let status = await withCheckedContinuation { continuation in
+            PHPhotoLibrary.requestAuthorization(for: .addOnly) { continuation.resume(returning: $0) }
+        }
+        switch status {
+        case .authorized, .limited: break
+        case .denied, .restricted: return .denied
+        case .notDetermined: return .cancelled
+        @unknown default: return .denied
+        }
+        return await withCheckedContinuation { continuation in
+            PHPhotoLibrary.shared().performChanges({
+                PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
+            }, completionHandler: { success, error in
+                if success { continuation.resume(returning: .saved) }
+                else { continuation.resume(returning: ClubGroupCodeAlbumSave.classify(message: error?.localizedDescription ?? "")) }
+            })
+        }
+    }
+}
+
+/// Display the original bounded inline PNG. MP club-game-code-sheet `onSave` writes it to Photos.
+/// No renewal, redemption, or new image host. Club share stays a text link.
 @MainActor struct ClubGroupCodePresentation: View {
     let value: ClubGovernanceGroupCode
     let current: Bool
@@ -13,10 +55,12 @@ import UIKit
     /// (「活动名 · 开始时间」), between the code and 保存到相册 (club-game-code-sheet wxml:21). Nil when the entry did not carry a label; the card then shows the code alone.
     var sessionName: String? = nil
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
     @State private var savedBrightness: CGFloat?
+    @State private var saving = false
+    @State private var saveNotice: LocalizedStringKey?
+    @State private var saveDenied = false
     @State private var autoReissuedFor: Date?
-    @State private var saveState: SaveState = .idle
-    private enum SaveState: Equatable { case idle, saving, saved, failed }
     @ScaledMetric(relativeTo: .body) private var codeSide: CGFloat = 240
     private var autoReissueKey: String {
         "\(value.expiresAt.timeIntervalSince1970)|\(current)|\(scenePhase == .active)|\(onReissue != nil)"
@@ -43,35 +87,26 @@ import UIKit
                         Text("club.gov.codeExpires \(Text(value.expiresAt, style: .timer))")
                             .font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
                         Button {
-                            guard saveState != .saving else { return }
-                            saveState = .saving
-                            Task { @MainActor in
-                                let saved = await TeamInvitePhotoSaver.save(image)
-                                saveState = saved ? .saved : .failed
-                                if saved { CYHaptics.success.play() }
+                            guard !saving else { return }
+                            saving = true
+                            Task {
+                                defer { saving = false }
+                                switch await ClubGroupCodePhotoSaver.save(image) {
+                                case .saved: saveNotice = "club.groupCode.save.saved"
+                                case .missingImage: saveNotice = "club.groupCode.save.downloadFailed"
+                                case .writeFailed: saveNotice = "club.groupCode.save.writeFailed"
+                                case .denied: saveDenied = true
+                                case .cancelled: break
+                                }
                             }
                         } label: {
-                            if saveState == .saved {
-                                Label("club.groupCode.saved", systemImage: "checkmark.circle").frame(minHeight: 44)
-                            } else {
-                                Label("club.groupCode.save", systemImage: "square.and.arrow.down").frame(minHeight: 44)
-                            }
-                        }
-                        .buttonStyle(.cy(.primary, fullWidth: false))
-                        .disabled(saveState == .saving)
-                        .accessibilityHint(Text("club.groupCode.save.hint"))
-                        .accessibilityIdentifier("club.groupCode.save")
-                        if saveState == .failed {
-                            Text("club.groupCode.saveFailed").cyText(.caption).foregroundStyle(.secondary)
-                                .multilineTextAlignment(.center)
-                                .accessibilityIdentifier("club.groupCode.saveFailed")
-                        }
-                        ShareLink(item: Image(uiImage: image),
-                                  preview: SharePreview(Text("groupCode.image", tableName: "ClubGroupCodeDisplay"), image: Image(uiImage: image))) {
-                            Label("club.groupCode.share", systemImage: "square.and.arrow.up")
+                            Label("club.groupCode.save", systemImage: "square.and.arrow.down")
                                 .frame(minHeight: 44)
                         }
-                        .accessibilityIdentifier("club.groupCode.share")
+                        .buttonStyle(.cy(.secondary))
+                        .disabled(saving)
+                        .accessibilityHint(Text("club.groupCode.save.hint"))
+                        .accessibilityIdentifier("club.groupCode.save")
                     }.frame(maxWidth: .infinity)
                 } else {
                     // mp-club r3 pass 87 (MP club-game-code-sheet wxml:15-19 error state): the sentence plus 重试
@@ -117,8 +152,6 @@ import UIKit
             autoReissuedFor = value.expiresAt
             onReissue()
         }
-        // A new code is a new image: its 保存到相册 starts fresh.
-        .onChange(of: value.expiresAt) { _, _ in saveState = .idle }
         // CLB-group-code-08 (fix-r3-club-b): full brightness while staff scan the code; restored on leave.
         .onAppear {
             guard savedBrightness == nil else { return }
@@ -128,6 +161,13 @@ import UIKit
         .onDisappear {
             if let savedBrightness { UIScreen.main.brightness = savedBrightness }
             savedBrightness = nil
+        }
+        .cyToast(message: $saveNotice, duration: CYMotion.Duration.toastUndo)
+        .cyDialogSheet(Text("club.groupCode.save.deniedTitle"), isPresented: $saveDenied) {
+            Button("club.groupCode.save.openSettings") { CYPermissionPrimer.openSettings(using: openURL) }
+            Button("action.cancel", role: .cancel) {}
+        } message: {
+            Text("club.groupCode.save.denied")
         }
     }
 }

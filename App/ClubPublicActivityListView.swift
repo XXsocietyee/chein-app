@@ -154,16 +154,7 @@ import SwiftUI
     }
     private var pageBody: some View {
         List {
-            Section {
-                Label { Text("publicTopics.scope", tableName: "ClubPublicTopics") } icon: { Image(systemName: "info.circle") }
-                    .font(.subheadline).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if !session.clubIdentity.isSignedIn {
-                    Label { Text("publicTopics.guestHandoff", tableName: "ClubPublicTopics") } icon: { Image(systemName: "person.crop.circle") }
-                        .font(.subheadline).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
+            // MP detail wxml:163-217 is the activity list itself. The live page does not paint a scope note or a guest handoff above it.
             if selectedUnavailable {
                 Label { Text(verbatim: topicsCopy("publicTopics.removed")) } icon: { Image(systemName: "eye.slash").foregroundStyle(CYColor.warningText) }
                     .accessibilityElement(children: .combine)
