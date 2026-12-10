@@ -27,6 +27,7 @@ struct ClubOpsNotifyContentFields: View {
             label("clubOpsJN.notify.field.title")
             TextField(text: $title) { Text("clubOpsJN.notify.placeholder.title", tableName: "ClubOpsJoinNotify") }
                 .submitLabel(.next)
+                .modifier(ClubPP2FieldChrome())
                 .accessibilityIdentifier("club.gov.input.title")
             if showsIssue(.title) { issue("clubOpsJN.notify.issue.title") }
         }
@@ -34,6 +35,7 @@ struct ClubOpsNotifyContentFields: View {
             label("clubOpsJN.notify.field.content")
             TextField(text: $content, axis: .vertical) { Text("clubOpsJN.notify.placeholder.content", tableName: "ClubOpsJoinNotify") }
                 .lineLimit(3...8)
+                .modifier(ClubPP2FieldChrome(multiline: true))
                 .accessibilityIdentifier("club.gov.input.content")
             if showsIssue(.content) { issue("clubOpsJN.notify.issue.content") }
         }
@@ -61,6 +63,24 @@ struct ClubOpsNotifyContentFields: View {
         }
         .font(.subheadline)
         .foregroundStyle(.secondary)
+    }
+}
+
+/// Liquid Dark input chrome for the club ops text fields (std-refs §3): a raised 52 pt field whose fill brightens on
+/// focus. Focus is shown by fill, never a border. The system `TextField` (and its identifier) stays the input.
+struct ClubPP2FieldChrome: ViewModifier {
+    let multiline: Bool
+    @FocusState private var focused: Bool
+    init(multiline: Bool = false) { self.multiline = multiline }
+    func body(content: Content) -> some View {
+        content
+            .focused($focused)
+            .textFieldStyle(.plain)
+            .padding(.horizontal, CYDS.Space.x4)
+            .padding(.vertical, CYDS.Space.x3)
+            .frame(maxWidth: .infinity, minHeight: CYDS.Size.button, alignment: multiline ? .topLeading : .leading)
+            .background(focused ? CYDS.Tone.fieldFocused : CYDS.Tone.raised,
+                        in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
     }
 }
 
