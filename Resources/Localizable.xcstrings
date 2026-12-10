@@ -47212,7 +47212,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These money records stay even if the original partnership or topic is hidden. Settle each one; once the system confirms they’re final, you can dissolve the club."
+            "value": "These money records stay even if the partnership or topic is hidden. Settle each one; once the system confirms, you can dissolve."
           }
         },
         "zh-Hans": {
@@ -47248,7 +47248,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can’t view this topic’s settings right now"
+            "value": "You can’t view these topic settings yet"
           }
         },
         "zh-Hans": {
@@ -47266,7 +47266,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t load the topic settings"
+            "value": "Couldn’t load topic settings"
           }
         },
         "zh-Hans": {

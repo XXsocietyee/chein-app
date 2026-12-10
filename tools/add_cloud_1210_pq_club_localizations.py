@@ -16,10 +16,10 @@ CATALOG = ROOT / 'Resources/Localizable.xcstrings'
 # key: (en, zh-Hans, comment)
 S = {
     'club.pqClub.detail.quit': ('Leave', '退出', 'Club detail header: quiet text link at the right end of the join-policy row for a joined member (MP detail wxml:79 profile-quit 退出). Opens the leave-club confirmation.'),
-    'club.pqClub.dissolve.blockersCopy': ('These money records stay even if the original partnership or topic is hidden. Settle each one; once the system confirms they’re final, you can dissolve the club.', '这些资金事实即使原合作或主题已隐藏也会保留。逐笔处理、系统确认终态后才能解散。', 'Dissolve club pop-up (解散前待处理): lead sentence above the unresolved deposit/settlement rows (MP scene-club-edit wxml:213).'),
+    'club.pqClub.dissolve.blockersCopy': ('These money records stay even if the partnership or topic is hidden. Settle each one; once the system confirms, you can dissolve.', '这些资金事实即使原合作或主题已隐藏也会保留。逐笔处理、系统确认终态后才能解散。', 'Dissolve club pop-up (解散前待处理): lead sentence above the unresolved deposit/settlement rows (MP scene-club-edit wxml:213).'),
     'club.pqClub.topicSettings.coopLabel': ('Merchant partnerships', '开放商家对接', 'Club topic 更多 sheet: small group label above the 开放商家承接 switch (MP topic-detail wxml:504 tset-label).'),
-    'club.pqClub.topicSettings.denied': ('You can’t view this topic’s settings right now', '暂时不能查看主题设置', 'Club topic 更多 sheet: shown instead of the settings switches when the viewer has no permission (MP topic-detail wxml:472).'),
-    'club.pqClub.topicSettings.failed': ('Couldn’t load the topic settings', '主题设置获取失败', 'Club topic 更多 sheet: error title above a Retry button when the settings read fails (MP topic-detail wxml:473).'),
+    'club.pqClub.topicSettings.denied': ('You can’t view these topic settings yet', '暂时不能查看主题设置', 'Club topic 更多 sheet: shown instead of the settings switches when the viewer has no permission (MP topic-detail wxml:472).'),
+    'club.pqClub.topicSettings.failed': ('Couldn’t load topic settings', '主题设置获取失败', 'Club topic 更多 sheet: error title above a Retry button when the settings read fails (MP topic-detail wxml:473).'),
     'club.pqClub.topicSettings.loading': ('Loading topic settings', '正在读取主题设置', 'Club topic 更多 sheet: VoiceOver label of the skeleton while the settings load (MP topic-detail wxml:471 cy-skeleton).'),
 }
 
