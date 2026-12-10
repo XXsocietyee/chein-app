@@ -50,8 +50,8 @@ struct CityTerritoryNoticeCard: View {
 
     var body: some View {
         if let territoryId = notice.territoryId {
-            Button { open(territoryId) } label: { card(chevron: true) }
-                .buttonStyle(QuestifyCardButtonStyle())
+            Button { open(territoryId) } label: { card(chevron: true).contentShape(Rectangle()) }
+                .buttonStyle(CYLiquidPressStyle())
                 .accessibilityHint(Text(verbatim: copy("打开这块地的地契", "Opens the place's deed")))
                 .accessibilityIdentifier("city.notice.\(notice.kind.rawValue.lowercased())")
         } else {

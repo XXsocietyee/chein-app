@@ -240,19 +240,13 @@ import UIKit
         }
         .frame(maxWidth: .infinity)
         if action.prominent {
-            // The island is always black and its body sets a white foreground, so the prominent pill pins its own
-            // pair: a white fill with black ink (the brand tint is near-white in dark mode and near-black in light).
-            Button(role: action.role) { center.perform(action) } label: { label.foregroundStyle(Color.black) }
-                .buttonStyle(.borderedProminent)
-                .tint(CYDS.Tone.onMedia)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
+            // Liquid Dark: the island is always black, so the prominent action is the white capsule with black ink.
+            Button(role: action.role) { center.perform(action) } label: { label }
+                .buttonStyle(.cyLiquid(.primary))
                 .accessibilityIdentifier("island.action.prominent")
         } else {
             Button(role: action.role) { center.perform(action) } label: { label }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
+                .buttonStyle(.cyLiquid(action.role == .destructive ? .destructive : .secondary))
                 .accessibilityIdentifier("island.action.secondary")
         }
     }

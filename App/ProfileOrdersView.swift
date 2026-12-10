@@ -134,6 +134,13 @@ struct ProfileOrdersView: View {
               lifecycleCoordinator.hasReviewedWriter || lifecycleCoordinator.canDispatch || lifecycleCoordinator.canSimulate else { return false }
         return order.cardPayNowShown || order.cardExitKey != nil
     }
+    /// 去发现: the injected discover route, else the root Home tab, else no action.
+    private var discoverAction: (() -> Void)? {
+        if let discoverRoutes { return { discoverRoutes() } }
+        guard rootTabSwitch.isAvailable else { return nil }
+        let tabs = rootTabSwitch
+        return { tabs(.home) }
+    }
     private var filterOwner: ProfileOrderFilterOwner {
         .init(readerID: ObjectIdentifier(reader), identity: reader.identity, isConfigured: reader.isConfigured)
     }
@@ -177,19 +184,12 @@ struct ProfileOrdersView: View {
                                 set: { filterSelection.choose($0, rendered: owner, current: filterOwner) }),
                                 isEmpty: false)
                         }
-                        ContentUnavailableView {
-                            Label("profile.orders.sourceEmpty", systemImage: "tray")
-                        } actions: { CYStateActions {
-                            if let discoverRoutes {
-                                Button("profile.orderParity.discover") { discoverRoutes() }
-                                    .buttonStyle(.cy(.primary))
-                                    .accessibilityIdentifier("profile.orders.discover")
-                            } else if rootTabSwitch.isAvailable {
-                                Button("profile.orderParity.discover") { rootTabSwitch(.home) }
-                                    .buttonStyle(.cy(.primary))
-                                    .accessibilityIdentifier("profile.orders.discover")
-                            }
-                        } }
+                        // Liquid Dark empty state (std-refs §10, ref 1685): outlined card, one secondary capsule.
+                        CYLiquidEmptyState(systemImage: "tray", title: "profile.orders.sourceEmpty",
+                                           actionTitle: "profile.orderParity.discover", showsOr: false,
+                                           actionIdentifier: "profile.orders.discover", action: discoverAction)
+                        .frame(minHeight: 360)
+                        .padding(.horizontal, CYDS.Space.pageX)
                         .padding(.top, CYDS.Space.x6)
                         .accessibilityIdentifier("profile.orders.empty")
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))

@@ -19,6 +19,9 @@
     "App/CityKit/CityMonoSheets.swift": {
       "dimmed overlay": "`.isModal` is VoiceOver containment on the City Monopoly confirm card (game skin, summary rows); the presentation and its scrim live in CityMonoScreen.swift (other lane) — follow-up there: present it with .cyFloatingDialog"
     },
+    "App/CityKit/CityRoamRootView.swift": {
+      "raw cover": "full-screen game surfaces (City Monopoly board, claim / dice / lost moments) own their gestures and close; the glass cover's drag-to-dismiss would cut a roll or claim short, and it has no item: variant"
+    },
     "App/ClubActivityReportView.swift": {
       "extra primary": "one primary per mutually exclusive state: report (target loaded), sign-in, retry (failure branches); back/dismiss actions are .secondary"
     },
@@ -43,6 +46,9 @@
     "App/ClubPublicActivityListView.swift": {
       "extra primary": "one primary per mutually exclusive state (empty-list 发布活动 vs the load-failure 登录)"
     },
+    "App/ClubSeriesOccurrenceBrowser.swift": {
+      "switch popup": "full-height page in a large sheet (club governance event); the segmented control is that page's filter, not pop-up steps"
+    },
     "App/ClubTerminalSessionView.swift": {
       "switch popup": "full-page governance browsers (NavigationStack with pushes, toolbar Close) presented as large sheets; the segmented control is the page's list filter, not pop-up steps"
     },
@@ -58,6 +64,9 @@
     },
     "App/IMConversationReadAllView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 登录 only when signed out, 全部已读 only in the signed-in review"
+    },
+    "App/IMConversationSafetyViews.swift": {
+      "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
     "App/JourneyNarrativeView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
@@ -114,6 +123,11 @@
     },
     "App/PlayDeviceTaskViews.swift": {
       "extra primary": "one primary per captured-evidence case (scan → 预览 / photo → 上传); switch cases never render together"
+    },
+    "App/PlayExperienceView.swift": {
+      "extra primary": "one host for several play modes: the stage-settlement sheet's 继续 (own presentation), the native city-run start/resume and the classic run start/resume are different flag paths / states, never on screen together",
+      "raw cover": "full-screen play surfaces: finish / medal / finale results, the lead gather curtain (pull-to-refresh) and the cast opening flow; the glass cover's simultaneous drag-to-dismiss would swallow pull-to-refresh and cut the finish short",
+      "switch popup": "the play-tools sheet is a NavigationStack menu with detents + grabber (PlayToolsAndLeadSheetView); the segmented control is the 背包 page pushed inside it, not pop-up paging"
     },
     "App/PlayJourneyContentViews.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): unknown-state recover vs settle; reroll beside settle is .secondary"
@@ -175,6 +189,9 @@
     },
     "App/TeamReportReasonSheet.swift": {
       "extra primary": "one primary per mutually exclusive state (result receipt vs signed-out 登录 are different `switch state` cases)"
+    },
+    "App/TemplateAdditionalSampleBrowserView.swift": {
+      "switch popup": "full-height creator rehearsal sheet (large detent + grabber); the segmented control is the rehearsed sample's success/failure input, not pop-up paging"
     },
     "App/TemplateAuthoringView.swift": {
       "extra primary": "one primary per mutually exclusive state (sign-in when signed out; 继续 on the name step; 发布 on the edit step) — merchant/creator screen",

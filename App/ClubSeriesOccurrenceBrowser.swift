@@ -283,7 +283,7 @@ import UIKit
                         }.frame(maxWidth: .infinity, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("club.occurrences.row.\(row.id)")
-                        Divider()
+                            .padding(.bottom, 4) // Liquid Dark: rows are separated by spacing, not dividers
                     }
                 }
                 if model.failure != .forbidden {

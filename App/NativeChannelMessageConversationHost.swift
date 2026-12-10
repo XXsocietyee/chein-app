@@ -493,6 +493,7 @@ import SwiftUI
                 }
             }
         }
+        .scrollContentBackground(.hidden) // the Liquid canvas of `nativeChannelScreen()` shows through
         .nativeChannelScreen()
         .navigationTitle(Text("d7.channelChat.photo")).navigationBarTitleDisplayMode(.inline)
         .onAppear { model.observe() }

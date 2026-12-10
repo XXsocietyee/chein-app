@@ -123,7 +123,7 @@ struct ProfileParticipantsView: View {
                                 Button("participant.list.deleteShort", role: .destructive) { deleting = ParticipantRowTarget(id: card.id) } // MP address.wxml 删除
                                     .accessibilityIdentifier("participant.list.delete.\(card.id)")
                                 Button("participant.list.editShort") { editing = ParticipantRowTarget(id: card.id) } // MP address.wxml 编辑
-                                    .tint(.blue).accessibilityIdentifier("participant.list.edit.\(card.id)")
+                                    .tint(CYDS.Tone.link).accessibilityIdentifier("participant.list.edit.\(card.id)")
                             }
                         }
                     }

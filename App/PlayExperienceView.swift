@@ -298,7 +298,11 @@ struct PlayThemeMusicKey: Equatable {
                 .cyDomainSheet(detents: [.half, .full])
                 .cyThemePlay(themeFacts?.look)
         }
-        .sheet(isPresented: $showPlayTools) { playToolsSheet.cyPlayerSheetGlass().cyLookSheetSurface().cyThemePlay(themeFacts?.look) }
+        .sheet(isPresented: $showPlayTools) {
+            // PlayToolsAndLeadSheetView sets the medium / large detents and the grabber itself.
+            playToolsSheet
+                .cyPlayerSheetGlass().cyLookSheetSurface().cyThemePlay(themeFacts?.look)
+        }
         .modifier(PlayToolsLeadConfirm(model: model, intent: $toolsLeadIntent))
         // G8 tools_popups #19: the reader's 线索册 reads the run's personal backpack clues.
         .environment(\.playClueBackpack, backpackModel)
@@ -627,8 +631,9 @@ struct PlayThemeMusicKey: Equatable {
                                 onRefresh: { Task { await model.load() } }
                             )
                         )
+                        // The status card above carries the white primary CTA; this stays the secondary capsule (v3 §5).
                         Button("referenceTask.open") { selectedNode = id }
-                            .buttonStyle(.cy(.primary))
+                            .buttonStyle(.cy(.secondary))
                             .accessibilityIdentifier("referenceTask.open")
                     }
                     .listRowBackground(Color.clear)
@@ -1517,7 +1522,8 @@ struct PlayThemeMusicKey: Equatable {
                             .cyIconSwap(value: model.clock.phase == .running)
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cyPrimary).disabled(!model.canManageRun)
+                    // Pause is the secondary capsule, as in `cityRunPrimary`; start / resume is the primary.
+                    .buttonStyle(.cy(.secondary)).disabled(!model.canManageRun)
                     .pageTemplateControl(label: Text("playx.run.pause"), traits: .isButton)
                     .accessibilityIdentifier("playx.run.pause")
                 } else if model.clock.phase != .ended {
@@ -2816,8 +2822,9 @@ struct PlayLeadGatherBlock: View {
                                 LeadMemberActionsSection(activityID: activityID, meArrived: false, showsBroadcast: false,
                                                          reload: { Task { await model.loadLead(context: model.interactionContext) } })
                             } else {
+                                // A leader who has not arrived sees 开始 as the one primary; 我已到达 is then secondary.
                                 Button("playx.lead.arrive") { context = model.interactionContext; pending = .arrive }
-                                    .buttonStyle(CYPillButtonStyle(style: .primary, fullWidth: true))
+                                    .buttonStyle(CYPillButtonStyle(style: lead.isLeader ? .secondary : .primary, fullWidth: true))
                                     .disabled(!model.canWrite || model.leaderOutcomeUnknown)
                                     .accessibilityIdentifier("playx.lead.curtain.arrive")
                             }
@@ -2943,6 +2950,7 @@ extension PlayExperienceView {
                     NavigationStack {
                         CastPlaybillView(config: config, profile: castModel?.profile, routeName: model.snapshot?.result.topicName, reopened: true, start: { showingCastRoster = false })
                     }
+                    .cySheet()
                 }
             }
     }
