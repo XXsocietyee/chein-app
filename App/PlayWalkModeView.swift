@@ -144,7 +144,7 @@ struct PlayWalkChapter: Equatable {
         }
         .padding(CYSpacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(ColorCYDS.Tone.onMedia.opacity(0.06), in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+        .background(CYDS.Tone.onMedia.opacity(0.06), in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
     }
 
     private func nextStop(_ stop: PlayHUDNextStop) -> some View {
