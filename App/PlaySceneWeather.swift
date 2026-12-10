@@ -56,7 +56,7 @@ struct PlayWeatherEventsSection: View {
             if snapshot.sourceStatus == .fallbackUnknown {
                 Label(LocalizedStringKey("weather.events.sourceUnknown"), systemImage: "exclamationmark.triangle")
                     .cyText(.meta)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(CYDS.Tone.text2)
                     .accessibilityIdentifier("play.weather.sourceUnknown")
             }
         } header: {
@@ -89,7 +89,7 @@ private struct PlayWeatherEventRow: View {
                     .cyText(.meta)
                     .foregroundStyle(event.active ? CYColor.successText : CYColor.textSecondary)
                 if let reason = event.active ? event.reason : (event.lockReason ?? event.reason) {
-                    Text(verbatim: reason).cyText(.meta).foregroundStyle(.secondary)
+                    Text(verbatim: reason).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                 }
             }
         }
@@ -131,6 +131,8 @@ private struct PlayWeatherEventsSheet: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .cyLiquidCanvas()
             .navigationTitle(Text("weather.events.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -139,6 +141,6 @@ private struct PlayWeatherEventsSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .cySheet()
     }
 }

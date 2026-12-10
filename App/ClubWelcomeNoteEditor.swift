@@ -30,12 +30,12 @@ import SwiftUI
                         Text(verbatim: locale.pick("入会欢迎语", "Welcome message"))
                         Text(verbatim: welcomeNoteText)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(CYDS.Tone.text2)
                             .multilineTextAlignment(.leading)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Text(verbatim: welcomeNoteIsSet ? locale.pick("修改", "Edit") : locale.pick("去写", "Write"))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(CYDS.Tone.text2)
                 }
             }
             .disabled(!enabled || !club.isOwner || identity == nil || access.identity != identity)
@@ -181,8 +181,9 @@ import SwiftUI
                 Text(locale.pick("登录已失效或你已不是主理人，这次修改没有保存。请重新登录后再试。", "Your sign-in expired or you're no longer the owner, so this change wasn't saved. Sign in again and retry."))
                     .cyText(.bodyCompact).foregroundStyle(CYDS.Tone.danger)
                 if rootSignIn.isAvailable {
+                    // v3 §5: the floating Save stays the one white primary; signing in again is the secondary.
                     Button("mp.common.signIn") { retire(); dismiss(); rootSignIn() }
-                        .buttonStyle(.cy(.primary, fullWidth: true))
+                        .buttonStyle(.cy(.secondary, fullWidth: true))
                         .accessibilityIdentifier("club.welcome.signIn")
                 }
             }

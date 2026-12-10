@@ -10,6 +10,9 @@
     "App/CityKit/CityMonoScreen.swift": {
       "raw cover": "City Monopoly game moments (throwable die, claim celebration) are full-screen game surfaces that own their drag gestures; the glass cover's drag-to-dismiss would steal the dice flick"
     },
+    "App/CityKit/CityMonoSheets.swift": {
+      "dimmed overlay": "`.isModal` is VoiceOver containment on the City Monopoly confirm card (game skin, summary rows); the presentation and its scrim live in CityMonoScreen.swift (other lane) — follow-up there: present it with .cyFloatingDialog"
+    },
     "App/ClubDetailView.swift": {
       "extra primary": "burn6: header CTA — signed-out 加入 vs signed-in 申请 / 加入 are if/else branches; one primary renders"
     },
@@ -79,6 +82,9 @@
     "App/PlayAudioClipView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together)"
     },
+    "App/PlayDeviceTaskViews.swift": {
+      "extra primary": "one primary per captured-evidence case (scan → 预览 / photo → 上传); switch cases never render together"
+    },
     "App/PlayKitLegacyViews.swift": {
       "extra primary": "burn6: slow task if/else — 开始 / 领取 are separate states; one primary per state"
     },
@@ -96,6 +102,9 @@
     },
     "App/ProjectNodeTemplateCreationField.swift": {
       "switch popup": "hosts the full-height TemplateAuthoringView editor in a NavigationStack; its intro/name/edit steps are page states, not a switching pop-up card"
+    },
+    "App/RoamExplorationExportView.swift": {
+      "extra primary": "分享 needs phase == .complete (fileForDelivery), 读取下一块 needs phase != .complete; never on screen together"
     },
     "App/RoamStampCameraView.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): 存入集邮册 only while a photo is pending, 兑换 only after the stamp is created",
@@ -119,6 +128,9 @@
     },
     "App/TicketPassPresentView.swift": {
       "hand close": "full-height cover: the 48 pt glass ✕ is the std-refs §1 chrome for covers"
+    },
+    "App/TicketPassSheet.swift": {
+      "extra primary": "one primary per mutually exclusive phase: 开始游戏 under a loaded pass, 登录 on the signed-out failure, 去探索/全部票券 on the empty list (switch branches never render together)"
     },
     "App/TicketWalletDetailView.swift": {
       "raw cover": "TicketPassPresentView is the full-height pass cover (its 48 pt glass ✕ is already allowed there) and keeps the hero zoom, which needs the cover's root view"

@@ -88,13 +88,21 @@ private struct RoamFinishReportHaptic: ViewModifier {
         if let mistResult, let mistModel {
             MistSettleView(result: mistResult, mist: mistModel, canShare: report.record != nil,
                            onShare: { showShare = true }, onDone: { dismiss() })
-                .cySheet(isPresented: $showShare) {
-                    Group { if let record = report.record { NavigationStack { RoamHistoryShareView(record: record, reader: history) } } }
-                        .cySheet(detents: [.large])
-                }
+                .cyCardSheet(isPresented: $showShare, expandable: true) { shareCard }
                 .cyDomainScreen(.player)
         } else {
             reportBody
+        }
+    }
+
+    /// The walk's share poster in a floating card (nil record: nothing to share, the card stays empty and closes).
+    @ViewBuilder private var shareCard: some View {
+        if let record = report.record {
+            CYFloatingCard {
+                NavigationStack { RoamHistoryShareView(record: record, reader: history) }
+            } footer: {
+                EmptyView()
+            }
         }
     }
 
@@ -112,7 +120,7 @@ private struct RoamFinishReportHaptic: ViewModifier {
                 grid.padding(.top, CYSpacing.xl)
                 if report.historyIncomplete {
                     Text("roam.finish.resultIncomplete")
-                        .cyText(.bodyCompact).foregroundStyle(.secondary)
+                        .cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, CYSpacing.lg)
                         .accessibilityIdentifier("roam.finishReport.incomplete")
@@ -136,8 +144,8 @@ private struct RoamFinishReportHaptic: ViewModifier {
             .padding(.horizontal, CYSpacing.lg)
             .padding(.bottom, CYSpacing.xl)
         }
-        // native-r3-b: system background — the semantic text colours above were unreadable on forced black in light mode.
-        .background(.background)
+        // Liquid Dark (v3 §11): black canvas + the warm ambient glow; `cyPlainPlayer()` below keeps the scheme dark.
+        .cyLiquidCanvas()
         .safeAreaInset(edge: .bottom) { bottomBar }
         // OWNER RULE 2: inline nav bar, system back kept; the actions live in the bottom bar (P30).
         .toolbar(.visible, for: .navigationBar)
@@ -147,13 +155,17 @@ private struct RoamFinishReportHaptic: ViewModifier {
         .cyPlainPlayer()
         // G11 §6.10: the screen edge glow marks the finish moment (refs-1201/edgeglow.jpg).
         .cyEdgeGlow(trigger: finishGlowTrigger, color: CYDS.Tone.success)
-        .cySheet(isPresented: $showShare) {
-            Group { if let record = report.record { NavigationStack { RoamHistoryShareView(record: record, reader: history) } } }
-                .cySheet(detents: [.large])
-        }
-        .cySheet(item: $selectedMedal) { medal in
-            Group { NavigationStack { RoamMedalShareView(selection: medal, reader: history) } }
-                .cySheet(detents: [.large])
+        // v3 §10.1: the share pages switch poster styles with a segmented control, so they open as floating cards
+        // that grow into a page.
+        .cyCardSheet(isPresented: $showShare, expandable: true) { shareCard }
+        .cyCardSheet(isPresented: Binding(get: { selectedMedal != nil }, set: { if !$0 { selectedMedal = nil } }), expandable: true) {
+            if let medal = selectedMedal {
+                CYFloatingCard {
+                    NavigationStack { RoamMedalShareView(selection: medal, reader: history) }
+                } footer: {
+                    EmptyView()
+                }
+            }
         }
         .cySheet(isPresented: $showStampPrinter) {
             RoamFinishStampPrinterSheet(
@@ -259,7 +271,7 @@ private struct RoamFinishReportHaptic: ViewModifier {
         case .unknown:
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 Text("roam.finish.eventUnknown.title").cyText(.bodyMedium)
-                Text("roam.finish.eventUnknown.body").cyText(.bodyCompact).foregroundStyle(.secondary)
+                Text("roam.finish.eventUnknown.body").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
@@ -268,7 +280,7 @@ private struct RoamFinishReportHaptic: ViewModifier {
         case .failed:
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 Text("roam.finish.eventFailed.title").cyText(.bodyMedium)
-                Text("roam.finish.eventFailed.body").cyText(.bodyCompact).foregroundStyle(.secondary)
+                Text("roam.finish.eventFailed.body").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text2)
                     .fixedSize(horizontal: false, vertical: true)
                 if let onRetryEventReport {
                     Button("roam.finish.eventFailed.retry", action: onRetryEventReport)

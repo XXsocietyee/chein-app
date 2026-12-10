@@ -125,7 +125,7 @@ import MapKit
                 Section {
                     // MP index.wxml:25-29 order: date eyebrow → title → result word.
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: dateAndPlace).font(.subheadline).foregroundStyle(.secondary)
+                        Text(verbatim: dateAndPlace).font(.subheadline).foregroundStyle(CYDS.Tone.text2)
                             .accessibilityIdentifier("nativeR2.city.finish.datePlace")
                         Text(verbatim: recordTitle ?? appLocalized(String.LocalizationValue(titleKey), locale: locale))
                             .font(.title2.bold())
@@ -136,7 +136,7 @@ import MapKit
                                 .accessibilityIdentifier("nativeR2.city.finish.result")
                         }
                         if !subtitle.isEmpty {
-                            Text(verbatim: subtitle).font(.subheadline).foregroundStyle(.secondary)
+                            Text(verbatim: subtitle).font(.subheadline).foregroundStyle(CYDS.Tone.text2)
                         }
                     }
                     .padding(.vertical, 4)
@@ -147,13 +147,13 @@ import MapKit
                                   alignment: .leading, spacing: 12) {
                             ForEach(metrics) { metric in
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(LocalizedStringKey(metric.id)).font(.caption).foregroundStyle(.secondary)
+                                    Text(LocalizedStringKey(metric.id)).font(.caption).foregroundStyle(CYDS.Tone.text2)
                                     Text(verbatim: revealed ? metric.value : Self.zeroed(metric.value))
                                         .font(.title2.bold().monospacedDigit())
                                         .lineLimit(1).minimumScaleFactor(0.7)
                                         .nativeR2RollingNumber(revealed ? 1 : 0)
                                     if let best = metric.personalBest {
-                                        Text("playx.finish.puzzleBest \(best)").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                                        Text("playx.finish.puzzleBest \(best)").font(.caption).foregroundStyle(CYDS.Tone.text2).monospacedDigit()
                                     }
                                 }
                                 .accessibilityElement(children: .ignore)
@@ -170,7 +170,7 @@ import MapKit
                         VStack(alignment: .leading, spacing: 4) {
                             if let title = gameEnding.title { Text(verbatim: title).font(.headline) }
                             if let summary = gameEnding.summary {
-                                Text(verbatim: summary).font(.body).foregroundStyle(.secondary)
+                                Text(verbatim: summary).font(.body).foregroundStyle(CYDS.Tone.text2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
@@ -243,6 +243,8 @@ import MapKit
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .cyLiquidCanvas()
             .task { await model.loadMilestone() }
             .navigationTitle(Text(LocalizedStringKey(titleKey)))
             .navigationBarTitleDisplayMode(.inline)
@@ -274,6 +276,7 @@ import MapKit
                     saveKey: "playerShare.session.save",
                     backKey: "nativeR2.city.done"
                 )
+                .cySheet(detents: [.large])
             }
         }
     }
@@ -289,11 +292,11 @@ import MapKit
                             HStack(spacing: 6) {
                                 if let from = row.fromName {
                                     Text(verbatim: from)
-                                    Image(systemName: "arrow.right").font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+                                    Image(systemName: "arrow.right").font(.caption).foregroundStyle(CYDS.Tone.text2).accessibilityHidden(true)
                                 }
                                 Text(verbatim: row.toName ?? "—")
                             }
-                            if let time = row.time { Text(verbatim: time).font(.caption).foregroundStyle(.secondary).monospacedDigit() }
+                            if let time = row.time { Text(verbatim: time).font(.caption).foregroundStyle(CYDS.Tone.text2).monospacedDigit() }
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -377,7 +380,7 @@ import MapKit
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: medal.name).font(.headline)
                 if let subtitle = medal.subtitle, !subtitle.isEmpty {
-                    Text(verbatim: subtitle).font(.subheadline).foregroundStyle(.secondary)
+                    Text(verbatim: subtitle).font(.subheadline).foregroundStyle(CYDS.Tone.text2)
                 }
             }
             Spacer(minLength: CYSpacing.sm)
@@ -481,7 +484,7 @@ import MapKit
                 if model.leaderboardUnavailable, !loadingBoard {
                     Text("playx.leaderboard.unavailable")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .accessibilityIdentifier("playx.leaderboard.unavailable")
                 }
                 Button {
@@ -519,7 +522,7 @@ import MapKit
             }
             if mine { Image(systemName: "person.fill").foregroundStyle(.tint).accessibilityHidden(true) }
             Spacer()
-            Text(verbatim: String(score)).monospacedDigit().foregroundStyle(.secondary)
+            Text(verbatim: String(score)).monospacedDigit().foregroundStyle(CYDS.Tone.text2)
         }
     }
 }
@@ -539,7 +542,7 @@ struct CityOrientationScoreRank: Equatable {
         Section("playMilestone.section") {
             VStack(alignment: .leading, spacing: CYSpacing.sm) {
                 Text(verbatim: milestone.title).font(.body.weight(.medium))
-                Text(verbatim: milestone.nextText).font(.subheadline).foregroundStyle(.secondary)
+                Text(verbatim: milestone.nextText).font(.subheadline).foregroundStyle(CYDS.Tone.text2)
                 ProgressView(value: Double(milestone.progress), total: 100)
                     .tint(CYColor.brand)
                     .accessibilityHidden(true)

@@ -80,7 +80,7 @@ struct TopicBrowserView: View {
                     } else if !pagination.hasMore && !pagination.rows.isEmpty && failedPage == nil && issue == nil && !loading {
                         Text(verbatim: HomeIndexParityPresentation.noMoreFooterCopy(locale: locale))
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(CYDS.Tone.text2)
                             .frame(maxWidth: .infinity, alignment: .center)
                             .accessibilityIdentifier("topic.noMore")
                             .listRowBackground(Color.clear)
@@ -133,7 +133,7 @@ struct TopicBrowserView: View {
                     if maps == nil { placeRow(place) }
                 }
             }
-            .buttonStyle(QuestifyCardButtonStyle())
+            .buttonStyle(CYPressableStyle())
             .questifyHidesLinkIndicator()
             .accessibilityIdentifier("topic.row.\(item.id)")
             if let maps, let place {
@@ -207,7 +207,7 @@ struct TopicBrowserView: View {
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)
         } label: {
-            Text(label).foregroundStyle(.secondary)
+            Text(label).foregroundStyle(CYDS.Tone.text2)
         }
         .font(.subheadline)
         .accessibilityElement(children: .combine)
