@@ -73,12 +73,14 @@ import SwiftUI
                 OrientLobbySignedOutState(signIn: signInAction, actionID: "orientLobby.signIn.action")
                     .accessibilityIdentifier("orientLobby.signIn")
             case .failed:
-                ContentUnavailableView {
-                    Label("orientLobby.failed", systemImage: "exclamationmark.triangle")
-                } actions: { CYStateActions {
-                    Button("action.retry") { Task { await load() } }
-                } }
-                .accessibilityIdentifier("orientLobby.failed").listRowBackground(Color.clear)
+                // MP lobby openError: one row, 加载失败 · 轻点重试. The row is the retry.
+                Button { Task { await load() } } label: {
+                    Text("orientLobby.failed")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .multilineTextAlignment(.center)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("orientLobby.failed")
             case .loaded(let teams):
                 let open = filtered(teams)
                 if open.isEmpty {

@@ -36,8 +36,14 @@ import SwiftUI
                                           actionID: "orientLobby.signIn.action")
                     .accessibilityIdentifier("orientLobby.signIn")
             case .failed:
-                CYEmptyState(systemImage: "exclamationmark.triangle", "orientLobby.failed", messageIdentifier: "orientLobby.failed",
-                             actionTitle: "action.retry", actionIdentifier: "orientLobby.retry", kind: .failure) { Task { await load() } }
+                // MP lobby openError: one row, 加载失败 · 轻点重试. The row is the retry.
+                Button { Task { await load() } } label: {
+                    Text("orientLobby.failed")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .multilineTextAlignment(.center)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("orientLobby.failed")
             case .loaded(let teams):
                 let open = teams.filter { team in
                     guard let max = team.maxMembers, max > 0, let joined = team.joinedCount else { return true }

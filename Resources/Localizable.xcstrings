@@ -205252,7 +205252,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "队伍没能读到 · 点按重试"
+            "value" : "队伍获取失败 · 轻点重试"
           }
         }
       }
@@ -219554,7 +219554,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "加载失败"
+            "value" : "加载失败 · 轻点重试"
           }
         }
       }
