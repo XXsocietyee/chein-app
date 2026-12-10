@@ -80,7 +80,9 @@ private struct ProfileFavoriteRemovalLifecycleEvidence: ViewModifier {
                 opener
             }
         }
-        .cySheet(isPresented: $showChoice, onDismiss: choiceDismissed) { choiceSheet }
+        .confirmationDialog(Text(verbatim: appLocalized("square.cloud.postActions", locale: locale)),
+                            isPresented: $showChoice, titleVisibility: .visible) { choiceActions }
+        .onChange(of: showChoice) { _, shown in if !shown { choiceDismissed() } }
         .cyToast(message: $failure, tone: .warning)
         .onAppear { lifecycle.record("entryHost.appeared", scene: scenePhase, presentation: active, controller: controller) }
         .onChange(of: scope) { _, _ in
@@ -115,18 +117,12 @@ private struct ProfileFavoriteRemovalLifecycleEvidence: ViewModifier {
                 .modifier(ProfileFavoriteRemovalLifecycleEvidence(diagnostics: lifecycle))
         }
     }
-    private var choiceSheet: some View {
-        CYOptionSheet(
-            title: appLocalized("square.cloud.postActions", locale: locale),
-            items: [CYOptionSheetItem(
-                id: "remove",
-                title: appLocalized("square.cloud.removeBookmark", locale: locale),
-                identifier: "profile.favoriteRemoval.confirm"
-            )],
-            closeIdentifier: "profile.favoriteRemoval.close",
-            onSelect: { _ in commit() },
-            onClose: { showChoice = false }
-        )
+    /// Native action list (§7): the one 取消收藏 row, then 取消.
+    @ViewBuilder private var choiceActions: some View {
+        Button("square.cloud.removeBookmark") { commit() }
+            .accessibilityIdentifier("profile.favoriteRemoval.confirm")
+        Button("common.cancel", role: .cancel) { showChoice = false }
+            .accessibilityIdentifier("profile.favoriteRemoval.close")
     }
     private func open() {
         lifecycle.record("entry.tap", scene: scenePhase, presentation: active, controller: controller)
