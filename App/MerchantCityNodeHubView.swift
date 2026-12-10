@@ -46,6 +46,26 @@ struct MerchantCityNodeInlineError: View {
     }
 }
 
+/// MP no-permission CTA (`merchant-no-permission.followDenyCta`): 申请入驻 for an inactive merchant identity,
+/// 返回 for an active member without the role. The apply action keeps its own probe and gate.
+struct MerchantCityNodeDenyAction: View {
+    let identifier: String
+    @Environment(\.merchantIdentityInactive) private var probe
+    @Environment(\.dismiss) private var dismiss
+    @State private var inactive: Bool?
+    var body: some View {
+        VStack(spacing: 12) {
+            MerchantInactiveApplyAction(identifier: identifier)
+            if inactive == false {
+                Button { dismiss() } label: { Text("merchant.gate.back").frame(minHeight: CYSpacing.minTouchTarget) }
+                    .buttonStyle(.cy(.secondary, .l))
+                    .accessibilityIdentifier(identifier + ".back")
+            }
+        }
+        .task { inactive = await probe?() ?? false }
+    }
+}
+
 /// Native counterpart of mini `pages/merchant/citynode/index` (成为节点).
 @MainActor struct MerchantCityNodeHubView: View {
     private struct Poster: Identifiable, Equatable {
@@ -115,14 +135,12 @@ struct MerchantCityNodeInlineError: View {
         .onChange(of: c.isCurrent) { _, current in if !current { retirePoster() } }
         .onChange(of: canVerify) { _, allowed in if !allowed { retirePoster() } }
         .cyToast(verbatimMessage: $toast, tone: .info, duration: CYMotion.Duration.toastUndo)
-        .cyModalConfirm(
-            isPresented: showsInfo,
+        // MP cy-info-pop 节点是什么: a compact "Got it" explainer (tier-2 inset sheet), not a confirm dialog.
+        .cyRevolutBottomInfoCard(
+            isPresented: $showsInfo,
             title: MerchantCityNodeCopy.string("merchantCityNode.info.title"),
             message: MerchantCityNodeCopy.string("merchantCityNode.info.body"),
-            confirmTitle: MerchantCityNodeCopy.string("merchantCityNode.action.ok"),
-            showCancel: false,
-            onCancel: { showsInfo = false },
-            onConfirm: { showsInfo = false }
+            confirmTitle: MerchantCityNodeCopy.string("merchantCityNode.action.ok")
         )
         .cyModalConfirm(
             isPresented: c.isCurrent && c.review != nil && !showsClaim,
@@ -160,7 +178,10 @@ struct MerchantCityNodeInlineError: View {
     }
 
     @ViewBuilder private var content: some View {
-        if c.isCurrent, let snapshot = c.snapshot { ready(snapshot) }
+        if c.isCurrent, c.snapshot != nil, canManageProjects == false, !canVerify {
+            // MP: an active member with neither 节点管理 nor 核销 lands on the no-permission state.
+            state(title: "merchantCityNode.permission.title", sub: MerchantCityNodeCopy.string("merchantCityNode.permission.sub"), identifier: "cityNodeHub.noPermission", retry: false)
+        } else if c.isCurrent, let snapshot = c.snapshot { ready(snapshot) }
         else if c.busy || c.loadedScope != service.scope {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(0..<2, id: \.self) { _ in RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous).fill(.quaternary).frame(height: 88) }
@@ -182,15 +203,17 @@ struct MerchantCityNodeInlineError: View {
                 Button { Task { await reload() } } label: { MerchantCityNodeCopy.text("merchantCityNode.action.retry") }
                     .buttonStyle(.cy(.primary, .l)).accessibilityIdentifier("cityNodeHub.retry")
             } else {
-                // MC8-24-7: MP 申请入驻 when the merchant identity is not active yet.
-                MerchantInactiveApplyAction(identifier: "cityNodeHub.apply")
+                // MC8-24-7: MP 申请入驻 when the merchant identity is not active yet; 返回 for an active member.
+                MerchantCityNodeDenyAction(identifier: "cityNodeHub.apply")
             }
         }.frame(maxWidth: .infinity).padding(.vertical, 40).accessibilityElement(children: .contain).accessibilityIdentifier(identifier)
     }
 
     @ViewBuilder private func ready(_ s: MerchantContentSnapshot) -> some View {
         let p = MerchantCityNodeHubProjection(list: s.value)
-        intro(p.quota)
+        // MP: the intro card, 我的节点 header and list only render with 节点管理; a verifier sees 扫码核销 alone.
+        let manages = canManageProjects != false
+        if manages { intro(p.quota) }
         if !writesOpen, canManageProjects != false {
             Label { Text("merchantCoop.cityNode.writesClosed") } icon: { Image(systemName: "info.circle") }
                 .cyText(.meta).foregroundStyle(CYColor.textSecondary)
@@ -216,12 +239,14 @@ struct MerchantCityNodeInlineError: View {
                 }.buttonStyle(.cy(.secondary, .l)).accessibilityIdentifier("cityNodeHub.scan")
             }
         }
-        HStack(alignment: .firstTextBaseline) {
-            MerchantCityNodeCopy.text("merchantCityNode.section.title").cyText(.sectionTitle)
-                .accessibilityAddTraits(.isHeader)
-            Spacer()
-            Text(verbatim: MerchantCityNodeCopy.format("merchantCityNode.section.count", p.itemCount)).cyText(.bodyCompact).foregroundStyle(.secondary)
-                .accessibilityIdentifier("cityNodeHub.count")
+        if manages {
+            HStack(alignment: .firstTextBaseline) {
+                MerchantCityNodeCopy.text("merchantCityNode.section.title").cyText(.sectionTitle)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Text(verbatim: MerchantCityNodeCopy.format("merchantCityNode.section.count", p.itemCount)).cyText(.bodyCompact).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("cityNodeHub.count")
+            }
         }
         if c.locked {
             VStack(alignment: .leading, spacing: 6) {
@@ -231,20 +256,23 @@ struct MerchantCityNodeInlineError: View {
                     .cyText(.bodyMedium).disabled(c.busy).accessibilityIdentifier("cityNodeHub.readback")
             }.padding(10).background(CYColor.warningSoft, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)).accessibilityIdentifier("cityNodeHub.locked")
         }
-        ForEach(p.applications) { applicationRow($0) }
-        if p.isEmpty {
-            VStack(spacing: 10) {
-                // Image parity: MP cy-empty kind="empty" → the shared MP empty art (MPAsset.EmptyState).
-                CYEmptyIllustration(kind: .generic, size: 96)
-                MerchantCityNodeCopy.text("merchantCityNode.empty.title").cyText(.cardTitle)
-                MerchantCityNodeCopy.text("merchantCityNode.empty.sub").font(.subheadline).foregroundStyle(.secondary)
+        if manages {
+            ForEach(p.applications) { applicationRow($0) }
+            if p.isEmpty {
+                // MP cy-empty kind="empty" (还没有节点 + 投放节点 CTA): the shared empty state with the MP empty art ("tray").
+                // Its CTA stays secondary: 投放节点 above is the screen's one primary.
                 if p.showsEmptyPlacementAction && showsProjectActions {
-                    Button { goCreate(p.quota) } label: { MerchantCityNodeCopy.text("merchantCityNode.place.action") }
-                        .buttonStyle(.cy(.primary, .l)).accessibilityIdentifier("cityNodeHub.empty.place")
+                    CYEmptyState(systemImage: "tray", LocalizedStringKey("merchantCityNode.empty.title"), tableName: MerchantCityNodeCopy.table,
+                                 detail: LocalizedStringKey("merchantCityNode.empty.sub"), messageIdentifier: "cityNodeHub.empty",
+                                 actionTitle: LocalizedStringKey("merchantCityNode.place.action"), actionIdentifier: "cityNodeHub.empty.place",
+                                 action: { goCreate(p.quota) })
+                } else {
+                    CYEmptyState(systemImage: "tray", LocalizedStringKey("merchantCityNode.empty.title"), tableName: MerchantCityNodeCopy.table,
+                                 detail: LocalizedStringKey("merchantCityNode.empty.sub"), messageIdentifier: "cityNodeHub.empty")
                 }
-            }.frame(maxWidth: .infinity).padding(.vertical, 28).accessibilityElement(children: .contain).accessibilityIdentifier("cityNodeHub.empty")
+            }
+            ForEach(p.nodes) { nodeRow($0) }
         }
-        ForEach(p.nodes) { nodeRow($0) }
     }
 
     @ViewBuilder private func intro(_ quota: MerchantCityQuota) -> some View {
@@ -269,6 +297,9 @@ struct MerchantCityNodeInlineError: View {
                 Text(verbatim: quotaLine(quota)).cyText(.bodyCompact).foregroundStyle(.secondary).accessibilityIdentifier("cityNodeHub.quota")
             }
         }
+        // MP .cn-intro: the intro + quota sit in one grouped card above 投放节点.
+        .padding().frame(maxWidth: .infinity, alignment: .leading)
+        .background(CYColor.bgSurface, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
     }
 
     private func quotaLine(_ quota: MerchantCityQuota) -> String {
@@ -444,10 +475,9 @@ struct MerchantCityNodeInlineError: View {
         if cc.isCurrent, let snapshot = cc.snapshot {
             if let rows = MerchantCityClaimableProjection.rows(snapshot.value["rows"]) {
                 if rows.isEmpty {
-                    VStack(spacing: 8) {
-                        Image(systemName: "tray").accessibilityHidden(true).font(.largeTitle).foregroundStyle(.secondary)
-                        MerchantCityNodeCopy.text("merchantCityNode.claim.empty").cyText(.cardTitle)
-                    }.frame(maxWidth: .infinity).padding(.vertical, 32).accessibilityIdentifier("cityNodeHub.claim.empty")
+                    // MP cy-empty 还没有可认领的节点 (no CTA).
+                    CYEmptyState(systemImage: "tray", LocalizedStringKey("merchantCityNode.claim.empty"), tableName: MerchantCityNodeCopy.table,
+                                 messageIdentifier: "cityNodeHub.claim.empty")
                 }
                 ForEach(rows) { claimRow($0) }
             } else {

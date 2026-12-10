@@ -26,8 +26,10 @@ struct MerchantOperationsHomeView: View {
         ("merchant.decor.section.character", [.character, .assets]),
         ("merchant.decor.section.coop", [.cooperation, .cityNodes, .templates]),
     ]
-    /// Source places 常备权益 in the brand card, next to 口碑.
+    /// 常备权益 stays in the brand card (not a pp4 row).
     private static let perksGroupIndex = 1
+    /// MP coop view lists 口碑 in 合作经营, after 承接设置.
+    private static let reviewsGroupIndex = 4
     var body: some View {
         let readPermit = readLifetime.permit
         List {
@@ -56,40 +58,24 @@ struct MerchantOperationsHomeView: View {
                 if !reader.canSave && access.identity.active {
                     CloseW5dGatedNotice(message: "merchant.decor.save.gated")
                 }
+                // pp4 12-10: MP decor home opens on the store card (营业中 / 已打烊 switch, then 看公开主页) above the entry cards.
+                if access.allows(.businessStatus) {
+                    Section { entry(.businessStatus, access: access) }
+                }
                 // MC8-19-1: MP 看公开主页 under the store header.
                 MerchantDecorPublicHomeRow(access: access)
                 ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
                     let visible = group.destinations.filter { access.allows($0) }
+                    let listed = visible.filter { $0 != .businessStatus }
+                    // pp4 12-10: MP 合作经营 order — 承接设置, 口碑, 升级权益, then 成为城市节点 (templates stay last).
+                    let trailing = listed.filter { $0 == .cityNodes || $0 == .templates }
+                    let leading = listed.filter { $0 != .cityNodes && $0 != .templates }
                     let perks = index == Self.perksGroupIndex && access.identity.active ? perkTemplatesDestination : nil
-                    // MC9-19-4: 口碑 for any operator holding merchant:marketing:read, and for the owner.
-                    let reviews = index == Self.perksGroupIndex && (access.marketingRead || access.identity.isOwner) ? reviewsDestination : nil
-                    if !visible.isEmpty || perks != nil || reviews != nil {
+                    // MC9-19-4: 口碑 for any operator holding merchant:marketing:read, and for the owner (MP: in 合作经营).
+                    let reviews = index == Self.reviewsGroupIndex && (access.marketingRead || access.identity.isOwner) ? reviewsDestination : nil
+                    if !listed.isEmpty || perks != nil || reviews != nil {
                         Section(group.titleKey) {
-                            ForEach(visible) { destination in
-                                if destination == .businessStatus, reader.canSave, !reader.isOfflineExample,
-                                   let merchantID = access.identity.merchantID, merchantID > 0 {
-                                    // MC7-19-7: MP decor `dc-status` cy-switch (toggleBusiness) — inline, no pushed editor.
-                                    MerchantDecorBusinessStatusToggle(reader: reader, merchantID: merchantID) { toast = $0 }
-                                } else {
-                                NavigationLink {
-                                    if destination == .cityNodes, let cityNodeHub { cityNodeHub() }
-                                    else if let destinationFactory { destinationFactory(destination, access) }
-                                    else { MerchantOperationsDocumentView(reader: reader, destination: destination) }
-                                } label: {
-                                    if destination == .gallery {
-                                        // MC8-19-8: MP 门店相册 · N 张照片.
-                                        LabeledContent {
-                                            MerchantDecorGalleryCount(reader: reader)
-                                        } label: {
-                                            Label(LocalizedStringKey(destination.titleKey), systemImage: symbol(destination))
-                                        }
-                                    } else {
-                                        Label(LocalizedStringKey(destination.titleKey), systemImage: symbol(destination))
-                                    }
-                                }
-                                .accessibilityIdentifier("merchant.operations.entry." + destination.id)
-                                }
-                            }
+                            ForEach(leading) { destination in entry(destination, access: access) }
                             if let reviews {
                                 NavigationLink { reviews() } label: {
                                     Label("merchantCoop.decor.reviews", systemImage: "star.bubble")
@@ -104,6 +90,7 @@ struct MerchantOperationsHomeView: View {
                             }
                             // MC8-19-5: MP 升级权益 · 联系运营开通 (profile writers only, L07-020).
                             if index == groups.count - 1, access.profileWrite { MerchantContactOperationsRow() }
+                            ForEach(trailing) { destination in entry(destination, access: access) }
                         }
                     }
                 }
@@ -116,7 +103,8 @@ struct MerchantOperationsHomeView: View {
                         .cyText(.sectionTitle)
                         .accessibilityAddTraits(.isHeader)
                     MerchantOperationsIssueView(issue: issue)
-                    CYPillButton("action.retry", style: .primary) { Task { await load(readPermit) } }
+                    // pp4 12-10: MP cy-error retry="重新载入".
+                    CYPillButton("merchantCoop.decor.reload", style: .primary) { Task { await load(readPermit) } }
                         .accessibilityIdentifier("merchant.operations.retry")
                 }
                 .padding(CYSpacing.lg)
@@ -135,6 +123,32 @@ struct MerchantOperationsHomeView: View {
         .onChange(of: scenePhase) { _, phase in readLifetime.sceneChanged(active: phase == .active) }
         .onChange(of: reader.scope) { _, _ in readLifetime.sourceChanged() }
         .onChange(of: ObjectIdentifier(reader)) { _, _ in readLifetime.sourceChanged() }
+    }
+    /// One hub row: the inline 营业状态 switch, or a pushed editor / hub page.
+    @ViewBuilder private func entry(_ destination: MerchantOperationsDestination, access: MerchantOperationsAccess) -> some View {
+        if destination == .businessStatus, reader.canSave, !reader.isOfflineExample,
+           let merchantID = access.identity.merchantID, merchantID > 0 {
+            // MC7-19-7: MP decor `dc-status` cy-switch (toggleBusiness) — inline, no pushed editor.
+            MerchantDecorBusinessStatusToggle(reader: reader, merchantID: merchantID) { toast = $0 }
+        } else {
+            NavigationLink {
+                if destination == .cityNodes, let cityNodeHub { cityNodeHub() }
+                else if let destinationFactory { destinationFactory(destination, access) }
+                else { MerchantOperationsDocumentView(reader: reader, destination: destination) }
+            } label: {
+                if destination == .gallery {
+                    // MC8-19-8: MP 门店相册 · N 张照片.
+                    LabeledContent {
+                        MerchantDecorGalleryCount(reader: reader)
+                    } label: {
+                        Label(LocalizedStringKey(destination.titleKey), systemImage: symbol(destination))
+                    }
+                } else {
+                    Label(LocalizedStringKey(destination.titleKey), systemImage: symbol(destination))
+                }
+            }
+            .accessibilityIdentifier("merchant.operations.entry." + destination.id)
+        }
     }
     private func symbol(_ destination: MerchantOperationsDestination) -> String {
         switch destination { case .profile, .decor, .businessStatus: return "storefront"; case .gallery: return "photo.on.rectangle"
@@ -294,6 +308,13 @@ struct MerchantOperationsDocumentView: View {
         default: return "merchant.operations.failed.generic"
         }
     }
+    /// pp4 12-10: MP 承接设置 / 品牌中心 views retry with 重新载入; 门店相册 keeps 重试.
+    static func retryTitle(_ destination: MerchantOperationsDestination) -> LocalizedStringKey {
+        switch destination {
+        case .cooperation, .profile, .decor, .story: return "merchantCoop.decor.reload"
+        default: return "action.retry"
+        }
+    }
     private var documentBody: some View {
         Group {
             if coordinator.isCurrent, let document = coordinator.document {
@@ -317,7 +338,7 @@ struct MerchantOperationsDocumentView: View {
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("merchant.operations.failureTitle")
                     MerchantOperationsIssueView(issue: issue)
-                    CYPillButton("action.retry", style: .primary) { Task { await model.load() } }
+                    CYPillButton(Self.retryTitle(destination), style: .primary) { Task { await model.load() } }
                         .accessibilityIdentifier("merchant.operations.retry")
                 }
                 .padding(CYSpacing.pageHorizontal)

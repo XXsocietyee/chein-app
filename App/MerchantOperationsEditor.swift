@@ -200,6 +200,9 @@ struct MerchantOperationsEditor: View {
                     Text("merchant.operations.charge.paid").tag(Int?.some(1))
                     if let raw = value.chargeType, ![0, 1].contains(raw) { Text("merchant.operations.review.unknown").tag(Int?.some(raw)) }
                 }
+            }
+            // pp4 12-10: MP coop-setting keeps 合作诉求 in its own card under 接待人数 / 可承接时间 / 收费方式.
+            Section("merchant.operations.demand") {
                 coopField("merchant.operations.demand", \.demand, "demand")
             }
         case .character(let value):
