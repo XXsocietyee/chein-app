@@ -1,0 +1,12 @@
+# Maestro workspace config for the player fixture screenshot + smoke pass (lane maestro-flows).
+# Flows are generated: python3 tools/build_maestro_flows.py  (see maestro/README.md).
+#
+# Every flow carries these tags; pick a subset with --include-tags (a flow runs if it has ANY listed tag):
+#   fixtures                                     all 3069 flows
+#   language:  en  zh-Hans  en-pseudo            (en-pseudo = en + -NSDoubleLocalizedStrings YES)
+#   area:      home topic play roam clubs channels square tickets profile settings xmas kit
+#   area+lang: <area>-<lang>, e.g. play-en, roam-zh-Hans, tickets-en-pseudo   <- use these for "English play only"
+#   strict-en  en flows that also assert no Chinese UI text (maestro/strict-en.txt)
+flows:
+  - "flows/**"
+excludeTags: []
