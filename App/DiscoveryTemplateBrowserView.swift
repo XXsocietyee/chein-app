@@ -70,13 +70,15 @@ struct DiscoveryTemplateBrowserView: View {
                 ZStack(alignment: .top) {
                     ambientBackdrop
                     ScrollView {
-                        VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                        // vf 12-11: MP shelf blocks carry their own top padding (`.sh-top` 8rpx, rails 24rpx, tags 20rpx,
+                        // `.sh5` 44rpx), so the stack adds none.
+                        VStack(alignment: .leading, spacing: 0) {
                             merchantAccessBanner
                             shelfTopRow
                             if tab == .topics { topicShelf }
                             else { gameShelf }
                         }
-                        .padding(.top, CYDS.Space.x2)
+                        .padding(.top, VFTP.rpx(8))
                         .padding(.bottom, isTabRoot ? CYDS.Size.tabBarClearance : CYDS.Space.x6)
                     }
                     .refreshable { await reloadCurrent() }
@@ -228,59 +230,86 @@ struct DiscoveryTemplateBrowserView: View {
         }
     }
 
-    /// MP shelf `.sh-top`: L1 tabs (`主题` / `玩法`), then the one search capsule (搜索主题与玩法), which opens the
-    /// shared search page (MP `goSearch` → pages/search2). The capsule sits under the tabs so long English never truncates.
+    /// MP shelf `.sh-top` (8rpx top, 32rpx sides, 28rpx gap): the 主题 / 玩法 tabs, then the one search capsule
+    /// (搜索主题与玩法) on the same row, which opens the shared search page (MP `goSearch` → pages/search2). When the
+    /// whole placeholder does not fit beside the tabs (long English, large text) the capsule drops under them instead
+    /// of truncating.
     private var shelfTopRow: some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            CYTextTabBar(
-                [
-                    CYTabBarItem(Shelf.topics, "discovery.topics"),
-                    CYTabBarItem(Shelf.games, "discovery.games")
-                ],
-                selection: $tab
-            )
-            .accessibilityIdentifier("discovery.shelf")
-            .pageTemplateReadingOrder(30)
-
-            NavigationLink { templateShelfSearch.cyPushedChrome() } label: {
-                HStack(spacing: CYDS.Space.x2) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .accessibilityHidden(true)
-                    Group { if isPlayerShelf { Text("discovery.player.searchAll") } else { Text("discovery.searchAll") } }
-                        .cyText(.bodyCompact)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .multilineTextAlignment(.leading)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, CYDS.Space.x4)
-                .padding(.vertical, CYDS.Space.x2)
-                .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)
-                .overlay(Capsule().strokeBorder(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline))
-                .contentShape(Capsule())
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: VFTP.rpx(28)) {
+                shelfTabs.fixedSize(horizontal: true, vertical: false)
+                shelfSearchCapsule
             }
-            .buttonStyle(.cyPressable)
-            .accessibilityLabel(isPlayerShelf ? Text("discovery.player.searchAll") : Text("discovery.searchAll"))
-            .accessibilityIdentifier("discovery.globalSearch")
-            .pageTemplateReadingOrder(35)
+            VStack(alignment: .leading, spacing: VFTP.rpx(8)) {
+                shelfTabs
+                shelfSearchCapsule
+            }
         }
         .padding(.horizontal, CYDS.Space.pageX)
     }
+
+    private var shelfTabs: some View {
+        CYTextTabBar(
+            [
+                CYTabBarItem(Shelf.topics, "discovery.topics"),
+                CYTabBarItem(Shelf.games, "discovery.games")
+            ],
+            selection: $tab
+        )
+        .accessibilityIdentifier("discovery.shelf")
+        .pageTemplateReadingOrder(30)
+    }
+
+    /// MP `.sh-search`: an 88rpx touch row holding the visible 68rpx pill (fill white .08, 24rpx sides, 16rpx gap,
+    /// 32rpx glyph at .6, 24rpx placeholder at white .45).
+    private var shelfSearchCapsule: some View {
+        NavigationLink { templateShelfSearch.cyPushedChrome() } label: {
+            HStack(spacing: VFTP.rpx(16)) {
+                Image(systemName: "magnifyingglass")
+                    .cyText(.meta, weight: .medium)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .opacity(0.6)
+                    .accessibilityHidden(true)
+                Group { if isPlayerShelf { Text("discovery.player.searchAll") } else { Text("discovery.searchAll") } }
+                    .cyText(.meta)
+                    .foregroundStyle(Self.shelfFg3)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, VFTP.rpx(24))
+            .padding(.vertical, VFTP.rpx(8))
+            .frame(maxWidth: .infinity, minHeight: VFTP.rpx(68), alignment: .leading)
+            .background(Self.shelfFill, in: Capsule())
+            .frame(minHeight: CYDS.Size.touch)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.cyPressable)
+        .accessibilityLabel(isPlayerShelf ? Text("discovery.player.searchAll") : Text("discovery.searchAll"))
+        .accessibilityIdentifier("discovery.globalSearch")
+        .pageTemplateReadingOrder(35)
+    }
+
+    /// MP shelf colour variables (`.shelf`, prototype v21): `--sh-fg2` white .55, `--sh-fg3` white .45,
+    /// `--sh-fill` white .08.
+    fileprivate static var shelfFg2: Color { CYDS.Tone.text.opacity(0.55) }
+    fileprivate static var shelfFg3: Color { CYDS.Tone.text.opacity(0.45) }
+    fileprivate static var shelfFill: Color { CYDS.Tone.text.opacity(0.08) }
 
     /// MP shelf/index.wxml topic block: featured rail, then 全部 + tags. A tag opens that category only.
     @ViewBuilder private var topicShelf: some View {
         if let error = topics.error {
             CYGroupedSectionCard { shelfIssue(error, failedTitle: topicsFailedKey) { Task { await loadTopics() } } }
+                .padding(.top, VFTP.rpx(24))
         }
         if topics.isLoading {
             DiscoveryTemplateSyncingRow(hasLoadedRows: topics.value != nil)
                 .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.top, VFTP.rpx(24))
         }
         if let rows = topics.value {
             let catalog = SearchDiscoveryFilterParity.visibleTopics(rows)
             if catalog.isEmpty {
-                emptyTopics.padding(.horizontal, CYDS.Space.pageX)
+                emptyTopics.padding(.horizontal, CYDS.Space.pageX).padding(.top, VFTP.rpx(24))
             } else {
                 // MP shelf/index.wxml: the featured rail, then 全部 + tags + 全部分类; a tag swaps the shelves for its category.
                 // Search is the one capsule above (owner 2026-10-22: it opens the shared search page, never an in-page field).
@@ -297,7 +326,7 @@ struct DiscoveryTemplateBrowserView: View {
                     if shown.isEmpty {
                         shelfNoResults
                     } else {
-                        topicCategoryPage(title: name, systemImage: Self.chipIcon(for: selection), rows: shown)
+                        topicCategoryPage(title: name, systemImage: Self.chipIcon(for: selection), rows: shown, prop: Self.tagProp(selection))
                     }
                 } else {
                     // MP buildTopics: 全部主题 is columns of 3; the named shelves are horizontal cover cards.
@@ -315,6 +344,7 @@ struct DiscoveryTemplateBrowserView: View {
     private var shelfNoResults: some View {
         CYEmptyState(systemImage: "magnifyingglass", "discovery.noResults")
             .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, VFTP.rpx(32))
     }
 
     /// MP `cy-empty` 还没有主题 / 还没有可复用的主题模板, with the existing reload.
@@ -334,10 +364,11 @@ struct DiscoveryTemplateBrowserView: View {
     @ViewBuilder private var gameShelf: some View {
         if let error = shelfGames.error, shelfGames.value == nil {
             CYGroupedSectionCard { shelfIssue(error, failedTitle: gamesFailedKey) { Task { await loadShelfGames() } } }
+                .padding(.top, VFTP.rpx(24))
         } else if let rows = shelfGames.value {
             let shelf = SearchDiscoveryFilterParity.shelfGames(rows)
             if shelf.isEmpty {
-                emptyGames.padding(.horizontal, CYDS.Space.pageX)
+                emptyGames.padding(.horizontal, CYDS.Space.pageX).padding(.top, VFTP.rpx(24))
             } else {
                 let tags = SearchDiscoveryFilterParity.gameTags(in: rows, selected: gameTag)
                 let featured = TemplateShelfArt.featuredGameTitles.compactMap { title in
@@ -353,7 +384,7 @@ struct DiscoveryTemplateBrowserView: View {
                     if matched.isEmpty {
                         shelfNoResults
                     } else {
-                        gameCategoryPage(title: name, systemImage: Self.chipIcon(for: selection), rows: matched)
+                        gameCategoryPage(title: name, systemImage: Self.chipIcon(for: selection), rows: matched, prop: Self.tagProp(selection))
                     }
                 } else {
                     gameSection("discovery.shelf.group.shop", rows: SearchDiscoveryFilterParity.games(rows, matching: "shop"), shelfKey: "shop")
@@ -362,7 +393,7 @@ struct DiscoveryTemplateBrowserView: View {
                 }
             }
         } else {
-            loadingRow.padding(.horizontal, CYDS.Space.pageX)
+            loadingRow.padding(.horizontal, CYDS.Space.pageX).padding(.top, VFTP.rpx(24))
         }
     }
 
@@ -471,11 +502,13 @@ struct DiscoveryTemplateBrowserView: View {
 
     /// Apple Games iOS 26 dynamic ambient top backdrop: full-bleed blurred artwork synced to the featured carousel,
     /// smoothly crossfading and melting cleanly into OLED `CYDS.Tone.bg`.
+    /// vf 12-11: MP `.sh-glow` (top -400rpx, 1340rpx tall) is lit on the 主题 tab only (`onRailScroll` reads the
+    /// featured topic's glow; the 玩法 tab sets none), so the 玩法 shelf keeps the flat page colour.
     @ViewBuilder private var ambientBackdrop: some View {
-        if let active = activeAmbientArtwork {
+        if tab == .topics, let active = activeAmbientArtwork {
             Color.clear
                 .frame(maxWidth: .infinity)
-                .frame(height: 420)
+                .frame(height: VFTP.rpx(940))
                 .overlay {
                     DiscoveryShelfHeaderImage(
                         art: active.art,
@@ -486,7 +519,7 @@ struct DiscoveryTemplateBrowserView: View {
                     .scaleEffect(1.18)
                     .blur(radius: 54)
                     .saturation(1.35)
-                    .opacity(reduceTransparency ? 0.24 : 0.62)
+                    .opacity(reduceTransparency ? 0.24 : 0.5)
                     .transition(.opacity)
                 }
                 .clipped()
@@ -509,93 +542,143 @@ struct DiscoveryTemplateBrowserView: View {
         }
     }
 
-    /// MP `featTopics` swiper (shelf/index.wxml:21-36): Apple Games 1:1 large square featured cards synced to the ambient backdrop.
+    /// MP `featTopics` rail (shelf/index.wxml:21-36): landscape 622×368rpx cards, 20rpx apart, paging with the next card
+    /// peeking, padding 24rpx 32rpx 8rpx; then the `.sh-dots` row (12rpx dots, the current one 32rpx wide).
     @ViewBuilder private func featuredTopicRail(_ rows: [DiscoveryTopicTemplate]) -> some View {
-        TabView(selection: $activeTopicCarouselIndex) {
-            ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
-                Button { openTopic(item) } label: {
-                    DiscoveryShelfFeatureTile(
-                        art: TemplateShelfArt.topicCover(item.name),
-                        fallbackArt: Self.fallbackCoverArt(index: index),
-                        imageSource: item.imgUrl,
-                        title: item.name.isEmpty ? Text("discovery.untitledTopic") : Text(verbatim: item.name),
-                        meta: topicMeta(item),
-                        eyebrow: topicType(item)
-                    )
+        VStack(spacing: 0) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: VFTP.rpx(20)) {
+                    ForEach(rows.indices, id: \.self) { index in
+                        let item = rows[index]
+                        Button { openTopic(item) } label: {
+                            DiscoveryShelfFeatureTile(
+                                art: TemplateShelfArt.topicCover(item.name),
+                                fallbackArt: Self.fallbackCoverArt(index: index),
+                                imageSource: item.imgUrl,
+                                title: item.name.isEmpty ? Text("discovery.untitledTopic") : Text(verbatim: item.name),
+                                meta: topicMeta(item),
+                                eyebrow: topicType(item),
+                                eyebrowTint: topicTint(item)
+                            )
+                        }
+                        .buttonStyle(.cyPressable)
+                        .allowsHitTesting(topics.canOpen(reader: reader))
+                        .pageTemplateGroupedCard(label: topicCardLabel(item), traits: .isButton)
+                        .accessibilityIdentifier("discovery.topic.featured.\(item.id)")
+                    }
                 }
-                .buttonStyle(.plain)
-                .allowsHitTesting(topics.canOpen(reader: reader))
-                .padding(.horizontal, CYDS.Space.pageX)
-                .padding(.bottom, CYDS.Space.x6)
-                .pageTemplateGroupedCard(label: topicCardLabel(item), traits: .isButton)
-                .accessibilityIdentifier("discovery.topic.featured.\(item.id)")
-                .tag(index)
+                .scrollTargetLayout()
+                .padding(.top, VFTP.rpx(24))
+                .padding(.bottom, VFTP.rpx(8))
+            }
+            .scrollTargetBehavior(.viewAligned)
+            .scrollPosition(id: topicCarouselPosition)
+            .safeAreaPadding(.horizontal, CYDS.Space.pageX)
+            shelfPageDots(count: rows.count, active: activeTopicCarouselIndex)
+        }
+        .accessibilityIdentifier("discovery.featuredTopics")
+    }
+
+    /// The featured rails' scroll positions, kept in the existing carousel indices (they drive the glow and haptics).
+    private var topicCarouselPosition: Binding<Int?> {
+        Binding(get: { activeTopicCarouselIndex }, set: { next in
+            if let next { activeTopicCarouselIndex = next }
+        })
+    }
+    private var gameCarouselPosition: Binding<Int?> {
+        Binding(get: { activeGameCarouselIndex }, set: { next in
+            if let next { activeGameCarouselIndex = next }
+        })
+    }
+
+    /// MP `.sh-dots` (padding-top 20rpx, 12rpx gap): grey .4 dots, the current one 32rpx wide in the text colour at .85.
+    private func shelfPageDots(count: Int, active: Int) -> some View {
+        HStack(spacing: VFTP.rpx(12)) {
+            ForEach(0..<count, id: \.self) { index in
+                Capsule()
+                    .fill(index == active ? CYDS.Tone.text.opacity(0.85) : CYDS.Tone.text3.opacity(0.4))
+                    .frame(width: VFTP.rpx(index == active ? 32 : 12), height: VFTP.rpx(12))
             }
         }
-        .tabViewStyle(.page(indexDisplayMode: .always))
-        .indexViewStyle(.page(backgroundDisplayMode: .interactive))
-        .aspectRatio(dynamicTypeSize.isAccessibilitySize ? 0.88 : 0.96, contentMode: .fit)
-        .accessibilityIdentifier("discovery.featuredTopics")
+        .frame(maxWidth: .infinity)
+        .padding(.top, VFTP.rpx(20))
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: active)
+        .accessibilityHidden(true)
+    }
+
+    /// MP `lc__type--city` / `--free` and `tb--city` / `--free`: the type hue (violet / mint in the prototype; the
+    /// closest status hues here, info for 城市定向 and success for 自由探索).
+    private func topicTint(_ item: DiscoveryTopicTemplate) -> Color {
+        TemplateShelfCardCopy.topicIsCity(item.productType) ? CYColor.infoText : CYColor.successText
     }
 
     private enum TopicShelfRail { case rows, covers }
 
     /// `shelfKey` names a secondary shelf: its rows get `discovery.topic.<shelfKey>.<id>` so the main row id stays unique.
     /// `.rows` is MP `全部主题` (columns of up to 3). `.covers` is a named shelf of horizontal cover cards.
+    /// MP `.sh-rail__in`: 20rpx between columns / cards, padding 24rpx 32rpx 8rpx under the `.sh5` heading.
     @ViewBuilder private func topicSection(_ title: LocalizedStringKey, rows: [DiscoveryTopicTemplate], rail: TopicShelfRail, shelfKey: String? = nil) -> some View {
         if !rows.isEmpty {
-            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            VStack(alignment: .leading, spacing: 0) {
                 sectionHeading(title)
                 ScrollView(.horizontal, showsIndicators: false) {
                     switch rail {
                     case .rows:
-                        HStack(alignment: .top, spacing: CYDS.Space.x3) {
+                        HStack(alignment: .top, spacing: VFTP.rpx(20)) {
                             ForEach(Array(Self.columns(rows).enumerated()), id: \.offset) { _, column in
-                                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                                VStack(alignment: .leading, spacing: 0) {
                                     ForEach(Array(column.enumerated()), id: \.element.id) { index, item in
-                                        topicRowCard(item, index: index, shelfKey: shelfKey)
+                                        topicRowCard(item, index: index, shelfKey: shelfKey, isLast: index == column.count - 1)
                                     }
                                 }
-                                .frame(width: 300, alignment: .leading)
+                                .frame(width: VFTP.rpx(622), alignment: .leading)
                             }
                         }
                         .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.top, VFTP.rpx(24))
+                        .padding(.bottom, VFTP.rpx(8))
                     case .covers:
-                        HStack(alignment: .top, spacing: CYDS.Space.x3) {
+                        HStack(alignment: .top, spacing: VFTP.rpx(20)) {
                             ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
                                 topicCoverCard(item, index: index, shelfKey: shelfKey)
                             }
                         }
                         .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.top, VFTP.rpx(24))
+                        .padding(.bottom, VFTP.rpx(8))
                     }
                 }
             }
         }
     }
 
-    /// MP `applyTopicCat` page: icon + name, then one vertical card per matching template.
-    @ViewBuilder private func topicCategoryPage(title: String, systemImage: String?, rows: [DiscoveryTopicTemplate]) -> some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            categoryHeading(title: title, systemImage: systemImage)
+    /// MP `applyTopicCat` page: the `.ch9` heading, then one `.tci` card per matching template (32rpx apart).
+    @ViewBuilder private func topicCategoryPage(title: String, systemImage: String?, rows: [DiscoveryTopicTemplate], prop: Image? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            categoryHeading(title: title, systemImage: systemImage, prop: prop)
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
                 Button { openTopic(item) } label: {
                     topicCategoryRow(item, index: index)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cyPressable)
                 .allowsHitTesting(topics.canOpen(reader: reader))
                 .pageTemplateGroupedCard(label: topicCardLabel(item), traits: .isButton)
                 .accessibilityIdentifier("discovery.topic.\(item.id)")
                 .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.top, VFTP.rpx(32))
             }
         }
         .accessibilityIdentifier("discovery.shelf.category")
     }
 
-    private func topicRowCard(_ item: DiscoveryTopicTemplate, index: Int, shelfKey: String?) -> some View {
+    /// MP `.r5`: 208×128rpx cover (radius 24rpx), 24rpx gap, 14rpx above and below; name 29rpx 600, subtitle 25rpx and
+    /// the type badge + meta line 22rpx in white .45; a hairline under the text except on the column's last row.
+    private func topicRowCard(_ item: DiscoveryTopicTemplate, index: Int, shelfKey: String?, isLast: Bool = false) -> some View {
         Button { openTopic(item) } label: {
-            HStack(alignment: .center, spacing: CYDS.Space.x3) {
-                topicThumb(item, index: index, width: 104, height: 64)
-                VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .center, spacing: VFTP.rpx(24)) {
+                topicThumb(item, index: index, width: VFTP.rpx(208), height: VFTP.rpx(128), radius: VFTP.rpx(24))
+                    .padding(.vertical, VFTP.rpx(14))
+                VStack(alignment: .leading, spacing: 0) {
                     Group {
                         if item.name.isEmpty { Text("discovery.untitledTopic") } else { Text(verbatim: item.name) }
                     }
@@ -605,83 +688,127 @@ struct DiscoveryTemplateBrowserView: View {
                     let subtitle = item.subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !subtitle.isEmpty {
                         Text(verbatim: subtitle)
-                            .cyText(.caption)
-                            .foregroundStyle(CYDS.Tone.text2)
+                            .cyText(.meta)
+                            .foregroundStyle(Self.shelfFg3)
                             .lineLimit(1)
+                            .padding(.top, VFTP.rpx(4))
                     }
-                    Text(verbatim: [topicType(item), topicMeta(item)].filter { !$0.isEmpty }.joined(separator: " · "))
-                        .cyText(.micro)
-                        .foregroundStyle(CYDS.Tone.text3)
-                        .lineLimit(1)
+                    HStack(spacing: VFTP.rpx(12)) {
+                        topicTypeBadge(item)
+                        let meta = topicMeta(item)
+                        if !meta.isEmpty {
+                            Text(verbatim: meta)
+                                .cyText(.caption)
+                                .foregroundStyle(Self.shelfFg3)
+                                .lineLimit(1)
+                        }
+                    }
+                    .padding(.top, VFTP.rpx(8))
                 }
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, VFTP.rpx(14))
+                .overlay(alignment: .bottom) {
+                    if !isLast { Divider() }
+                }
             }
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cyPressable)
         .allowsHitTesting(topics.canOpen(reader: reader))
         .pageTemplateGroupedCard(label: topicCardLabel(item), traits: .isButton)
         .accessibilityIdentifier(shelfKey.map { "discovery.topic.\($0).\(item.id)" } ?? "discovery.topic.\(item.id)")
     }
 
+    /// MP `.tb--city` / `.tb--free`: 21rpx 700 type word on its own soft tint, padding 4rpx 12rpx, radius 10rpx.
+    private func topicTypeBadge(_ item: DiscoveryTopicTemplate) -> some View {
+        let tint = topicTint(item)
+        return Text(verbatim: topicType(item))
+            .cyText(.micro, weight: .bold)
+            .foregroundStyle(tint)
+            .padding(.horizontal, VFTP.rpx(12))
+            .padding(.vertical, VFTP.rpx(4))
+            .background(tint.opacity(0.16), in: RoundedRectangle(cornerRadius: VFTP.rpx(10), style: .continuous))
+    }
+
+    /// MP `.mc`: a 424rpx column — 424×238rpx cover (radius 28rpx), name 28rpx 600 16rpx below, meta 23rpx white .45.
     private func topicCoverCard(_ item: DiscoveryTopicTemplate, index: Int, shelfKey: String?) -> some View {
         Button { openTopic(item) } label: {
-            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                topicThumb(item, index: index, width: 212, height: 120)
+            VStack(alignment: .leading, spacing: 0) {
+                topicThumb(item, index: index, width: VFTP.rpx(424), height: VFTP.rpx(238), radius: VFTP.rpx(28))
                 Group { if item.name.isEmpty { Text("discovery.untitledTopic") } else { Text(verbatim: item.name) } }
                     .cyText(.bodyCompact, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text)
                     .lineLimit(2)
+                    .padding(.top, VFTP.rpx(16))
                 let meta = topicMeta(item)
                 if !meta.isEmpty {
                     Text(verbatim: meta)
                         .cyText(.caption)
-                        .foregroundStyle(CYDS.Tone.text2)
+                        .foregroundStyle(Self.shelfFg3)
                         .lineLimit(2)
+                        .padding(.top, VFTP.rpx(4))
                 }
             }
-            .frame(width: 212, alignment: .leading)
+            .frame(width: VFTP.rpx(424), alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cyPressable)
         .allowsHitTesting(topics.canOpen(reader: reader))
         .pageTemplateGroupedCard(label: topicCardLabel(item), traits: .isButton)
         .accessibilityIdentifier(shelfKey.map { "discovery.topic.\($0).\(item.id)" } ?? "discovery.topic.\(item.id)")
     }
 
+    /// MP `.tci`: a full-width 386rpx cover (radius 32rpx), then padding 20rpx 4rpx 28rpx — 「type · meta」 23rpx 600 in
+    /// the type hue, name 36rpx 700, subtitle 26rpx white .55, description 26rpx white .45 (3 lines) — over a hairline.
     private func topicCategoryRow(_ item: DiscoveryTopicTemplate, index: Int) -> some View {
-        HStack(alignment: .top, spacing: CYDS.Space.x3) {
-            topicThumb(item, index: index, width: 96, height: 96)
-            VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 0) {
+            DiscoveryShelfHeaderImage(art: TemplateShelfArt.topicCover(item.name), fallbackArt: Self.fallbackCoverArt(index: index), imageSource: item.imgUrl)
+                .frame(maxWidth: .infinity)
+                .frame(height: VFTP.rpx(386))
+                .background(CYDS.Tone.card)
+                .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: [topicType(item), topicMeta(item)].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .cyText(.micro)
-                    .foregroundStyle(CYDS.Tone.text3)
+                    .cyText(.caption, weight: .semibold)
+                    .foregroundStyle(topicTint(item))
                     .lineLimit(2)
                 Group { if item.name.isEmpty { Text("discovery.untitledTopic") } else { Text(verbatim: item.name) } }
-                    .cyText(.cardTitle)
+                    .cyText(.sectionTitle)
                     .foregroundStyle(CYDS.Tone.text)
                     .lineLimit(2)
+                    .padding(.top, VFTP.rpx(6))
                 let subtitle = item.subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !subtitle.isEmpty {
                     Text(verbatim: subtitle)
-                        .cyText(.caption)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .lineLimit(1)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(Self.shelfFg2)
+                        .lineLimit(2)
+                        .padding(.top, VFTP.rpx(4))
                 }
                 let desc = item.description.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !desc.isEmpty {
                     Text(verbatim: desc)
-                        .cyText(.caption)
-                        .foregroundStyle(CYDS.Tone.text3)
-                        .lineLimit(2)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(Self.shelfFg3)
+                        .lineLimit(3)
+                        .padding(.top, VFTP.rpx(12))
                 }
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, VFTP.rpx(4))
+            .padding(.top, VFTP.rpx(20))
+            .padding(.bottom, VFTP.rpx(28))
+            .overlay(alignment: .bottom) { Divider() }
         }
+        .contentShape(Rectangle())
     }
 
-    private func topicThumb(_ item: DiscoveryTopicTemplate, index: Int, width: CGFloat, height: CGFloat) -> some View {
+    private func topicThumb(_ item: DiscoveryTopicTemplate, index: Int, width: CGFloat, height: CGFloat, radius: CGFloat = CYDS.Radius.inner) -> some View {
         DiscoveryShelfHeaderImage(art: TemplateShelfArt.topicCover(item.name), fallbackArt: Self.fallbackCoverArt(index: index), imageSource: item.imgUrl)
             .frame(width: width, height: height)
-            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+            .background(CYDS.Tone.card)
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
             .accessibilityHidden(true)
     }
 
@@ -691,125 +818,161 @@ struct DiscoveryTemplateBrowserView: View {
         }
     }
 
+    /// MP `.sh5`: 38rpx 700 shelf title with the grey 34rpx `chev.svg`, padding 44rpx 32rpx 0.
     private func sectionHeading(_ title: LocalizedStringKey, verbatimTitle: String? = nil) -> some View {
-        Group {
-            if let shownTitle = verbatimTitle {
-                Text(verbatim: shownTitle)
-            } else {
-                Text(title)
+        HStack(spacing: VFTP.rpx(4)) {
+            Group {
+                if let shownTitle = verbatimTitle {
+                    Text(verbatim: shownTitle)
+                } else {
+                    Text(title)
+                }
             }
+            .cyText(.sectionTitle)
+            .foregroundStyle(CYDS.Tone.text)
+            MPAsset.FeatureIcon.chev
+                .resizable()
+                .scaledToFit()
+                .frame(width: VFTP.rpx(34), height: VFTP.rpx(34))
+                .accessibilityHidden(true)
         }
-        .cyText(.meta, weight: .semibold)
-        .foregroundStyle(CYDS.Tone.text2)
         .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.top, VFTP.rpx(44))
+        .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
 
-    /// MP `featGames` swiper (shelf/index.wxml:49-78): Apple Games 1:1 large square featured cards synced to the ambient backdrop.
+    /// MP `featGames` rail (shelf/index.wxml:49-78): App Store game cards 636rpx wide, 20rpx apart, paging; no dots.
     @ViewBuilder private func featuredGameRail(_ rows: [DiscoveryPlayTemplate]) -> some View {
-        TabView(selection: $activeGameCarouselIndex) {
-            ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
-                NavigationLink {
-                    DiscoveryTemplateDetailView(id: item.id, reader: reader, authoringFactory: TemplateTabPolicy.refusal(for: .configure, previewOnly: false, scope: templateTabScope) == nil ? authoringFactory : nil, authoringRevision: authoringRevision, imageReader: imageReader, authoringCompletion: authoringCompletion)
-                } label: {
-                    DiscoveryShelfFeaturedGameTile(item: item, fallbackArt: Self.fallbackCoverArt(index: index))
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(alignment: .top, spacing: VFTP.rpx(20)) {
+                ForEach(rows.indices, id: \.self) { index in
+                    let item = rows[index]
+                    NavigationLink {
+                        DiscoveryTemplateDetailView(id: item.id, reader: reader, authoringFactory: TemplateTabPolicy.refusal(for: .configure, previewOnly: false, scope: templateTabScope) == nil ? authoringFactory : nil, authoringRevision: authoringRevision, imageReader: imageReader, authoringCompletion: authoringCompletion)
+                    } label: {
+                        DiscoveryShelfFeaturedGameTile(item: item, fallbackArt: Self.fallbackCoverArt(index: index))
+                    }
+                    .buttonStyle(.cyPressable)
+                    .pageTemplateGroupedCard(label: gameCardLabel(item), traits: .isButton)
+                    .accessibilityIdentifier("discovery.play.featured.\(item.id)")
                 }
-                .buttonStyle(.plain)
-                .padding(.horizontal, CYDS.Space.pageX)
-                .padding(.bottom, CYDS.Space.x6)
-                .pageTemplateGroupedCard(label: gameCardLabel(item), traits: .isButton)
-                .accessibilityIdentifier("discovery.play.featured.\(item.id)")
-                .tag(index)
             }
+            .scrollTargetLayout()
+            .padding(.top, VFTP.rpx(24))
+            .padding(.bottom, VFTP.rpx(8))
         }
-        .tabViewStyle(.page(indexDisplayMode: .always))
-        .indexViewStyle(.page(backgroundDisplayMode: .interactive))
-        .aspectRatio(dynamicTypeSize.isAccessibilitySize ? 0.88 : 0.96, contentMode: .fit)
+        .scrollTargetBehavior(.viewAligned)
+        .scrollPosition(id: gameCarouselPosition)
+        .safeAreaPadding(.horizontal, CYDS.Space.pageX)
         .accessibilityIdentifier("discovery.featuredGames")
     }
 
-    /// MP game shelves: a horizontal rail of columns, each column up to 3 rows (prop + title + short).
+    /// MP game shelves (`.col3--g`): a rail of 580rpx columns 24rpx apart, each column up to 3 `.r16` rows.
     @ViewBuilder private func gameSection(_ title: LocalizedStringKey, rows: [DiscoveryPlayTemplate], shelfKey: String) -> some View {
         if !rows.isEmpty {
-            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            VStack(alignment: .leading, spacing: 0) {
                 sectionHeading(title)
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: CYDS.Space.x3) {
+                    HStack(alignment: .top, spacing: VFTP.rpx(24)) {
                         ForEach(Array(Self.columns(rows).enumerated()), id: \.offset) { _, column in
-                            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                            VStack(alignment: .leading, spacing: 0) {
                                 ForEach(column) { item in
                                     gameRow(item, shelfKey: shelfKey)
                                 }
                             }
-                            .frame(width: 280, alignment: .leading)
+                            .frame(width: VFTP.rpx(580), alignment: .leading)
                         }
                     }
                     .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.top, VFTP.rpx(24))
+                    .padding(.bottom, VFTP.rpx(8))
                 }
             }
         }
     }
 
-    @ViewBuilder private func gameCategoryPage(title: String, systemImage: String?, rows: [DiscoveryPlayTemplate]) -> some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            categoryHeading(title: title, systemImage: systemImage)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 108), spacing: CYDS.Space.x3)], spacing: CYDS.Space.x3) {
+    /// MP `.gg`: two square-tile columns, 36rpx between rows and 24rpx between columns, padding 28rpx 32rpx 0.
+    @ViewBuilder private func gameCategoryPage(title: String, systemImage: String?, rows: [DiscoveryPlayTemplate], prop: Image? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            categoryHeading(title: title, systemImage: systemImage, prop: prop)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: VFTP.rpx(24)), GridItem(.flexible())], alignment: .leading, spacing: VFTP.rpx(36)) {
                 ForEach(rows) { item in
                     gameCategoryCell(item)
                 }
             }
             .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, VFTP.rpx(28))
         }
         .accessibilityIdentifier("discovery.shelf.category")
     }
 
+    /// MP `.r16`: 120rpx prop on a soft radial disc, 24rpx gap, 14rpx above and below; name 30rpx 500, short 26rpx white .55.
     private func gameRow(_ item: DiscoveryPlayTemplate, shelfKey: String) -> some View {
         NavigationLink {
             gameDetail(item)
         } label: {
-            HStack(spacing: CYDS.Space.x3) {
-                gameMark(item)
-                VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: VFTP.rpx(24)) {
+                gameMark(item, side: VFTP.rpx(120))
+                VStack(alignment: .leading, spacing: VFTP.rpx(4)) {
                     Group { if item.title.isEmpty { Text("discovery.untitledPlay") } else { Text(verbatim: item.title) } }
-                        .cyText(.bodyCompact, weight: .semibold)
+                        .cyText(.bodyCompact, weight: .medium)
                         .foregroundStyle(CYDS.Tone.text)
                         .lineLimit(1)
                     if let short = gameShort(item) {
                         Text(verbatim: short)
-                            .cyText(.caption)
-                            .foregroundStyle(CYDS.Tone.text2)
+                            .cyText(.bodyCompact)
+                            .foregroundStyle(Self.shelfFg2)
                             .lineLimit(1)
                     }
                 }
                 Spacer(minLength: 0)
             }
+            .padding(.vertical, VFTP.rpx(14))
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cyPressable)
         .pageTemplateGroupedCard(label: gameCardLabel(item), traits: .isButton)
         .accessibilityIdentifier("discovery.play.\(shelfKey).\(item.id)")
     }
 
+    /// MP `.gg__it`: a square tile (radius 28rpx, card fill) holding the cover for featured plays or the prop at 62%,
+    /// then the name 30rpx 600 16rpx below and the short line 25rpx white .55 (2 lines).
     private func gameCategoryCell(_ item: DiscoveryPlayTemplate) -> some View {
         NavigationLink {
             gameDetail(item)
         } label: {
-            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                gameMark(item)
-                    .frame(maxWidth: .infinity, minHeight: 72)
-                    .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+            VStack(alignment: .leading, spacing: 0) {
+                Color.clear
+                    .aspectRatio(1, contentMode: .fit)
+                    .overlay {
+                        if TemplateShelfCardCopy.featuredBlurb(item.title) != nil {
+                            DiscoveryShelfHeaderImage(art: TemplateShelfArt.gameCover(item.title), fallbackArt: Self.fallbackCoverArt(index: 0), imageSource: item.imgUrl)
+                        } else if let prop = TemplateShelfArt.gameProp(item.title) {
+                            prop.resizable().scaledToFit().scaleEffect(0.62)
+                        } else {
+                            Image(systemName: "sparkles").cyText(.sectionTitle).foregroundStyle(Self.shelfFg2)
+                        }
+                    }
+                    .background(CYDS.Tone.card)
+                    .clipShape(RoundedRectangle(cornerRadius: VFTP.rpx(28), style: .continuous))
+                    .accessibilityHidden(true)
                 Group { if item.title.isEmpty { Text("discovery.untitledPlay") } else { Text(verbatim: item.title) } }
-                    .cyText(.caption, weight: .semibold)
+                    .cyText(.bodyCompact, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text)
                     .lineLimit(2)
+                    .padding(.top, VFTP.rpx(16))
                 if let short = gameShort(item) {
                     Text(verbatim: short)
-                        .cyText(.micro)
-                        .foregroundStyle(CYDS.Tone.text2)
+                        .cyText(.meta)
+                        .foregroundStyle(Self.shelfFg2)
                         .lineLimit(2)
+                        .padding(.top, VFTP.rpx(4))
                 }
             }
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cyPressable)
         .pageTemplateGroupedCard(label: gameCardLabel(item), traits: .isButton)
         .accessibilityIdentifier("discovery.play.\(item.id)")
     }
@@ -818,7 +981,8 @@ struct DiscoveryTemplateBrowserView: View {
         DiscoveryTemplateDetailView(id: item.id, reader: reader, authoringFactory: TemplateTabPolicy.refusal(for: .configure, previewOnly: false, scope: templateTabScope) == nil ? authoringFactory : nil, authoringRevision: authoringRevision, imageReader: imageReader, authoringCompletion: authoringCompletion)
     }
 
-    private func gameMark(_ item: DiscoveryPlayTemplate) -> some View {
+    /// MP `.r16__ic`: the prop inset 8rpx in a round soft radial disc (white .12 → clear).
+    private func gameMark(_ item: DiscoveryPlayTemplate, side: CGFloat = 36) -> some View {
         Group {
             if let prop = TemplateShelfArt.gameProp(item.title) {
                 prop.resizable().scaledToFit()
@@ -826,7 +990,9 @@ struct DiscoveryTemplateBrowserView: View {
                 Image(systemName: "sparkles").cyText(.cardTitle).foregroundStyle(CYDS.Tone.text2)
             }
         }
-        .frame(width: 36, height: 36)
+        .padding(VFTP.rpx(8))
+        .frame(width: side, height: side)
+        .background(RadialGradient(colors: [CYDS.Tone.text.opacity(0.12), CYDS.Tone.text.opacity(0)], center: .center, startRadius: 0, endRadius: side / 2), in: Circle())
         .accessibilityHidden(true)
     }
 
@@ -839,19 +1005,29 @@ struct DiscoveryTemplateBrowserView: View {
         return desc.isEmpty ? nil : desc
     }
 
-    private func categoryHeading(title: String, systemImage: String?) -> some View {
-        HStack(spacing: CYDS.Space.x2) {
-            if let systemImage {
+    /// MP `.ch9`: the category prop at 128rpx on a soft radial disc, 24rpx gap, 44rpx 700 title; padding 32rpx 32rpx 12rpx.
+    private func categoryHeading(title: String, systemImage: String?, prop: Image? = nil) -> some View {
+        HStack(spacing: VFTP.rpx(24)) {
+            if let prop {
+                prop.resizable().scaledToFit()
+                    .padding(VFTP.rpx(12))
+                    .frame(width: VFTP.rpx(128), height: VFTP.rpx(128))
+                    .background(RadialGradient(colors: [CYDS.Tone.text.opacity(0.14), CYDS.Tone.text.opacity(0)], center: .center, startRadius: 0, endRadius: VFTP.rpx(64)), in: Circle())
+                    .accessibilityHidden(true)
+            } else if let systemImage {
                 Image(systemName: systemImage)
-                    .cyText(.bodyCompact, weight: .semibold)
+                    .cyText(.sheetTitle)
                     .foregroundStyle(CYDS.Tone.text)
+                    .frame(width: VFTP.rpx(128), height: VFTP.rpx(128))
                     .accessibilityHidden(true)
             }
             Text(verbatim: title)
-                .cyText(.sectionTitle)
+                .cyText(.sheetTitle)
                 .foregroundStyle(CYDS.Tone.text)
         }
         .padding(.horizontal, CYDS.Space.pageX)
+        .padding(.top, VFTP.rpx(32))
+        .padding(.bottom, VFTP.rpx(12))
         .accessibilityAddTraits(.isHeader)
     }
     /// R7-PC-A2-5: the generic failure names the shelf (MP `主题模板加载失败` / `玩法模板加载失败`).
@@ -926,44 +1102,88 @@ struct DiscoveryTemplateBrowserView: View {
         tags.row.first { $0.key == key } ?? tags.groups.flatMap(\.tags).first { $0.key == key }
     }
 
-    /// MP shelf tags: 全部, then the row of tags, then 全部分类. A tag opens the category page.
+    /// MP shelf tags (`.sh-tags`, padding 20rpx 32rpx 16rpx, 12rpx gap): 全部, then the row of tags with their 3D props,
+    /// then 全部分类 in white .55. A tag opens the category page.
     @ViewBuilder private func shelfChipRow(_ tags: DiscoveryShelfTagSet, field: String, select: @escaping (String?) -> Void) -> some View {
         let featuredLabel = appLocalized("homeFeed.chip.all", locale: locale)
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: CYDS.Space.x2) {
-                CYFilterChip(
-                    verbatim: featuredLabel,
-                    systemImage: "list.bullet",
-                    isSelected: tags.selection == nil
-                ) {
+            HStack(spacing: VFTP.rpx(12)) {
+                DiscoveryShelfTagChip(title: featuredLabel, prop: nil, isSelected: tags.selection == nil) {
                     select(nil)
                 }
                 .accessibilityIdentifier("\(field).all")
 
                 ForEach(tags.row) { tag in
                     let name = locale.pick(tag.zh, tag.en)
-                    CYFilterChip(
-                        verbatim: name,
-                        systemImage: Self.chipIcon(for: tag.key),
-                        isSelected: tags.selection == tag.key
-                    ) {
+                    DiscoveryShelfTagChip(title: name, prop: Self.tagProp(tag.key), isSelected: tags.selection == tag.key) {
                         select(tag.key)
                     }
                     .accessibilityIdentifier("\(field).\(tag.key)")
                 }
 
-                CYFilterChip(
-                    verbatim: appLocalized("homeFeed.allCategories", locale: locale),
-                    systemImage: "square.grid.2x2",
-                    isSelected: false
-                ) {
+                DiscoveryShelfTagChip(title: appLocalized("homeFeed.allCategories", locale: locale), prop: nil, isSelected: false, muted: true) {
                     showsAllTags = true
                 }
                 .accessibilityIdentifier("\(field).allCategories")
             }
             .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, VFTP.rpx(20))
+            .padding(.bottom, VFTP.rpx(16))
         }
         .accessibilityIdentifier(field)
+    }
+
+    /// MP shelf/art.js TOPIC_TAG_GROUPS / GAME_TAG_GROUPS `icon`: the bundled 3D prop for a tag key (`art/props/*.png`).
+    fileprivate static func tagProp(_ key: String) -> Image? {
+        switch key {
+        case "explore", "city": return MPAsset.FeatureIcon.catCity
+        case "story": return MPAsset.FeatureIcon.tagStory
+        case "survival": return MPAsset.FeatureIcon.tagFirstaid
+        case "puzzle", "riddle": return MPAsset.FeatureIcon.tagPuzzle
+        case "versus": return MPAsset.BadgeMedal.tagTrophy
+        case "life": return MPAsset.FeatureIcon.catLife
+        case "scifi": return MPAsset.FeatureIcon.catScifi
+        case "nostalgia": return MPAsset.FeatureIcon.tagLamp
+        case "calm": return MPAsset.FeatureIcon.catIndoor
+        case "solo", "p1": return MPAsset.FeatureIcon.catSolo
+        case "date": return MPAsset.FeatureIcon.tagBalloon
+        case "newcomer": return MPAsset.FeatureIcon.tagSuitcase
+        case "local": return MPAsset.FeatureIcon.tagLocal
+        case "t1h": return MPAsset.FeatureIcon.tagClock1
+        case "t2h": return MPAsset.FeatureIcon.catQuick
+        case "halfday": return MPAsset.FeatureIcon.tagClocktower
+        case "multiday": return MPAsset.FeatureIcon.tagTent
+        case "promo": return MPAsset.FeatureIcon.tagPromo
+        case "plugin": return MPAsset.FeatureIcon.tagMap
+        case "icebreak": return MPAsset.FeatureIcon.tagIcebreak
+        case "teambuild": return MPAsset.FeatureIcon.tagTeambuild
+        case "quiz": return MPAsset.FeatureIcon.tagQuiz
+        case "blind": return MPAsset.FeatureIcon.tagBlind
+        case "photo": return MPAsset.FeatureIcon.tagPhoto
+        case "relay": return MPAsset.FeatureIcon.tagRelay
+        case "roleplay": return MPAsset.FeatureIcon.tagRoleplay
+        case "collect": return MPAsset.FeatureIcon.tagCollect
+        case "silent": return MPAsset.FeatureIcon.tagSilent
+        case "sport": return MPAsset.FeatureIcon.tagBall
+        case "taste": return MPAsset.FeatureIcon.tagTaste
+        case "music": return MPAsset.FeatureIcon.tagMusic
+        case "fashion": return MPAsset.FeatureIcon.tagFashion
+        case "cafe": return MPAsset.FeatureIcon.tagCafe
+        case "dining": return MPAsset.FeatureIcon.tagDining
+        case "bar": return MPAsset.FeatureIcon.tagBar
+        case "store": return MPAsset.FeatureIcon.tagVending
+        case "retail": return MPAsset.FeatureIcon.tagRack
+        case "books": return MPAsset.FeatureIcon.tagBooks
+        case "street": return MPAsset.FeatureIcon.tagPin
+        case "p2": return MPAsset.FeatureIcon.catMulti
+        case "p3": return MPAsset.FeatureIcon.tagP3
+        case "quick": return MPAsset.FeatureIcon.tagQuick
+        case "night": return MPAsset.FeatureIcon.tagNight
+        case "daily": return MPAsset.FeatureIcon.tagDaily
+        case "shop": return MPAsset.FeatureIcon.catShop
+        case "team": return MPAsset.FeatureIcon.catTeam
+        default: return nil
+        }
     }
 
     private static func chipIcon(for key: String) -> String {
