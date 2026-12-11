@@ -16,6 +16,11 @@ import SwiftUI
     var onClose: () -> Void
     @Environment(\.locale) private var locale
     @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.squareViewerAvatar) private var viewerAvatar
+    /// vf 12-11 (MP post-compose wxss): 80 rpx rail avatar, 56 rpx footer avatar, 44 rpx tool icons.
+    @ScaledMetric(relativeTo: .body) private var railAvatar: CGFloat = SquarePostsMP.rpx(80)
+    @ScaledMetric(relativeTo: .body) private var footAvatar: CGFloat = SquarePostsMP.rpx(56)
+    @ScaledMetric(relativeTo: .body) private var toolIcon: CGFloat = SquarePostsMP.rpx(44)
     @State private var path: [SquareCloudComposerRoute] = []
     @State private var contents = ""
     @State private var address = ""
@@ -97,42 +102,89 @@ import SwiftUI
         }
     }
 
+    /// vf 12-11 (MP square/components/cy/post-compose): a full-width 2 rpx line under the bar, then the Threads-style
+    /// editor — 80 rpx avatar on a 2 rpx thread rail, 24 rpx gap, the name (28 rpx medium), the text (28 rpx at 1.5),
+    /// chips, the 44 rpx tool icons 40 rpx apart — and a footer with the small avatar, 「n/8000」 and the 发布 pill.
     private var editor: some View {
-        Form {
-            Section {
-                TextField(text: $contents, prompt: Text("square.compose.shareSomethingNew"), axis: .vertical) {
-                    Text("square.compose.postText")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                SquareThreadsHairline()
+                HStack(alignment: .top, spacing: CYDS.Space.x3) {
+                    VStack(spacing: SquarePostsMP.rpx(12)) {
+                        SquareAuthorAvatar(source: viewerAvatarSource, size: railAvatar)
+                        Rectangle()
+                            .fill(CYDS.Tone.hairline)
+                            .frame(width: SquarePostsMP.rpx(2))
+                            .frame(maxHeight: .infinity)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(width: railAvatar, height: max(railAvatar, SquarePostsMP.rpx(204)))
+                    VStack(alignment: .leading, spacing: SquarePostsMP.rpx(12)) {
+                        Text(verbatim: displayName)
+                            .cyText(.bodyCompact, weight: .medium)
+                            .foregroundStyle(CYDS.Tone.text)
+                            .lineLimit(1)
+                            .accessibilityIdentifier("square.cloud.author")
+                        TextField(text: $contents, prompt: Text("square.compose.shareSomethingNew").foregroundStyle(CYDS.Tone.text3), axis: .vertical) {
+                            Text("square.compose.postText")
+                        }
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .textFieldStyle(.plain)
+                        .lineLimit(3...)
+                        .frame(minHeight: SquarePostsMP.rpx(88), alignment: .topLeading)
+                        .disabled(lock.locksComposer)
+                        .accessibilityIdentifier("square.cloud.text")
+                        if let text = notice {
+                            Label { Text(verbatim: text) } icon: { Image(systemName: "info.circle") }
+                                .cyText(.meta)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .accessibilityIdentifier("square.cloud.notice")
+                        }
+                        previews
+                        tools
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .lineLimit(6, reservesSpace: true)
-                .disabled(lock.locksComposer)
-                .accessibilityIdentifier("square.cloud.text")
-            } header: {
-                Label { Text(verbatim: displayName) } icon: { Image(systemName: "person.crop.circle.fill") }
-                    .accessibilityIdentifier("square.cloud.author")
-            } footer: {
-                Text(verbatim: "\(contents.count)/\(SquareComposeRules.maxLength)")
-                    .monospacedDigit().accessibilityLabel(Text("a11y.value.characters \(Int(contents.count)) \(Int(SquareComposeRules.maxLength))"))
-                    .accessibilityIdentifier("square.cloud.count")
+                .padding(.top, SquarePostsMP.rpx(28))
+                .padding(.horizontal, CYDS.Space.x3)
             }
-            if let text = notice {
-                Section {
-                    Label { Text(verbatim: text) } icon: { Image(systemName: "info.circle") }
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("square.cloud.notice")
-                }
-            }
-            previews
-            tools
         }
-        .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
         .onChange(of: contents) { _, value in
             if value.count > SquareComposeRules.maxLength { contents = SquareComposeRules.clip(value) }
         }
     }
 
+    private var viewerAvatarSource: String? {
+        guard let viewerAvatar, viewerAvatar.memberID == coordinator.identity.accountID, !viewerAvatar.avatar.isEmpty else { return nil }
+        return viewerAvatar.avatar
+    }
+
+    /// MP `.cmp-foot`: 20 / 24 rpx padding, 24 rpx gaps; 56 rpx avatar, the 24 rpx tertiary counter, then 发布 on the right.
+    private var footer: some View {
+        HStack(spacing: CYDS.Space.x3) {
+            SquareAuthorAvatar(source: viewerAvatarSource, size: footAvatar)
+                .accessibilityHidden(true)
+            Text(verbatim: "\(contents.count)/\(SquareComposeRules.maxLength)")
+                .cyText(.meta)
+                .monospacedDigit()
+                .foregroundStyle(CYDS.Tone.text3)
+                .accessibilityLabel(Text("a11y.value.characters \(Int(contents.count)) \(Int(SquareComposeRules.maxLength))"))
+                .accessibilityIdentifier("square.cloud.count")
+            Spacer(minLength: 0)
+            submitAction
+        }
+        .padding(.horizontal, CYDS.Space.x3)
+        .padding(.vertical, SquarePostsMP.rpx(20))
+        .background(CYDS.Tone.bg)
+    }
+
+    /// MP `.cmp-preview`: chips 16 rpx apart, 16 rpx under the text.
     @ViewBuilder private var previews: some View {
         if !address.isEmpty || selectedActivity != nil {
-            Section {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                 if !address.isEmpty {
                     chip(address, "mappin") { address = "" }.accessibilityIdentifier("square.cloud.address")
                 }
@@ -140,41 +192,55 @@ import SwiftUI
                     chip(activity.name, "flag") { selectedActivity = nil }.accessibilityIdentifier("square.cloud.activityChip")
                 }
             }
+            .padding(.top, CYDS.Space.x2)
         }
     }
 
+    /// MP `.cmp-chip`: a `--cy-color-bg-surface-subtle` pill, 12 / 16 rpx padding, 24 rpx text, a tertiary ✕ glyph.
     private func chip(_ title: String, _ symbol: String, clear: @escaping () -> Void) -> some View {
-        HStack {
-            Label { Text(verbatim: title) } icon: { Image(systemName: symbol) }
+        HStack(spacing: CYDS.Space.x2) {
+            Image(systemName: symbol).accessibilityHidden(true)
+            Text(verbatim: title).lineLimit(1)
             Spacer(minLength: 0)
-            Button(action: clear) { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle()) }
+            Button(action: clear) {
+                Image(systemName: "xmark").cyText(.caption).foregroundStyle(CYDS.Tone.text3)
+                    .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
+            }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("square.compose.clear \(title)"))
         }
+        .cyText(.label, weight: .regular)
+        .foregroundStyle(CYDS.Tone.text)
+        .padding(.leading, CYDS.Space.x2)
+        .frame(minHeight: SquarePostsMP.rpx(56))
+        .background(CYDS.Tone.card, in: Capsule())
     }
 
+    /// MP `.cmp-tools` / `.cmp-announce`: icon-only tools 40 rpx apart, 24 rpx under the text; the club announcement row.
     private var tools: some View {
-        Section {
-            if !editing && allowsImages {
-                tool("photo", appLocalized("square.compose.addPhoto", locale: locale)) {
-                    notice = appLocalized("square.compose.photosAreNotSentWith", locale: locale)
+        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+            HStack(spacing: SquarePostsMP.rpx(40)) {
+                if !editing && allowsImages {
+                    tool("photo", appLocalized("square.compose.addPhoto", locale: locale)) {
+                        notice = appLocalized("square.compose.photosAreNotSentWith", locale: locale)
+                    }
+                    .accessibilityIdentifier("square.cloud.tool.photo")
                 }
-                .accessibilityIdentifier("square.cloud.tool.photo")
-            }
-            if !editing && allowsLocation && clubID == nil {
-                tool("mappin", appLocalized("square.compose.addPlace", locale: locale)) {
-                    notice = appLocalized("square.compose.aPlaceCannotBeSubmitted", locale: locale)
+                if !editing && allowsLocation && clubID == nil {
+                    tool("mappin", appLocalized("square.compose.addPlace", locale: locale)) {
+                        notice = appLocalized("square.compose.aPlaceCannotBeSubmitted", locale: locale)
+                    }
+                    .accessibilityIdentifier("square.cloud.tool.place")
                 }
-                .accessibilityIdentifier("square.cloud.tool.place")
-            }
-            if !editing && clubID == nil {
-                tool("flag", appLocalized("square.compose.chooseActivity", locale: locale)) { path.append(.activities) }.accessibilityIdentifier("square.cloud.tool.activity")
-            }
-            if !editing && clubID != nil {
-                tool("point.topleft.down.to.point.bottomright.curvepath", appLocalized("square.compose.attachAPlayRecord", locale: locale)) {
-                    notice = appLocalized("square.compose.theClubPagePicksThe", locale: locale)
+                if !editing && clubID == nil {
+                    tool("flag", appLocalized("square.compose.chooseActivity", locale: locale)) { path.append(.activities) }.accessibilityIdentifier("square.cloud.tool.activity")
                 }
-                .accessibilityIdentifier("square.cloud.tool.play")
+                if !editing && clubID != nil {
+                    tool("point.topleft.down.to.point.bottomright.curvepath", appLocalized("square.compose.attachAPlayRecord", locale: locale)) {
+                        notice = appLocalized("square.compose.theClubPagePicksThe", locale: locale)
+                    }
+                    .accessibilityIdentifier("square.cloud.tool.play")
+                }
             }
             if canAnnounce && clubID != nil && !editing {
                 // MP post-compose wxml:96-99: the switch speaks 作为公告发布. The row paints
@@ -184,26 +250,38 @@ import SwiftUI
                         Text(verbatim: asAnnouncement
                              ? appLocalized("square.compose.postAsAnAnnouncement", locale: locale)
                              : appLocalized("square.cloud.announce.regular", locale: locale))
+                            .cyText(.label, weight: .regular)
+                            .foregroundStyle(CYDS.Tone.text2)
                         Text(verbatim: asAnnouncement
                              ? appLocalized("square.cloud.announce.on", locale: locale)
                              : appLocalized("square.cloud.announce.set", locale: locale))
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .cyText(.label, weight: .semibold)
+                            .foregroundStyle(asAnnouncement ? CYDS.Tone.warning : CYDS.Tone.text)
                     }
                 }
+                .frame(minHeight: SquarePostsMP.rpx(88))
                 .accessibilityLabel(Text("square.compose.postAsAnAnnouncement"))
                 .accessibilityIdentifier("square.cloud.announce")
             }
         }
+        .padding(.top, CYDS.Space.x3)
     }
 
     private func tool(_ symbol: String, _ label: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label { Text(verbatim: label) } icon: { Image(systemName: symbol) }
+            Image(systemName: symbol)
+                .resizable()
+                .scaledToFit()
+                .frame(width: toolIcon, height: toolIcon)
+                .foregroundStyle(CYDS.Tone.text)
+                .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.cyPressable)
+        .accessibilityLabel(Text(verbatim: label))
     }
 
-    /// Mail-style send: the primary action sits in the navigation bar, the counter in the text section footer.
+    /// MP `.cmp-send` in the footer: the primary action sits bottom right, next to the counter (vf 12-11).
     @ViewBuilder private var submitAction: some View {
         if lock.phase == .unknown {
             Button(action: confirmResult) { Text("square.compose.checkResult") }
@@ -212,10 +290,20 @@ import SwiftUI
             Button(action: onClose) { Text("action.close") }
                 .accessibilityIdentifier("square.cloud.receiptClose")
         } else {
+            let off = !canSubmit || lock.phase == .sending || preparing
             Button(action: beginPublish) {
                 Text(verbatim: editing ? appLocalized("square.compose.save", locale: locale) : appLocalized("square.compose.publish", locale: locale))
+                    .cyText(.bodyCompact, weight: .medium)
+                    .foregroundStyle(CYDS.Tone.onAccent)
+                    .padding(.horizontal, CYDS.Space.x4)
+                    .frame(minWidth: SquarePostsMP.rpx(132), minHeight: SquarePostsMP.rpx(68))
+                    .background(CYDS.Tone.accent, in: Capsule())
+                    .opacity(off ? 0.4 : 1)
+                    .frame(minHeight: CYDS.Size.touch)
+                    .contentShape(Rectangle())
             }
-            .disabled(!canSubmit || lock.phase == .sending || preparing)
+            .buttonStyle(.cyPressable)
+            .disabled(off)
             .accessibilityIdentifier("square.cloud.publish")
         }
     }
@@ -234,9 +322,6 @@ import SwiftUI
                     .accessibilityLabel(Text("square.compose.drafts"))
                     .accessibilityIdentifier("square.cloud.drafts")
             }
-        }
-        if showsEditor && path.isEmpty {
-            ToolbarItem(placement: .confirmationAction) { submitAction }
         }
     }
 

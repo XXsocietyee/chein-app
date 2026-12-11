@@ -82,6 +82,7 @@ private struct MessagingConversationListView: View {
     @State private var readAll: IMConversationReadAllPresentation?
     @StateObject private var listModel = MessagingReadScreenModel<[MessagingConversation]>()
     @Environment(\.locale) private var locale
+    @Environment(\.themeDomain) private var themeDomain
     @State private var safety: IMSafetyPresentation?
 
     /// Same conversation id is the same row. The chat destination keeps the snapshot from the tap.
@@ -156,8 +157,8 @@ private struct MessagingConversationListView: View {
             [inboxItem, CYTabBarItem(MessagingBox.outbox, "im.list.box.outbox")],
             selection: $box
         )
-        .padding(.horizontal, CYDS.Space.x4)
-        .padding(.top, CYDS.Space.x2)
+        // vf 12-11 (MP im/list wxss `.message-tools`): the tabs sit right under the nav bar, `--cy-page-x` sides.
+        .padding(.horizontal, CYDS.Space.pageX)
         .accessibilityLabel(Text("messaging.scope"))
         .accessibilityIdentifier("messaging.list.scope")
     }
@@ -215,11 +216,14 @@ private struct MessagingConversationListView: View {
                     }
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-                    .listRowBackground(CYDS.Tone.card)
+                    // MP `.conv`: every row on `--cy-bg-card` (= `--cy-color-bg-surface`), edge to edge, no dividers.
+                    .listRowBackground(Theme.Color.bgSurface(in: themeDomain))
                 }
             }
         }
         .listStyle(.insetGrouped)
+        .contentMargins(.horizontal, 0, for: .scrollContent)
+        .contentMargins(.top, 0, for: .scrollContent)
         .scrollContentBackground(.hidden)
     }
 
@@ -227,9 +231,10 @@ private struct MessagingConversationListView: View {
         Button {
             opened = OpenedConversation(conversation: conversation)
         } label: {
+            // MP `.conv`: `--cy-space-4` above and below, `--cy-page-x` sides.
             IMInboxRow(conversation: conversation)
-                .padding(.horizontal, CYDS.Space.x4)
-                .padding(.vertical, CYDS.Space.x3)
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x4)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.cyPressable)
