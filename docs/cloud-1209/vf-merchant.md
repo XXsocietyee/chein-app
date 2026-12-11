@@ -6,7 +6,7 @@ Mini-program: XXsocietyee/chengyin master, chengyinhub-xcx/. For EACH row below 
 - copy identical: zh-Hans verbatim from the MP; English per TRANSLATION.md (new keys via tools/add_cloud_1211_vf_merchant_localizations.py).
 Keep behaviour, accessibilityIdentifiers and gated writes as they are. All tools/check_*.py must pass (v3 standard: 0 new). Swift compiles by construction (no Xcode here). Per-row table in the PR: MP value → native before → native after for the main metrics. Update docs/parity/page-map.csv notes ("vf 12-11: …"). Branch `cloud/1211-vf-merchant`, draft PR into parity/g11-integrated. Never merge.
 
-## Rows (27)
+## Rows (14)
 | mini_path | native screen |
 |---|---|
 | pages/merchant/index/index | App/MerchantHomeView.swift |
@@ -23,16 +23,3 @@ Keep behaviour, accessibilityIdentifiers and gated writes as they are. All tools
 | pages/merchant/marketing/ai-insight/index | App/MerchantMarketingView.swift |
 | pages/merchant/relation/index | App/CoopRelationDiscoveryView.swift |
 | pages/merchant/citynode/index | App/MerchantCityNodeHubView.swift |
-| pages/merchant/citynode/create/index | App/MerchantCityNodeCreateView.swift |
-| pages/merchant/decor/index | App/MerchantOperationsViews.swift |
-| pages/merchant/decor/ai-npc/index | App/MerchantStoreCharacterView.swift |
-| pages/merchant/decor/coop-setting/index | App/MerchantOperationsViews.swift |
-| pages/merchant/decor/gallery/index | App/MerchantOperationsViews.swift |
-| pages/merchant/decor/perks/index | App/MerchantOperationsViews.swift |
-| pages/merchant/coop-center/index | App/MerchantCoopCenterView.swift |
-| pages/merchant/customer/index | App/MerchantBusinessViews.swift |
-| pages/merchant/game-node/index | App/MerchantGameNodeView.swift |
-| pages/merchant/customer/detail/index | App/MerchantCustomerDetailSections.swift |
-| pages/merchant/verify-records/index | App/MerchantBusinessViews.swift |
-| pages/merchant/crm-campaigns/index | App/MerchantEngagementViews.swift |
-| pages/merchant/team/index | App/MerchantBusinessViews.swift |
