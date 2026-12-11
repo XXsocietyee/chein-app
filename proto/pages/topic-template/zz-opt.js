@@ -146,10 +146,10 @@ body .tto-st{display:inline-flex;align-items:center;gap:4px}
     const src = PICK.src;
     const body = src === 'camera'
       ? `<div class="tto-cam" aria-label="相机取景框"><span class="muted">${I('camera', 28)}</span><button class="shutter" data-tto-a="shoot" aria-label="拍照"></button></div>`
-      : `<div class="tto-grid" role="listbox" aria-label="${src === 'album' ? '相册' : '城印图库'}">${(src === 'album' ? PHOTOS.slice(0, 9) : PHOTOS.slice(3)).map((p, i) => `<button role="option" aria-selected="${PICK.sel === p}" class="${PICK.sel === p ? 'on' : ''}" style="background-image:url(${p})" data-tto-a="pick" data-v="${esc(p)}" aria-label="${src === 'album' ? '照片' : '图库图片'} ${i + 1}"></button>`).join('')}</div>`;
+      : `<div class="tto-grid" role="listbox" aria-label="${src === 'album' ? '相册' : '城瘾图库'}">${(src === 'album' ? PHOTOS.slice(0, 9) : PHOTOS.slice(3)).map((p, i) => `<button role="option" aria-selected="${PICK.sel === p}" class="${PICK.sel === p ? 'on' : ''}" style="background-image:url(${p})" data-tto-a="pick" data-v="${esc(p)}" aria-label="${src === 'album' ? '照片' : '图库图片'} ${i + 1}"></button>`).join('')}</div>`;
     return `<div class="tto-sh" data-tto="cover">${head('选择封面', PICK.sel ? 'data-tto-a="cover-next"' : 'data-tto-a="cover-next"', !PICK.sel)}
       <div class="tto-src" role="tablist">${[['album', '相册', 'image'], ['camera', '拍照', 'camera'], ['library', '图库', 'sparkle']].map(([k, t, ic]) => `<button role="tab" aria-selected="${src === k}" class="${src === k ? 'on' : ''}" data-tto-a="src" data-v="${k}">${I(ic, 15)}${t}</button>`).join('')}</div>
-      ${body}<p class="tto-note">${src === 'library' ? '城印图库里的图片可以免费用于你的主题' : src === 'camera' ? '横着拿手机拍，之后可以裁成竖图' : '选一张，下一步可以调整裁切'}</p></div>`;
+      ${body}<p class="tto-note">${src === 'library' ? '城瘾图库里的图片可以免费用于你的主题' : src === 'camera' ? '横着拿手机拍，之后可以裁成竖图' : '选一张，下一步可以调整裁切'}</p></div>`;
   }
   function redrawSheet(html) { const sh = document.getElementById('sheet'); const box = sh && sh.querySelector('[data-tto]'); if (box) box.outerHTML = html; }
 
@@ -285,3 +285,13 @@ body .tto-st{display:inline-flex;align-items:center;gap:4px}
 
   Object.assign(P.stateNames || {}, { s2: P.stateNames.s2 || '第 2 步' });
 })(window.Proto);
+if (window.Proto.__dtWrap) window.Proto.__dtWrap('topic-template');
+/* AUDIT-2 P1 #14: the wizard's bottom CTA sits on a real scroll-edge bar (dense blur + fade above) so helper text
+   scrolling underneath never shows around the buttons. */
+(function () {
+  const st = document.createElement('style');
+  st.textContent = `.wz-bar{background:rgba(14,14,16,.9)!important;backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%);padding-top:12px!important;border-top:.5px solid rgba(255,255,255,.08)}
+.wz-bar::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:32px;background:linear-gradient(rgba(14,14,16,0),rgba(14,14,16,.9));pointer-events:none}
+.wz-foot{font-size:13px}`;
+  document.head.appendChild(st);
+})();

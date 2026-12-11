@@ -152,7 +152,7 @@
       if (state === 'manual') return `<div class="op-wrap" style="padding-top:110px"><div class="op-h">输入现场编号</div><p class="op-p">码牌下方有 6 位数字，比如 380 512。</p><div class="field"><label>现场编号</label><input inputmode="numeric" maxlength="7" placeholder="例如：380512" aria-label="现场编号" value="380512"></div><div class="op-bar"><button class="btn primary" data-busy data-busy-then='{"state":"success"}'>确认到达</button><button class="btn secondary" data-state="normal">改用扫码</button></div></div>`;
       const ok = state === 'success'; const bad = state === 'invalid';
       return `<div class="op-cam" style="background-image:url(assets/fe-night.jpg)" aria-hidden="true"></div><div class="op-cam-ui">
-        <b style="font:700 20px var(--sysd)">${ok ? '已确认到达' : bad ? '这个码不属于这一站' : '对准站点的城印码'}</b>
+        <b style="font:700 20px var(--sysd)">${ok ? '已确认到达' : bad ? '这个码不属于这一站' : '对准站点的城瘾码'}</b>
         <span style="opacity:.8;margin-top:6px;font-size:14px">${ok ? '老码头 · 第 3 站' : bad ? '这是「外白渡桥」的码。走到老码头再扫一次。' : '码牌一般贴在门口或柜台上'}</span>
         <div class="op-frame${ok ? ' ok' : ''}" role="img" aria-label="扫码框"><i></i><i></i><i></i><i></i>${ok || bad ? '' : '<span class="scan"></span>'}</div>
         ${ok ? `<button class="btn primary" style="width:100%;height:52px" data-op-scanok>按住盖印</button>` : bad ? `<button class="btn primary" style="width:100%;height:52px" data-state="normal">再扫一次</button>` : ''}

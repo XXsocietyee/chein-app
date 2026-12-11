@@ -22,7 +22,7 @@
     .wz{padding:0 0 8px}
     .wz-head{margin:2px 16px 14px}
     .wz-prog{display:flex;gap:4px;margin-bottom:12px}
-    .wz-prog button{flex:1;height:30px;border:0;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;gap:5px;align-items:stretch;color:var(--ink3);font:600 11px var(--sys)}
+    .wz-prog button{flex:1;height:30px;border:0;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;gap:5px;align-items:stretch;color:var(--ink3);font:600 12px var(--sys)}
     .wz-prog button i{display:block;height:4px;border-radius:2px;background:rgba(255,255,255,.14);transition:background .3s}
     .wz-prog button.done i{background:rgba(10,132,255,.55)}
     .wz-prog button.cur i{background:#0A84FF}
@@ -282,7 +282,7 @@
   function topicRender(ctx) {
     const s = S(); ensureDefaults(s);
     const st = ctx.state;
-    if (st === 'signed-out') return `<div class="lt">发布主题</div>${ui.signedOut({ title: '登录后创建主题', detail: '登录城印，创建你的城市路线主题' })}`;
+    if (st === 'signed-out') return `<div class="lt">发布主题</div>${ui.signedOut({ title: '登录后创建主题', detail: '登录城瘾，创建你的城市路线主题' })}`;
     if (st === 'loading') return `<div class="wz-head"><div class="sk" style="height:30px"></div></div>${ui.skeleton('detail')}`;
     if (st === 'submitting') return `<div class="state-box"><span class="ico"><span class="topic-template-fabu-spin"></span></span><b>正在提交审核…</b><p>正在做内容安全检查，请不要离开这个页面</p></div>`;
     if (st === 'submitted') return `<div class="state-box"><span class="ico" style="background:rgba(48,209,88,.18);color:#5BE584">${I('check', 26)}</span><b>已提交审核</b><p>「${esc(s.name || '未命名主题')}」通常 1 个工作日内有结果，会通过通知告诉你。</p><div class="gap8" style="width:100%;margin-top:8px"><button class="btn primary" data-push="my-projects">查看我的项目</button><button class="btn secondary"${wz('preview')}>预览玩家视角</button></div></div>`;
@@ -351,7 +351,7 @@
   const MECH = [
     ['quiz', '答题', '玩家输入一个答案', '「钟楼停摆的年份是？」答案：1937', 'info'],
     ['photo', '拍照', '在指定地点拍一张符合要求的照片', '「拍下门牌上的年份」', 'camera'],
-    ['scan', '扫码', '扫店里或现场的城印码确认到场', '「扫柜台上的城印码，领一张明信片」', 'qr'],
+    ['scan', '扫码', '扫店里或现场的城瘾码确认到场', '「扫柜台上的城瘾码，领一张明信片」', 'qr'],
     ['choice', '选择', '从几个选项里选一个，可以有对错也可以分支', '「三扇门，你推开哪一扇？」', 'route'],
     ['code', '暗号', '对店员说出暗号，店员确认后完成', '「说出：今晚月色很好」', 'bubble'],
     ['estimate', '估算', '猜一个数字，越接近得分越高', '「这栋楼有几扇窗？」', 'sparkle'],
@@ -383,7 +383,7 @@
     let spec = '';
     if (g.mech === 'quiz') spec = field({ key: 'g.answer', label: '正确答案', help: '不区分大小写和空格；多个答案都算对就写在下面', ph: '例如：1937', val: g.answer, required: true, bad: bad('answer'), errText: err('answer') }) + field({ key: 'g.alts', label: '也算对的答案', help: '用顿号分隔', ph: '例如：一九三七、1937年', val: g.alts });
     if (g.mech === 'photo') spec = field({ key: 'g.photoRule', label: '照片要求', help: '写清楚画面里必须出现什么，玩家拍之前会看到', ph: '例如：门牌和年份数字都要清楚可见', val: g.photoRule, area: true, max: 80, required: true, bad: bad('photoRule'), errText: err('photoRule') });
-    if (g.mech === 'scan') spec = field({ key: 'g.place', label: '城印码放在哪里', help: '提示玩家去哪里找码；码由商家后台生成', ph: '例如：收银台左手边的亚克力牌', val: g.place, max: 40 });
+    if (g.mech === 'scan') spec = field({ key: 'g.place', label: '城瘾码放在哪里', help: '提示玩家去哪里找码；码由商家后台生成', ph: '例如：收银台左手边的亚克力牌', val: g.place, max: 40 });
     if (g.mech === 'choice') spec = `<div class="wz-f${bad('options') ? ' bad' : ''}"><label>选项${req}</label>${helper('点圆圈标记正确答案；不设对错的话，每个选项都会算完成')}${g.options.map((o, i) => `<div style="display:flex;gap:10px;align-items:center;margin-top:8px"><button class="glass-btn plain"${wz('correct', i)} aria-label="设为正确答案" style="color:${g.correct === i ? '#30D158' : 'var(--ink3)'}">${I(g.correct === i ? 'check' : 'info', 20)}</button><input class="wz-in" style="margin:0" placeholder="选项 ${i + 1}" data-wzin="g.options.${i}" value="${esc(o)}"></div>`).join('')}<button class="link" style="margin-top:10px"${wz('opt-add')}>${I('plus', 14)} 添加选项</button><span class="err">${I('warn', 14)}至少两个选项</span></div>`;
     if (g.mech === 'code') spec = field({ key: 'g.phrase', label: '暗号', help: '玩家对店员说出这句话；店员在商家端确认', ph: '例如：今晚月色很好', val: g.phrase, max: 20, required: true, bad: bad('phrase'), errText: err('phrase') });
     if (g.mech === 'estimate') spec = field({ key: 'g.target', label: '正确数值', help: '误差 10% 以内算满分', ph: '例如：48', val: g.target, mode: 'numeric', required: true, bad: bad('target'), errText: err('target') });
@@ -415,7 +415,7 @@
     let act = '';
     if (g.mech === 'quiz' || g.mech === 'estimate') act = `<input class="wz-in" placeholder="${g.mech === 'estimate' ? '输入一个数字' : '写下答案'}" aria-label="答案">`;
     if (g.mech === 'photo') act = `<button class="btn primary">${I('camera', 18)}拍照</button>`;
-    if (g.mech === 'scan') act = `<button class="btn primary">${I('qr', 18)}扫城印码</button>`;
+    if (g.mech === 'scan') act = `<button class="btn primary">${I('qr', 18)}扫城瘾码</button>`;
     if (g.mech === 'choice') act = g.options.filter((o) => o.trim()).map((o) => `<button class="opt">${esc(o)}</button>`).join('') || '<span class="muted">选项会显示在这里</span>';
     if (g.mech === 'code') act = `<button class="btn primary">${I('bubble', 18)}我已说出暗号</button>`;
     return `<div class="wz-task"><small>${esc(m[1])} · 约 ${g.mins} 分钟</small><h4>${esc(g.title || '未命名玩法')}</h4><p>${esc(g.task || '任务说明会显示在这里')}</p>${act}${g.hint ? `<p class="small muted" style="margin:12px 0 0">提示：${esc(g.hint)}</p>` : ''}</div>`;

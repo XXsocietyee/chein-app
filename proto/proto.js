@@ -1,4 +1,4 @@
-/* 城印 player prototype framework. Pages register with Proto.page({...}); every interaction is declarative
+/* 城瘾 player prototype framework. Pages register with Proto.page({...}); every interaction is declarative
    (data-push / data-tab / data-back / data-sheet / data-asheet / data-dialog / data-toast / data-state /
    data-toggle / data-busy) so page modules stay small and every element is clickable. See README.md. */
 (function () {
@@ -80,7 +80,7 @@
   }
   P.ui.empty = (o) => stateBox(o.icon || 'tray', o.title || '这里还没有内容', o.detail, o.action);
   P.ui.error = (o) => stateBox((o && o.icon) || 'warn', (o && o.title) || '加载失败', (o && o.detail) || '网络开小差了，请稍后重试', { label: (o && o.label) || '重试', on: (o && o.on) || { busy: '', 'busy-then': { state: 'normal' } } });
-  P.ui.signedOut = (o) => stateBox('person', (o && o.title) || '登录后查看', (o && o.detail) || '登录城印，同步你的票夹、俱乐部和城市印记', { label: '登录', on: { push: 'login' } });
+  P.ui.signedOut = (o) => stateBox('person', (o && o.title) || '登录后查看', (o && o.detail) || '登录城瘾，同步你的票夹、俱乐部和城市印记', { label: '登录', on: { push: 'login' } });
   P.ui.noPermission = (o) => stateBox('lock', (o && o.title) || '暂无权限', (o && o.detail) || '这个页面只对成员开放', (o && o.action) || { label: '返回', on: { back: '' } });
   P.ui.offline = () => `<div class="banner err">${P.icon('wifioff', 16)}网络未连接，显示的是上次缓存的内容</div>`;
   /* Tabs follow the mini-program's cy-tabs, not the native segmented control (owner review 12-11).
@@ -217,12 +217,17 @@
       lastY = y;
     }, { passive: true });
     if (wantsLarge(def, ctx)) bindLargeTitle(el); else bindHeroTitle(el, def);
-    stagger(el); progressive(el);
+    stagger(el); progressive(el); requestAnimationFrame(() => floorText(el));
     initControls(el);
     if (def.bind) { try { def.bind(el, ctx); } catch (e) { console.error(e); } }
     return el;
   }
   /* motion: list items rise in with a short stagger (Threads/Discord feel); reduced-motion skips via CSS */
+  function floorText(root) {
+    if (!root.isConnected) return;
+    root.querySelectorAll('*').forEach((n) => { if (!n.firstChild || n.childElementCount === n.childNodes.length) return; const f = parseFloat(getComputedStyle(n).fontSize); if (f && f < 12) n.style.fontSize = '12px'; });
+  }
+  P.floorText = floorText;
   function progressive(root) {
     root.querySelectorAll('.pcard').forEach((c) => { if (!c.querySelector(':scope > .pb')) c.insertAdjacentHTML('beforeend', '<i class="pb" aria-hidden="true"><i></i><i></i><i></i><i></i></i>'); });
   }
@@ -256,6 +261,7 @@
   function syncHash() { const top = stack[stack.length - 1]; if (top) history.replaceState(null, '', hashFor(top)); refreshPanel(); }
   function updateTabbar() {
     tabbar.classList.remove('mini', 'gone');
+    tabbar.classList.toggle('pushed', stack.length > 1);
     const top = stack[stack.length - 1];
     const def = top && P.pages[top.id];
     const hide = stack.length > 1 && !(def && def.tabbar);
@@ -561,18 +567,53 @@
   let enRe = null;
   function enRegex() {
     if (enRe) return enRe;
-    const keys = Object.keys(window.__EN || {}).filter((k) => /[\u4e00-\u9fff]/.test(k)).sort((a, b) => b.length - a.length);
+    // only phrases of 2+ CJK characters may be replaced inside longer text; single characters (天, 外, 家…) only match a whole node
+    const keys = Object.keys(window.__EN || {}).filter((k) => (k.match(/[\u4e00-\u9fff]/g) || []).length >= 2).sort((a, b) => b.length - a.length);
     enRe = keys.length ? new RegExp(keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g') : null;
     return enRe;
   }
-  const tr = (str) => { const re = enRegex(); if (!re || !/[\u4e00-\u9fff]/.test(str)) return str; return str.replace(re, (m) => window.__EN[m]).replace(/ {2,}/g, ' '); };
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const WK = { 一: 'Mon', 二: 'Tue', 三: 'Wed', 四: 'Thu', 五: 'Fri', 六: 'Sat', 日: 'Sun', 天: 'Sun' };
+  // dates, weekdays and relative times are formatted, not word-translated
+  function enDates(s) {
+    return s
+      .replace(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/g, (m, y, mo, d) => `${MON[mo - 1]} ${+d}, ${y}`)
+      .replace(/(\d{1,2})\s*月\s*(\d{1,2})\s*日/g, (m, mo, d) => `${MON[mo - 1]} ${+d}`)
+      .replace(/(\d{1,2})\s*月/g, (m, mo) => MON[mo - 1] || m)
+      .replace(/(?:周|星期)([一二三四五六日天])/g, (m, w) => WK[w])
+      .replace(/(\d+)\s*天前/g, (m, n) => `${n}d ago`).replace(/(\d+)\s*小时前/g, (m, n) => `${n}h ago`).replace(/(\d+)\s*分钟前/g, (m, n) => `${n} min ago`)
+      .replace(/(\d+)\s*秒后/g, (m, n) => `in ${n}s`).replace(/(\d+)\s*天后/g, (m, n) => `in ${n}d`)
+      .replace(/(\d+)\s*小时(?!前)/g, (m, n) => `${n} h`).replace(/(\d+)\s*分钟/g, (m, n) => `${n} min`)
+      .replace(/(\d+)\s*公里/g, (m, n) => `${n} km`).replace(/(\d+)\s*米(?![一-鿿])/g, (m, n) => `${n} m`);
+  }
+  const tr = (str) => {
+    if (!/[一-鿿]/.test(str)) return str;
+    const E = window.__EN || {}; const t = str.trim();
+    if (/^[一-鿿]$/.test(t)) return str; // lone glyphs (avatar initials, seals) stay as they are
+    if (E[t]) return str.replace(t, E[t]); // whole-node phrase first
+    let out = enDates(str);
+    const t2 = out.trim(); if (E[t2]) return out.replace(t2, E[t2]);
+    const re = enRegex(); if (re) out = out.replace(re, (m) => ' ' + E[m] + ' ');
+    return out.replace(/\s+([,.;:!?·)）])/g, '$1').replace(/([(（])\s+/g, '$1').replace(/ {2,}/g, ' ').replace(/^ | $/g, (m) => (str.startsWith(' ') || str.endsWith(' ') ? m : ''));
+  };
+  // shared date helper for page modules: P.fmtDate(date|'2026-12-12 19:30', {style:'md'|'mdw'|'time'|'mdt'|'rel'})
+  P.fmtDate = (d, o) => {
+    const dt = d instanceof Date ? d : new Date(String(d).replace(' ', 'T')); if (isNaN(dt)) return String(d);
+    const st = (o && o.style) || 'md'; const en = lang === 'en'; const mo = dt.getMonth(), day = dt.getDate(), w = dt.getDay();
+    const hm = `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+    const wz = '日一二三四五六'[w], we = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][w];
+    if (st === 'rel') { const diff = (Date.now() - dt) / 1000; if (diff < 3600) return en ? `${Math.max(1, Math.round(diff / 60))} min ago` : `${Math.max(1, Math.round(diff / 60))} 分钟前`; if (diff < 86400) return en ? `${Math.round(diff / 3600)}h ago` : `${Math.round(diff / 3600)} 小时前`; return en ? `${Math.round(diff / 86400)}d ago` : `${Math.round(diff / 86400)} 天前`; }
+    if (st === 'time') return hm;
+    if (en) return st === 'mdw' ? `${we}, ${MON[mo]} ${day}` : st === 'mdt' ? `${MON[mo]} ${day}, ${hm}` : `${MON[mo]} ${day}`;
+    return st === 'mdw' ? `${mo + 1}月${day}日 周${wz}` : st === 'mdt' ? `${mo + 1}月${day}日 ${hm}` : `${mo + 1}月${day}日`;
+  };
   P.t = (str) => (lang === 'en' ? tr(str) : str);
   let translating = false;
   function translateTree(root) {
     if (lang !== 'en' || !root) return;
     translating = true;
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    let n; while ((n = w.nextNode())) { const v = n.nodeValue; if (/[\u4e00-\u9fff]/.test(v)) { const t = tr(v); if (t !== v) n.nodeValue = t; } }
+    let n; while ((n = w.nextNode())) { if (n.parentElement && n.parentElement.closest('[translate="no"],.notranslate')) continue; const v = n.nodeValue; if (/[\u4e00-\u9fff]/.test(v)) { const t = tr(v); if (t !== v) n.nodeValue = t; } }
     if (root.querySelectorAll) [root, ...root.querySelectorAll('[placeholder],[aria-label],[title],input[value]')].forEach((el) => {
       ['placeholder', 'aria-label', 'title'].forEach((a) => { const v = el.getAttribute && el.getAttribute(a); if (v && /[\u4e00-\u9fff]/.test(v)) el.setAttribute(a, tr(v)); });
       if (el.tagName === 'INPUT' && el.value && /[\u4e00-\u9fff]/.test(el.value)) el.value = tr(el.value);

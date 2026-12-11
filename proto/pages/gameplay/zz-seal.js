@@ -1,4 +1,4 @@
-/* 落印 — the seal lands. One shared check-in ceremony for every game (城印 = "City Seal").
+/* 落印 — the seal lands. One shared check-in ceremony for every game (城瘾 = "City Seal").
    P.seal(opts)        → plays the ceremony, resolves when the seal has flown into the passport.
    P.sealHold(el, opts) → turns a check-in button into press-and-hold (600 ms ring); early release cancels.
    Check-in buttons in play-session, poi-challenge, roam (city-stamp / roam-session / poi), xmas-hunt and monopoly
@@ -8,15 +8,15 @@
   const esc = P.esc;
   const reduce = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const css = `
-.gp-seal-layer{position:absolute;inset:0;z-index:96;pointer-events:none;display:grid;place-items:center}
-.gp-seal-layer .wash{position:absolute;inset:0;background:radial-gradient(60% 45% at 50% 46%,rgba(20,12,10,.55),rgba(0,0,0,0));opacity:0;transition:opacity .25s}
+.gp-seal-layer{position:absolute;inset:0;z-index:97;pointer-events:auto;display:grid;place-items:center;padding-bottom:40px}
+.gp-seal-layer .wash{position:absolute;inset:0;background:rgba(8,6,6,.62);backdrop-filter:blur(10px) saturate(.8);-webkit-backdrop-filter:blur(10px) saturate(.8);opacity:0;transition:opacity .25s}
 .gp-seal-layer.on .wash{opacity:1}
 .gp-seal{position:relative;width:168px;height:168px;transform:scale(1.4);opacity:0;will-change:transform}
 .gp-seal .paper{position:absolute;inset:-26px;border-radius:30px;background:#efe6d2;background-image:radial-gradient(rgba(120,90,50,.10) 1px,transparent 1.4px),radial-gradient(rgba(120,90,50,.07) 1px,transparent 1.2px);background-size:7px 7px,11px 11px;background-position:0 0,3px 4px;box-shadow:0 18px 50px rgba(0,0,0,.45);opacity:0;transform:rotate(-3deg)}
 .gp-seal .ink{position:absolute;inset:0;border-radius:22px 26px 20px 28px / 26px 20px 28px 22px;background:#C8102E;box-shadow:inset 0 0 0 5px #efe6d2,inset 0 0 0 9px #C8102E,inset 0 0 18px rgba(80,0,10,.45);filter:url(#gp-rough);display:grid;place-items:center;color:#efe6d2;overflow:hidden}
 .gp-seal .ink b{font:900 64px/1 "Songti SC","STSong","Noto Serif SC",serif;letter-spacing:-2px;writing-mode:vertical-rl;text-orientation:upright}
 .gp-seal .ink b.two{font-size:46px}
-.gp-seal .ink small{position:absolute;bottom:12px;font:700 11px var(--sys);letter-spacing:.2em;opacity:.9}
+.gp-seal .ink small{position:absolute;bottom:12px;font:700 12px var(--sys);letter-spacing:.2em;opacity:.9}
 .gp-seal .bleed{position:absolute;inset:-10px;border-radius:40%;background:radial-gradient(circle,rgba(200,16,46,.38),rgba(200,16,46,0) 70%);opacity:0;transform:scale(.6)}
 .gp-seal-cap{position:absolute;left:0;right:0;top:calc(50% + 120px);text-align:center;color:#fff;opacity:0;transform:translateY(8px);transition:opacity .3s .25s,transform .4s .25s var(--el)}
 .gp-seal-layer.on .gp-seal-cap{opacity:1;transform:none}
@@ -27,7 +27,9 @@
 .gp-hold{position:relative;overflow:hidden;isolation:isolate}
 .gp-hold .gp-ring{position:absolute;inset:0;z-index:-1;border-radius:inherit;background:conic-gradient(rgba(200,16,46,.55) calc(var(--p,0) * 1turn),transparent 0);transition:none;pointer-events:none}
 .gp-hold.holding{transform:scale(.97)}
-.gp-hold-hint{font-size:11px;opacity:.7;margin-left:6px;font-weight:500}
+.gp-hold{min-height:52px!important;min-width:132px;padding:0 22px!important;border-radius:26px!important;font:600 16px var(--sys)!important;display:inline-flex!important;align-items:center;justify-content:center;gap:8px;box-shadow:inset 0 0 0 2px rgba(200,16,46,.55)}
+.gp-hold-hint{font-size:13px;opacity:.85;margin-left:2px;font-weight:600;display:inline-flex;align-items:center;gap:5px}
+.gp-hold-hint::before{content:'';width:14px;height:14px;border-radius:50%;border:2px solid currentColor;opacity:.75}
 @keyframes gpThump{0%{transform:translateY(0)}30%{transform:translateY(3px)}60%{transform:translateY(-1px)}100%{transform:none}}
 .gp-thump{animation:gpThump .26s ease-out}
 `;
@@ -49,13 +51,13 @@
   }
 
   P.seal = function (opts) {
-    const o = Object.assign({ glyph: '印', title: '盖了一枚城印', sub: '', label: '城印' }, opts || {});
+    const o = Object.assign({ glyph: '印', title: '盖了一枚城瘾', sub: '', label: '城瘾' }, opts || {});
     const ph = phone();
     return new Promise((resolve) => {
       const layer = document.createElement('div'); layer.className = 'gp-seal-layer'; layer.setAttribute('role', 'status');
       layer.setAttribute('aria-label', `${o.title}${o.sub ? '，' + o.sub : ''}`);
       const g = String(o.glyph || '印').slice(0, 2);
-      layer.innerHTML = `<div class="wash"></div><div class="gp-seal"><div class="paper"></div><div class="bleed"></div><div class="ink"><b class="${g.length > 1 ? 'two' : ''}">${esc(g)}</b><small>${esc(o.label)}</small></div></div><div class="gp-seal-cap"><b>${esc(o.title)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</div>`;
+      layer.innerHTML = `<div class="wash"></div><div class="gp-seal"><div class="paper"></div><div class="bleed"></div><div class="ink" translate="no" data-no-tr><b class="${g.length > 1 ? 'two' : ''}">${esc(g)}</b><small>${esc(o.label)}</small></div></div><div class="gp-seal-cap"><b>${esc(o.title)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</div>`;
       ph.appendChild(layer);
       const seal = layer.querySelector('.gp-seal'); const paper = seal.querySelector('.paper'); const bleed = seal.querySelector('.bleed');
       const done = () => { P.data.sealCount += 1; chip(); layer.remove(); resolve(); };
@@ -96,7 +98,7 @@
   function chip() {
     const ph = phone(); const t = targetRect();
     const c = document.createElement('div'); c.className = 'gp-seal-chip'; c.innerHTML = `<i></i>漫游护照 ${P.data.sealCount} 枚`;
-    c.style.right = '16px'; c.style.top = t.vis ? 'auto' : '104px'; c.style.bottom = t.vis ? '96px' : 'auto';
+    c.style.left = '16px'; c.style.right = 'auto'; c.style.top = '112px'; c.style.bottom = 'auto';
     ph.appendChild(c); requestAnimationFrame(() => c.classList.add('on'));
     setTimeout(() => { c.classList.remove('on'); setTimeout(() => c.remove(), 400); }, 1500);
   }
@@ -136,7 +138,7 @@
     const title = (document.querySelector('#stack > .screen:last-child .nav .t') || {}).textContent || '';
     const name = (el.closest('[data-arg]') && el.closest('[data-arg]').dataset.arg) || '';
     const map = { 'play-session': '定', 'poi-challenge': '点', 'xmas-hunt': '樹', monopoly: '店', 'city-stamp': '签', 'roam-session': '游', 'poi-detail': '游', 'roam-map': '游' };
-    return { glyph: map[id] || '印', title: id === 'monopoly' ? '打卡成功' : '到站，盖印', sub: title || name || '城印', label: id === 'xmas-hunt' ? '圣诞' : '城印' };
+    return { glyph: map[id] || '印', title: id === 'monopoly' ? '打卡成功' : '到站，盖印', sub: title || name || '城瘾', label: id === 'xmas-hunt' ? '圣诞' : '城瘾' };
   };
   const wrap = (id) => { const d = P.pages[id]; if (!d) return; const orig = d.bind; d.bind = function (root, ctx) { if (orig) orig(root, ctx); try { upgrade(root, id); } catch (e) { console.error(e); } }; };
   function upgrade(root, id) {
@@ -152,7 +154,7 @@
   }
   const start0 = P.start;
   P.start = function () {
-    if (/[?&]sealdemo\b/.test(location.search)) setTimeout(() => P.seal({ glyph: '定', title: '到站，盖印', sub: '外滩夜行计划 · 第 3 站', label: '城印' }), 1600);
+    if (/[?&]sealdemo\b/.test(location.search)) setTimeout(() => P.seal({ glyph: '定', title: '到站，盖印', sub: '外滩夜行计划 · 第 3 站', label: '城瘾' }), 1600);
     ['play-session', 'poi-challenge', 'xmas-hunt', 'monopoly', 'city-stamp', 'roam-session', 'poi-detail', 'roam-map', 'orienteering'].forEach(wrap);
     return start0.apply(this, arguments);
   };

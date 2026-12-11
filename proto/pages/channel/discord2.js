@@ -73,14 +73,14 @@
 .dcx-inv .map::after{content:"";position:absolute;inset:0;border-radius:14px;background:rgba(40,70,140,.18)}
 .dcx-inv .map .pin{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;z-index:1;animation:pop .5s var(--spring) both}
 .dcx-inv .map .pin img{width:28px;height:28px;border-radius:50%;border:2px solid #fff;object-fit:cover;background:#fff}
-.dcx-inv .map .pin em{margin-top:-5px;font:700 10px var(--sys);font-style:normal;background:#0A0A0A;color:#fff;padding:2px 6px;border-radius:8px;white-space:nowrap}
+.dcx-inv .map .pin em{margin-top:-5px;font:700 12px var(--sys);font-style:normal;background:#0A0A0A;color:#fff;padding:2px 6px;border-radius:8px;white-space:nowrap}
 .dcx-inv .map .flag{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;background:#0A0A0A;border:2px solid #fff;display:grid;place-items:center;color:#fff;z-index:1}
 .dcx-inv .map .me{position:absolute;left:44%;top:58%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;background:rgba(10,132,255,.25);animation:roamPulse 2.4s ease-out infinite}
 .dcx-inv .bd{padding:10px 12px 12px}
 .dcx-inv .bd>b{display:block;font:700 15px var(--sysd)}
 .dcx-inv .bd>span{display:block;font-size:12.5px;color:var(--ink3);margin:2px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dcx-inv .tags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.dcx-inv .tags em{font:600 11px var(--sys);font-style:normal;padding:3px 7px;border-radius:7px;display:inline-flex;gap:3px;align-items:center}
+.dcx-inv .tags em{font:600 12px var(--sys);font-style:normal;padding:3px 7px;border-radius:7px;display:inline-flex;gap:3px;align-items:center}
 .dcx-inv .tags em svg{width:11px;height:11px}
 .dcx-inv .tags .o{background:rgba(255,159,10,.18);color:#FFB340}.dcx-inv .tags .b{background:rgba(10,132,255,.2);color:#64A8FF}.dcx-inv .tags .p{background:rgba(191,90,242,.2);color:#D59CF7}
 .acc-btn{position:relative;width:100%;height:44px;border-radius:22px;border:0;background:#F8F8F8;color:#0A0A0A;font:600 15px var(--sys);cursor:pointer;display:grid;place-items:center;transition:transform .25s var(--spring)}
@@ -92,7 +92,7 @@
 .dc-sname{background:none;border:0;padding:0;color:inherit;text-align:left;cursor:pointer;min-width:0;display:flex;flex-direction:column;gap:2px}
 .dc-sname b svg{opacity:.7}
 .dc-hbtns{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:12px 12px 0}
-.dc-hbtns button{display:flex;flex-direction:column;align-items:center;gap:4px;height:58px;justify-content:center;border-radius:14px;border:.5px solid rgba(255,255,255,.08);background:rgba(255,255,255,.06);color:var(--ink);font:600 11px var(--sys);cursor:pointer;transition:transform .2s var(--spring),background .2s;white-space:nowrap;overflow:hidden}
+.dc-hbtns button{display:flex;flex-direction:column;align-items:center;gap:4px;height:58px;justify-content:center;border-radius:14px;border:.5px solid rgba(255,255,255,.08);background:rgba(255,255,255,.06);color:var(--ink);font:600 12px var(--sys);cursor:pointer;transition:transform .2s var(--spring),background .2s;white-space:nowrap;overflow:hidden}
 .dc-hbtns button:active{transform:scale(.94);background:rgba(255,255,255,.12)}
 .dc-hbtns svg{width:18px;height:18px}
 .dc-boost{margin:10px 12px 0;padding:9px 12px;border-radius:12px;background:linear-gradient(90deg,rgba(255,115,250,.16),rgba(10,132,255,.14));display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink2);cursor:pointer}
@@ -129,13 +129,13 @@
 .dce:active{transform:scale(.985)}
 .dce .cov{height:118px;background:center/cover var(--raised);position:relative}
 .dce .cov .when{position:absolute;left:12px;top:12px;padding:4px 9px;border-radius:9px;background:rgba(0,0,0,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font:600 12px var(--sys);display:flex;gap:5px;align-items:center}
-.dce .cov .live{position:absolute;right:12px;top:12px;padding:4px 9px;border-radius:9px;background:var(--green);color:#000;font:700 11.5px var(--sys)}
+.dce .cov .live{position:absolute;right:12px;top:12px;padding:4px 9px;border-radius:9px;background:var(--green);color:#000;font:700 12px var(--sys)}
 .dce .bd{padding:12px 14px 14px}
 .dce .bd .t{font:700 17px var(--sysd);margin-bottom:3px}
 .dce .bd .m{font-size:12.5px;color:var(--ink3);display:flex;gap:6px;align-items:center;margin-bottom:6px}
 .dce .bd p{margin:0 0 10px;color:var(--ink2);font-size:13.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .dce .ser{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.dce .ser span{font-size:11.5px;padding:3px 8px;border-radius:8px;background:rgba(255,255,255,.07);color:var(--ink2)}
+.dce .ser span{font-size:12px;padding:3px 8px;border-radius:8px;background:rgba(255,255,255,.07);color:var(--ink2)}
 .dce .ser span.x{text-decoration:line-through;color:var(--red)}
 .dce .ft{display:flex;gap:8px;align-items:center}
 .dce .ft .n{flex:1;font-size:12.5px;color:var(--ink3);display:flex;align-items:center;gap:6px}
@@ -153,7 +153,7 @@
 .dcal .hd b{font:700 17px var(--sysd)}
 .dcal .hd button{width:32px;height:32px;border-radius:16px;border:0;background:rgba(255,255,255,.08);color:var(--ink);cursor:pointer;display:grid;place-items:center}
 .dcal .wk,.dcal .gd{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
-.dcal .wk span{font-size:11.5px;color:var(--ink3);padding-bottom:6px}
+.dcal .wk span{font-size:12px;color:var(--ink3);padding-bottom:6px}
 .dcal .gd button{height:42px;border:0;background:none;color:var(--ink);font:500 15px var(--sys);cursor:pointer;position:relative;border-radius:12px;font-variant-numeric:tabular-nums;transition:background .2s}
 .dcal .gd button.o{color:var(--ink3);opacity:.35}
 .dcal .gd button.today{color:#0A84FF;font-weight:700}
@@ -264,7 +264,7 @@
       <div class="hero" style="background-image:url(${L.banner})"></div>
       <div class="logo" style="${L.icon ? `background-image:url(${L.icon})` : `background:${c.color}`}">${L.icon ? '' : esc(c.letter)}</div>
       <h3>${esc(c.name)}</h3>
-      <div class="desc">${c.club ? '城印俱乐部 · 每周夜行与骑行，欢迎新朋友。' : '城印官方服务器 · 活动与更新。'}</div>
+      <div class="desc">${c.club ? '城瘾俱乐部 · 每周夜行与骑行，欢迎新朋友。' : '城瘾官方服务器 · 活动与更新。'}</div>
       <div class="cnt"><span><i style="background:var(--green)"></i>${on} 在线</span><span><i style="background:var(--ink3)"></i>${members} 位成员</span></div>
       ${c.club ? `<button class="btn primary" style="margin-bottom:12px" ${act({ push: 'club-detail', params: JSON.stringify({ id: c.club }) })}>${I('people', 18)}查看俱乐部主页</button>` : ''}
       <div class="dcx-q"><button ${act({ sheet: 'dc-invite' })}>${I('person-plus')}邀请</button><button ${act({ asheet: { title: '通知设置', items: [{ t: '所有消息', toast: '已设为所有消息' }, { t: '仅 @提及', toast: '已设为仅 @提及' }, { t: '无', toast: '已关闭通知' }] } })}>${I('bell')}通知</button><button ${act({ push: 'channel-info', params: JSON.stringify({ id: c.id }) })}>${I('gear')}设置</button></div>
@@ -553,7 +553,7 @@
       if (state === 'step2' || state === 'saving') return `<div class="subtitle" style="text-align:center;margin:0 16px 10px">你的服务器是你和朋友们一起玩的地方。创建一个，开始聊天吧。</div>
         <div class="dcx-up" data-toast="打开相册" role="button" aria-label="上传图标">${I('camera', 28)}<span class="pl">${I('plus', 16)}</span></div>
         <div class="field"><label>服务器名称</label><input data-dc-req value="${esc(P.data.me.name)}的${esc(t === '从零开始创建' ? '服务器' : t)}" maxlength="30"></div>
-        <div class="group-foot" style="margin-top:-4px">创建即表示你同意城印的 <button class="link tiny" data-push="legal">社区准则</button>。</div>
+        <div class="group-foot" style="margin-top:-4px">创建即表示你同意城瘾的 <button class="link tiny" data-push="legal">社区准则</button>。</div>
         <div style="height:120px"></div>
         <div class="cta"><button class="btn primary${state === 'saving' ? ' busy' : ''}" ${CH.act('dcxServerSave', '')}>${state === 'saving' ? '' : '创建服务器'}</button></div>`;
       if (state === 'step3') { setTimeout(() => P.openSheet('dc-setup'), 350); return `<div class="state-box"><span class="ico" style="background:var(--green);color:#000">${I('check', 26)}</span><b>服务器已创建</b><p>完成几个小步骤，让朋友们更快加入。</p><button class="btn primary" data-sheet="dc-setup">继续设置</button></div>`; }

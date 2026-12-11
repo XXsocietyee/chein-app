@@ -79,7 +79,7 @@
     Object.assign(P.stateNames, { 'cancel-confirm': '取消报名确认', cancelled: '已取消' });
     pd.sheets = Object.assign({}, pd.sheets, {
       'pd-code': () => `<h4>出示核销码</h4><div class="opt-code"><div class="qr" role="img" aria-label="核销二维码，每 30 秒刷新">${I('qr', 170)}</div><b style="font:700 22px var(--mono);letter-spacing:2px">8264 1937</b><p>给工作人员扫一下即可签到。二维码每 30 秒自动刷新，截图无效。</p><button class="btn secondary" data-toast="已调高屏幕亮度">调高亮度</button></div>`,
-      'pd-scan': () => `<h4>扫场地码签到</h4><div class="opt-code"><div class="qr" style="background:#111;color:#fff;border:2px dashed rgba(255,255,255,.4)" role="img" aria-label="相机取景框">${I('camera', 60)}</div><p>对准集合点或站点上的城印码。GPS 不准时，扫码一样能签到。</p><button class="btn primary" data-busy data-busy-then='{"toast":"签到成功 · 老码头集合点"}'>模拟扫码</button></div>`,
+      'pd-scan': () => `<h4>扫场地码签到</h4><div class="opt-code"><div class="qr" style="background:#111;color:#fff;border:2px dashed rgba(255,255,255,.4)" role="img" aria-label="相机取景框">${I('camera', 60)}</div><p>对准集合点或站点上的城瘾码。GPS 不准时，扫码一样能签到。</p><button class="btn primary" data-busy data-busy-then='{"toast":"签到成功 · 老码头集合点"}'>模拟扫码</button></div>`,
       'pd-edit': () => `<h4>修改报名信息</h4><div class="group">${ui.cell({ title: '参与人', value: '林野', on: { push: 'participant-pick' } })}${ui.cell({ title: '手机号', value: '138 **** 0000', on: { toast: '已发送验证码' } })}${ui.cell({ title: '场次', value: '12月12日 19:30', on: { toast: '只能改到同价场次' } })}</div><div class="group-foot">开场前 24 小时内不能再修改。修改不影响已付金额。</div><div class="pad" style="margin-top:14px"><button class="btn primary" data-busy data-busy-then='{"toast":"报名信息已更新"}'>保存修改</button></div>`,
     });
     pd.render = (ctx) => {
@@ -102,3 +102,4 @@
     pd.bind = (root, ctx) => { if (b0) b0(root, ctx); if (ctx.state === 'cancel-confirm') setTimeout(() => root.querySelector('.opt-act .danger') && root.querySelector('.opt-act .danger').click(), 350); };
   }
 })(window.Proto);
+if (window.Proto.__dtWrap) window.Proto.__dtWrap('ticketing-a');

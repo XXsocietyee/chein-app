@@ -25,8 +25,8 @@
   function actRoute() {
     const a = P.play && P.play.active;
     if (!a) return null;
-    return { id: 'route', icon: '<i class="di-arrow">↑</i>', lead: '320 m', trail: () => elapsed(a.startedAt || Date.now()),
-      title: a.title, sub: (a.chapter ? a.chapter + ' · ' : '') + '下一站 老码头 · 步行 4 分钟', ring: a.progress || 0.4,
+    return { id: 'route', icon: '<i class="di-arrow">↑</i>', get lead() { return Math.round(a.dist != null ? a.dist : 320) + ' m'; }, trail: () => elapsed(a.startedAt || Date.now()),
+      title: a.title, get sub() { const d = a.dist != null ? a.dist : 320; return (a.chapter ? a.chapter + ' · ' : '') + '下一站 ' + (a.next || '老码头') + ' · 步行 ' + Math.max(1, Math.round(d / 80)) + ' 分钟'; }, ring: a.progress || 0.4,
       actions: [{ t: '暂停', on: () => { if (P.play.pause) P.play.pause(); P.toast('已暂停'); } }, { t: '提示', on: () => P.toast('沿中山东二路往南，路口左转') }, { t: '打开', primary: true, on: () => P.play.openActive() }] };
   }
   function render() {
@@ -80,7 +80,7 @@
     invite: { app: '好友', avatar: 'assets/member/memoji-1.webp', title: '林野邀请你一起玩', body: '「老建筑年份线索」· 周六 14:00 · 还差 1 人', actions: [{ t: '稍后', toast: '已稍后提醒' }, { t: '接受', primary: true, toast: '已加入林野的队伍' }], open: { push: 'topic-detail' } },
     team: { app: '组队', avatar: 'assets/member/memoji-3.webp', title: '外滩夜行小队 · 3/5 人', body: '老周发起了组队，19:30 出发', actions: [{ t: '查看', push: 'team-detail' }, { t: '加入', primary: true, toast: '已加入小队' }], open: { push: 'team-detail' } },
   };
-  P.island.demo = (k) => { if (k === 'route') { if (P.play && !P.play.active && P.play.start) P.play.start('orient', { title: '外滩夜行计划', chapter: '第 3 章', progress: 0.42 }); refreshActs(); di.mode = 'expanded'; render(); return; } P.island.notify(DEMOS[k]); };
+  P.island.demo = (k) => { if (k !== 'route' && !DEMOS[k]) return; if (k === 'route') { if (P.play && !P.play.active && P.play.start) P.play.start('orient', { title: '外滩夜行计划', chapter: '第 3 章', progress: 0.42 }); refreshActs(); di.mode = 'expanded'; render(); return; } P.island.notify(DEMOS[k]); };
   setTimeout(() => { refreshActs(); if (P.play && P.play.onChange) P.play.onChange(refreshActs); }, 300);
   setTimeout(() => { if (!/[?&](tour|sheet|di)=/.test(location.search)) P.island.notify(DEMOS.message); }, 6000);
   const qd = location.search.match(/[?&]di=(\w+)/); if (qd) setTimeout(() => P.island.demo(qd[1]), 1600);

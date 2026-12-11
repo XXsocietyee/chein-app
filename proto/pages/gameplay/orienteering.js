@@ -21,7 +21,7 @@
     render: ({ state }) => {
       if (state === 'loading') return ui.skeleton('detail');
       if (state === 'not-started') return ui.empty({ icon: 'flag', title: '城市定向计分尚未启用', detail: '活动开始后，这里会出现检查点地图', action: { label: '返回', on: { back: '' } } });
-      if (state === 'no-location') return `<div class="mapbox"></div>${ui.empty({ icon: 'pin', title: '定位没开，打不了卡', detail: '在设置里打开定位；也可以扫检查点现场的码打卡', action: { label: '允许定位', on: { dialog: { title: '允许城印使用你的位置？', msg: '只在定向进行中使用，用于检查点打卡', ok: '允许', then: { state: 'running' } } } } })}`;
+      if (state === 'no-location') return `<div class="mapbox"></div>${ui.empty({ icon: 'pin', title: '定位没开，打不了卡', detail: '在设置里打开定位；也可以扫检查点现场的码打卡', action: { label: '允许定位', on: { dialog: { title: '允许城瘾使用你的位置？', msg: '只在定向进行中使用，用于检查点打卡', ok: '允许', then: { state: 'running' } } } } })}`;
       if (state === 'normal') return `<div class="pad"><div class="gameplay-mapbox" style="height:300px">${map()}</div><div class="gameplay-h1" style="margin-top:16px">5 个检查点 · 60 分钟</div><p class="gameplay-sub" style="font-size:14px">顺序不限。到点 40 米内打卡，越快越高分。同场 3 支队伍。</p>
         <div class="group-title" style="margin-left:0">检查点</div><div class="group" style="margin:0">${CPS.map((c) => ui.cell({ title: `${c[0]} · ${c[1]}`, value: c[2] + ' 分', chev: false })).join('')}</div>
         <div class="cta" style="padding-inline:0"><button class="btn secondary" style="flex:0 0 110px" data-push="team-detail">我的队伍</button><button class="btn primary" data-gp="or-start">开始计时</button></div></div>`;

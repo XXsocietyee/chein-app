@@ -8,7 +8,7 @@
     locked: '未解锁', done: '已完成', draft: '草稿', review: '审核中', rejected: '被拒', unavailable: '不可用',
   };
   const img = (n) => 'assets/' + n;
-  P.data.me = { name: '探索者', level: 'Lv.1 城市探索者', city: '上海', streak: 0, following: 12, fans: 34, avatar: img('avatar.jpg') };
+  P.data.me = { name: '探索者', level: 'Lv.6 城市探索者', lv: 6, exp: 1280, expNext: 1500, city: '上海', streak: 5, following: 12, fans: 34, avatar: img('avatar.jpg') };
   P.data.topics = [
     { id: 't1', title: '街头寻味猎人', sub: '一条巷子一口味道', tag: '自由探索', meta: '1 个玩法 · 4 小时', img: img('flavor-tour.jpg'), price: 39 },
     { id: 't2', title: '苏州河胶片计划', sub: '沿苏州河寻找四个镜头', tag: '自由探索', meta: '1 个玩法 · 5 小时', img: img('shanghai-slice.jpg'), price: 49 },

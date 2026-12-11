@@ -102,11 +102,11 @@
     const b = e.target.closest('[data-toast="生成海报"]'); if (!b || !P.poster) return;
     e.stopPropagation(); e.preventDefault();
     const scr = document.querySelector('#stack > .screen:last-child'); const id = scr && scr.dataset.page;
-    const title = (scr && (scr.querySelector('[data-hero-title]') || scr.querySelector('.lt') || scr.querySelector('.nav .t')) || {}).textContent || '城印';
+    const title = (scr && (scr.querySelector('[data-hero-title]') || scr.querySelector('.lt') || scr.querySelector('.nav .t')) || {}).textContent || '城瘾';
     const kind = /topic|template/.test(id) ? 'topic' : /post/.test(id) ? 'post' : /club/.test(id) ? 'club' : /roam|journey|recap/.test(id) ? 'roam' : 'topic';
     const img = scr && (scr.querySelector('.pcard,[style*="background-image"]') || {}).style;
     const m = img && img.backgroundImage && img.backgroundImage.match(/url\(["']?(.*?)["']?\)/);
-    P.closeOverlays(); setTimeout(() => P.poster({ kind, title: title.trim(), sub: '城印 · 上海', img: m ? m[1] : 'assets/fe-night.jpg', route: kind === 'topic' || kind === 'roam', stats: kind === 'topic' ? [['3', '章'], ['6', '站'], ['3.2', '公里']] : null }), 300);
+    P.closeOverlays(); setTimeout(() => P.poster({ kind, title: title.trim(), sub: '城瘾 · 上海', img: m ? m[1] : 'assets/fe-night.jpg', route: kind === 'topic' || kind === 'roam', stats: kind === 'topic' ? [['3', '章'], ['6', '站'], ['3.2', '公里']] : null }), 300);
   }, true);
 
   const css = `.dre-col{display:flex;gap:10px;padding:4px 20px 6px;flex-wrap:wrap}

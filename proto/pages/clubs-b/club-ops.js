@@ -100,7 +100,7 @@
     return true;
   });
   const custRows = (list) => list.map((c, i) => `<div class="clubs-b-member clubs-b-ins" style="padding:12px 16px;cursor:pointer;animation-delay:${i * 40}ms" data-push="club-customer-detail" data-params='{"memberId":${c.id}}' role="button" aria-label="查看客户 ${esc(c.name)}">
-      ${B.mark(c.name, c.avatar, 43)}<div class="tx"><b>${esc(c.name)}${c.remark ? ' <span class="clubs-b-badge" style="display:inline;margin-left:4px;font-size:10.5px">备注</span>' : ''}</b><span>${esc(B.custMeta(c))}</span><span>${esc(c.remark || c.phone)}</span></div>${B.chev()}</div>`).join('');
+      ${B.mark(c.name, c.avatar, 43)}<div class="tx"><b>${esc(c.name)}${c.remark ? ' <span class="clubs-b-badge" style="display:inline;margin-left:4px;font-size:12px">备注</span>' : ''}</b><span>${esc(B.custMeta(c))}</span><span>${esc(c.remark || c.phone)}</span></div>${B.chev()}</div>`).join('');
   P.page({
     id: 'club-customers', title: '客户', area: '俱乐部 · 主理人', route: '/pages/club/customers/index',
     states: ['normal', 'loading', 'empty', 'no-match', 'error', 'offline', 'no-permission', 'missing-param'],

@@ -191,7 +191,7 @@
     .topic-template-fabu-map svg.r{position:absolute;inset:0;width:100%;height:100%}
     .topic-template-fabu-pin{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;cursor:pointer;border:0;background:none;padding:0;color:var(--ink)}
     .topic-template-fabu-pin b{width:26px;height:26px;border-radius:13px;display:grid;place-items:center;font:700 12px var(--sys);color:#000;box-shadow:0 2px 8px rgba(0,0,0,.5)}
-    .topic-template-fabu-pin span{font-size:10px;margin-top:2px;text-shadow:0 1px 2px #000;white-space:nowrap}
+    .topic-template-fabu-pin span{font-size:12px;margin-top:2px;text-shadow:0 1px 2px #000;white-space:nowrap}
     .topic-template-fabu-map .none{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink3);font-size:14px}
     .topic-template-fabu-undo{position:sticky;bottom:100px;z-index:26;margin:0 16px;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-radius:16px;background:#2c2c2e;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
     .topic-template-fabu-mask{position:sticky;top:0;height:874px;margin-bottom:-874px;z-index:40;background:rgba(0,0,0,.55);display:grid;place-items:center;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
@@ -250,7 +250,7 @@
     .topic-template-fabu-live .c{position:absolute;left:16px;right:16px;bottom:14px;z-index:1}
     .topic-template-fabu-live .c b{display:block;font:800 22px var(--sysd)}
     .topic-template-fabu-live .c span{display:block;font-size:13px;color:var(--ink2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .topic-template-fabu-live .k{position:absolute;top:12px;left:12px;z-index:1;font-size:11px;padding:3px 8px;border-radius:8px;background:rgba(0,0,0,.5);color:var(--ink2)}
+    .topic-template-fabu-live .k{position:absolute;top:12px;left:12px;z-index:1;font-size:12px;padding:3px 8px;border-radius:8px;background:rgba(0,0,0,.5);color:var(--ink2)}
     .topic-template-fabu-opt{display:flex;gap:12px;align-items:center;margin:0 16px 10px;padding:16px;border-radius:18px;background:rgba(255,255,255,.06);border:1.5px solid transparent;cursor:pointer}
     .topic-template-fabu-opt.on{border-color:var(--ink);background:rgba(255,255,255,.1)}
     .topic-template-fabu-opt .ic{width:40px;height:40px;border-radius:20px;background:var(--raised);display:grid;place-items:center;flex:0 0 auto}
@@ -262,7 +262,7 @@
     .topic-template-fabu-glist .g .tx{flex:1;min-width:0}
     .topic-template-fabu-glist .g b{display:block;font-size:15px}.topic-template-fabu-glist .g span{display:block;font-size:12.5px;color:var(--ink3);margin-top:2px}
     .topic-template-fabu-glist .g.on{background:rgba(255,255,255,.08)}
-    .topic-template-fabu-mark{font-size:11px;padding:2px 7px;border-radius:7px;background:rgba(255,255,255,.1);color:var(--ink2)}
+    .topic-template-fabu-mark{font-size:12px;padding:2px 7px;border-radius:7px;background:rgba(255,255,255,.1);color:var(--ink2)}
     .topic-template-fabu-segx{display:flex;background:rgba(118,118,128,.24);border-radius:10px;padding:2px}
     .topic-template-fabu-segx button{flex:1;height:32px;border:0;border-radius:8px;background:none;color:var(--ink);font:500 13.5px var(--sys);cursor:pointer;white-space:nowrap}
     .topic-template-fabu-segx button.on{background:#636366;font-weight:600}
@@ -282,11 +282,11 @@
     .topic-template-fabu-storytop .st{flex:1;font-size:13px;color:var(--ink3)}
     .topic-template-fabu-storytop .st em{font-style:normal;color:var(--ink);font-weight:600}
     .topic-template-fabu-addbar{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:6px 12px 10px;border-bottom:.5px solid var(--line)}
-    .topic-template-fabu-addbar button{flex:0 0 auto;width:58px;display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;color:var(--ink);font-size:11.5px;cursor:pointer;padding:6px 0;border-radius:12px}
+    .topic-template-fabu-addbar button{flex:0 0 auto;width:58px;display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;color:var(--ink);font-size:12px;cursor:pointer;padding:6px 0;border-radius:12px}
     .topic-template-fabu-addbar button:active{background:rgba(255,255,255,.08)}
     .topic-template-fabu-cap{margin:14px 16px;border-radius:18px;background:rgba(255,255,255,.06);overflow:hidden}
     .topic-template-fabu-cap .cv{height:120px;background:var(--raised) center/cover;position:relative;display:grid;place-items:center;color:var(--ink3);cursor:pointer;border:0;width:100%;padding:0}
-    .topic-template-fabu-cap .cv .tg{position:absolute;top:10px;left:10px;font-size:11px;padding:3px 8px;border-radius:8px;background:rgba(0,0,0,.55);color:#fff}
+    .topic-template-fabu-cap .cv .tg{position:absolute;top:10px;left:10px;font-size:12px;padding:3px 8px;border-radius:8px;background:rgba(0,0,0,.55);color:#fff}
     .topic-template-fabu-cap .bd{padding:12px 14px;display:flex;flex-direction:column;gap:8px}
     .topic-template-fabu-cap .bd input{background:none;border:0;outline:none;color:var(--ink);font:700 18px var(--sysd);padding:0}
     .topic-template-fabu-cap .bd textarea{background:none;border:0;outline:none;color:var(--ink2);font:14px/1.6 var(--sys);resize:none;min-height:48px;padding:0}
@@ -323,7 +323,7 @@
     .topic-template-fabu-preset{height:72px;border-radius:12px;border:2px solid transparent;cursor:pointer;display:flex;align-items:flex-end;padding:8px;font:600 13px var(--sys);color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
     .topic-template-fabu-preset.on{border-color:var(--ink)}
     .topic-template-fabu-sw{display:flex;gap:10px}
-    .topic-template-fabu-sw button{display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;color:var(--ink2);font-size:11.5px;cursor:pointer;padding:0}
+    .topic-template-fabu-sw button{display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;color:var(--ink2);font-size:12px;cursor:pointer;padding:0}
     .topic-template-fabu-sw button i{width:36px;height:36px;border-radius:18px;border:2px solid transparent}
     .topic-template-fabu-sw button.on i{border-color:var(--ink)}
     .topic-template-fabu-sw button.on{color:var(--ink)}
@@ -546,7 +546,7 @@
     const S = getS(mode, params);
     const pj = mode === 'edit' ? D.findProject(params.id) : null;
     const wrap = (html) => `<div data-fabu-body>${html}</div>`;
-    if (state === 'signed-out') return wrap(`<div class="lt">${mode === 'edit' ? '编辑主题' : '发布主题'}</div>${ui.signedOut({ title: '登录后创建主题', detail: '登录城印，创建你的城市路线主题' }).replace('>登录<', '>去登录<')}`);
+    if (state === 'signed-out') return wrap(`<div class="lt">${mode === 'edit' ? '编辑主题' : '发布主题'}</div>${ui.signedOut({ title: '登录后创建主题', detail: '登录城瘾，创建你的城市路线主题' }).replace('>登录<', '>去登录<')}`);
     if (state === 'no-permission') return wrap(ui.noPermission({ title: '当前请求无法读取主题', detail: '这份主题不属于当前账号，或已被转交给其他主理人', action: { label: '返回我的项目', on: { push: 'my-projects' } } }));
     if (state === 'loading') return wrap(`<div class="gap12" style="margin:6px 16px 0"><div class="sk" style="height:40px;width:60%"></div><div class="sk" style="height:72px"></div><div class="row"><div class="sk" style="height:141px;flex:1"></div><div class="sk" style="height:141px;flex:1"></div></div><div class="sk" style="height:60px"></div><div class="sk" style="height:24px;width:30%;margin-top:10px"></div><div class="sk" style="height:180px"></div><div class="sk" style="height:180px"></div></div>`);
     if (state === 'error') return wrap(`${P.ui.error({ title: '这份主题加载失败', detail: '网络开小差了，内容没有丢失', on: { busy: '', 'busy-then': { state: 'normal' } }, label: '重试' }).replace(/<button[\s\S]*<\/button>/, '')}<div class="topic-template-fabu-bar" style="position:absolute;left:0;right:0;bottom:0"><button class="btn primary grow" data-busy data-busy-then='{"state":"normal"}'>重新加载</button></div>`);

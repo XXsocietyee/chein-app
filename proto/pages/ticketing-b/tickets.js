@@ -42,7 +42,7 @@
       if (state === 'loading') return shell(`<div class="ticketing-b-wl-sk"><div class="sk ticketing-b-sk-card"></div><span>正在加载我的票</span></div>`);
       if (state === 'error') return shell(ui.error({ title: '票夹没能打开', detail: '网络异常，请重试。' }));
       if (state === 'focus-missing') return shell(ui.error({ title: '未定位到原报名凭证', detail: '这张票可能已退款，或已转给同伴', label: '重试' }));
-      if (state === 'signed-out') return shell(ui.signedOut({ title: '登录后查看票夹', detail: '登录城印，票会自动放进票夹' }));
+      if (state === 'signed-out') return shell(ui.signedOut({ title: '登录后查看票夹', detail: '登录城瘾，票会自动放进票夹' }));
       if (state === 'empty') return shell(ui.empty({ icon: 'ticket', title: '还没有票', detail: '报名活动或购买主题后，票会出现在这里', action: { label: '去探索', on: { push: 'activity-list' } } }));
       if (state === 'locked') { W.cur = list.findIndex((t) => t.locked); W.flipped = false; }
       if (state === 'flipped' || state === 'qr-error') { W.cur = 0; W.flipped = true; W.qr = state === 'qr-error' ? 'error' : 'ready'; }
@@ -156,6 +156,8 @@
       <button class="glass-btn" data-tb="pr-wallet">${I('tb-wallet', 17)}钱包</button></div>`;
   }
   /* shared timer: every present screen refreshes its code every N seconds and stops when it leaves */
+  /* the countdown is one whole sentence per language, so it never mixes scripts (AUDIT-2 P1 #21) */
+  function cdText(n) { return P.lang && P.lang() === 'en' ? `QR code refreshes in ${n} s` : `二维码 ${n} 秒后自动刷新`; }
   function countdown(root, secs, onTick) {
     let left = secs;
     const el = root.querySelector('[data-cd]');
@@ -163,7 +165,7 @@
       if (!B.alive(root)) { clearInterval(h); return; }
       left -= 1;
       if (left <= 0) { left = secs; onTick(); }
-      if (el) el.textContent = String(left);
+      if (el) el.textContent = el.dataset.cdTpl ? cdText(left) : String(left);
     };
     const h = setInterval(tick, 1000);
     if (el) el.textContent = String(left);
@@ -210,7 +212,7 @@
         <div class="ticketing-b-qrcard">
           <h2>${esc(t.title)}</h2><div class="sub">${esc(t.sub)}</div>
           ${qr}
-          <div class="cd">${state === 'offline' ? '离线码 · 10 分钟内有效' : state === 'error' ? '二维码未加载' : '二维码 <b data-cd>30</b>s 后自动刷新'}${state === 'error' ? '' : `<button data-tb="pr-refresh">${I('tb-refresh', 13)}刷新</button>`}</div>
+          <div class="cd">${state === 'offline' ? '离线码 · 10 分钟内有效' : state === 'error' ? '二维码未加载' : `<span data-cd data-cd-tpl="1">${cdText(30)}</span>`}${state === 'error' ? '' : `<button data-tb="pr-refresh">${I('tb-refresh', 13)}刷新</button>`}</div>
           <div class="meta"><span>票种</span><span>${esc(o.ticket)} × ${o.qty}</span><span>有效期</span><span>${esc(t.expiry || '—')}</span><span>订单号</span><span data-tb="copy" data-text="${o.no}" role="button">${o.no.slice(0, 6)}…${o.no.slice(-4)} ${I('tb-copy', 12)}</span></div>
         </div>
         ${presentTools(PR.bright, land)}

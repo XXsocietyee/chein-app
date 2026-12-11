@@ -84,12 +84,12 @@
   /* ---------------- sample data ---------------- */
   const D = (P.data.tt = {});
   D.topics = [
-    { id: 't1', title: '老建筑年份线索', sub: '沿着城市年轮，找到建筑细节与街区故事', type: '城市定向', cover: tt.cover('topic-old-movie'), price: 39, hours: 4, nodes: 6, sold: 128, rating: 4.8, author: '城印官方', city: '上海' },
+    { id: 't1', title: '老建筑年份线索', sub: '沿着城市年轮，找到建筑细节与街区故事', type: '城市定向', cover: tt.cover('topic-old-movie'), price: 39, hours: 4, nodes: 6, sold: 128, rating: 4.8, author: '城瘾官方', city: '上海' },
     { id: 't2', title: '街头寻味猎人', sub: '一条巷子一口味道', type: '自由探索', cover: tt.cover('topic-flavor-tour'), price: 39, hours: 4, nodes: 5, sold: 342, rating: 4.9, author: '寻味城市小队', city: '上海' },
-    { id: 't3', title: '高温末日逃生', sub: '浦东四座室内方舟', type: '自由探索', cover: tt.cover('topic-heat-escape'), price: 59, hours: 6, nodes: 4, sold: 86, rating: 4.7, author: '城印官方', city: '上海' },
+    { id: 't3', title: '高温末日逃生', sub: '浦东四座室内方舟', type: '自由探索', cover: tt.cover('topic-heat-escape'), price: 59, hours: 6, nodes: 4, sold: 86, rating: 4.7, author: '城瘾官方', city: '上海' },
     { id: 't4', title: '苏州河胶片计划', sub: '沿苏州河寻找四个镜头', type: '自由探索', cover: tt.cover('topic-shanghai-slice'), price: 49, hours: 5, nodes: 4, sold: 64, rating: 4.6, author: '苏州河摄影社', city: '上海' },
-    { id: 't5', title: '中年的一天', sub: '把一天过成一部短片', type: '城市剧情', cover: tt.cover('topic-midlife-day'), price: 39, hours: 3, nodes: 5, sold: 51, rating: 4.5, author: '城印官方', city: '上海' },
-    { id: 't6', title: '异常坐标', sub: '城市里出现了不该存在的坐标', type: '城市定向', cover: tt.cover('topic-anomaly-coordinate'), price: 0, hours: 2, nodes: 3, sold: 210, rating: 4.4, author: '城印官方', city: '上海' },
+    { id: 't5', title: '中年的一天', sub: '把一天过成一部短片', type: '城市剧情', cover: tt.cover('topic-midlife-day'), price: 39, hours: 3, nodes: 5, sold: 51, rating: 4.5, author: '城瘾官方', city: '上海' },
+    { id: 't6', title: '异常坐标', sub: '城市里出现了不该存在的坐标', type: '城市定向', cover: tt.cover('topic-anomaly-coordinate'), price: 0, hours: 2, nodes: 3, sold: 210, rating: 4.4, author: '城瘾官方', city: '上海' },
   ];
   D.chapters = [
     { id: 'ch1', title: '第一章 · 门牌上的年份', story: '老城厢的门牌藏着建筑落成的年份。找到它们，拼出第一条线索。', nodes: [

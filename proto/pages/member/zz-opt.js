@@ -11,8 +11,22 @@
   const I = P.icon;
   const at = P.ui.attrs;
 
-  const LV = { lv: 6, name: '城市探索者', exp: 1280, next: 1500, streak: 5, week: [1, 1, 1, 1, 1, 0, 0], points: 2860, rank: 2, code: 'CHEIN-7Q4K' };
+  // Single source of truth: P.data.me (level, lv, exp, expNext, streak). LV is a live view over it so the header
+  // (pages/core/roots.js), the level card and growth never disagree (AUDIT-2 P0 #12).
+  const LV = {
+    get lv() { const m = P.data.me || {}; return m.lv != null ? m.lv : (parseInt(String(m.level || '').replace(/\D+/g, ''), 10) || 1); },
+    get name() { const m = P.data.me || {}; return String(m.level || '城市探索者').replace(/^Lv\.?\s*\d+\s*/, '') || '城市探索者'; },
+    get exp() { const m = P.data.me || {}; return m.exp != null ? m.exp : 0; },
+    get next() { const m = P.data.me || {}; return m.expNext != null ? m.expNext : 100; },
+    get streak() { const m = P.data.me || {}; return m.streak != null ? m.streak : 0; },
+    get week() { const n = Math.min(7, this.streak); return [0, 1, 2, 3, 4, 5, 6].map((i) => (i < n ? 1 : 0)); },
+    get points() { const m = P.data.me || {}; return m.points != null ? m.points : 2860; },
+    get rank() { const m = P.data.me || {}; return m.rank != null ? m.rank : 2; },
+    code: 'CHEIN-7Q4K',
+  };
   P.data.level = LV;
+  const isEn = () => !!(P.lang && P.lang() === 'en');
+  const DAYS = () => (isEn() ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['一', '二', '三', '四', '五', '六', '日']);
 
   const css = document.createElement('style');
   css.textContent = `
@@ -23,7 +37,7 @@
 .om-bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#5E5CE6,#0A84FF)}
 .om-lv small{font-size:12.5px;color:var(--ink2);font-variant-numeric:tabular-nums}
 .om-week{display:flex;gap:6px;align-items:center}
-.om-week span{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--ink3)}
+.om-week span{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--ink3)}
 .om-week span i{width:24px;height:24px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.1);font-style:normal;font-size:12px}
 .om-week span.on i{background:#FF9F0A;color:#000;font-weight:700}
 .om-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 16px 14px}
@@ -49,11 +63,16 @@
 .cb-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .cb-card{aspect-ratio:3/4;border-radius:12px;background:center/cover #2a2a2e;position:relative;overflow:hidden;cursor:pointer;border:0;padding:0;transition:transform .3s var(--el)}
 .cb-card:active{transform:scale(.95)}
-.cb-card span{position:absolute;left:6px;right:6px;bottom:6px;font:600 11.5px var(--sys);color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.7);text-align:left}
+.cb-card span{position:absolute;left:6px;right:6px;bottom:6px;font:600 12px var(--sys);color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.7);text-align:left}
 .cb-card.locked{background:repeating-linear-gradient(45deg,#1c1c20,#1c1c20 8px,#222226 8px,#222226 16px)}
 .cb-card.locked span{color:var(--ink3);text-shadow:none}
 .cb-seal{display:grid;place-items:center;background:#F4EEE2}
 .cb-seal em{width:58%;aspect-ratio:1;border-radius:10px;background:#C8102E;color:#fff;display:grid;place-items:center;font:700 22px "Songti SC",serif;font-style:normal;transform:rotate(-6deg)}
+.om-empty{margin:0 16px 14px;padding:18px;border-radius:20px;background:rgba(255,255,255,.06);border:.5px solid rgba(255,255,255,.1);display:flex;flex-direction:column;gap:8px}
+.om-empty b{font:700 18px var(--sysd)}.om-empty p{margin:0;color:var(--ink2);font-size:14px;line-height:1.45}
+.om-empty .btn{margin-top:6px}
+/* profile-edit: 更换背景 as a full-width row (AUDIT-2 P2 #16) */
+.member-bgbtn{display:flex!important;width:calc(100% - 32px);margin:14px 16px 0;min-height:44px;justify-content:center;border-radius:14px!important;font-size:15px!important;padding:0 14px!important}
 `;
   document.head.appendChild(css);
 
@@ -61,13 +80,18 @@
     <div class="top"><b>Lv.${LV.lv} ${esc(LV.name)}</b><span>再 ${LV.next - LV.exp} 经验升级</span></div>
     <div class="om-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${LV.next}" aria-valuenow="${LV.exp}"><i style="width:${Math.round(LV.exp / LV.next * 100)}%"></i></div>
     <small>${LV.exp.toLocaleString()} / ${LV.next.toLocaleString()} EXP</small>
-    ${compact ? '' : `<div class="om-week" aria-label="本周已探索 ${LV.week.filter(Boolean).length} 天">${['一', '二', '三', '四', '五', '六', '日'].map((d, i) => `<span class="${LV.week[i] ? 'on' : ''}"><i>${LV.week[i] ? '✓' : ''}</i>${d}</span>`).join('')}</div>
+    ${compact ? '' : `<div class="om-week" aria-label="本周已探索 ${LV.week.filter(Boolean).length} 天">${DAYS().map((d, i) => `<span class="${LV.week[i] ? 'on' : ''}"><i aria-hidden="true">${LV.week[i] ? '✓' : ''}</i><em translate="no" style="font-style:normal">${d}</em><span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">${LV.week[i] ? '已探索' : '未探索'}</span></span>`).join('')}</div>
     <small>🔥 连续探索 ${LV.streak} 天 · 今天再走 1 站就能保持</small>`}
   </section>`;
 
   /* ---------------- 我的 extras ---------------- */
   P.meExtras = (ctx) => {
     if (ctx && ['signed-out', 'loading'].includes(ctx.state)) return '';
+    if (ctx && ctx.state === 'empty') {
+      return `<section class="om-lv" aria-label="等级 1，0 经验，还没有开始探索"><div class="top"><b>Lv.1 新手探索者</b><span>再 100 经验升级</span></div><div class="om-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i style="width:0%"></i></div><small>0 / 100 EXP</small></section>
+      <div class="om-row"><button class="om-tile" ${at({ push: 'points-history' })} aria-label="积分 0"><small>积分</small><b>0</b><span>完成第一站得 20</span></button><button class="om-tile" ${at({ push: 'leaderboard' })} aria-label="还没有上榜"><small>上海总榜</small><b>未上榜</b><span>走完一站就上榜</span></button></div>
+      <div class="om-empty"><b>开始第一次漫游</b><p>选一条附近的主题路线，走到第一站盖下你的第一枚印章。印章、徽章和明信片都会收进收集册。</p><button class="btn primary" ${at({ push: 'play-hub' })}>开始第一次漫游</button></div>`;
+    }
     const posts = (P.data.posts || []).slice(0, 2);
     return `${levelCard(false)}
       <div class="om-row">
@@ -83,7 +107,7 @@
   };
   P.sheets = P.sheets || {};
   P.sheets['player-code'] = () => `<h4>我的玩家码</h4><div class="om-code"><div class="qr" role="img" aria-label="玩家二维码">${I('qr', 160)}</div><b>${LV.code}</b><p class="muted small" style="margin:0">好友扫码或输入玩家码注册，你们各得 200 积分。已邀请 3 人。</p><div class="row" style="width:100%;gap:10px"><button class="btn secondary" data-toast="玩家码已复制">复制玩家码</button><button class="btn primary" data-sheet="share">发给好友</button></div></div>`;
-  P.sheets['share-profile'] = () => `<h4>分享我的主页</h4><div class="pad"><div style="border-radius:22px;overflow:hidden;background:linear-gradient(160deg,#2b2a5a,#0b1730);padding:20px;display:flex;flex-direction:column;gap:12px" role="img" aria-label="主页分享卡片"><div class="row"><img class="avatar" src="${P.data.me.avatar}" width="54" height="54" alt=""><div><b style="font:700 19px var(--sysd)">${esc(P.data.me.name)}</b><div class="small muted">Lv.${LV.lv} ${esc(LV.name)} · 上海</div></div></div><div class="row" style="gap:18px"><div><b style="font:700 22px var(--sysd)">18</b><div class="tiny muted">印章</div></div><div><b style="font:700 22px var(--sysd)">12.9%</b><div class="tiny muted">城市点亮</div></div><div><b style="font:700 22px var(--sysd)">42.6</b><div class="tiny muted">公里</div></div></div><div class="tiny muted">${LV.code} · 城印 CHEIN</div></div><div class="row" style="gap:10px;margin-top:14px"><button class="btn secondary" data-toast="已保存到相册">保存图片</button><button class="btn primary" data-sheet="share">分享</button></div></div>`;
+  P.sheets['share-profile'] = () => `<h4>分享我的主页</h4><div class="pad"><div style="border-radius:22px;overflow:hidden;background:linear-gradient(160deg,#2b2a5a,#0b1730);padding:20px;display:flex;flex-direction:column;gap:12px" role="img" aria-label="主页分享卡片"><div class="row"><img class="avatar" src="${P.data.me.avatar}" width="54" height="54" alt=""><div><b style="font:700 19px var(--sysd)">${esc(P.data.me.name)}</b><div class="small muted">Lv.${LV.lv} ${esc(LV.name)} · 上海</div></div></div><div class="row" style="gap:18px"><div><b style="font:700 22px var(--sysd)">18</b><div class="tiny muted">印章</div></div><div><b style="font:700 22px var(--sysd)">12.9%</b><div class="tiny muted">城市点亮</div></div><div><b style="font:700 22px var(--sysd)">42.6</b><div class="tiny muted">公里</div></div></div><div class="tiny muted">${LV.code} · 城瘾 CHEIN</div></div><div class="row" style="gap:10px;margin-top:14px"><button class="btn secondary" data-toast="已保存到相册">保存图片</button><button class="btn primary" data-sheet="share">分享</button></div></div>`;
 
   /* ---------------- growth: level + streak first ---------------- */
   const gr = P.pages.growth;
@@ -107,7 +131,8 @@
       if (state === 'loading') return `<div class="pad gap12">${'<div class="sk" style="height:160px"></div>'.repeat(3)}</div>`;
       if (state === 'empty') return ui.empty({ icon: 'star', title: '收集册还是空的', detail: '完成第一次打卡，就会收到第一枚印章。', action: { label: '开始漫游', on: { push: 'play-hub' } } });
       const order = params.deck ? [params.deck].concat(Object.keys(DECKS).filter((k) => k !== params.deck)) : Object.keys(DECKS);
-      return order.map((k) => { const d = DECKS[k]; return `<section class="cb-deck" aria-label="${d.t}，已收集 ${d.items.length} 个，未解锁 ${d.locked} 个"><div class="hd"><b>${d.t}</b><span>${d.items.length} / ${d.items.length + d.locked}</span></div><div class="cb-grid">${d.items.map((n, i) => d.seal ? `<button class="cb-card cb-seal" aria-label="印章 ${esc(n)}" data-toast="${esc(n)} · 已盖印"><em>${esc(n[0])}</em><span style="color:#5a4a3a;text-shadow:none">${esc(n)}</span></button>` : `<button class="cb-card" style="background-image:url(${IMG[i % IMG.length]})" aria-label="${d.t} ${esc(n)}" data-toast="${esc(n)}"><span>${esc(n)}</span></button>`).join('')}${Array.from({ length: d.locked }, () => '<button class="cb-card locked" aria-label="未解锁" data-toast="继续探索解锁"><span>未解锁</span></button>').join('')}</div></section>`; }).join('');
+      return order.map((k) => { const d = DECKS[k]; return `<section class="cb-deck" aria-label="${d.t}，已收集 ${d.items.length} 个，未解锁 ${d.locked} 个"><div class="hd"><b>${d.t}</b><span>${d.items.length} / ${d.items.length + d.locked}</span></div><div class="cb-grid">${d.items.map((n, i) => d.seal ? `<button class="cb-card cb-seal" aria-label="印章 ${esc(n)}" data-toast="${esc(n)} · 已盖印"><em translate="no" aria-hidden="true">${esc(n[0])}</em><span style="color:#5a4a3a;text-shadow:none">${esc(n)}</span></button>` : `<button class="cb-card" style="background-image:url(${IMG[i % IMG.length]})" aria-label="${d.t} ${esc(n)}" data-toast="${esc(n)}"><span>${esc(n)}</span></button>`).join('')}${Array.from({ length: d.locked }, () => '<button class="cb-card locked" aria-label="未解锁" data-toast="继续探索解锁"><span>未解锁</span></button>').join('')}</div></section>`; }).join('');
     },
   });
 })(window.Proto);
+if (window.Proto.__dtWrap) window.Proto.__dtWrap('member');

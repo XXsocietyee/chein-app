@@ -136,14 +136,14 @@
     .topic-template-pt-cell img{width:100%;height:100%;object-fit:cover;display:block}
     .topic-template-pt-cell .x{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:11px;background:rgba(0,0,0,.6);border:0;color:#fff;display:grid;place-items:center;cursor:pointer}
     .topic-template-pt-cell .x svg{width:11px;height:11px}
-    .topic-template-pt-cell.add{border:1px dashed rgba(255,255,255,.22);background:none;color:var(--ink2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11.5px;cursor:pointer}
+    .topic-template-pt-cell.add{border:1px dashed rgba(255,255,255,.22);background:none;color:var(--ink2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;cursor:pointer}
     .topic-template-pt-beat{background:var(--raised);border-radius:14px;padding:12px;margin-bottom:10px}
     .topic-template-pt-beat .topic-template-pt-ta,.topic-template-pt-beat .topic-template-pt-in{background:rgba(0,0,0,.28)}
     .topic-template-pt-beathd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font:600 13px var(--sys);color:var(--ink2)}
     .topic-template-pt-beathd .no{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:10px;background:var(--purple);color:#fff;font-size:12px;margin-right:6px}
     .topic-template-pt-fbsteps{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
     .topic-template-pt-fbsteps div{display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--ink2)}
-    .topic-template-pt-fbsteps div i{font-style:normal;width:20px;height:20px;border-radius:10px;background:rgba(255,255,255,.1);display:grid;place-items:center;font-size:11.5px;color:var(--ink);flex:0 0 auto}
+    .topic-template-pt-fbsteps div i{font-style:normal;width:20px;height:20px;border-radius:10px;background:rgba(255,255,255,.1);display:grid;place-items:center;font-size:12px;color:var(--ink);flex:0 0 auto}
     /* rule steps */
     .topic-template-pt-step{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}
     .topic-template-pt-step .no{width:26px;height:26px;border-radius:13px;background:var(--ink);color:#000;font:700 13px var(--sys);display:grid;place-items:center;flex:0 0 auto;margin-top:10px}
@@ -264,7 +264,7 @@
     .topic-template-pt-pvroll{font:800 64px/1 var(--cond);text-align:center;margin:10px 0;animation:topic-template-in .45s var(--spring)}
     .topic-template-pt-pvwrong{color:#FF6961;font-size:13.5px;margin-top:10px;display:flex;gap:6px;align-items:center}
     .topic-template-pt-pvhint{margin-top:12px;padding:12px 14px;border-radius:14px;background:rgba(10,132,255,.14);color:#64A8FF;font-size:14px}
-    .topic-template-pt-pvsim{display:inline-block;margin-bottom:10px;padding:3px 9px;border-radius:10px;background:rgba(255,255,255,.1);font-size:11.5px;color:var(--ink2)}
+    .topic-template-pt-pvsim{display:inline-block;margin-bottom:10px;padding:3px 9px;border-radius:10px;background:rgba(255,255,255,.1);font-size:12px;color:var(--ink2)}
     .topic-template-pt-pvnav{display:flex;align-items:center;justify-content:space-between;padding:10px 24px 6px}
     .topic-template-pt-pvnav span{font:600 14px var(--sys);color:var(--ink2);font-variant-numeric:tabular-nums}
     .topic-template-pt-pvnav .glass-btn[disabled]{opacity:.3;pointer-events:none}
@@ -352,8 +352,8 @@
     .topic-template-pa-tcard img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
     .topic-template-pa-tcard div{padding:8px 10px 10px}
     .topic-template-pa-tcard b{display:block;font:600 14px var(--sys);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .topic-template-pa-tcard span{font-size:11.5px;color:var(--ink3)}
-    .topic-template-pa-tcard .rv{position:absolute;top:8px;left:8px;font-size:11px;padding:2px 8px;border-radius:9px;background:rgba(255,159,10,.9);color:#000;font-weight:600}
+    .topic-template-pa-tcard span{font-size:12px;color:var(--ink3)}
+    .topic-template-pa-tcard .rv{position:absolute;top:8px;left:8px;font-size:12px;padding:2px 8px;border-radius:9px;background:rgba(255,159,10,.9);color:#000;font-weight:600}
     .topic-template-pa-tcard.rev{opacity:.6}
     @media (prefers-reduced-motion: reduce){
       .topic-template-pi,.topic-template-pi-field,.topic-template-pi-copy,.topic-template-pi-cta{animation:none!important;transition:none!important}
@@ -603,7 +603,7 @@
   const QA_TRIES = [{ key: 0, label: '不限次数' }, { key: 1, label: '1 次' }, { key: 2, label: '2 次' }, { key: 3, label: '3 次' }, { key: 5, label: '5 次' }, { key: 10, label: '10 次' }];
   const QA_REVEAL = [{ key: 'no', label: '不亮出答案' }, { key: 'yes', label: '亮出正确答案' }];
   const MEDAL_STYLE = [{ key: 'glow', label: '二维发光' }, { key: 'enamel', label: '3D 珐琅' }];
-  const COUPONS = [{ key: 'c1', label: '满 50 减 10', sub: '街角咖啡 · 节点完成奖励' }, { key: 'c2', label: '饮品第二杯半价', sub: '老城茶馆 · 节点完成奖励' }, { key: 'c3', label: '全场 9 折券', sub: '城印小铺 · 节点完成奖励' }];
+  const COUPONS = [{ key: 'c1', label: '满 50 减 10', sub: '街角咖啡 · 节点完成奖励' }, { key: 'c2', label: '饮品第二杯半价', sub: '老城茶馆 · 节点完成奖励' }, { key: 'c3', label: '全场 9 折券', sub: '城瘾小铺 · 节点完成奖励' }];
   const TOOLS = [
     { key: 'cost', label: '费用', icon: 'coin', sub: '成功时支付数值或物资，可设任选一组' }, { key: 'reward', label: '奖励', icon: 'gift', sub: '成功时获得物资，可设任选一组' },
     { key: 'clue', label: '线索', icon: 'flag', sub: '成功时获得线索，可设为全场公开' }, { key: 'uses', label: '成功使用次数', icon: 'check', sub: '限制成功次数及归属' },

@@ -10,7 +10,7 @@
     id: 'home-feed', title: '首页', area: '首页', route: '/pages/index/index', tabbar: true,
     states: ['normal', 'loading', 'error', 'empty', 'refreshing', 'load-more-error', 'locate', 'offline', 'splash', 'promo'],
     refs: { normal: 'A01-index-normal', loading: 'A02-index-skeleton', error: 'A03-index-error' },
-    nav: (ctx) => (['splash'].includes(ctx.state) ? false : { clear: true, title: '', right: [{ icon: 'search', label: '搜索', on: { push: 'search' } }, `<button class="glass-btn" data-push="notifications" aria-label="通知" style="position:relative">${I('bell', 21)}<span class="badge" style="position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;font-size:11px">3</span></button>`] }),
+    nav: (ctx) => (['splash'].includes(ctx.state) ? false : { clear: true, title: '', right: [{ icon: 'search', label: '搜索', on: { push: 'search' } }, `<button class="glass-btn" data-push="notifications" aria-label="通知" style="position:relative">${I('bell', 21)}<span class="badge" style="position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;font-size:12px">3</span></button>`] }),
     render: ({ state }) => {
       const loading = state === 'loading'; const error = state === 'error'; const empty = state === 'empty'; const refreshing = state === 'refreshing';
       const chev = `<button class="${K}chev glass-btn" data-hsfeed="next" aria-label="下一屏" style="width:44px">${I('down', 20)}</button>`;
@@ -28,7 +28,7 @@
       else if (error) reco = box(P.ui.error({ title: '推荐主题加载失败' }));
       else if (empty) reco = '';
       else reco = `<div class="${K}rail" data-hsfeed="rail">${hs.reco.map((t) => `<div class="${K}reco"${a({ push: 'topic-detail', params: { id: t.id } })}><img class="${K}fill" src="${t.img}" alt=""><div class="b"><div>${t.beta ? `<span class="${K}tag beta">Beta 试玩</span>` : ''}<span class="${K}tag acc">${esc(t.tag)}</span></div><div class="t">${esc(t.title)}</div><div class="m">${esc(t.metaLine)}</div></div></div>`).join('')}</div>`;
-      const recoSec = empty ? '' : `<section class="${K}page" data-sec="reco"><div class="${K}head"><span class="${K}zh">推荐主题</span><span class="${K}en">EDITOR'S PICKS</span></div><div class="${K}label"><span>主题 THEMES</span><button class="link small" style="color:rgba(255,255,255,.85)" data-push="topic-list">全部 ${I('chev', 12)}</button></div>${refreshing ? `<div class="${K}pill">正在更新推荐主题…</div>` : ''}<div class="${K}body">${reco}</div>${!loading && !error ? `<div class="${K}bar"><i data-hsfeed="bar" style="width:${100 / hs.reco.length}%"></i></div>` : ''}${chev}</section>`;
+      const recoSec = empty ? `<section class="${K}page" data-sec="reco"><div class="${K}head"><span class="${K}zh">推荐主题</span><span class="${K}en">EDITOR'S PICKS</span></div><div style="padding-top:150px">${P.ui.empty({ icon: 'route', title: '这个城市还没有推荐主题', detail: '换个城市看看，或者去搜索', action: { label: '切换城市', on: { push: 'city-picker' } } })}</div></section>` : `<section class="${K}page" data-sec="reco"><div class="${K}head"><span class="${K}zh">推荐主题</span><span class="${K}en">EDITOR'S PICKS</span></div><div class="${K}label"><span>主题 THEMES</span><button class="link small" style="color:rgba(255,255,255,.85)" data-push="topic-list">全部 ${I('chev', 12)}</button></div>${refreshing ? `<div class="${K}pill">正在更新推荐主题…</div>` : ''}<div class="${K}body">${reco}</div>${!loading && !error ? `<div class="${K}bar"><i data-hsfeed="bar" style="width:${100 / hs.reco.length}%"></i></div>` : ''}${chev}</section>`;
 
       /* 附近活动 */
       let near;

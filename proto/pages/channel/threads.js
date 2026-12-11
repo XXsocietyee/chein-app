@@ -55,7 +55,7 @@
 .th2-hd .sep{color:var(--ink3);display:inline-flex;flex:0 0 auto}
 .th2-hd .tp{font-weight:600;min-width:0}
 .th2-hd time{color:var(--ink3);font-size:13.5px;margin-left:4px;flex:0 0 auto}
-.th2-hd .tag{font-size:11px;padding:1px 6px;border-radius:6px;background:rgba(255,159,10,.18);color:#FFB340;flex:0 0 auto}
+.th2-hd .tag{font-size:12px;padding:1px 6px;border-radius:6px;background:rgba(255,159,10,.18);color:#FFB340;flex:0 0 auto}
 .th2-hd .sp{flex:1}
 .th2-hd .mk,.th2-hd .mo{width:28px;height:28px;margin:-4px -6px -4px 0;border:0;background:none;color:var(--ink2);display:grid;place-items:center;cursor:pointer;border-radius:14px;flex:0 0 auto}
 .th2-hd .mk svg{width:17px;height:17px}
@@ -67,7 +67,7 @@
 .th2-play{margin:10px 0 2px;border-radius:14px;border:.5px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);overflow:hidden}
 .th2-play-hd{display:flex;gap:10px;padding:10px;cursor:pointer}
 .th2-play-hd img{width:56px;height:56px;border-radius:10px;object-fit:cover;flex:0 0 auto}
-.th2-play-hd small{display:block;font:600 11px var(--sys);color:#0A84FF;letter-spacing:.04em}
+.th2-play-hd small{display:block;font:600 12px var(--sys);color:#0A84FF;letter-spacing:.04em}
 .th2-play-hd b{display:block;font:600 15px/1.3 var(--sysd)}
 .th2-play-hd span{display:block;font-size:12.5px;color:var(--ink3);margin-top:1px}
 .th2-play-acts{display:flex;border-top:.5px solid rgba(255,255,255,.1)}
@@ -106,7 +106,7 @@
 .th2-card.out{transform:scale(.8);opacity:0;flex-basis:0;padding:0;margin-left:-8px;border-width:0;overflow:hidden}
 .th2-card img{width:72px;height:72px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 8px}
 .th2-card b{display:block;font:600 13.5px var(--sys);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.th2-card p{margin:2px 0 10px;font-size:11.5px;color:var(--ink3);height:30px;overflow:hidden;line-height:1.3}
+.th2-card p{margin:2px 0 10px;font-size:12px;color:var(--ink3);height:30px;overflow:hidden;line-height:1.3}
 .th2-card .x{position:absolute;top:6px;right:6px;width:22px;height:22px;border:0;background:none;color:var(--ink3);display:grid;place-items:center;cursor:pointer;padding:0}
 .th2-card .x svg{width:14px;height:14px}
 .th2-card .fb{width:100%;height:32px;border:0;border-radius:9px;background:#F3F3F3;color:#000;font:600 13.5px var(--sys);cursor:pointer;transition:background .2s,color .2s}
@@ -117,7 +117,7 @@
 .th2-fab.on{transform:none;opacity:1}
 @media (max-width:460px){.th2-fab{top:calc(100dvh - 332px)}}
 .th2-views{position:sticky;top:106px;height:0;z-index:22;pointer-events:none;text-align:center}
-.th2-views span{position:absolute;left:0;right:0;top:-19px;font-size:11px;color:var(--ink3)}
+.th2-views span{position:absolute;left:0;right:0;top:-19px;font-size:12px;color:var(--ink3)}
 .th2-detail>.th2-post{flex-wrap:wrap;border-bottom:0;padding-bottom:4px}
 .th2-detail>.th2-post>.th2-body{display:contents}
 .th2-detail>.th2-post .th2-hd{flex:1;min-width:0;align-self:center}
@@ -191,7 +191,7 @@
     { id: 'th-a', who: 'chein.official', ver: true, topic: '城市夜行', when: '23小时', face: 'assets/member/logo.webp', text: '外滩夜行本周更新：第 3 站换到老码头，夜里江面的灯最好看。你还记得第一次走这条线是哪天吗？', imgs: ['assets/fe-night.jpg', 'assets/shanghai-slice.jpg', cov('topic-old-movie')], likes: 2935, comments: 50, reposts: 136, shares: 476 },
     { id: 'th-b', who: 'ayou.film', topic: '苏州河胶片计划', when: '17小时', face: FACES[1], text: 'The morning after', imgs: ['assets/city-camera.jpg'], likes: 1483, comments: 15, reposts: 31, shares: 19 },
     { id: 'th-c', who: 'lin.walks', when: '4小时', play: { kind: 'topic', title: '异常事务局：不存在的坐标', sub: '城市定向 · 3 章 · 约 3 小时', img: cov('topic-anomaly-coordinate'), id: 't5' }, face: FACES[2], text: '研究了半个小时终于把「异常事务局」第二关解开了！提示：看路牌的背面。', imgs: [], likes: 1197, comments: 45, reposts: 3, shares: 18 },
-    { id: 'th-d', who: 'chein.market', ver: true, when: '赞助内容', ad: true, face: 'assets/member/logo.webp', text: '城市通行证上线：一张卡解锁 130+ 条城市路线和限定印章。', link: { img: cov('topic-treasure-hunter'), host: '打开应用', title: '城印通行证 · 130+ 路线' }, likes: 20, comments: 0, reposts: 0, shares: 0 },
+    { id: 'th-d', who: 'chein.market', ver: true, when: '赞助内容', ad: true, face: 'assets/member/logo.webp', text: '城市通行证上线：一张卡解锁 130+ 条城市路线和限定印章。', link: { img: cov('topic-treasure-hunter'), host: '打开应用', title: '城瘾通行证 · 130+ 路线' }, likes: 20, comments: 0, reposts: 0, shares: 0 },
     { id: 'th-e', who: 'mo.hunts', topic: '街头寻味猎人', when: '1天', play: { kind: 'template', title: '招牌菜猜猜看', sub: '玩法模板 · 拍照 + 答题 · 已被改编 38 次', img: cov('game-signature-dish'), id: 'g-dish' }, face: FACES[0], text: '南翔小笼窗口排了 20 分钟，值。下一站去吃葱油拌面 🍜', imgs: ['assets/flavor-tour.jpg', cov('game-signature-dish'), cov('topic-fe-tea')], likes: 4843, comments: 31, reposts: 325, shares: 240 },
   ];
   T.recs = [
@@ -267,7 +267,7 @@
       else if (k === 'share') P.openSheet('share');
       else if (k === 'more') P.openActionSheet({ items: [{ t: '保存', toast: '已保存' }, { t: '复制链接', toast: '链接已复制' }, { t: '不感兴趣', toast: '将减少此类内容' }, { t: '屏蔽', toast: '已屏蔽' }, { t: '举报', destructive: true, toast: '已提交举报' }] });
       else if (k === 'follow') { const on = t.classList.toggle('on'); t.innerHTML = sv(on ? 'check' : 'plus'); P.toast(on ? '已关注' : '已取消关注'); }
-      else if (k === 'link') P.toast('打开应用：城印通行证');
+      else if (k === 'link') P.toast('打开应用：城瘾通行证');
       else if (k === 'rec-x') { const c = t.closest('.th2-card'); c.classList.add('out'); setTimeout(() => c.remove(), 380); }
       else if (k === 'rec-follow') { const on = t.classList.toggle('on'); t.textContent = on ? '已关注' : '关注'; }
       else if (k === 'media') {
@@ -319,7 +319,7 @@
     if (!P.stateNames.refreshing) P.stateNames.refreshing = '刷新中';
   }
 
-  /* ---------------- 帖文详情 (串文) ---------------- */
+  /* ---------------- 帖文详情 (帖文) ---------------- */
   const det = P.pages['post-detail'];
   if (det) {
     const origRender = det.render; const origBind = det.bind;
@@ -349,7 +349,7 @@
     ];
     Object.assign(det, {
       large: false,
-      nav: (ctx) => (DELEGATE.includes(ctx.state) ? { title: '' } : { title: '串文', right: [{ icon: 'bell', label: '通知', on: { toast: '已开启这条串文的通知' } }, { icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '复制链接', toast: '链接已复制' }, { t: '不感兴趣', toast: '将减少此类内容' }, { t: '举报', destructive: true, toast: '已提交举报' }] } } }] }),
+      nav: (ctx) => (DELEGATE.includes(ctx.state) ? { title: '' } : { title: '帖文', right: [{ icon: 'bell', label: '通知', on: { toast: '已开启这条帖文的通知' } }, { icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '复制链接', toast: '链接已复制' }, { t: '不感兴趣', toast: '将减少此类内容' }, { t: '举报', destructive: true, toast: '已提交举报' }] } } }] }),
       render: (ctx) => {
         const { state, params } = ctx;
         if (DELEGATE.includes(state)) return origRender(ctx);
@@ -394,14 +394,14 @@
     });
   }
 
-  /* ---------------- 新建串文 (compose) ---------------- */
+  /* ---------------- 新建帖文 (compose) ---------------- */
   const cmp = P.pages['post-compose'];
   if (cmp) {
     const origRender = cmp.render;
     const VIS = ['公开', '仅关注的人', '仅俱乐部成员', '仅自己可见'];
     Object.assign(cmp, {
       large: false,
-      title: '新建串文',
+      title: '新建帖文',
       render: (ctx) => {
         const { state, params } = ctx;
         if (state === 'signed-out' || state === 'success' || state === 'review') return origRender(ctx);
@@ -417,15 +417,15 @@
         const chip = (ic, v, k) => `<span class="channel-chip" ${CH.act('cmpChip', k)} role="button">${P.icon(ic, 15)}${esc(v)}<button class="cx" ${CH.act('cmpClear', k)} aria-label="清除${esc(v)}">${P.icon('xmark', 10)}</button></span>`;
         const chips = (c.place ? chip('pin', c.place, 'place') : '') + (c.activity ? chip('flag', c.activity, 'activity') : '');
         return `<div class="th2-cmp">
-          <div class="th2-cbar"><button class="l" ${CH.act('cmpCancel', !!editId)}>取消</button><b>${editId ? '编辑串文' : '新建串文'}</b><span class="r">${editId ? '' : `<button data-sheet="drafts" aria-label="草稿箱">${sv('draft')}</button>`}<button ${at({ asheet: { items: [{ t: '定时发布', toast: '已设置：今天 19:00 发布' }, { t: '添加地点', chanact: 'cmpPlace' }, { t: '关联活动', sheet: 'activity' }, { t: '发到俱乐部', sheet: 'club' }] } })} aria-label="更多">${sv('more')}</button></span></div>
+          <div class="th2-cbar"><button class="l" ${CH.act('cmpCancel', !!editId)}>取消</button><b>${editId ? '编辑帖文' : '新建帖文'}</b><span class="r">${editId ? '' : `<button data-sheet="drafts" aria-label="草稿箱">${sv('draft')}</button>`}<button ${at({ asheet: { items: [{ t: '定时发布', toast: '已设置：今天 19:00 发布' }, { t: '添加地点', chanact: 'cmpPlace' }, { t: '关联活动', sheet: 'activity' }, { t: '发到俱乐部', sheet: 'club' }] } })} aria-label="更多">${sv('more')}</button></span></div>
           ${state === 'failed' ? `<div class="banner err" style="margin:6px 16px 0">${P.icon('warn', 16)}发布失败：网络开小差了 <button class="link" style="margin-left:auto" ${CH.act('cmpPublish', editId)}>重试</button></div>` : ''}
           <div class="th2-ed"><div class="th2-rail"><img src="${P.data.me.avatar}" alt=""><i></i><img class="sm" src="${P.data.me.avatar}" alt=""></div>
             <div class="th2-ecol"><div class="who">${esc(P.data.me.name)}${editId ? '' : `<span class="sep" style="color:var(--ink3);display:inline-flex">${sv('chev', 13)}</span><button class="${topicLbl ? 'set' : ''}" data-sheet="topic">${esc(topicLbl || '社群或话题')}</button>`}</div>
-              <textarea data-cmp-text maxlength="8000" placeholder="有什么新鲜事？" aria-label="串文内容">${esc(text)}</textarea>
+              <textarea data-cmp-text maxlength="8000" placeholder="有什么新鲜事？" aria-label="帖文内容">${esc(text)}</textarea>
               ${editId ? '<div class="tiny faint">编辑时只能修改正文</div>' : `<div class="channel-pics" data-cmp-pics>${pics}</div><div class="channel-chips" data-cmp-chips>${chips}</div>
               <div class="th2-tools"><button ${CH.act('cmpAddPic')} aria-label="图片">${sv('image')}</button><button ${CH.act('cmpAddPic')} aria-label="贴纸">${sv('sticker')}</button><button data-toast="搜索 GIF" aria-label="GIF">${sv('gif')}</button><button data-toast="添加音乐" aria-label="音乐">${sv('music')}</button><button ${CH.act('cmpPlace')} aria-label="更多">${sv('more')}</button></div>`}
             </div></div>
-          ${editId ? '' : '<div class="th2-add" data-toast="已添加一段串文">添加到串文</div>'}
+          ${editId ? '' : '<div class="th2-add" data-toast="已添加一段帖文">添加到帖文</div>'}
           <div style="height:260px"></div>
           <div class="th2-cfoot channel-cmp-foot"><button class="opt" ${CH.act('cmpVis')}>${sv('opts')}帖子选项</button>${editId ? '' : `<button class="vis" ${CH.act('cmpVis')} aria-label="谁可以看">${P.icon(c.vis === 3 ? 'lock' : 'globe', 14)}<span data-vis>${VIS[c.vis] || '公开'}</span></button>`}<span class="cnt" data-cmp-count>${text.length}/8000</span><button class="channel-pub${can ? '' : ' off'}${busy ? ' busy' : ''}" data-pub ${CH.act('cmpPublish', editId)}>${busy ? '' : editId ? '保存' : '发布'}</button></div>
         </div>`;

@@ -66,7 +66,7 @@
   /* ======================= 申请开票 invoice-apply ======================= */
   const GROUPS = [
     { id: 'g1', name: '外滩夜行俱乐部', rows: [{ id: 'o1', name: '外滩夜行 · 成人票', amount: 126 }] },
-    { id: 'g2', name: '城印官方', rows: [{ id: 'o5', name: '中年的一天 · 成人票', amount: 39 }, { id: 'o3x', name: '街头寻味猎人 · 单人通行证', amount: 39 }, { id: 'o10', name: '城市相机 · 胶片包', amount: 25 }] },
+    { id: 'g2', name: '城瘾官方', rows: [{ id: 'o5', name: '中年的一天 · 成人票', amount: 39 }, { id: 'o3x', name: '街头寻味猎人 · 单人通行证', amount: 39 }, { id: 'o10', name: '城市相机 · 胶片包', amount: 25 }] },
     { id: 'g3', name: '', blocked: true, rows: [{ id: 'o4', name: '高温末日逃生 · 成人票', amount: 59 }] },
   ];
   const AP = { title: 'h1', sel: {}, issuer: null };

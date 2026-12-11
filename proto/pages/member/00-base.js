@@ -132,7 +132,7 @@
   .member-kv span:last-child{font-variant-numeric:tabular-nums;font-weight:600}
   .member-ring{position:relative;width:96px;height:96px;margin:6px 16px 18px;border-radius:50%;display:grid;place-items:center;text-align:center}
   .member-ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
-  .member-ring b{font:800 30px/1 var(--cond)}.member-ring small{display:block;font-size:11px;color:var(--ink3)}
+  .member-ring b{font:800 30px/1 var(--cond)}.member-ring small{display:block;font-size:12px;color:var(--ink3)}
   .member-ring circle.fg{transition:stroke-dashoffset 1s var(--spring)}
   .member-bgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 10px;padding:0 16px}
   .member-medal{display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;text-align:center;animation:member-in .4s var(--spring) both}
@@ -141,7 +141,7 @@
   .member-medal .m .g{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;font:800 24px var(--sysd);color:#1a1a1a;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25),0 0 0 3px rgba(255,255,255,.25)}
   .member-medal.locked .m{background:rgba(255,255,255,.05);box-shadow:none}
   .member-medal.locked .m .g{background:rgba(255,255,255,.08)!important;color:var(--ink3);box-shadow:none}
-  .member-medal b{font-size:13.5px;font-weight:600}.member-medal span{font-size:11.5px;color:var(--ink3);max-width:100px}
+  .member-medal b{font-size:13.5px;font-weight:600}.member-medal span{font-size:12px;color:var(--ink3);max-width:100px}
   .member-gtitle{margin:22px 16px 12px;font:700 15px var(--sysd);color:var(--ink2)}
   .member-3d{height:360px;display:grid;place-items:center;perspective:900px;cursor:grab;touch-action:none}
   .member-3d .coin{width:210px;height:210px;border-radius:50%;position:relative;transform-style:preserve-3d;animation:member-spin 6s linear infinite}
@@ -153,7 +153,7 @@
   .member-podium{display:flex;justify-content:center;align-items:flex-end;gap:14px;margin:16px 16px 8px}
   .member-podium .p{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;width:96px;text-align:center}
   .member-podium .av{position:relative;border-radius:50%;display:grid;place-items:center;font:800 26px var(--sysd);color:#fff;box-shadow:0 0 0 3px #E8C55A}
-  .member-podium .av i{position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);width:20px;height:20px;border-radius:50%;background:#E8C55A;color:#000;font:700 11px/20px var(--sys);font-style:normal}
+  .member-podium .av i{position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);width:20px;height:20px;border-radius:50%;background:#E8C55A;color:#000;font:700 12px/20px var(--sys);font-style:normal}
   .member-podium b{font-size:13px;margin-top:8px}.member-podium span{font-size:12px;color:var(--ink3)}
   .member-rank{display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer;animation:member-in .35s var(--spring) both}
   .member-rank:active{background:rgba(255,255,255,.05)}

@@ -54,11 +54,11 @@
   };
   B.orders = [
     { id: 'o1', title: '外滩夜行', mode: '城市定向', img: img('fe-night.jpg'), when: '12.12 19:30 – 21:30', addr: '外滩老码头 · 中山东二路 22 号', status: 'not_started', price: 68, qty: 2, points: 1000, pointYuan: 10, no: 'CY202612101930120', ticket: '成人票', org: '外滩夜行俱乐部', team: true },
-    { id: 'o2', title: '街头寻味猎人', mode: '自由探索', img: img('flavor-tour.jpg'), when: '12.14 10:00 – 12.26 23:59', addr: '', status: 'pending_payment', price: 39, qty: 1, points: 0, pointYuan: 0, no: 'CY202612110812551', ticket: '单人通行证', org: '城印官方' },
+    { id: 'o2', title: '街头寻味猎人', mode: '自由探索', img: img('flavor-tour.jpg'), when: '12.14 10:00 – 12.26 23:59', addr: '', status: 'pending_payment', price: 39, qty: 1, points: 0, pointYuan: 0, no: 'CY202612110812551', ticket: '单人通行证', org: '城瘾官方' },
     { id: 'o3', title: '苏州河胶片计划', mode: '城市定向', img: img('shanghai-slice.jpg'), when: '12.09 09:00 – 01.09 23:59', addr: '苏州河 · 四行仓库', status: 'in_progress', price: 49, qty: 2, points: 0, pointYuan: 0, no: 'CY202612090911032', ticket: '亲子票（1 大 1 小）', org: '苏州河摄影社' },
-    { id: 'o4', title: '高温末日逃生', mode: '城市定向', img: img('heat-escape.jpg'), when: '12.20 14:00 – 18:00', addr: '浦东 · 世纪大道 100 号', status: 'refunding', price: 59, qty: 1, points: 0, pointYuan: 0, no: 'CY202611211402118', ticket: '成人票', org: '城印官方', reason: '行程有变，去不了了' },
-    { id: 'o5', title: '中年的一天', mode: '城市定向', img: img('midlife-day.jpg'), when: '12.02 13:00 – 16:00', addr: '徐汇 · 武康路 393 号', status: 'completed', price: 39, qty: 1, points: 0, pointYuan: 0, no: 'CY202612021300087', ticket: '成人票', org: '城印官方' },
-    { id: 'o6', title: '反预制人生实验', mode: '自由探索', img: img('treasure-hunter.jpg'), when: '11.18 10:00 – 11.30 23:59', addr: '', status: 'refunded', price: 29, qty: 1, points: 300, pointYuan: 3, no: 'CY202611181000776', ticket: '单人通行证', org: '城印官方', reason: '买错场次或票种' },
+    { id: 'o4', title: '高温末日逃生', mode: '城市定向', img: img('heat-escape.jpg'), when: '12.20 14:00 – 18:00', addr: '浦东 · 世纪大道 100 号', status: 'refunding', price: 59, qty: 1, points: 0, pointYuan: 0, no: 'CY202611211402118', ticket: '成人票', org: '城瘾官方', reason: '行程有变，去不了了' },
+    { id: 'o5', title: '中年的一天', mode: '城市定向', img: img('midlife-day.jpg'), when: '12.02 13:00 – 16:00', addr: '徐汇 · 武康路 393 号', status: 'completed', price: 39, qty: 1, points: 0, pointYuan: 0, no: 'CY202612021300087', ticket: '成人票', org: '城瘾官方' },
+    { id: 'o6', title: '反预制人生实验', mode: '自由探索', img: img('treasure-hunter.jpg'), when: '11.18 10:00 – 11.30 23:59', addr: '', status: 'refunded', price: 29, qty: 1, points: 300, pointYuan: 3, no: 'CY202611181000776', ticket: '单人通行证', org: '城瘾官方', reason: '买错场次或票种' },
     { id: 'o7', title: '城市相机漫步', mode: '活动', img: img('city-camera.jpg'), when: '12.13 14:00 – 16:00', addr: '武康路 · 武康大楼', status: 'not_started', price: 0, qty: 1, points: 0, pointYuan: 0, no: 'CY202612081400213', ticket: '免费票', org: '苏州河摄影社', free: true },
     { id: 'o8', title: '寻宝猎人', mode: '城市定向', img: img('treasure-hunter.jpg'), when: '12.20 10:00 – 12:30', addr: '豫园 · 九曲桥', status: 'non_refundable', price: 88, qty: 1, points: 0, pointYuan: 0, no: 'CY202612051000654', ticket: '成人票', org: '寻味城市小队' },
     { id: 'o9', title: '外滩夜行', mode: '城市定向', img: img('fe-night.jpg'), when: '11.28 19:30 – 21:30', addr: '外滩老码头 · 中山东二路 22 号', status: 'manual_refund', price: 68, qty: 1, points: 0, pointYuan: 0, no: 'CY202611281930441', ticket: '成人票', org: '外滩夜行俱乐部' },
@@ -78,16 +78,16 @@
   B.couponStatus = ['待使用', '已使用', '已过期', '已失效'];
 
   B.titles = [
-    { id: 'h1', type: 'COMPANY', name: '上海城印文化科技有限公司', taxNo: '91310115MA1K4C2X3X', masked: '9131********2X3X', def: true },
+    { id: 'h1', type: 'COMPANY', name: '上海城瘾文化科技有限公司', taxNo: '91310115MA1K4C2X3X', masked: '9131********2X3X', def: true },
     { id: 'h2', type: 'PERSONAL', name: '探索者', def: false },
   ];
   B.titleLine = (t) => [t.type === 'COMPANY' ? '单位' : '个人', t.masked, t.def ? '默认' : ''].filter(Boolean).join(' · ');
   B.invoices = [
     { id: 'i1', status: 'SUBMITTED', key: 'ing', title: 'h1', created: '12月10日 20:14', issuer: '外滩夜行俱乐部', orders: [{ t: '外滩夜行 · 成人票', a: 136 }], total: 136 },
-    { id: 'i2', status: 'ISSUED', key: 'issued', title: 'h1', created: '12月2日 18:30', issuer: '城印官方', orders: [{ t: '中年的一天 · 成人票', a: 39 }, { t: '街头寻味猎人 · 单人通行证', a: 39 }], total: 78, invoiceNo: '26312000000041183572', issued: '12月3日 10:22' },
+    { id: 'i2', status: 'ISSUED', key: 'issued', title: 'h1', created: '12月2日 18:30', issuer: '城瘾官方', orders: [{ t: '中年的一天 · 成人票', a: 39 }, { t: '街头寻味猎人 · 单人通行证', a: 39 }], total: 78, invoiceNo: '26312000000041183572', issued: '12月3日 10:22' },
     { id: 'i3', status: 'REJECTED', key: 'rejected', title: 'h2', created: '11月26日 09:12', issuer: '苏州河摄影社', orders: [{ t: '苏州河胶片计划 · 亲子票', a: 98 }], total: 98, reason: '抬头名称与付款人信息不一致，请核对后重新申请' },
-    { id: 'i4', status: 'CANCELLED', key: 'cancelled', title: 'h2', created: '11月20日 15:47', issuer: '城印官方', orders: [{ t: '反预制人生实验 · 单人通行证', a: 29 }], total: 29 },
-    { id: 'i5', status: 'PAUSED', key: 'paused', title: 'h1', created: '11月22日 11:05', issuer: '城印官方', orders: [{ t: '高温末日逃生 · 成人票', a: 59 }], total: 59 },
+    { id: 'i4', status: 'CANCELLED', key: 'cancelled', title: 'h2', created: '11月20日 15:47', issuer: '城瘾官方', orders: [{ t: '反预制人生实验 · 单人通行证', a: 29 }], total: 29 },
+    { id: 'i5', status: 'PAUSED', key: 'paused', title: 'h1', created: '11月22日 11:05', issuer: '城瘾官方', orders: [{ t: '高温末日逃生 · 成人票', a: 59 }], total: 59 },
   ];
   B.invoiceStatus = { ing: '开具中', paused: '退款核对中', issued: '已开具', rejected: '已驳回', cancelled: '已撤回' };
 
@@ -140,7 +140,7 @@
   B.alive = (root) => root && root.isConnected && !root.classList.contains('leave');
   B.copy = (text, label) => { try { if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {}); } catch (_) { /* clipboard blocked in previews */ } P.toast((label || '已复制') ); };
   B.mapSheet = (addr) => ({ title: addr, items: [{ t: '在苹果地图中打开', toast: '正在打开苹果地图' }, { t: '在高德地图中打开', toast: '正在打开高德地图' }, { t: '复制地址', toast: '地址已复制' }] });
-  B.csSheet = () => `<h4>联系客服</h4><div class="opt" data-push="channel-chat" data-params='{"name":"城印客服"}'><span class="ic">${P.icon('bubble', 20)}</span><div><b>在线客服</b><span>工作日 9:00–21:00 · 平均 2 分钟回复</span></div></div><div class="opt" data-dialog='{"title":"拨打 400-820-1234？","msg":"客服热线 9:00–21:00","ok":"呼叫","then":{"toast":"正在呼叫 400-820-1234"}}'><span class="ic">${P.icon('phone', 20)}</span><div><b>电话客服</b><span>400-820-1234</span></div></div><div class="opt" data-push="complaint"><span class="ic">${P.icon('pencil', 20)}</span><div><b>投诉与建议</b><span>提交后可在「我的投诉」查看进度</span></div></div>`;
+  B.csSheet = () => `<h4>联系客服</h4><div class="opt" data-push="channel-chat" data-params='{"name":"城瘾客服"}'><span class="ic">${P.icon('bubble', 20)}</span><div><b>在线客服</b><span>工作日 9:00–21:00 · 平均 2 分钟回复</span></div></div><div class="opt" data-dialog='{"title":"拨打 400-820-1234？","msg":"客服热线 9:00–21:00","ok":"呼叫","then":{"toast":"正在呼叫 400-820-1234"}}'><span class="ic">${P.icon('phone', 20)}</span><div><b>电话客服</b><span>400-820-1234</span></div></div><div class="opt" data-push="complaint"><span class="ic">${P.icon('pencil', 20)}</span><div><b>投诉与建议</b><span>提交后可在「我的投诉」查看进度</span></div></div>`;
 
   /* ---------- lane CSS ---------- */
   const css = `
@@ -200,8 +200,8 @@
 .ticketing-b-go{position:absolute;right:17px;top:14.5px;width:33px;height:33px;border-radius:50%;display:grid;place-items:center;color:#111}
 .ticketing-b-wt{position:absolute;left:25px;right:25px;top:54px;display:flex;flex-direction:column;align-items:center;text-align:center}
 .ticketing-b-wt b{font:600 26px/1.18 var(--sysd);letter-spacing:.5px}
-.ticketing-b-wt span{margin-top:8px;font-size:11.5px;letter-spacing:1px;color:rgba(255,255,255,.65)}
-.ticketing-b-wt em{font-style:normal;margin-top:7px;padding:2px 9px;border-radius:100px;font-size:11.5px;letter-spacing:1px;background:rgba(255,255,255,.16)}
+.ticketing-b-wt span{margin-top:8px;font-size:12px;letter-spacing:1px;color:rgba(255,255,255,.65)}
+.ticketing-b-wt em{font-style:normal;margin-top:7px;padding:2px 9px;border-radius:100px;font-size:12px;letter-spacing:1px;background:rgba(255,255,255,.16)}
 .ticketing-b-wim{position:absolute;left:14.5px;right:14.5px;top:154px;bottom:14.5px;border-radius:20px;background:center/cover #15161a;overflow:hidden}
 .ticketing-b-wim::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 65%,rgba(0,0,0,.6))}
 .ticketing-b-wim.illus{display:grid;place-items:center;color:rgba(255,255,255,.28)}.ticketing-b-wim.illus::after{display:none}
@@ -286,7 +286,7 @@
 .ticketing-b-ob .tu{width:118px;height:74px;border-radius:10px;background:center/cover var(--elev);flex:0 0 auto}
 .ticketing-b-ob .inf{flex:1;min-width:0}
 .ticketing-b-ob .head{display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:18px}
-.ticketing-b-ob .mode{font-size:11px;padding:1px 7px;border-radius:5px;background:rgba(232,198,106,.16);color:#E8C66A}
+.ticketing-b-ob .mode{font-size:12px;padding:1px 7px;border-radius:5px;background:rgba(232,198,106,.16);color:#E8C66A}
 .ticketing-b-ob .mode.green{background:rgba(124,240,160,.14);color:#7CF0A0}.ticketing-b-ob .mode.plain{background:rgba(255,255,255,.1);color:var(--ink2)}
 .ticketing-b-ob .st{font-size:12px;margin-left:auto}
 .ticketing-b-ob .name{font:700 18px/1.3 var(--sysd);margin-top:6px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -393,7 +393,7 @@
 .ticketing-b-amt .hint{display:flex;justify-content:space-between;margin-top:8px;font-size:12.5px;color:var(--ink3)}
 .ticketing-b-amt .hint.err{color:#FF6961}
 .ticketing-b-stage{display:flex;margin:0 16px;gap:4px}
-.ticketing-b-stage div{flex:1;text-align:center;font-size:11.5px;color:var(--ink3);padding-top:22px;position:relative}
+.ticketing-b-stage div{flex:1;text-align:center;font-size:12px;color:var(--ink3);padding-top:22px;position:relative}
 .ticketing-b-stage div::before{content:"";position:absolute;top:6px;left:50%;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--strong)}
 .ticketing-b-stage div::after{content:"";position:absolute;top:10px;left:calc(50% + 8px);right:calc(-50% + 8px);height:2px;background:var(--strong)}
 .ticketing-b-stage div:last-child::after{display:none}

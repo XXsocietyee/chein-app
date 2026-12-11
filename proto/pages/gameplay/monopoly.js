@@ -49,7 +49,7 @@
 .mono9-plane{position:absolute;inset:0;transform-origin:50% 60%;transform:rotateX(38deg) translate3d(var(--cx,0px),var(--cy,0px),0) scale(1.08);transition:transform .9s cubic-bezier(.22,.8,.2,1);background:url(assets/gameplay/map-9914601-light.jpg) center/cover;box-shadow:inset 0 0 120px rgba(0,0,0,.08)}
 .mono9-plane::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(233,229,220,.85),rgba(233,229,220,0) 30%)}
 .mono9-pin{position:absolute;transform:translate(-50%,-100%) rotateX(-38deg);transform-origin:50% 100%;cursor:pointer;display:flex;flex-direction:column;align-items:center;z-index:2}
-.mono9-pin .lbl{margin-top:4px;font:700 11px var(--sys);color:#1C1C1E;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 6px #fff}
+.mono9-pin .lbl{margin-top:4px;font:700 12px var(--sys);color:#1C1C1E;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 6px #fff}
 .mono9-tile{position:relative;width:52px;height:58px;border-radius:10px;background:#fff;box-shadow:0 6px 14px rgba(0,0,0,.22);overflow:hidden;transition:transform .35s cubic-bezier(.3,1.3,.5,1)}
 .mono9-pin.sel .mono9-tile{transform:scale(1.18)}
 .mono9-tile .awn{position:absolute;left:0;right:0;top:0;height:17px;background:repeating-linear-gradient(90deg,#E5484D 0 8px,#fff 8px 16px);-webkit-mask:radial-gradient(circle 4px at 4px 100%,transparent 3.6px,#000 4px) 0 0/8px 100% repeat-x;mask:radial-gradient(circle 4px at 4px 100%,transparent 3.6px,#000 4px) 0 0/8px 100% repeat-x;z-index:2}
@@ -60,7 +60,7 @@
 .mono9-ownav{position:absolute;right:-6px;bottom:-6px;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:center/cover #ccc;z-index:4;box-shadow:0 2px 6px rgba(0,0,0,.25)}
 .mono9-pin.weather .ph{filter:grayscale(.75) sepia(.25)}
 .mono9-rent{position:absolute;top:-30px;left:50%;transform:translateX(-50%);height:24px;padding:0 8px 0 4px;border-radius:12px;background:linear-gradient(#FFE08A,#F2B705);color:#5A3B00;font:800 12px var(--sys);display:flex;align-items:center;gap:4px;box-shadow:0 4px 10px rgba(242,183,5,.45);animation:mono9bob 2.4s ease-in-out infinite;z-index:5;border:0;cursor:pointer}
-.mono9-rent b{width:16px;height:16px;border-radius:50%;background:#F6C544;border:1.5px solid #B07D00;display:grid;place-items:center;font-size:9px}
+.mono9-rent b{width:16px;height:16px;border-radius:50%;background:#F6C544;border:1.5px solid #B07D00;display:grid;place-items:center;font-size:12px}
 @keyframes mono9bob{50%{transform:translate(-50%,-4px)}}
 .mono9-star{width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFE9A8,#F2B705);display:grid;place-items:center;color:#fff;box-shadow:0 0 0 4px rgba(242,183,5,.25),0 6px 14px rgba(0,0,0,.2);font-size:20px}
 .mono9-dot{width:12px;height:12px;border-radius:50%;background:#E5484D;border:2px solid #fff;box-shadow:0 2px 4px rgba(0,0,0,.25)}
@@ -113,7 +113,7 @@
 .mono9-li{display:flex;gap:12px;align-items:center;background:#fff;border-radius:16px;padding:12px;margin-bottom:10px}
 .mono9-li .im{width:52px;height:52px;border-radius:12px;background:center/cover #ddd;flex:0 0 auto;border-top:5px solid #E5484D}
 .mono9-li .tx{flex:1;min-width:0}.mono9-li b{display:block}.mono9-li small{color:#6E6E73}
-.mono9-tag{display:inline-block;font:700 11px var(--sys);padding:2px 7px;border-radius:8px;background:#FFF4D6;color:#8A5A00;margin-left:4px}
+.mono9-tag{display:inline-block;font:700 12px var(--sys);padding:2px 7px;border-radius:8px;background:#FFF4D6;color:#8A5A00;margin-left:4px}
 .mono9-tag.red{background:#FFE5E7;color:#C2002E}
 .mono9-back{position:absolute;left:16px;top:56px;z-index:8;width:44px;height:44px;border-radius:22px;border:0;background:#fff;display:grid;place-items:center;color:#1C1C1E;box-shadow:0 2px 8px rgba(0,0,0,.1);cursor:pointer}
 .mono9-sw{width:51px;height:31px;border-radius:16px;border:0;background:#E5E5EA;position:relative;cursor:pointer;flex:0 0 auto}
@@ -170,7 +170,7 @@
       const s = cur();
       if (state === 'loading') return `<div class="mono9"><div class="sk" style="position:absolute;inset:0;border-radius:0;opacity:.25"></div>${top()}</div>`;
       if (state === 'unavailable') return `<div class="mono9" style="display:grid;place-items:center"><div style="padding:24px;text-align:center"><div style="font-size:40px">🏙️</div><h3>城市大富翁暂未在这座城开放</h3><p style="color:#6E6E73">先去城市定向或自由探索看看。</p><button class="mono9-btn dark" data-back>返回</button></div></div>`;
-      if (state === 'empty') return `<div class="mono9"><div class="mono9-persp"><div class="mono9-plane"></div></div>${top()}<div class="mono9-card"><div class="bd" style="text-align:center"><h3>附近 3 公里还没有棋盘店</h3><p class="sub">换个街区，或请喜欢的店加入城印。</p><button class="mono9-btn dark" data-push="city-picker">选择街区</button></div></div></div>`;
+      if (state === 'empty') return `<div class="mono9"><div class="mono9-persp"><div class="mono9-plane"></div></div>${top()}<div class="mono9-card"><div class="bd" style="text-align:center"><h3>附近 3 公里还没有棋盘店</h3><p class="sub">换个街区，或请喜欢的店加入城瘾。</p><button class="mono9-btn dark" data-push="city-picker">选择街区</button></div></div></div>`;
       if (['my-shops', 'rent', 'weekly', 'season', 'season-end', 'list', 'settings'].includes(state)) return listView(state);
       let overlay = '';
       if (['place', 'place-mine', 'place-rival', 'wall', 'buyout', 'buyout-sent', 'pay', 'offer-in'].includes(state)) {

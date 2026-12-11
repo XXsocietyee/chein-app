@@ -42,13 +42,13 @@
   function orderCard(o) {
     const s = S[o.status];
     let acts = '';
-    if (o.status === 'pending_payment') acts = `<button${A({ dialog: cancelDialog(o) })} aria-label="取消订单">取消订单</button><button class="pri" data-tb="order-pay" data-id="${o.id}">立即支付</button>`;
+    if (o.status === 'pending_payment') acts = `<button${A({ dialog: cancelDialog(o) })} aria-label="取消订单">取消</button><button class="pri" data-tb="order-pay" data-id="${o.id}" aria-label="去支付">去支付</button>`;
     else if (o.status === 'not_started' || o.status === 'in_progress') {
-      acts = (o.status === 'not_started' ? (o.free ? `<button${A({ dialog: freeDialog(o) })}>取消报名</button>` : `<button${A({ push: 'refund', params: { id: o.id } })}>取消并退款</button>`) : '')
-        + `<button${A({ push: 'order-detail', params: { id: o.id } })}>查看详情</button>`;
-    } else if (o.status === 'manual_refund') acts = `<button${A({ push: 'order-detail', params: { id: o.id } })}>查看处理进度</button>`;
-    else if (o.status === 'refunding' || o.status === 'refunded') acts = `<button${A({ push: 'order-detail', params: { id: o.id } })}>查看退款详情</button>`;
-    else acts = `<button${A({ push: 'order-detail', params: { id: o.id } })}>查看详情</button>`;
+      acts = (o.status === 'not_started' ? (o.free ? `<button${A({ dialog: freeDialog(o) })} aria-label="取消报名">取消</button>` : `<button${A({ push: 'refund', params: { id: o.id } })} aria-label="取消并退款">退款</button>`) : '')
+        + `<button${A({ push: 'order-detail', params: { id: o.id } })} aria-label="查看详情">详情</button>`;
+    } else if (o.status === 'manual_refund') acts = `<button${A({ push: 'order-detail', params: { id: o.id } })} aria-label="查看处理进度">进度</button>`;
+    else if (o.status === 'refunding' || o.status === 'refunded') acts = `<button${A({ push: 'order-detail', params: { id: o.id } })} aria-label="查看退款详情">退款详情</button>`;
+    else acts = `<button${A({ push: 'order-detail', params: { id: o.id } })} aria-label="查看详情">详情</button>`;
     const amtLabel = o.status === 'pending_payment' ? '待付款' : '实付款';
     return `<div class="ticketing-b-ob ticketing-b-ins" data-ob="${o.id}"${A({ push: 'order-detail', params: { id: o.id } })}>
       <div class="con"><div class="tu" style="background-image:url(${o.img})"></div><div class="inf">
@@ -178,7 +178,7 @@
       }
       if (st === 'completed') {
         h += sec('探店图鉴') + `<div class="ticketing-b-stamps">${[['老码头咖啡', 1], ['外白渡桥', 1], ['和平饭店', 1], ['光陆大楼', 1], ['滇池路书店', 0], ['益丰外滩源', 0]].map(([n, on]) => `<button class="${on ? 'on' : ''}" data-sheet="stamp">${I(on ? 'star' : 'lock', 18)}<b>${n}</b>${on ? '已收集' : '未收集'}</button>`).join('')}</div><div class="ticketing-b-endnote" style="margin:8px 0 0">已收集 4/6</div>`;
-        h += sec('通关奖励') + `<div class="ticketing-b-rows">${row(`${I('tb-coin', 16)} 城印积分`, '<span class="ticketing-b-tone-ok">+120</span>', { push: 'points-history' })}${row(`${I('medal', 16)} 「夜行者」徽章`, '已发放', { push: 'badges' })}${row(`${I('gift', 16)} 老码头咖啡 · 到店立减10元`, '已放入优惠券', { push: 'coupon-wallet' })}</div>`;
+        h += sec('通关奖励') + `<div class="ticketing-b-rows">${row(`${I('tb-coin', 16)} 城瘾积分`, '<span class="ticketing-b-tone-ok">+120</span>', { push: 'points-history' })}${row(`${I('medal', 16)} 「夜行者」徽章`, '已发放', { push: 'badges' })}${row(`${I('gift', 16)} 老码头咖啡 · 到店立减10元`, '已放入优惠券', { push: 'coupon-wallet' })}</div>`;
         h += sec('下次再来') + `<div class="ticketing-b-rows"><div class="ticketing-b-row"><span style="color:var(--ink)">${esc(o.org)}</span><span class="row" style="gap:8px"><button class="btn small ${DT.follow ? 'secondary' : 'primary'}" data-tb="od-follow">${DT.follow ? '已关注' : '关注主办俱乐部'}</button><button class="btn small secondary"${A({ push: 'club-apply', params: { club: o.org } })}>加入俱乐部</button></span></div>${row('下一期 · 12月26日 外滩夜行（跨年场）', '<span class="lnk">去看看</span>', { push: 'activity-detail', params: { id: 'a1' } })}</div>`;
       }
       h += sec(o.free ? '报名与客服' : '退款与客服') + `<div class="ticketing-b-rows"><div class="ticketing-b-row" style="display:block;font-size:14px">${st === 'non_refundable' ? '已过退款截止时间（开场前 24 小时），不可自助退款。' : o.free ? '本单未收取费用。如需咨询报名安排，请联系客服。' : '开场前 24 小时（12月11日 19:30）前可申请全额退款，现金原路退回、积分返还账户。'}<div class="small faint" style="margin-top:6px">主办方：${esc(o.org)}</div></div></div>`;

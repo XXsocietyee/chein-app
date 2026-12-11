@@ -14,7 +14,7 @@
 .tl-map::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,10,11,.4),rgba(10,10,11,0) 30%,rgba(10,10,11,0) 70%,#0A0A0B);pointer-events:none}
 .tl-mem{position:absolute;display:flex;flex-direction:column;align-items:center;gap:2px;transform:translate(-50%,-50%);z-index:2}
 .tl-mem img{width:30px;height:30px;border-radius:50%;border:2px solid var(--c,#fff);object-fit:cover}
-.tl-mem small{font:600 10.5px var(--sys);background:rgba(0,0,0,.6);padding:1px 6px;border-radius:7px}
+.tl-mem small{font:600 12px var(--sys);background:rgba(0,0,0,.6);padding:1px 6px;border-radius:7px}
 .tl-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .tl-grid button{height:86px;border-radius:18px;border:0;background:rgba(28,28,32,.72);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:600 13px var(--sys);cursor:pointer;border:.5px solid rgba(255,255,255,.08);transition:transform .2s var(--spring)}
 .tl-grid button:active{transform:scale(.95)}
@@ -44,7 +44,7 @@
 .sk-kits{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .sk-kits button{height:96px;border-radius:18px;border:.5px solid rgba(255,255,255,.08);background:rgba(28,28,32,.72);color:var(--ink);display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:4px;padding:14px;font:600 15px var(--sys);cursor:pointer;text-align:left}
 .sk-kits button small{font:400 12px var(--sys);color:var(--ink2)}
-.sk-kits button.done::after{content:"✓ 已完成";font:600 11px var(--sys);color:#5BE584}
+.sk-kits button.done::after{content:"✓ 已完成";font:600 12px var(--sys);color:#5BE584}
 @media (prefers-reduced-motion:reduce){.sk-ball.shake{animation:none}}
 `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
@@ -73,7 +73,7 @@
       if (state === 'verify') return `<div class="pad gap12"><div class="op-h">核销门票</div><p class="op-p">扫队员的入场码，或在下面直接确认。</p><div class="tl-list op-card">${TEAM.map((m) => `<div class="r"><img src="${m.a}" alt=""><div class="tx"><b>${esc(m.n)}</b><span>标准票 · ¥39</span></div>${m.tk === '已核销' ? '<span class="op-tag ok">已核销</span>' : '<button class="btn primary small" data-toast="已核销 林野">核销</button>'}</div>`).join('')}</div><div class="op-bar"><button class="btn primary" data-push="play-scan">扫码核销</button></div></div>`;
       if (state === 'settle' || state === 'settled') {
         const done = state === 'settled';
-        return `<div class="pad gap12"><div class="op-h">${done ? '已集体结算' : '集体结算'}</div><p class="op-p">${done ? '奖励已发到每个人的漫游护照。' : '结束这一局，按全队进度给每人发奖励。没走完的人会按完成的站数结算。'}</p><div class="op-card"><div class="op-row"><span>全队用时</span><b>1:42:05</b></div><div class="op-row"><span>完成站数</span><b>11 / 12</b></div><div class="op-row"><span>每人奖励</span><b>5 枚城印 · 120 城币</b></div><div class="op-row"><span>未完成</span><b>林野 · 差 1 站</b></div></div><div class="op-bar">${done ? '<button class="btn primary" data-push="play-recap">看本局回顾</button>' : '<button class="btn danger" data-dialog=\'{"title":"结束这一局？","msg":"全队计时停下，按当前进度结算，不能撤回。","ok":"结束并结算","danger":true,"then":{"state":"settled"}}\'>结束并结算</button>'}</div></div>`;
+        return `<div class="pad gap12"><div class="op-h">${done ? '已集体结算' : '集体结算'}</div><p class="op-p">${done ? '奖励已发到每个人的漫游护照。' : '结束这一局，按全队进度给每人发奖励。没走完的人会按完成的站数结算。'}</p><div class="op-card"><div class="op-row"><span>全队用时</span><b>1:42:05</b></div><div class="op-row"><span>完成站数</span><b>11 / 12</b></div><div class="op-row"><span>每人奖励</span><b>5 枚城瘾 · 120 城币</b></div><div class="op-row"><span>未完成</span><b>林野 · 差 1 站</b></div></div><div class="op-bar">${done ? '<button class="btn primary" data-push="play-recap">看本局回顾</button>' : '<button class="btn danger" data-dialog=\'{"title":"结束这一局？","msg":"全队计时停下，按当前进度结算，不能撤回。","ok":"结束并结算","danger":true,"then":{"state":"settled"}}\'>结束并结算</button>'}</div></div>`;
       }
       const tiles = [['play', TL.started ? '已开局' : '开局', TL.started ? 'on' : '', { toast: '已开局' }], ['route', '解锁第四章', '', { dialog: { title: '为全队解锁第四章？', msg: '还有 1 人没到老码头。解锁后他也能直接看到第四章。', ok: '解锁', then: { toast: '第四章已对全队解锁' } } }], ['flag', '放出站点', '', { sheet: 'tlRelease' }], ['ticket', '核销门票', '', { state: 'verify' }], ['megaphone', '广播', '', { sheet: 'tlBroadcast' }], ['check', '集体结算', '', { state: 'settle' }]];
       return `<div class="pad gap12">${mapHtml()}<div class="op-card"><div class="between"><b>外滩夜行小队 · 4 人</b><span class="op-tag ok">第三章进行中</span></div><p class="op-p" style="margin-top:6px">黄线是全队的足迹，绿线是你的。林野离站 240 m。</p></div>

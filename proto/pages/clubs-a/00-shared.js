@@ -199,7 +199,7 @@
 .clubs-a-ev .tm{color:var(--ink3);font-size:13px;margin-top:4px}
 .clubs-a-ev .stats{display:flex;margin-top:12px;border-radius:12px;background:var(--surface2)}
 .clubs-a-ev .stats div{flex:1;text-align:center;padding:10px 0;display:flex;flex-direction:column;gap:2px}
-.clubs-a-ev .stats b{font:700 18px var(--cond)}.clubs-a-ev .stats span{font-size:11.5px;color:var(--ink3)}
+.clubs-a-ev .stats b{font:700 18px var(--cond)}.clubs-a-ev .stats span{font-size:12px;color:var(--ink3)}
 .clubs-a-ev .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 .clubs-a-sechead{display:flex;align-items:center;gap:10px;margin:6px 16px 12px;color:var(--ink2);font-size:14px}
 .clubs-a-sechead i{flex:1;height:.5px;background:var(--line)}
@@ -213,14 +213,14 @@
 .clubs-a-strip{display:flex;gap:10px;margin:0 16px 8px;overflow-x:auto}
 .clubs-a-strip button{flex:0 0 ${A.px(112)}px;background:none;border:0;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;font:12px var(--sys);padding:0}
 .clubs-a-strip .ph{width:52px;height:52px;border-radius:50%;background:center/cover var(--raised)}
-.clubs-a-strip em{font-style:normal;font-size:10.5px;padding:1px 6px;border-radius:6px;background:rgba(123,91,214,.3);color:#C8B6FF}
+.clubs-a-strip em{font-style:normal;font-size:12px;padding:1px 6px;border-radius:6px;background:rgba(123,91,214,.3);color:#C8B6FF}
 .clubs-a-strip em.admin{background:rgba(10,132,255,.22);color:#64A8FF}
 .clubs-a-locked{margin:0 16px 8px;padding:22px 14px;border-radius:14px;background:var(--elev);text-align:center;color:var(--ink3);display:flex;flex-direction:column;align-items:center;gap:8px}
 .clubs-a-member{display:flex;align-items:center;gap:12px;padding:10px 16px;animation:clubs-a-rise .4s var(--spring) both}
 .clubs-a-member .tx{flex:1;min-width:0;cursor:pointer}
 .clubs-a-member .tx b{display:flex;gap:6px;align-items:center;font-weight:600}
 .clubs-a-member .tx span{font-size:12.5px;color:var(--ink3)}
-.clubs-a-member .role{font-size:11px;padding:1px 6px;border-radius:6px;background:rgba(123,91,214,.3);color:#C8B6FF;font-weight:500}
+.clubs-a-member .role{font-size:12px;padding:1px 6px;border-radius:6px;background:rgba(123,91,214,.3);color:#C8B6FF;font-weight:500}
 .clubs-a-member .role.admin{background:rgba(10,132,255,.22);color:#64A8FF}
 .clubs-a-member .acts{display:flex;gap:6px}
 .clubs-a-mini{height:30px;padding:0 11px;border-radius:15px;border:0;background:rgba(255,255,255,.1);color:var(--ink);font:500 12.5px var(--sys);cursor:pointer;white-space:nowrap;transition:transform .18s var(--spring)}
@@ -247,7 +247,7 @@
 .clubs-a-now .h{font-size:13px;color:var(--ink2);margin-bottom:12px}
 .clubs-a-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 16px 10px}
 .clubs-a-stats div{padding:12px 4px;border-radius:14px;background:var(--elev);text-align:center;display:flex;flex-direction:column;gap:3px;cursor:pointer}
-.clubs-a-stats b{font:700 20px var(--cond)}.clubs-a-stats span{font-size:11.5px;color:var(--ink3)}
+.clubs-a-stats b{font:700 20px var(--cond)}.clubs-a-stats span{font-size:12px;color:var(--ink3)}
 .clubs-a-proj{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer}
 .clubs-a-proj+.clubs-a-proj{border-top:.5px solid var(--line)}
 .clubs-a-proj img{width:56px;height:56px;border-radius:12px;object-fit:cover}
@@ -358,7 +358,7 @@
 .clubs-a-aud button[disabled]{opacity:.35;cursor:not-allowed}
 .clubs-a-deliv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 16px 10px}
 .clubs-a-deliv div{padding:12px 6px;border-radius:14px;background:var(--elev);text-align:center;display:flex;flex-direction:column;gap:3px}
-.clubs-a-deliv b{font:700 20px var(--cond)}.clubs-a-deliv span{font-size:11.5px;color:var(--ink3)}
+.clubs-a-deliv b{font:700 20px var(--cond)}.clubs-a-deliv span{font-size:12px;color:var(--ink3)}
 .clubs-a-bar{height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden;margin:0 16px 12px}
 .clubs-a-bar i{display:block;height:100%;background:var(--green);transition:width .5s var(--ease)}
 .clubs-a-clubrow{display:flex;gap:12px;align-items:center;padding:12px 16px;cursor:pointer;animation:clubs-a-rise .45s var(--spring) both}

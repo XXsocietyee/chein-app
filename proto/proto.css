@@ -1,4 +1,4 @@
-/* 城印 player prototype — shared native-iOS component styles. Single dark world (the player app is dark-only).
+/* 城瘾 player prototype — shared native-iOS component styles. Single dark world (the player app is dark-only).
    Layout: a 402×874 iPhone screen on the left, the review panel (page list, states, mini-program reference) on the right. */
 :root{
   --bg:#000; --surface:#0A0A0B; --surface2:#141416; --elev:#1C1C1E; --raised:#2A2A2C; --strong:#3B3B3D;
@@ -608,3 +608,13 @@ html{--ts:1}
 .ctx-menu.pop{animation:popIn .3s cubic-bezier(.3,1.2,.5,1)}
 .pop-h{padding:10px 16px 8px;font-size:12.5px;color:rgba(255,255,255,.55);border-bottom:.5px solid rgba(255,255,255,.1)}
 @keyframes popIn{0%{transform:scale(.3);opacity:0;filter:blur(10px)}70%{filter:blur(0)}100%{transform:none;opacity:1}}
+
+/* ---- audit-2 fixes ---- */
+.netbar{transform:translate(-50%,-140px)}
+.tabbar.pushed .miniplayer{opacity:0;pointer-events:none;transform:translateY(24px)}
+.tabbar.pushed{height:64px}
+.screen.with-tab{padding-bottom:190px}
+.screen.scrolled>.nav::before,.screen.hero-past>.nav.clear::before{background:linear-gradient(rgba(14,14,17,.94) 0%,rgba(14,14,17,.86) 62%,rgba(14,14,17,0))!important}
+.screen[data-page="home"]::before{content:"";position:sticky;top:0;display:block;height:0;z-index:30}
+.screen[data-page="home"].scrolled .home-c::before{content:"";position:fixed;left:0;right:0;top:0;height:64px;background:linear-gradient(rgba(0,0,0,.75),rgba(0,0,0,0));z-index:20;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-property:opacity!important;transition-duration:.2s!important}}

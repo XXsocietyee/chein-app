@@ -20,7 +20,7 @@
     states: ['normal', 'denied', 'quiet'],
     render: ({ state }) => {
       const denied = state === 'denied';
-      return `${denied ? `<div class="banner err" role="alert">${I('bell-slash', 16)}<span>系统通知已关闭，下面的提醒都收不到</span><button class="link" style="margin-left:auto" data-dialog='${J({ title: '在“设置”中打开通知', msg: '设置 › 城印 › 通知 › 允许通知', ok: '去设置', then: { state: 'normal' } })}'>去打开</button></div>` : ''}
+      return `${denied ? `<div class="banner err" role="alert">${I('bell-slash', 16)}<span>系统通知已关闭，下面的提醒都收不到</span><button class="link" style="margin-left:auto" data-dialog='${J({ title: '在“设置”中打开通知', msg: '设置 › 城瘾 › 通知 › 允许通知', ok: '去设置', then: { state: 'normal' } })}'>去打开</button></div>` : ''}
         <div class="group">${ui.cell({ icon: 'bell', title: '允许推送通知', sub: denied ? '已在系统设置中关闭' : '锁屏、横幅和灵动岛', toggle: !denied })}${ui.cell({ icon: 'clock', title: '勿扰时段', value: state === 'quiet' ? '22:00–08:00' : '关闭', on: { asheet: { title: '勿扰时段', items: [{ t: '关闭', state: 'normal' }, { t: '22:00–08:00', state: 'quiet' }, { t: '23:00–09:00', toast: '已设为 23:00–09:00' }] } } })}</div>
         ${GROUPS.map(([g, rows]) => `<div class="group-title">${g}</div><div class="group">${rows.map(([t, d, on]) => ui.cell({ title: t, sub: d || undefined, toggle: !denied && on })).join('')}</div>`).join('')}
         <div class="group-foot">提醒和小程序的订阅消息一致；在 App 里通过推送送达，进行中的漫游会显示在灵动岛。</div>`;
@@ -32,16 +32,16 @@
     id: 'scan-entry', title: '扫一扫', area: '首页', route: '/pages/index/index (scan)', nav: { clear: true, title: '' },
     states: ['normal', 'found', 'invalid', 'no-camera', 'link'],
     render: ({ state }) => {
-      if (state === 'no-camera') return `<div style="height:120px"></div>${ui.noPermission({ title: '需要相机权限', detail: '扫门店、活动或主题上的城印码', action: { label: '去设置', on: { dialog: { title: '在“设置”中允许相机', ok: '去设置', then: { state: 'normal' } } } } })}`;
+      if (state === 'no-camera') return `<div style="height:120px"></div>${ui.noPermission({ title: '需要相机权限', detail: '扫门店、活动或主题上的城瘾码', action: { label: '去设置', on: { dialog: { title: '在“设置”中允许相机', ok: '去设置', then: { state: 'normal' } } } } })}`;
       const found = state === 'found';
       return `<div class="se-cam" role="img" aria-label="相机取景"><div class="se-frame${found ? ' ok' : ''}${state === 'invalid' ? ' bad' : ''}"><i></i><i></i><i></i><i></i><span class="se-line"></span></div>
-        <p class="se-hint">${state === 'invalid' ? '这个码不是城印的，换一个试试' : found ? '已识别：门店码' : '把门店、活动或主题上的城印码放进框里'}</p></div>
+        <p class="se-hint">${state === 'invalid' ? '这个码不是城瘾的，换一个试试' : found ? '已识别：门店码' : '把门店、活动或主题上的城瘾码放进框里'}</p></div>
         ${found ? `<div class="se-card"><img src="assets/fe-night.jpg" alt=""><div><small>门店码 · 外滩老码头</small><b>外滩夜行 · 第 3 站</b><span>你在 30 米内，可以直接开始这一站</span></div></div>
           <div class="cta"><button class="btn secondary" data-state="normal">重新扫描</button><button class="btn primary" data-push="play-session" data-pstate="leg">开始这一站</button></div>`
         : `<div class="se-row"><button class="glass-btn" data-state="found" aria-label="模拟扫到门店码">${I('qr', 20)}<span>模拟扫码</span></button><button class="glass-btn" data-toast="打开相册" aria-label="从相册识别">${I('image', 20)}<span>相册</span></button><button class="glass-btn" data-sheet="se-code" aria-label="输入编号">${I('pencil', 20)}<span>输入编号</span></button></div>`}`;
     },
     sheets: {
-      'se-code': () => `<h4>输入城印码</h4><label class="field"><input inputmode="latin" placeholder="例如：CY-7Q2K" aria-label="城印码" style="text-transform:uppercase"><div class="hint">印在门店桌牌、活动海报和主题卡上</div></label><div class="pad"><button class="btn primary" data-state="found">确认</button></div>`,
+      'se-code': () => `<h4>输入城瘾码</h4><label class="field"><input inputmode="latin" placeholder="例如：CY-7Q2K" aria-label="城瘾码" style="text-transform:uppercase"><div class="hint">印在门店桌牌、活动海报和主题卡上</div></label><div class="pad"><button class="btn primary" data-state="found">确认</button></div>`,
     },
   });
   // universal link / door-code landing (chein.app/t/…): shown when the app is opened from a link
@@ -86,7 +86,7 @@
     if (hf && !hf._z) { hf._z = true; const n0 = hf.nav; hf.nav = (ctx) => { const n = typeof n0 === 'function' ? n0(ctx) : n0; if (!n) return n; return Object.assign({}, n, { right: [{ icon: 'qr', label: '扫一扫', on: { push: 'scan-entry' } }].concat(n.right || []) }); }; }
     return start.apply(this, arguments);
   };
-  document.addEventListener('click', (e) => { const b = e.target.closest('[data-np-on]'); if (!b) return; e.stopPropagation(); P.openDialog({ title: '“城印”想给你发送通知', msg: '通知可能包括提醒、声音和图标标记。可以在“设置”中更改。', cancel: '不允许', ok: '允许', then: { toast: '已打开推送通知' } }); pushOn = true; const c = b.closest('[data-np]'); if (c) c.remove(); }, true);
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-np-on]'); if (!b) return; e.stopPropagation(); P.openDialog({ title: '“城瘾”想给你发送通知', msg: '通知可能包括提醒、声音和图标标记。可以在“设置”中更改。', cancel: '不允许', ok: '允许', then: { toast: '已打开推送通知' } }); pushOn = true; const c = b.closest('[data-np]'); if (c) c.remove(); }, true);
 
   const css = `
 .np-card{display:flex;gap:12px;align-items:center;margin:4px 16px 12px;padding:14px;border-radius:18px;background:rgba(10,132,255,.14);border:.5px solid rgba(10,132,255,.3)}
@@ -105,7 +105,7 @@
 .se-row .glass-btn{flex-direction:column;height:72px;width:96px;border-radius:20px;font-size:12px}
 .se-card{display:flex;gap:12px;align-items:center;margin:14px 16px 0;padding:12px;border-radius:18px;background:rgba(255,255,255,.08)}
 .se-card img{width:64px;height:64px;border-radius:12px;object-fit:cover}
-.se-card small{display:block;font-size:11.5px;color:var(--ink3)}.se-card b{display:block;font:700 16px var(--sysd)}.se-card span{display:block;font-size:13px;color:var(--ink2)}
+.se-card small{display:block;font-size:12px;color:var(--ink3)}.se-card b{display:block;font:700 16px var(--sysd)}.se-card span{display:block;font-size:13px;color:var(--ink2)}
 .sm-area{position:absolute;left:50%;top:118px;transform:translateX(-50%);z-index:5;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 16px;border-radius:18px;border:0;background:#F8F8F8;color:#0A0A0A;font:600 14px var(--sys);box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer;animation:ctxIn .3s cubic-bezier(.3,1.25,.5,1)}
 .sm-layers{position:absolute;right:12px;top:164px;z-index:5;display:flex;flex-direction:column;gap:2px;padding:3px;border-radius:14px;background:rgba(30,30,34,.7);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .sm-layers button{height:30px;padding:0 10px;border:0;border-radius:11px;background:none;color:var(--ink2);font:600 12.5px var(--sys);cursor:pointer}

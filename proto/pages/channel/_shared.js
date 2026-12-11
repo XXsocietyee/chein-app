@@ -57,9 +57,9 @@
 .channel-row .av{width:34px;height:34px;border-radius:50%;object-fit:cover;flex:0 0 auto;cursor:pointer;background:var(--raised);display:grid;place-items:center;font:700 14px var(--sysd);color:#fff;border:.5px solid var(--line)}
 .channel-col{display:flex;flex-direction:column;max-width:257px;min-width:0}
 .channel-row.me .channel-col{align-items:flex-end}
-.channel-who{font-size:11.8px;color:var(--ink3);margin:0 2px 4px}
+.channel-who{font-size:12px;color:var(--ink3);margin:0 2px 4px}
 .channel-who b{color:var(--ink2);font-weight:600}
-.channel-role{font:600 10px var(--sys);padding:1px 5px;border-radius:5px;background:rgba(255,159,10,.18);color:#FFB340;margin-left:4px}
+.channel-role{font:600 12px var(--sys);padding:1px 5px;border-radius:5px;background:rgba(255,159,10,.18);color:#FFB340;margin-left:4px}
 .channel-bubble{padding:10px 13px;border-radius:4px 15px 15px 15px;background:var(--raised);font-size:15.5px;line-height:1.45;word-break:break-word;white-space:pre-wrap;cursor:default;user-select:none;-webkit-user-select:none;transition:transform .25s var(--spring),filter .2s;position:relative;touch-action:manipulation}
 .channel-row.me .channel-bubble{border-radius:15px 4px 15px 15px;background:#F8F8F8;color:#0A0A0A}
 .channel-bubble.pressing{transform:scale(.96);filter:brightness(1.2)}
@@ -75,7 +75,7 @@
 .channel-state{align-self:center;margin:0 2px;flex:0 0 auto}
 .channel-spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink3);border-right-color:transparent;animation:spin .8s linear infinite;display:block}
 .channel-fail{background:none;border:0;color:var(--red);cursor:pointer;padding:4px;display:grid}
-.channel-read{font-size:11px;color:var(--ink3);margin:3px 2px 0}
+.channel-read{font-size:12px;color:var(--ink3);margin:3px 2px 0}
 .channel-send-in{animation:channel-send .5s var(--spring) both;transform-origin:100% 100%}
 .channel-recv-in{animation:channel-recv .45s var(--spring) both;transform-origin:0 0}
 @keyframes channel-send{from{opacity:0;transform:translate(24px,28px) scale(.55)}to{opacity:1;transform:none}}
@@ -182,7 +182,7 @@
 .channel-conv .bt{display:flex;align-items:center;gap:8px}
 .channel-conv .bt .pv{flex:1;min-width:0;font-size:15px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .channel-conv .badge.muted{background:var(--strong)}
-.channel-tag{font:600 10.5px var(--sys);padding:1px 6px;border-radius:5px;background:rgba(10,132,255,.18);color:#64A8FF;flex:0 0 auto}
+.channel-tag{font:600 12px var(--sys);padding:1px 6px;border-radius:5px;background:rgba(10,132,255,.18);color:#64A8FF;flex:0 0 auto}
 .channel-tag.wait{background:rgba(255,159,10,.16);color:#FFB340}.channel-tag.ok{background:rgba(48,209,88,.16);color:#5BE584}.channel-tag.no{background:rgba(255,69,58,.16);color:#FF6961}
 .channel-insert{animation:channel-insert .5s var(--spring) both}
 @keyframes channel-insert{from{opacity:0;transform:translateY(-14px) scale(.96)}to{opacity:1;transform:none}}
@@ -220,7 +220,7 @@
 .channel-cmt .av button svg{width:10px;height:10px}
 .channel-cmt .bd{flex:1;min-width:0}
 .channel-cmt .hd{display:flex;justify-content:space-between;font-size:12.9px}
-.channel-cmt .hd b{font-weight:600}.channel-cmt .hd span{color:var(--ink3);font-size:11.8px}
+.channel-cmt .hd b{font-weight:600}.channel-cmt .hd span{color:var(--ink3);font-size:12px}
 .channel-cmt p{margin:4px 0 6px;font-size:13.5px;color:var(--ink2);white-space:pre-wrap}
 .channel-cmt .ln{display:flex;gap:18px;align-items:center}
 .channel-cmt .ln button{background:none;border:0;color:var(--ink3);font:12px var(--sys);display:flex;gap:3px;align-items:center;cursor:pointer;padding:2px 0}
@@ -299,12 +299,12 @@
 .channel-qacts button:active{transform:scale(.95)}
 .channel-qacts button.on{color:var(--orange)}
 .channel-members{display:grid;grid-template-columns:repeat(5,1fr);gap:14px 6px;padding:14px 12px}
-.channel-members>div{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11.5px;color:var(--ink2);cursor:pointer;min-width:0;position:relative}
+.channel-members>div{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;color:var(--ink2);cursor:pointer;min-width:0;position:relative}
 .channel-members>div span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .channel-members .mav{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font:700 17px var(--sysd);color:#fff;background:var(--raised);overflow:hidden}
 .channel-members .mav img{width:100%;height:100%;object-fit:cover}
 .channel-members .mav.dash{border:1.5px dashed var(--strong);background:none;color:var(--ink2)}
-.channel-members .crown{position:absolute;top:-4px;right:6px;font-size:10px;background:var(--orange);color:#000;border-radius:5px;padding:0 3px;font-weight:700}
+.channel-members .crown{position:absolute;top:-4px;right:6px;font-size:12px;background:var(--orange);color:#000;border-radius:5px;padding:0 3px;font-weight:700}
 .channel-pick{display:flex;align-items:center;gap:12px;padding:10px 16px;cursor:pointer}
 .channel-pick .ck{width:24px;height:24px;border-radius:12px;border:1.5px solid var(--strong);display:grid;place-items:center;flex:0 0 auto;transition:background .2s,border-color .2s}
 .channel-pick.on .ck{background:var(--link);border-color:var(--link)}
@@ -377,7 +377,7 @@
       { id: mid(), from: ME, type: 'image', src: img('shanghai-slice.jpg'), read: true },
       { id: mid(), from: 'lin', type: 'text', text: '这个角度绝了' },
     ], replies: ['下次一起去走走？', '哈哈好的', '👍'] },
-    hubdm: { id: 'hubdm', kind: 'im', peer: 'hub', official: true, name: '城印官方', unread: 1, time: '周一', msgs: [
+    hubdm: { id: 'hubdm', kind: 'im', peer: 'hub', official: true, name: '城瘾官方', unread: 1, time: '周一', msgs: [
       { id: mid(), from: 'hub', type: 'text', time: '周一 12:00', text: '新的城市主题「高温末日逃生」上线了，来试试吧！' },
       { id: mid(), from: 'hub', type: 'route', topic: 't3' },
     ], replies: ['感谢反馈，我们会尽快处理。'] },
@@ -403,7 +403,7 @@
       members: ['host', 'you', 'mo', ME], notice: '活动线索每晚 20:00 更新。', msgs: [
         { id: mid(), from: 'host', type: 'card', time: '周一 20:00', card: { title: '活动通知：线索更新', sub: '第 3 条线索已解锁', meta: '前往豫园寻找第 3 棵圣诞树', btn: '查看详情', push: 'xmas-intro' } },
       ], replies: [['you', '找到了！在九曲桥边上'], ['host', '大家注意安全']] },
-    c4: { id: 'c4', kind: 'channel', name: '城印官方', letter: '印', color: '#555', unread: 0, time: '12月8日', role: 'member', readonly: true,
+    c4: { id: 'c4', kind: 'channel', name: '城瘾官方', letter: '印', color: '#555', unread: 0, time: '12月8日', role: 'member', readonly: true,
       members: ['hub', ME], notice: '', msgs: [
         { id: mid(), from: 'hub', type: 'text', time: '12月8日 12:00', text: '新的城市主题上线了' },
         { id: mid(), from: 'hub', type: 'route', topic: 't3' },

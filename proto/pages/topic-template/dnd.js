@@ -160,14 +160,14 @@ body .tt5-add{margin:0 8px 18px;border-bottom:0;padding:4px 8px 8px;justify-cont
 body .tt5-add button{width:auto;flex:1 0 54px;font-size:12px;gap:6px;padding:8px 0}
 body .tt5-cover{display:flex;align-items:center;justify-content:center;width:calc(100% - 40px);margin:0 20px 22px;height:180px;border-radius:22px;border:0;background:rgba(255,255,255,.06) center/cover;color:var(--ink2);font:500 15px var(--sys);cursor:pointer;position:relative;overflow:hidden}
 body .tt5-cover span{display:flex;align-items:center;gap:8px}
-body .tt5-cover em{position:absolute;left:12px;top:12px;font:600 11.5px var(--sys);font-style:normal;padding:4px 9px;border-radius:9px;background:rgba(0,0,0,.45);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff}
+body .tt5-cover em{position:absolute;left:12px;top:12px;font:600 12px var(--sys);font-style:normal;padding:4px 9px;border-radius:9px;background:rgba(0,0,0,.45);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff}
 body .tt5-title{display:block;width:calc(100% - 40px);margin:0 20px 10px;background:none;border:0;outline:none;color:var(--ink);font:700 26px/1.25 var(--sysd);padding:0}
 body .tt5-lead,body .tt5-tx textarea,body .tt5-end textarea{display:block;width:100%;background:none;border:0;outline:none;color:var(--ink);font:17px/1.75 var(--sys);padding:0;min-height:30px}
 body .tt5-lead{width:calc(100% - 40px);margin:0 20px 26px;color:var(--ink2)}
 body .tt5-blocks{display:flex;flex-direction:column;gap:22px;margin:0 20px}
 body .tt5-tx{padding:2px 0}
 body .tt5-bk{border-radius:18px;background:rgba(255,255,255,.07);border:.5px solid rgba(255,255,255,.08);padding:14px;cursor:grab}
-body .tt5-bk .lb{font:600 11.5px var(--sys);color:var(--ink3);letter-spacing:.5px;margin-bottom:10px}
+body .tt5-bk .lb{font:600 12px var(--sys);color:var(--ink3);letter-spacing:.5px;margin-bottom:10px}
 body .tt5-bk.t-divider{background:none;border:0;padding:10px 0}
 body .tt5-bk.t-divider .lb{display:none}
 body .tt5-bk .dv{height:2px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.35) 0 8px,transparent 8px 16px)}
@@ -189,7 +189,7 @@ body .tt5-bk .gm b{display:block;font:600 16px var(--sysd)}
 body .tt5-bk .gm span{display:block;font-size:13px;color:var(--ink3);margin-top:2px}
 body .tt5-more{display:flex;align-items:center;gap:6px;margin:22px 20px 0;height:44px;padding:0;border:0;background:none;color:#0A84FF;font:500 15px var(--sys);cursor:pointer}
 body .tt5-end{margin:26px 20px 0;padding-top:20px;border-top:.5px solid rgba(255,255,255,.1)}
-body .tt5-end span{display:block;font:600 11.5px var(--sys);color:var(--ink3);letter-spacing:.5px;margin-bottom:8px}
+body .tt5-end span{display:block;font:600 12px var(--sys);color:var(--ink3);letter-spacing:.5px;margin-bottom:8px}
 body .tt5-hint{display:flex;align-items:center;gap:6px;margin:28px 20px 0;font-size:12.5px;color:var(--ink3)}
 
 /* cast sheet: rows reorder by long-press; identity rows never clip text */

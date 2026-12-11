@@ -45,7 +45,7 @@
   };
   const palRow = (d) => {
     const order = GP.PAL_ORDER[d.fam].concat(d.fam === 'stardust' ? ['xmas'] : []);
-    return order.map((p) => { const tk = GP.tokens(d.fam, p); return `<div style="text-align:center"><button class="gameplay-swatch${p === d.pal ? ' sel' : ''}" style="background:linear-gradient(135deg,${tk[0]} 50%,${tk[4]} 50%)" data-pal="${p}" aria-label="${esc(GP.palLabel(d.fam, p))}"></button><div class="gameplay-sub" style="font-size:11px;margin-top:4px">${esc(GP.palLabel(d.fam, p))}</div></div>`; }).join('');
+    return order.map((p) => { const tk = GP.tokens(d.fam, p); return `<div style="text-align:center"><button class="gameplay-swatch${p === d.pal ? ' sel' : ''}" style="background:linear-gradient(135deg,${tk[0]} 50%,${tk[4]} 50%)" data-pal="${p}" aria-label="${esc(GP.palLabel(d.fam, p))}"></button><div class="gameplay-sub" style="font-size:12px;margin-top:4px">${esc(GP.palLabel(d.fam, p))}</div></div>`; }).join('');
   };
   P.page({
     id: 'theme-editor', title: '外观', area: '玩法', route: null,

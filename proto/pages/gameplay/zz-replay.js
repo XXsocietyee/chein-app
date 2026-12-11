@@ -21,19 +21,19 @@
 .gp-rp-ctl button{height:34px;padding:0 12px;border-radius:17px;border:0;background:rgba(255,255,255,.16);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff;font:600 13px var(--sys);display:inline-flex;align-items:center;gap:5px;cursor:pointer}
 .gp-rp-stats{display:flex;margin:14px 16px 0;border-radius:18px;background:rgba(28,28,32,.6);border:.5px solid rgba(255,255,255,.08)}
 .gp-rp-stats div{flex:1;text-align:center;padding:12px 0}.gp-rp-stats div+div{border-left:.5px solid rgba(255,255,255,.08)}
-.gp-rp-stats b{display:block;font:800 22px var(--cond,var(--sysd));font-variant-numeric:tabular-nums}.gp-rp-stats span{font-size:11.5px;color:var(--ink3)}
+.gp-rp-stats b{display:block;font:800 22px var(--cond,var(--sysd));font-variant-numeric:tabular-nums}.gp-rp-stats span{font-size:12px;color:var(--ink3)}
 .gp-rp-priv{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 16px 0;font-size:13.5px;color:var(--ink2)}
 .gp-rp-card{margin:16px 16px 0;border-radius:26px;overflow:hidden;background:#efe6d2;color:#1b1712;box-shadow:0 20px 50px rgba(0,0,0,.45);transform:translateY(20px) scale(.96);opacity:0;transition:transform .6s cubic-bezier(.2,.9,.25,1),opacity .4s}
 .gp-rp-card.on{transform:none;opacity:1}
 .gp-rp-card .hd{display:flex;justify-content:space-between;align-items:flex-start;padding:18px 18px 8px}
-.gp-rp-card .hd small{display:block;font:700 11px var(--sys);letter-spacing:.18em;color:#8a6f4c}
+.gp-rp-card .hd small{display:block;font:700 12px var(--sys);letter-spacing:.18em;color:#8a6f4c}
 .gp-rp-card .hd b{display:block;font:800 22px/1.2 "Songti SC","STSong",serif;margin-top:4px}
 .gp-rp-card .seal{width:46px;height:46px;border-radius:9px 11px 8px 12px;background:#C8102E;color:#efe6d2;display:grid;place-items:center;font:900 20px "Songti SC",serif;box-shadow:inset 0 0 0 3px #efe6d2,inset 0 0 0 5px #C8102E;transform:rotate(-6deg)}
 .gp-rp-card .thumb{margin:4px 18px;height:150px;border-radius:16px;background:center/cover;position:relative;overflow:hidden}
 .gp-rp-card .thumb svg{position:absolute;inset:6%;width:88%;height:88%}
 .gp-rp-card .row3{display:grid;grid-template-columns:repeat(4,1fr);padding:12px 18px 6px}
-.gp-rp-card .row3 b{display:block;font:800 18px var(--sysd);font-variant-numeric:tabular-nums}.gp-rp-card .row3 span{font-size:11px;color:#7a6a55}
-.gp-rp-card .ft{display:flex;justify-content:space-between;padding:8px 18px 16px;font-size:11.5px;color:#8a6f4c}
+.gp-rp-card .row3 b{display:block;font:800 18px var(--sysd);font-variant-numeric:tabular-nums}.gp-rp-card .row3 span{font-size:12px;color:#7a6a55}
+.gp-rp-card .ft{display:flex;justify-content:space-between;padding:8px 18px 16px;font-size:12px;color:#8a6f4c}
 .gp-rp-acts{display:flex;gap:10px;margin:14px 16px 4px}
 `;
   document.head.appendChild(st);
@@ -53,7 +53,7 @@
         </div>
         <div class="gp-rp-stats"><div><b data-n="km" data-dec="1">0</b><span>公里</span></div><div><b data-n="mins">0</b><span>分钟</span></div><div><b data-n="stamps">0</b><span>枚印章</span></div><div><b data-n="pct" data-dec="1">0</b><span>城市 %</span></div></div>
         <div class="gp-rp-priv"><span>隐藏起终点 · 前后 150 米不显示</span><button class="toggle on" data-gp-rp-priv aria-label="隐藏起终点" aria-pressed="true"></button></div>
-        <div class="gp-rp-card" aria-label="分享卡片"><div class="hd"><div><small>城印 · CITY SEAL</small><b>${esc(r.title)}</b></div><span class="seal">${esc(r.glyph)}</span></div>
+        <div class="gp-rp-card" aria-label="分享卡片"><div class="hd"><div><small>城瘾 · CITY SEAL</small><b>${esc(r.title)}</b></div><span class="seal">${esc(r.glyph)}</span></div>
           <div class="thumb" style="background-image:url(assets/gameplay/map-9914601-light.jpg)">${svgRoute('thumb')}</div>
           <div class="row3"><div><b>${(+r.km || 0).toFixed(1)}</b><span>公里</span></div><div><b>${r.mins}</b><span>分钟</span></div><div><b>${r.stamps}</b><span>印章</span></div><div><b>${(+r.pct || 0).toFixed(1)}%</b><span>城市</span></div></div>
           <div class="ft"><span>${esc(r.when)} · 上海</span><span>chein.city</span></div></div>

@@ -36,7 +36,7 @@
 .clubs-b-occ{padding:4px 16px 10px 28px;display:flex;flex-direction:column;gap:8px}
 .clubs-b-occ>div{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .clubs-b-occ b{display:block;font:500 14.5px var(--sys)}.clubs-b-occ span{font-size:12px;color:var(--ink3)}
-.clubs-b-badge{font:600 11.5px var(--sys);padding:3px 9px;border-radius:100px;background:rgba(255,255,255,.1);color:var(--ink2);white-space:nowrap;flex:0 0 auto}
+.clubs-b-badge{font:600 12px var(--sys);padding:3px 9px;border-radius:100px;background:rgba(255,255,255,.1);color:var(--ink2);white-space:nowrap;flex:0 0 auto}
 .clubs-b-badge.ok{background:rgba(48,209,88,.16);color:#5BE584}.clubs-b-badge.warn{background:rgba(255,159,10,.16);color:#FFB340}
 .clubs-b-badge.danger{background:rgba(255,69,58,.16);color:#FF6961}.clubs-b-badge.lead{background:rgba(123,91,214,.24);color:#B9A4F5}
 .clubs-b-field-l{display:block;margin:16px 20px 7px;font:500 13px var(--sys);color:var(--ink2)}

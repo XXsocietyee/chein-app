@@ -190,7 +190,7 @@
       if (ctx.state === 'ready') A.interval(root, () => { left -= 1; if (left <= 0) refresh(); const cd = root.querySelector('[data-cd]'); if (cd) cd.textContent = left + 's 后自动刷新'; }, 1000);
       A.mount(root, null, {}, () => '', {
         pick: (el) => { P.nav.pop(); setTimeout(() => P.nav.push('club-group-code', { name: el.dataset.n }, 'ready'), 60); },
-        save: (el) => A.confirm({ title: '保存到相册？', msg: '城印想把团核销码保存为图片', ok: '保存' }, () => P.toast('已保存到相册')),
+        save: (el) => A.confirm({ title: '保存到相册？', msg: '城瘾想把团核销码保存为图片', ok: '保存' }, () => P.toast('已保存到相册')),
         refresh,
       });
     },

@@ -67,7 +67,12 @@
         const clubId = (ctx.params && ctx.params.id) || 'c1';
         const name = (root.querySelector('.clubs-a-name') || {}).textContent || '俱乐部';
         if (share) {
-          share.insertAdjacentHTML('beforebegin', `<button class="glass-btn cz-chan" data-push="channel" data-params='${J({ sel: chanFor(clubId) })}' aria-label="进入${esc(name)}频道">${I('bubble', 18)}<span>频道</span></button>`);
+          // audit-2 P0 #5: the 频道 entry lives on the meta row, not the title row, so the club name never wraps mid-word
+          const metaRow = root.querySelector('.clubs-a-meta > div:last-child');
+          if (metaRow) metaRow.insertAdjacentHTML('beforeend', `<button class="cz-chan" data-push="channel" data-params='${J({ sel: chanFor(clubId) })}' aria-label="进入${esc(name)}频道">${I('bubble', 15)}<span>进入频道</span></button>`);
+          // P1 #7: 退出 becomes a destructive item in a ⋯ menu next to share
+          const quit = root.querySelector('.clubs-a-quit');
+          if (quit) { quit.hidden = true; share.insertAdjacentHTML('afterend', `<button class="glass-btn cz-more" aria-label="更多" data-asheet='${J({ title: name, items: [{ t: '进入频道', push: 'channel', params: { sel: chanFor(clubId) } }, { t: '生成俱乐部海报', czposter: '1' }, { t: '举报', push: 'report', params: { kind: 'club', id: clubId } }, { t: '退出俱乐部', destructive: true, czquit: '1' }] })}'>${I('ellipsis', 18)}</button>`); }
           share.removeAttribute('data-sheet');
           share.addEventListener('click', () => P.poster && P.poster({ kind: 'club', title: name, sub: (root.querySelector('.clubs-a-meta span') || {}).textContent || '', img: (root.querySelector('.clubs-a-cover') || {}).dataset ? root.querySelector('.clubs-a-cover').dataset.img : '', stats: [['26', '成员'], ['4', '近期活动'], ['3', '条路线']] }));
         }
@@ -80,10 +85,18 @@
     }
     return start.apply(this, arguments);
   };
-  const css = `.cz-chan{gap:4px;font-size:13px;padding:0 12px;margin-right:8px}
+  document.addEventListener('click', (e) => {
+    const q = e.target.closest('[data-czquit],[data-czposter]'); if (!q) return;
+    const scr = document.querySelector('#stack > .screen:last-child'); P.closeOverlays();
+    if (q.dataset.czquit) { const b = scr && scr.querySelector('.clubs-a-quit'); if (b) setTimeout(() => b.click(), 280); }
+    else { const sh = scr && scr.querySelector('.clubs-a-id .glass-btn[aria-label="分享"], .clubs-a-id .glass-btn:not(.cz-more)'); if (sh) setTimeout(() => sh.click(), 280); }
+  });
+  const css = `.cz-chan{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;min-height:44px;padding:0 4px 0 10px;border:0;background:none;color:var(--link);font:600 14px var(--sys);cursor:pointer}
+.clubs-a-id .clubs-a-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
+.cz-more{margin-left:8px}
 .cz-mgr{display:flex;gap:8px;margin:6px 16px 10px}
 .cz-mgr button{flex:1;min-height:52px;border:0;border-radius:16px;background:rgba(255,255,255,.08);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:600 12.5px var(--sys);cursor:pointer;position:relative}
-.cz-mgr em{position:absolute;top:6px;right:12px;min-width:18px;height:18px;border-radius:9px;background:#FF453A;color:#fff;font:600 11px var(--sys);font-style:normal;display:grid;place-items:center;padding:0 5px}
+.cz-mgr em{position:absolute;top:6px;right:12px;min-width:18px;height:18px;border-radius:9px;background:#FF453A;color:#fff;font:600 12px var(--sys);font-style:normal;display:grid;place-items:center;padding:0 5px}
 .jr-row{align-items:flex-start;transition:transform .35s var(--ease),opacity .3s}
 .jr-row .tx span{white-space:normal}
 .jr-acts{display:flex;flex-direction:column;gap:6px}

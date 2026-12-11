@@ -139,7 +139,7 @@
       if (state === 'loading') return `<div class="pad gap12" style="margin-top:30px;align-items:center;text-align:center">${'<div class="sk" style="height:52px;width:100%"></div>'.repeat(3)}<div class="small muted">正在确认申请资格</div></div>`;
       if (state === 'error') return ui.error({ title: '暂时无法确认申请状态', detail: '网络没连上，检查后重新检查', label: '重新检查' });
       if (state === 'signed-out') return ui.signedOut({ title: '登录后申请商家入驻', detail: '入驻后你的店会出现在附近玩家的地图和主题里' });
-      if (state === 'normal') return `<div class="${K}intro"><div class="${K}hero" style="background-image:url(assets/home-search/merchant_coop_banner.jpg)"></div><div class="t">把你的店\n放进玩家的路线里</div><div class="foot"><button class="btn primary" data-state="step1">开始入驻</button><button class="claim" data-sheet="mi-claim">门店已在城瘾上线？认领已有门店</button></div></div>`;
+      if (state === 'normal') return `<div class="${K}intro"><div class="${K}hero mi-illu" aria-hidden="true">${P.mInfoIllu ? P.mInfoIllu() : ''}</div><div class="t">把你的店\n放进玩家的路线里</div><div class="foot"><button class="btn primary" data-state="step1">开始入驻</button><button class="claim" data-sheet="mi-claim">门店已在城瘾上线？认领已有门店</button></div></div>`;
       const st = stepOf(state);
       if (st) {
         let body = '';
@@ -156,7 +156,7 @@
         const can = canNext(st);
         return `<div class="${K}head"><div class="${K}meta"><span>商家入驻</span><span>${st} / 4</span></div><div class="${K}prog" role="progressbar" aria-valuemin="1" aria-valuemax="4" aria-valuenow="${st}" aria-label="商家入驻，第 ${st} 步，共 4 步，${LABEL[st - 1]}">${[1, 2, 3, 4].map((i) => `<i class="${i <= st ? 'on' : ''}"></i>`).join('')}</div><div class="${K}h">${HEAD[st - 1]}</div>${st < 4 ? `<div class="${K}legend">标 <span class="${K}req">*</span> 的是必填</div>` : ''}</div>
           <div class="rise">${body}</div><div style="height:${st === 1 ? 330 : st === 3 ? 60 : 28}px"></div>
-          <div class="cta"><button class="btn primary${state === 'submitting' ? ' busy' : ''}" data-mi-act="next" aria-disabled="${!can}" style="${can ? '' : 'opacity:.45'}">${state === 'submitting' ? '' : st === 4 ? (state === 'failed' ? '重新提交' : '提交申请') : '继续'}</button></div>`;
+          <div class="cta" style="flex-direction:column;gap:8px">${!can && st < 4 ? `<div class="mi-why" role="note">${I('info', 14)}填完带 <b>*</b> 的项目就能继续</div>` : ''}<button class="btn primary${state === 'submitting' ? ' busy' : ''}" data-mi-act="next" aria-disabled="${!can}" style="${can ? '' : 'opacity:.45'}">${state === 'submitting' ? '' : st === 4 ? (state === 'failed' ? '重新提交' : '提交申请') : '继续'}</button></div>`;
       }
       if (state === 'success') return `<div class="${K}ok" role="status"><span class="ring">${I('check', 38)}</span><b>你的申请已提交</b><div class="small muted">资料初审一般 1–3 个工作日，结果会出现在通知中心</div></div>
         <div class="${K}grp">${kv('店铺名称', M.name)}${kv('联系电话', M.phone)}</div><div style="height:12px"></div>

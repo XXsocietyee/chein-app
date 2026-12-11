@@ -36,7 +36,7 @@
 .dc-sv .pill{position:absolute;left:0;top:50%;width:4px;height:0;margin-top:0;border-radius:0 4px 4px 0;background:#fff;transition:height .35s var(--spring),margin-top .35s var(--spring)}
 .dc-sv.unread .pill{height:8px;margin-top:-4px}
 .dc-sv.sel .pill{height:40px;margin-top:-20px}
-.dc .mb,.dc-chat .mb{min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font:700 11px/18px var(--sys);text-align:center;padding:0 5px;font-style:normal;display:inline-block}
+.dc .mb,.dc-chat .mb{min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font:700 12px/18px var(--sys);text-align:center;padding:0 5px;font-style:normal;display:inline-block}
 .dc-sv .mb{position:absolute;right:8px;bottom:-3px;box-shadow:0 0 0 3px #000}
 .dc-panel{flex:1;min-width:0;overflow-y:auto;scrollbar-width:none;background:rgba(24,24,27,.86);backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%);border-radius:22px 0 0 0;border:.5px solid var(--line);border-right:0;border-bottom:0;padding-bottom:124px}
 .dc-panel::-webkit-scrollbar{display:none}
@@ -64,11 +64,11 @@
 .dc-ch.unread .dot{opacity:1}
 .dc-ch:active{background:rgba(255,255,255,.08)}
 .dc-ch .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dc-ch .ro{font-size:11px;color:var(--ink3);font-weight:500}
+.dc-ch .ro{font-size:12px;color:var(--ink3);font-weight:500}
 .dc-vu{margin:0 8px 6px 46px;display:flex;flex-direction:column;gap:6px}
 .dc-vu>span{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink2)}
-.dc-vu .dcav{width:24px;height:24px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font:700 11px var(--sysd);color:#fff;flex:0 0 auto}
-.dc-vu .live{margin-left:auto;font:600 10px var(--sys);color:var(--green)}
+.dc-vu .dcav{width:24px;height:24px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font:700 12px var(--sysd);color:#fff;flex:0 0 auto}
+.dc-vu .live{margin-left:auto;font:600 12px var(--sys);color:var(--green)}
 .dc-dmrow{display:flex;align-items:center;gap:10px;margin:2px 8px;padding:8px;border-radius:12px;cursor:pointer}
 .dc-dmrow:active{background:rgba(255,255,255,.08)}
 .dc-dmrow .av,.dc-dmrow .dcav{width:40px;height:40px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font:700 15px var(--sysd);color:#fff;flex:0 0 auto}
@@ -93,13 +93,13 @@
 .dc-msg{display:flex;flex-wrap:wrap;gap:0 12px;padding:8px 16px 2px;align-items:flex-start;position:relative}
 .dc-msg.grp{padding-top:1px}
 .dc-msg>.av{width:40px;height:40px;font-size:16px;border:0}
-.dc-gut{width:40px;flex:0 0 40px;font-size:10px;line-height:22px;color:transparent;text-align:right}
+.dc-gut{width:40px;flex:0 0 40px;font-size:12px;line-height:22px;color:transparent;text-align:right}
 .dc-msg.grp:active .dc-gut{color:var(--ink3)}
 .dc-col{flex:1;min-width:0}
 .dc-hd{display:flex;align-items:baseline;gap:6px;margin-bottom:1px;flex-wrap:wrap}
 .dc-hd b{font:600 15.5px var(--sys);cursor:pointer}
-.dc-hd time{font-size:11.5px;color:var(--ink3)}
-.dc-tag{font:700 10px var(--sys);padding:1px 5px;border-radius:4px;align-self:center}
+.dc-hd time{font-size:12px;color:var(--ink3)}
+.dc-tag{font:700 12px var(--sys);padding:1px 5px;border-radius:4px;align-self:center}
 .dc-tag.owner{background:rgba(255,159,10,.18);color:#FFB340}.dc-tag.admin{background:rgba(10,132,255,.2);color:#64A8FF}.dc-tag.bot{background:#F8F8F8;color:#0A0A0A}
 .dc-msg .channel-bubble{background:none;padding:0;border-radius:6px;font-size:15.5px;line-height:1.45;color:var(--ink)}
 .dc-msg .channel-bubble.img{display:inline-block;margin-top:4px;border-radius:10px;overflow:hidden;background:var(--elev)}
@@ -121,7 +121,7 @@
 .dc-reply::before{content:"";position:absolute;left:19px;top:9px;width:26px;height:9px;border-left:2px solid var(--strong);border-top:2px solid var(--strong);border-top-left-radius:7px}
 .dc-reply b{color:var(--ink2);font-weight:600;flex:0 0 auto}
 .dc-reply span{overflow:hidden;text-overflow:ellipsis}
-.dc-reply .dcav{width:16px;height:16px;border-radius:50%;object-fit:cover;font-size:8px;display:grid;place-items:center;color:#fff;flex:0 0 auto}
+.dc-reply .dcav{width:16px;height:16px;border-radius:50%;object-fit:cover;font-size:12px;display:grid;place-items:center;color:#fff;flex:0 0 auto}
 .dc-div{display:flex;align-items:center;gap:8px;margin:16px 16px 4px;color:var(--ink3);font:600 12px var(--sys)}
 .dc-div::before,.dc-div::after{content:"";flex:1;border-top:.5px solid var(--line)}
 .dc-sys{display:flex;gap:12px;align-items:center;padding:6px 16px;color:var(--ink3);font-size:13.5px}
@@ -345,7 +345,7 @@
     if (m.type === 'location') return `<div class="channel-card" style="--acc:#0A84FF" ${CH.act('navTo', { name: m.name, addr: m.addr })} data-mid="${m.id}" role="button" aria-label="导航到${esc(m.name)}"><div class="dc-embed-t">位置</div><div class="bd"><span class="pinic">${I('pin', 20)}</span><div><b>${esc(m.name)}</b><span>${esc(m.addr || '')}</span></div></div><div class="ft">导航过去 ›</div></div>`;
     if (m.type === 'route' || m.type === 'signup') {
       const tp = CH.topic(m.topic);
-      return `<div class="channel-card" style="--acc:#30D158" ${CH.act('openRoute', { id: tp.id, signup: m.type === 'signup' })} data-mid="${m.id}" role="button" aria-label="查看路线"><div class="dc-embed-t">${m.type === 'signup' ? '报名成功' : '城印路线'}</div><div class="bd"><div><b>${esc(tp.title)}</b><span>${(3 + tp.price / 20).toFixed(1)} km · ${4 + (tp.price % 4)} 个点</span></div></div><div class="cv" style="background-image:url(${tp.img});margin:0 12px 12px;border-radius:6px"></div></div>`;
+      return `<div class="channel-card" style="--acc:#30D158" ${CH.act('openRoute', { id: tp.id, signup: m.type === 'signup' })} data-mid="${m.id}" role="button" aria-label="查看路线"><div class="dc-embed-t">${m.type === 'signup' ? '报名成功' : '城瘾路线'}</div><div class="bd"><div><b>${esc(tp.title)}</b><span>${(3 + tp.price / 20).toFixed(1)} km · ${4 + (tp.price % 4)} 个点</span></div></div><div class="cv" style="background-image:url(${tp.img});margin:0 12px 12px;border-radius:6px"></div></div>`;
     }
     if (m.type === 'card') {
       const k = m.card;

@@ -79,7 +79,7 @@
     const st = THEMES.find((t) => t.id === id);
     if (st) return Object.assign({}, st, { nodes: Math.min(st.games, 6) });
     const t = D.findTopic(id);
-    return { id: t.id, key: t.title, title: t.title, sub: t.sub, cover: t.cover, productType: t.type === '城市定向' ? 1 : 2, type: t.type, mins: t.hours * 60, seconds: t.hours * 3600, chapterCount: 3, games: t.nodes, nodes: t.nodes, glow: glowFor(t.cover), author: t.author, official: t.author === '城印官方' };
+    return { id: t.id, key: t.title, title: t.title, sub: t.sub, cover: t.cover, productType: t.type === '城市定向' ? 1 : 2, type: t.type, mins: t.hours * 60, seconds: t.hours * 3600, chapterCount: 3, games: t.nodes, nodes: t.nodes, glow: glowFor(t.cover), author: t.author, official: t.author === '城瘾官方' };
   }
   const fmtMin = (m) => (m < 60 ? m + ' 分钟' : Math.floor(m / 60) + ' 小时' + (m % 60 ? (m % 60) + ' 分' : ''));
   const TEASERS = ['门牌上刻着建成的年份，先找到它', '向店员问出那句只说一次的话', '钟声曾经传到这里，听一听', '把散落的碎片拼成街区地图', '对上暗号，换一张线索卡', '在老机位复刻一张照片'];
@@ -140,7 +140,7 @@
     .topic-template-xb-meta{flex:1;min-width:0}
     .topic-template-xb-title{font:700 22px/1.25 var(--sysd);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
     .topic-template-xb-sub{margin-top:4px;font-size:15px;color:rgba(255,255,255,.82);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none;border:0;padding:0;cursor:pointer;display:block;max-width:100%;text-align:left}
-    .topic-template-xb-badge{display:inline-block;margin-top:8px;font:700 11px var(--sys);color:#0A0A0A;background:#F8F8F8;padding:2px 6px;border-radius:4px}
+    .topic-template-xb-badge{display:inline-block;margin-top:8px;font:700 12px var(--sys);color:#0A0A0A;background:#F8F8F8;padding:2px 6px;border-radius:4px}
     .topic-template-xb-cta{display:flex;align-items:center;gap:12px;padding:0 16px;margin-bottom:24px}
     .topic-template-xb-cta .btn{flex:1;height:48px}
     .topic-template-xb-cta .btn.ghost{background:rgba(255,255,255,.1);color:var(--ink);border:0}
@@ -250,10 +250,10 @@
     .topic-template-tp-bk{transform:rotateY(180deg);background:#1C1C1E;border:.5px solid rgba(255,255,255,.14);padding:14px 14px 12px;display:flex;flex-direction:column}
     .topic-template-tp-bk b{font:700 12.5px/1.3 var(--sys)}
     .topic-template-tp-bk ol{margin:11px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:7px}
-    .topic-template-tp-bk li{display:flex;gap:7px;font-size:11px;color:rgba(255,255,255,.88);white-space:nowrap;overflow:hidden}
+    .topic-template-tp-bk li{display:flex;gap:7px;font-size:12px;color:rgba(255,255,255,.88);white-space:nowrap;overflow:hidden}
     .topic-template-tp-bk li em{font-style:normal;font-weight:700;color:rgba(255,255,255,.45);width:8px;flex:none}
     .topic-template-tp-bk li span{overflow:hidden;text-overflow:ellipsis}
-    .topic-template-tp-bk small{margin-top:auto;display:flex;align-items:center;gap:4px;font-size:10px;color:rgba(255,255,255,.45)}
+    .topic-template-tp-bk small{margin-top:auto;display:flex;align-items:center;gap:4px;font-size:12px;color:rgba(255,255,255,.45)}
     .topic-template-tp-info{transition:opacity .4s}
     .topic-template-tp-info.dim{opacity:.35}
     .topic-template-tp-title{display:block;margin-top:8px;padding:0 21px;font:800 28px/1.15 var(--sysd);letter-spacing:-.01em}
@@ -308,7 +308,7 @@
     .topic-template-sh-r5 b{font:600 15.5px var(--sys);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .topic-template-sh-r5 small{font-size:13px;color:var(--ink3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .topic-template-sh-r5 em{font-style:normal;font-size:12px;color:var(--ink3);margin-top:4px;display:flex;gap:6px;align-items:center;white-space:nowrap}
-    .topic-template-sh-tb{font-size:11px;padding:1px 6px;border-radius:5px}
+    .topic-template-sh-tb{font-size:12px;padding:1px 6px;border-radius:5px}
     .topic-template-sh-tb.city{background:rgba(166,139,255,.18);color:#CBB8FF}.topic-template-sh-tb.free{background:rgba(63,191,142,.18);color:#8BE6C4}
     .topic-template-sh-mc{width:${px(424)}px;cursor:pointer;transition:transform .2s var(--spring)}
     .topic-template-sh-mc img{width:${px(424)}px;height:${px(238)}px;border-radius:15px;object-fit:cover;display:block;background:var(--elev)}

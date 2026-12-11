@@ -11,7 +11,9 @@
 .gp-mist-ring{position:absolute;z-index:24;right:14px;width:64px;height:64px;border-radius:32px;background:rgba(16,16,20,.62);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:grid;place-items:center;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .gp-mist-ring svg{position:absolute;inset:4px;transform:rotate(-90deg)}
 .gp-mist-ring b{font:800 14px/1 var(--cond,var(--sysd));font-variant-numeric:tabular-nums}
-.gp-mist-ring small{position:absolute;bottom:-18px;font:600 10.5px var(--sys);color:rgba(255,255,255,.8);white-space:nowrap;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.gp-mist-ring{width:76px!important;height:76px!important;border-radius:38px!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.gp-mist-ring b{position:relative;z-index:1}
+.gp-mist-ring small{position:relative;z-index:1;font:600 12px var(--sys);color:rgba(255,255,255,.85);white-space:nowrap}
 .gp-mist-ring.tick{animation:gpRingTick .45s cubic-bezier(.3,1.5,.5,1)}
 @keyframes gpRingTick{0%{transform:scale(1)}40%{transform:scale(1.12)}100%{transform:none}}
 `;
@@ -43,7 +45,7 @@
     const reveals = []; // {x,y,t0,r}
     const glows = [];   // recent reveals that glow warm for ~1.6 s
     let pct = o.base; let alive = true; let lastX = null, lastY = null;
-    const ring = o.pct === false ? null : (() => {
+    const ring = (o.pct === false || o.noRing) ? null : (() => {
       const r = document.createElement('div'); r.className = 'gp-mist-ring'; r.style.top = (o.ringTop || 110) + 'px';
       r.setAttribute('role', 'img');
       r.innerHTML = `<svg viewBox="0 0 56 56"><circle cx="28" cy="28" r="25" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="4"/><circle class="arc" cx="28" cy="28" r="25" fill="none" stroke="#7FD4C6" stroke-width="4" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg><b></b><small>城市点亮</small>`;
@@ -106,14 +108,14 @@
   P.data.mistPts = P.data.mistPts || [];
   function cityFog(root, ctx) {
     const old = root.querySelector('canvas.gameplay-fog'); if (!old || old.style.display === 'none') return;
-    if (!['walking', 'paused', 'street-done', 'loop', 'riddles', 'pocket', 'place'].includes(ctx.state)) return;
+    if (!['normal', 'walking', 'paused', 'street-done', 'loop', 'riddles', 'pocket', 'place'].includes(ctx.state)) return;
     const host = old.parentElement; const W = host.clientWidth, H = host.clientHeight;
     old.style.opacity = '0'; // keep its drag-to-walk input, replace its flat look
     const me = root.querySelector('.gameplay-fog-me');
     const pctEl = root.querySelector('.gameplay-fog-pct');
     const base = pctEl ? parseFloat(pctEl.textContent) || 12.4 : 12.4;
     const saved = P.data.mistPts;
-    const m = P.mist(host, { before: old, base, ringTop: 150, points: () => saved.map(([x, y]) => [x * W, y * H]),
+    const m = P.mist(host, { before: old, base, ringTop: 150, noRing: ctx.state === 'normal', points: () => saved.map(([x, y]) => [x * W, y * H]),
       follow: () => { if (!me) return null; const l = parseFloat(me.style.left), t = parseFloat(me.style.top); if (isNaN(l)) return null; const p = [l / 100 * W, t / 100 * H]; const k = saved[saved.length - 1]; if (!k || Math.hypot(k[0] - l / 100, k[1] - t / 100) > 0.01) saved.push([l / 100, t / 100]); return p; },
       demo: ctx.state === 'walking' ? pathPts(W, H, [[0.5, 0.4], [0.42, 0.48], [0.36, 0.6], [0.48, 0.66], [0.62, 0.58], [0.66, 0.46]], 10) : null,
       // the demo walks by sending the same pointer input a finger would, so finds, % and toasts all fire

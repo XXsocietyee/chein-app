@@ -32,14 +32,33 @@
 .ob-pass .top b{font:700 15px var(--sysd)}
 .ob-pass .ttl{padding:4px 16px 10px;font:700 24px var(--sysd)}
 .ob-pass .f{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:0 16px 12px}
-.ob-pass .f small{display:block;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+.ob-pass .f small{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.6)}
 .ob-pass .f b{font:600 15px var(--sys)}
 .ob-pass .qr{margin:6px auto 16px;width:150px;height:150px;border-radius:12px;background:#fff;color:#000;display:grid;place-items:center}
 .ob-addwallet{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;margin:0 16px;border-radius:14px;background:#000;color:#fff;border:1px solid rgba(255,255,255,.35);font:600 16px var(--sys);cursor:pointer;width:calc(100% - 32px)}
 .ob-pills{display:flex;gap:8px;justify-content:center;margin:8px 16px 0;position:relative;z-index:3}
-.ob-pill{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:16px;border:0;background:rgba(255,255,255,.12);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--ink);font:500 13px var(--sys);cursor:pointer}
-.ob-pill b{min-width:18px;height:18px;border-radius:9px;background:#FF453A;color:#fff;font-size:11px;display:inline-grid;place-items:center}
-.ob-pills-wl{position:absolute;left:0;right:0;bottom:22px;margin:0;z-index:5}
+.ob-pill{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:22px;border:.5px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);white-space:nowrap;color:var(--ink);font:500 13px var(--sys);cursor:pointer}
+.ob-pill b{min-width:20px;height:20px;border-radius:10px;background:#FF453A;color:#fff;font-size:12px;display:inline-grid;place-items:center}
+.ob-pills-wl{position:static;margin:12px 16px 4px;flex-wrap:wrap}
+/* ticket-detail tools: icon over label, never wraps (AUDIT-2 P1 #21) */
+.ticketing-b-tools{display:flex;gap:10px}
+.ticketing-b-tools .glass-btn{flex:1 1 0;min-width:0;flex-direction:column;height:auto;min-height:60px;padding:8px 6px;gap:4px;border-radius:16px;font-size:12px;line-height:1.15;white-space:normal;text-align:center;background:rgba(255,255,255,.08);backdrop-filter:none;-webkit-backdrop-filter:none}
+/* order-list: short actions that don't wrap, 44 pt targets (AUDIT-2 P1 #22) */
+.ticketing-b-ob .acts{display:flex;gap:8px;flex:0 0 auto}
+.ticketing-b-ob .acts button{white-space:nowrap;min-height:36px;padding:0 14px;position:relative}
+.ticketing-b-ob .acts button::after{content:"";position:absolute;inset:-4px -2px}
+.ticketing-b-ob .bot{gap:10px}
+.ticketing-b-ob .amt{white-space:nowrap}
+/* Wallet pass: "已入场" flip (AUDIT-2 P2 #4) */
+.ob-flip{perspective:1200px;margin:4px 16px 14px}
+.ob-flip .in{position:relative;transition:transform .7s cubic-bezier(.3,1.2,.5,1);transform-style:preserve-3d}
+.ob-flip.done .in{transform:rotateY(180deg)}
+.ob-flip .ob-pass{margin:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.ob-flip .back{position:absolute;inset:0;transform:rotateY(180deg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#14321F}
+.ob-flip .back .ok{width:72px;height:72px;border-radius:36px;background:#30D158;color:#06210f;display:grid;place-items:center}
+.ob-flip .back b{font:700 24px var(--sysd)}.ob-flip .back span{font-size:14px;color:rgba(255,255,255,.75)}
+@media (prefers-reduced-motion:reduce){.ob-flip .in{transition:none}.ob-flip.done .ob-pass:not(.back){opacity:0}}
+.phone.reduce-motion .ob-flip .in{transition:none}
 .ob-half{margin:0 16px 14px;padding:16px;border-radius:18px;background:rgba(255,159,10,.12);display:flex;flex-direction:column;gap:8px}
 .ob-half .row{justify-content:space-between}.ob-half b{font-variant-numeric:tabular-nums}
 `;
@@ -51,7 +70,7 @@
     wa.states = ['normal', 'cs', 'loading', 'error', 'empty', 'signed-out'];
     Object.assign(P.stateNames || (P.stateNames = {}), { cs: '客服提现说明' });
     wa.sheets = Object.assign({}, wa.sheets, {
-      'wd-cs': () => `<h4>联系平台客服提现</h4><div class="pad gap12"><p class="muted" style="margin:0;line-height:1.55">请在客服会话里确认金额。<b style="color:var(--ink)">平台不直接打款</b>，客服核对后会线下处理。</p><button class="btn primary" ${at({ push: 'channel-chat', params: { name: '城印客服' } })}>打开客服会话</button><button class="btn secondary" data-close>知道了</button></div>`,
+      'wd-cs': () => `<h4>联系平台客服提现</h4><div class="pad gap12"><p class="muted" style="margin:0;line-height:1.55">请在客服会话里确认金额。<b style="color:var(--ink)">平台不直接打款</b>，客服核对后会线下处理。</p><button class="btn primary" ${at({ push: 'channel-chat', params: { name: '城瘾客服' } })}>打开客服会话</button><button class="btn secondary" data-close>知道了</button></div>`,
     });
     wa.render = ({ state }) => {
       if (state === 'signed-out') return ui.signedOut({ title: '登录后查看收益', detail: '登录后可以查看可提现收益' });
@@ -62,7 +81,7 @@
         <div class="opt-note" style="margin:0 16px 14px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.06);display:flex;gap:10px;font-size:13.5px;line-height:1.45">${I('info', 16)}<div>提现由<b>平台客服</b>线下处理，不在 App 内提交，也不需要填写银行卡。</div></div>
         <div class="group-title">怎么提现</div>
         <div class="ob-steps">
-          <div><i>1</i><p>打开客服会话<span>在「城印客服」里说明要提现</span></p></div>
+          <div><i>1</i><p>打开客服会话<span>在「城瘾客服」里说明要提现</span></p></div>
           <div><i>2</i><p>和客服确认金额<span>客服会核对可提现收益与实名信息</span></p></div>
           <div><i>3</i><p>客服线下处理<span>处理进度可在「提现记录」查看</span></p></div>
         </div>
@@ -107,11 +126,18 @@
       if (b0) b0(root, ctx);
       if (ctx.state !== 'normal') return;
       const html = `<div class="ob-pills ob-pills-wl"><button class="ob-pill" ${at({ sheet: 'seats' })} aria-label="同行座位，1 个待领取">${I('people', 14)}同行座位 <b>1</b></button><button class="ob-pill" ${at({ sheet: 'squad-invite' })}>${I('people', 14)}邀请同行</button><button class="ob-pill" ${at({ push: 'topic-tickets' })}>按主题查看 ›</button></div>`;
-      const w = root.querySelector('.ticketing-b-wl'); if (w) w.insertAdjacentHTML('beforeend', html);
+      const w = root.querySelector('.ticketing-b-wl'); if (w) w.insertAdjacentHTML('afterend', html);
     };
   }
 
   /* ---------------- Apple Wallet pass preview ---------------- */
-  P.sheets['wallet-pass'] = () => `<h4>添加到 Apple 钱包</h4><div class="ob-pass" role="img" aria-label="外滩夜行入场票，12月12日 19:30，老码头，标准票，座位 A2"><div class="top"><b>城印 CHEIN</b><span>12月12日</span></div><div class="ttl">外滩夜行</div><div class="f"><div><small>集合</small><b>19:30</b></div><div><small>地点</small><b>老码头</b></div><div><small>票种</small><b>标准票</b></div></div><div class="qr">${I('qr', 120)}</div></div><p class="muted small" style="margin:0 24px 14px;text-align:center">到集合点附近时，票会出现在锁屏上；开场前 1 小时提醒你。</p><button class="ob-addwallet" data-busy data-busy-then='{"toast":"已添加到 Apple 钱包"}'>${I('ticket', 18)}添加到 Apple 钱包</button><div style="height:10px"></div>`;
+  P.sheets['wallet-pass'] = () => `<h4>添加到 Apple 钱包</h4><div class="ob-flip" data-ob-flip><div class="in"><div class="ob-pass" role="img" aria-label="外滩夜行入场票，${P.fmtDate ? P.fmtDate('2026-12-12 19:30', { style: 'mdt' }) : '12月12日 19:30'}，老码头，标准票，座位 A2"><div class="top"><b>城瘾 CHEIN</b><span>${P.fmtDate ? P.fmtDate('2026-12-12', { style: 'md' }) : '12月12日'}</span></div><div class="ttl">外滩夜行</div><div class="f"><div><small>集合</small><b>19:30</b></div><div><small>地点</small><b>老码头</b></div><div><small>票种</small><b>标准票</b></div></div><div class="qr">${I('qr', 120)}</div></div><div class="ob-pass back" role="img" aria-label="已入场，19:31，入口 A"><span class="ok">${I('check', 40)}</span><b>已入场</b><span>19:31 · 老码头 入口 A</span><span>祝你玩得开心</span></div></div></div><p class="muted small" style="margin:0 24px 14px;text-align:center">到集合点附近时，票会出现在锁屏上；开场前 1 小时提醒你。</p><button class="ob-addwallet" data-busy data-busy-then='{"toast":"已添加到 Apple 钱包"}'>${I('ticket', 18)}添加到 Apple 钱包</button><button class="btn secondary" style="width:calc(100% - 32px);margin:10px 16px 0" data-ob-checkin aria-pressed="false">模拟：扫码入场</button><div style="height:10px"></div>`;
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ob-checkin]'); if (!b) return;
+    const f = b.closest('.sheet') && b.closest('.sheet').querySelector('[data-ob-flip]'); if (!f) return;
+    const on = f.classList.toggle('done'); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? '撤销入场（演示）' : '模拟：扫码入场';
+    if (on && navigator.vibrate) navigator.vibrate(20);
+  });
   if (B.act) B.act('pr-wallet', () => P.openSheet('wallet-pass'));
 })(window.Proto);
+if (window.Proto.__dtWrap) window.Proto.__dtWrap('ticketing-b');

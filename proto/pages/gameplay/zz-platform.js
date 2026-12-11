@@ -20,15 +20,17 @@
   };
   const D = P.data;
   D.play = D.play || {
-    active: { mode: 'orient', title: '外滩夜行计划', chapter: '第 3 章', progress: 0.42, startedAt: Date.now() - 42 * 60000, page: 'play-session', paused: false },
+    active: { mode: 'orient', title: '外滩夜行计划', chapter: '第 3 章', progress: 0.42, startedAt: Date.now() - 42 * 60000, page: 'play-session', paused: false, dist: 420, next: '老码头' },
     history: [
       { mode: 'explore', title: '城市附近发现', when: '昨天 15:20', km: 2.2, mins: 74, line: '6 家里体验了 4 家 · 集到 4 枚印章' },
       { mode: 'monopoly', title: '徐汇梧桐区', when: '12月9日', km: 1.8, mins: 35, line: '+64 城币 · 声望 +3 · 新占 1 店' },
-      { mode: 'orient', title: '老建筑年份线索', when: '12月7日', km: 3.2, mins: 96, line: '6/6 站 · 第 3 章通关' },
+      { mode: 'orient', title: '老建筑年份线索', when: '12月7日', km: 3.2, mins: 96, line: '6/6 站 · 第 3 章 · 通关' },
       { mode: 'score', title: '徐汇梧桐区定向', when: '12月2日', km: 2.6, mins: 41, line: '120 分 · 全场第 2' },
     ],
   };
   const S = D.play;
+  // Live Activity distance: walking ~1.4 m/s toward the next stop while a run is active and not paused (P2 #19).
+  setInterval(() => { const a = S.active; if (!a || a.paused) return; a.dist = Math.max(0, Math.round((a.dist == null ? 420 : a.dist) - 1.4)); if (a.dist <= 0) a.dist = 420; }, 1000);
   const listeners = [];
   const emit = () => listeners.forEach((f) => { try { f(S.active); } catch (e) { console.error(e); } });
   P.play = {
@@ -37,10 +39,11 @@
     onChange(f) { listeners.push(f); },
     start(mode, opts) {
       const m = MODES[mode] || MODES.orient; const o = opts || {};
-      S.active = { mode, title: o.title || m.name, chapter: o.chapter || '', progress: o.progress || 0, startedAt: Date.now(), page: o.page || m.page, params: o.params || {}, paused: false };
+      S.active = { mode, title: o.title || m.name, chapter: o.chapter || '', progress: o.progress || 0, startedAt: Date.now(), page: o.page || m.page, params: o.params || {}, paused: false, dist: o.dist || 420, next: o.next || '下一站' };
       emit(); return S.active;
     },
-    touch(mode, patch) { if (!S.active || S.active.mode !== mode) return P.play.start(mode, patch); Object.assign(S.active, patch || {}); emit(); return S.active; },
+    // viewing a game page never starts or replaces the active run (audit C19); only 开始/继续 call start()
+    touch(mode, patch) { if (!S.active || S.active.mode !== mode) return null; const p = Object.assign({}, patch || {}); delete p.startedAt; Object.assign(S.active, p); emit(); return S.active; },
     pause() { if (S.active) { S.active.paused = true; emit(); } },
     resume() { if (S.active) { S.active.paused = false; emit(); } },
     finish(summary) {
@@ -104,7 +107,7 @@
 .pf-recap .big>div{flex:1;border-radius:18px;background:rgba(30,30,34,.7);padding:12px;text-align:center}
 .pf-recap .big b{display:block;font:800 28px var(--cond)}.pf-recap .big span{font-size:12px;color:var(--ink2)}
 .pf-stamps{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 4px}
-.pf-stamps span{width:58px;height:58px;border-radius:50%;border:2px dashed rgba(255,255,255,.25);display:grid;place-items:center;font:700 11px var(--sys);color:var(--ink2);text-align:center;line-height:1.15}
+.pf-stamps span{width:58px;height:58px;border-radius:50%;border:2px dashed rgba(255,255,255,.25);display:grid;place-items:center;font:700 12px var(--sys);color:var(--ink2);text-align:center;line-height:1.15}
 .pf-stamps span.on{border:2px solid #B07CFF;color:#fff;background:rgba(176,124,255,.18);transform:rotate(-8deg)}
 
 /* ---- 自由探索 mode2 (mini-program pages/play .fx-*) ---- */
@@ -123,7 +126,7 @@
 .fe-ring svg{width:78px;height:78px;transform:rotate(-90deg)}
 .fe-ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .fe-ring .c b{font:800 20px var(--cond);font-variant-numeric:tabular-nums}
-.fe-ring .c span{font-size:10.5px;color:var(--ink2)}
+.fe-ring .c span{font-size:12px;color:var(--ink2)}
 .fe-meta{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink2)}
 .fe-meta b{color:var(--ink);font-weight:600}
 .fe-lhd{display:flex;align-items:center;padding:0 16px 10px}
@@ -136,16 +139,16 @@
 .fe-tile .im{position:absolute;inset:0;background:center/cover;transition:filter .4s}
 .fe-tile .sh{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.08) 30%,rgba(0,0,0,.78))}
 .fe-tile .tags{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;gap:5px;align-items:flex-start}
-.fe-tile .chap{padding:3px 9px;border-radius:10px;background:rgba(0,0,0,.5);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font:700 11px var(--sys)}
-.fe-tile .biz{display:flex;align-items:center;gap:5px;padding:3px 9px;border-radius:10px;background:rgba(0,0,0,.42);font:600 11px var(--sys)}
+.fe-tile .chap{padding:3px 9px;border-radius:10px;background:rgba(0,0,0,.5);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font:700 12px var(--sys)}
+.fe-tile .biz{display:flex;align-items:center;gap:5px;padding:3px 9px;border-radius:10px;background:rgba(0,0,0,.42);font:600 12px var(--sys)}
 .fe-tile .biz i{width:6px;height:6px;border-radius:50%;background:#30D158}.fe-tile .biz i.closed{background:#8E8E93}.fe-tile .biz i.soon{background:#FF9F0A}
-.fe-tile .st{position:absolute;right:10px;top:10px;padding:3px 9px;border-radius:10px;background:rgba(255,159,10,.92);color:#141416;font:700 11px var(--sys);max-width:62%}
+.fe-tile .st{position:absolute;right:10px;top:10px;padding:3px 9px;border-radius:10px;background:rgba(255,159,10,.92);color:#141416;font:700 12px var(--sys);max-width:62%}
 .fe-tile .c{position:absolute;left:12px;right:12px;bottom:12px}
 .fe-tile .n{display:block;font:700 15px var(--sysd);color:#fff}
-.fe-tile .p{display:block;margin-top:3px;font-size:11.5px;color:rgba(255,255,255,.66)}
+.fe-tile .p{display:block;margin-top:3px;font-size:12px;color:rgba(255,255,255,.66)}
 .fe-tile.done .im{filter:grayscale(.85) brightness(.55)}
 .fe-tile.done .n{color:#B7BBC2}
-.fe-tile .stamp{position:absolute;right:10px;bottom:10px;width:46px;height:46px;border-radius:50%;border:2px solid #B07CFF;color:#D8C2FF;display:grid;place-items:center;font:800 11px var(--sys);transform:rotate(-14deg);background:rgba(176,124,255,.12)}
+.fe-tile .stamp{position:absolute;right:10px;bottom:10px;width:46px;height:46px;border-radius:50%;border:2px solid #B07CFF;color:#D8C2FF;display:grid;place-items:center;font:800 12px var(--sys);transform:rotate(-14deg);background:rgba(176,124,255,.12)}
 .fe-tile.just .stamp{animation:feStamp .55s cubic-bezier(.3,1.6,.5,1)}
 @keyframes feStamp{0%{transform:rotate(-14deg) scale(2.2);opacity:0}60%{transform:rotate(-14deg) scale(.92);opacity:1}100%{transform:rotate(-14deg) scale(1)}}
 .fe-tile.flip{animation:feFlip .6s ease-in-out}
@@ -182,7 +185,7 @@
 .fe-sheet .nm{font:700 24px "Songti SC","New York",Georgia,serif}
 .fe-sheet .mt{font-size:13px;color:var(--ink2);margin-top:4px}
 .fe-sheet .hook{margin-top:14px;padding:12px 14px;border-radius:16px;background:rgba(176,124,255,.12);line-height:1.6}
-.fe-sheet .hook small{display:block;font:700 11.5px var(--sys);color:#C9A7FF;margin-bottom:4px}
+.fe-sheet .hook small{display:block;font:700 12px var(--sys);color:#C9A7FF;margin-bottom:4px}
 .fe-sheet .game{margin-top:14px;padding:14px;border-radius:18px;background:rgba(255,255,255,.06)}
 .fe-sheet .game b{display:block;font:700 17px "Songti SC",Georgia,serif}
 .fe-sheet .game span{display:block;font-size:13px;color:var(--ink2);margin-top:4px;line-height:1.5}
@@ -207,7 +210,7 @@
       { id: 'n1', name: '一只猫咖啡', chap: '第一章', img: 'assets/gameplay/ch-9914611.jpg', play: '手冲一杯 · 店猫陪坐', open: ['营业中', ''], dist: '320 m', hook: '店猫芋圆认得常来的人，你还不算。坐满二十分钟它会过来闻你一下。', game: ['店猫观察', '在店里找到芋圆，拍一张它的照片。'], kind: 'photo' },
       { id: 'n2', name: '慎成里面包房', chap: '第二章', img: 'assets/gameplay/ch-9914612.jpg', play: '下午茶套餐 · 葱油卷', open: ['营业中', ''], dist: '540 m', hook: '下午三点出炉的葱油卷，五点前就卖完。', game: ['猜面包', '老板会给你一块切片，猜出它是哪一款。'], kind: 'choice', crowd: '排队中，建议先去别家' },
       { id: 'n3', name: '嘉澜庭花店', chap: '第三章', img: 'assets/gameplay/ch-9914613.jpg', play: '一束小花 · 第 48 页', open: ['即将打烊', 'soon'], dist: '780 m', hook: '门口一桶一桶的洋桔梗，店主会把第 48 页的诗夹进花里。', game: ['第 48 页', '翻到店里那本诗集的第 48 页，写下第一句。'], kind: 'answer' },
-      { id: 'n4', name: '永嘉路照相馆', chap: '第四章', img: 'assets/gameplay/cover-9914301.jpg', play: '一张老照片明信片', open: ['营业中', ''], dist: '1.1 km', hook: '柜台抽屉里有一沓 1980 年代的底片，可以挑一张冲出来。', game: ['扫码到店', '扫柜台上的城印码，领一张明信片。'], kind: 'qr' },
+      { id: 'n4', name: '永嘉路照相馆', chap: '第四章', img: 'assets/gameplay/cover-9914301.jpg', play: '一张老照片明信片', open: ['营业中', ''], dist: '1.1 km', hook: '柜台抽屉里有一沓 1980 年代的底片，可以挑一张冲出来。', game: ['扫码到店', '扫柜台上的城瘾码，领一张明信片。'], kind: 'qr' },
       { id: 'n5', name: '老洋房茶室', chap: '第五章', img: 'assets/gameplay/cover-9914001.jpg', play: '一壶单丛 · 花园位', open: ['休息中', 'closed'], dist: '1.4 km', hook: '花园里那棵广玉兰比房子还老。', game: ['闻香', '三只杯子里各是什么茶？'], kind: 'choice' },
       { id: 'n6', name: '步高里书店', chap: '第六章', img: 'assets/gameplay/cover-9913601.jpg', play: '旧书换书 · 一枚书签', open: ['营业中', ''], dist: '1.6 km', hook: '带一本你读完的书来，可以换走架上任意一本。', game: ['换一本书', '拍下你换走的那本书的封面。'], kind: 'photo' },
     ],
@@ -239,7 +242,7 @@
     render: ({ state }) => {
       if (state === 'signed-out') return ui.signedOut({ detail: '登录后开始漫游，三种玩法共用一本漫游护照' });
       if (state === 'loading') return ui.skeleton('cards');
-      const a = state === 'no-active' ? null : (S.active || (state === 'active' ? P.play.start('explore', { title: FE.title, page: 'fe-play' }) : null));
+      const a = state === 'no-active' ? null : (S.active || null);
       const act = a ? `<div class="pf-active${a.paused ? ' paused' : ''}" data-pf="open-active" role="button" aria-label="继续 ${esc(a.title)}"><span class="dot"></span><div style="flex:1;min-width:0"><b>${a.paused ? '已暂停' : '进行中'} · ${esc(MODES[a.mode].name)}</b><span>${esc(a.title)}${a.chapter ? ' · ' + esc(a.chapter) : ''}</span></div><button class="btn small primary" style="width:auto" data-pf="open-active">继续</button></div>` : '';
       const card = (g) => {
         const isAct = a && (a.mode === g.mode || (g.mode === 'orient' && a.mode === 'score'));
@@ -290,8 +293,7 @@
     const done = FE.done.has(n.id);
     return `<div class="fe-tile${done ? ' done' : ''}" data-fe-tile="${n.id}" role="button" aria-label="${esc(n.chap)}，${esc(n.name)}${done ? '，已体验' : ''}">
       <span class="im" style="background-image:url(${n.img})"></span><span class="sh"></span>
-      <span class="tags"><span class="chap">${esc(n.chap)}</span>${done ? '' : `<span class="biz"><i class="${n.open[1]}"></i>${esc(n.open[0])}</span>`}</span>
-      ${n.crowd && !done ? `<span class="st">${esc(n.crowd)}</span>` : ''}
+      <span class="tags"><span class="chap">${esc(n.chap)}</span>${done ? '' : `<span class="biz"><i class="${n.open[1]}"></i>${esc(n.open[0])}</span>`}${n.crowd && !done ? `<span class="st st-q">${esc(n.crowd)}</span>` : ''}</span>
       <span class="c"><span class="n">${esc(n.name)}</span><span class="p">${esc(n.play)}</span></span>
       ${done ? '<span class="stamp">已体验</span>' : ''}</div>`;
   };
@@ -305,7 +307,7 @@
       feRules: () => `<h4>自由探索 · 怎么玩</h4><div class="pad">${RULES.explore.map(([k, v]) => `<div class="gameplay-kv"><b>${k}</b><span style="text-align:right;max-width:66%">${v}</span></div>`).join('')}<div style="height:20px"></div></div>`,
       feStation: () => {
         const n = FE.nodes.find((x) => x.id === P.feNode) || FE.nodes[0]; const done = FE.done.has(n.id);
-        const opts = { photo: [['camera', '拍照证明'], ['image', '从相册选'], ['qr', '扫码到店']], choice: [['check', '选一个答案'], ['qr', '扫码到店'], ['camera', '拍照证明']], answer: [['pencil', '写下答案'], ['qr', '扫码到店'], ['camera', '拍照证明']], qr: [['qr', '扫城印码'], ['camera', '拍照证明'], ['pencil', '输入编号']] }[n.kind];
+        const opts = { photo: [['camera', '拍照证明'], ['image', '从相册选'], ['qr', '扫码到店']], choice: [['check', '选一个答案'], ['qr', '扫码到店'], ['camera', '拍照证明']], answer: [['pencil', '写下答案'], ['qr', '扫码到店'], ['camera', '拍照证明']], qr: [['qr', '扫城瘾码'], ['camera', '拍照证明'], ['pencil', '输入编号']] }[n.kind];
         const dot = n.open[1] === 'closed' ? '#8E8E93' : n.open[1] === 'soon' ? '#FF9F0A' : '#30D158';
         return `<div class="fe-sheet"><div class="cov" style="background-image:url(${n.img})"><span class="tg">${done ? '已体验' : '本站权益'}</span><span class="op"><i style="background:${dot}"></i>${esc(n.open[0])}</span><span class="fade"></span></div>
           <div class="bd"><div class="nm">${esc(n.name)}</div><div class="mt">${esc(n.chap)} · ${esc(n.dist)} · ${esc(n.play)}</div>
@@ -429,12 +431,12 @@
     wrap('monopoly', (root, ctx) => { if (['loading', 'empty'].includes(ctx.state)) return; P.play.touch('monopoly', { title: '徐汇梧桐区', page: 'monopoly', paused: false }); });
     wrap('orienteering', (root, ctx) => {
       if (ctx.state === 'running' || ctx.state === 'checkpoint') P.play.touch('score', { title: '徐汇梧桐区定向', page: 'orienteering', paused: false });
-      if (ctx.state === 'paused') { P.play.touch('score', { page: 'orienteering' }); P.play.pause(); }
+      if (ctx.state === 'paused' && S.active && S.active.mode === 'score') P.play.pause();
       if (ctx.state === 'done' && S.active && S.active.mode === 'score') P.play.finish({ km: 2.6, line: '5/5 检查点 · 用时计分' });
     });
     wrap('play-session', (root, ctx) => {
       if (['leg', 'gate', 'hold', 'story', 'journal', 'flight', 'intro'].includes(ctx.state)) P.play.touch('orient', { page: 'play-session', paused: false, title: (S.active && S.active.mode === 'orient' && S.active.title) || '外滩夜行计划' });
-      if (ctx.state === 'success' && S.active && S.active.mode === 'orient') P.play.finish({ km: 3.2, line: '6/6 站 · 第 3 章通关' });
+      if (ctx.state === 'success' && S.active && S.active.mode === 'orient') P.play.finish({ km: 3.2, line: '6/6 站 · 第 3 章 · 通关' });
     });
   };
   const start0 = P.start;

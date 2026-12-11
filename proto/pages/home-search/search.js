@@ -27,7 +27,7 @@
         : state === 'error' ? `<div class="banner err">${I('warn', 16)}类别加载失败<button class="link" data-busy data-busy-then='{"state":"normal"}' style="margin-left:auto">重试</button></div>`
           : `<div class="${K}cats">${hs.categories.map((c) => `<button class="${K}cat" data-hscat="${esc(c.n)}" aria-label="搜索类别${esc(c.n)}"><span class="ic">${I(c.i, 18)}</span>${esc(c.n)}</button>`).join('')}</div>`;
       return `<div class="lt">搜索</div>
-        <div class="${K}sbar"><div class="searchf">${I('search', 16)}<input data-hss="kw" enterkeyhint="search" placeholder="搜索主题、活动、俱乐部、商家" value="${esc(params.keyword || '')}" aria-label="搜索"><button class="${K}sx" data-hss="clear" aria-label="清除" hidden>${I('xmark', 10)}</button></div><button class="glass-btn" data-sheet="hs-filter" data-full aria-label="筛选" style="height:40px">${I('filter', 18)}<span class="small">筛选</span></button></div>
+        <div class="${K}sbar"><div class="searchf">${I('search', 16)}<input data-hss="kw" enterkeyhint="search" placeholder="搜索主题、活动、店铺" value="${esc(params.keyword || '')}" aria-label="搜索"><button class="${K}sx" data-hss="clear" aria-label="清除" hidden>${I('xmark', 10)}</button></div><button class="glass-btn" data-sheet="hs-filter" data-full aria-label="筛选" style="height:40px">${I('filter', 18)}<span class="small">筛选</span></button></div>
         <div data-hss="hist"${hist.length ? '' : ' hidden'}><div class="${K}sec"><span>搜索历史</span><button data-dialog='{"title":"清空搜索历史？","msg":"只清除这台设备上最近 10 条搜索记录。","ok":"清空","danger":true,"then":{"state":"no-history"}}' aria-label="清空搜索历史">清空</button></div><div class="${K}kw" data-hss="histlist">${hist.map((h) => kwBtn(h)).join('')}</div></div>
         <div class="${K}sec"><span>推荐搜索</span></div><div class="${K}kw">${hs.hot.map((h) => kwBtn(h)).join('')}</div>
         ${state === 'no-category' ? '' : `<div class="${K}sec"><span>类别</span></div>${cats}`}
@@ -75,7 +75,7 @@
     nav: { title: '' },
     render: ({ state, params }) => {
       const kw = params.keyword || (state === 'empty' ? 'zzz' : '路线');
-      const bar = `<div class="${K}sbar" style="margin-top:-8px"><div class="searchf">${I('search', 16)}<input data-hsr="kw" enterkeyhint="search" value="${esc(kw)}" placeholder="搜索主题、活动、帖文、俱乐部、商家" aria-label="搜索"><button class="${K}sx" data-hsr="clear" aria-label="清除">${I('xmark', 10)}</button></div></div>${params.filter ? `<div class="pad"><span class="chip blue" style="margin-top:8px">${I('filter', 12)} ${esc(params.filter)}</span></div>` : ''}`;
+      const bar = `<div class="${K}sbar" style="margin-top:-8px"><div class="searchf">${I('search', 16)}<input data-hsr="kw" enterkeyhint="search" value="${esc(kw)}" placeholder="搜索主题、活动、店铺" aria-label="搜索"><button class="${K}sx" data-hsr="clear" aria-label="清除">${I('xmark', 10)}</button></div></div>${params.filter ? `<div class="pad"><span class="chip blue" style="margin-top:8px">${I('filter', 12)} ${esc(params.filter)}</span></div>` : ''}`;
       const res = state === 'club-denied' ? RESULTS.filter((r) => r.type !== 'club') : RESULTS;
       const tabs = state === 'loading' || state === 'error' || state === 'empty' ? [['all', '全部']] : tabsOf(res);
       const chips = `<div class="${K}rtabs"><div class="chips" data-hsr="tabs">${tabs.map(([k, l], i) => `<button class="${i ? '' : 'sel'}" data-k="${k}">${l}</button>`).join('')}</div></div>`;
@@ -138,7 +138,7 @@
           ${pts.map((p, i) => `<button class="${K}mk in${p.merchant ? ' m' : ''}" style="left:${p.x}%;top:${p.y}%;animation-delay:${i * 80}ms" data-hsm="mk" data-id="${p.id}" aria-label="${esc(p.label)}：${esc(p.name)}"><span>${I(p.merchant ? 'store' : 'flag', 18)}</span></button>`).join('')}</div>
         <div class="${K}mtop"><button class="glass-btn" data-back aria-label="返回">${I('back', 21)}</button><div class="searchf">${I('search', 16)}<input data-hsm="kw" placeholder="搜索路线、地点等" enterkeyhint="search" aria-label="搜索地图"></div><button class="glass-btn" data-sheet="hs-filter-map" data-full aria-label="筛选地图结果">${I('filter', 20)}</button></div>
         ${state === 'offline' ? `<div class="${K}moff">${P.ui.offline().replace('</div>', `<button class="link" data-busy data-busy-then='{"state":"normal"}' style="margin-left:auto">重试连接</button></div>`)}</div>` : ''}
-        ${state === 'no-permission' ? `<div class="${K}locerr">${I('pin', 18)}<span>定位权限未开启</span><button class="btn small" style="background:#F8F8F8;color:#000" data-dialog='{"title":"允许城印使用你的位置？","msg":"在系统设置中允许定位后，地图会显示你附近的活动和据点。","ok":"去设置","then":{"state":"normal"}}' aria-label="打开设置开启定位权限">去设置</button></div>` : `<button class="glass-btn ${K}loc" data-hsm="loc" aria-label="定位到当前位置">${I('gps', 20)}</button>`}
+        ${state === 'no-permission' ? `<div class="${K}locerr">${I('pin', 18)}<span>定位权限未开启</span><button class="btn small" style="background:#F8F8F8;color:#000" data-dialog='{"title":"允许城瘾使用你的位置？","msg":"在系统设置中允许定位后，地图会显示你附近的活动和据点。","ok":"去设置","then":{"state":"normal"}}' aria-label="打开设置开启定位权限">去设置</button></div>` : `<button class="glass-btn ${K}loc" data-hsm="loc" aria-label="定位到当前位置">${I('gps', 20)}</button>`}
         <button class="${K}cap${state === 'error' ? ' err' : ''}" data-hsm="cap" aria-label="打开地图结果列表">${cap}</button>`;
     },
     bind: (root, ctx) => {
@@ -183,22 +183,22 @@
   P.page({
     id: 'city-picker', title: '选择城市', area: '首页', route: null,
     states: ['normal', 'locating', 'no-permission', 'error'],
-    nav: { title: '选择城市', right: [{ text: '完成', label: '完成', on: { back: '' } }] },
+    nav: { title: '选择城市' },
     render: ({ state }) => {
       const cur = state === 'locating' ? `<span class="sk" style="width:18px;height:18px;border-radius:50%"></span><b>定位中…</b>`
-        : state === 'no-permission' ? `${I('lock', 18)}<b style="color:var(--ink2)">定位权限未开启</b><button class="btn small secondary" data-dialog='{"title":"需要定位权限","msg":"无法获取位置。请确认已开启手机定位，并在设置中允许城印使用位置信息。","ok":"去设置","cancel":"暂不","then":{"state":"normal"}}'>去设置</button>`
+        : state === 'no-permission' ? `${I('lock', 18)}<b style="color:var(--ink2)">定位权限未开启</b><button class="btn small secondary" data-dialog='{"title":"需要定位权限","msg":"无法获取位置。请确认已开启手机定位，并在设置中允许城瘾使用位置信息。","ok":"去设置","cancel":"暂不","then":{"state":"normal"}}'>去设置</button>`
           : state === 'error' ? `${I('warn', 18)}<b style="color:#FF6961">暂时无法获取当前位置</b><button class="btn small secondary" data-busy data-busy-then='{"state":"normal"}'>重试定位</button>`
             : `${I('gps', 18)}<b>上海市</b><button class="btn small secondary" data-hscity="上海市">使用</button><button class="link small" data-state="locating" aria-label="重新定位">重新定位</button>`;
       return `<div class="searchf" style="margin:4px 16px 16px">${I('search', 16)}<input data-hsc="q" placeholder="搜索城市" aria-label="搜索城市"></div>
         <div class="group-title">当前定位</div><div class="${K}ccur">${cur}</div>
-        ${(hs.recent || ['杭州市', '苏州市']).length ? `<div class="group-title" style="margin-top:18px">最近访问</div><div class="${K}hot">${(hs.recent || ['杭州市', '苏州市']).map((c) => `<button data-hscity="${c}">${c.replace(/市$/, '')}</button>`).join('')}</div>` : ''}<div class="group-title" style="margin-top:18px">热门城市</div><div class="${K}hot">${hs.hotCities.map((c) => `<button class="${c === hs.city ? 'sel' : ''}" data-hscity="${c}">${c.replace(/市$/, '')}</button>`).join('')}</div>
+        ${(hs.recent || ['杭州市', '苏州市']).filter((c) => !hs.hotCities.includes(c)).length ? `<div class="group-title" style="margin-top:18px">最近访问</div><div class="${K}hot">${(hs.recent || ['杭州市', '苏州市']).filter((c) => !hs.hotCities.includes(c)).map((c) => `<button data-hscity="${c}">${c.replace(/市$/, '')}</button>`).join('')}</div>` : ''}<div class="group-title" style="margin-top:18px">热门城市</div><div class="${K}hot">${hs.hotCities.map((c) => `<button class="${c === hs.city ? 'sel' : ''}" data-hscity="${c}">${c.replace(/市$/, '')}</button>`).join('')}</div>
         <div data-hsc="list" style="margin-top:8px;padding-bottom:40px">${cityList('')}</div>
         <div class="${K}idx" aria-label="字母索引">${groups('').map(([k]) => `<button data-hsidx="${k}">${k}</button>`).join('')}</div>`;
     },
     bind: (root, ctx) => {
       if (ctx.state === 'locating') setTimeout(() => root.isConnected && P.nav.setState('normal'), 1300);
       const q = root.querySelector('[data-hsc="q"]'); const list = root.querySelector('[data-hsc="list"]');
-      q.addEventListener('input', () => { const h = cityList(q.value.trim()); list.innerHTML = h && h.indexOf('data-hscity') > -1 ? h : P.ui.empty({ icon: 'search', title: '没有找到这个城市', detail: '城印目前在 40 多个城市开放，换个关键词试试' }); });
+      q.addEventListener('input', () => { const h = cityList(q.value.trim()); list.innerHTML = h && h.indexOf('data-hscity') > -1 ? h : P.ui.empty({ icon: 'search', title: '没有找到这个城市', detail: '城瘾目前在 40 多个城市开放，换个关键词试试' }); });
       root.addEventListener('click', (e) => {
         const c = e.target.closest('[data-hscity]');
         if (c) { hs.recent = [c.dataset.hscity].concat((hs.recent || []).filter((x) => x !== c.dataset.hscity)).slice(0, 4); hs.city = c.dataset.hscity; P.data.me.city = hs.city.replace(/市$/, ''); P.toast('已切换到' + hs.city); document.querySelectorAll('.nav [data-push="city-picker"]').forEach((b) => { b.firstChild.textContent = hs.city.replace(/市$/, '') + ' '; }); setTimeout(() => P.nav.pop(), 250); return; }

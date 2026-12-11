@@ -11,7 +11,7 @@
   const esc = P.esc; const I = P.icon;
   const KIND = {
     topic: { tag: '主题', ink: '#C8102E', line: '扫码查看主题，一起走一趟' },
-    post: { tag: '帖文', ink: '#0A84FF', line: '扫码在城印看完整帖文' },
+    post: { tag: '帖文', ink: '#0A84FF', line: '扫码在城瘾看完整帖文' },
     roam: { tag: '漫游', ink: '#30D158', line: '扫码看我点亮的城市' },
     finish: { tag: '通关', ink: '#C8102E', line: '我通关了，扫码来挑战' },
     club: { tag: '俱乐部', ink: '#BF5AF2', line: '扫码加入俱乐部' },
@@ -38,7 +38,7 @@
     return `<div class="pst pst-s${style}" style="--ink:${k.ink}">
       ${o.img ? `<div class="pst-img" style="background-image:url(${o.img})"></div>` : ''}
       <div class="pst-bd">
-        <div class="pst-tag"><span>${k.tag}</span><i>城印 · CITY SEAL</i></div>
+        <div class="pst-tag"><span>${k.tag}</span><i>城瘾 · CITY SEAL</i></div>
         <h2>${esc(o.title || '')}</h2>${o.sub ? `<p class="pst-sub">${esc(o.sub)}</p>` : ''}
         ${o.quote ? `<blockquote>${esc(o.quote)}</blockquote>` : ''}
         ${route}${stats ? `<div class="pst-stats">${stats}</div>` : ''}
@@ -71,17 +71,17 @@
 .pst-s1{background:#141416;color:#F4EFE6}.pst-s2{background:#F4EFE6;outline:3px solid var(--ink);outline-offset:-10px}
 .pst-img{height:190px;background:center/cover}
 .pst-bd{padding:16px 18px 16px}
-.pst-tag{display:flex;justify-content:space-between;align-items:center;font:600 11px var(--sys);letter-spacing:.08em}
+.pst-tag{display:flex;justify-content:space-between;align-items:center;font:600 12px var(--sys);letter-spacing:.08em}
 .pst-tag span{color:#fff;background:var(--ink);padding:3px 8px;border-radius:6px}.pst-tag i{font-style:normal;opacity:.55}
 .pst h2{margin:10px 0 4px;font:800 24px/1.2 "Songti SC","New York",Georgia,serif}
 .pst-sub{margin:0;font-size:13px;opacity:.7}
 .pst blockquote{margin:10px 0 0;font:500 14px/1.5 "Songti SC",Georgia,serif;opacity:.85;border-left:3px solid var(--ink);padding-left:10px}
 .pst-route{width:100%;height:60px;margin-top:10px}
 .pst-stats{display:flex;margin-top:10px;border-top:1px dashed currentColor;border-bottom:1px dashed currentColor;padding:8px 0;opacity:.9}
-.pst-stats div{flex:1;text-align:center}.pst-stats b{display:block;font:800 18px var(--sysd);font-variant-numeric:tabular-nums}.pst-stats span{font-size:10.5px;opacity:.6}
+.pst-stats div{flex:1;text-align:center}.pst-stats b{display:block;font:800 18px var(--sysd);font-variant-numeric:tabular-nums}.pst-stats span{font-size:12px;opacity:.6}
 .pst-ft{display:flex;gap:10px;align-items:center;margin-top:12px;position:relative}
 .pst-ft svg{background:#fff;padding:4px;border-radius:6px;flex:0 0 auto}.pst-s1 .pst-ft svg{background:transparent}
-.pst-ft b{display:block;font:700 15px ui-monospace,Menlo,monospace;letter-spacing:.06em}.pst-ft span{display:block;font-size:12px;opacity:.8}.pst-ft small{display:block;font-size:10.5px;opacity:.55;margin-top:2px}
+.pst-ft b{display:block;font:700 15px ui-monospace,Menlo,monospace;letter-spacing:.06em}.pst-ft span{display:block;font-size:12px;opacity:.8}.pst-ft small{display:block;font-size:12px;opacity:.55;margin-top:2px}
 .pst-seal{position:absolute;right:-4px;bottom:-4px;width:40px;height:40px;border-radius:8px;border:2px solid var(--ink);color:var(--ink);display:grid;place-items:center;font:900 20px "Songti SC",serif;transform:rotate(-12deg);opacity:.85}
 .pst-styles{display:flex;gap:8px}
 .pst-styles button{height:34px;padding:0 16px;border-radius:17px;border:0;background:rgba(255,255,255,.12);color:var(--ink);font:600 14px var(--sys);cursor:pointer}

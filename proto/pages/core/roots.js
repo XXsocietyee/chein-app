@@ -13,7 +13,7 @@
       let body;
       if (state === 'loading') body = `<div class="gap12" style="margin-top:20px">${'<div class="sk" style="height:30px;width:60%"></div>'.repeat(5)}</div>`;
       else if (state === 'error') body = `<div class="banner err" style="margin:20px 0">${I('warn', 16)}首页内容加载失败 <button class="link" data-state="normal" style="margin-left:auto">重试</button></div>${menu.map((m) => item(m)).join('')}`;
-      else body = menu.map((m) => item(m)).join('') + `<div style="height:48px"></div>${item(['开始探索', 'START EXPLORING', { tab: 'roam' }], true)}${state === 'signed-out' ? item(['登录城印', 'SIGN IN', { push: 'login' }], true) : item(['我的票夹', 'MY TICKETS', { push: 'ticket-wallet' }], true)}`;
+      else body = menu.map((m) => item(m)).join('') + `<div style="height:48px"></div>${item(['开始探索', 'START EXPLORING', { tab: 'roam' }], true)}${state === 'signed-out' ? item(['登录城瘾', 'SIGN IN', { push: 'login' }], true) : item(['我的票夹', 'MY TICKETS', { push: 'ticket-wallet' }], true)}`;
       return `<div class="home-bg"></div><div class="home-c"><div class="between"><span class="row" style="gap:10px">${I('logo', 30)}<button class="home-city" data-push="city-picker" aria-label="切换城市">${I('pin', 14)}${data.me.city || '上海'}${I('down', 14)}</button></span><button class="avatar-btn" ${ui.attrs(state === 'signed-out' ? { push: 'login' } : { tab: 'me' })} aria-label="我的"><img src="${data.me.avatar}" alt="" style="width:40px;height:40px"></button></div><div class="wordmark">CHEIN</div>${body}</div><button class="glass-btn down" data-push="home-feed" aria-label="更多">${I('down', 20)}</button>`;
     },
   });
@@ -28,7 +28,7 @@
     render: ({ state }) => {
       const pins = state === 'signed-out' || state === 'no-permission' ? '' : `<div class="roam-pins"><span class="roam-me" style="left:52%;top:47%"></span>${[[24, 40, 'flag', 'activity-detail'], [78, 36, 'camera', 'activity-detail'], [66, 60, 'star', 'activity-detail'], [33, 63, 'route', 'roam-start']].map(([x, y, ic, to]) => `<span class="roam-pin" style="left:${x}%;top:${y}%" data-push="${to}" role="button" aria-label="地图标记">${I(ic, 15)}</span>`).join('')}</div>`;
       if (state === 'signed-out') return `<div class="lt">漫游</div>${ui.signedOut({ detail: '登录后开始漫游，点亮你走过的城市' })}`;
-      const perm = state === 'no-permission' ? `<div class="banner">${I('pin', 16)}开启定位后才能点亮附近的街区 <button class="link" data-dialog='{"title":"允许城印使用你的位置？","msg":"用于显示附近路线和点亮城市地图","ok":"允许","then":{"state":"normal"}}' style="margin-left:auto">开启</button></div>` : '';
+      const perm = state === 'no-permission' ? `<div class="banner">${I('pin', 16)}开启定位后才能点亮附近的街区 <button class="link" data-dialog='{"title":"允许城瘾使用你的位置？","msg":"用于显示附近路线和点亮城市地图","ok":"允许","then":{"state":"normal"}}' style="margin-left:auto">开启</button></div>` : '';
       const tickets = state === 'empty'
         ? ui.empty({ icon: 'route', title: '还没有漫游路线', detail: '从附近活动或主题里选一条，开始你的第一次漫游', action: { label: '去看看主题', on: { push: 'topic-list' } } })
         : `<div class="hscroll">${data.topics.slice(0, 3).map((t, i) => `<div class="ticket" data-push="play-hub" data-params='{"id":"${t.id}"}'><div class="stub" style="background:${['#62B26F', '#5B8DEF', '#E8A23A'][i]}">${I(['route', 'compass', 'flag'][i], 26)}<small>NO.0${i + 1}</small></div><div class="body"><b>${t.title}</b><span>${t.sub}</span></div></div>`).join('')}</div><div class="dots"><i class="on"></i><i></i><i></i></div>`;
@@ -49,12 +49,12 @@
     render: ({ state }) => {
       if (state === 'signed-out') return ui.signedOut({ detail: '登录后加入俱乐部、参加近期团' });
       const card = (c) => `<div class="pcard club-card" style="background-image:url(${c.img})" data-push="club-detail" data-params='{"id":"${c.id}"}'><span class="tl chip">${P.icon('pin', 12)}${c.city}</span><div class="cap"><b>${c.name}</b><span>${P.icon('people', 13)} ${c.members} 位成员 · ${c.groups} 个近期团</span><div style="margin-top:8px"><span class="chip">${c.free ? '免费加入' : '需申请'}</span></div></div></div>`;
-      const list = (arr) => state === 'loading' ? ui.skeleton('cards') : state === 'empty'
-        ? ui.empty({ icon: 'people', title: '附近还没有俱乐部', detail: '创建一个，邀请朋友一起玩', action: { label: '创建俱乐部', on: { push: 'club-create' } } })
+      const list = (arr, k) => state === 'loading' ? ui.skeleton('cards') : state === 'empty'
+        ? ui.empty({ icon: 'people', title: ['还没有推荐的俱乐部', '你还没加入俱乐部', '附近还没有俱乐部'][k || 0], detail: ['换个城市看看，或者自己创建一个', '去推荐里找一个感兴趣的加入', '创建一个，邀请朋友一起玩'][k || 0], action: k === 1 ? { label: '去看推荐', on: { toast: '切到推荐' } } : { label: '创建俱乐部', on: { push: 'club-create' } } })
         : arr.map(card).join('');
       return `${ui.seg(['推荐', '我加入的', '附近'], 0, 'cl', 'wide')}
         <div class="between" style="margin:20px 16px 14px"><b style="font:700 18px var(--sysd)">创建你自己的俱乐部</b><button class="btn secondary small" data-push="club-create">创建俱乐部</button></div>
-        ${ui.pane('cl', 0, list(data.clubs))}${ui.pane('cl', 1, list(data.clubs.slice(0, 1)))}${ui.pane('cl', 2, list(data.clubs.slice().reverse()))}`;
+        ${ui.pane('cl', 0, list(data.clubs, 0))}${ui.pane('cl', 1, list(data.clubs.slice(0, 1), 1))}${ui.pane('cl', 2, list(data.clubs.slice().reverse(), 2))}`;
     },
   });
 
@@ -83,7 +83,7 @@
       if (state === 'loading') return `${ui.seg(['为你推荐', '关注'], 0, 'pf', 'wide')}${compose}${ui.skeleton('list')}`;
       if (state === 'empty') return `${ui.seg(['为你推荐', '关注'], 0, 'pf', 'wide')}${compose}${ui.empty({ icon: 'bubble', title: '还没有帖文', detail: '发第一条，分享你在城市里的发现', action: { label: '发帖', on: { push: 'post-compose' } } })}`;
       const extra = [
-        { id: 'p1', who: '城印官方', ver: true, where: '城印', when: '2 分钟', text: '外滩夜行路线本周更新：第 3 站换成老码头，夜里灯光最好看。今晚 19:30 集合 👇', imgs: ['assets/fe-night.jpg', 'assets/shanghai-slice.jpg', 'assets/flavor-tour.jpg'], likes: 391, comments: 36, face: 'assets/member/memoji-2.webp' },
+        { id: 'p1', who: '城瘾官方', ver: true, where: '城瘾', when: '2 分钟', text: '外滩夜行路线本周更新：第 3 站换成老码头，夜里灯光最好看。今晚 19:30 集合 👇', imgs: ['assets/fe-night.jpg', 'assets/shanghai-slice.jpg', 'assets/flavor-tour.jpg'], likes: 391, comments: 36, face: 'assets/member/memoji-2.webp' },
       ];
       const posts = extra.concat(data.posts.map((p, i) => Object.assign({}, p, { imgs: p.img ? [p.img] : [], face: FACES[i % FACES.length] })));
       const card = (p, i) => `<article class="th-post" data-push="post-detail" data-params='${esc(JSON.stringify({ id: p.id }))}'>
@@ -169,11 +169,11 @@
     states: ['normal', 'empty', 'loading', 'signed-out'],
     refs: { normal: 'A32-member-home-player', empty: 'A34-member-home-empty' },
     nav: { left: `<button class="glass-btn" data-push="settings" aria-label="设置">${P.icon('gear', 21)}</button>`, right: [{ icon: 'qr', label: '我的二维码', on: { sheet: 'myqr' } }] },
-    sheets: { myqr: () => `<h4>我的城印码</h4><div class="pad gap12" style="align-items:center;text-align:center"><div style="width:200px;height:200px;border-radius:20px;background:#fff;display:grid;place-items:center;color:#000">${P.icon('qr', 150)}</div><div class="muted small">让朋友扫一扫，加你为好友</div><button class="btn primary" data-toast="已保存到相册">保存图片</button></div>` },
+    sheets: { myqr: () => `<h4>我的城瘾码</h4><div class="pad gap12" style="align-items:center;text-align:center"><div style="width:200px;height:200px;border-radius:20px;background:#fff;display:grid;place-items:center;color:#000">${P.icon('qr', 150)}</div><div class="muted small">让朋友扫一扫，加你为好友</div><button class="btn primary" data-toast="已保存到相册">保存图片</button></div>` },
     render: ({ state }) => {
       if (state === 'signed-out') return ui.signedOut();
       if (state === 'loading') return ui.skeleton('profile');
-      const m = data.me;
+      const m = state === 'empty' ? Object.assign({}, data.me, { level: 'Lv.1 新手探索者', streak: 0, following: 0, fans: 0 }) : data.me;
       const mine = state === 'empty'
         ? ui.empty({ icon: 'ticket', title: '还没有订单和项目', detail: '去发现一个感兴趣的主题吧', action: { label: '去逛逛', on: { tab: 'publish' } } })
         : `<div class="sec"><h3>我的订单</h3><button class="link" data-push="order-list">${P.icon('chev', 16)}</button></div><div class="pcard" style="margin:0 16px;width:230px;height:140px;background-image:url(assets/fe-night.jpg)" data-push="order-detail" data-params='{"id":"o1"}'><div class="cap"><b>外滩夜行路线</b></div></div>
@@ -196,7 +196,7 @@
     render: ({ state }) => {
       if (state === 'signed-out') return ui.signedOut({ detail: '登录后查看俱乐部频道和消息' });
       if (state === 'empty') return `<div class="searchf">${P.icon('search', 16)}搜索频道和消息</div>${ui.empty({ icon: 'bubble', title: '还没有频道', detail: '加入俱乐部后，这里会出现俱乐部频道', action: { label: '去发现俱乐部', on: { tab: 'clubs' } } })}`;
-      const rows = [['夜', '#2F5E3A', '外滩夜行俱乐部', '21:04', '群主：今晚 19:30 老码头集合', 3], ['摄', '#3A4C7A', '苏州河摄影社', '昨天', '阿柚：第二站的照片已上传', 0], ['圣', '#7A3A3A', '圣诞颂歌 · 城市夜游', '周一', '活动通知：线索更新', 1], ['印', '#555', '城印官方', '12月8日', '新的城市主题上线了', 0]];
+      const rows = [['夜', '#2F5E3A', '外滩夜行俱乐部', '21:04', '群主：今晚 19:30 老码头集合', 3], ['摄', '#3A4C7A', '苏州河摄影社', '昨天', '阿柚：第二站的照片已上传', 0], ['圣', '#7A3A3A', '圣诞颂歌 · 城市夜游', '周一', '活动通知：线索更新', 1], ['印', '#555', '城瘾官方', '12月8日', '新的城市主题上线了', 0]];
       return `<div class="searchf" style="margin-bottom:8px">${P.icon('search', 16)}<input placeholder="搜索频道和消息" aria-label="搜索频道"></div>${rows.map(([a, c, n, t, m, u]) => `<div class="lrow" data-push="channel-chat" data-params='{"name":"${n}"}'><span style="width:46px;height:46px;border-radius:14px;background:${c};display:grid;place-items:center;font:700 18px var(--sysd);flex:0 0 auto">${a}</span><div class="tx"><div class="between"><b>${n}</b><span class="tiny faint">${t}</span></div><div class="between"><span class="s">${m}</span>${u ? `<span class="badge">${u}</span>` : ''}</div></div></div>`).join('')}`;
     },
   });
@@ -205,7 +205,7 @@
     id: 'login', title: '登录', area: '核心', route: '/pages/login/index',
     states: ['normal', 'submitting', 'error'],
     nav: { title: '' },
-    render: ({ state }) => `<div class="lt">登录城印</div><div class="subtitle">同步你的票夹、俱乐部和城市印记</div>
+    render: ({ state }) => `<div class="lt">登录城瘾</div><div class="subtitle">同步你的票夹、俱乐部和城市印记</div>
       <div class="field${state === 'error' ? ' err' : ''}"><label>手机号</label><input inputmode="tel" value="${state === 'normal' ? '' : '138 0000 0000'}" placeholder="请输入手机号"><div class="hint">${state === 'error' ? '验证码错误，请重新获取' : '我们会发送 6 位验证码'}</div></div>
       <div class="field"><label>验证码</label><div class="row"><input inputmode="numeric" placeholder="6 位验证码" style="flex:1"><button class="btn secondary small" data-busy data-busy-then='{"toast":"验证码已发送"}'>获取验证码</button></div></div>
       <div class="pad gap12" style="margin-top:20px"><button class="btn primary${state === 'submitting' ? ' busy' : ''}" data-busy data-busy-then='{"tab":"me"}'>${state === 'submitting' ? '' : '登录'}</button><button class="btn secondary" data-busy data-busy-then='{"tab":"me"}'> 通过 Apple 登录</button><div class="tiny faint" style="text-align:center">登录即表示同意 <button class="link tiny" data-push="legal">用户协议</button> 和 <button class="link tiny" data-push="legal">隐私政策</button></div></div>`,
