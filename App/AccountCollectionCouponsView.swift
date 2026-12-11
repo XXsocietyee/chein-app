@@ -1,4 +1,8 @@
 import SwiftUI
+import UIKit
+
+/// vf 12-11: MP rpx → pt (rpx × screen width / 750) for wallet values no CYDS token covers.
+fileprivate func couponWalletRpx(_ v: CGFloat) -> CGFloat { v * UIScreen.main.bounds.width / 750 }
 
 @MainActor struct AccountCollectionCouponsView: View {
     let reader: any AccountCollectionReading
@@ -32,7 +36,8 @@ import SwiftUI
         let appearance = viewPresentation
         let offeredRequest = request
         return ScrollView {
-            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            // vf 12-11: MP `.wallet-tabs` padding-bottom `--cy-space-3` is the gap to the state / list below.
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                 // pp9: MP scene-game-coupon-wallet draws the 全部 / 待使用 / 已使用 / 已过期 tabs above every state
                 // (sign-in, permission, loading, error, empty, list).
                 filterPillsRow
@@ -66,7 +71,8 @@ import SwiftUI
                             emptyStateView(isUnfiltered: filter == .all)
                         } else {
                             let selections = model.selections(for: offeredRequest, filter: filter)
-                            LazyVStack(spacing: CYDS.Space.x3) {
+                            // vf 12-11: player scene card gap `--cy-scene-card-gap` = `--cy-space-2-5` 20 rpx.
+                            LazyVStack(spacing: couponWalletRpx(20)) {
                                 ForEach(Array(rows.enumerated()), id: \.offset) { index, coupon in
                                     let selection = selections[index]
                                     couponCardLink(coupon: coupon, selection: selection)
@@ -126,11 +132,35 @@ import SwiftUI
         }
     }
 
-    /// MP `wallet-tabs`: four equal tabs, the selected one filled. Liquid Dark segmented capsule track.
+    /// MP `wallet-tabs`: four equal tabs with `--cy-space-1` gaps and no track; each is a 64 rpx capsule in
+    /// `--cy-type-label` text2, the selected one on the primary fill (`--cy-color-action-primary-*`). The hit area is 44 pt;
+    /// the negative padding keeps the MP rhythm (`padding: --cy-space-1 0 --cy-space-3`) around the 64 rpx pill.
     private var filterPillsRow: some View {
-        CYSegmented(AccountCollectionCouponFilter.allCases.map {
-            CYSegment($0, LocalizedStringKey("accountCollection.coupons.filter." + $0.rawValue))
-        }, selection: $filter)
+        let pill = couponWalletRpx(64)
+        let overhang = max(0, (CYDS.Size.touch - pill) / 2)
+        return HStack(spacing: CYDS.Space.x1) {
+            ForEach(AccountCollectionCouponFilter.allCases, id: \.self) { option in
+                let isOn = option == filter
+                Button {
+                    filter = option
+                } label: {
+                    Text(LocalizedStringKey("accountCollection.coupons.filter." + option.rawValue))
+                        .cyText(.label, weight: .regular)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(isOn ? CYDS.Tone.onAccent : CYDS.Tone.text2)
+                        .padding(.horizontal, CYDS.Space.x1)
+                        .frame(maxWidth: .infinity, minHeight: pill)
+                        .background(Capsule().fill(isOn ? CYDS.Tone.accent : Color.clear))
+                        .frame(minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+        }
+        .padding(.top, CYDS.Space.x1 - overhang)
+        .padding(.bottom, -overhang)
+        .sensoryFeedback(.selection, trigger: filter)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("accountCollection.coupons.filter")
     }
@@ -170,15 +200,13 @@ import SwiftUI
             }
         }
         .buttonStyle(.plain)
-        .padding(CYDS.Space.x4)
+        // vf 12-11: player scene card — `--cy-scene-card-pad-y` 28 rpx / `-pad-x` `--cy-space-4`, radius 32 rpx,
+        // fill `--cy-comp-sheet-player-card`, border transparent (the player scene overrides `.wallet-card--usable`).
+        .padding(.vertical, couponWalletRpx(28))
+        .padding(.horizontal, CYDS.Space.x4)
         .background(
             RoundedRectangle(cornerRadius: CYLiquid.cardRadius, style: .continuous)
-                .fill(CYDS.Tone.card)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: CYLiquid.cardRadius, style: .continuous)
-                // `_isUsable` is unused and already started. A future coupon keeps the plain card border.
-                .strokeBorder(coupon.status == .unused && coupon.futureStartDay(relativeTo: Date()) == nil ? CYDS.Tone.hairline : Color.clear, lineWidth: CYDS.Size.hairline * 2)
+                .fill(CYColor.sheetCard)
         )
         .overlay(alignment: Alignment(horizontal: .trailing, vertical: .couponShopLine)) {
             AccountCollectionCouponNavigateButton(coupon: coupon)
@@ -219,7 +247,7 @@ struct AccountCollectionCouponRow: View {
             // mp-mine r3: MP coupon card head — name, then the status badge at the end of the same line.
             head {
                 AccountCollectionTitle(value: coupon.name, fallback: "accountCollection.coupon.untitled")
-                    .cyText(.cardTitle)
+                    .cyText(.cardTitle, weight: walletList ? Font.Weight.bold : nil)
                     .foregroundStyle(CYDS.Tone.text)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
@@ -230,8 +258,9 @@ struct AccountCollectionCouponRow: View {
                 }
             }
             if let description = coupon.displayDescription, !description.isEmpty {
+                // vf 12-11: MP `.wallet-card__desc` is `--cy-type-caption` text2.
                 Text(verbatim: description)
-                    .cyText(.bodyCompact)
+                    .cyText(walletList ? .caption : .bodyCompact)
                     .foregroundStyle(CYDS.Tone.text2)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -303,9 +332,9 @@ struct AccountCollectionCouponRow: View {
             if showsCodeFooter {
                 Spacer(minLength: 0)
                 HStack(spacing: CYDS.Space.x1) {
+                    // vf 12-11: `.wallet-card__action` keeps the foot's `--cy-type-caption`, weight 600.
                     Text(coupon.futureStartDay(relativeTo: Date()) != nil ? "accountCollection.coupon.viewAvailability" : "couponCode.show")
-                        .cyText(.label)
-                        .fontWeight(.semibold)
+                        .cyText(.caption, weight: .semibold)
                         .foregroundStyle(CYDS.Tone.text)
                     Image(systemName: "chevron.right")
                         .cyText(.caption)
@@ -398,15 +427,16 @@ private struct WalletCouponStatusBadge: View {
         default: .neutral
         }
         let colors = CYStatusChip.tokens(for: tone, in: palette)
+        // vf 12-11: `.bd--status` 40 rpx tall, 18 rpx side padding, 8 rpx gap, 24 rpx icon, label 24 rpx weight 500.
         HStack(spacing: CYDS.Space.x1) {
             if let symbol {
-                Image(systemName: symbol).imageScale(.small).accessibilityHidden(true)
+                Image(systemName: symbol).cyText(.caption).accessibilityHidden(true)
             }
             Text(verbatim: title).cyText(.label)
         }
         .foregroundStyle(colors.foreground)
-        .padding(.horizontal, CYDS.Space.x2)
-        .padding(.vertical, CYDS.Space.x1)
+        .padding(.horizontal, couponWalletRpx(18))
+        .frame(minHeight: couponWalletRpx(40))
         .background(Capsule().fill(colors.background))
     }
     private var symbol: String? {
@@ -440,8 +470,11 @@ struct AccountCollectionCouponNavigateButton: View {
             .buttonStyle(.plain)
             .foregroundStyle(CYDS.Tone.text)
             .padding(.horizontal, CYDS.Space.x3)
+            // vf 12-11: `.wallet-card__nav` is a 64 rpx `--cy-color-bg-surface` capsule; the hit area stays 44 pt.
+            .frame(minHeight: couponWalletRpx(64))
+            .background(Capsule().fill(CYColor.bgSurface))
             .frame(minHeight: CYDS.Size.touch)
-            .background(Capsule().fill(CYDS.Tone.raised))
+            .contentShape(Rectangle())
             .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
             .accessibilityIdentifier("accountCollection.coupon.list.navigate")
         }

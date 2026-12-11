@@ -177,7 +177,6 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
     @State private var showsShare = false
     @Environment(\.timeZone) private var shareTimeZone
     @Environment(\.e1ActivityHeroFixtureCover) private var fixtureCover
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.cyPalette) private var palette
     private var gateScope: ActivityRequiredClubScope? {
         guard gateActivityID == id, latestGateActivityID == id,
@@ -461,26 +460,40 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 .accessibilityIdentifier("activity.requiredClub.unavailable")
         }
     }
-    /// Full-bleed progressive-blur hero + grouped dark cards in MP order:
-    /// hero, cancellation, meta (分类 / 集合点 / 已报名 / 主题路线), about, people, plays, tickets, reviews, channel, more info.
+    /// MP scene-play-activity-detail (index.wxml:12-155) in order: hero card, cancellation, meta card (分类 / 集合点 /
+    /// 已报名 / 主题路线), about, people, plays, tickets, reviews, then the in-flow action row (分享 + the main button).
+    /// Sections sit `--cy-space-4` apart on the flat page; only the meta, ticket and comment blocks are cards.
     private func detailContent(_ detail: ActivityDetail) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
                 activityFullBleedHero(detail.summary)
                 if detail.isCancelled {
-                    CYGroupedSectionCard {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Label { Text("activity.cancelled.title") } icon: { Image(systemName: "xmark.octagon").foregroundStyle(CYColor.dangerText) }
-                                .font(.headline)
-                            if let reason = detail.cancelReason {
-                                Text("activity.cancelled.reason \(reason)").fixedSize(horizontal: false, vertical: true)
-                            }
-                            Text("activity.cancelled.subtitle").font(.footnote).foregroundStyle(.secondary)
+                    // MP `.activity-cancelled`: danger hairline, danger-soft fill, `--cy-radius-lg`, `--cy-space-3` padding.
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        Text("activity.cancelled.title")
+                            .cyText(.cardTitle, weight: .bold)
+                            .foregroundStyle(CYColor.dangerText)
+                        if let reason = detail.cancelReason {
+                            Text("activity.cancelled.reason \(reason)")
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("activity.detail.cancelled")
+                        Text("activity.cancelled.subtitle")
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(CYDS.Space.x3)
+                    .background(CYColor.dangerSoft, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                            .strokeBorder(CYColor.dangerText, lineWidth: vfActivityDetailRpx(1))
+                    }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("activity.detail.cancelled")
                 }
                 ActivityDetailMetaSection(
                     facts: ActivityDetailHeaderFacts(detail: detail),
@@ -490,19 +503,20 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 )
                 .id(E1ActivityAnchor.overview.rawValue)
                 // cloud-1205 page-motion: one ordered arrival in three groups, done about 0.4 s after the page shows:
-                // the title (`cyHeroTitleRise` in the hero), these facts, then the pinned action. No haptic.
+                // the title (`cyHeroTitleRise` in the hero), these facts, then the action row. No haptic.
                 .cyArrivalGroup(1, gate: arrivalGate)
                 if let text = ActivityPresentation.nonempty(detail.summary.description) {
-                    CYGroupedSectionCard("activity.about") {
+                    // MP `.activity-copy`: body size, secondary ink, normal leading, on the page (no card).
+                    VFActivityDetailSection("activity.about") {
                         Text(verbatim: text)
                             .cyText(.body)
-                            .foregroundStyle(CYDS.Tone.text)
+                            .foregroundStyle(CYDS.Tone.text2)
                             .fixedSize(horizontal: false, vertical: true)
                             .textSelection(.enabled)
                     }
                 }
                 if detail.organizerShopName != nil || detail.people.host?.name != nil || !detail.people.participants.isEmpty {
-                    CYGroupedSectionCard {
+                    VFActivityDetailSection {
                         ActivityPeopleSection(
                             people: detail.people,
                             onOpenProfile: profileAction(detail),
@@ -512,38 +526,49 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                     }
                 }
                 if gateScope != nil, detail.summary.id == id, !detail.associatedPlays.isEmpty {
-                    CYGroupedSectionCard {
+                    VFActivityDetailSection {
                         ActivityAssociatedPlaysSection(plays: detail.associatedPlays, templateDestination: associatedPlayDestination)
                     }
                 }
-                CYGroupedSectionCard("activity.tickets") {
+                VFActivityDetailSection("activity.tickets") {
                     if detail.tickets.isEmpty {
+                        // MP `cy-empty size="sm" title="暂无票种"`.
                         Text("activity.source.noTickets")
-                            .cyText(.bodyCompact)
-                            .foregroundStyle(CYDS.Tone.text2)
+                            .cyText(.body)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, CYDS.Space.x4)
                     }
-                    // Liquid Dark: spacing, not hairlines, separates the ticket rows inside the card.
+                    // MP `.ticket`: each ticket is its own card (`--cy-space-3` padding, 2 rpx hairline, `--cy-radius-lg`,
+                    // `--cy-color-bg-surface-subtle`), `--cy-space-2` apart.
                     ForEach(detail.tickets, id: \.id) { ticket in
                         ActivityTicketRow(ticket: ticket, startsExpanded: Self.onlySelectableTicketID(detail.tickets) == ticket.id)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(CYDS.Space.x3)
+                            .background(CYColor.bgSurfaceSubtle, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+                                    .strokeBorder(CYDS.Tone.hairline, lineWidth: vfActivityDetailRpx(2))
+                            }
                     }
                 }
                 .id(E1ActivityAnchor.tickets.rawValue)
-                CYGroupedSectionCard {
+                VFActivityDetailSection {
                     ActivityReviewsSection(reviews: detail.reviews) {
                         if canReview(detail) {
-                            // MP activity-review-head: 写评价 is a small secondary capsule beside the score.
+                            // MP activity-review-head: 写评价 is a small secondary button beside the score.
                             Button { showsReview = true } label: {
-                                Label("context.review.title", systemImage: "square.and.pencil")
+                                Text("context.review.title")
                             }
                             .buttonStyle(.cy(.secondary, fullWidth: false))
                             .accessibilityIdentifier("activity.openReview")
                         }
                     } footer: {
-                        Label {
-                            Text("activity.reviewPointsNote")
-                                .accessibilityIdentifier("activity.detail.readOnly")
-                        } icon: { Image(systemName: "star").accessibilityHidden(true) }
-                        .fixedSize(horizontal: false, vertical: true)
+                        Text("activity.reviewPointsNote")
+                            .cyText(.caption)
+                            .foregroundStyle(CYDS.Tone.text3)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("activity.detail.readOnly")
                     }
                 }
                 .id(E1ActivityAnchor.details.rawValue)
@@ -564,13 +589,15 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                     } label: {
                         HStack {
                             Text(showsMoreInfo ? "activity.more.hide" : "activity.more.show")
-                                .foregroundStyle(.primary)
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text)
                             Spacer(minLength: 0)
                             Image(systemName: showsMoreInfo ? "chevron.up" : "chevron.down")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.secondary)
+                                .cyText(.caption, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text3)
                                 .accessibilityHidden(true)
                         }
+                        .frame(minHeight: CYSpacing.minTouchTarget)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -589,75 +616,82 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                     }
                     .padding(.horizontal, CYDS.Space.pageX)
                 }
+                // MP `.activity-action` (index.wxss:243-248): in the page flow after the last section (`--cy-space-5`
+                // above), 分享 (secondary, min 112 rpx) beside the one main button, `--cy-space-2` apart.
+                if showsFooter(detail) {
+                    HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                        if footerCarriesShare(detail) {
+                            Button { openShare() } label: {
+                                Label("activity.tile.share", systemImage: "square.and.arrow.up")
+                                    .labelStyle(.titleAndIcon)
+                            }
+                            .buttonStyle(.cy(.secondary, fullWidth: false))
+                            .accessibilityLabel(Text("activity.share"))
+                            .accessibilityIdentifier("activity.share")
+                        }
+                        registrationAction(detail)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .padding(.horizontal, CYDS.Space.pageX)
+                    .padding(.top, CYDS.Space.x6 - CYDS.Space.x4)
+                    .cyArrivalGroup(2, gate: arrivalGate)
+                }
             }
-            .padding(.bottom, showsFooter(detail) ? 148 : CYDS.Space.x8)
+            .padding(.top, CYDS.Space.x2)
+            .padding(.bottom, CYDS.Space.x6)
         }
         .background(CYDS.Tone.bg)
-        .ignoresSafeArea(edges: .top)
         .cyTransparentEdgeNav()
         .refreshable { await loads.run { await load() } }
         .accessibilityIdentifier("activity.detail.content")
         .cyPushedChrome(domain: viewerDomain)
-        // Liquid Dark bottom CTA (std-refs §5), MP activity-action: 分享 circle + the one main button.
-        .cyBottomCTA {
-            if showsFooter(detail) {
-                HStack(alignment: .center, spacing: CYDS.Space.x3) {
-                    if footerCarriesShare(detail) {
-                        CYGlassIconButton(systemImage: "square.and.arrow.up", label: "activity.share") { openShare() }
-                            .accessibilityIdentifier("activity.share")
-                    }
-                    registrationAction(detail)
-                }
-                .cyArrivalGroup(2, gate: arrivalGate)
-            }
-        }
     }
 
+    /// MP `.activity-hero` (scene-play-activity-detail/index.wxss:161-167): an inset card (`--cy-radius-lg`, min 360 rpx,
+    /// `--cy-color-bg-surface-subtle` under the cover) with the activity scrim and the copy at the bottom-left
+    /// (`--cy-space-4` padding, `--cy-space-1` gap): status badge, the name in `--cy-type-page-title` 700, the date line
+    /// in `--cy-type-caption` at .86.
     private func activityFullBleedHero(_ summary: ActivitySummary) -> some View {
         let copy = CoreLoopCopy(locale: locale)
-        return CYFullBleedHero(height: dynamicTypeSize.isAccessibilitySize ? 460 : 400, blurStart: 0.42) {
-            activityHeroArtwork(summary)
-        } caption: {
+        return VStack(alignment: .leading, spacing: CYDS.Space.x1) {
             if let state = E1ActivityState.of(start: summary.startDate, end: summary.endDate) {
-                if state == .ended {
-                    Label {
-                        Text(verbatim: appLocalized("activity.list.state.ended", locale: locale))
-                    } icon: {
-                        Image(systemName: "checkmark").accessibilityHidden(true)
-                    }
-                    .cyText(.caption)
-                    .padding(.horizontal, CYDS.Space.x2)
-                    .padding(.vertical, CYDS.Space.x1)
-                    .cyGlass(in: Capsule())
-                    .accessibilityElement(children: .combine)
+                state.chip(copy)
                     .accessibilityIdentifier("activity.detail.state")
-                } else {
-                    state.chip(copy)
-                }
             }
             Text(verbatim: ActivityPresentation.nonempty(summary.name) ?? appLocalized("activity.untitled", locale: locale))
-                .cyText(.display)
+                .cyText(.pageTitle, weight: .bold)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("activity.detail.name")
                 .cyHeroTitleRise()
-            ExploreStartsInLine(startRaw: summary.startDate, endRaw: summary.endDate, tint: CYDS.Tone.text)
             if let when = E1ActivityWhen.text(summary: summary, locale: locale, timeZone: shareTimeZone) {
                 Text("activity.hero.when \(when)")
-                    .cyText(.meta)
-                    .opacity(0.85)
+                    .cyText(.caption)
+                    .opacity(0.86)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("activity.detail.when")
             } else {
                 Text("activity.hero.whenTbd")
-                    .cyText(.meta)
-                    .opacity(0.85)
+                    .cyText(.caption)
+                    .opacity(0.86)
                     .accessibilityIdentifier("activity.detail.when")
             }
             if let draft = ActivityCalendarDraft.make(summary: summary) {
                 ActivityAddToCalendarButton(draft: draft)
             }
         }
+        .foregroundStyle(CYDS.Tone.onMedia)
+        .padding(CYDS.Space.x4)
+        .frame(maxWidth: .infinity, minHeight: vfActivityDetailRpx(360), alignment: .bottomLeading)
+        .background {
+            activityHeroArtwork(summary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+                .cyMediaScrim(.bottom, extent: 0.75)
+        }
+        .background(CYColor.bgSurfaceSubtle)
+        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .padding(.horizontal, CYDS.Space.pageX)
         .accessibilityElement(children: .contain)
     }
 
@@ -888,8 +922,9 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         return !detail.isCancelled && ActivityHostCancelRules.isHost(hostMemberID: detail.hostMemberID, accountID: hostID)
     }
     private func registrationAction(_ detail: ActivityDetail) -> some View {
-        // mp-home r3 (MP scene-play-activity-detail index.wxml:147-153): the footer is the one main button (share is in
-        // the toolbar). Price lives on 票种 and the going count on 已报名 + the people section, so neither repeats here.
+        // mp-home r3 (MP scene-play-activity-detail index.wxml:147-153): the main button of the action row (分享 sits
+        // beside it). The host's 取消活动并退款 is the MP `variant="danger"` button. Price lives on 票种 and the going
+        // count on 已报名 + the people section, so neither repeats here.
         VStack(spacing: 8) {
             if let access = hostCancelAccess, !detail.isCancelled,
                ActivityHostCancelRules.isHost(hostMemberID: detail.hostMemberID, accountID: access.accountID) {
@@ -898,7 +933,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                     Text(verbatim: appLocalized("activity.hostCancel.title", locale: locale))
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.cy(.secondary))
+                .buttonStyle(.cy(.destructive))
                 .disabled(!access.enabled)
                 .accessibilityIdentifier("activity.hostCancel.footer")
                 // v3 §7 tier 2: MP activity-form--danger (reason + 确认取消并退款) on the layered sheet.
@@ -917,7 +952,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                         Text(verbatim: appLocalized("activity.hostCancel.title", locale: locale))
                             .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                     }
-                    .buttonStyle(.cy(.secondary))
+                    .buttonStyle(.cy(.destructive))
                     .disabled(true)
                     .accessibilityIdentifier("activity.hostCancel.footer.unavailable")
                     Text("activity.hostCancel.refundUnavailable")
@@ -1022,19 +1057,19 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         return nil
     }
 
-    /// pp1 (MP scene-play-activity-detail activity-meta): key / value rows in one card — 分类, 集合点, 已报名, 主题路线 —
-    /// with no dividers (Liquid Dark spacing). The static map snippet follows the card when there are coordinates.
+    /// MP `.activity-meta` (index.wxss:174-179): key / value rows in one `--cy-color-bg-surface-subtle` card
+    /// (`--cy-radius-lg`) — 分类, 集合点, 已报名, 主题路线 — each `--cy-space-3` padded over a 1 rpx hairline.
+    /// The static map snippet follows the card when there are coordinates.
     var body: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            CYGroupedSectionCard {
-                if let categoryText = facts.categoryText {
-                    metaRow("activityParity.header.category") {
-                        Text(verbatim: categoryText)
-                            .foregroundStyle(CYDS.Tone.text)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("activity.detail.category")
+            VStack(alignment: .leading, spacing: 0) {
+                // MP shows 分类 on every activity, `—` when the category is unknown.
+                metaRow("activityParity.header.category") {
+                    Text(verbatim: facts.categoryText ?? "—")
+                        .foregroundStyle(CYDS.Tone.text)
                 }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("activity.detail.category")
                 meetingPointRow
                 metaRow("activityParity.header.registered") {
                     let count = facts.registrationCount ?? 0
@@ -1049,18 +1084,20 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                         metaRow("activity.viewTopic") {
                             HStack(spacing: CYDS.Space.x1) {
                                 Text("activity.topicRoute.view")
-                                    .foregroundStyle(CYDS.Tone.link)
                                 Image(systemName: "chevron.right")
                                     .cyText(.caption, weight: .semibold)
-                                    .foregroundStyle(CYDS.Tone.text3)
                                     .accessibilityHidden(true)
                             }
+                            .foregroundStyle(CYDS.Tone.text)
                         }
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("activity.openTopic")
                 }
             }
+            .background(CYColor.bgSurfaceSubtle, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .padding(.horizontal, CYDS.Space.pageX)
 
             if let mapPoint {
                 standaloneMapCard(mapPoint)
@@ -1069,7 +1106,8 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         }
     }
 
-    /// MP `activity-row`: the key in secondary ink on the left, the value on the right; wraps rather than truncates.
+    /// MP `activity-row`: the key in secondary ink on the left, the value in primary ink on the right, `--cy-space-3`
+    /// padding and a 1 rpx `--cy-color-border-subtle` rule under it; wraps rather than truncates.
     private func metaRow<Value: View>(_ key: LocalizedStringKey, @ViewBuilder value: () -> Value) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x3) {
             Text(key)
@@ -1080,7 +1118,14 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 .fixedSize(horizontal: false, vertical: true)
         }
         .cyText(.body)
-        .frame(minHeight: CYSpacing.minTouchTarget)
+        .padding(CYDS.Space.x3)
+        .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(CYDS.Tone.hairline)
+                .frame(height: vfActivityDetailRpx(1))
+                .accessibilityHidden(true)
+        }
         .contentShape(Rectangle())
     }
 
@@ -1089,8 +1134,10 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         if let onOpenLocation {
             Button(action: onOpenLocation) {
                 metaRow("activityParity.header.meetingPoint") {
+                    // MP `.activity-row__link`: primary ink, underlined.
                     meetingPointValue
-                        .foregroundStyle(CYDS.Tone.link)
+                        .underline()
+                        .foregroundStyle(CYDS.Tone.text)
                 }
             }
             .buttonStyle(.plain)
@@ -1099,7 +1146,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         } else {
             metaRow("activityParity.header.meetingPoint") {
                 meetingPointValue
-                    .foregroundStyle(CYDS.Tone.text2)
+                    .foregroundStyle(CYDS.Tone.text)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("activity.detail.meetingPoint")
@@ -1181,5 +1228,35 @@ extension ActivityDetailContentView {
         let wanted = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !wanted.isEmpty else { return nil }
         return detail.tickets.first { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) == wanted }?.id
+    }
+}
+
+/// MP rpx → pt (rpx × screen width / 750) for the few `scene-play-activity-detail` literals no token covers.
+fileprivate func vfActivityDetailRpx(_ value: CGFloat) -> CGFloat { value * UIScreen.main.bounds.width / 750 }
+
+/// MP `.activity-section` (index.wxss:172-173): an optional `--cy-type-section-title` 700 heading in primary ink,
+/// `--cy-space-2` above the content, on the flat page inside the `--cy-page-x` gutter (no card of its own).
+private struct VFActivityDetailSection<Content: View>: View {
+    private let title: LocalizedStringKey?
+    private let content: Content
+
+    init(_ title: LocalizedStringKey? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            if let title {
+                Text(title)
+                    .cyText(.sectionTitle, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, CYDS.Space.pageX)
     }
 }

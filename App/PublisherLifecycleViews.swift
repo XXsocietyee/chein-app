@@ -60,7 +60,8 @@ import SwiftUI
     }
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            // vf 12-11: MP `.pg-card` margin-bottom 20rpx between cards (pages/topic/pricing/index.wxss).
+            LazyVStack(alignment: .leading, spacing: vfPricingRpx(20)) {
                 statusSection
                     if topicID > 0 {
                     // First preview: skeleton only (index.wxml loading && !hasPreview). A failed read with nothing kept is the error card above.
@@ -83,14 +84,16 @@ import SwiftUI
                         }
                         // `productType == 2` is free explore. The page hides 有人带 / 无人带.
                         if preview?.productType != 2 {
-                            CYTextTabBar(
-                                [
-                                    CYTabBarItem(PublisherPriceSubtype.guided, verbatim: text("publisherPricing.guided")),
-                                    CYTabBarItem(PublisherPriceSubtype.selfPlay, verbatim: text("publisherPricing.selfGuided"))
-                                ],
-                                selection: $subtype
-                            )
+                            // vf 12-11: MP `cy-tabs variant="chip"`: separate pills 16rpx apart, the selected one solid.
+                            HStack(spacing: vfPricingRpx(16)) {
+                                CYFilterChip(verbatim: text("publisherPricing.guided"), systemImage: "",
+                                             isSelected: subtype == .guided) { subtype = .guided }
+                                CYFilterChip(verbatim: text("publisherPricing.selfGuided"), systemImage: "",
+                                             isSelected: subtype == .selfPlay) { subtype = .selfPlay }
+                                Spacer(minLength: 0)
+                            }
                             .padding(.horizontal, CYDS.Space.pageX)
+                            .accessibilityElement(children: .contain)
                             .accessibilityIdentifier("publisher.subtype")
 
                             // MP 带队成本 card: 有人带 only, hidden once priced; 重新计算地板 sits inside it.
@@ -115,6 +118,12 @@ import SwiftUI
             .padding(.vertical, CYDS.Space.x4)
         }
         .scrollDismissesKeyboard(.interactively)
+        // vf 12-11: MP `.pg-actions` is a sticky bottom bar on the flat page colour (note, inline error, one primary).
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let footer = footerPreview {
+                CYFooterBar(showsDivider: false) { confirmCard(footer) }
+            }
+        }
         .background(CYDS.Tone.bg.ignoresSafeArea())
         .cyToast(verbatimMessage: $successToast, tone: .success)
         // pp7 (Liquid Dark tier 1): the reviewed final price is confirmed in a floating dialog, not an inline card.
@@ -217,44 +226,55 @@ import SwiftUI
         }
     }
 
+    /// MP `.pg-actions` content: shown once a preview for this session is on screen (not over the error or first skeleton).
+    private var footerPreview: PublisherPricingPreview? {
+        guard topicID > 0, let preview, resultSession == client.session else { return nil }
+        if case .error = screen { return nil }
+        return preview
+    }
+
     private var leadCostSection: some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            Text("publisherPricing.leadCost")
-                .cyText(.meta, weight: .semibold)
-                .foregroundStyle(CYDS.Tone.text2)
-                .padding(.horizontal, CYDS.Space.x1)
+        // vf 12-11: MP 带队成本 `.pg-card`: title inside, the two fields side by side (`.pg-fields` gap 16rpx), then 重新计算地板.
+        PricingMPCard("publisherPricing.leadCost") {
             // PC-B-4-5 (MP E24): each field keeps a standing label; a placeholder vanishes once typed.
-            CYRevolutField(
-                label: text("publisherPricing.totalLeadCostForThisGroup"),
-                text: $cost,
-                placeholder: "0",
-                keyboard: .decimalPad
-            )
-            CYRevolutField(
-                label: text("publisherPricing.groupSize") + "*",
-                text: $team,
-                placeholder: "0",
-                errorMessage: teamSizeError,
-                keyboard: .numberPad
-            )
+            HStack(alignment: .top, spacing: vfPricingRpx(16)) {
+                CYRevolutField(
+                    label: text("publisherPricing.totalLeadCostForThisGroup"),
+                    text: $cost,
+                    placeholder: "0",
+                    keyboard: .decimalPad
+                )
+                CYRevolutField(
+                    label: text("publisherPricing.groupSize") + "*",
+                    text: $team,
+                    placeholder: "0",
+                    errorMessage: teamSizeError,
+                    keyboard: .numberPad
+                )
+            }
             Button { recalcStamp = UUID(); beginLoad() } label: { Text(verbatim: text("publisherPricing.recalculateFloor")) }
                 .buttonStyle(.cy(.secondary, fullWidth: true))
                 .disabled(busy)
                 .accessibilityIdentifier("publisher.preview")
         }
-        .padding(.horizontal, CYDS.Space.pageX)
     }
 
     @ViewBuilder
     private func previewSections(_ preview: PublisherPricingPreview) -> some View {
         // MP 最低价 card: not on free explore; the amount is money.wxs (whole yuan, otherwise one or two decimals, empty is ¥0).
         if preview.productType != 2 {
-            CYGroupedSectionCard("publisherPricing.costFloor") {
-                Text(verbatim: shown(PricingPageMoney.amount(preview.minimum)))
-                    .cyText(.dataXL)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .contentTransition(.numericText())
-                    .accessibilityIdentifier("publisher.floor")
+            // vf 12-11: MP `.pg-floor`: kicker 最低价 (caption, action colour) over the display amount (56rpx 700), 8rpx apart.
+            PricingMPCard {
+                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                    Text("publisherPricing.costFloor")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.accent)
+                    Text(verbatim: shown(PricingPageMoney.amount(preview.minimum)))
+                        .cyText(.display, monospacedDigit: true)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .contentTransition(.numericText())
+                        .accessibilityIdentifier("publisher.floor")
+                }
             }
         }
         // MP: more than one guided ticket replaces the slider card (index.wxml). One ticket keeps the slider.
@@ -269,7 +289,7 @@ import SwiftUI
         if !preview.lineup.isEmpty {
             lineupCard(preview)
         }
-        confirmCard(preview)
+        // The confirm block is the sticky MP `.pg-actions` bar (`footerPreview`), not a card in the scroll.
     }
 
     private func finalPriceCard(_ preview: PublisherPricingPreview) -> some View {
@@ -277,36 +297,40 @@ import SwiftUI
         let offered = Decimal(string: price) ?? Decimal(floorValue)
         let start = offered >= Decimal(floorValue) ? offered : Decimal(floorValue)
         let maximum = TopicPricingXcx.sliderMax(floor: preview.minimum, reference: preview.reference, start: start)
-        return CYGroupedSectionCard {
+        return PricingMPCard {
             // MP pg-price-row: the title and money.amount2(finalPrice). The slider is the only editor.
+            // vf 12-11: `.pg-final` is section-title 36rpx 700 in the action colour.
             HStack(alignment: .firstTextBaseline) {
                 Text(verbatim: finalPriceTitle(preview))
                     .cyText(.body, weight: .semibold)
                     .foregroundStyle(CYDS.Tone.text)
                 Spacer()
                 Text(verbatim: shown(PricingPageMoney.amount(offered)))
-                    .cyText(.dataXL, monospacedDigit: true)
-                    .foregroundStyle(CYDS.Tone.text)
+                    .cyText(.sectionTitle, weight: .bold, monospacedDigit: true)
+                    .foregroundStyle(CYDS.Tone.accent)
                     .contentTransition(.numericText())
                     .accessibilityIdentifier("publisher.finalPrice")
             }
+            // MP slider: activeColor --cy-color-action-primary-bg.
             Slider(value: Binding(get: { Double(price) ?? Double(floorValue) }, set: { priceTouched = true; price = String(Int($0.rounded())) }),
                    in: Double(floorValue)...Double(maximum), step: 1)
+                .tint(CYDS.Tone.accent)
                 .accessibilityLabel(Text(text("publisherPricing.finalPrice")))
                 .accessibilityValue(Text(verbatim: shown(PricingPageMoney.amount(offered))))
             if preview.productType != 2 || preview.minimum > 0 {
+                // MP `.pg-range`: caption, tertiary text.
                 HStack {
                     Text(verbatim: text("publisherPricing.floorShort") + " " + shown(PricingPageMoney.amount(preview.minimum)))
                     Spacer()
                     Text(verbatim: appLocalized("pp7.pricing.highest \(shown(PricingPageMoney.amount(Decimal(maximum))))", locale: locale))
                 }
-                .cyText(.meta)
-                .foregroundStyle(CYDS.Tone.text2)
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text3)
             }
             // MP selfPriceError under the slider, 无人带 only.
             if let error = selfPriceErrorText(preview) {
                 Text(verbatim: error)
-                    .cyText(.meta)
+                    .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.danger)
                     .accessibilityIdentifier("publisher.selfPriceError")
             }
@@ -317,7 +341,7 @@ import SwiftUI
 
     /// MP per-ticket 你的终价 (index.wxml): each ticket, its error, then its fee. The city reference sits under the list, without the delta line.
     private func perTicketCard(_ preview: PublisherPricingPreview) -> some View {
-        CYGroupedSectionCard("publisherPricing.yourFinalPrice") {
+        PricingMPCard("publisherPricing.yourFinalPrice") {
             ForEach(Array(ticketFields.enumerated()), id: \.element.id) { index, field in
                 let issue = ticketPriceIssue(field.priceText, floor: preview.minimum)
                 VStack(alignment: .leading, spacing: CYDS.Space.x2) {
@@ -334,15 +358,17 @@ import SwiftUI
             }
             if let reference = preview.reference, reference > 0, let count = preview.sampleSize, count > 0 {
                 let area = referenceArea(preview)
+                // vf 12-11: MP `.pg-reference` box (surface-subtle, radius md, 20rpx padding, caption).
                 Text("publisherPricing.reference \(area) \(PricingPageMoney.decimal(reference)) \(count)")
-                    .cyText(.meta)
+                    .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.text2)
+                    .modifier(PricingReferenceBox())
             }
         }
     }
 
     private var pendingCard: some View {
-        CYGroupedSectionCard("topicPricing.pendingSettlement.title") {
+        PricingMPCard("topicPricing.pendingSettlement.title") {
             ForEach(pendingRows) { row in
                 VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                     HStack(alignment: .firstTextBaseline) {
@@ -371,22 +397,26 @@ import SwiftUI
     @ViewBuilder
     private func feeBlock(price: Decimal, rate: Decimal?) -> some View {
         if let texts = feeLine(price: price, rate: rate) {
-            LabeledContent("topicPricing.platformFee") {
-                Text(verbatim: texts.fee)
-                    .cyText(.numericBody, monospacedDigit: true)
-                    .foregroundStyle(CYDS.Tone.text2)
+            // vf 12-11: MP `.pg-fee`: caption rows 8rpx apart, label left / amount right; 预计到手 in primary text, 600.
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                LabeledContent("topicPricing.platformFee") {
+                    Text(verbatim: texts.fee)
+                        .cyText(.caption, monospacedDigit: true)
+                        .foregroundStyle(CYDS.Tone.text2)
+                }
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.text2)
+                .accessibilityIdentifier("publisher.platformFee")
+                LabeledContent("topicPricing.takeHome") {
+                    Text(verbatim: texts.takeHome)
+                        .cyText(.caption, weight: .semibold, monospacedDigit: true)
+                        .foregroundStyle(CYDS.Tone.text)
+                }
+                .cyText(.caption, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text)
+                .accessibilityIdentifier("publisher.takeHome")
             }
-            .cyText(.bodyCompact)
-            .foregroundStyle(CYDS.Tone.text2)
-            .accessibilityIdentifier("publisher.platformFee")
-            LabeledContent("topicPricing.takeHome") {
-                Text(verbatim: texts.takeHome)
-                    .cyText(.numericBody, monospacedDigit: true)
-                    .foregroundStyle(CYDS.Tone.text)
-            }
-            .cyText(.bodyCompact)
-            .foregroundStyle(CYDS.Tone.text2)
-            .accessibilityIdentifier("publisher.takeHome")
+            .padding(.top, vfPricingRpx(4))
         }
     }
 
@@ -394,27 +424,34 @@ import SwiftUI
     private func referenceBlock(_ preview: PublisherPricingPreview, price: Decimal) -> some View {
         if let reference = preview.reference, reference > 0, let count = preview.sampleSize, count > 0 {
             let area = referenceArea(preview)
-            Text("publisherPricing.reference \(area) \(PricingPageMoney.decimal(reference)) \(count)")
-                .cyText(.meta)
-                .foregroundStyle(CYDS.Tone.text2)
-            switch TopicPricingXcx.delta(price: price, reference: reference, sampleSize: count) {
-            case .above(let percent)?:
-                Text("publisherPricing.aboveReference \(percent)")
-                    .cyText(.meta)
-                    .foregroundStyle(CYColor.warningText)
-            case .notAbove?:
-                Text(text("publisherPricing.notAboveTheLocalReferencePrice"))
-                    .cyText(.meta)
+            // vf 12-11: MP `.pg-reference` box: caption text2, the delta line (`.pg-delta`) in the action colour.
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                Text("publisherPricing.reference \(area) \(PricingPageMoney.decimal(reference)) \(count)")
+                    .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.text2)
-            case nil:
-                EmptyView()
+                switch TopicPricingXcx.delta(price: price, reference: reference, sampleSize: count) {
+                case .above(let percent)?:
+                    Text("publisherPricing.aboveReference \(percent)")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.accent)
+                case .notAbove?:
+                    Text(text("publisherPricing.notAboveTheLocalReferencePrice"))
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.accent)
+                case nil:
+                    EmptyView()
+                }
             }
+            .modifier(PricingReferenceBox())
         }
     }
 
     private func lineupCard(_ preview: PublisherPricingPreview) -> some View {
-        CYGroupedSectionCard("publisherPricing.partnerLineup") {
+        PricingMPCard("publisherPricing.partnerLineup") {
+            // vf 12-11: MP `.pg-lineup-row`: min-height 88rpx, 12rpx vertical padding, a hairline between rows (none after the last).
+            VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(preview.lineup.enumerated()), id: \.element.id) { index, row in
+                    if index > 0 { Divider() }
                         NavigationLink {
                         // R7-PC-B4-7: a chapter-supply row (`chapterId`) opens the merchant 承接 page, like MP.
                         if PlayerLaunch.merchantCenterEnabled, TopicPricingXcx.opensChapterProject(row), let chapterProject = pricingChapterProjectDestination {
@@ -423,54 +460,73 @@ import SwiftUI
                             PublisherPartnerView(topicID: topicID, row: row, client: client)
                         }
                     } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: vfPricingRpx(16)) {
+                            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                                 if let name = partnerNames[row.id] {
-                                    Text(verbatim: name).cyText(.body).foregroundStyle(CYDS.Tone.text)
+                                    Text(verbatim: name).cyText(.body, weight: .semibold).foregroundStyle(CYDS.Tone.text)
                                 } else {
                                     Text(row.type == "club" ? text("publisherPricing.partnerClub") : text("publisherPricing.hostingMerchant"))
-                                        .cyText(.body)
+                                        .cyText(.body, weight: .semibold)
                                         .foregroundStyle(CYDS.Tone.text)
                                 }
                                 Text(verbatim: termsText(row))
-                                    .cyText(.bodyCompact)
+                                    .cyText(.caption)
                                     .foregroundStyle(CYDS.Tone.text2)
                             }
-                            Spacer()
+                            Spacer(minLength: 0)
                             Image(systemName: "chevron.right")
                                 .cyText(.caption, weight: .semibold)
                                 .foregroundStyle(CYDS.Tone.text3)
                                 .accessibilityHidden(true)
                         }
+                        .padding(.vertical, vfPricingRpx(12))
+                        .frame(maxWidth: .infinity, minHeight: vfPricingRpx(88), alignment: .leading)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(verbatim: appLocalized("pp7.pricing.lineupTerms \(lineupName(row))", locale: locale)))
                 }
+            }
         }
     }
 
+    /// vf 12-11: MP `.pg-actions` (index.wxml:103-110): note (caption text2), the 终价确认失败 inline error, then the one primary.
     private func confirmCard(_ preview: PublisherPricingPreview) -> some View {
-        CYGroupedSectionCard {
+        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
             // R11-PC-B-2: MP index.wxml:104-105: priced → saleStatusText ?? 终价已确认; else a blocked free explore shows confirmBlockReason.
             if preview.priced == true {
                 if let sale = pricingExtra.saleStatusText {
-                    Text(verbatim: sale).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                    Text(verbatim: sale).cyText(.caption).foregroundStyle(CYDS.Tone.text2)
                 } else {
-                    Text("publisherPricing.priceConfirmed").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                    Text("publisherPricing.priceConfirmed").cyText(.caption).foregroundStyle(CYDS.Tone.text2)
                 }
             } else if preview.canConfirm == false {
                 if preview.productType == 2 {
                     Text(verbatim: preview.confirmBlockReason ?? text("publisherPricing.notInPricingPhase"))
-                        .cyText(.meta)
-                        .foregroundStyle(CYColor.warningText)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .accessibilityIdentifier("publisher.phaseBlocked")
                 } else {
                     // MP index.wxml: non-free phase block is exactly 合作阵容锁定后可定价.
                     Text("publisherPricing.youCanSetThePriceOnce")
-                        .cyText(.meta)
-                        .foregroundStyle(CYColor.warningText)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
                         .accessibilityIdentifier("publisher.phaseBlocked")
+                }
+            }
+            if !submitError.isEmpty {
+                // MP cy-inline-error 终价确认失败, sub is the receipt, 重试 hidden once the phase itself blocks confirm.
+                Text("publisherPricing.confirmFailed")
+                    .cyText(.bodyCompact, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.danger)
+                    .accessibilityIdentifier("publisher.submitError")
+                Text(verbatim: submitError)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.danger)
+                if preview.canConfirm != false, !priceConfirmed {
+                    Button { beginPrepare() } label: { Text("topic.retry") }
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
+                        .accessibilityIdentifier("publisher.pricing.confirmRetry")
                 }
             }
             if showsConfirm {
@@ -495,26 +551,12 @@ import SwiftUI
             } else {
                 // R7-PC-B4-1: the session issues the pricing grant; without one (no runtime config) the page is read-only — say so.
                 Text("publisherPricing.confirmNotOpen")
-                    .cyText(.meta)
+                    .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.text2)
                     .accessibilityIdentifier("publisher.confirmNotOpen")
             }
-            if !submitError.isEmpty {
-                // MP cy-inline-error 终价确认失败, sub is the receipt, 重试 hidden once the phase itself blocks confirm.
-                Text("publisherPricing.confirmFailed")
-                    .cyText(.bodyCompact, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.danger)
-                    .accessibilityIdentifier("publisher.submitError")
-                Text(verbatim: submitError)
-                    .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.danger)
-                if preview.canConfirm != false, !priceConfirmed {
-                    Button { beginPrepare() } label: { Text("topic.retry") }
-                        .buttonStyle(.cy(.secondary, fullWidth: false))
-                        .accessibilityIdentifier("publisher.pricing.confirmRetry")
-                }
-            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// The prepared review is shown only while it still matches this session and the form (was the inline review card).
@@ -869,90 +911,134 @@ import SwiftUI
     @Environment(\.topicLineupMerchantDestination) private var merchantDestination
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        List {
-            if topicID <= 0 || row.partnerID <= 0 || !["club", "merchant"].contains(row.type) {
-                // Source invalid-link state.
-                // MP cy-empty 合作链接已失效 with cta 返回上一页 (partner/index.wxml:7-8).
-                // pp8: one full empty state (title + the one 返回上一页 action), not a list of loose rows.
-                CYEmptyState(systemImage: "link", "publisherPricing.thisPartnerLinkIsNoLonger",
-                             messageIdentifier: "publisher.partner.invalid",
-                             actionTitle: "publisherPricing.goBack",
-                             actionIdentifier: "publisher.partner.invalid.back") { dismiss() }
-                    .listRowBackground(Color.clear)
-            } else {
-                Section {
-                    // pages/topic/pricing/partner/index phase (TopicPricingXcx.partnerPreviewPhase).
-                    let scopedResult = resultKey == readKey ? result : nil
-                    switch TopicPricingXcx.partnerPreviewPhase(loading: loading, inspection: scopedResult, failed: resultKey == readKey && failed) {
-                    // MP skeleton loading-label 合作信息加载中 (partner/index.wxml:21), shown as words (P10).
-                    case .loading:
-                        CYSkeleton(variant: .detail, label: "publisherPricing.loadingPartnerInformation")
-                            .listRowBackground(Color.clear)
-                    case .error:
-                        // MP cy-error 合作信息加载失败 (partner/index.wxml:9).
-                        // PC-B-5-1: the error state offers recovery (MP 重新加载), not a dead end.
-                        // ds-consistency r3 run 69: the kit section failure look.
-                        CYSectionFailure {
-                            Text(text("publisherPricing.partnerInfoFailed")).accessibilityIdentifier("publisher.partner.error")
-                        } actions: {
-                            Button { Task { await load(readKey) } } label: { Text("topic.retry") }
-                                .accessibilityIdentifier("publisher.partner.retry")
-                        }
-                    case .unknown:
-                        Text(verbatim: TopicPricingXcx.unknownMoney).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("publisher.partner.unknown")
-                    case .empty(let inspection), .ready(let inspection):
-                        let profile = inspection.profile.object ?? [:]
-                        let name = trimmed(profile["name"]?.text)
-                        let description = trimmed(profile["description"]?.text)
-                        let rows = profileRows(profile)
-                        if name.isEmpty && description.isEmpty && rows.isEmpty {
-                            // MP cy-empty 缺少合作方信息 with cta 返回上一页 (partner/index.wxml:22-23): no name and no detail items.
-                            CYEmptyState(systemImage: "person.crop.rectangle", "publisherPricing.partnerDetailsMissing",
-                                         messageIdentifier: "publisher.partner.missing",
-                                         actionTitle: "publisherPricing.goBack",
-                                         actionIdentifier: "publisher.partner.missing.back") { dismiss() }
-                        } else {
-                            // MP pr-name-row only when there is a name: name with 查看 beside it, before the profile rows (partner/index.wxml:25-32).
-                            if !name.isEmpty { partnerNameRow(name) }
-                            if !description.isEmpty { Text(description).foregroundStyle(.secondary) }
-                            if description.isEmpty && rows.isEmpty { Text(text("publisherPricing.noProfileYet")).foregroundStyle(.secondary) }
-                            ForEach(rows, id: \.0) { key, value in
-                                // MP onDetailTap: the address opens the map only when the profile has latitude and longitude.
-                                if key == text("publisherPricing.address"), let url = partnerMapURL(profile) {
-                                    Link(destination: url) { LabeledContent(key, value: value) }
-                                        .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
-                                        .accessibilityIdentifier("publisher.partner.address")
-                                } else {
-                                    LabeledContent(key, value: value)
+        // vf 12-11: MP pages/topic/pricing/partner (pr-settings.wxss): flat merchant page, white `.pr-group` cards
+        // (32rpx radius, 12rpx padding, 32rpx gutter), sections 40rpx apart; replaces the inset-grouped List.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if topicID <= 0 || row.partnerID <= 0 || !["club", "merchant"].contains(row.type) {
+                    // Source invalid-link state.
+                    // MP cy-empty 合作链接已失效 with cta 返回上一页 (partner/index.wxml:7-8).
+                    // pp8: one full empty state (title + the one 返回上一页 action), not a list of loose rows.
+                    CYEmptyState(systemImage: "link", "publisherPricing.thisPartnerLinkIsNoLonger",
+                                 messageIdentifier: "publisher.partner.invalid",
+                                 actionTitle: "publisherPricing.goBack",
+                                 actionIdentifier: "publisher.partner.invalid.back") { dismiss() }
+                        .padding(.top, CYDS.Space.x8)
+                } else {
+                    // MP pr-sec 1: name + 查看 + profile, no group title (the page title already names 合作俱乐部 / 承接商家).
+                    PartnerMPGroup {
+                        // pages/topic/pricing/partner/index phase (TopicPricingXcx.partnerPreviewPhase).
+                        let scopedResult = resultKey == readKey ? result : nil
+                        switch TopicPricingXcx.partnerPreviewPhase(loading: loading, inspection: scopedResult, failed: resultKey == readKey && failed) {
+                        // MP skeleton loading-label 合作信息加载中 (partner/index.wxml:21), shown as words (P10).
+                        case .loading:
+                            CYSkeleton(variant: .detail, label: "publisherPricing.loadingPartnerInformation")
+                        case .error:
+                            // MP cy-error 合作信息加载失败 (partner/index.wxml:9).
+                            // PC-B-5-1: the error state offers recovery (MP 重新加载), not a dead end.
+                            // ds-consistency r3 run 69: the kit section failure look.
+                            CYSectionFailure {
+                                Text(text("publisherPricing.partnerInfoFailed")).accessibilityIdentifier("publisher.partner.error")
+                            } actions: {
+                                Button { Task { await load(readKey) } } label: { Text("topic.retry") }
+                                    .accessibilityIdentifier("publisher.partner.retry")
+                            }
+                            .padding(vfPricingRpx(28))
+                        case .unknown:
+                            Text(verbatim: TopicPricingXcx.unknownMoney)
+                                .cyText(.body)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .padding(vfPricingRpx(28))
+                                .accessibilityIdentifier("publisher.partner.unknown")
+                        case .empty(let inspection), .ready(let inspection):
+                            let profile = inspection.profile.object ?? [:]
+                            let name = trimmed(profile["name"]?.text)
+                            let description = trimmed(profile["description"]?.text)
+                            let rows = profileRows(profile)
+                            if name.isEmpty && description.isEmpty && rows.isEmpty {
+                                // MP cy-empty 缺少合作方信息 with cta 返回上一页 (partner/index.wxml:22-23): no name and no detail items.
+                                CYEmptyState(systemImage: "person.crop.rectangle", "publisherPricing.partnerDetailsMissing",
+                                             messageIdentifier: "publisher.partner.missing",
+                                             actionTitle: "publisherPricing.goBack",
+                                             actionIdentifier: "publisher.partner.missing.back") { dismiss() }
+                            } else {
+                                // MP pr-name-row only when there is a name: name with 查看 beside it, before the profile rows (partner/index.wxml:25-32).
+                                if !name.isEmpty { partnerNameRow(name) }
+                                // MP `.pr-detail-block`: 28rpx margin + 20rpx padding; description 28rpx, key / value rows 26rpx.
+                                VStack(alignment: .leading, spacing: 0) {
+                                    if !description.isEmpty {
+                                        Text(description)
+                                            .cyText(.body)
+                                            .foregroundStyle(CYDS.Tone.text2)
+                                            .padding(.bottom, vfPricingRpx(16))
+                                    }
+                                    if description.isEmpty && rows.isEmpty {
+                                        Text(text("publisherPricing.noProfileYet"))
+                                            .cyText(.bodyCompact)
+                                            .foregroundStyle(CYDS.Tone.text3)
+                                    }
+                                    ForEach(rows, id: \.0) { key, value in
+                                        // MP onDetailTap: the address opens the map only when the profile has latitude and longitude.
+                                        if key == text("publisherPricing.address"), let url = partnerMapURL(profile) {
+                                            Link(destination: url) { partnerDetailRow(key, value, isLink: true) }
+                                                .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
+                                                .accessibilityIdentifier("publisher.partner.address")
+                                        } else {
+                                            partnerDetailRow(key, value, isLink: false)
+                                        }
+                                    }
                                 }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, vfPricingRpx(48))
+                                .padding(.top, vfPricingRpx(20))
+                                .padding(.bottom, vfPricingRpx(48))
                             }
                         }
                     }
-                }
-                // pp8: MP pr-sec 1 has no group title (the page title already names 合作俱乐部 / 承接商家); name row first.
-                if resultKey == readKey, let terms = result?.terms {
-                    Section {
-                        LabeledContent(text("publisherPricing.settlement"), value: terms.mode == 1 ? text("publisherPricing.revenueShare") : terms.mode == 2 ? text("publisherPricing.fixed") : text("publisherPricing.referral"))
-                        // MP `shareRate || 0` paints 0%. A real 0 stays 0.
-                        if terms.mode == 1 {
-                            // MP `shareRate || 0`.
-                            let raw = terms.shareRate?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                            LabeledContent(text("publisherPricing.share"), value: (raw.isEmpty ? "0" : raw) + "%")
+                    .padding(.top, vfPricingRpx(40))
+                    // MP pr-sec 2 合作条款: grey section title, the term rows, then the footnote.
+                    if resultKey == readKey, let terms = result?.terms {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(text("publisherPricing.partnershipTerms"))
+                                .cyText(.meta, weight: .semibold)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .padding(.horizontal, CYDS.Space.pageX)
+                                .padding(.bottom, vfPricingRpx(12))
+                                .accessibilityAddTraits(.isHeader)
+                            PartnerMPGroup {
+                                partnerTermRow(text("publisherPricing.settlement"), terms.mode == 1 ? text("publisherPricing.revenueShare") : terms.mode == 2 ? text("publisherPricing.fixed") : text("publisherPricing.referral"))
+                                // MP `shareRate || 0` paints 0%. A real 0 stays 0.
+                                if terms.mode == 1 {
+                                    // MP `shareRate || 0`.
+                                    let raw = terms.shareRate?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                                    partnerTermRow(text("publisherPricing.share"), (raw.isEmpty ? "0" : raw) + "%")
+                                }
+                                if terms.mode == 2 {
+                                    partnerTermRow(text("publisherPricing.fixedFee"), LocaleDisplay.yuanAmounts(in: PricingPageMoney.amount(terms.fixedFee), locale: locale) + text("publisherPricing.perPerson"))
+                                }
+                                partnerTermRow(text("publisherPricing.locked"), text("publisherPricing.whenSalesOpen"))
+                            }
+                            // MP termsFootnote (partner/index.js).
+                            Text(verbatim: partnerTermsFootnote(terms.mode))
+                                .cyText(.caption)
+                                .foregroundStyle(CYDS.Tone.text2)
+                                .padding(.horizontal, CYDS.Space.pageX)
+                                .padding(.top, vfPricingRpx(12))
                         }
-                        if terms.mode == 2 {
-                            LabeledContent(text("publisherPricing.fixedFee"), value: LocaleDisplay.yuanAmounts(in: PricingPageMoney.amount(terms.fixedFee), locale: locale) + text("publisherPricing.perPerson"))
-                        }
-                        LabeledContent(text("publisherPricing.locked"), value: text("publisherPricing.whenSalesOpen"))
-                    } header: { Text(text("publisherPricing.partnershipTerms")) } footer: {
-                        // MP termsFootnote (partner/index.js).
-                        Text(verbatim: partnerTermsFootnote(terms.mode))
+                        .padding(.top, vfPricingRpx(40))
                     }
                 }
+                if resultKey == readKey, !message.isEmpty {
+                    Text(message)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .padding(.horizontal, CYDS.Space.pageX)
+                        .padding(.top, vfPricingRpx(24))
+                }
             }
-            if resultKey == readKey, !message.isEmpty { Text(message) }
+            .padding(.bottom, vfPricingRpx(32))
         }
-        .listStyle(.insetGrouped)
+        .background(CYDS.Tone.bg.ignoresSafeArea())
         .accessibilityIdentifier("publisher.partner")
         // PC-B-5-3: title once, inline by the bar.
         .cyPageTitle(verbatim: isClub ? text("publisherPricing.partnerClub") : text("publisherPricing.hostingMerchant"))
@@ -960,26 +1046,87 @@ import SwiftUI
         .task(id: readKey) { await load(readKey) }
         .onDisappear { retire() }
     }
+    /// MP `.pr-row` (合作条款): min-height 88rpx, 28rpx side padding, label 30rpx primary, value 30rpx body colour.
+    private func partnerTermRow(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x3) {
+            Text(verbatim: label).cyText(.body).foregroundStyle(CYDS.Tone.text)
+            Spacer(minLength: CYDS.Space.x2)
+            Text(verbatim: value)
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text2)
+                .multilineTextAlignment(.trailing)
+        }
+        .padding(.horizontal, vfPricingRpx(28))
+        .frame(maxWidth: .infinity, minHeight: vfPricingRpx(88), alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+    /// MP `.pr-detail-kv`: 10rpx vertical padding, 168rpx key column (text2), value right-aligned; a map link in the info colour with a chevron.
+    private func partnerDetailRow(_ key: String, _ value: String, isLink: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x2) {
+            Text(verbatim: key)
+                .foregroundStyle(CYDS.Tone.text2)
+                .frame(minWidth: vfPricingRpx(168), alignment: .leading)
+            HStack(spacing: CYDS.Space.x1) {
+                Spacer(minLength: 0)
+                Text(verbatim: value)
+                    .foregroundStyle(isLink ? CYDS.Tone.link : CYDS.Tone.text2)
+                    .multilineTextAlignment(.trailing)
+                if isLink {
+                    Image(systemName: "chevron.right")
+                        .cyText(.caption, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.link)
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+        .cyText(.bodyCompact)
+        .padding(.vertical, vfPricingRpx(10))
+        .frame(maxWidth: .infinity, minHeight: isLink ? vfPricingRpx(88) : nil, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
     private func retire() {
         generation = UUID(); result = nil; message = ""; resultKey = nil; failed = false; loading = false
     }
     /// R7-PC-B5-2 (r1 PC-B-5-2): MP 查看 opens the club detail / merchant home; without a destination the name stands alone.
     @ViewBuilder private func partnerNameRow(_ name: String) -> some View {
         if isClub, let clubDestination {
-            NavigationLink { clubDestination(row.partnerID) } label: {
-                LabeledContent { Text("publisherPricing.viewPartner") } label: { Text(verbatim: name).font(.headline) }
-            }
+            NavigationLink { clubDestination(row.partnerID) } label: { partnerNameLabel(name, showsView: true) }
+            .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: locale.pick("查看\(name)完整主页", "View \(name)'s full profile")))
             .accessibilityIdentifier("publisher.partner.view")
         } else if !isClub, let merchantDestination {
-            NavigationLink { merchantDestination(row.partnerID) } label: {
-                LabeledContent { Text("publisherPricing.viewPartner") } label: { Text(verbatim: name).font(.headline) }
-            }
+            NavigationLink { merchantDestination(row.partnerID) } label: { partnerNameLabel(name, showsView: true) }
+            .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: locale.pick("查看\(name)完整主页", "View \(name)'s full profile")))
             .accessibilityIdentifier("publisher.partner.view")
         } else {
-            Text(verbatim: name).font(.headline)
+            partnerNameLabel(name, showsView: false)
         }
+    }
+    /// vf 12-11: MP `.pr-name-row`: name 36rpx 700 (primary) with 查看 + chevron (secondary) beside it; 28rpx 28rpx 12rpx padding.
+    private func partnerNameLabel(_ name: String, showsView: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: vfPricingRpx(20)) {
+            Text(verbatim: name)
+                .cyText(.sectionTitle, weight: .bold)
+                .foregroundStyle(CYDS.Tone.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if showsView {
+                HStack(spacing: vfPricingRpx(2)) {
+                    Text("publisherPricing.viewPartner")
+                        .cyText(.body)
+                    Image(systemName: "chevron.right")
+                        .cyText(.caption, weight: .semibold)
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(CYDS.Tone.text2)
+                .frame(minHeight: vfPricingRpx(88))
+            }
+        }
+        .padding(.horizontal, vfPricingRpx(28))
+        .padding(.top, vfPricingRpx(28))
+        .padding(.bottom, vfPricingRpx(12))
+        .contentShape(Rectangle())
     }
     private func load(_ key: ReadKey) async {
         guard !Task.isCancelled else { return }
@@ -1274,6 +1421,64 @@ enum PublisherLifecycleCopy {
         case .notSent: return zh ? "未发送。授权关闭或审阅已过期。" : "Not sent. Authorization is disabled or review expired."
         case .unknown: return zh ? "结果未知。请核对服务器状态，勿重复提交。" : "Outcome unknown. Check server state; do not resubmit."
         }
+    }
+}
+
+/// vf 12-11: MP rpx → pt (rpx × 375 / 750 on the reference width; the MP token lane scales it per screen).
+fileprivate func vfPricingRpx(_ value: CGFloat) -> CGFloat { value * 0.5 }
+
+/// vf 12-11: MP `.pg-card` (pages/topic/pricing/index.wxss): 28rpx padding, `--cy-radius-lg`, `--cy-color-bg-surface`,
+/// the `.pg-title` (body 600, primary text) inside the card, 32rpx page gutter.
+private struct PricingMPCard<Content: View>: View {
+    private let title: LocalizedStringKey?
+    private let content: Content
+
+    init(_ title: LocalizedStringKey? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: vfPricingRpx(20)) {
+            if let title {
+                Text(title)
+                    .cyText(.body, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+            }
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(vfPricingRpx(28))
+        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .padding(.horizontal, CYDS.Space.pageX)
+    }
+}
+
+/// vf 12-11: MP `.pr-group` (partner/index.wxss over pr-settings.wxss): `--cy-bg-card`, `--cy-radius-lg`, 12rpx padding, 32rpx gutter.
+private struct PartnerMPGroup<Content: View>: View {
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { content }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(vfPricingRpx(12))
+            .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            .padding(.horizontal, CYDS.Space.pageX)
+    }
+}
+
+/// vf 12-11: MP `.pg-reference`: 20rpx padding on `--cy-color-bg-surface-subtle`, `--cy-radius-md`, full card width.
+private struct PricingReferenceBox: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(vfPricingRpx(20))
+            .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+            .padding(.top, vfPricingRpx(4))
     }
 }
 
