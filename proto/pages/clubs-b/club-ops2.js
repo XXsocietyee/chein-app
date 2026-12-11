@@ -212,7 +212,7 @@
         ${B.sec('对成员执行')}<div class="clubs-b-card">
           ${B.row({ title: '选择成员', value: m ? m.name : '未选择', on: { sheet: 'member' } })}
           ${B.row({ title: '选择期限', value: DUR[GV.dur], on: { sheet: 'dur' } })}
-          <div class="clubs-b-row${m ? '' : ' dis'}"${m ? ' data-sheet="ban"' : ''} role="button" tabindex="0" aria-disabled="${!m}"><div class="tx"><b>封禁原因</b></div><span class="v danger">填写原因并封禁</span></div>
+          <div class="clubs-b-row" style="${m ? '' : 'opacity:.45'}"${m ? ' data-sheet="ban"' : ' data-toast="先选择一位成员"'} role="button" tabindex="0" aria-disabled="${!m}"><div class="tx"><b>封禁原因</b></div><span class="v danger">填写原因并封禁</span></div>
           ${owner ? `<div class="clubs-b-row" data-sheet="transfer" role="button" tabindex="0"><div class="tx"><b>转让主理人</b><span>转让后你将失去主理人权限</span></div><span class="v warn">选择成员</span></div>` : ''}
         </div>
         <div class="clubs-b-sec"><span>平台</span></div><div class="clubs-b-card">${B.row({ title: '向平台举报成员', on: { state: 'report' } })}${B.row({ title: '对封禁提出申诉', on: { state: 'appeal' } })}</div>
