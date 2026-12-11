@@ -37,32 +37,10 @@ import UIKit
             if let monogram, showsMonogram {
                 monogramDisc(monogram)
             } else {
-                ZStack {
-                    if !locked {
-                        CYAmbientGlow(color: spec.color, radius: 54, opacity: 0.28)
-                    }
-                    BoundedMediaThumbnail(url: url) {
-                        tactileFallbackDisc
-                    }
-                    .clipShape(Circle())
-                    .overlay(
-                        Circle()
-                            .strokeBorder(
-                                LinearGradient(
-                                    colors: locked
-                                        ? [CYDS.Tone.hairline, CYDS.Tone.raised]
-                                        : [spec.color.opacity(0.95), Color.white.opacity(0.60), spec.color.opacity(0.35)],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                ),
-                                lineWidth: locked ? 1 : 2
-                            )
-                    )
-                    .overlay(
-                        Circle()
-                            .inset(by: 3)
-                            .strokeBorder(CYDS.Tone.hairline, lineWidth: 0.5)
-                    )
+                // vf 12-11 (MP badge-wall `.bw-medal__img` aspectFit, `.bw-medal.is-locked` grayscale): the server art alone —
+                // no ambient glow and no metallic rings (the MP draws neither); the fallback disc stays round.
+                BoundedMediaThumbnail(url: url) {
+                    tactileFallbackDisc
                 }
                 .cyLockedArt(locked)
             }
@@ -80,8 +58,9 @@ import UIKit
                     ? AnyShapeStyle(CYDS.Tone.text.opacity(0.05))
                     : AnyShapeStyle(RadialGradient(colors: [glaze.0, glaze.1], center: UnitPoint(x: 0.32, y: 0.28), startRadius: 1, endRadius: 48))
             )
+            // vf 12-11: MP `.bw-medal__mono-char` 76rpx bold (≈ 40 pt at 390 pt) → the largest semantic style.
             Text(verbatim: monogram.text)
-                .font(.title.bold())
+                .font(.largeTitle.bold())
                 .foregroundStyle(locked ? CYDS.Tone.text.opacity(0.36) : CYCollectiblePalette.enamelIvory)
                 .minimumScaleFactor(0.5)
         }

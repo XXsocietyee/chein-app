@@ -44,13 +44,125 @@ struct ObjectBadgeWallParityHeader: View {
         }
     }
     private func ring(_ summary: ObjectBadgeWallSummary) -> some View {
-        ZStack {
-            CYAmbientGlow(color: CYCollectiblePalette.gold, radius: 76, opacity: 0.28)
-                .frame(width: 140, height: 140)
-            CYAlbumProgressRing(value: summary.unlocked, total: summary.total, size: 84,
-                                // MP badge-wall wxml:16 aria-label
-                                accessibilityLabel: Text("objects.badge.ring.a11y \(summary.unlocked) \(summary.total)"))
+        // vf 12-11 (MP badge-wall `.bw-ring`): the 24-dot count ring, no glow behind it.
+        ObjectBadgeDotRing(unlocked: summary.unlocked, total: summary.total)
+            // MP badge-wall wxml:16 aria-label
+            .accessibilityLabel(Text("objects.badge.ring.a11y \(summary.unlocked) \(summary.total)"))
+    }
+}
+
+/// vf 12-11 — MP badge-wall (subpackageP3/pages/badge-wall/index/index.wxss, `.alb-light` block) metrics, rpx → pt at the
+/// 390 pt reference width (× 0.52). Colours are the nearest design-system tones (category tracks follow index.js CAT_META).
+/// vf 12-11 — MP badge-3d (subpackageP3/pages/badge-3d/index.wxss) metrics, rpx → pt at the 390 pt width.
+enum ObjectBadge3DMP {
+    /// `.b3__sub` margin-top 10rpx.
+    static let subGap: CGFloat = 5
+    /// `.b3__hint` margin 23rpx 0 46rpx.
+    static let hintTop: CGFloat = 12
+    static let hintBottom: CGFloat = 24
+}
+
+enum ObjectBadgeWallMP {
+    /// `.bw-card` border-radius 28rpx.
+    static let cardRadius: CGFloat = 14.5
+    /// `.alb-light .bw-medal` 76% of the card.
+    static let medalShare: CGFloat = 0.76
+    /// `.bw-card` rotate(∓1.5deg).
+    static let tilt: Double = 1.5
+    /// `.bw-card.is-focus` 4rpx ring.
+    static let focusRing: CGFloat = 2
+    /// `.alb-light .bw-cell__name` margin-top var(--cy-space-3) 24rpx.
+    static let nameGap: CGFloat = 12.5
+    /// `.bw-cell__meta` margin-top var(--cy-space-1) 8rpx.
+    static let metaGap: CGFloat = 4
+    /// `.alb-light .bw-cell` padding var(--cy-space-2) 16rpx sides/top, var(--cy-space-5) 48rpx bottom; `.bw-grid` 16rpx sides.
+    static let cellTop: CGFloat = 8
+    static let cellBottom: CGFloat = 25
+    static let columnGap: CGFloat = 16
+    static let gridInset: CGFloat = 16
+    /// `.alb-light .bw-list-h` padding 32rpx top / 8rpx bottom, 22rpx caption at weight 650.
+    static let headerTop: CGFloat = 16.5
+    static let headerBottom: CGFloat = 4
+    /// `.bw-sum` padding 8rpx top / 16rpx bottom.
+    static let summaryTop: CGFloat = 4
+    static let summaryBottom: CGFloat = 8
+
+    /// index.js `itemToBadge` rarity (the identity category track) / medals and achievements = 1.
+    static func track(_ badge: ProfileBadgeSelection) -> Int {
+        switch badge {
+        case .identity(let value): return ObjectBadgePresentation.track(category: value.category)
+        case .medal: return 1
         }
+    }
+    /// `.bw-card--0…4` (探索 blue / 创造 warm grey / 组织 apricot / 连接 teal / 共创 pink, ≈ .16 on the dark page) and
+    /// `.bw-card.is-locked` rgba(255,255,255,.06).
+    static func cardTint(_ badge: ProfileBadgeSelection) -> Color {
+        if badge.isLocked { return CYDS.Tone.text.opacity(0.06) }
+        switch track(badge) {
+        case 0: return CYDS.Tone.info.opacity(0.16)
+        case 1: return CYDS.Tone.text.opacity(0.12)
+        case 2: return CYDS.Tone.warning.opacity(0.16)
+        case 3: return Color.teal.opacity(0.16)
+        default: return CYDS.Tone.danger.opacity(0.16)
+        }
+    }
+    /// Sheet `.bw-sh-rar` colour: CAT_META css (success / text-secondary / warning / text-tertiary) and danger for 共创.
+    static func categoryInk(_ badge: ProfileBadgeSelection) -> Color {
+        switch track(badge) {
+        case 0: return CYDS.Tone.success
+        case 1: return CYDS.Tone.text2
+        case 2: return CYDS.Tone.warning
+        case 3: return CYDS.Tone.text3
+        default: return CYDS.Tone.danger
+        }
+    }
+}
+
+/// vf 12-11 — MP badge-wall `.bw-sum` / `.bw-ring` (index.js `ringOf`, wxss `.bw-ring` … `.bw-ring__t`): 24 dots on a
+/// 168rpx ring (dot centres at 46% of the radius box, 10rpx dots), the lit share `round(24 × lit / total)` turns red one
+/// dot after another (45 ms apart, 0.2 s each); the count sits in the middle over 「共 N」. rpx → pt at the 390 pt width.
+struct ObjectBadgeDotRing: View {
+    let unlocked: Int
+    let total: Int
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var isOn = false
+    static let dotCount = 24
+    /// `.bw-ring` 168rpx.
+    private var side: CGFloat { typeSize.isAccessibilitySize ? 120 : 87 }
+    /// `.bw-dot` 10rpx.
+    private let dot: CGFloat = 5
+    private var litCount: Int {
+        guard total > 0 else { return 0 }
+        return Int((Double(Self.dotCount * max(0, unlocked)) / Double(total)).rounded())
+    }
+    var body: some View {
+        ZStack {
+            ForEach(0..<Self.dotCount, id: \.self) { index in
+                let angle = Double(index) / Double(Self.dotCount) * 2 * Double.pi - Double.pi / 2
+                let lit = isOn && index < litCount
+                Circle()
+                    // `.bw-dot` rgba(255,255,255,.18); `.is-lit` mymind red (the system red here) at scale 1.15.
+                    .fill(lit ? CYDS.Tone.danger : CYDS.Tone.text.opacity(0.18))
+                    .frame(width: dot, height: dot)
+                    .scaleEffect(lit ? 1.15 : 1)
+                    .offset(x: CGFloat(cos(angle)) * side * 0.46, y: CGFloat(sin(angle)) * side * 0.46)
+                    .cyMotion(.smooth, value: lit)
+            }
+            VStack(spacing: 3) {
+                // `.bw-ring__n` 52rpx semibold; `.bw-ring__t` 20rpx text-tertiary.
+                Text(verbatim: "\(unlocked)")
+                    .cyText(.pageTitle, weight: .semibold)
+                    .monospacedDigit()
+                    .foregroundStyle(CYDS.Tone.text)
+                Text("collection.ofTotal \(total)")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+            }
+            .minimumScaleFactor(0.6)
+        }
+        .frame(width: side, height: side)
+        .onAppear { isOn = true }
+        .accessibilityElement(children: .ignore)
     }
 }
 
@@ -361,12 +473,14 @@ enum ObjectBadgeShowroomMode: Equatable {
                     media: effectiveMedia
                 )
                 // MP wxml:32 renderState === 'fallback': the status line is 静态预览 (not a 3D / static toggle).
+                // vf 12-11 (MP `.b3__hint`): 23rpx, tertiary, 23rpx above and 46rpx + safe area below.
                 .safeAreaInset(edge: .bottom) {
                     Text("badge3d.toggle.static")
-                        .cyText(.meta)
+                        .cyText(.caption)
                         .foregroundStyle(CYColor.textTertiary)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, CYSpacing.sm)
+                        .padding(.top, ObjectBadge3DMP.hintTop)
+                        .padding(.bottom, ObjectBadge3DMP.hintBottom)
                         .accessibilityIdentifier("objects.badge3d.staticPreview")
                 }
             } else if mode == .threeD, let scene {
@@ -376,7 +490,7 @@ enum ObjectBadgeShowroomMode: Equatable {
                         .frame(maxWidth: .infinity, minHeight: 320, maxHeight: .infinity)
                         .accessibilityLabel(Text(verbatim: parameters.name))
                         .accessibilityIdentifier("objects.badge.turntable")
-                    VStack(spacing: CYSpacing.xs) {
+                    VStack(spacing: ObjectBadge3DMP.subGap) {
                         // B3D-5: MP name 34rpx bold, sub 23rpx. G8-C: MP badge-3d wxml:29 leaves the name out when it is
                         // only the 徽章 placeholder (the bar title already says it).
                         if let shownName = ObjectBadgeShowroomView.shownName(parameters.name) {
@@ -435,7 +549,8 @@ enum ObjectBadgeShowroomMode: Equatable {
         // The MP falls back to the static image on its own and says 静态预览. There is no 3D / static toggle.
         // B3D-3: inline title 徽章 (MP header); the badge name stays under the stage.
         .cyPlainPlayer()
-        .cyLargePageTitle("badge3d.title")
+        // vf 12-11 (MP `.b3__head`): 徽章 centred in the bar.
+        .cyPageTitle("badge3d.title")
         .task(id: "\(expectedScope.uuidString):\(parameters.image):\(parameters.name)") {
             guard !showsMissingParameter else { return }
             await loadShowroom()

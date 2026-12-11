@@ -39,8 +39,10 @@ struct RoamRouteThumbView: View {
         }
         .mapStyle(.standard(pointsOfInterest: .excludingAll))
         .allowsHitTesting(false)
-        .frame(height: 180)
-        .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+        // vf 12-11: MP `.rc__map` 686×360rpx (187 pt on a 390 pt screen) fills the RunCard top edge to edge; the
+        // card's own radius-lg clip rounds it, so the thumb keeps square corners.
+        .frame(height: 187)
+        .clipped()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("roam.experience.routeSketch"))
     }

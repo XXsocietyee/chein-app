@@ -31,7 +31,8 @@ struct ProfileBadgesView: View {
     private var signIn: (() -> Void)? { rootSignIn.signedOutAction(fallback: rootTabSwitch) }
     private var columns: [GridItem] {
         let count = dynamicTypeSize.isAccessibilitySize ? 1 : 2
-        return Array(repeating: GridItem(.flexible(), spacing: CYSpacing.md, alignment: .top), count: count)
+        // vf 12-11: MP `.alb-light .bw-cell` 16rpx side padding → 16 pt between the two columns.
+        return Array(repeating: GridItem(.flexible(), spacing: ObjectBadgeWallMP.columnGap, alignment: .top), count: count)
     }
 
     var body: some View {
@@ -91,12 +92,16 @@ struct ProfileBadgesView: View {
         return ZStack {
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: CYSpacing.xxl) {
-                        CYAlbumProgressRing(value: summary.unlocked, total: summary.total,
-                                            accessibilityLabel: Text(verbatim: ChannelCopy.text("已点亮 \(summary.unlocked) 枚，共 \(summary.total) 枚",
-                                                                                                "\(summary.unlocked) of \(summary.total) badges unlocked",
-                                                                                                locale: locale)))
-                            .frame(maxWidth: .infinity)
+                    VStack(alignment: .leading, spacing: 0) {
+                        // vf 12-11 (MP `.bw-sum`): the 24-dot ring on the left at the page margin, nothing beside it.
+                        ObjectBadgeDotRing(unlocked: summary.unlocked, total: summary.total)
+                            .accessibilityLabel(Text(verbatim: ChannelCopy.text("已点亮 \(summary.unlocked) 枚，共 \(summary.total) 枚",
+                                                                                "\(summary.unlocked) of \(summary.total) badges unlocked",
+                                                                                locale: locale)))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, CYDS.Space.pageX)
+                            .padding(.top, ObjectBadgeWallMP.summaryTop)
+                            .padding(.bottom, ObjectBadgeWallMP.summaryBottom)
                             .accessibilityIdentifier("profile.badges.ring")
                         if !groups.lit.isEmpty {
                             section("profile.badges.unlocked", slots: groups.lit, focused: focused, identifier: "profile.badges.section.lit")
@@ -105,7 +110,7 @@ struct ProfileBadgesView: View {
                             section("profile.badges.notUnlocked", slots: groups.locked, focused: focused, identifier: "profile.badges.section.locked")
                         }
                     }
-                    .padding(.vertical, CYSpacing.lg)
+                    .padding(.bottom, CYDS.Space.x6)
                 }
                 .onAppear { reveal(focused, proxy: proxy) }
                 .onChange(of: wall) { _, _ in reveal(focused, proxy: proxy) }
@@ -122,29 +127,34 @@ struct ProfileBadgesView: View {
     }
 
     private func section(_ title: LocalizedStringKey, slots: [BadgeSlot], focused: String?, identifier: String) -> some View {
-        VStack(alignment: .leading, spacing: CYSpacing.sm) {
+        VStack(alignment: .leading, spacing: 0) {
+            // vf 12-11 (MP `.alb-light .bw-list-h`): caption, weight 650, text-tertiary, page margin (system letter spacing:
+            // the .08em tracking is left to the design-system rule).
             Text(title)
-                .cyText(.meta)
-                .foregroundStyle(CYColor.textSecondary)
+                .cyText(.caption, weight: .semibold)
+                .foregroundStyle(CYDS.Tone.text3)
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.top, ObjectBadgeWallMP.headerTop)
+                .padding(.bottom, ObjectBadgeWallMP.headerBottom)
+                .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(identifier)
-            LazyVGrid(columns: columns, spacing: CYSpacing.md) {
-                ForEach(slots) { slot in
+            // vf 12-11 (MP `.bw-grid` / `.bw-cell`): two cells a row, 16rpx grid inset + 16rpx cell padding, 48rpx under each.
+            LazyVGrid(columns: columns, spacing: 0) {
+                ForEach(Array(slots.enumerated()), id: \.element.id) { index, slot in
                     Button { open(slot) } label: {
-                        ObjectBadgeWallBadgeLabel(badge: slot.badge, accentIndex: stableAccent(slot))
-                            .overlay {
-                                if slot.id == focused {
-                                    RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-                                        .strokeBorder(CYColor.selection, lineWidth: 2)
-                                }
-                            }
+                        ObjectBadgeWallBadgeLabel(badge: slot.badge, accentIndex: stableAccent(slot),
+                                                  tilt: index.isMultiple(of: 2) ? -ObjectBadgeWallMP.tilt : ObjectBadgeWallMP.tilt,
+                                                  focused: slot.id == focused)
                             .opacity(fly?.id == slot.id ? 0 : 1)
                     }
                     .cyPressable()
+                    .padding(.top, ObjectBadgeWallMP.cellTop)
+                    .padding(.bottom, ObjectBadgeWallMP.cellBottom)
                     .accessibilityIdentifier(slot.id)
                 }
             }
+            .padding(.horizontal, ObjectBadgeWallMP.gridInset)
         }
-        .padding(.horizontal, CYSpacing.pageHorizontal)
     }
 
     private func flyOverlay(_ slot: BadgeSlot) -> some View {
@@ -152,11 +162,15 @@ struct ProfileBadgesView: View {
         return ZStack {
             Button { closeFly() } label: { CYColor.bgOverlay.ignoresSafeArea() }
                 .buttonStyle(.plain)
-            VStack(spacing: CYSpacing.md) {
+            // vf 12-11 (MP `.bw-fly`): the pin at 72% of the width, then the name (40rpx, 600, white) over the meta
+            // (24rpx, 70% white), 6rpx apart.
+            VStack(spacing: CYSpacing.xl) {
                 flyArt(slot, name: name)
-                VStack(spacing: CYSpacing.xxs) {
-                    Text(verbatim: name).cyText(.pageTitle).foregroundStyle(CYColor.textPrimary).multilineTextAlignment(.center)
-                    Text(verbatim: flyMeta(slot.badge)).cyText(.meta).foregroundStyle(CYColor.textSecondary).multilineTextAlignment(.center)
+                VStack(spacing: 3) {
+                    Text(verbatim: name).cyText(.sheetTitle, weight: .semibold).foregroundStyle(CYDS.Tone.text).multilineTextAlignment(.center)
+                    Text(verbatim: flyMeta(slot.badge)).cyText(.meta).foregroundStyle(CYDS.Tone.text.opacity(0.7)).multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, CYSpacing.xxxl)
                 }
             }
             .padding(.horizontal, CYSpacing.pageHorizontal)
@@ -169,7 +183,8 @@ struct ProfileBadgesView: View {
     @ViewBuilder private func flyArt(_ slot: BadgeSlot, name: String) -> some View {
         let art = ObjectBadgeTileArtwork(url: slot.badge.image, locked: slot.badge.isLocked, accentIndex: stableAccent(slot))
             .aspectRatio(1, contentMode: .fit)
-            .padding(.horizontal, CYSpacing.xxxl)
+            // MP `openFly`: size = 72% of the window width.
+            .containerRelativeFrame(.horizontal) { length, _ in length * 0.72 }
         if let parameters = showroomQuery(slot.badge) {
             NavigationLink {
                 ObjectBadgeShowroomView(parameters: parameters, expectedScope: showroomScope,
@@ -383,25 +398,53 @@ struct ProfileBadgeDetailView: View {
         sheet.modifier(BadgeDetailChrome(badge: badge, reader: reader, expectedIdentity: expectedIdentity, media: media))
     }
 
+    /// vf 12-11 (MP badge-wall `.bw-sheet`, the cy-scene-sheet look): the name heads the sheet (bar title), then the
+    /// category pill (caption, 1rpx border in the category ink), the statement (body, 80% white, 1.6 leading) and the
+    /// record card (the raised player card, 32rpx radius, 96rpx rows split by a hairline): 获得时间, then
+    /// 如何点亮 / 获得条件 stacked when the badge has one. This sheet only opens for a badge with no image and no pin,
+    /// so — as in the MP — no art is drawn in it.
     private var sheet: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CYSpacing.lg) {
-                ObjectBadgeTileArtwork(url: badge.image, locked: badge.isLocked)
-                    .frame(width: CYSpacing.jumbo * 2, height: CYSpacing.jumbo * 2)
-                    .frame(maxWidth: .infinity)
-                Text(verbatim: title).cyText(.pageTitle).foregroundStyle(CYColor.textPrimary).frame(maxWidth: .infinity, alignment: .leading)
-                Text(verbatim: tier).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: tier)
+                    .cyText(.caption)
+                    .foregroundStyle(ObjectBadgeWallMP.categoryInk(badge))
+                    .padding(.horizontal, ProfileBadgeSheetMP.pillX)
+                    .padding(.vertical, ProfileBadgeSheetMP.pillY)
+                    .overlay(Capsule().strokeBorder(ObjectBadgeWallMP.categoryInk(badge), lineWidth: CYDS.Size.hairline))
+                    .padding(.bottom, ProfileBadgeSheetMP.pillBottom)
                 if !description.isEmpty {
-                    Text(verbatim: description).cyText(.body).foregroundStyle(CYColor.textPrimary)
+                    Text(verbatim: description)
+                        .cyText(.bodyCompact)
+                        .foregroundStyle(CYDS.Tone.text.opacity(0.8))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, ProfileBadgeSheetMP.descBottom)
                 }
-                VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                    labeled("profile.badges.obtained", value: obtained)
+                VStack(spacing: 0) {
+                    HStack(spacing: CYDS.Space.x3) {
+                        Text("profile.badges.obtained").cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text)
+                        Spacer(minLength: 0)
+                        Text(verbatim: obtained).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text.opacity(0.8))
+                            .multilineTextAlignment(.trailing)
+                    }
+                    .frame(minHeight: ProfileBadgeSheetMP.rowHeight)
                     if !condition.isEmpty {
-                        labeled(verbatim: conditionLabel, value: condition)
+                        Rectangle().fill(CYDS.Tone.hairline).frame(height: CYDS.Size.hairline)
+                        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                            Text(verbatim: conditionLabel).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text)
+                            Text(verbatim: condition).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text.opacity(0.8))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: ProfileBadgeSheetMP.rowHeight, alignment: .leading)
+                        .padding(.vertical, ProfileBadgeSheetMP.wideRowY)
                     }
                 }
+                .padding(.horizontal, ProfileBadgeSheetMP.cardX)
+                .background(CYDS.Tone.raised, in: RoundedRectangle(cornerRadius: ProfileBadgeSheetMP.cardRadius, style: .continuous))
             }
-            .padding(CYSpacing.lg)
+            .padding(.horizontal, CYDS.Space.pageX)
+            .padding(.top, CYDS.Space.x2)
+            .padding(.bottom, ProfileBadgeSheetMP.bodyBottom)
         }
         .cyPageTitle(verbatim: title)
         .themeDomain(.player)
@@ -456,18 +499,6 @@ struct ProfileBadgeDetailView: View {
         badge.isLocked ? ChannelCopy.text("如何点亮", "How to unlock", locale: locale)
             : ChannelCopy.text("获得条件", "How it was earned", locale: locale)
     }
-
-    private func labeled(_ key: LocalizedStringKey, value: String) -> some View {
-        LabeledContent { Text(verbatim: value).cyText(.body).foregroundStyle(CYColor.textPrimary) } label: {
-            Text(key).cyText(.meta).foregroundStyle(CYColor.textSecondary)
-        }
-    }
-
-    private func labeled(verbatim key: String, value: String) -> some View {
-        LabeledContent { Text(verbatim: value).cyText(.body).foregroundStyle(CYColor.textPrimary) } label: {
-            Text(verbatim: key).cyText(.meta).foregroundStyle(CYColor.textSecondary)
-        }
-    }
 }
 
 private struct BadgeDetailChrome: ViewModifier {
@@ -482,4 +513,22 @@ private struct BadgeDetailChrome: ViewModifier {
             content
         }
     }
+}
+
+/// vf 12-11 — MP badge-wall `.bw-sh-*` metrics (rpx → pt at the 390 pt width, × 0.52).
+private enum ProfileBadgeSheetMP {
+    /// `.bw-sh-rar` padding 4rpx 14rpx; margin-bottom var(--cy-space-3) 24rpx.
+    static let pillX: CGFloat = 7
+    static let pillY: CGFloat = 2
+    static let pillBottom: CGFloat = 12.5
+    /// `.bw-sh-desc` margin-bottom var(--cy-space-4) 32rpx.
+    static let descBottom: CGFloat = 16.5
+    /// `.bw-sh-meta` padding 0 var(--cy-space-4); radius --cy-comp-sheet-history-card-radius 32rpx.
+    static let cardX: CGFloat = 16.5
+    static let cardRadius: CGFloat = 16.5
+    /// `.bw-sm` min-height 96rpx; `.bw-sm--wide` padding var(--cy-space-3-5) 28rpx 0.
+    static let rowHeight: CGFloat = 50
+    static let wideRowY: CGFloat = 14.5
+    /// `.bw-sh-body` bottom padding 48rpx.
+    static let bodyBottom: CGFloat = 25
 }
