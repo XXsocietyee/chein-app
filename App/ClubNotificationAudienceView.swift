@@ -142,19 +142,24 @@ struct ClubNotificationAudienceOption: Identifiable, Equatable {
             }
             if isCurrent(), let permit, let options = model.accepted(expected, access: access) {
                 // Not from a session: the three 本场 rows are omitted entirely (notify/index.js hidden).
-                ForEach(options.filter { !$0.needsActivity }) { option in
-                    Button {
-                        guard canEdit(), isCurrent(), model.canSelect(option.id, snapshotID: snapshot, permit: permit, access: access) else { return }
-                        if selection != option.id {
-                            selection = option.id
-                            CYHaptics.selection.play()
+                // vf 12-11 (MP notify .ds-card > .row): one list, rows split by a hairline, no stack gap between them.
+                let shown = options.filter { !$0.needsActivity }
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(shown.enumerated()), id: \.element.id) { index, option in
+                        if index > 0 { Divider() }
+                        Button {
+                            guard canEdit(), isCurrent(), model.canSelect(option.id, snapshotID: snapshot, permit: permit, access: access) else { return }
+                            if selection != option.id {
+                                selection = option.id
+                                CYHaptics.selection.play()
+                            }
+                        } label: {
+                            audienceRow(option)
                         }
-                    } label: {
-                        audienceRow(option)
+                        .disabled(!canEdit() || !option.enabled)
+                        .accessibilityAddTraits(selection == option.id ? .isSelected : [])
+                        .accessibilityIdentifier("club.audience.choice." + option.id)
                     }
-                    .disabled(!canEdit() || !option.enabled)
-                    .accessibilityAddTraits(selection == option.id ? .isSelected : [])
-                    .accessibilityIdentifier("club.audience.choice." + option.id)
                 }
             }
             if isCurrent(), permit != nil, let failure = model.failure, failure != .forbidden {
@@ -205,16 +210,19 @@ struct ClubNotificationAudienceOption: Identifiable, Equatable {
     }
     private func audienceRow(_ option: ClubNotificationAudienceOption) -> some View {
         let selected = selection == option.id
-        return HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
+        // vf 12-11 (MP .row): 26rpx vertical padding, 20rpx gap; `.row-title` body primary, `.row-desc` caption tertiary
+        // space-1 under it; `.row-count` caption tertiary with space-2 after it; `.row-value` label tertiary, brand 700 when on.
+        return HStack(alignment: .center, spacing: ClubMP.rpx(20)) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                 Text(LocalizedStringKey("club.gov.choice." + option.id))
-                    .foregroundStyle(CYDS.Tone.text)
+                    .cyText(.body)
+                    .foregroundStyle(CYColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 // Hint only when this session exists and the role cannot notify it (index.js hint).
                 if !option.enabled, !option.needsActivity, ClubNotificationAudienceReadModel.eventAudienceIDs.contains(option.id) {
                     ClubOpsJoinNotifyCopy.text("clubOpsJN.notify.eventDenied")
                         .cyText(.caption)
-                        .foregroundStyle(CYDS.Tone.text3)
+                        .foregroundStyle(CYColor.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -223,12 +231,14 @@ struct ClubNotificationAudienceOption: Identifiable, Equatable {
                 ClubOpsJoinNotifyCopy.people(count)
                     .cyText(.caption, monospacedDigit: true)
                     .foregroundStyle(CYColor.textTertiary)
+                    .padding(.trailing, CYDS.Space.x2)
             }
             // MP wxml row-value: 已选 / 选择.
             Text(selected ? LocalizedStringKey("club.rolePicker.selected") : LocalizedStringKey("poll.choose"))
                 .cyText(.label, weight: selected ? .bold : .regular)
                 .foregroundStyle(selected ? CYColor.brand : CYColor.textTertiary)
         }
+        .padding(.vertical, ClubMP.rpx(26))
         .opacity(option.enabled ? 1 : 0.45)
         .contentShape(Rectangle())
     }

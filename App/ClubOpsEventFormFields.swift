@@ -20,17 +20,20 @@ import SwiftUI
                     .cyText(.caption).foregroundStyle(CYDS.Tone.text3)
             }
         } else if operation == .createSeries {
-            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+            // vf 12-11 (MP `.section-note` / `.field-label-value`): caption tertiary notes.
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                 Text("clubOpsEvent.recurrence.note", tableName: "ClubOpsEvent")
-                    .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                    .cyText(.caption).foregroundStyle(CYDS.Tone.text3)
                 Text("clubOpsEvent.refundAnchor", tableName: "ClubOpsEvent")
-                    .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                    .cyText(.caption).foregroundStyle(CYDS.Tone.text3)
             }
-            // CLB-G15 (MP event-ops wxml:199): the selected topic cannot take online payment for priced sessions.
+            // CLB-G15 (MP event-ops wxml:200 `.section-note--warning`): the selected topic cannot take online payment
+            // for priced sessions — a warning-colour caption, no glyph.
             if let notice = topicFact?.paymentNotice, !notice.isEmpty {
-                Label("club.eventOps.paymentNotice", systemImage: "exclamationmark.triangle")
-                    .cyText(.meta)
+                Text("club.eventOps.paymentNotice")
+                    .cyText(.caption)
                     .foregroundStyle(CYColor.warningText)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("clubOpsEvent.paymentNotice")
             }
             // CLB-r10-nat-event-ops-04: 容量 and 候补 are their own Section (ClubOpsEventCapacitySection).
@@ -48,10 +51,8 @@ import SwiftUI
     private var capacityInvalid: Bool { ClubOpsEventInput.capacityInvalid(capacity) }
     var body: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-            Text("clubOpsEvent.section.capacity", tableName: "ClubOpsEvent")
-                .cyText(.meta, weight: .semibold)
-                .foregroundStyle(CYDS.Tone.text2)
-                .padding(.horizontal, CYDS.Space.x1)
+            // vf 12-11 (MP event-ops wxml:252 `.section-title`): 容量与候补 is a 36 rpx / 800 section title.
+            ClubOpsEventMPSectionTitle(text: Text("clubOpsEvent.section.capacity", tableName: "ClubOpsEvent"))
             if showsCapacity {
                 CYRevolutField(
                     label: appLocalized("club.gov.field.capacity", locale: locale),
@@ -70,15 +71,22 @@ import SwiftUI
                 Text("clubOpsEvent.capacity.help", tableName: "ClubOpsEvent")
                     .cyText(.caption)
                     .foregroundStyle(CYDS.Tone.text3)
-                    .padding(.horizontal, CYDS.Space.x1)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Toggle("club.gov.field.waitlistEnabled", isOn: $waitlist)
-                .foregroundStyle(CYDS.Tone.text)
-                .padding(.horizontal, CYDS.Space.x4)
-                .padding(.vertical, CYDS.Space.x3)
-                .frame(minHeight: 58)
-                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+            // vf 12-11 (MP event-ops wxss `.switch-row`): no card — a 100 rpx row under a hairline, 4 rpx sides, the
+            // body-size bold 满员后开启候补 and the switch, 24 rpx below the field above.
+            VStack(spacing: 0) {
+                Divider().overlay(CYDS.Tone.hairline)
+                Toggle(isOn: $waitlist) {
+                    Text("club.gov.field.waitlistEnabled")
+                        .cyText(.bodyCompact, weight: .bold)
+                        .foregroundStyle(CYDS.Tone.text)
+                }
+                .padding(.horizontal, ClubMP.rpx(4))
+                .frame(minHeight: ClubMP.rpx(100))
                 .accessibilityIdentifier("club.gov.input.waitlistEnabled")
+            }
+            .padding(.top, CYDS.Space.x1)
         }
         .padding(.horizontal, CYDS.Space.pageX)
     }

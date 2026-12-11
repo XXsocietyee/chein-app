@@ -18,7 +18,8 @@ struct ClubOpsJoinRequestsIntro: View {
                 Text("clubOpsJN.join.intro.pending \(pending)", tableName: "ClubOpsJoinNotify")
             }
         }
-        .cyText(.meta).foregroundStyle(.secondary)
+        // vf 12-11 (MP join-requests wxss:7 `.intro`): label 24 rpx, --cy-text-secondary (= text tertiary).
+        .cyText(.meta).foregroundStyle(CYDS.Tone.text3)
         .accessibilityIdentifier("clubOpsJN.join.intro")
     }
 }
@@ -38,16 +39,39 @@ struct ClubOpsJoinRequestMessage: View {
     let request: ClubManagementRequest
     var body: some View {
         if let quote = ClubOpsJoinRequestPresentation.quotedMessage(request.joinMessage) {
+            // vf 12-11 (MP join-requests wxss:22-26 `.request-message`): full-width body 28 rpx in the primary text
+            // colour, leading-normal, no bubble behind it; the card gives it 16 rpx above.
             Text(verbatim: quote)
-                .cyText(.meta)
-                .foregroundStyle(CYDS.Tone.text2)
-                .lineLimit(3)
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.text)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CYDS.Space.x2)
-                .padding(.vertical, CYDS.Space.x1)
-                .background(CYDS.Tone.raised.opacity(0.6), in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("clubOpsJN.join.message.\(request.id)")
         }
+    }
+}
+
+/// vf 12-11 (MP join-requests wxss:29-34 `.request-btn`): the 拒绝 / 通过 row buttons. 88 rpx tall, 32 rpx side
+/// padding, radius 24 rpx (`--cy-radius-md`), label 24 rpx. 拒绝 is the neutral outline (2 rpx `--cy-color-border-strong`,
+/// `--cy-text-body`); 通过 is the solid `--cy-btn-solid-bg` / `-fg`. Disabled = `--cy-opacity-disabled` 0.4.
+struct ClubOpsJoinRequestRowButtonLabel: View {
+    let title: Text
+    let solid: Bool
+    let disabled: Bool
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous)
+        title
+            .cyText(.meta)
+            .foregroundStyle(solid ? CYDS.Tone.onAccent : CYDS.Tone.text2)
+            .fixedSize()
+            .padding(.horizontal, CYDS.Space.x4)
+            .frame(minHeight: ClubMP.rpx(88))
+            .background {
+                if solid { shape.fill(CYDS.Tone.accent) }
+                else { shape.strokeBorder(Color.white.opacity(0.16), lineWidth: ClubMP.rpx(2)) }
+            }
+            .contentShape(shape)
+            .opacity(disabled ? 0.4 : 1)
     }
 }
 

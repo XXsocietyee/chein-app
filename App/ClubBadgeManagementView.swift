@@ -90,15 +90,17 @@ import SwiftUI
         case .empty, .ready:
             if model.working {
                 // MP badges wxml:14: a refresh over the list says 正在确认勋章列表…
-                HStack(spacing: CYDS.Space.x2) {
-                    ProgressView()
-                    Text("club.badges.confirming")
-                        .cyText(.label)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .combine)
+                // vf 12-11 (wxss:11 `.badge-refreshing`): a text pill, 8/24 rpx padding, `--cy-bg-elevated`, caption
+                // 22 rpx text tertiary; no spinner.
+                Text("club.badges.confirming")
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, CYDS.Space.x1)
+                    .padding(.horizontal, CYDS.Space.x3)
+                    .background(CYDS.Tone.card, in: Capsule())
+                    .frame(maxWidth: .infinity)
+                    .accessibilityAddTraits(.updatesFrequently)
             }
             if flow.error != nil || flow.refreshError != nil || flow.memberError != nil {
                 // CLB-badges-07: MP cy-inline-error 列表没刷新成功 for a failed refresh, 勋章列表没加载成功 otherwise,
@@ -115,127 +117,163 @@ import SwiftUI
                 } label: {
                     Text("create", tableName: "ClubBadge")
                 }
-                .buttonStyle(.cyLiquid(.primary))
+                // vf 12-11 (MP cy-btn variant="primary"): the in-page primary, 88 rpx, `--cy-comp-btn-radius`.
+                .buttonStyle(.cy(.primary))
                 .disabled(model.working || !flow.canCreate)
                 .accessibilityIdentifier("club.badges.create")
             }
             if flow.screenState == .empty {
-                // MP cy-state-shell kind="empty" 还没有俱乐部勋章.
-                CYLiquidEmptyState(systemImage: "medal", title: "pp1.clubBadges.empty")
+                // MP cy-state-shell kind="empty" 还没有俱乐部勋章 (vf 12-11: the MP two-layer empty art, no glyph).
+                ClubMPEmptyState(title: Text("pp1.clubBadges.empty"))
             }
             if !flow.badges.isEmpty {
-                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                VStack(alignment: .leading, spacing: CYDS.Space.x4) {
                     // CLB-badges-06: MP 全部勋章 · N 枚 section title over one ds-card.
+                    // vf 12-11 (wxss:7-8): body 28 rpx 700 in the title colour; the card 32 rpx under it.
                     Text("allBadges \(flow.badges.count)", tableName: "ClubBadge")
-                        .cyText(.label)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .monospacedDigit()
-                        .padding(.horizontal, CYDS.Space.x1)
+                        .cyText(.body, weight: .bold, monospacedDigit: true)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    CYGroupedCard {
-                        ForEach(flow.badges) { badge in badgeRow(badge, flow: flow) }
+                    // vf 12-11 (wxss:8 `.ds-card`): `--cy-comp-card-bg`, card radius, 28 rpx side padding, rows edge to edge.
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(flow.badges.enumerated()), id: \.element.id) { index, badge in
+                            badgeRow(badge, flow: flow, divider: index > 0)
+                        }
                     }
+                    .padding(.horizontal, ClubMP.rpx(28))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
                 }
             }
             if flow.showsOwnerOnlyNotice {
                 Text("ownerOnly", tableName: "ClubBadge")
-                    .cyText(.label)
-                    .foregroundStyle(CYDS.Tone.text2)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.text3)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
 
-    /// MP cy-inline-error: a red title and the 重新加载 text action, on a card.
+    /// MP cy-inline-error (default kind `data`, components/cy/inline-error wxss): info-soft box, radius 24 rpx, 16/24 rpx
+    /// padding, info glyph, title body 28 rpx 600 in the primary text colour, the 重新加载 pill action (label 24 rpx 600,
+    /// 88 rpx tall) on the right.
     private func inlineIssue(_ title: Text, retry: @escaping () -> Void) -> some View {
-        CYGroupedCard {
-            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                Label {
-                    title
-                        .cyText(.bodyCompact, weight: .semibold)
-                        .fixedSize(horizontal: false, vertical: true)
-                } icon: {
-                    Image(systemName: "exclamationmark.circle").accessibilityHidden(true)
-                }
-                .foregroundStyle(CYDS.Liquid.errorInk)
-                Button(action: retry) { Text("retry", tableName: "ClubBadge") }
-                    .buttonStyle(CYDSButtonStyle(kind: .text, size: .l, fullWidth: false))
+        HStack(alignment: .center, spacing: CYDS.Space.x3) {
+            Image(systemName: "info.circle")
+                .cyText(.body)
+                .foregroundStyle(CYDS.Tone.info)
+                .accessibilityHidden(true)
+            title
+                .cyText(.bodyMedium)
+                .foregroundStyle(CYDS.Tone.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: retry) {
+                Text("retry", tableName: "ClubBadge")
+                    .cyText(.label, weight: .semibold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .padding(.horizontal, CYDS.Space.x3)
+                    .frame(minWidth: ClubMP.rpx(144), minHeight: ClubMP.rpx(88))
+                    .contentShape(Capsule())
             }
-            .padding(.horizontal, CYDS.Space.x4)
-            .padding(.vertical, CYDS.Space.x2)
+            .buttonStyle(.cyPressable)
         }
+        .padding(.vertical, CYDS.Space.x2)
+        .padding(.horizontal, CYDS.Space.x3)
+        .frame(minHeight: ClubMP.rpx(88))
+        .background(CYDS.Tone.info.opacity(0.14), in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
     }
 
     /// G6-a11y: at accessibility sizes the art, name and 颁发 stack so the badge name is not squeezed.
     private var badgeRowLayout: AnyLayout {
         dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: CYSpacing.md))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CYDS.Space.x3))
     }
 
-    /// MP badge-row: art, name + description, and 颁发 for the owner. Rows are separated by spacing, no dividers.
-    private func badgeRow(_ badge: ClubBadgeRecord, flow: ClubBadgeManagementFlow) -> some View {
+    /// MP badge-row: art, name + description, and 颁发 for the owner.
+    /// vf 12-11 (MP badges wxss:13-24): 24 rpx above and below, 24 rpx gaps; an 88 rpx art tile (radius 24 rpx,
+    /// `--cy-comp-field-idle-bg`; no art = the MC-30 crest); name body 28 rpx title colour, description
+    /// caption 22 rpx text tertiary, two lines; 颁发 is a label 24 rpx 700 text link with an 88 rpx hit area. The
+    /// hairline starts at the text column (88 rpx + 24 rpx).
+    private func badgeRow(_ badge: ClubBadgeRecord, flow: ClubBadgeManagementFlow, divider: Bool) -> some View {
         badgeRowLayout {
-            if let url = httpsURL(badge.iconUrl) {
-                CYAsyncImage(url: url) { phase in
-                    if let image = phase.image { image.resizable().scaledToFill() }
-                    else { Color(uiColor: .tertiarySystemFill) }
+            ZStack {
+                RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous).fill(CYDS.Tone.card)
+                if let url = httpsURL(badge.iconUrl) {
+                    CYAsyncImage(url: url) { phase in
+                        if let image = phase.image { image.resizable().scaledToFit() }
+                        else { Color.clear }
+                    }
+                } else {
+                    // HANDOFF-R1 MC-30: a club badge without uploaded art keeps the club crest family art (owner
+                    // decision; the MP draws a star glyph here), in the MP 88 rpx tile.
+                    ClubBadgeArt(name: shownName(badge) ?? "", seed: badge.badgeCode, category: .club, size: ClubMP.rpx(88))
                 }
-                .frame(width: 44, height: 44)
-                .clipShape(RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous))
-                .accessibilityHidden(true)
-            } else {
-                // HANDOFF-R1 MC-30: a club badge without uploaded art gets the club crest family art.
-                ClubBadgeArt(name: shownName(badge) ?? "", seed: badge.badgeCode, category: .club, size: 44)
             }
-            VStack(alignment: .leading, spacing: 2) {
+            .frame(width: ClubMP.rpx(88), height: ClubMP.rpx(88))
+            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                 badgeName(badge)
-                    .cyText(.bodyCompact)
+                    .cyText(.body)
                     .foregroundStyle(CYDS.Tone.text)
                     .fixedSize(horizontal: false, vertical: true)
                 if let desc = shownDescription(badge) {
                     Text(verbatim: desc)
-                        .cyText(.label, weight: .regular)
-                        .foregroundStyle(CYDS.Tone.text2)
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
                         .lineLimit(2)
                 }
             }
-            Spacer(minLength: CYSpacing.sm)
+            Spacer(minLength: 0)
             if flow.canGrant {
                 Button {
                     model.perform { await $0.openGrant(badge) }
                 } label: {
                     Text("pp1.clubBadges.grantShort")
+                        .cyText(.label, weight: .bold)
+                        .foregroundStyle(CYDS.Tone.text)
+                        .padding(.leading, ClubMP.rpx(20))
+                        .frame(minWidth: ClubMP.rpx(88), minHeight: ClubMP.rpx(88), alignment: .trailing)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.cy(.secondary, fullWidth: false))
+                .buttonStyle(.cyPressable)
                 // CLB-badges-10: MP aria-label 把 X 颁给成员.
                 .accessibilityLabel(Text("clubR3b.badges.grantA11y \(shownName(badge) ?? badge.badgeCode)"))
             }
         }
-        .padding(.horizontal, CYDS.Space.x4)
-        .padding(.vertical, CYDS.Space.x2)
-        .frame(maxWidth: .infinity, minHeight: CYDS.Liquid.rowHeight, alignment: .leading)
+        .padding(.vertical, CYDS.Space.x3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .top) {
+            if divider {
+                Rectangle().fill(CYDS.Tone.hairline).frame(height: CYDS.Size.hairline)
+                    .padding(.leading, ClubMP.rpx(88) + CYDS.Space.x3)
+            }
+        }
         .accessibilityElement(children: .contain)
     }
 
     /// CLB-badges-04 (fix-r3-club-b): MP cy-sheet 颁给谁？ with the caption 勋章：X and one avatar row per member.
     private func memberPickerSheet(_ flow: ClubBadgeManagementFlow) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                VStack(spacing: CYDS.Space.x1) {
-                    Text("clubR3b.badges.pickerTitle")
-                        .cyText(.sheetTitle)
-                        .foregroundStyle(CYDS.Tone.text)
-                        .accessibilityAddTraits(.isHeader)
-                    if let badgeName = flow.selectedBadgeName {
-                        Text("clubR3b.badges.pickerCaption \(badgeName)")
-                            .cyText(.bodyCompact)
-                            .foregroundStyle(CYDS.Tone.text2)
-                    }
+            VStack(alignment: .leading, spacing: 0) {
+                // vf 12-11 (MP cy-sheet head + badges wxss:30 `.picker-caption`): the title leading, section title 36 rpx
+                // 700; 勋章：X caption 22 rpx in `--cy-text-secondary`, 20 rpx above the rows.
+                Text("clubR3b.badges.pickerTitle")
+                    .cyText(.sectionTitle, weight: .bold)
+                    .foregroundStyle(CYDS.Tone.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.bottom, CYDS.Space.x3)
+                if let badgeName = flow.selectedBadgeName {
+                    Text("clubR3b.badges.pickerCaption \(badgeName)")
+                        .cyText(.caption)
+                        .foregroundStyle(CYDS.Tone.text3)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, ClubMP.rpx(20))
                 }
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity)
                 switch flow.memberPickerState {
                 case .loading:
                     CYSkeleton(variant: .row, label: "club.badges.membersLoading")
@@ -245,17 +283,18 @@ import SwiftUI
                         model.perform { await $0.retryMembers() }
                     }
                 case .empty:
-                    // MP cy-state-shell kind="empty" 暂无成员.
-                    CYLiquidEmptyState(systemImage: "person.2", title: "pp1.clubBadges.membersEmpty")
+                    // MP cy-state-shell kind="empty" 暂无成员 (the MP empty art).
+                    ClubMPEmptyState(title: Text("pp1.clubBadges.membersEmpty"))
                 case .ready, .closed:
-                    CYGroupedCard {
+                    // vf 12-11 (MP badges wxss:32-35): rows straight on the sheet panel, a hairline on top of each.
+                    VStack(alignment: .leading, spacing: 0) {
                         ForEach(flow.members) { member in memberRow(member, flow: flow) }
                     }
                 }
             }
-            .padding(.horizontal, CYDS.Liquid.margin)
+            .padding(.horizontal, CYDS.Space.pageX)
             .padding(.top, CYDS.Space.x6)
-            .padding(.bottom, CYDS.Liquid.groupGap)
+            .padding(.bottom, CYDS.Space.x4)
         }
         .interactiveDismissDisabled(flow.busy)
         // MP cy-danger-confirm club.badge.grant (把「X」颁给 Y？, content + consequences, 颁发勋章 / 取消): the tier-1
@@ -289,26 +328,30 @@ import SwiftUI
         return Button {
             flow.selectMember(member); pendingReview = flow.review; model.changed()
         } label: {
-            HStack(spacing: CYDS.Space.x4) {
+            // vf 12-11 (MP badges wxss:32-35 `.picker-row`): 72 rpx avatar, 24 rpx gaps, 20 rpx above and below, min
+            // 88 rpx; name body 28 rpx title colour; 主理人 label 24 rpx `--cy-text-secondary`; 1 rpx hairline on top.
+            HStack(spacing: CYDS.Space.x3) {
                 // MP badges `item.avatar || '/images/d_profile.png'` (round 2 MP asset).
                 ClubMPAvatar(url: member.avatar.flatMap(URL.init(string:)), name: name, size: .md)
                     .accessibilityHidden(true)
                 Text(verbatim: name)
-                    .cyText(.bodyCompact)
+                    .cyText(.body)
                     .foregroundStyle(CYDS.Tone.text)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if member.isOwner {
                     Text("ownerMark", tableName: "ClubBadge")
-                        .cyText(.label)
-                        .foregroundStyle(CYDS.Tone.text2)
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text3)
                 }
-                Spacer(minLength: CYSpacing.sm)
             }
-            .padding(.horizontal, CYDS.Space.x4)
-            .frame(maxWidth: .infinity, minHeight: CYDS.Liquid.rowHeight, alignment: .leading)
+            .padding(.vertical, ClubMP.rpx(20))
+            .frame(maxWidth: .infinity, minHeight: ClubMP.rpx(88), alignment: .leading)
+            .overlay(alignment: .top) { Rectangle().fill(CYDS.Tone.hairline).frame(height: CYDS.Size.hairline) }
             .contentShape(Rectangle())
+            .opacity(flow.busy ? 0.45 : 1)
         }
-        .buttonStyle(CYGroupedRowPressStyle())
+        .buttonStyle(.cyPressable)
         .disabled(flow.busy)
         // MP aria-label 颁给 {nickname}.
         .accessibilityLabel(Text("clubR3b.badges.pickA11y \(name)"))
@@ -415,11 +458,11 @@ import SwiftUI
     private var createForm: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CYDS.Liquid.fieldGap) {
+                // vf 12-11 (MP cy-sheet `.sh__title`): leading, section title 36 rpx 700.
                 Text("create", tableName: "ClubBadge")
-                    .cyText(.sheetTitle)
+                    .cyText(.sectionTitle, weight: .bold)
                     .foregroundStyle(CYDS.Tone.text)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.bottom, CYDS.Space.x2)
                 // CLB-badges-02 (fix-r3-club-b): MP cy-field placeholders, 说明（选填）, inline errors.
@@ -440,7 +483,7 @@ import SwiftUI
                     errorText: descriptionIssue.map { ClubBadgeValidationCopy.localized($0, locale: locale) }
                 )
             }
-            .padding(.horizontal, CYDS.Liquid.margin)
+            .padding(.horizontal, CYDS.Space.pageX)
             .padding(.top, CYDS.Space.x6)
             // pq-club (MP badges wxml:54-56 cy-inline-error under the fields): the create outcome stays in the sheet.
             if createSubmitted, !model.working, let flow = model.flow {
