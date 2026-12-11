@@ -528,3 +528,8 @@ html{--fit:1}
 /* dock minimise ~180ms with a small overshoot */
 .capsule,.miniplayer{transition-duration:.3s!important;transition-timing-function:cubic-bezier(.3,1.15,.5,1)!important}
 .lens{width:var(--lw,90px)}
+/* Telegram tab bar look (owner 12-11): the bar is clear glass, the selected tab is a black see-through well */
+#tab-left,#tab-right,.miniplayer{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.06));backdrop-filter:blur(18px) saturate(190%) brightness(1.08);-webkit-backdrop-filter:blur(18px) saturate(190%) brightness(1.08);border:.5px solid rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(255,255,255,.05),0 12px 32px rgba(0,0,0,.4)}
+.lens{background:rgba(0,0,0,.55)!important;box-shadow:inset 0 1px 3px rgba(0,0,0,.55),inset 0 0 0 .5px rgba(255,255,255,.1)!important;backdrop-filter:blur(6px) brightness(.85);-webkit-backdrop-filter:blur(6px) brightness(.85)}
+.lens.moving{background:rgba(255,255,255,.06)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.38),inset 0 6px 14px rgba(255,255,255,.12)!important}
+.avatar-btn.sel::before{background:rgba(0,0,0,.55);box-shadow:inset 0 1px 3px rgba(0,0,0,.55)}

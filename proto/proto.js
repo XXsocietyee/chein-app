@@ -534,10 +534,10 @@
   mp.addEventListener('click', (e) => {
     if (e.target.closest('#mp-play')) {
       playing = !playing; mpPlay.innerHTML = playing ? PAUSE : PLAY; mpPlay.setAttribute('aria-label', playing ? '暂停' : '继续');
-      if (playing) { mp.classList.add('playing'); push('play-session'); } else { mp.classList.remove('playing'); toast('已暂停计时'); }
+      if (playing) { mp.classList.add('playing'); if (P.play && P.play.active) P.play.openActive(); else push('play-hub'); } else { mp.classList.remove('playing'); toast('已暂停计时'); }
       return;
     }
-    push('play-session');
+    if (P.play && P.play.active) P.play.openActive(); else push('play-hub');
   });
   P.setOnline = (on) => {
     phone.classList.toggle('offline', !on);
@@ -635,6 +635,13 @@
   }
   window.addEventListener('resize', fitPhone);
   P.start = function () {
+    setTimeout(() => {
+      if (!P.play || !P.play.onChange) return;
+      const sync = (a) => { tabbar.classList.toggle('no-mp', !a); if (!a) return;
+        mp.querySelector('.mp-tx b').textContent = a.title; mp.querySelector('.mp-tx small').textContent = '继续 · ' + ((P.play.modes && P.play.modes[a.mode] && P.play.modes[a.mode].name) || '') + (a.chapter ? ' · ' + a.chapter : '');
+        mp.querySelector('.mp-prog i').style.width = Math.round((a.progress || 0) * 100) + '%'; };
+      P.play.onChange(sync); sync(P.play.active);
+    }, 0);
     if (lang === 'en') setTimeout(() => { document.documentElement.lang = 'en'; document.querySelectorAll('#pp-lang [data-lang]').forEach((b) => b.classList.toggle('sel', b.dataset.lang === 'en')); translateTree(phone); }, 0);
     fitPhone();
     if (P.pages['post-feed']) { P.pages['post-feed'].large = true; P.pages['post-feed'].dockHide = true; }
