@@ -1,12 +1,11 @@
 import SwiftUI
 import UIKit
 
-/// vf 12-11: MP literals for pages/activity/official-organizer (rpx → pt = rpx × screen width / 750) and the two MP
-/// surfaces no CYDS token carries: `--cy-bg-card` #0A0A0B (.oo-card) and `--cy-bg-card-2` #141416 on the #000 page.
+/// vf 12-11: MP literals for pages/activity/official-organizer (rpx → pt = rpx × screen width / 750) and the one MP
+/// surface no CYDS token carries: `--cy-bg-card` (.oo-card) on the black page.
 fileprivate enum OfficialOrganizerMP {
     @MainActor static func rpx(_ v: CGFloat) -> CGFloat { v * UIScreen.main.bounds.width / 750 }
     static var surface: Color { Color.white.opacity(0.04) }
-    static var surfaceSubtle: Color { Color.white.opacity(0.08) }
 }
 
 /// Official activity V2 organizer console (`pages/activity/official-organizer`): publish / pause / resume.
@@ -285,7 +284,7 @@ struct OfficialOrganizerConsoleView: View {
     }
 
     /// MP official-organizer/index.wxml:30-91 top to bottom: recovery card, sync line, head card, result, 发布活动,
-    /// 暂停与恢复, attendance. vf 12-11 (index.wxss): flat #000 page, 32 rpx sides, .oo-card 24 rpx apart, .oo-sec
+    /// 暂停与恢复, attendance. vf 12-11 (index.wxss): flat black page, 32 rpx sides, .oo-card 24 rpx apart, .oo-sec
     /// titles outside their cards, a 96 rpx .oo-bottom.
     private var content: some View {
         ScrollView {
@@ -344,7 +343,7 @@ struct OfficialOrganizerConsoleView: View {
         }
         .padding(.top, CYDS.Space.x3)
     }
-    /// .oo-meta / .oo-item (--cy-font-label, line-height 1.5, --cy-text-secondary #A8A8A8).
+    /// .oo-meta / .oo-item (--cy-font-label, line-height 1.5, --cy-text-secondary).
     private func metaLine(_ text: Text) -> some View {
         text
             .cyText(.meta)

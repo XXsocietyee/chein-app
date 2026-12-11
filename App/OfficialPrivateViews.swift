@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 
 /// vf 12-11: MP literals for official-inbox / official-mine (rpx → pt = rpx × screen width / 750) and the two MP
-/// surfaces no CYDS token carries: `--cy-color-bg-surface` #0A0A0B (oi-card / om-card) and
-/// `--cy-color-bg-surface-subtle` #141416 (oi-status / oi-scope / om-sub / om-stat / om-organizer) on the #000 page.
+/// surfaces no CYDS token carries: `--cy-color-bg-surface` (oi-card / om-card) and
+/// `--cy-color-bg-surface-subtle` (oi-status / oi-scope / om-sub / om-stat / om-organizer) on the black page.
 fileprivate enum OfficialPrivateMP {
     @MainActor static func rpx(_ v: CGFloat) -> CGFloat { v * UIScreen.main.bounds.width / 750 }
     static var surface: Color { Color.white.opacity(0.04) }
@@ -319,7 +319,7 @@ fileprivate enum OfficialPrivateMP {
             }
         }
     }
-    /// .om-card: padding --cy-space-3, radius --cy-radius-lg, fill --cy-bg-card (#0A0A0B).
+    /// .om-card: padding --cy-space-3, radius --cy-radius-lg, fill --cy-bg-card.
     private func publishedCard<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 0) { content() }
             .padding(CYDS.Space.x3)
@@ -402,7 +402,7 @@ fileprivate enum OfficialPrivateMP {
     }
 }
 /// .om-sub / .om-stat: margin-top --cy-space-2, inset --cy-space-2 on --cy-bg-card-2, radius --cy-radius-md,
-/// --cy-font-label in --cy-text-secondary (#A8A8A8).
+/// --cy-font-label in --cy-text-secondary.
 fileprivate struct OfficialPublishedInsetLine: ViewModifier {
     var weight: Font.Weight? = nil
     func body(content: Content) -> some View {
