@@ -59,9 +59,6 @@
     "App/ClubPublicActivityListView.swift": {
       "extra primary": "one primary per mutually exclusive state (empty-list 发布活动 vs the load-failure 登录)"
     },
-    "App/ClubSeriesOccurrenceBrowser.swift": {
-      "switch popup": "full-height page in a large sheet (club governance event); the segmented control is that page's filter, not pop-up steps"
-    },
     "App/ClubTerminalSessionView.swift": {
       "switch popup": "full-page governance browsers (NavigationStack with pushes, toolbar Close) presented as large sheets; the segmented control is the page's list filter, not pop-up steps"
     },

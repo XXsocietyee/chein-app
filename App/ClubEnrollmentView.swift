@@ -351,7 +351,7 @@ extension EnvironmentValues {
                     if let message = issue.message { Text(verbatim: message) } else { Text(LocalizedStringKey(issue.localizationKey)) }
                 } actions: { CYStateActions {
                     Button("club.enroll.retry") { Task { await refreshVisible() } }
-                        .buttonStyle(.cy(.primary))
+                        .buttonStyle(.cy(.secondary))
                         .disabled(reader.loading)
                         .accessibilityIdentifier("club.enroll.loadRetry")
                 } }
@@ -422,9 +422,9 @@ extension EnvironmentValues {
             } description: {
                 if let message = issue.message { Text(verbatim: message) }
             } actions: { CYStateActions {
-                // vf 12-11: MP `.cy-error-retry` is the solid pill.
+                // vf 12-11: MP `.cy-error-retry` is a solid pill; native keeps secondary (v3 §5: one primary per screen, teams can fail together).
                 Button("club.enroll.detailRetry") { Task { if canRead { await reader.loadDetail(topicID: team.id) } } }
-                    .buttonStyle(.cy(.primary))
+                    .buttonStyle(.cy(.secondary))
                     .disabled(reader.detailLoading.contains(team.id))
                     .accessibilityIdentifier("club.enroll.retry.\(team.id)")
             } }

@@ -109,7 +109,7 @@ import SwiftUI
             // MP event-ops wxml:16-17: cy-empty no-permission — lock glyph, 当前身份不能运营活动 and the solid 返回 CTA
             // (no sub line, so the old explanatory body is gone).
             Button("action.back") { dismiss() }
-                .buttonStyle(.cy(.primary))
+                .buttonStyle(.cy(.secondary))
                 .accessibilityIdentifier("clubOpsEvent.denied.back")
         } }
         .accessibilityIdentifier("clubOpsEvent.denied")
@@ -204,7 +204,7 @@ import SwiftUI
                     } label: {
                         Text("club.detail.events.publish")
                     }
-                    .buttonStyle(.cy(.primary, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .accessibilityIdentifier("clubOpsEvent.publishTopic")
                 }
             }
@@ -269,7 +269,7 @@ import SwiftUI
                     Text("club.gov.action.createSeries")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.cy(.primary))
+                .buttonStyle(.cy(.secondary))
                 .padding(.top, ClubMP.rpx(28))
                 .accessibilityIdentifier("clubOpsEvent.open.createSeries")
             }

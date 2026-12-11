@@ -353,7 +353,7 @@ struct ClubOpsCaseSection: View {
                     .foregroundStyle(CYDS.Tone.text3)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, CYDS.Space.x2)
-                if let appeal { appeal.buttonStyle(.cy(.primary)).padding(.top, CYDS.Space.x3) }
+                if let appeal { appeal.buttonStyle(.cy(.secondary)).padding(.top, CYDS.Space.x3) }
             }
         case .unknown: EmptyView()
         }
