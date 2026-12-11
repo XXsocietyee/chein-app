@@ -118,6 +118,10 @@
   const dialogEl = document.getElementById('dialog');
   const toastEl = document.getElementById('toast');
   const tabbar = document.getElementById('tabbar');
+  // Threads: when the dock slides away on post pages, a single floating ＋ takes its place
+  const dockPlus = document.createElement('button'); dockPlus.className = 'dock-plus'; dockPlus.dataset.push = 'post-compose'; dockPlus.setAttribute('aria-label', '发帖');
+  dockPlus.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>';
+  if (tabbar) tabbar.after(dockPlus);
   const left = document.getElementById('tab-left');
   const right = document.getElementById('tab-right');
   const avatar = document.getElementById('tab-avatar');
@@ -213,6 +217,8 @@
         const hideAll = P.pages[stack[stack.length - 1].id].dockHide;
         if (d > 6 && y > 60) { tabbar.classList.add(hideAll ? 'gone' : 'mini'); if (expanded) setExpanded(false); }
         else if (d < -6 || y < 20) tabbar.classList.remove('mini', 'gone');
+        dockPlus.classList.toggle('on', tabbar.classList.contains('gone') && stack[stack.length - 1].id !== 'post-compose');
+        dockPlus.classList.toggle('lift', stack[stack.length - 1].id === 'post-detail'); // clear the reply bar
       }
       lastY = y;
     }, { passive: true });
@@ -261,6 +267,7 @@
   function syncHash() { const top = stack[stack.length - 1]; if (top) history.replaceState(null, '', hashFor(top)); refreshPanel(); }
   function updateTabbar() {
     tabbar.classList.remove('mini', 'gone');
+    dockPlus.classList.remove('on');
     tabbar.classList.toggle('pushed', stack.length > 1);
     tabbar.classList.toggle('mp-off', !['home', 'roam'].includes(currentTab) || stack.length > 1); // 继续游戏 only on 首页 and 漫游
     const top = stack[stack.length - 1];
@@ -689,10 +696,6 @@
     fitPhone();
     if (P.pages['post-feed']) { P.pages['post-feed'].large = true; P.pages['post-feed'].dockHide = true; }
     ['post-detail', 'post-compose'].forEach((k) => { if (P.pages[k]) P.pages[k].dockHide = true; });
-    // Threads template: post-detail shares post-feed's behaviour — dock slides away on scroll down, a floating ＋ takes its place
-    if (P.pages['post-detail'] && !P.pages['post-detail'].__fab) { const pd = P.pages['post-detail']; pd.__fab = true; const r0 = pd.render, b0 = pd.bind;
-      pd.render = (ctx) => `<div class="th2-fabwrap"><button class="th2-fab" data-push="post-compose" aria-label="发帖"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg></button></div>` + r0(ctx);
-      pd.bind = (root, ctx) => { if (b0) b0(root, ctx); const fab = root.querySelector('.th2-fab'); if (fab) root.addEventListener('scroll', () => fab.classList.toggle('on', root.scrollTop > 160), { passive: true }); }; }
     if (/[?&]phone\b/.test(location.search)) document.body.classList.add('phone-only');
     if (/[?&]offline\b/.test(location.search)) setTimeout(() => P.setOnline(false), 300);
     if (/[?&]expand\b/.test(location.search)) setTimeout(() => setExpanded(true), 300);

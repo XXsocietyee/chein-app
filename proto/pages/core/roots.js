@@ -7,6 +7,7 @@
     id: 'home', title: '首页', area: '核心', route: '/pages/index/index', nav: false,
     bind: (root, ctx) => {
       const down = root.querySelector('[data-home-down]');
+      if (down) { const place = () => { down.style.bottom = 'auto'; down.style.top = (root.clientHeight - 196) + 'px'; }; place(); requestAnimationFrame(place); root.addEventListener('scroll', () => down.classList.toggle('hid', root.scrollTop > 40), { passive: true }); }
       if (down) down.addEventListener('click', () => { const f = root.querySelector('.home-feedwrap'); if (f) root.scrollTo({ top: f.offsetTop - 8, behavior: 'smooth' }); });
       const hf = P.pages['home-feed']; if (hf && hf.bind) { try { hf.bind(root, Object.assign({}, ctx, { state: 'normal' })); } catch (e) { console.error(e); } }
     },
