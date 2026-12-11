@@ -122,7 +122,8 @@ import SwiftUI
             .cyText(.caption)
             .foregroundStyle(CYDS.Tone.text)
             .padding(.horizontal, CYDS.Space.x2)
-            .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+            .frame(minWidth: CYDS.Size.touch)
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -139,7 +140,8 @@ import SwiftUI
             .cyText(.caption)
             .foregroundStyle(CYDS.Tone.text)
             .padding(.horizontal, CYDS.Space.x2)
-            .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+            .frame(minWidth: CYDS.Size.touch)
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -263,7 +265,6 @@ private struct OfficialEventsFilterPill: View {
     let titleKey: LocalizedStringKey
     let isSelected: Bool
     let action: () -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
@@ -277,7 +278,6 @@ private struct OfficialEventsFilterPill: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.cyPressable)
-        .animation(reduceMotion ? nil : CYMotion.snappy, value: isSelected)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

@@ -66,7 +66,8 @@ enum OfficialDetailID {
     @Environment(\.playerGapService) private var gapService
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.cyPalette) private var palette
+    /// The MP token colours of the domain this page renders in (`theme-dark` / `theme-merchant`).
+    private var palette: CYDomainPalette { CYDomainPalette(viewerDomain) }
     /// Source official-detail: a missing event exits to the list; a network failure keeps retry.
     nonisolated static func issueCopy(_ error: Error) -> OfficialIssueCopy? {
         switch OfficialDetailLoadFailure(error) {
