@@ -1,0 +1,1 @@
+(function(){var files=["pages/core/roots.js"];var i=0;function next(){if(i>=files.length){Proto.start();return;}var s=document.createElement('script');s.src=files[i++];s.onload=next;s.onerror=function(){console.error('failed',s.src);next();};document.body.appendChild(s);}next();})();

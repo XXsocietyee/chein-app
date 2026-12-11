@@ -1,0 +1,314 @@
+/* 城印 player prototype framework. Pages register with Proto.page({...}); every interaction is declarative
+   (data-push / data-tab / data-back / data-sheet / data-asheet / data-dialog / data-toast / data-state /
+   data-toggle / data-busy) so page modules stay small and every element is clickable. See README.md. */
+(function () {
+  'use strict';
+  const P = (window.Proto = { pages: {}, order: [], data: {}, ui: {} });
+
+  /* ---------------- icons ---------------- */
+  const ICONS = {
+    house: '<path fill="currentColor" d="M12 3.2 2.8 11a1 1 0 0 0 1.3 1.5l.9-.8V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1v-8.3l.9.8A1 1 0 0 0 21.2 11z"/>',
+    compass: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="m15.8 8.2-2.3 5.3-5.3 2.3 2.3-5.3z"/>',
+    people: '<circle cx="9" cy="8" r="3.6" fill="currentColor"/><path fill="currentColor" d="M2.5 19c.6-3.4 3.2-5.3 6.5-5.3s5.9 1.9 6.5 5.3z"/><circle cx="17" cy="9" r="2.8" fill="currentColor" opacity=".7"/><path fill="currentColor" opacity=".7" d="M16.7 13.5c2.6.1 4.4 1.7 4.8 4.5h-4.4a7.6 7.6 0 0 0-2-3.9 5 5 0 0 1 1.6-.6"/>',
+    bubble: '<path fill="currentColor" d="M12 3.5c5 0 9 3.3 9 7.5s-4 7.5-9 7.5c-.9 0-1.8-.1-2.6-.3L5 20.2l1-3.6C4.2 15.3 3 13.3 3 11c0-4.2 4-7.5 9-7.5"/>',
+    'plus-doc': '<path fill="currentColor" d="M6 2.5h8l5 5V20a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V4a1.5 1.5 0 0 1 1-1.5M11 10v3H8v2h3v3h2v-3h3v-2h-3v-3z"/>',
+    person: '<circle cx="12" cy="8" r="4" fill="currentColor"/><path fill="currentColor" d="M4 20.5c.8-4 4-6.2 8-6.2s7.2 2.2 8 6.2z"/>',
+    bell: '<path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4"/>',
+    gear: '<path fill="none" stroke="currentColor" stroke-width="1.8" d="M12 8.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7 7 0 0 1-1.8 1l-.3 2H11l-.3-2a7 7 0 0 1-1.8-1l-1.9.7-2-3.4 1.6-1.2a7 7 0 0 1 0-2.1L5 10.2l2-3.4 1.9.7a7 7 0 0 1 1.8-1l.3-2H15l.3 2a7 7 0 0 1 1.8 1l1.9-.7 2 3.4-1.6 1.2a7 7 0 0 1 0 2.1z"/>',
+    search: '<circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="m15.5 15.5 5 5"/>',
+    chev: '<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/>',
+    back: '<path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M15 4.5 7.5 12l7.5 7.5"/>',
+    down: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m5 9 7 7 7-7"/>',
+    xmark: '<path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/>',
+    pin: '<path fill="currentColor" d="M12 2.5a7 7 0 0 1 7 7c0 5-7 12-7 12s-7-7-7-12a7 7 0 0 1 7-7m0 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5"/>',
+    plus: '<path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M12 5v14M5 12h14"/>',
+    ticket: '<path fill="currentColor" d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/>',
+    route: '<circle cx="6" cy="6" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="18" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" d="M8.4 6H15a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h6.6"/>',
+    pencil: '<path fill="currentColor" d="m15 4 5 5L9 20H4v-5z"/>',
+    sparkle: '<path fill="currentColor" d="M12 2.5 14 9l6.5 2-6.5 2-2 6.5-2-6.5-6.5-2L10 9z"/>',
+    flag: '<path fill="currentColor" d="M5 3h2v18H5zM8 4h10l-2 4 2 4H8z"/>',
+    ellipsis: '<circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/>',
+    share: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 15V3M7.5 7.5 12 3l4.5 4.5M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/>',
+    heart: '<path fill="currentColor" d="M12 20.5s-8-4.7-8-11A4.5 4.5 0 0 1 12 6.6 4.5 4.5 0 0 1 20 9.5c0 6.3-8 11-8 11"/>',
+    star: '<path fill="currentColor" d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+    calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" d="M3.5 10h17M8 3v4M16 3v4"/>',
+    clock: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 7v5l3 2"/>',
+    map: '<path fill="currentColor" d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 6.2v9.6l6 2.5V8.7z"/>',
+    camera: '<path fill="currentColor" d="M8.5 5 10 3h4l1.5 2H19a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM12 8.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8"/>',
+    qr: '<path fill="currentColor" d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm8-2h3v3h-3zm5 0h3v3h-3zm-5 5h3v3h-3zm5 0h3v3h-3z"/>',
+    bag: '<path fill="currentColor" d="M7 8V7a5 5 0 0 1 10 0v1h2.5l1 13h-17l1-13zm2 0h6V7a3 3 0 0 0-6 0z"/>',
+    gift: '<path fill="currentColor" d="M3.5 8h17v4h-17zM5 13h6v8H5zm8 0h6v8h-6zM11 8h2v13h-2zM12 7.5C10 3 6.5 3.5 7 6c.3 1.4 2.5 1.8 5 1.5m0 0c2-4.5 5.5-4 5-1.5-.3 1.4-2.5 1.8-5 1.5"/>',
+    lock: '<path fill="currentColor" d="M7 10V7.5a5 5 0 0 1 10 0V10h1a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 18 21H6a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 6 10zm2 0h6V7.5a3 3 0 0 0-6 0z"/>',
+    check: '<path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/>',
+    info: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 11v6M12 7.5v.1"/>',
+    warn: '<path fill="currentColor" d="M12 3 22 20H2zm-1 6v6h2V9zm0 7.5v2h2v-2z"/>',
+    wifioff: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M3 3l18 18M8.5 15.5a5 5 0 0 1 7 0M5 12a10 10 0 0 1 4-2.4M19 12a10 10 0 0 0-3.5-2.2M2 8.5a15 15 0 0 1 4.5-2.8M22 8.5A15 15 0 0 0 12 4.5"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/>',
+    trash: '<path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4zM6 8.5h12l-1 12.5H7z"/>',
+    tray: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 13 6.5 5h11L20 13v6H4zM4 13h5l1 2h4l1-2h5"/>',
+    play: '<path fill="currentColor" d="M7 4.5v15l12.5-7.5z"/>',
+    medal: '<circle cx="12" cy="15" r="5.5" fill="currentColor"/><path fill="currentColor" opacity=".6" d="M7 2h4l2 6h-4zm10 0h-4l-2 6h4z"/>',
+    filter: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 6h16M7 12h10M10 18h4"/>',
+    phone: '<path fill="currentColor" d="M7 2.5h10a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 20V4A1.5 1.5 0 0 1 7 2.5m3 16h4v1h-4z"/>',
+    logo: '<path fill="#fff" d="M12 1.5 21 6.8v10.4L12 22.5 3 17.2V6.8zm0 4.9a5.6 5.6 0 1 0 5.3 7.4h-3.2a2.7 2.7 0 1 1-2.1-4.4z"/>',
+  };
+  P.icon = (name, size) => `<svg width="${size || 20}" height="${size || 20}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ICONS.info}</svg>`;
+  P.icons = ICONS;
+
+  /* ---------------- registry ---------------- */
+  P.page = function (def) {
+    def.states = def.states && def.states.length ? def.states : ['normal'];
+    P.pages[def.id] = def;
+    P.order.push(def.id);
+  };
+  const ROOTS = { home: 'home', roam: 'roam', clubs: 'clubs', publish: 'template', me: 'me', channel: 'channel' };
+  P.roots = ROOTS;
+
+  /* ---------------- helpers for page modules ---------------- */
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  P.esc = esc;
+  const attrs = (o) => Object.entries(o || {}).map(([k, v]) => ` data-${k}='${typeof v === 'string' ? esc(v) : esc(JSON.stringify(v))}'`).join('');
+  P.ui.attrs = attrs;
+  P.ui.skeleton = (kind) => {
+    const k = kind || 'list';
+    if (k === 'cards') return `<div class="pad gap12">${'<div class="sk" style="height:180px"></div>'.repeat(3)}</div>`;
+    if (k === 'detail') return `<div class="sk" style="height:260px;border-radius:0"></div><div class="pad gap12" style="margin-top:16px"><div class="sk" style="height:28px;width:70%"></div><div class="sk" style="height:16px;width:50%"></div><div class="sk" style="height:120px"></div><div class="sk" style="height:120px"></div></div>`;
+    if (k === 'profile') return `<div class="pad gap12"><div class="row"><div class="sk" style="width:74px;height:74px;border-radius:50%"></div><div class="gap8" style="flex:1"><div class="sk" style="height:22px;width:60%"></div><div class="sk" style="height:14px;width:40%"></div></div></div><div class="sk" style="height:52px"></div><div class="sk" style="height:140px"></div></div>`;
+    return `<div class="gap12">${'<div class="row pad"><div class="sk" style="width:112px;height:70px"></div><div class="gap8" style="flex:1"><div class="sk" style="height:16px;width:80%"></div><div class="sk" style="height:12px;width:55%"></div></div></div>'.repeat(5)}</div>`;
+  };
+  function stateBox(icon, title, detail, action, extra) {
+    return `<div class="state-box"><span class="ico">${P.icon(icon, 26)}</span><b>${esc(title)}</b>${detail ? `<p>${esc(detail)}</p>` : ''}${action ? `<button class="btn ${action.primary === false ? 'secondary' : 'primary'}"${attrs(action.on || { state: 'normal' })}>${esc(action.label)}</button>` : ''}${extra || ''}</div>`;
+  }
+  P.ui.empty = (o) => stateBox(o.icon || 'tray', o.title || '这里还没有内容', o.detail, o.action);
+  P.ui.error = (o) => stateBox((o && o.icon) || 'warn', (o && o.title) || '加载失败', (o && o.detail) || '网络开小差了，请稍后重试', { label: (o && o.label) || '重试', on: (o && o.on) || { busy: '', 'busy-then': { state: 'normal' } } });
+  P.ui.signedOut = (o) => stateBox('person', (o && o.title) || '登录后查看', (o && o.detail) || '登录城印，同步你的票夹、俱乐部和城市印记', { label: '登录', on: { push: 'login' } });
+  P.ui.noPermission = (o) => stateBox('lock', (o && o.title) || '暂无权限', (o && o.detail) || '这个页面只对成员开放', (o && o.action) || { label: '返回', on: { back: '' } });
+  P.ui.offline = () => `<div class="banner err">${P.icon('wifioff', 16)}网络未连接，显示的是上次缓存的内容</div>`;
+  P.ui.seg = (items, sel, pane) => `<div class="seg" data-seg${pane ? ` data-pane="${pane}"` : ''}><span class="thumb"></span>${items.map((t, i) => `<button class="${i === (sel || 0) ? 'sel' : ''}" data-p="${i}">${esc(t)}</button>`).join('')}</div>`;
+  P.ui.pane = (pane, i, html, sel) => `<div data-pane-for="${pane}" data-p="${i}"${i === (sel || 0) ? '' : ' hidden'}>${html}</div>`;
+  P.ui.chips = (items, sel) => `<div class="chips">${items.map((t, i) => `<button class="${i === (sel || 0) ? 'sel' : ''}">${esc(t)}</button>`).join('')}</div>`;
+  P.ui.cell = (o) => `<div class="cell${o.icon ? ' icon' : ''}${o.destructive ? ' destructive' : ''}"${attrs(o.on)}>${o.icon ? `<span class="ic"${o.tint ? ` style="background:${o.tint}"` : ''}>${P.icon(o.icon, 18)}</span>` : ''}<div class="tx"><b>${esc(o.title)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</div>${o.value != null ? `<span class="val">${esc(o.value)}</span>` : ''}${o.toggle != null ? `<button class="toggle${o.toggle ? ' on' : ''}" data-toggle aria-label="${esc(o.title)}"></button>` : ''}${o.chev === false || o.toggle != null ? '' : P.icon('chev', 14).replace('<svg', '<svg class="chev"')}</div>`;
+  P.ui.group = (cells, title, foot) => `${title ? `<div class="group-title">${esc(title)}</div>` : ''}<div class="group">${cells.map(P.ui.cell).join('')}</div>${foot ? `<div class="group-foot">${esc(foot)}</div>` : ''}`;
+  P.img = (name) => `assets/${name}`;
+
+  /* ---------------- DOM shell ---------------- */
+  const phone = document.getElementById('phone');
+  const stackEl = document.getElementById('stack');
+  const scrim = document.getElementById('scrim');
+  const sheetEl = document.getElementById('sheet');
+  const asheetEl = document.getElementById('asheet');
+  const dialogEl = document.getElementById('dialog');
+  const toastEl = document.getElementById('toast');
+  const tabbar = document.getElementById('tabbar');
+  const left = document.getElementById('tab-left');
+  const right = document.getElementById('tab-right');
+  const avatar = document.getElementById('tab-avatar');
+
+  let stack = []; // [{id, params, state, el}]
+  let currentTab = 'home';
+  let expanded = false;
+
+  function ctxFor(entry) {
+    return { state: entry.state, params: entry.params || {}, P, ui: P.ui, data: P.data, icon: P.icon, esc };
+  }
+  function navBar(def, ctx, isRoot) {
+    const nav = typeof def.nav === 'function' ? def.nav(ctx) : def.nav;
+    if (nav === false) return '';
+    const n = nav || {};
+    const backBtn = !isRoot && n.back !== false ? `<button class="glass-btn" data-back aria-label="返回">${P.icon('back', 21)}</button>` : '';
+    const leftHtml = n.left ? n.left : backBtn;
+    const rightHtml = (n.right || []).map((b) => typeof b === 'string' ? b : `<button class="glass-btn" aria-label="${esc(b.label || b.icon)}"${attrs(b.on)}>${b.icon ? P.icon(b.icon, 21) : ''}${b.text ? esc(b.text) : ''}</button>`).join('');
+    return `<div class="nav${n.clear ? ' clear' : ''}"><div class="side">${leftHtml}</div>${n.title !== undefined ? `<span class="t">${esc(n.title)}</span>` : (def.title ? `<span class="t">${esc(def.title)}</span>` : '')}<div class="side r">${rightHtml}</div></div>`;
+  }
+  function render(entry, isRoot) {
+    const def = P.pages[entry.id];
+    if (!def) { toast('页面未完成：' + entry.id); return null; }
+    const ctx = ctxFor(entry);
+    const el = document.createElement('section');
+    el.className = 'screen' + ((isRoot || def.tabbar) ? ' with-tab' : '');
+    el.dataset.page = entry.id;
+    let body;
+    try { body = def.render(ctx); } catch (e) { body = `<div class="state-box"><b>渲染出错</b><p>${esc(e.message)}</p></div>`; console.error(e); }
+    el.innerHTML = navBar(def, ctx, isRoot) + body;
+    initControls(el);
+    if (def.bind) { try { def.bind(el, ctx); } catch (e) { console.error(e); } }
+    return el;
+  }
+  function initControls(root) {
+    root.querySelectorAll('[data-seg]').forEach((seg) => {
+      const thumb = seg.querySelector('.thumb');
+      const btns = [...seg.querySelectorAll('button')];
+      const place = (b) => { if (!b || !thumb) return; thumb.style.left = b.offsetLeft + 'px'; thumb.style.width = b.offsetWidth + 'px'; };
+      btns.forEach((b) => b.addEventListener('click', () => {
+        btns.forEach((x) => x.classList.toggle('sel', x === b));
+        place(b);
+        const pane = seg.dataset.pane;
+        if (pane) root.querySelectorAll(`[data-pane-for="${pane}"]`).forEach((d) => { d.hidden = d.dataset.p !== b.dataset.p; });
+      }));
+      requestAnimationFrame(() => place(seg.querySelector('.sel') || btns[0]));
+    });
+    root.querySelectorAll('.chips').forEach((c) => c.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      c.querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x === b));
+    }));
+  }
+
+  /* ---------------- navigation ---------------- */
+  function hashFor(entry) { return '#/' + entry.id + (entry.state && entry.state !== 'normal' ? '?state=' + entry.state : ''); }
+  function syncHash() { const top = stack[stack.length - 1]; if (top) history.replaceState(null, '', hashFor(top)); refreshPanel(); }
+  function updateTabbar() {
+    const top = stack[stack.length - 1];
+    const def = top && P.pages[top.id];
+    const hide = stack.length > 1 && !(def && def.tabbar);
+    tabbar.classList.toggle('hide', hide);
+    document.querySelectorAll('.ti').forEach((b) => b.classList.toggle('sel', b.dataset.tab === currentTab));
+    avatar.classList.toggle('sel', currentTab === 'me');
+  }
+  function setExpanded(v) { expanded = v; right.classList.toggle('expanded', v); left.classList.toggle('compact', v); avatar.setAttribute('aria-expanded', String(v)); }
+  function switchTab(tab, opts) {
+    const id = ROOTS[tab] || tab;
+    currentTab = Object.keys(ROOTS).find((k) => ROOTS[k] === id) || tab;
+    if (['home', 'roam', 'clubs'].includes(currentTab)) setExpanded(false);
+    stackEl.innerHTML = '';
+    const entry = { id, params: (opts && opts.params) || {}, state: (opts && opts.state) || 'normal' };
+    const el = render(entry, true); if (!el) return;
+    el.classList.add('fade'); stackEl.appendChild(el); entry.el = el;
+    requestAnimationFrame(() => el.classList.remove('fade'));
+    stack = [entry];
+    updateTabbar(); syncHash();
+  }
+  function push(id, params, state) {
+    if (!P.pages[id]) { toast('页面未完成：' + id); return; }
+    const entry = { id, params: params || {}, state: state || 'normal' };
+    const el = render(entry, false); if (!el) return;
+    el.classList.add('enter'); stackEl.appendChild(el); entry.el = el;
+    const prev = stack[stack.length - 1];
+    requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.remove('enter'); if (prev) prev.el.classList.add('under'); }));
+    stack.push(entry);
+    updateTabbar(); syncHash();
+  }
+  function pop() {
+    if (stack.length < 2) return;
+    const top = stack.pop(); const prev = stack[stack.length - 1];
+    top.el.classList.add('leave'); prev.el.classList.remove('under');
+    setTimeout(() => top.el.remove(), 420);
+    updateTabbar(); syncHash();
+  }
+  function setState(state) {
+    const top = stack[stack.length - 1]; if (!top) return;
+    top.state = state;
+    const el = render(top, stack.length === 1); if (!el) return;
+    stackEl.replaceChild(el, top.el); top.el = el; syncHash();
+  }
+  P.nav = { push, pop, switchTab, setState };
+
+  /* ---------------- overlays ---------------- */
+  function closeOverlays() { scrim.classList.remove('on'); sheetEl.classList.remove('on', 'full'); asheetEl.classList.remove('on'); dialogEl.classList.remove('on'); }
+  function openSheet(name, full) {
+    const top = stack[stack.length - 1]; const def = top && P.pages[top.id];
+    const fn = (def && def.sheets && def.sheets[name]) || (P.sheets && P.sheets[name]);
+    if (!fn) { toast('未定义的弹层：' + name); return; }
+    const res = fn(ctxFor(top));
+    const html = typeof res === 'string' ? res : res.html;
+    sheetEl.innerHTML = `<div class="grab"></div>${html}`;
+    sheetEl.classList.toggle('full', !!(full || (res && res.full)));
+    initControls(sheetEl);
+    scrim.classList.add('on'); requestAnimationFrame(() => sheetEl.classList.add('on'));
+  }
+  function openActionSheet(cfg) {
+    const items = (cfg.items || []).map((it) => typeof it === 'string' ? { t: it, toast: it } : it);
+    asheetEl.innerHTML = `<div class="grp">${cfg.title ? `<div class="hd">${esc(cfg.title)}</div>` : ''}${items.map((it) => `<button class="${it.destructive ? 'destructive' : ''}"${attrs(Object.fromEntries(Object.entries(it).filter(([k]) => !['t', 'destructive'].includes(k))))}>${esc(it.t)}</button>`).join('')}</div><div class="grp"><button class="cancel" data-close>取消</button></div>`;
+    scrim.classList.add('on'); requestAnimationFrame(() => asheetEl.classList.add('on'));
+  }
+  function openDialog(cfg) {
+    const ok = cfg.ok || '确定';
+    const okOn = Object.assign({}, cfg.then || { toast: ok });
+    dialogEl.innerHTML = `<b>${esc(cfg.title || '')}</b>${cfg.msg ? `<p>${esc(cfg.msg)}</p>` : ''}<div class="acts">${cfg.cancel === false ? '' : `<button class="btn secondary" style="height:46px" data-close>${esc(cfg.cancel || '取消')}</button>`}<button class="btn ${cfg.danger ? 'danger' : 'primary'}" style="height:46px"${attrs(okOn)}>${esc(ok)}</button></div>`;
+    scrim.classList.add('on'); requestAnimationFrame(() => dialogEl.classList.add('on'));
+  }
+  let tt;
+  function toast(text) { toastEl.textContent = text; toastEl.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => toastEl.classList.remove('show'), 1600); }
+  P.toast = toast; P.openSheet = openSheet; P.openDialog = openDialog; P.openActionSheet = openActionSheet; P.closeOverlays = closeOverlays;
+
+  /* ---------------- declarative actions ---------------- */
+  function parse(v) { if (v == null || v === '') return null; try { return JSON.parse(v); } catch (_) { return v; } }
+  function run(d, el) {
+    const inOverlay = el && el.closest('.sheet,.asheet,.dialog');
+    const next = () => {
+      if (inOverlay && !('keep' in d)) closeOverlays();
+      if ('back' in d) return pop();
+      if (d.tab) return switchTab(d.tab, { state: d.state });
+      if (d.push) return push(d.push, parse(d.params) || {}, d.pstate || 'normal');
+      if (d.sheet) return setTimeout(() => openSheet(d.sheet, 'full' in d), inOverlay ? 320 : 0);
+      if (d.asheet) return openActionSheet(parse(d.asheet));
+      if (d.dialog) return setTimeout(() => openDialog(parse(d.dialog)), inOverlay ? 320 : 0);
+      if (d.state) return setState(d.state);
+      if (d.toast) return toast(d.toast);
+    };
+    if ('busy' in d && el) {
+      el.classList.add('busy');
+      const then = parse(d.busyThen) || {};
+      setTimeout(() => { el.classList.remove('busy'); run(Object.assign({}, then, inOverlay ? {} : {}), null); if (then.toast == null && !Object.keys(then).length) toast('完成'); }, 900);
+      return;
+    }
+    next();
+  }
+  document.addEventListener('click', (e) => {
+    if (!phone.contains(e.target)) return;
+    const closer = e.target.closest('[data-close]');
+    if (closer) { closeOverlays(); return; }
+    if (e.target === scrim) { closeOverlays(); return; }
+    const tog = e.target.closest('[data-toggle]');
+    if (tog) { tog.classList.toggle('on'); tog.setAttribute('aria-pressed', String(tog.classList.contains('on'))); if (tog.dataset.toggle) toast(tog.classList.contains('on') ? tog.dataset.toggle : '已取消'); e.stopPropagation(); return; }
+    const t = e.target.closest('[data-push],[data-tab],[data-back],[data-sheet],[data-asheet],[data-dialog],[data-toast],[data-state],[data-busy]');
+    if (!t || t.classList.contains('ti')) return;
+    e.preventDefault();
+    run(t.dataset, t);
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOverlays(); });
+
+  /* tab bar */
+  document.querySelectorAll('.ti').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+  avatar.addEventListener('click', () => { if (!expanded) setExpanded(true); else switchTab('me'); });
+
+  /* ---------------- review panel ---------------- */
+  const panelTitle = document.getElementById('pp-title');
+  const panelRoute = document.getElementById('pp-route');
+  const panelStates = document.getElementById('pp-states');
+  const panelRef = document.getElementById('pp-ref');
+  const panelList = document.getElementById('pp-list');
+  const panelFilter = document.getElementById('pp-filter');
+  function refreshPanel() {
+    const top = stack[stack.length - 1]; if (!top) return;
+    const def = P.pages[top.id];
+    panelTitle.textContent = (def.title || def.id) + (def.area ? ' · ' + def.area : '');
+    panelRoute.textContent = (def.route || '(app-only)') + '  #' + def.id;
+    panelStates.innerHTML = def.states.map((s) => `<button class="${s === top.state ? 'sel' : ''}" data-st="${esc(s)}">${esc((P.stateNames && P.stateNames[s]) || s)}</button>`).join('');
+    const ref = def.refs && (def.refs[top.state] || def.refs.normal);
+    panelRef.innerHTML = ref ? `<img src="refs/${esc(ref)}.jpg" alt="小程序参考：${esc(def.title || def.id)}" loading="lazy">` : '<div class="none">此状态没有小程序截图</div>';
+    renderList();
+  }
+  function renderList() {
+    const q = (panelFilter.value || '').trim().toLowerCase();
+    const top = stack[stack.length - 1];
+    const groups = {};
+    P.order.forEach((id) => { const d = P.pages[id]; const hay = (id + ' ' + (d.title || '') + ' ' + (d.route || '') + ' ' + (d.area || '')).toLowerCase(); if (q && !hay.includes(q)) return; (groups[d.area || '其他'] = groups[d.area || '其他'] || []).push(d); });
+    panelList.innerHTML = Object.entries(groups).map(([a, ds]) => `<div class="area">${esc(a)} · ${ds.length}</div>` + ds.map((d) => `<button class="${top && top.id === d.id ? 'cur' : ''}" data-open="${d.id}">${esc(d.title || d.id)}<small>${d.states.length} 态</small></button>`).join('')).join('');
+  }
+  panelStates.addEventListener('click', (e) => { const b = e.target.closest('[data-st]'); if (b) setState(b.dataset.st); });
+  panelList.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-open]'); if (!b) return;
+    const id = b.dataset.open; const tab = Object.keys(ROOTS).find((k) => ROOTS[k] === id);
+    if (tab) switchTab(tab); else { if (stack.length > 1) { stack.slice(1).forEach((s) => s.el.remove()); stack = stack.slice(0, 1); stack[0].el.classList.remove('under'); } push(id); }
+  });
+  panelFilter.addEventListener('input', renderList);
+  document.getElementById('pp-count').textContent = '';
+
+  /* ---------------- boot ---------------- */
+  P.start = function () {
+    document.getElementById('pp-count').textContent = `${P.order.length} 个页面 · ${P.order.reduce((n, id) => n + P.pages[id].states.length, 0)} 个状态`;
+    const m = location.hash.match(/^#\/([\w-]+)(?:\?state=([\w-]+))?/);
+    const id = m && P.pages[m[1]] ? m[1] : 'home';
+    const tab = Object.keys(ROOTS).find((k) => ROOTS[k] === id);
+    if (tab) switchTab(tab, { state: m && m[2] }); else { switchTab('home'); push(id, {}, (m && m[2]) || 'normal'); }
+  };
+})();

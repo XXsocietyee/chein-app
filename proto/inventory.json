@@ -1,0 +1,1982 @@
+{
+ "/pages/index/index": [
+  {
+   "id": "A01",
+   "state": "normal",
+   "file": "A01-index-normal",
+   "note": "banner 高度已回复到改坏前"
+  },
+  {
+   "id": "A02",
+   "state": "loading",
+   "file": "A02-index-skeleton",
+   "note": "首屏三个内容分区使用同构骨架，且清空迟到响应留下的正文"
+  },
+  {
+   "id": "A03",
+   "state": "error",
+   "file": "A03-index-error",
+   "note": "错误态清空迟到正文并为每个失败分区保留单一重试 CTA"
+  },
+  {
+   "id": "A04",
+   "state": "permission",
+   "file": "A04-index-logout",
+   "note": "不出现\"登录已过期\"横条"
+  }
+ ],
+ "/pages/square/detail/index?id=1": [
+  {
+   "id": "A10",
+   "state": "normal",
+   "file": "A10-square-detail-normal",
+   "note": "标题上移；对话框/关注白色；+号在头像右下。**有媒体**态：wxml 的媒体区挂在 picList.length!=0 上，不注入就和 A12 走同一条分支、拍成同一张"
+  },
+  {
+   "id": "A11",
+   "state": "long-value",
+   "file": "A11-square-detail-longtext",
+   "note": "长正文与图片使用页面真实字段，正文不得溢出"
+  },
+  {
+   "id": "A12",
+   "state": "normal",
+   "file": "A12-square-detail-nomedia",
+   "note": "无媒体不留灰块 —— 与 A10 的差别就是 picList 空/非空，必须显式注入"
+  },
+  {
+   "id": "A13",
+   "state": "loading",
+   "file": "A13-square-detail-skeleton",
+   "note": "bbb"
+  }
+ ],
+ "/pages/talent/list/index": [
+  {
+   "id": "A14",
+   "state": "normal",
+   "file": "A14-talent-mine-content",
+   "note": "俱乐部已合并为单页「我的」+「附近」两分区；本图喂饱「我的」卡"
+  },
+  {
+   "id": "A15",
+   "state": "normal",
+   "file": "A15-talent-nearby-content",
+   "note": "俱乐部已合并为单页两分区；本图喂饱「附近」卡，另一分区的空态合法"
+  },
+  {
+   "id": "A16",
+   "state": "empty",
+   "file": "A16-talent-nearby-empty",
+   "note": "⚠️ 字段名按页面实况:activeTopTab/activeClubTab/nearbyClubs。早先写成 activeTab/clubs,两态都落到空态、md5 相同"
+  }
+ ],
+ "/pages/search2/index": [
+  {
+   "id": "A22",
+   "state": "normal",
+   "file": "A22-search2-before",
+   "note": "历史词与运营词都使用可见字符串；类别为空则不渲染"
+  },
+  {
+   "id": "A23",
+   "state": "normal",
+   "file": "A23-search2-history",
+   "note": "搜索历史与运营词必须显示真实文字，旧 history 字段不算证据"
+  },
+  {
+   "id": "A24",
+   "state": "empty",
+   "file": "A24-search2-nocategory",
+   "note": "类别确定为空时整块隐藏；运营搜索词和地图入口仍可用"
+  }
+ ],
+ "/pages/search2/result/index?keyword=路线": [
+  {
+   "id": "A25",
+   "state": "normal",
+   "file": "A25-result-image",
+   "note": "使用当前 resultGroups / visibleResults 合同，至少渲染一张真实结果卡"
+  },
+  {
+   "id": "A26",
+   "state": "normal",
+   "file": "A26-result-multi",
+   "note": "左右边距对齐，结果字段与当前页面合同一致"
+  },
+  {
+   "id": "A28",
+   "state": "loading",
+   "file": "A28-result-loading",
+   "note": "加载态只保留无计数的全部 tab 与同构骨架"
+  }
+ ],
+ "/pages/search2/result/index?keyword=zzz": [
+  {
+   "id": "A27",
+   "state": "empty",
+   "file": "A27-result-empty",
+   "note": "空态复述当前查询上下文，不注入已退役 list 字段"
+  }
+ ],
+ "/pages/searchmap/index": [
+  {
+   "id": "A29",
+   "state": "normal",
+   "file": "A29-searchmap-normal",
+   "note": "批注：\"地图bug？没有显示\""
+  },
+  {
+   "id": "A30",
+   "state": "permission",
+   "file": "A30-searchmap-noloc",
+   "note": "定位权限缺失时在地图内提供单一去设置恢复 CTA"
+  },
+  {
+   "id": "A31",
+   "state": "normal",
+   "file": "A31-searchmap-summary",
+   "note": "§15.2 底部结果摘要卡候选"
+  }
+ ],
+ "/pages/member/index/index": [
+  {
+   "id": "A32",
+   "state": "normal",
+   "file": "A32-member-home-player",
+   "note": "★恢复分组结构；无白色蒙版"
+  },
+  {
+   "id": "A33",
+   "state": "normal",
+   "file": "A33-member-home-club",
+   "note": "CTA 分身份"
+  },
+  {
+   "id": "A34",
+   "state": "empty",
+   "file": "A34-member-home-empty",
+   "note": "虚线弱化空态卡"
+  },
+  {
+   "id": "A35",
+   "state": "loading",
+   "file": "A35-member-points-skeleton",
+   "note": "积分任务半屏同时展示统计头与列表骨架；正文位于 #profile"
+  },
+  {
+   "id": "A36",
+   "state": "normal",
+   "file": "A36-member-tab-post",
+   "note": "推文 Tab 在 #profile 正文中兑现"
+  },
+  {
+   "id": "A37",
+   "state": "normal",
+   "file": "A37-member-tab-achv",
+   "note": "成就 Tab 进入已加载指标态；积分、排名、探索数必须是填充数据，不能把 null 当证据"
+  },
+  {
+   "id": "A38",
+   "state": "normal",
+   "file": "A38-member-tab-about",
+   "note": "玩家关于 Tab 在商家探测完成后兑现"
+  }
+ ],
+ "/subpackageMember/signup/index": [
+  {
+   "id": "A39",
+   "state": "normal",
+   "file": "A39-signup-tickets",
+   "note": "★删优惠券 Tab 后重排"
+  },
+  {
+   "id": "A40",
+   "state": "empty",
+   "file": "A40-signup-empty",
+   "note": "票夹合并两个 tab 后:空态由合成的 walletState 表达,不再注入两条支线各自的原料"
+  },
+  {
+   "id": "A41",
+   "state": "normal",
+   "file": "A41-signup-expired",
+   "note": "已取消票券以真实 registrationStatus=3 驱动；票面零叠字,截图锚点回读 aria-label 证明取消态已兑现"
+  },
+  {
+   "id": "A61",
+   "state": "loading",
+   "file": "A61-signup-loading",
+   "note": "票面与票根同构的加载骨架,替代整屏通用转圈(合并后已无 Tab)"
+  }
+ ],
+ "/pages/userinfo/userinfo?id=2": [
+  {
+   "id": "A42",
+   "state": "normal",
+   "file": "A42-userinfo-other",
+   "note": "★探索动态/探索档案必须已删；开始探索→关注、查看票夹→发消息"
+  },
+  {
+   "id": "A44",
+   "state": "empty",
+   "file": "A44-userinfo-empty",
+   "note": "aaa(占位,矩阵未定义要拍什么)"
+  }
+ ],
+ "/pages/userinfo/userinfo?id=1": [
+  {
+   "id": "A43",
+   "state": "normal",
+   "file": "A43-userinfo-self",
+   "note": "⚠️ 不进截图分母与 md5 闸；最终 manifest 单列 behavior pass/fail"
+  }
+ ],
+ "/pages/mylike/mylike": [
+  {
+   "id": "A45",
+   "state": "normal",
+   "file": "A45-mylike-topic",
+   "note": "只保留真实的主题收藏态"
+  },
+  {
+   "id": "A48",
+   "state": "loading",
+   "file": "A48-mylike-refreshing",
+   "note": "已有收藏刷新时保留已确认内容，并在标题与内容卡之间显示非阻塞更新状态"
+  }
+ ],
+ "/pages/gerenziliao/gerenziliao": [
+  {
+   "id": "A52",
+   "state": "normal",
+   "file": "A52-gerenziliao-default",
+   "note": "★删紫色背景，字写背景上"
+  },
+  {
+   "id": "A53",
+   "state": "form",
+   "file": "A53-gerenziliao-editing",
+   "note": "—"
+  }
+ ],
+ "/pages/crop/index": [
+  {
+   "id": "A54",
+   "state": "missing-param",
+   "file": "A54-crop-nosource",
+   "note": "底部按钮与白色按钮统一"
+  }
+ ],
+ "/pages/crop/index?src=%2Fimages%2Froute_city_cover.png": [
+  {
+   "id": "A55",
+   "state": "normal",
+   "file": "A55-crop-cropping",
+   "note": "需重设计"
+  }
+ ],
+ "/pages/agreement/index?type=service": [
+  {
+   "id": "A56",
+   "state": "normal",
+   "file": "A56-agreement-service",
+   "note": "★删框线、更新日期置底。query 已核实：原 ?type=1 是未知 type，被 resolveKey 回落到默认文档，和 A57 拍成同一张；页面认的是 utils/agreement-docs.js 的正式 key 或短别名(service/deregister)"
+  }
+ ],
+ "/pages/agreement/index?type=deregister": [
+  {
+   "id": "A57",
+   "state": "normal",
+   "file": "A57-agreement-deregister",
+   "note": "★与 A56 的 md5 必须不同（旧证据两张相同，根因是 ?type=1/2 都不是合法 key）"
+  }
+ ],
+ "/pages/privacy/index": [
+  {
+   "id": "A58b",
+   "state": "normal",
+   "file": "A58b-privacy-pending",
+   "note": "★待授权态(两颗按钮那一支)。2026-08-06 用户定:两颗并排、不同意在左同意在右。⚠️ 同意钮必须是原生 <button open-type=\"agreePrivacyAuthorization\">，微信强制，不能收编 cy-btn"
+  },
+  {
+   "id": "A58",
+   "state": "normal",
+   "file": "A58-privacy-revoked",
+   "note": "撤回态由真实 pendingAuthorization 分支驱动；保留可逆撤回入口"
+  }
+ ],
+ "/pages/shezhi/shezhi": [
+  {
+   "id": "A59",
+   "state": "normal",
+   "file": "A59-shezhi-club",
+   "note": "无描边按钮（Revolut 7/9）；间距加大"
+  }
+ ],
+ "/pages/address/address": [
+  {
+   "id": "A60",
+   "state": "normal",
+   "file": "A60-address-list",
+   "note": "参与人信息上移；间距加大"
+  }
+ ],
+ "/pages/roam/index": [
+  {
+   "id": "B01",
+   "state": "normal",
+   "file": "B01-roam-intro",
+   "note": "需重设计"
+  },
+  {
+   "id": "B02",
+   "state": "normal",
+   "file": "B02-roam-map-footprint",
+   "note": "首屏只留引导+最近足迹+一个 GO"
+  },
+  {
+   "id": "B03",
+   "state": "permission",
+   "file": "B03-roam-noperm",
+   "note": "未授权态由 introError 进入显著的 cy-state-shell 权限状态，主恢复动作是「去设置」"
+  },
+  {
+   "id": "B04",
+   "state": "empty",
+   "file": "B04-roam-notrack",
+   "note": "真实无轨迹结算态：完成漫游但未形成有效轨迹时，地图区显示明确说明；不再注入页面不存在的 locationAuthorized/track 字段。"
+  }
+ ],
+ "/subpackageRoam/history/index": [
+  {
+   "id": "B07",
+   "state": "normal",
+   "file": "B07-history-content",
+   "note": "筛选 DOM 已退役；B07 改为历史内容态并注入 scene 正文"
+  }
+ ],
+ "/subpackageRoam/session/index?ts=1": [
+  {
+   "id": "B08",
+   "state": "normal",
+   "file": "B08-session-content",
+   "note": "深链参数是 ts；正文由 roam-session scene 承载"
+  },
+  {
+   "id": "B09",
+   "state": "missing-param",
+   "file": "B09-session-notfound",
+   "note": "漫游不存在态由深链壳内正文组件负责"
+  }
+ ],
+ "/subpackageRoam/citynode-code/index": [
+  {
+   "id": "B10",
+   "state": "missing-param",
+   "file": "B10-citynode-code-missing",
+   "note": "缺参态:无 poiId ⇒「这个核销码打不开」+ 唯一出口「返回」,零重试"
+  }
+ ],
+ "/subpackageRoam/citynode-code/index?poiId=701": [
+  {
+   "id": "B11",
+   "state": "error",
+   "file": "B11-citynode-code-invalid",
+   "note": "出码失败态:PG-091 页为薄壳,注入场景组件、组件内断言可恢复 CTA"
+  }
+ ],
+ "/pages/play/index?mock=city": [
+  {
+   "id": "B12",
+   "state": "normal",
+   "file": "B12-play-classic",
+   "note": "★取证 gp-top \"‹退出\" 老式顶栏（交接文档点名待办）"
+  },
+  {
+   "id": "B14",
+   "state": "normal",
+   "file": "B14-play-journal",
+   "note": "调 openJournal() 后等 ≥2.5s；opacity 不衰减到 0"
+  },
+  {
+   "id": "B15",
+   "state": "normal",
+   "file": "B15-play-story",
+   "note": "调 openStory({id,step})；关闭钮不遮胶囊"
+  },
+  {
+   "id": "B16",
+   "state": "success",
+   "file": "B16-play-finish",
+   "note": "调 openFinish()；需 buildMilestone(n) 才有里程碑轴"
+  },
+  {
+   "id": "B17",
+   "state": "normal",
+   "file": "B17-play-flight-cta",
+   "note": "等 ≥3.4s（FLIGHT_CTA_DELAY_MS=3203）；漫游 GO 是有意例外"
+  }
+ ],
+ "/pages/play/index?mock=free": [
+  {
+   "id": "B13",
+   "state": "normal",
+   "file": "B13-play-free",
+   "note": "同上"
+  }
+ ],
+ "/subpackageRoam/official-routes/index": [
+  {
+   "id": "B90",
+   "state": "normal",
+   "file": "B90-official-routes-content",
+   "note": "官方线路列表：卡片展示名称与城市/距离/时长；加载/空/失败三态由 state 切换"
+  }
+ ],
+ "/subpackageRoam/official-route/index?id=1": [
+  {
+   "id": "B91",
+   "state": "normal",
+   "file": "B91-official-route-content",
+   "note": "官方线路详情：站点序号/地址/参考停留；无坐标站点不可点"
+  }
+ ],
+ "/pages/activity/detail/index?id=7": [
+  {
+   "id": "B18",
+   "state": "normal",
+   "file": "B18-activity-detail-player",
+   "note": "玩家 CTA 与主办方操作分层；正文由 activity-detail scene 承载"
+  },
+  {
+   "id": "B19",
+   "state": "normal",
+   "file": "B19-activity-detail-joined",
+   "note": "已报名态由正文组件的 actionState=view 驱动，不再注入已删除的 joined 字段"
+  },
+  {
+   "id": "B21",
+   "state": "error",
+   "file": "B21-activity-detail-error",
+   "note": "★2026-08-19 修正打错的层:活动详情页壳的 data 只有 5 个键,loading/error 都在 cy-scene-play-activity-detail 里(state=loading→骨架、state=error→cy-error+重新读取)。原 fixture 注的 loading/loadError 是页面从来没有过的字段 ⇒ 恒拍成常态,被误报成「本页没有错误态」"
+  }
+ ],
+ "/pages/activity/baoming/baoming?id=7": [
+  {
+   "id": "B22",
+   "state": "form",
+   "file": "B22-baoming-unchecked",
+   "note": "★\"报名与退款说明\"完整可读，不被勾选区叠压；未勾选时支付动作不可用"
+  },
+  {
+   "id": "B23",
+   "state": "error",
+   "file": "B23-baoming-submitfail",
+   "note": "提交失败留在结算页，以持久 inline error 提供真实重试；isPaying 必须复位"
+  },
+  {
+   "id": "B24",
+   "state": "success",
+   "file": "B24-baoming-success",
+   "note": "进入可回读订单"
+  },
+  {
+   "id": "B25",
+   "state": "loading",
+   "file": "B25-baoming-skeleton",
+   "note": "★bbb 基准范例，必拍"
+  },
+  {
+   "id": "B26",
+   "state": "form",
+   "file": "B26-baoming-price",
+   "note": "当前视口已完整显示金额与付款栏，无可滚动距离；金额非危险色；积分抵扣行隐身"
+  }
+ ],
+ "/pages/activity/list/index": [
+  {
+   "id": "B27",
+   "state": "normal",
+   "file": "B27-activity-list-ongoing",
+   "note": "进度条白色非紫；ccc"
+  },
+  {
+   "id": "B28",
+   "state": "empty",
+   "file": "B28-activity-list-mine",
+   "note": "我的 tab 隐藏搜索，并以真实 events 空数组显示明确下一步"
+  },
+  {
+   "id": "B29",
+   "state": "normal",
+   "file": "B29-activity-list-upcoming",
+   "note": "即将 tab 使用页面真实 events 卡片形状"
+  }
+ ],
+ "/pages/activity/official-detail/index?id=7": [
+  {
+   "id": "B30",
+   "state": "normal",
+   "file": "B30-official-detail-ended",
+   "note": "结束态与奖励必须是可直接渲染的确定数据"
+  }
+ ],
+ "/subpackageA/pages/infomation/infomation": [
+  {
+   "id": "B35",
+   "state": "normal",
+   "file": "B35-infomation-content",
+   "note": "删搜索；页面不乱"
+  },
+  {
+   "id": "B36",
+   "state": "empty",
+   "file": "B36-infomation-empty",
+   "note": "空态位于三张固定玩法说明之后；滚动到现成玩法/玩法文档空态验收，避免只拍到与 B35 相同的首屏"
+  }
+ ],
+ "/subpackageA/pages/infomationdetail/infomationdetail?id=1": [
+  {
+   "id": "B37",
+   "state": "normal",
+   "file": "B37-infodetail-content",
+   "note": "玩法详情标题、时间与正文完整呈现；不再依赖生产 cms_infomation 行"
+  },
+  {
+   "id": "B38",
+   "state": "loading",
+   "file": "B38-infodetail-loading",
+   "note": "bbb"
+  }
+ ],
+ "/subpackageA/pages/infomationdetail/infomationdetail": [
+  {
+   "id": "B39",
+   "state": "missing-param",
+   "file": "B39-infodetail-badparam",
+   "note": "⚠️ 字段名按页面实况:activeTopTab/activeClubTab/nearbyClubs。早先写成 activeTab/clubs,两态都落到空态、md5 相同"
+  }
+ ],
+ "/subpackageA/pages/myproject/index": [
+  {
+   "id": "B43",
+   "state": "normal",
+   "file": "B43-myproject-topic",
+   "note": "Tab 统一；项目卡重设计"
+  },
+  {
+   "id": "B44",
+   "state": "normal",
+   "file": "B44-myproject-template",
+   "note": "模板 Tab 使用页面真实 typeTab/tplList/tplLoaded 状态，不再注入已删除的 activeTab"
+  }
+ ],
+ "/pages/publish/template-intro/index": [
+  {
+   "id": "B45",
+   "state": "normal",
+   "file": "B45-template-intro",
+   "note": "品类语义色已批准保留彩色"
+  }
+ ],
+ "/pages/publish/fabu/index": [
+  {
+   "id": "B48",
+   "state": "form",
+   "file": "B48-fabu-step1",
+   "note": "★.rs-num--accent 仍消费紫 token --cy-route"
+  },
+  {
+   "id": "B49",
+   "state": "form",
+   "file": "B49-fabu-step2",
+   "note": "旧第二步已收进章节编辑弹层；截图真实可达的章节剧情表单"
+  },
+  {
+   "id": "B50",
+   "state": "form",
+   "file": "B50-fabu-step3",
+   "note": "旧第三步已收成两页编辑器的第 2 页；截图真实可达的票务与档期态"
+  }
+ ],
+ "/pages/publish/temp/index": [
+  {
+   "id": "B52",
+   "state": "form",
+   "file": "B52-temp-init",
+   "note": "玩法难度/标题/所需材料三处有问题"
+  }
+ ],
+ "/pages/publish/activity/index": [
+  {
+   "id": "B53",
+   "state": "form",
+   "file": "B53-pubactivity-init",
+   "note": "发布活动仅俱乐部主理人可达；玩家态会命中产品权限弹窗，不能作为表单证据"
+  },
+  {
+   "id": "E15",
+   "state": "normal",
+   "file": "E15-publish-activity-form",
+   "note": "活动发布仅俱乐部主理人可达；第一步表单"
+  }
+ ],
+ "/pages/templatedetail/templatedetail?id=1": [
+  {
+   "id": "B57",
+   "state": "normal",
+   "file": "B57-templatedetail-normal",
+   "note": "★参考 Xbox 63–67：预览→使用/编辑→版本信息；顶栏滚动塌缩"
+  },
+  {
+   "id": "B58",
+   "state": "loading",
+   "file": "B58-templatedetail-loading",
+   "note": "bbb"
+  }
+ ],
+ "/pages/template/index": [
+  {
+   "id": "B59",
+   "state": "normal",
+   "file": "B59-template-index",
+   "note": "★\"发布广场\"居中、与俱乐部/我的同字号（#496 曾被改回，必复验）"
+  }
+ ],
+ "/pages/play/circle/index": [
+  {
+   "id": "B60",
+   "state": "missing-param",
+   "file": "B60-circle-play-missing",
+   "note": "缺少城市实例时明确说明，不能停在 loading"
+  }
+ ],
+ "/subpackageP3/pages/stamp-album/index/index": [
+  {
+   "id": "B62",
+   "state": "normal",
+   "file": "B62-stamp-album-real",
+   "note": "★替换破图 10;真实邮票图;2026-10-30 收集册 · 邮票:标题由 album-head 给(不再是 cy-page-title),锚在邮票本身"
+  },
+  {
+   "id": "B63",
+   "state": "empty",
+   "file": "B63-stamp-album-empty",
+   "note": "入口先做只读路由审计（只有漫游中可开）"
+  },
+  {
+   "id": "B64",
+   "state": "error",
+   "file": "B64-stamp-album-fail",
+   "note": "aaa/bbb"
+  }
+ ],
+ "/subpackageP3/pages/stamp-camera/index/index": [
+  {
+   "id": "B65",
+   "state": "normal",
+   "file": "B65-stamp-camera",
+   "note": "—"
+  }
+ ],
+ "/subpackageRoam/citystamp/index": [
+  {
+   "id": "B65a",
+   "state": "normal",
+   "file": "B65a-citystamp-cam",
+   "note": "取景框:关闭左上、全屏左下、快门居中、翻转右下"
+  },
+  {
+   "id": "B65b",
+   "state": "normal",
+   "file": "B65b-citystamp-write",
+   "note": "★留言条压在信箱上,配文计数 x/30;空着也能投"
+  },
+  {
+   "id": "B65c",
+   "state": "normal",
+   "file": "B65c-citystamp-print",
+   "note": "★撕口锯齿在纸的上边、槽里留纸头;刮层盖着 TA 那句"
+  }
+ ],
+ "/subpackageP3/pages/badge-wall/index/index": [
+  {
+   "id": "B66",
+   "state": "normal",
+   "file": "B66-badge-wall-webgl-real",
+   "note": "开发者工具使用可读列表，按 family 分组并显示真实勋章格"
+  },
+  {
+   "id": "B67",
+   "state": "empty",
+   "file": "B67-badge-wall-empty",
+   "note": "⚠️ 字段名按页面实况:activeTopTab/activeClubTab/nearbyClubs。早先写成 activeTab/clubs,两态都落到空态、md5 相同"
+  }
+ ],
+ "/subpackageP3/pages/growthcenter/index/index": [
+  {
+   "id": "B68",
+   "state": "normal",
+   "file": "B68-growth-normal",
+   "note": "四项足迹与已获得徽章同屏可读；刷新或错误出口不覆盖成功快照"
+  },
+  {
+   "id": "B69",
+   "state": "normal",
+   "file": "B69-growth-split",
+   "note": "需后端补齐按 productType 聚合的响应合同后再设计模式分栏；不得用本机漫游记录与服务端总量拼接伪数据"
+  }
+ ],
+ "/subpackageP3/pages/growthcenter/leaderboard/index": [
+  {
+   "id": "B70",
+   "state": "normal",
+   "file": "B70-growth-selfrank",
+   "note": "成长中心查看榜单进入完整排行榜；本人行由me条件渲染，未排名时不出现"
+  },
+  {
+   "id": "B71",
+   "state": "normal",
+   "file": "B71-leaderboard-week",
+   "note": "周积分榜使用当前 metric/period 合同，前三领奖台、后续名次与本人排名同屏可读"
+  },
+  {
+   "id": "B72",
+   "state": "normal",
+   "file": "B72-leaderboard-all",
+   "note": "总积分榜使用当前 period=total 合同，不再注入页面已删除的 activeTab/list"
+  },
+  {
+   "id": "B73",
+   "state": "normal",
+   "file": "B73-leaderboard-growth",
+   "note": "成长榜使用 metric=exp 与 EXP 单位，不再注入页面已删除的 rankType"
+  },
+  {
+   "id": "B74",
+   "state": "empty",
+   "file": "B74-leaderboard-empty",
+   "note": "⚠️ 字段名按页面实况:activeTopTab/activeClubTab/nearbyClubs。早先写成 activeTab/clubs,两态都落到空态、md5 相同"
+  },
+  {
+   "id": "B75",
+   "state": "error",
+   "file": "B75-leaderboard-error",
+   "note": "HTTP/业务失败(含 404)走 cy-error 可重试错误态，不再映射暂未开放"
+  }
+ ],
+ "/pages/templatedetail/topic-preview/index?id=1": [
+  {
+   "id": "B76",
+   "state": "normal",
+   "file": "B76-topic-preview-normal",
+   "note": "主题卡堆预览(玩家深色):扇形卡堆 + ✓ 清单 + 「查看详情」"
+  }
+ ],
+ "/pages/templatedetail/topic-detail/index?id=1": [
+  {
+   "id": "B78",
+   "state": "normal",
+   "file": "B78-topic-detail-normal",
+   "note": "主题模板详情(V-24):剧情 + 能力按站列玩法 + 「应用」与分享同款"
+  }
+ ],
+ "/pages/topic/index/index?id=9": [
+  {
+   "id": "C23",
+   "state": "normal",
+   "file": "C23-topic-index-detail",
+   "note": "首屏必须有真实封面；返回钮在圆圈正中"
+  },
+  {
+   "id": "C24",
+   "state": "normal",
+   "file": "C24-topic-index-route",
+   "note": "滚到路线正文，至少显示一个章节与节点"
+  }
+ ],
+ "/pages/topic/index/index": [
+  {
+   "id": "C25",
+   "state": "missing-param",
+   "file": "C25-topic-index-missing",
+   "note": "缺参态完整打开 loadError 门并显示唯一返回出口"
+  }
+ ],
+ "/pages/topic/tickets/index": [
+  {
+   "id": "C64",
+   "state": "normal",
+   "file": "C64-topic-tickets-stack",
+   "note": "xfer FLOW 票夹:展开那张有封面 / 读数 / 齿孔票根与「选择」,下面一条露封面与名字"
+  }
+ ],
+ "/pages/club/apply/index": [
+  {
+   "id": "C38",
+   "state": "form",
+   "file": "C38-club-apply-init",
+   "note": "★ddd 基准页（主理人实名），全站标题位置/字号对齐它"
+  },
+  {
+   "id": "C39",
+   "state": "success",
+   "file": "C39-club-apply-done",
+   "note": "完成态只在身份数据已确认后渲染；缺数据 fail-closed 到错误态"
+  }
+ ],
+ "/pages/club/create/index": [
+  {
+   "id": "C40",
+   "state": "form",
+   "file": "C40-club-create-s1",
+   "note": "role 元数据已纠正，但 roleGuard 独立 cache 不受 harness 控制；必须重拍确认未跳转"
+  },
+  {
+   "id": "C41",
+   "state": "form",
+   "file": "C41-club-create-s2",
+   "note": "活动方向使用真实选项，四段进度与主理人身份同时回读"
+  },
+  {
+   "id": "C42",
+   "state": "form",
+   "file": "C42-club-create-s3",
+   "note": "资料步保留四段进度与主理人身份"
+  },
+  {
+   "id": "C43",
+   "state": "form",
+   "file": "C43-club-create-s4",
+   "note": "城市步保留四段进度与主理人身份"
+  }
+ ],
+ "/pages/club/detail/index?id=1": [
+  {
+   "id": "C44",
+   "state": "normal",
+   "file": "C44-club-detail-member",
+   "note": "★注入 club + 成员动态；logo 完整露出，错误态不得算通过"
+  },
+  {
+   "id": "C45",
+   "state": "permission",
+   "file": "C45-club-detail-owner",
+   "note": "主理人详情：Hero、分享与设置入口可见，不能落到 notFound 错误壳"
+  }
+ ],
+ "/pages/club/edit/index?id=1": [
+  {
+   "id": "C46",
+   "state": "form",
+   "file": "C46-club-edit",
+   "note": "深链壳正文由 club-edit scene 承载"
+  }
+ ],
+ "/pages/club/enroll/index?clubId=1": [
+  {
+   "id": "C47",
+   "state": "normal",
+   "file": "C47-club-enroll-init",
+   "note": "页面只读取 clubId；ready 态必须显式结束权限与名册骨架"
+  },
+  {
+   "id": "C48",
+   "state": "normal",
+   "file": "C48-club-enroll-content",
+   "note": "卡片需要大一点"
+  },
+  {
+   "id": "C49",
+   "state": "empty",
+   "file": "C49-club-enroll-empty",
+   "note": "空态由 permissionState=ready、teamsState=ready 且 teams 为空共同决定"
+  },
+  {
+   "id": "C50",
+   "state": "permission",
+   "file": "C50-club-enroll-noperm",
+   "note": "明确无权限使用 permissionState=denied，与权限查询失败分开"
+  }
+ ],
+ "/pages/club/group-code/index?id=1": [
+  {
+   "id": "C51",
+   "state": "sheet",
+   "file": "C51-club-groupcode",
+   "note": "标题保留四个字；下面选项灰色背景。⚠️ 页面没有 showSession 字段，选场次面板的门是 state 等于 selecting（js 注释里那句 loading|ready|error 漏写了这一档）"
+  }
+ ],
+ "/pages/club/checkin-detail/index?clubId=1&registrationId=1": [
+  {
+   "id": "F60",
+   "state": "normal",
+   "file": "F60-club-checkin-verified",
+   "note": "已核销:履约轨迹走到第三步,后面一律灰。"
+  }
+ ],
+ "/pages/club/checkin-detail/index?clubId=1&registrationId=2": [
+  {
+   "id": "F61",
+   "state": "normal",
+   "file": "F61-club-checkin-refunded",
+   "note": "已退款:整条轨迹不亮,实付压成中性,手机号那格是服务端给的替代说明。"
+  }
+ ],
+ "/pages/club/checkin-detail/index?clubId=1&registrationId=3": [
+  {
+   "id": "F62",
+   "state": "empty",
+   "file": "F62-club-checkin-denied",
+   "note": "无权限整屏态,不是空列表。"
+  }
+ ],
+ "/subpackageMember/order/order": [
+  {
+   "id": "D01",
+   "state": "empty",
+   "file": "D01-order-empty",
+   "note": "订单深链壳的空态注入正文组件"
+  },
+  {
+   "id": "D02",
+   "state": "normal",
+   "file": "D02-order-pending",
+   "note": "aaa：下划线宽度随字长"
+  },
+  {
+   "id": "D03",
+   "state": "normal",
+   "file": "D03-order-ended",
+   "note": "—"
+  },
+  {
+   "id": "D04",
+   "state": "normal",
+   "file": "D04-order-card-fix",
+   "note": "标题、时间、地址、进行中状态与实付款金额都必须真实渲染"
+  },
+  {
+   "id": "D05",
+   "state": "loading",
+   "file": "D05-order-loading",
+   "note": "bbb"
+  }
+ ],
+ "/subpackageMember/orderinfo/orderinfo?id=1001": [
+  {
+   "id": "D06",
+   "state": "normal",
+   "file": "D06-orderinfo-normal",
+   "note": "合并后再做 gap 分析只补差集"
+  },
+  {
+   "id": "D07",
+   "state": "normal",
+   "file": "D07-orderinfo-refund",
+   "note": "退款订单按创建、支付、退款三段时间线展示，不再伪装成等待核销"
+  }
+ ],
+ "/subpackageMember/mycanyu/mycanyu": [
+  {
+   "id": "D08",
+   "state": "normal",
+   "file": "D08-mycanyu-card-fix",
+   "note": "★标题不压在图上；卡加高、加间距"
+  },
+  {
+   "id": "D09",
+   "state": "empty",
+   "file": "D09-mycanyu-empty",
+   "note": "⚠️ 字段名按页面实况:activeTopTab/activeClubTab/nearbyClubs。早先写成 activeTab/clubs,两态都落到空态、md5 相同"
+  },
+  {
+   "id": "D10",
+   "state": "error",
+   "file": "D10-mycanyu-fail",
+   "note": "Tab 横向均分、下移居中"
+  }
+ ],
+ "/subpackageMember/mycanyuinfo/mycanyuinfo?id=1": [
+  {
+   "id": "D11",
+   "state": "normal",
+   "file": "D11-mycanyuinfo-content",
+   "note": "参与详情正文由 participation-detail scene 承载"
+  }
+ ],
+ "/subpackageMember/mycanyuinfo/mycanyuinfo": [
+  {
+   "id": "D12",
+   "state": "missing-param",
+   "file": "D12-mycanyuinfo-missing",
+   "note": "参与详情缺参态由深链壳内正文组件负责"
+  }
+ ],
+ "/subpackageMember/character/index": [
+  {
+   "id": "D12a",
+   "state": "missing-param",
+   "file": "D12a-character-missing",
+   "note": "角色卡缺主题参数态；仅登记待截图场景，不代表已拍摄"
+  }
+ ],
+ "/subpackageMember/invoice/index": [
+  {
+   "id": "D12b",
+   "state": "login",
+   "file": "D12b-invoice-login",
+   "note": "本人发票登录入口；仅登记待截图场景，不代表已拍摄"
+  }
+ ],
+ "/subpackageMember/invoice-detail/index?id=1": [
+  {
+   "id": "D12h",
+   "state": "login",
+   "file": "D12h-invoice-detail-login",
+   "note": "文档二 L7 发票详情登录入口；仅登记待截图场景，不代表已拍摄"
+  }
+ ],
+ "/subpackageMember/invoice-apply/index": [
+  {
+   "id": "D12i",
+   "state": "login",
+   "file": "D12i-invoice-apply-login",
+   "note": "文档二 L7 申请开票登录入口；仅登记待截图场景，不代表已拍摄"
+  }
+ ],
+ "/subpackageMember/invoice-titles/index": [
+  {
+   "id": "D12j",
+   "state": "login",
+   "file": "D12j-invoice-titles-login",
+   "note": "文档二 L7 发票抬头登录入口；仅登记待截图场景，不代表已拍摄"
+  }
+ ],
+ "/subpackageMember/invoice-title-edit/index": [
+  {
+   "id": "D12k",
+   "state": "login",
+   "file": "D12k-invoice-title-edit-login",
+   "note": "文档二 L7 抬头编辑登录入口；仅登记待截图场景，不代表已拍摄"
+  }
+ ],
+ "/subpackageMember/appeal-mine/index": [
+  {
+   "id": "D12l",
+   "state": "login",
+   "file": "D12l-appeal-mine-login",
+   "note": "文档二 L7 我的申诉登录入口；仅登记待截图场景，不代表已拍摄"
+  }
+ ],
+ "/subpackageMember/orient-score/index": [
+  {
+   "id": "D12c",
+   "state": "missing-param",
+   "file": "D12c-orient-score-missing",
+   "note": "计分页缺会话参数态；登记待截图场景，未宣称设备验证"
+  }
+ ],
+ "/subpackageMember/free-explore/index": [
+  {
+   "id": "D12d",
+   "state": "missing-param",
+   "file": "D12d-free-explore-missing",
+   "note": "自由探索权益缺订单与商品编号态(页内 cy-inline-error)；仅登记待截图场景，不代表已拍摄"
+  }
+ ],
+ "/subpackageMember/coupon-qr/index?id=1": [
+  {
+   "id": "D16",
+   "state": "normal",
+   "file": "D16-couponqr-ok",
+   "note": "动态亮码必须可扫码，不能以装饰图或 setData 假码冒充"
+  },
+  {
+   "id": "D17",
+   "state": "normal",
+   "file": "D17-couponqr-used",
+   "note": "★已核销态删除有效期显示"
+  },
+  {
+   "id": "D18",
+   "state": "error",
+   "file": "D18-couponqr-fail",
+   "note": "暗底浅色码卡错误态，明确重试；页面注入、组件内断言"
+  }
+ ],
+ "/subpackageMember/tixianjilu/tixianjilu": [
+  {
+   "id": "D21",
+   "state": "normal",
+   "file": "D21-tixianjilu-content",
+   "note": "提现历史深链壳注入正文组件的展示字段"
+  },
+  {
+   "id": "D22",
+   "state": "empty",
+   "file": "D22-tixianjilu-empty",
+   "note": "aaa；full-sheet 正文在 #withdrawHistory，断言新状态容器"
+  }
+ ],
+ "/subpackageMember/myinvite/myinvite": [
+  {
+   "id": "D23",
+   "state": "normal",
+   "file": "D23-myinvite-content",
+   "note": "★按 Revolut 126 重做邀请记录 full sheet；被邀人/时间/状态/奖励同排；后端未下发邀请时间时明确待同步"
+  },
+  {
+   "id": "D24",
+   "state": "error",
+   "file": "D24-myinvite-fail",
+   "note": "邀请列表失败显示可重试错误态，不误报为空"
+  }
+ ],
+ "/subpackageMember/complaint/index": [
+  {
+   "id": "D25",
+   "state": "form",
+   "file": "D25-complaint-form",
+   "note": "★goComplaint 死入口是否已修，复核"
+  },
+  {
+   "id": "D26",
+   "state": "success",
+   "file": "D26-complaint-submitted",
+   "note": "—"
+  }
+ ],
+ "/subpackageA/pages/assetcenter/income-detail/income-detail": [
+  {
+   "id": "D28",
+   "state": "normal",
+   "file": "D28-income-all",
+   "note": "ccc + aaa；full-sheet 正文在 #incomeDetail"
+  },
+  {
+   "id": "D29",
+   "state": "normal",
+   "file": "D29-income-brand",
+   "note": "品牌筛选连续 surface；full-sheet 正文在 #incomeDetail"
+  },
+  {
+   "id": "D30",
+   "state": "empty",
+   "file": "D30-income-empty",
+   "note": "收益明细深链壳的空态注入正文组件"
+  },
+  {
+   "id": "D31",
+   "state": "error",
+   "file": "D31-income-fail",
+   "note": "收益错误态由深链壳内正文组件负责"
+  },
+  {
+   "id": "D32",
+   "state": "empty",
+   "file": "D32-income-capsule",
+   "note": "创作收益胶囊选中后的筛选空态；与全部收益空态 D30 可区分"
+  }
+ ],
+ "/subpackageA/pages/assetcenter/earnings/index": [
+  {
+   "id": "D33",
+   "state": "normal",
+   "file": "D33-earnings-normal",
+   "note": "★拆四类入口；正文在 #assetEarnings，断言使用 ae-* 新 DOM"
+  }
+ ],
+ "/subpackageA/pages/assetcenter/analysis/index": [
+  {
+   "id": "D33A",
+   "state": "normal",
+   "file": "D33A-earnings-analysis-normal",
+   "note": "2026-10-28 G-9 账户收益 · 分析页:柱图 + 收入来源"
+  }
+ ],
+ "/subpackageB/pages/im/list/index": [
+  {
+   "id": "D34",
+   "state": "normal",
+   "file": "D34-im-list-content",
+   "note": "★补页面标题（现在连标题都没有）；合并成一个页面"
+  },
+  {
+   "id": "D35",
+   "state": "normal",
+   "file": "D35-im-list-system",
+   "note": "—"
+  }
+ ],
+ "/subpackageB/pages/im/chat/index?conversationId=9": [
+  {
+   "id": "D36",
+   "state": "normal",
+   "file": "D36-im-chat-real",
+   "note": "★34/35/35b 全是缺参或骨架；删顶部头像；整体上移"
+  },
+  {
+   "id": "D37",
+   "state": "keyboard",
+   "file": "D37-im-chat-keyboard",
+   "note": "输入栏不被遮挡"
+  }
+ ],
+ "/pages/deregister/index": [
+  {
+   "id": "D38",
+   "state": "normal",
+   "file": "D38-deregister-3states",
+   "note": "★删紫色 mask/方块；\"暂时无法注销\"红字；标题左对齐；改居中 alert（pliability 267）；按钮走 Revolut 76/77"
+  }
+ ],
+ "/subpackageMember/points-history/index": [
+  {
+   "id": "D90",
+   "state": "normal",
+   "file": "D90-points-history-content",
+   "note": "积分明细：收支同排、金额带符号、到底提示"
+  }
+ ],
+ "/subpackageMember/report-mine/index": [
+  {
+   "id": "D91",
+   "state": "normal",
+   "file": "D91-report-mine-content",
+   "note": "CL2 我的举报:阶段标签与编号"
+  }
+ ],
+ "/subpackageMember/report-detail/index?reportId=9": [
+  {
+   "id": "D92",
+   "state": "normal",
+   "file": "D92-report-detail-content",
+   "note": "CL2 举报进度:处理结论与提交说明"
+  }
+ ],
+ "/subpackageMember/coupon-qr/index?id=8801&name=%E5%88%B0%E5%BA%97%E7%AB%8B%E5%87%8F10%E5%85%83": [
+  {
+   "id": "E27",
+   "state": "normal",
+   "file": "E27-coupon-qr-ready",
+   "note": "玩家优惠券动态码可用态；使用真实 qrState 而非旧 qrError/used 猜测字段；countdown 会自然递减，不作为稳定夹具"
+  }
+ ],
+ "/subpackageMember/coupon-qr/index?id=8801": [
+  {
+   "id": "E28",
+   "state": "error",
+   "file": "E28-coupon-qr-error",
+   "note": "玩家优惠券动态码错误态由 D18 覆盖"
+  }
+ ],
+ "/subpackageRoam/citynode-code/index?poiId=701&name=%E6%B2%B3%E7%95%94%E5%92%96%E5%95%A1": [
+  {
+   "id": "E30",
+   "state": "normal",
+   "file": "E30-citynode-code-ready",
+   "note": "玩家据点核销码可用态；PG-091 页为薄壳,注入场景组件,以其内 cy-qr-voucher 断言"
+  }
+ ],
+ "/pages/play/merchant/index": [
+  {
+   "id": "F01",
+   "state": "empty",
+   "file": "F01-play-merchant-empty",
+   "note": "玩法节点的商家视角。无可回读node时notFound分支按本轮留白策略显示条件空白.mp-empty；不把空白验成正常商家内容或可点击返回。normal态前置:进行中的局 + 该节点已被商家承接"
+  }
+ ],
+ "/subpackageP3/pages/badge-3d/index": [
+  {
+   "id": "F02",
+   "state": "error",
+   "file": "F02-badge-3d-fallback",
+   "note": "勋章 3D。模拟器显式拍 renderState=fallback 静态兜底；真 3D 渲染归真机验证"
+  }
+ ],
+ "/pages/club/join-requests/index?clubId=1": [
+  {
+   "id": "F04",
+   "state": "empty",
+   "file": "F04-club-join-requests-empty",
+   "note": "入会申请空态。state 枚举取自页面实况 loading|ready|business-error|network-error。normal 态前置:有待处理入会申请"
+  }
+ ],
+ "/pages/club/workbench/index?clubId=1": [
+  {
+   "id": "F05",
+   "state": "normal",
+   "file": "F05-club-workbench-shell",
+   "note": "俱乐部管理壳页,仅服务外部直达/历史深链,站内管理已并进俱乐部详情"
+  }
+ ],
+ "/pages/addressinfo/addressinfo": [
+  {
+   "id": "F09",
+   "state": "normal",
+   "file": "F09-addressinfo-create",
+   "note": "参与人信息新建态(不带 id)。编辑态前置:一条已存在的参与人信息 id"
+  }
+ ],
+ "/pages/shezhi/about/index": [
+  {
+   "id": "F10",
+   "state": "normal",
+   "file": "F10-shezhi-about",
+   "note": "关于页。⚠️ 本页有 isMerchantView 分支,商家侧观感另算一张,本行只覆盖玩家侧"
+  }
+ ],
+ "/pages/shezhi/marketing/index": [
+  {
+   "id": "F201",
+   "state": "normal",
+   "file": "F201-shezhi-marketing",
+   "note": "营销消息与优惠券独立页(P-55,2026-10-27 从设置弹层改成页面)。⚠️ 本页有 isMerchantView 分支,本行只覆盖玩家侧"
+  }
+ ],
+ "/subpackageMember/coupon-wallet/index": [
+  {
+   "id": "F11",
+   "state": "normal",
+   "file": "F11-coupon-wallet-shell",
+   "note": "优惠券包薄壳的正文 ready 态；fixture 经 deep-link shadow path 注入真实 scene-game-coupon-wallet 字段，禁止把网络错误页冒充 normal"
+  }
+ ],
+ "/subpackageRoam/nearby/index": [
+  {
+   "id": "F59",
+   "state": "normal",
+   "file": "F59-roam-nearby-list",
+   "note": "漫游·附近的局(2026-09-05 新页):列表抽屉常态,两条局 + 一条只读活动叠加。地图本体不注 marker(真机 <map> 截不到 marker),卡片/建局态待真数据后补拍"
+  }
+ ],
+ "/subpackageRoam/poi-detail/index": [
+  {
+   "id": "F12",
+   "state": "missing-param",
+   "file": "F12-roam-poi-detail-missing",
+   "note": "据点详情薄壳,把 poiId 透传给 cy-scene-roam-poi-detail。缺 poiId ⇒ 拍缺参态。normal 态前置:一个真实 poiId"
+  }
+ ],
+ "/pages/team/detail/index?teamId=31": [
+  {
+   "id": "F14",
+   "state": "normal",
+   "file": "F14-team-detail-normal",
+   "note": "队伍详情常态；含分享、成员与队长操作"
+  }
+ ],
+ "/pages/team/join/index?code=demo_team_invite": [
+  {
+   "id": "F15",
+   "state": "normal",
+   "file": "F15-team-join-invite",
+   "note": "邀请链接入队落点；不含公开申请、scene 或订单联动"
+  }
+ ],
+ "/pages/club/topic-detail/index?topicId=7&clubId=42&activityId=701": [
+  {
+   "id": "F17",
+   "state": "normal",
+   "file": "F17-club-topic-detail-director",
+   "note": "⚠️ 2026-09-04 重写注入态:原来注的是旧 game-director 页的字段名(loadState/readiness/stations…),收编后新页一个都不认 ⇒ 恒落错误态,这条截图等于从没拍到过导演台。字段名一律按 topic-detail 的 data 实况写。"
+  }
+ ],
+ "/pages/club/roles/index?clubId=1": [
+  {
+   "id": "F19",
+   "state": "empty",
+   "file": "F19-club-roles-empty",
+   "note": "角色委派空态；不伪造成员与权限分配。"
+  }
+ ],
+ "/pages/club/governance/index?clubId=1": [
+  {
+   "id": "F20",
+   "state": "empty",
+   "file": "F20-club-governance-empty",
+   "note": "成员治理空态；平台举报/申诉另由行为契约覆盖。"
+  }
+ ],
+ "/pages/club/event-ops/index?clubId=1": [
+  {
+   "id": "F21",
+   "state": "empty",
+   "file": "F21-club-event-ops-empty",
+   "note": "活动运营无合作主题/无系列态；名册常态需真实 activityId 后补拍。"
+  }
+ ],
+ "/pages/club/notify/index?clubId=1": [
+  {
+   "id": "F22",
+   "state": "form",
+   "file": "F22-club-notify-form",
+   "note": "俱乐部站内通知表单初始态；不伪报微信订阅消息可用。"
+  }
+ ],
+ "/pages/club/badges/index?clubId=1": [
+  {
+   "id": "F102",
+   "state": "empty",
+   "file": "F102-club-badges-empty",
+   "note": "俱乐部勋章主理人空态(CL3);不伪造勋章与颁发记录。"
+  }
+ ],
+ "/pages/play/index?mock=1": [
+  {
+   "id": "F32",
+   "state": "normal",
+   "file": "F32-playkit-timewindow",
+   "note": "时段限定玩法：开放窗口、权威倒计时与已订阅状态同屏。"
+  },
+  {
+   "id": "F33",
+   "state": "normal",
+   "file": "F33-playkit-blindtaste",
+   "note": "盲品玩法：步骤、三项答案与已作答选择同屏。"
+  },
+  {
+   "id": "F34",
+   "state": "normal",
+   "file": "F34-playkit-silentorder",
+   "note": "沉默点单玩法：规则、见证码与进行时计时同屏。"
+  },
+  {
+   "id": "F35",
+   "state": "normal",
+   "file": "F35-playkit-diyname",
+   "note": "作品命名玩法：成品图、已填名称、备选名与提交动作同屏。"
+  },
+  {
+   "id": "F36",
+   "state": "normal",
+   "file": "F36-playkit-musiccorner",
+   "note": "音乐角玩法：到点、播放进度、曲名和现场提示同屏。"
+  },
+  {
+   "id": "F37",
+   "state": "normal",
+   "file": "F37-playkit-steps",
+   "note": "计步玩法：当前步数、目标、低碳反馈和剩余量同屏。"
+  },
+  {
+   "id": "F39",
+   "state": "normal",
+   "file": "F39-playkit-dailysign",
+   "note": "今日城市签(接力签):打印机出票、热敏小票、上一个人留的那句已揭示、留言条在写(无照片态)。"
+  },
+  {
+   "id": "F41",
+   "state": "normal",
+   "file": "F41-playkit-slowtask",
+   "note": "跨日慢任务：已兑现内容态，不把等待空壳当填充态。"
+  },
+  {
+   "id": "F42",
+   "state": "normal",
+   "file": "F42-game-text-answer",
+   "note": "基础文字任务：题图、已填答案、提示与解谜分同屏。"
+  },
+  {
+   "id": "F43",
+   "state": "normal",
+   "file": "F43-game-photo-proof",
+   "note": "基础拍照任务：现场要求与已拍摄状态同屏。"
+  },
+  {
+   "id": "F44",
+   "state": "normal",
+   "file": "F44-game-choice-answer",
+   "note": "基础选项任务：题图、三项答案与已选状态同屏。"
+  },
+  {
+   "id": "F45",
+   "state": "normal",
+   "file": "F45-game-qr-scan",
+   "note": "基础扫码任务：现场扫码说明与明确主动作同屏。"
+  },
+  {
+   "id": "F46",
+   "state": "normal",
+   "file": "F46-game-preference-quiz",
+   "note": "偏好题组玩法：题目、选项与已选答案同屏。"
+  },
+  {
+   "id": "F47",
+   "state": "normal",
+   "file": "F47-advanced-random",
+   "note": "高级随机盲盒：两次抽取结果与得分同屏。"
+  },
+  {
+   "id": "F48",
+   "state": "normal",
+   "file": "F48-advanced-branch",
+   "note": "高级分支剧情：正文与两条可选路径同屏。"
+  },
+  {
+   "id": "F49",
+   "state": "normal",
+   "file": "F49-advanced-multiplayer",
+   "note": "高级多人协作：三名成员、角色与轮次进度同屏。"
+  },
+  {
+   "id": "F50",
+   "state": "normal",
+   "file": "F50-advanced-leaderboard",
+   "note": "高级排行榜：前三名与当前得分同屏。"
+  },
+  {
+   "id": "F52",
+   "state": "normal",
+   "file": "F52-club-game-player",
+   "note": "俱乐部玩家游戏：身份、队伍协作、榜单、节点线索和结局内容同屏。"
+  },
+  {
+   "id": "F95",
+   "state": "normal",
+   "file": "F95-playkit-album",
+   "note": "相册展示型模板：共用已有玻璃全屏，没有通关或奖励。"
+  },
+  {
+   "id": "F72",
+   "state": "normal",
+   "file": "F72-playkit-coinflip",
+   "note": "抛硬币:抛之前两面的约定就摆在屏上,结果落在正面。"
+  },
+  {
+   "id": "F73",
+   "state": "normal",
+   "file": "F73-playkit-diceroll",
+   "note": "掷骰子:两颗同色,只报点数和;六个面的任务在摇之前就看得见。"
+  },
+  {
+   "id": "F55",
+   "state": "normal",
+   "file": "F55-playkit-reaction",
+   "note": "变色就点:整屏就是判定区,不给按钮;三轮进度点在底部。"
+  },
+  {
+   "id": "F74",
+   "state": "normal",
+   "file": "F74-playkit-ballshake",
+   "note": "弹球:墙就是手机四条边,不画内框;计数与剩余秒数在顶部。"
+  },
+  {
+   "id": "F75",
+   "state": "normal",
+   "file": "F75-playkit-quiethold",
+   "note": "安静挑战:段条撤了,绿黄红挪到数字本身和整屏底色上。"
+  },
+  {
+   "id": "F93",
+   "state": "normal",
+   "file": "F93-playkit-shout",
+   "note": "喊一嗓子(未开始):目标秒数与开始键;电平条要真麦克风,模拟器只能拍校准开始前的诚实态。"
+  },
+  {
+   "id": "F76",
+   "state": "normal",
+   "file": "F76-playkit-countdown",
+   "note": "倒计时:白底一钟油,数字走差值混合,泡在油里自动翻白。"
+  },
+  {
+   "id": "F77",
+   "state": "normal",
+   "file": "F77-playkit-stopwatch",
+   "note": "精准停表:容差写在屏上(它是规则的一部分),还能停几次在顶部。"
+  },
+  {
+   "id": "F78",
+   "state": "normal",
+   "file": "F78-playkit-qa-pick",
+   "note": "选项问答:发丝线的行不是卡片;次数按选项数减一封顶,顶部只画两个点。"
+  },
+  {
+   "id": "F79",
+   "state": "normal",
+   "file": "F79-playkit-qa-type",
+   "note": "文字问答 · 亮版皮肤:答案框是这一屏的主体。"
+  },
+  {
+   "id": "F80",
+   "state": "normal",
+   "file": "F80-playkit-qa-shot",
+   "note": "拍照打卡:提示词大字摆在正中,那句话就是这一屏。"
+  },
+  {
+   "id": "F82",
+   "state": "normal",
+   "file": "F82-playkit-profile",
+   "note": "出生登记:自由问题与点选题同屏,已填答案回显;数值加成服务端不下发,这里也不显示。"
+  },
+  {
+   "id": "F83",
+   "state": "normal",
+   "file": "F83-playkit-photocheck",
+   "note": "拍照审核:上一张照片与「还差一点」的判定和不过的理由同屏,不摆分数细则。"
+  },
+  {
+   "id": "F83a",
+   "state": "normal",
+   "file": "F83a-playkit-photocheck-card",
+   "note": "拍物成卡 · 判过当场看到卡(契约 §10.2):卡只跟「真判过 + 回包真带回这张卡」同屏。模拟器没有加速度计,这一格只验三层卡壳渲染得出来;「倾斜跟不跟手」与 F89/F90 同口径归真机录屏。"
+  },
+  {
+   "id": "F84",
+   "state": "normal",
+   "file": "F84-playkit-note",
+   "note": "留言:前面的人写过什么、预设短句与输入框同屏。"
+  },
+  {
+   "id": "F85",
+   "state": "normal",
+   "file": "F85-playkit-typein",
+   "note": "限时打字:目标文本是明牌,限时由台面截止时刻钉死。"
+  },
+  {
+   "id": "F103",
+   "state": "normal",
+   "file": "F103-playkit-hangman",
+   "note": "逐字猜词:预填格、待补格与整词作答同屏(UG-01)。"
+  },
+  {
+   "id": "F104",
+   "state": "normal",
+   "file": "F104-playkit-accusation",
+   "note": "指认结案:人物卡、已获证词与二次确认按钮同屏(UG-03)。"
+  },
+  {
+   "id": "F86",
+   "state": "normal",
+   "file": "F86-playkit-sort",
+   "note": "排序:服务端给出的打乱项可用按钮调整顺序，不强迫玩家只靠拖拽。"
+  },
+  {
+   "id": "F87",
+   "state": "normal",
+   "file": "F87-playkit-match",
+   "note": "连线:左右点选配对，以相同序号角标表达对应关系。"
+  },
+  {
+   "id": "F88",
+   "state": "normal",
+   "file": "F88-playkit-classify",
+   "note": "分类:每条证据选择一个类别，全部分完才能提交。"
+  },
+  {
+   "id": "F105",
+   "state": "normal",
+   "file": "F105-playkit-barter",
+   "note": "以物换物:目标、背包、交换卡与「就这样换」同屏;点卡只是预演。"
+  },
+  {
+   "id": "F202",
+   "state": "normal",
+   "file": "F202-playkit-compare",
+   "note": "时间轴对照:两条时间线逐条并排，点行标出，标好了提交。"
+  },
+  {
+   "id": "F203",
+   "state": "normal",
+   "file": "F203-playkit-mixer",
+   "note": "调音台:几条轨各一行,静音那一行变淡并写「静音」,选中开着的轨才能确认。"
+  },
+  {
+   "id": "F92",
+   "state": "normal",
+   "file": "F92-playkit-scan-overlay",
+   "note": "扫码显形档:页内相机取景 + 扫中后叠加层;权限/设备不配合时落回「用微信扫一扫」旁路。"
+  },
+  {
+   "id": "F63",
+   "state": "normal",
+   "file": "F63-playkit-branch",
+   "note": "分支剧情:界面和问答一样,但不判对错,所以没有次数、没有对错色。"
+  },
+  {
+   "id": "F64",
+   "state": "normal",
+   "file": "F64-playkit-estimate",
+   "note": "猜数字:答案与容差都不下发,判定在服务端;揭晓时间写在屏上。"
+  },
+  {
+   "id": "F65",
+   "state": "normal",
+   "file": "F65-playkit-pricepair",
+   "note": "猜图:名字在彩色方块**外面**,左对齐落在页面底色上。"
+  },
+  {
+   "id": "F66",
+   "state": "normal",
+   "file": "F66-playkit-hidden",
+   "note": "找东西:热区坐标一个都不下发,只下发待找清单的 label。"
+  },
+  {
+   "id": "F67",
+   "state": "normal",
+   "file": "F67-playkit-predict",
+   "note": "竞猜:押完不当场出结果,所以这一屏没有判定屏,只有等揭晓。"
+  },
+  {
+   "id": "F68",
+   "state": "normal",
+   "file": "F68-playkit-random",
+   "note": "抽卡:一张卡只有标题和正文;底色按蓝黄红轮转,不给商家配。"
+  },
+  {
+   "id": "F69",
+   "state": "normal",
+   "file": "F69-playkit-bingo",
+   "note": "九宫格:深浅像国际象棋一样叉开,第一行已连成一条线。"
+  },
+  {
+   "id": "F71",
+   "state": "normal",
+   "file": "F71-playkit-walk",
+   "note": "计步挑战(原型 walk 屏):琥珀点阵 LCD 倒着数还差多少;目标是商家配的,玩家改不得,所以没有 ± 那一档。"
+  },
+  {
+   "id": "F70",
+   "state": "normal",
+   "file": "F70-playkit-scan",
+   "note": "扫码参与:扫完即完成,没有限时、没有次数,也没有「收下」按钮。"
+  },
+  {
+   "id": "F90",
+   "state": "normal",
+   "file": "F90-playkit-compass-idle",
+   "note": "罗盘指向(未开始):表盘＋「转动手机」提示＋安全语;模拟器没有罗盘,开始后只能拍到「还没报出方向」的诚实态。"
+  },
+  {
+   "id": "F91",
+   "state": "normal",
+   "file": "F91-playkit-compass-done",
+   "note": "罗盘指向(已对准):只读态,「你已经对准过这个方向了」,不给再点开始。"
+  }
+ ],
+ "/subpackageRoam/my-teams/index": [
+  {
+   "id": "F96",
+   "state": "normal",
+   "file": "F96-my-teams-approved",
+   "note": "我的队伍:Memoji 头像叠层 + 已通过分组。"
+  }
+ ],
+ "/subpackageTools/monthly-recap/index": [
+  {
+   "id": "F98",
+   "state": "normal",
+   "file": "F98-monthly-recap",
+   "note": "月度回顾:月份切换、三项读数。"
+  }
+ ],
+ "/subpackageTools/exploration-goals/index": [
+  {
+   "id": "F99",
+   "state": "normal",
+   "file": "F99-exploration-goals",
+   "note": "探索目标:进行中目标卡与进度条。"
+  }
+ ],
+ "/subpackageTools/anniversary/index": [
+  {
+   "id": "F100",
+   "state": "normal",
+   "file": "F100-anniversary",
+   "note": "那年今日:往年同日完成记录卡。"
+  }
+ ],
+ "/subpackageTools/exploration-export/index": [
+  {
+   "id": "F101",
+   "state": "normal",
+   "file": "F101-exploration-export",
+   "note": "导出探索记录:三档范围 + 准备导出。"
+  }
+ ],
+ "/subpackageP3/pages/object-cards/index/index": [
+  {
+   "id": "F94",
+   "state": "normal",
+   "file": "F94-object-cards-grid",
+   "note": "藏品册网格:三张卡渲染出三个卡面(缩略卡一律 tilt=false,传感器只留给放大那一张)。「倾斜跟不跟手」与 Phase 0 同口径归真机录屏,这一格只验册子读得出来、排得下去。"
+  }
+ ],
+ "/pages/club/topic-detail/index?topicId=9&clubId=42": [
+  {
+   "id": "F56",
+   "state": "normal",
+   "file": "F56-club-topic-detail-running",
+   "note": "活动详情进行中态:核销三块 + 主题卡 + 底部主键。导演台整页删除后,它的状态机收编到这一页"
+  }
+ ],
+ "/pages/club/topic-story/index?topicId=9&clubId=42": [
+  {
+   "id": "F57",
+   "state": "normal",
+   "file": "F57-club-topic-story-route",
+   "note": "剧情与玩法路线 tab:章节 + 站点时间轴。walkText 描述的是**到达本站**那一段,第一站恒空"
+  }
+ ],
+ "/pages/club/customers/index?clubId=42": [
+  {
+   "id": "F53",
+   "state": "normal",
+   "file": "F53-club-customers-list",
+   "note": "客户列表按人聚合;第三行有备注时显示备注,没有才显示服务端渲染好的手机号一行"
+  }
+ ],
+ "/pages/club/customer-detail/index?clubId=42&memberId=41": [
+  {
+   "id": "F54",
+   "state": "permission",
+   "file": "F54-club-customer-detail-noamount",
+   "note": "K2-B 金额无权限:这一格必须显示「无查看权限」而不是 ¥0 —— ¥0 会被读成这人没花过钱"
+  }
+ ],
+ "/pages/club/settlement/index?clubId=42": [
+  {
+   "id": "F58",
+   "state": "permission",
+   "file": "F58-club-settlement-ready",
+   "note": "金额一律用服务端格式化好的字符串,前端不做四则运算;pendingAdjustment 为 null 时整块不出 —— 不能编一个「¥0 无调整」"
+  }
+ ],
+ "/pages/play/poi-challenge/index": [
+  {
+   "id": "F200",
+   "state": "missing-param",
+   "file": "F200-poi-challenge-missing",
+   "note": "官方地点挑战缺 poiId 时显示真实错误和返回入口；完整拍照、答题、勋章另走真实账号 E2E，不以缺参态代替通关验收。"
+  }
+ ],
+ "/subpackageA/pages/video-bounty/index": [
+  {
+   "id": "F300",
+   "state": "missing-param",
+   "file": "F300-video-bounty-missing-param",
+   "note": "视频悬赏页:无活动参数时只给说明,不拼假活动"
+  }
+ ],
+ "/subpackageMember/market/passes/index": [
+  {
+   "id": "F304",
+   "state": "normal",
+   "file": "F304-market-passes-normal",
+   "note": "通行证与礼品:积分余额与通行证入口"
+  }
+ ],
+ "/subpackageMember/market/pass/index": [
+  {
+   "id": "F305",
+   "state": "missing-param",
+   "file": "F305-market-pass-missing-param",
+   "note": "通行证详情:缺商品参数时的错误态"
+  }
+ ],
+ "/subpackageMember/market/gift/index": [
+  {
+   "id": "F306",
+   "state": "missing-param",
+   "file": "F306-market-gift-missing-param",
+   "note": "领取礼品:无领取码时「链接已失效 · 返回」,不显示他人订单"
+  }
+ ],
+ "/subpackageMember/market/membership/index": [
+  {
+   "id": "F307",
+   "state": "normal",
+   "file": "F307-market-membership-normal",
+   "note": "平台通行证:开关关闭时「通行证暂未开放」"
+  }
+ ],
+ "/subpackageMember/market/library/index": [
+  {
+   "id": "F308",
+   "state": "normal",
+   "file": "F308-market-library-normal",
+   "note": "游戏主题库:三个类别筛选 + 列表 / 空态"
+  }
+ ],
+ "/subpackageJourney/pages/report/index": [
+  {
+   "id": "F309",
+   "state": "missing-param",
+   "file": "F309-journey-report-missing-param",
+   "note": "本局战报:缺局次参数时的状态行"
+  }
+ ],
+ "/subpackageJourney/pages/landing/index": [
+  {
+   "id": "F310",
+   "state": "missing-param",
+   "file": "F310-journey-landing-missing-param",
+   "note": "推荐 / 赠送 / 同行落地:链接缺参时「链接已失效」"
+  }
+ ],
+ "/subpackageJourney/pages/seats/index": [
+  {
+   "id": "F311",
+   "state": "missing-param",
+   "file": "F311-journey-seats-missing-param",
+   "note": "同行席位大厅:缺报名单时的状态"
+  }
+ ],
+ "/subpackageJourney/pages/promo/index": [
+  {
+   "id": "F312",
+   "state": "missing-param",
+   "file": "F312-journey-promo-missing-param",
+   "note": "推广记录:缺参数时的状态"
+  }
+ ],
+ "/subpackageJourney/pages/settle/index": [
+  {
+   "id": "F313",
+   "state": "missing-param",
+   "file": "F313-journey-settle-missing-param",
+   "note": "结算四步:缺参数时的状态(真数据走战报)"
+  }
+ ],
+ "/subpackagePass/reveal/index": [
+  {
+   "id": "F314",
+   "state": "normal",
+   "file": "F314-pass-reveal-normal",
+   "note": "通行证钥匙开场:序列帧 + 文案 + 开始按钮"
+  }
+ ],
+ "/pages/club/payout-receiver/index": [
+  {
+   "id": "F315",
+   "state": "missing-param",
+   "file": "F315-club-payout-receiver-missing-param",
+   "note": "个人收款:缺俱乐部信息时给出可重试的错误态"
+  }
+ ],
+ "/subpackageMember/market/pass-order/index": [
+  {
+   "id": "F316",
+   "state": "missing-param",
+   "file": "F316-market-pass-order-missing-param",
+   "note": "通行证订单详情:缺订单号时给出可重试的错误态"
+  }
+ ],
+ "/subpackageJourney/pages/xmas/index": [
+  {
+   "id": "F317",
+   "state": "normal",
+   "file": "F317-xmas-cities-normal",
+   "note": "圣诞寻树选城:插画 + 11 座城网格 + 继续行(有上一局时)"
+  }
+ ],
+ "/subpackageJourney/pages/xmas/city/index?city=sh": [
+  {
+   "id": "F318",
+   "state": "normal",
+   "file": "F318-xmas-city-map-normal",
+   "note": "圣诞寻树城市路线地图:彩色粗描边路线 + 起点字母 + 底部路线面板"
+  }
+ ]
+}
