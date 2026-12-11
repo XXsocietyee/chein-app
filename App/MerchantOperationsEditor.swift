@@ -206,8 +206,7 @@ struct MerchantOperationsEditor: View {
             Section {
                 VStack(spacing: 0) {
                     coopField("merchant.operations.capacity", \.capacity, "capacity", number: true)
-                    if value.clearsCapacity {
-                        Text("merchant.coopCapacityClear.draftHint").font(.footnote).foregroundStyle(CYColor.textTertiary)
+                    if value.clearsCapacity { Text("merchant.coopCapacityClear.draftHint").font(.footnote).foregroundStyle(CYColor.textTertiary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, VFM2BDecor.cellPadX).padding(.bottom, CYSpacing.sm)
                             .accessibilityIdentifier("merchant.coopCapacityClear.draftHint")

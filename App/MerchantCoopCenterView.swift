@@ -240,7 +240,7 @@ func mcc(_ key: String, _ locale: Locale) -> String {
     }
 
     private var bellIcon: some View {
-        Image(systemName: "bell").font(.title2).foregroundStyle(CYDS.Tone.text)
+        Image(systemName: "bell").font(.title2).foregroundStyle(CYDS.Tone.text).accessibilityHidden(true)
             .frame(width: max(VFM2.rpx(88), CYSpacing.minTouchTarget), height: max(VFM2.rpx(88), CYSpacing.minTouchTarget))
             .contentShape(Rectangle())
     }

@@ -30,7 +30,7 @@ struct MerchantOperationsHomeView: View {
     @Environment(\.merchantPublicHomePreview) private var publicHomePreview
     var body: some View {
         let readPermit = readLifetime.permit
-        // vf-merchant2 12-11: MP decor home is a scroll of white `dc-card`s (20pt radius, 20pt gaps) on the #F3F4F4
+        // vf-merchant2 12-11: MP decor home is a scroll of white `dc-card`s (20pt radius, 20pt gaps) on the merchant page grey
         // page, rows are cy-cells (54pt, 16pt inset, 13pt title, 12pt tertiary value, chevron, hairline between).
         ScrollView {
           VStack(alignment: .leading, spacing: VFM2BDecor.cardGap) {
@@ -833,7 +833,7 @@ enum MerchantDecorEditorTarget: String, CaseIterable {
             .foregroundStyle(CYColor.textPrimary)
             .frame(width: VFM2BDecor.rpx(54), height: VFM2BDecor.rpx(54))
             .background(Circle().fill(CYColor.bgSurface))
-            .overlay(Circle().stroke(CYColor.borderSubtle, lineWidth: 1))
+            .overlay(Circle().strokeBorder(CYColor.borderSubtle, lineWidth: 1))
             .accessibilityHidden(true)
     }
 

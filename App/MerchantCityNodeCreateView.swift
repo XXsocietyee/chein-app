@@ -76,7 +76,7 @@ import MapKit
         .cyModalConfirm(
             isPresented: leave,
             title: MerchantCityNodeCopy.string("merchantCityNode.create.leaveTitle"),
-            message: appLocalized("vfm2.cityNode.leaveBody", locale: locale),
+            message: MerchantCityNodeCopy.string("merchantCityNode.create.leaveBody"),
             cancelTitle: MerchantCityNodeCopy.string("merchantCityNode.create.leaveCancel"),
             confirmTitle: MerchantCityNodeCopy.string("merchantCityNode.create.leaveConfirm"),
             isDestructive: true,
@@ -149,7 +149,7 @@ import MapKit
         } else {
             // MP `.cnc-state` > `cy-inline-error kind="network"` with 重试.
             VFM2InlineError(kind: .network, title: MerchantCityNodeCopy.text("merchantCityNode.create.accessFailed"),
-                            message: MerchantCityNodeCopy.failure(c, fallback: appLocalized("vfm2.cityNode.accessFallback", locale: locale)),
+                            message: MerchantCityNodeCopy.failure(c, fallback: MerchantCityNodeCopy.string("merchantCityNode.create.accessFallback")),
                             action: MerchantCityNodeCopy.text("merchantCityNode.action.retry"), actionIdentifier: "cityNodeCreate.retry") {
                 Task { await model.load(); seedIfNeeded() }
             }
@@ -208,13 +208,13 @@ import MapKit
                 .background(CYColor.warningSoft, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)).accessibilityIdentifier("cityNodeCreate.locked")
         } else if submitAttempted, submittedID == nil, c.issue != nil, c.review == nil, c.receipt == nil, !submitting {
             // MP `cy-inline-error kind="network"` 投放申请未提交 · 重试提交.
-            VFM2InlineError(kind: .network, title: Text("vfm2.cityNode.submitFailed"),
+            VFM2InlineError(kind: .network, title: MerchantCityNodeCopy.text("merchantCityNode.create.submitFailed"),
                 message: MerchantCityNodeCopy.failure(c, fallback: MerchantCityNodeCopy.string("merchantCityNode.create.submitFallback")),
                 action: MerchantCityNodeCopy.text("merchantCityNode.create.retrySubmit"), actionIdentifier: "cityNodeCreate.submit.retry") { submit() }
         }
         if submittedID != nil, readback == .missing || readback == .failed {
             // MP `cy-inline-error kind="data"` 申请状态更新中 · 重新读取.
-            VFM2InlineError(kind: .data, title: Text("vfm2.cityNode.readbackTitle"),
+            VFM2InlineError(kind: .data, title: MerchantCityNodeCopy.text("merchantCityNode.create.readbackTitle"),
                 message: MerchantCityNodeCopy.string(readback == .missing ? "merchantCityNode.create.readbackMissing" : "merchantCityNode.create.readbackFailed"),
                 action: MerchantCityNodeCopy.text("merchantCityNode.create.readbackRetry"), actionIdentifier: "cityNodeCreate.readback.retry") { submit() }
         }
@@ -382,7 +382,7 @@ import MapKit
                         .buttonStyle(.cy(.secondary, .l)).disabled(!canChoose).accessibilityIdentifier("cityNodeCreate.address.repickAddress")
                 }
             } else {
-                Text("vfm2.cityNode.pickDoor").cyText(.caption).foregroundStyle(palette.textTertiary)
+                MerchantCityNodeCopy.text("merchantCityNode.create.noCoordinate").cyText(.caption).foregroundStyle(palette.textTertiary)
                     .fixedSize(horizontal: false, vertical: true).padding(.bottom, VFM2.rpx(4))
                 Button(action: choose) { MerchantCityNodeCopy.text("merchantCityNode.create.markOnMap") }
                     .buttonStyle(.cy(.secondary, .l)).disabled(!canChoose).accessibilityIdentifier("cityNodeCreate.address.mark")
@@ -396,11 +396,8 @@ import MapKit
             .accessibilityElement(children: .contain).accessibilityIdentifier("cityNodeCreate.address")
     }
 
-    /// MP `玩家需到达店址 {{radius || 80}} 米内，请确认位置`; the distance follows the app language.
-    private var profileHint: String {
-        let distance = LocaleDisplay.distance(meters: 80, locale: locale) ?? String(80)
-        return String(format: appLocalized("vfm2.cityNode.profileHint", locale: locale), distance)
-    }
+    /// MP `.cnc-hint` with the player arrival radius (80 m).
+    private var profileHint: String { MerchantCityNodeCopy.format("merchantCityNode.create.profileHint", 80) }
 
     private var submitBar: some View {
         let ready = templateID > 0 && picked != nil && confirmed

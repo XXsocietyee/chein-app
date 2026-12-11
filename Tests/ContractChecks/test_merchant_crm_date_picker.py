@@ -25,7 +25,7 @@ class MerchantCRMDatePickerContracts(unittest.TestCase):
         self.assertIn('.environment(\\.timeZone, MerchantStationServiceWindow.pickerCalendar.timeZone)', source)
         for token in ['URLSession', 'Task {', 'request(', 'openURL', 'save(', 'load(', 'execute(']: self.assertNotIn(token, source)
     def test_existing_two_hosts_keep_query_and_save_actions_separate(self):
-        business = self.read('App/MerchantBusinessViews.swift').split('MerchantCRMDateRangePicker(', 1)[1].split('Button("merchant.business.applyFilter"', 1)[0]
+        business = self.read('App/MerchantBusinessViews.swift').split('MerchantCRMDateRangePicker(', 1)[1].split('Button("vfm2.customers.viewResults"', 1)[0]
         for token in ['state.isCurrent && !state.isBusy', 'reader.scope', 'reader.authorizationGeneration', 'state.snapshot?.access.merchantID',
                       'sourceStart = value.start; sourceEnd = value.end']: self.assertIn(token, business)
         self.assertNotIn('applyCustomerFilter()', business); self.assertNotIn('Task {', business)

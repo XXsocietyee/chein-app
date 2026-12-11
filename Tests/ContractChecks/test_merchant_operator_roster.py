@@ -52,9 +52,11 @@ class MerchantOperatorRosterContracts(unittest.TestCase):
 
     def test_loaded_counts_independent_empty_states_and_history_are_reachable(self):
         source = self.read(APP)
-        for value in ['if access.canManageOperators', 'String(roster.activeMembers.count)',
-                      'String(roster.pendingInvites.count)', 'if roster.activeMembers.isEmpty',
-                      'if roster.pendingInvites.isEmpty', 'if roster.hasHistory',
+        # vf 12-11 (MP team/index.wxml:60-87): the counts are in-card heading rows (「N 人」 / 「N 条」); the members card
+        # keeps its 还没有员工 empty state, the 待接受邀请 card is not shown at all while no invitation is pending.
+        for value in ['if access.canManageOperators', 'cy.ds.invite.count \\(roster.activeMembers.count)',
+                      'vfm2.team.inviteCount \\(roster.pendingInvites.count)', 'if roster.activeMembers.isEmpty',
+                      'if !roster.pendingInvites.isEmpty {', 'if roster.hasHistory',
                       'DisclosureGroup("merchant.operatorRoster.previousMembers")',
                       'DisclosureGroup("merchant.operatorRoster.previousInvites")']:
             self.assertIn(value, source)
@@ -74,8 +76,13 @@ class MerchantOperatorRosterContracts(unittest.TestCase):
         # Rows are Form/LabeledContent/DisclosureGroup content that wraps natively; nothing may clamp or truncate it.
         self.assertNotIn('.fixedSize(horizontal: true', source)
         self.assertNotIn('.minimumScaleFactor', source)
-        for name in ['memberCount', 'inviteCount', 'membersEmpty', 'invitesEmpty', 'previousMembers', 'previousInvites']:
+        for name in ['memberCount', 'inviteCount', 'membersEmpty', 'previousMembers', 'previousInvites']:
             self.assertIn('.accessibilityIdentifier("merchant.operatorRoster.' + name + '")', source)
+        # vf 12-11: no pending invitations hides the whole 待接受邀请 card (MP wx:if), so there is no empty-invites row.
+        invites = source.split('if !roster.pendingInvites.isEmpty {', 1)[1].split('if roster.hasHistory', 1)[0]
+        self.assertIn('.accessibilityIdentifier("merchant.operatorRoster.inviteCount")', invites)
+        self.assertIn('ForEach(roster.pendingInvites) { row in rowContent(row) }', invites)
+        self.assertNotIn('merchant.operatorRoster.invitesEmpty', source)
         self.assertNotIn('.lineLimit(', source)
         self.assertNotIn('.frame(height:', source)
 
