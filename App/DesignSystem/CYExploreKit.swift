@@ -138,7 +138,7 @@ struct CYTodayMedallion: View {
                 .font(.system(.title2, weight: .semibold))
                 .foregroundStyle(lit ? CYNight.lanternHot : .white)
                 .frame(width: 56, height: 56)
-                .background(Circle().fill(.ultraThinMaterial).overlay(Circle().fill(CYNight.glassFill)))
+                .background { CYMPGlassFill(shape: Circle()) }
                 .overlay(Circle().strokeBorder(LinearGradient(colors: [CYNight.glassEdgeTop, CYNight.glassEdgeBottom],
                                                               startPoint: .top, endPoint: .bottom), lineWidth: 1))
         }

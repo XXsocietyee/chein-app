@@ -56,7 +56,7 @@ struct CYProgressiveCardBlur<Content: View>: View {
 
     init(
         start: CGFloat = 0.46,
-        scrimOpacity: Double = 0.58,
+        scrimOpacity: Double = CYMP.Gradient.compCoverScrim.stops.first?.color.a ?? 0.82,
         darkScrim: Bool = false,
         @ViewBuilder content: () -> Content
     ) {
@@ -74,15 +74,12 @@ struct CYProgressiveCardBlur<Content: View>: View {
         reduceMotion ? Self.reducedMotionBands : Self.progressiveBands
     }
 
+    /// Mini-program parity (owner 12-11): the MP photo card keeps the photo sharp and lays its caption on the
+    /// `--cy-comp-cover-scrim` gradient alone, so the blur bands are no longer drawn.
     var body: some View {
-        ZStack {
-            if !reduceTransparency {
-                blurStack
-            }
-            legibilityScrim
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        legibilityScrim
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     private var blurStack: some View {
@@ -123,6 +120,18 @@ struct CYProgressiveCardBlur<Content: View>: View {
         let strong = reduceTransparency || contrast == .increased
         let peak = strong ? max(scrimOpacity, 0.85) : scrimOpacity
         let tint = darkScrim ? Color.black : CYDS.Tone.bg
+        if darkScrim {
+            // `--cy-comp-cover-scrim`: linear-gradient(to top, rgba(0,0,0,.82), rgba(0,0,0,.28) 55%, transparent).
+            return LinearGradient(
+                stops: [
+                    .init(color: tint.opacity(0.0), location: 0),
+                    .init(color: tint.opacity(peak * 0.28 / 0.82), location: 0.45),
+                    .init(color: tint.opacity(peak), location: 1.0)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
         return LinearGradient(
             stops: [
                 .init(color: tint.opacity(0.0), location: origin),
@@ -184,7 +193,8 @@ struct CYPhotoCard<Photo: View, Caption: View>: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        // MP `.photo-card`: `--cy-radius-2xl` 44 rpx.
+        let shape = RoundedRectangle(cornerRadius: CYMP.Length.radius2xl, style: .continuous)
         return Color.clear
             .aspectRatio(aspectRatio, contentMode: .fit)
             .overlay { photo }

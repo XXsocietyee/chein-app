@@ -97,33 +97,35 @@ enum Theme {
     }
 
     enum Space {
-        static let s1 = Theme.length("--cy-space-1")
-        static let s1_5 = Theme.length("--cy-space-1-5")
-        static let s2 = Theme.length("--cy-space-2")
-        static let s2_5 = Theme.length("--cy-space-2-5")
-        static let s3 = Theme.length("--cy-space-3")
-        static let s3_5 = Theme.length("--cy-space-3-5")
-        static let s4 = Theme.length("--cy-space-4")
-        static let s5 = Theme.length("--cy-space-5")
-        static let s6 = Theme.length("--cy-space-6")
-        static let s7 = Theme.length("--cy-space-7")
-        static let s8 = Theme.length("--cy-space-8")
-        static let pageX = Theme.length("--cy-page-x")
+        // Mini-program parity (owner 12-11): the MP spacing tokens, rpx scaled by the screen width (`CYMP.scale`).
+        static let s1 = CYMP.Length.space1
+        static let s1_5 = CYMP.Length.space1_5
+        static let s2 = CYMP.Length.space2
+        static let s2_5 = CYMP.Length.space2_5
+        static let s3 = CYMP.Length.space3
+        static let s3_5 = CYMP.Length.space3_5
+        static let s4 = CYMP.Length.space4
+        static let s5 = CYMP.Length.space5
+        static let s6 = CYMP.Length.space6
+        static let s7 = CYMP.Length.space7
+        static let s8 = CYMP.Length.space8
+        static let pageX = CYMP.Length.pageX
     }
 
     enum Radius {
         static let sm = Theme.length("--cy-radius-sm")
         static let md = Theme.length("--cy-radius-md")
-        // Native iOS restyle r1 (owner, 11-24): ONE radius set. Cards are 12 (`lg` folds into `card`), heroes are 20
-        // (`xl` and `xxl` fold into `hero`). The mini-program 16 / 20 / 22 steps are retired.
+        // Mini-program parity (owner 12-11, v3 §12): cards take `--cy-comp-card-radius` (32 rpx), heroes / media
+        // cards `.cy-card--media` = `--cy-radius-2xl` (44 rpx); `xl` and `xxl` fold into `hero`.
         static let lg = card
         static let xl = hero
         static let xxl = hero
         /// Prefer Capsule for true pills. Source 999rpx is 499.5pt, not 999pt.
         static let pill = Theme.length("--cy-radius-pill")
-        /// Native iOS restyle (owner, 11-24): one card radius (12) and one hero radius (20).
-        static let card: CGFloat = 12
-        static let hero: CGFloat = 20
+        /// `--cy-comp-card-radius` 32 rpx (16 pt on a 375 pt screen).
+        static var card: CGFloat { CYMP.Length.compCardRadius }
+        /// `--cy-radius-2xl` 44 rpx (the MP media card).
+        static var hero: CGFloat { CYMP.Length.radius2xl }
     }
 
     enum Font {

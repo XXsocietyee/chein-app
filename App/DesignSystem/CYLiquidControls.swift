@@ -244,6 +244,7 @@ extension View {
     func cyBottomCTA<CTA: View>(legal: LocalizedStringKey, @ViewBuilder _ cta: () -> CTA) -> some View {
         safeAreaInset(edge: .bottom, spacing: 0) {
             CYBottomCTA(legal: legal, content: cta())
+                .environment(\.cyMPBottomBar, true)
         }
     }
 }

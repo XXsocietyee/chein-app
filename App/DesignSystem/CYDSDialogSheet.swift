@@ -452,14 +452,8 @@ struct CYDynamicIslandToast: View {
 
     @ViewBuilder
     private func pillBackground(in shape: Capsule) -> some View {
-        if reduceTransparency {
-            shape.fill(CYDS.Tone.card)
-        } else {
-            ZStack {
-                shape.fill(.ultraThinMaterial)
-                shape.fill(CYDS.Tone.bg.opacity(0.68))
-            }
-        }
+        // MP toast (`.ct`, owner 12-11): a solid `--cy-comp-modal-panel` #4D4D4D pill, no blur.
+        shape.fill(reduceTransparency ? CYDS.Tone.card : CYMPSurface.modalPanel)
     }
 }
 

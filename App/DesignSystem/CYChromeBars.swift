@@ -138,9 +138,10 @@ public struct CYNavBar<Trailing: View>: View {
         .background(backgroundSurface)
     }
 
+    /// MP `.nav__title`: `--cy-font-title` (= `--cy-type-section-title` 36 rpx), 700.
     private var titleLabel: some View {
         Text(verbatim: title)
-            .cyText(.pageTitle)
+            .cyText(.sectionTitle)
             .foregroundStyle(titleColor)
             .cyWrapText(alignment: .center)
             .frame(maxWidth: .infinity)
@@ -157,12 +158,13 @@ public struct CYNavBar<Trailing: View>: View {
     @ViewBuilder
     private var backGlyph: some View {
         let tokens = navTokens
-        if let badgeFill = tokens.backBadgeFill {
+        if tokens.backBadgeFill != nil {
+            // MP `.nav__back-inner--pill`: a `--cy-comp-nav-back-size` (64 rpx) glass circle in the 88 rpx hit.
             Image(systemName: "chevron.left")
                 .accessibilityHidden(true).font(.body.weight(.semibold))
                 .foregroundStyle(tokens.backForeground)
-                .frame(width: 32, height: 32)
-                .background(Circle().fill(badgeFill))
+                .frame(width: CYMP.Length.compNavBackSize, height: CYMP.Length.compNavBackSize)
+                .background { CYMPGlassFill(shape: Circle()) }
                 .frame(width: CYSpacing.minTouchTarget, height: CYSpacing.minTouchTarget)
                 .contentShape(Rectangle())
         } else {
@@ -174,17 +176,23 @@ public struct CYNavBar<Trailing: View>: View {
         }
     }
 
+    /// MP `.nav--solid` / `.nav--plain` on the player side: the `--cy-comp-nav-scrim` gradient (.78 → .35 → 0)
+    /// over the content; the merchant (light) side keeps its page colour.
     @ViewBuilder
     private var backgroundSurface: some View {
         let tokens = navTokens
-        tokens.backgroundColor
-            .overlay(alignment: .bottom) {
-                if let dividerColor = tokens.dividerColor {
-                    Rectangle()
-                        .fill(dividerColor)
-                        .frame(height: 0.5)
+        if colorScheme == .dark && mode != .overlayHero {
+            CYMP.Gradient.compNavScrim.linearGradient
+        } else {
+            tokens.backgroundColor
+                .overlay(alignment: .bottom) {
+                    if let dividerColor = tokens.dividerColor {
+                        Rectangle()
+                            .fill(dividerColor)
+                            .frame(height: 0.5)
+                    }
                 }
-            }
+        }
     }
 }
 

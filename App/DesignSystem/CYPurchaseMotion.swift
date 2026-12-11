@@ -251,7 +251,7 @@ struct CYBuyBar: View {
         .padding(.vertical, CYSpacing.md)
         .background {
             ZStack {
-                if reduceTransparency { palette.bgElevated } else { Rectangle().fill(.bar) }
+                if reduceTransparency { palette.bgElevated } else { CYMPGlassFill(shape: Rectangle()) }
             }
             .overlay(alignment: .top) { Divider().overlay(palette.borderSubtle) }
             .ignoresSafeArea(edges: .bottom)

@@ -9,10 +9,11 @@ import SwiftUI
 // `CYDSButtonStyle`; no other button shape or size exists.
 
 extension CYButtonSize {
-    /// Visual height: 52.
+    /// Visual height: `--cy-btn-h` 88 rpx (a minimum).
     var height: CGFloat { CYDS.Size.button }
 
-    var sidePadding: CGFloat { CYDS.Space.x6 }
+    /// `--cy-btn-pad-x` 40 rpx.
+    var sidePadding: CGFloat { CYMP.Length.btnPadX }
 
     var textStyle: CYTextStyle { .button }
 }
@@ -27,6 +28,9 @@ struct CYDSButtonColors {
         let inLook = surface.look != nil
         // §6.7: theme play buttons carry no outline.
         border = .clear
+        // Mini-program `cy-btn` (owner 12-11): primary #F8F8F8 / #0A0A0A, secondary
+        // `--cy-color-action-secondary-bg` rgba(255,255,255,.08) / `--cy-comp-btn-secondary-fg` #C7C7C7,
+        // danger a solid `--cy-color-action-danger-bg` #D0323B with white text, disabled placeholder on bg-subtle.
         switch kind {
         case .primary:
             if isDisabled && !inLook {
@@ -37,17 +41,26 @@ struct CYDSButtonColors {
                 fill = surface.accent
             }
         case .secondary:
-            label = surface.text
-            fill = inLook ? surface.text.opacity(0.1) : surface.raised
+            label = inLook ? surface.text : CYDSButtonColors.secondaryLabel
+            fill = inLook ? surface.text.opacity(0.1) : CYDSButtonColors.secondaryFill
         case .destructive:
-            label = surface.danger
-            fill = inLook ? surface.text.opacity(0.1) : surface.raised
+            label = inLook ? surface.danger : CYDSButtonColors.dangerLabel
+            fill = inLook ? surface.text.opacity(0.1) : CYDSButtonColors.dangerFill
         case .text:
             // Text link: system blue, no underline, no fill.
             label = surface.link
             fill = .clear
         }
     }
+}
+
+extension CYDSButtonColors {
+    static let secondaryFill = CYColor.dynamic(light: CYRGB(hex: 0xE5E5EA), dark: CYMP.Color.colorActionSecondaryBg)
+    static let secondaryLabel = CYColor.dynamic(light: CYRGB(hex: 0x000000), dark: CYMP.Color.compBtnSecondaryFg)
+    static let dangerFill = CYColor.dynamic(light: CYMP.Color.colorActionDangerBg, dark: CYMP.Color.colorActionDangerBg)
+    static let dangerLabel = CYColor.dynamic(light: CYMP.Color.colorActionDangerFg, dark: CYMP.Color.colorActionDangerFg)
+    /// `.btn--primary.btn--press`: the pressed primary fill is `--cy-color-text-secondary` #C7C7C7.
+    static let primaryPressedFill = CYColor.dynamic(light: CYRGB(hex: 0x33363C), dark: CYMP.Color.colorTextSecondary)
 }
 
 /// The one button style. Use `CYButton` in views; this type exists for `Button { } label: { }` call sites,
@@ -124,11 +137,19 @@ struct CYDSButtonBody: View {
 
     @Environment(\.cyThemeLook) private var look
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.cyMPBottomBar) private var inBottomBar
     @QuestifyReduceMotion private var reduceMotion
 
-    /// Press response (cloud-1205 wallet-springs, motion-components prototype §2): the primary pill squashes to
-    /// 1.02 wide by 0.95 tall in 80 ms and releases on the standard spring; the other kinds keep the even 0.97 dip.
-    private var squashes: Bool { kind == .primary }
+    /// Press response (MP `--cy-comp-pill-btn-press`): a pill in a bottom bar squashes to 1.02 wide by 0.95 tall
+    /// in 80 ms and releases on the standard spring; every other button keeps the even 0.97 dip.
+    private var squashes: Bool { kind == .primary && inBottomBar }
+
+    /// MP shape: `--cy-comp-btn-radius` (24 rpx) in a page, `--cy-comp-bottom-btn-radius` (pill) in a bottom bar;
+    /// the look's radius and cut inside theme play.
+    private func buttonShape(for surface: CYDSSurface) -> CYLookShape {
+        guard surface.look == nil else { return surface.controlShape }
+        return CYLookShape(style: nil, radius: inBottomBar ? CYDS.Radius.pill : CYDS.Radius.button)
+    }
 
     private func pressScale(_ pressed: Bool) -> CGSize {
         guard pressed && !reduceMotion else { return CGSize(width: 1, height: 1) }
@@ -145,8 +166,9 @@ struct CYDSButtonBody: View {
         let surface = CYDSSurface(look: look)
         let isVisuallyDisabled = !isEnabled && !isLoading
         let colors = CYDSButtonColors(kind: kind, surface: surface, isDisabled: isVisuallyDisabled)
-        let shape = surface.controlShape
+        let shape = buttonShape(for: surface)
         let pressed = configuration.isPressed && !isLoading && isEnabled
+        let fill = (pressed && kind == .primary && surface.look == nil && !isVisuallyDisabled) ? CYDSButtonColors.primaryPressedFill : colors.fill
         let isLink = kind == .text
         let usesRevolutDisabled = kind == .primary && isVisuallyDisabled && surface.look == nil
         let disabledOpacity: Double = (isVisuallyDisabled && !usesRevolutDisabled) ? 0.4 : 1
@@ -157,7 +179,7 @@ struct CYDSButtonBody: View {
             .frame(maxWidth: fullWidth ? .infinity : nil)
             // A text link is text: 44 pt touch target. Every other kind is the 52 pt pill.
             .frame(minHeight: isLink ? CYDS.Size.touch : size.height)
-            .background(colors.fill, in: shape)
+            .background(fill, in: shape)
             .contentShape(Rectangle())
             .opacity(disabledOpacity)
             // The squash is the primary's feedback; it dims only where it cannot move (Reduce Motion).
@@ -170,7 +192,7 @@ struct CYDSButtonBody: View {
     private func label(colors: CYDSButtonColors) -> some View {
         ZStack {
             configuration.label
-                .cyText(size.textStyle, weight: kind == .text ? .medium : .semibold)
+                .cyText(size.textStyle, weight: kind == .text ? .medium : (kind == .primary ? .bold : .semibold))
                 .fontDesign(look?.buttonDesign ?? .default)
                 .tracking(look?.buttonTracking(primary: kind == .primary) ?? 0)
                 .multilineTextAlignment(.center)
@@ -187,7 +209,7 @@ struct CYDSButtonBody: View {
 
 // MARK: - Round glass icon button
 
-/// 44 pt round glass icon button for close / more / share over photos and maps, and for the top-right actions
+/// Round glass icon button (MP nav back pill: 64 rpx glass circle in an 88 rpx target) for close / more / share over photos and maps, and for the top-right actions
 /// of a first-level page. Apple's native glass (`cyGlass`): Liquid Glass on iOS 26, material before it.
 /// The glass back button of an overlay nav bar is `CYHeroBackButton` (same artwork, system back behaviour).
 struct CYGlassIconButton: View {
@@ -229,8 +251,10 @@ struct CYGlassIconLabel: View {
         return Image(systemName: systemImage)
             .cyText(.label, weight: .semibold)
             .foregroundStyle(surface.text)
-            .frame(width: CYDS.Size.glassIcon, height: CYDS.Size.glassIcon)
+            // MP `.nav__back-inner--pill`: a 64 rpx glass circle centred in the 88 rpx touch target.
+            .frame(width: CYMP.Length.compNavBackSize, height: CYMP.Length.compNavBackSize)
             .cyGlass(in: Circle())
+            .frame(width: CYDS.Size.glassIcon, height: CYDS.Size.glassIcon)
             .contentShape(Circle())
             .accessibilityHidden(true)
     }
@@ -294,8 +318,9 @@ private struct CYGlassIconStyleBody: View {
             .labelStyle(.iconOnly)
             .cyText(.label, weight: .semibold)
             .foregroundStyle(surface.text)
-            .frame(width: side, height: side)
+            .frame(width: CYMP.Length.compNavBackSize, height: CYMP.Length.compNavBackSize)
             .cyGlass(in: Circle())
+            .frame(width: side, height: side)
             .contentShape(Circle())
             .opacity(isEnabled ? 1 : 0.4)
             .opacity(configuration.isPressed ? 0.6 : 1)

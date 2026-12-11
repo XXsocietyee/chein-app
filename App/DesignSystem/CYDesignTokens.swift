@@ -256,7 +256,7 @@ struct CYTypeSpec {
     var relativeTo: Font.TextStyle { textStyle }
     var nativeStyle: Font.TextStyle? { textStyle }
     let monospacedDigit: Bool
-    /// Set only for `data2XL` (42 pt hero number, scaled relative to `textStyle`).
+    /// The mini-program size in points (`--cy-type-*`, owner 12-11), scaled relative to `textStyle`.
     let fixedSize: CGFloat?
 
     init(
@@ -302,48 +302,72 @@ struct CYTypeSpec {
     func lineSpacing(at size: CGFloat) -> CGFloat {
         max(0, (lineHeight - Self.cjkNaturalLineHeight) * size)
     }
+
+    /// `size` scaled for the current Dynamic Type setting relative to `style` (the static-font path; views get the
+    /// environment's size through `@ScaledMetric` in `.cyText(_:)`).
+    static func scaled(_ size: CGFloat, relativeTo style: Font.TextStyle) -> CGFloat {
+        #if canImport(UIKit)
+        let uiStyle: UIFont.TextStyle
+        switch style {
+        case .largeTitle: uiStyle = .largeTitle
+        case .title: uiStyle = .title1
+        case .title2: uiStyle = .title2
+        case .title3: uiStyle = .title3
+        case .headline: uiStyle = .headline
+        case .subheadline: uiStyle = .subheadline
+        case .callout: uiStyle = .callout
+        case .footnote: uiStyle = .footnote
+        case .caption: uiStyle = .caption1
+        case .caption2: uiStyle = .caption2
+        default: uiStyle = .body
+        }
+        return UIFontMetrics(forTextStyle: uiStyle).scaledValue(for: size)
+        #else
+        return size
+        #endif
+    }
 }
 
 extension CYTextStyle {
-    /// Native iOS restyle r1 (owner, 11-24; docs/design/native-ios-r1.md §2.1): every token IS a semantic Dynamic
-    /// Type style. Line height is natural except `.body` / `.bodyMedium` paragraphs (+0.2 em, the MP reading leading).
-    /// Nothing below `.caption`.
+    /// Mini-program type scale (owner 12-11, v3 §12): every token takes the MP `--cy-type-*` size (rpx scaled by
+    /// `CYMP.scale`) and weight, and still scales with Dynamic Type relative to its semantic text style (r1).
+    /// Line height is the MP leading; only paragraphs above the natural CJK 1.4 add spacing.
     var spec: CYTypeSpec {
         switch self {
-        // Hero display text (onboarding, result, empty-state hero).
-        case .display: return CYTypeSpec(.largeTitle, .bold)
-        // An object's name in the content. Tab roots use the system large navigation title instead.
-        case .pageTitle: return CYTypeSpec(.title, .bold)
-        // In-content sheet heading (sheet titles belong in the navigation bar).
-        case .sheetTitle: return CYTypeSpec(.title2, .bold)
-        // Section header inside a scroll page (in a List use `Section { } header:`).
-        case .sectionTitle: return CYTypeSpec(.title3, .semibold)
-        // Card / row headline.
-        case .cardTitle: return CYTypeSpec(.headline, .semibold)
-        // Button label (system buttons set their own font).
-        case .button: return CYTypeSpec(.headline, .semibold)
-        // Reading body.
-        case .body: return CYTypeSpec(.body, .regular, lineHeight: 1.6)
+        // Hero display text (onboarding, result, empty-state hero): `--cy-type-display` 56 rpx.
+        case .display: return CYTypeSpec(.largeTitle, .bold, fixedSize: CYMP.Length.typeDisplay)
+        // An object's name in the content: `--cy-type-page-title` 58 rpx.
+        case .pageTitle: return CYTypeSpec(.title, .bold, fixedSize: CYMP.Length.typePageTitle)
+        // Sheet heading: `--cy-type-sheet-title` 44 rpx.
+        case .sheetTitle: return CYTypeSpec(.title2, .bold, fixedSize: CYMP.Length.typeSheetTitle)
+        // Section header inside a scroll page: `--cy-type-section-title` 36 rpx.
+        case .sectionTitle: return CYTypeSpec(.title3, .bold, fixedSize: CYMP.Length.typeSectionTitle)
+        // Card / row headline: `--cy-type-card-title` 32 rpx.
+        case .cardTitle: return CYTypeSpec(.headline, .semibold, fixedSize: CYMP.Length.typeCardTitle)
+        // Button label: `--cy-type-button` 32 rpx, 700.
+        case .button: return CYTypeSpec(.headline, .bold, fixedSize: CYMP.Length.typeButton)
+        // Reading body: `--cy-type-body` 28 rpx, `--cy-leading-normal` 1.6.
+        case .body: return CYTypeSpec(.body, .regular, lineHeight: CYMP.Number.leadingNormal, fixedSize: CYMP.Length.typeBody)
         // Emphasised body.
-        case .bodyMedium: return CYTypeSpec(.body, .semibold, lineHeight: 1.6)
-        // Row subtitles, one- or two-line descriptions.
-        case .bodyCompact: return CYTypeSpec(.subheadline, .regular)
-        // Control label: field label, chip, segmented text (native control text is 15).
-        case .label: return CYTypeSpec(.subheadline, .medium)
-        // Metadata: time, count, location, secondary row hint.
-        case .meta: return CYTypeSpec(.footnote, .regular)
-        // Caption, tag, badge text.
-        case .caption: return CYTypeSpec(.caption, .regular)
-        // Micro counter, legal footnote, status dot label: the floor is `.caption`.
-        case .micro: return CYTypeSpec(.caption, .medium)
-        // Inline numbers: price, points, counts in rows (rounded dropped so it matches row text).
-        case .numericBody: return CYTypeSpec(.body, .semibold, monospacedDigit: true)
-        // Card stat / price one step below the hero number (offer price, points in a card, runner stat).
-        case .numericTitle: return CYTypeSpec(.title3, .semibold, monospacedDigit: true)
-        // Stat hero number (wallet, leaderboard).
-        case .dataXL: return CYTypeSpec(.largeTitle, .bold, design: .rounded, monospacedDigit: true)
-        // Balance / settlement total: the ONLY fixed size (42), scaled with `.largeTitle` by `.cyText(_:)`.
-        case .data2XL: return CYTypeSpec(.largeTitle, .bold, design: .rounded, monospacedDigit: true, fixedSize: 42)
+        case .bodyMedium: return CYTypeSpec(.body, .semibold, lineHeight: CYMP.Number.leadingNormal, fixedSize: CYMP.Length.typeBody)
+        // Row subtitles, one- or two-line descriptions: body size, `--cy-leading-tight`.
+        case .bodyCompact: return CYTypeSpec(.subheadline, .regular, lineHeight: CYMP.Number.leadingTight, fixedSize: CYMP.Length.typeBody)
+        // Control label: field label, chip, segmented text: `--cy-type-label` 24 rpx.
+        case .label: return CYTypeSpec(.subheadline, .medium, fixedSize: CYMP.Length.typeLabel)
+        // Metadata: time, count, location: `--cy-type-label` 24 rpx.
+        case .meta: return CYTypeSpec(.footnote, .regular, fixedSize: CYMP.Length.typeLabel)
+        // Caption, tag, badge text: `--cy-type-caption` 22 rpx.
+        case .caption: return CYTypeSpec(.caption, .regular, fixedSize: CYMP.Length.typeCaption)
+        // Micro counter, legal footnote, status dot label: `--cy-type-micro` 20 rpx (the MP floor).
+        case .micro: return CYTypeSpec(.caption, .medium, fixedSize: CYMP.Length.typeMicro)
+        // Inline numbers: price, points, counts in rows.
+        case .numericBody: return CYTypeSpec(.body, .semibold, monospacedDigit: true, fixedSize: CYMP.Length.typeBody)
+        // Card stat / price one step below the hero number: 40 rpx.
+        case .numericTitle: return CYTypeSpec(.title3, .semibold, monospacedDigit: true, fixedSize: CYMP.rpx(40))
+        // Stat hero number (wallet, leaderboard): `--cy-type-data-xl` 64 rpx.
+        case .dataXL: return CYTypeSpec(.largeTitle, .bold, design: .rounded, monospacedDigit: true, fixedSize: CYMP.Length.typeDataXl)
+        // Balance / settlement total: `--cy-type-data-2xl` 84 rpx.
+        case .data2XL: return CYTypeSpec(.largeTitle, .bold, design: .rounded, monospacedDigit: true, fixedSize: CYMP.Length.typeData2xl)
         }
     }
 
@@ -358,7 +382,8 @@ extension CYTextStyle {
         let spec = self.spec
         let base: Font
         if let fixed = spec.fixedSize {
-            base = .system(size: scaledSize ?? fixed, weight: weight ?? spec.weight, design: spec.design)
+            let size = scaledSize ?? CYTypeSpec.scaled(fixed, relativeTo: spec.textStyle)
+            base = .system(size: size, weight: weight ?? spec.weight, design: spec.design)
         } else {
             base = .system(spec.textStyle, design: spec.design, weight: weight ?? spec.weight)
         }

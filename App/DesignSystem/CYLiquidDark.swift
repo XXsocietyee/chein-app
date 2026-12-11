@@ -2,42 +2,34 @@ import SwiftUI
 
 // Liquid Dark primitives (owner references 2026-12-10, docs/cloud-1209/std-refs.md + std-api.md).
 // The signatures here are a contract shared by the parallel page lanes — change bodies, never signatures.
-// Black OLED canvas + one warm ambient glow, capsule rows, big-radius cards without dividers,
+// Flat black mini-program canvas (owner 12-11: no ambient glow), capsule rows, MP-radius cards without dividers,
 // a bottom CTA that rides the keyboard, searchable sheets with the round glass ✕.
 
 enum CYLiquid {
-    /// Warm grey pooled under the content (IMG_1688 / 1694): theme looks override it.
-    static let glow = Color(red: 0.17, green: 0.16, blue: 0.15)
-    static let cardRadius: CGFloat = 26
-    static let rowHeight: CGFloat = 64
-    static let sheetRadius: CGFloat = 38
+    /// The ambient glow is retired (owner 12-11, mini-program parity): the canvas is the flat `--cy-color-bg-page`.
+    /// Kept as the page colour for callers that still read it.
+    static var glow: Color { CYMP.Color.colorBgPage.swiftUIColor }
+    /// Card radius: `--cy-comp-card-radius` 32 rpx.
+    static var cardRadius: CGFloat { CYMP.Length.compCardRadius }
+    /// Row minimum height: `--cy-comp-cell-min-h` 96 rpx (`.cell--twoline` 128 rpx grows from the content).
+    static var rowHeight: CGFloat { CYMP.Length.compCellMinH }
+    /// Sheet radius: `--cy-comp-sheet-radius` 24 px.
+    static var sheetRadius: CGFloat { CYMP.Length.compSheetRadius }
     static let spring = Animation.spring(response: 0.42, dampingFraction: 0.86)
 }
 
 // MARK: - Canvas
 
+/// The mini-program page: one flat `--cy-color-bg-page` (#000), no ambient light. `tint` is accepted for call
+/// sites and ignored: looks colour their own surfaces inside theme play.
 private struct CYLiquidCanvasModifier: ViewModifier {
     let tint: Color?
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     func body(content: Content) -> some View {
         content
             .background {
-                ZStack {
-                    CYDS.Tone.bg
-                    if !reduceTransparency {
-                        GeometryReader { proxy in
-                            RadialGradient(
-                                colors: [(tint ?? CYLiquid.glow).opacity(0.9), (tint ?? CYLiquid.glow).opacity(0.25), .clear],
-                                center: UnitPoint(x: 0.5, y: 0.78),
-                                startRadius: 0,
-                                endRadius: max(proxy.size.width, proxy.size.height) * 0.62
-                            )
-                        }
-                        .allowsHitTesting(false)
-                    }
-                }
-                .ignoresSafeArea()
+                CYDS.Tone.bg
+                    .ignoresSafeArea()
             }
             .preferredColorScheme(.dark)
     }
@@ -52,6 +44,7 @@ private struct CYBottomCTAModifier<CTA: View>: ViewModifier {
         content
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: CYDS.Space.x3) { cta }
+                    .environment(\.cyMPBottomBar, true)
                     .padding(.horizontal, CYDS.Space.pageX)
                     .padding(.top, CYDS.Space.x3)
                     .padding(.bottom, CYDS.Space.x4)
@@ -100,7 +93,7 @@ private struct CYLargeTitleModifier: ViewModifier {
 }
 
 extension View {
-    /// Black canvas + one warm ambient glow, tinted by `tint` (pass the active look's accent) or warm grey.
+    /// The flat mini-program page canvas (`--cy-color-bg-page`); `tint` is kept for call sites and ignored.
     func cyLiquidCanvas(tint: Color? = nil) -> some View {
         modifier(CYLiquidCanvasModifier(tint: tint))
     }

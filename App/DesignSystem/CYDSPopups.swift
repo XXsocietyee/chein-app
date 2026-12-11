@@ -61,7 +61,8 @@ struct CYPopSurface: View {
     private func fill(surface: CYDSSurface, shape: AnyShape) -> some View {
         switch surface.popKind {
         case .plain:
-            shape.fill(surface.card)
+            // MP sheet / floating card (owner 12-11): `--cy-comp-sheet-player-glass` rgba(44,44,46,.98) / merchant white.
+            shape.fill(CYMPSurface.sheetRole)
         case .stardustGlass:
             // STARDUST: Apple's native glass, no rim, no hand-drawn sheen.
             Color.clear.cyGlass(in: shape)
@@ -253,8 +254,8 @@ private struct CYPopSurfaceModifier: ViewModifier {
 }
 
 extension View {
-    /// The surface of a native sheet. Player / merchant and STARDUST: the system sheet itself (Liquid Glass on
-    /// iOS 26, a material before it). PAPER / SURVIVAL / CYBER: the look's surface (paper, frost, transit card).
+    /// The surface of a native sheet. Player / merchant and STARDUST: the MP sheet colour
+    /// (`--cy-comp-sheet-player-glass` / merchant white, owner 12-11). PAPER / SURVIVAL / CYBER: the look's surface (paper, frost, transit card).
     /// The grab bar is the system drag indicator.
     func cyNativeSheetSurface() -> some View {
         modifier(CYNativeSheetSurface())
@@ -271,13 +272,11 @@ private struct CYNativeSheetSurface: ViewModifier {
             content
                 .presentationDragIndicator(.visible)
                 .presentationBackground { CYPopSurface(form: .sheet).ignoresSafeArea() }
-        } else if #available(iOS 26.0, *) {
-            // The system sheet is already floating, inset Liquid Glass. Do not draw over it.
-            content.presentationDragIndicator(.visible)
         } else {
+            // MP sheet (owner 12-11): the flat `--cy-comp-sheet-player-glass` on every iOS version, not Liquid Glass.
             content
                 .presentationDragIndicator(.visible)
-                .presentationBackground(.regularMaterial)
+                .presentationBackground(CYMPSurface.sheetRole)
         }
     }
 }
@@ -1860,9 +1859,8 @@ struct CYGlassSheetCard<Content: View, Footer: View>: View {
         .foregroundStyle(CYDS.Tone.text)
         .tint(CYDS.Tone.accent)
         .background { glassBackground(in: shape) }
-        .overlay { specularRim(in: shape) }
         .clipShape(shape)
-        .shadow(color: CYDS.Tone.scrim.opacity(0.55), radius: 24, x: 0, y: 12)
+        .cyMPSheetLift(in: shape)
         .environment(\.colorScheme, .dark)
     }
 
@@ -1900,10 +1898,7 @@ struct CYGlassSheetCard<Content: View, Footer: View>: View {
         if reduceTransparency {
             shape.fill(CYDS.Tone.card)
         } else {
-            ZStack {
-                shape.fill(.ultraThinMaterial)
-                shape.fill(CYDS.Tone.bg.opacity(0.42))
-            }
+            CYMPGlassFill(shape: shape, tint: CYMPSurface.sheet)
         }
     }
 
@@ -1937,7 +1932,7 @@ extension CYGlassSheetCard where Footer == EmptyView {
 // MARK: - Layered native glass sheet (tier 2)
 
 extension View {
-    /// Apple-native stacked layered `.sheet` (tier 2): translucent `.ultraThinMaterial` background,
+    /// Apple-native stacked layered `.sheet` (tier 2): the MP sheet background (`--cy-comp-sheet-player-glass`),
     /// `CYDS.Radius.sheet` corners, visible drag indicator, and native iOS card-behind-card depth stacking
     /// when another `.cyLayeredSheet` is presented from within.
     func cyLayeredSheet<SheetContent: View>(
@@ -1985,7 +1980,7 @@ private struct CYLayeredSheetModifier<SheetContent: View>: ViewModifier {
         if reduceTransparency {
             base.presentationBackground(CYDS.Tone.card)
         } else {
-            base.presentationBackground(.ultraThinMaterial)
+            base.presentationBackground(CYMPSurface.sheetRole)
         }
     }
 }
@@ -2068,10 +2063,7 @@ private struct CYFullScreenGlassCoverContainer<CoverContent: View>: View {
         if reduceTransparency {
             CYDS.Tone.bg
         } else {
-            ZStack {
-                Rectangle().fill(.ultraThinMaterial)
-                CYDS.Tone.bg.opacity(0.55)
-            }
+            CYMPGlassFill(shape: Rectangle(), tint: CYMPSurface.sheet)
         }
     }
 

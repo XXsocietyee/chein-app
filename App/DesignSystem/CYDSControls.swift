@@ -314,25 +314,11 @@ struct CYFloatingGlassTabBar<ID: Hashable>: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    @ViewBuilder
+    /// MP selected tab capsule (owner 12-11): a flat fill, no Liquid Glass.
     private var selectedIndicator: some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *), !reduceTransparency {
-            Capsule()
-                .fill(CYDS.Tone.text.opacity(0.18))
-                .glassEffect(.regular.interactive(), in: Capsule())
-                .glassEffectID("glassTabThumb", in: glassThumb)
-                .matchedGeometryEffect(id: "glassTabThumb", in: glassThumb)
-        } else {
-            Capsule()
-                .fill(CYDS.Tone.text.opacity(0.18))
-                .matchedGeometryEffect(id: "glassTabThumb", in: glassThumb)
-        }
-        #else
         Capsule()
             .fill(CYDS.Tone.text.opacity(0.18))
             .matchedGeometryEffect(id: "glassTabThumb", in: glassThumb)
-        #endif
     }
 
     private var scrubGesture: some Gesture {
@@ -367,20 +353,13 @@ struct CYFloatingGlassTabBar<ID: Hashable>: View {
 private struct CYFloatingGlassBarSurface: ViewModifier {
     let reduceTransparency: Bool
 
+    /// MP tab bar glass (owner 12-11): `rgba(28,28,30,.82)` over the backdrop blur, no Liquid Glass.
     @ViewBuilder
     func body(content: Content) -> some View {
         if reduceTransparency {
             content.background(CYDS.Tone.raised, in: Capsule())
         } else {
-            #if compiler(>=6.2)
-            if #available(iOS 26.0, *) {
-                content.glassEffect(.regular.interactive(), in: Capsule())
-            } else {
-                content.background(.ultraThinMaterial, in: Capsule())
-            }
-            #else
-            content.background(.ultraThinMaterial, in: Capsule())
-            #endif
+            content.background { CYMPGlassFill(shape: Capsule()) }
         }
     }
 }
@@ -1832,7 +1811,7 @@ struct CYFluidSelect<ID: Hashable>: View {
     }
 
     private var dropdownCard: some View {
-        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.popover, style: .continuous)
         return VStack(spacing: CYDS.Space.x1) {
             ForEach(options) { option in
                 optionRow(option)
@@ -1978,7 +1957,7 @@ struct CYFluidMenu: View {
     }
 
     private var expandedMenu: some View {
-        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.popover, style: .continuous)
         return VStack(alignment: .leading, spacing: CYDS.Space.x1) {
             ForEach(items) { item in
                 menuRow(item)
@@ -2089,7 +2068,7 @@ struct CYFluidPopover<ID: Hashable>: View {
     }
 
     private var popoverPanel: some View {
-        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.popover, style: .continuous)
         return VStack(alignment: .leading, spacing: CYDS.Space.x2) {
             HStack(spacing: CYDS.Space.x2) {
                 Image(systemName: icon)
