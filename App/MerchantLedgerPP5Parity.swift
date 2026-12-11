@@ -50,17 +50,23 @@ import SwiftUI
             }
             if model.canReadFinance, let coopProfitDestination {
                 // ledger/index.wxml:17-18 合作分润 (finance only).
+                // vf 12-11 (.ledger-action): a white 88 rpx row, 28 rpx bold title, trailing arrow, no leading icon.
                 Section {
                     NavigationLink { coopProfitDestination() } label: {
-                        Label("merchant.ledger.coopShare", systemImage: "person.2.wave.2")
+                        Text("merchant.ledger.coopShare")
+                            .cyText(.bodyCompact, weight: .bold)
+                            .foregroundStyle(MerchantMP.Palette.text)
+                            .frame(maxWidth: .infinity, minHeight: MerchantMP.Metric.buttonHeight, alignment: .leading)
                     }
                     .accessibilityIdentifier("merchant.ledger.coopShare")
+                    .merchantMPListRow()
                 }
             }
             if model.canReadFinance { filterChips }
             content
         }
-        .scrollContentBackground(.hidden)
+        // vf 12-11 (ledger/index.wxss .ledger): flat --cy-color-bg-page canvas behind the cards.
+        .merchantMPPage()
         .refreshable { await model.reload() }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -73,30 +79,32 @@ import SwiftUI
         }
     }
 
+    /// vf 12-11 (ledger/index.wxml:23 `cy-tabs variant="chip" shared-slab`): one 88 rpx pill on
+    /// --cy-bg-card-2, four equal items, the selected one a solid --cy-color-action-primary-bg slab.
     private var filterChips: some View {
         Section {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: CYDS.Space.x2) {
-                    ForEach(MerchantRedemptionFilter.allCases, id: \.rawValue) { option in
-                        let selected = model.filter == option
-                        Button {
-                            model.select(option)
-                        } label: {
-                            Text(LocalizedStringKey(option.titleKey))
-                                .cyText(.meta, weight: selected ? .semibold : .regular)
-                                .foregroundStyle(selected ? CYDS.Tone.onAccent : CYDS.Tone.text)
-                                .fixedSize(horizontal: true, vertical: false)
-                                .padding(.horizontal, CYDS.Space.x3)
-                                .padding(.vertical, CYDS.Space.x2)
-                                .background(selected ? CYDS.Tone.accent : CYDS.Tone.card, in: Capsule())
-                                .overlay(Capsule().strokeBorder(selected ? Color.clear : CYDS.Tone.hairline, lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(selected ? .isSelected : [])
+            HStack(spacing: 0) {
+                ForEach(MerchantRedemptionFilter.allCases, id: \.rawValue) { option in
+                    let selected = model.filter == option
+                    Button {
+                        model.select(option)
+                    } label: {
+                        Text(LocalizedStringKey(option.titleKey))
+                            .cyText(.meta, weight: selected ? .medium : .regular)
+                            .foregroundStyle(selected ? MerchantMP.Palette.onPrimary : MerchantMP.Palette.text)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, MerchantMP.rpx(8))
+                            .frame(maxWidth: .infinity, minHeight: MerchantMP.rpx(76))
+                            .background(selected ? MerchantMP.Palette.primary : Color.clear, in: Capsule())
+                            .contentShape(Capsule())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
-                .padding(.vertical, 2)
             }
+            .padding(MerchantMP.rpx(6))
+            .frame(minHeight: MerchantMP.rpx(88))
+            .background(MerchantMP.Palette.subtle, in: Capsule())
             .accessibilityIdentifier("merchant.business.redemptions.filter")
         }
         .listRowBackground(Color.clear)
@@ -119,8 +127,10 @@ import SwiftUI
             let items = model.items
             let lastID = items.last?.id
             if let strip = MerchantLedgerParity.summary(model.summary, canReadFinance: model.canReadFinance) {
+                // vf 12-11 (.fin-summary): the strip draws its own white card edge to edge with the group cards.
                 Section { MerchantLedgerSummaryStrip(summary: strip) }
                     .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
             }
             if items.isEmpty {
                 Section {
@@ -128,6 +138,8 @@ import SwiftUI
                 }
                 .listRowBackground(Color.clear)
             }
+            // vf 12-11 (.fin-group / .fin-card): a 24 rpx secondary day label over ONE white card per day;
+            // rows 40 rpx apart inside 32 rpx padding, no dividers (merchant-finance.wxss).
             ForEach(dayGroups(items)) { group in
                 Section {
                     ForEach(group.items) { item in
@@ -135,21 +147,28 @@ import SwiftUI
                             if item.isRefund { refundRow(item.record) } else { redemptionRow(item.record) }
                         }
                         .onAppear { if item.id == lastID { Task { await model.loadMore() } } }
+                        .listRowInsets(EdgeInsets(top: MerchantMP.rpx(20), leading: MerchantMP.Metric.cardPad,
+                                                  bottom: MerchantMP.rpx(20), trailing: MerchantMP.Metric.cardPad))
+                        .listRowSeparator(.hidden)
+                        .merchantMPListRow()
                     }
                 } header: {
                     Text(verbatim: group.label)
+                        .cyText(.meta)
+                        .foregroundStyle(MerchantMP.Palette.text2)
+                        .textCase(nil)
                 }
             }
             if model.loadingMore {
                 HStack(spacing: CYSpacing.sm) {
                     ProgressView()
-                    Text("merchant.list.loadingMore").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    Text("merchant.list.loadingMore").cyText(.caption).foregroundStyle(MerchantMP.Palette.text2)
                 }
                 .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                 .accessibilityElement(children: .combine)
                 .listRowBackground(Color.clear)
             } else if !model.hasMore, !items.isEmpty {
-                Text("merchant.list.end").cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                Text("merchant.list.end").cyText(.caption).foregroundStyle(MerchantMP.Palette.text2)
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("merchant.ledger.redemptions.end")
@@ -220,6 +239,8 @@ private struct PP5LedgerDayGroup: Identifiable {
 }
 
 /// ledger/order-detail/index.wxml:15-49 — card 1 (hero + record facts + 结算去向), card 2 (结算进度).
+/// vf 12-11: hosted straight in the page list (no section heading), so each card is its own white section and the
+/// 结算进度 group label sits above its card as in the MP (`.fin-group__title`, 24 rpx secondary).
 @MainActor struct PP5LedgerRedemptionDetail: View {
     let row: MerchantBusinessRecord
     let access: MerchantBusinessAccess
@@ -227,19 +248,112 @@ private struct PP5LedgerDayGroup: Identifiable {
     let currentSnapshot: () -> MerchantBusinessSnapshot?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.s2_5) {
-            MerchantLedgerRedemptionHero(hero: MerchantLedgerParity.redemptionHero(row.fields), redeemedAt: row.fields.mbText("occurredAt"))
-            MerchantPersonalIncomeEntry(row: row, reader: reader, currentSnapshot: currentSnapshot)
+        Section {
+            VStack(alignment: .leading, spacing: MerchantMP.rpx(16)) {
+                MerchantLedgerRedemptionHero(hero: MerchantLedgerParity.redemptionHero(row.fields), redeemedAt: row.fields.mbText("occurredAt"))
+                MerchantPersonalIncomeEntry(row: row, reader: reader, currentSnapshot: currentSnapshot)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("merchant.business.row.\(row.kind.rawValue).\(row.id)")
+            .pp5LedgerCardRow()
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("merchant.business.row.\(row.kind.rawValue).\(row.id)")
         if let progress = MerchantRedemptionProgress(record: row, access: access) {
-            MerchantRedemptionProgressView(progress: progress)
+            Section {
+                PP5LedgerTimeline(steps: progress.steps.map { step in
+                    PP5LedgerTimeline.Step(id: step.id, titleKey: "merchant.redemptionProgress.step." + step.id,
+                                           stateKey: "merchant.settlementProgress.stepState." + step.state.rawValue,
+                                           phase: step.state == .done ? PP5LedgerTimeline.Phase.done : (step.state == .current ? PP5LedgerTimeline.Phase.now : PP5LedgerTimeline.Phase.todo),
+                                           timestamp: step.timestamp)
+                }, identifierPrefix: "merchant.redemptionProgress.step.")
+                .accessibilityIdentifier("merchant.redemptionProgress")
+                .pp5LedgerCardRow()
+            } header: {
+                PP5LedgerGroupTitle(key: "merchant.redemptionProgress.title")
+            }
         }
     }
 }
 
+/// vf 12-11 `.fin-group__title`: 24 rpx regular secondary label over a group card.
+struct PP5LedgerGroupTitle: View {
+    let key: LocalizedStringKey
+    var tableName: String? = nil
+    var body: some View {
+        Text(key, tableName: tableName)
+            .cyText(.meta)
+            .foregroundStyle(MerchantMP.Palette.text2)
+            .textCase(nil)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+extension View {
+    /// vf 12-11 `.fin-card` / `.fin-hero`: a white list row with the 32 rpx card padding and no separator.
+    func pp5LedgerCardRow() -> some View {
+        listRowInsets(EdgeInsets(top: MerchantMP.Metric.cardPad, leading: MerchantMP.Metric.cardPad,
+                                 bottom: MerchantMP.Metric.cardPad, trailing: MerchantMP.Metric.cardPad))
+            .listRowSeparator(.hidden)
+            .merchantMPListRow()
+    }
+}
+
+/// vf 12-11 `.fin-tl` (merchant-finance.wxss): no connecting line; a 16 rpx dot per step (done = solid primary text,
+/// now = white with a 3 rpx success ring, todo = white with a 3 rpx subtle ring), a 32 rpx 600 label (todo: placeholder
+/// 500) and the real event time under it in 24 rpx secondary. Steps sit 40 rpx apart. The step state is spoken, not shown.
+struct PP5LedgerTimeline: View {
+    enum Phase { case done, now, todo }
+    struct Step: Identifiable {
+        let id: String
+        let titleKey: String
+        let stateKey: String
+        let phase: Phase
+        let timestamp: String?
+    }
+    let steps: [Step]
+    let identifierPrefix: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: MerchantMP.rpx(40)) {
+            ForEach(steps) { step in
+                HStack(alignment: .top, spacing: MerchantMP.rpx(20)) {
+                    dot(step.phase)
+                        .padding(.top, MerchantMP.rpx(10))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: MerchantMP.rpx(8)) {
+                        Text(LocalizedStringKey(step.titleKey))
+                            .cyText(.cardTitle, weight: step.phase == .todo ? .medium : .semibold)
+                            .foregroundStyle(step.phase == .todo ? MerchantMP.Palette.placeholder : MerchantMP.Palette.text)
+                        if let time = step.timestamp {
+                            MerchantSettlementTimestampText(raw: time)
+                                .cyText(.meta)
+                                .monospacedDigit()
+                                .foregroundStyle(MerchantMP.Palette.text2)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+                .accessibilityValue(Text(LocalizedStringKey(step.stateKey)))
+                .accessibilityIdentifier(identifierPrefix + step.id)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func dot(_ phase: Phase) -> some View {
+        let size = MerchantMP.rpx(16)
+        let ring: Color = phase == .done ? MerchantMP.Palette.text : phase == .now ? MerchantMP.Palette.success : MerchantMP.Palette.border
+        return Circle()
+            .fill(phase == .done ? MerchantMP.Palette.text : MerchantMP.Palette.surface)
+            .overlay(Circle().strokeBorder(ring, lineWidth: MerchantMP.rpx(3)))
+            .frame(width: size, height: size)
+    }
+}
+
 /// ledger/batch-detail/index.wxml — hero, 批次对账单, 打款进度, used by both batch-detail hosts.
+/// vf 12-11: three white cards; 批次对账单 / 打款进度 are group labels above their cards; the statement is
+/// `.fin-row`s (32 rpx 600) closed by the 批次净额 total (32 rpx 700, black key), no dividers.
 @MainActor struct PP5LedgerBatchDetailSections: View {
     let document: MerchantBusinessDocument
     let access: MerchantBusinessAccess
@@ -258,42 +372,55 @@ private struct PP5LedgerDayGroup: Identifiable {
             let hero = MerchantLedgerParity.batchHero(batch.fields)
             let progress = access.allows("merchant:finance:read") ? (try? MerchantSettlementProgress(record: batch)) : nil
             Section {
-                VStack(alignment: .leading, spacing: CYSpacing.s2_5) {
+                VStack(alignment: .leading, spacing: 0) {
                     MerchantLedgerBatchHero(hero: hero)
                     if let progress, progress.isPaid {
-                        LabeledContent {
-                            MerchantSettlementTimestampText(raw: progress.paidAt).cyText(.body).monospacedDigit()
-                        } label: {
-                            Text("merchant.business.field.paidAt").cyText(.body).foregroundStyle(CYColor.textSecondary)
+                        HStack(alignment: .firstTextBaseline, spacing: MerchantMP.rpx(16)) {
+                            Text("merchant.business.field.paidAt").foregroundStyle(MerchantMP.Palette.text2)
+                            Spacer(minLength: MerchantMP.rpx(16))
+                            MerchantSettlementTimestampText(raw: progress.paidAt).foregroundStyle(MerchantMP.Palette.text).monospacedDigit()
                         }
+                        .cyText(.meta)
+                        .padding(.top, MerchantMP.rpx(24))
+                        .accessibilityElement(children: .combine)
+                    }
+                    if let progress, progress.voucherForCopy != nil {
+                        MerchantSettlementProgressView(progress: progress, reader: reader, currentSnapshot: currentSnapshot, parts: .voucher)
+                            .padding(.top, MerchantMP.rpx(24))
                     }
                 }
-                if let progress, progress.voucherForCopy != nil {
-                    MerchantSettlementProgressView(progress: progress, reader: reader, currentSnapshot: currentSnapshot, parts: .voucher)
-                }
+                .pp5LedgerCardRow()
             }
             Section {
-                if lines.isEmpty {
-                    Text("merchant.settlementOverview.statementEmpty", tableName: "MerchantSettlementOverview")
-                        .cyText(.body).foregroundStyle(CYColor.textSecondary)
+                VStack(alignment: .leading, spacing: MerchantMP.rpx(40)) {
+                    if lines.isEmpty {
+                        Text("merchant.settlementOverview.statementEmpty", tableName: "MerchantSettlementOverview")
+                            .cyText(.cardTitle).foregroundStyle(MerchantMP.Palette.text)
+                    }
+                    ForEach(lines) { line in
+                        PP5LedgerStatementLine(fields: line.fields)
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: MerchantMP.rpx(16)) {
+                        Text("merchant.settlementOverview.serverTotal", tableName: "MerchantSettlementOverview")
+                            .cyText(.cardTitle, weight: .bold).foregroundStyle(MerchantMP.Palette.text)
+                        Spacer(minLength: MerchantMP.rpx(16))
+                        Text(verbatim: hero.amount ?? MerchantLedgerParity.yuan(0)).cyText(.cardTitle, weight: .bold).monospacedDigit()
+                            .foregroundStyle(MerchantMP.Palette.text)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("merchant.settlementOverview.batchStatement")
                 }
-                ForEach(lines) { line in
-                    PP5LedgerStatementLine(fields: line.fields)
-                }
-                LabeledContent {
-                    Text(verbatim: hero.amount ?? MerchantLedgerParity.yuan(0)).cyText(.numericBody).monospacedDigit()
-                        .foregroundStyle(CYColor.textPrimary)
-                } label: {
-                    Text("merchant.settlementOverview.serverTotal", tableName: "MerchantSettlementOverview")
-                        .cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
-                }
-                .accessibilityIdentifier("merchant.settlementOverview.batchStatement")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .pp5LedgerCardRow()
             } header: {
-                Text("merchant.settlementOverview.statement", tableName: "MerchantSettlementOverview")
+                PP5LedgerGroupTitle(key: "merchant.settlementOverview.statement", tableName: "MerchantSettlementOverview")
             }
             if let progress, !progress.steps.isEmpty {
                 Section {
                     MerchantSettlementProgressView(progress: progress, reader: reader, currentSnapshot: currentSnapshot, parts: .steps)
+                        .pp5LedgerCardRow()
+                } header: {
+                    PP5LedgerGroupTitle(key: "merchant.settlementProgress.title")
                 }
             }
         }
@@ -306,18 +433,18 @@ private struct PP5LedgerStatementLine: View {
     var body: some View {
         let entry = MerchantSettlementEntryPresentation(fields: fields)
         let value = MerchantLedgerParity.money(fields["signedAmount"])
-        HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
-            Text(LocalizedStringKey(entry.sourceKey)).cyText(.body).foregroundStyle(CYColor.textPrimary)
-            Spacer(minLength: CYSpacing.sm)
+        // vf 12-11 `.fin-row`: 32 rpx 600 source left, 32 rpx 600 signed amount right (+ success, − danger, 0 placeholder).
+        HStack(alignment: .firstTextBaseline, spacing: MerchantMP.rpx(20)) {
+            Text(LocalizedStringKey(entry.sourceKey)).cyText(.cardTitle).foregroundStyle(MerchantMP.Palette.text)
+            Spacer(minLength: MerchantMP.rpx(16))
             Text(verbatim: value.map { MerchantLedgerParity.yuan($0, signed: $0 > 0) } ?? MerchantLedgerParity.yuan(0))
-                .cyText(.numericBody).monospacedDigit()
+                .cyText(.cardTitle).monospacedDigit()
                 .foregroundStyle(tone(value))
         }
-        .frame(minHeight: CYSpacing.minTouchTarget)
         .accessibilityElement(children: .combine)
     }
     private func tone(_ value: Decimal?) -> Color {
-        guard let value, value != 0 else { return CYColor.textTertiary }
-        return value < 0 ? CYColor.dangerText : CYColor.successText
+        guard let value, value != 0 else { return MerchantMP.Palette.placeholder }
+        return value < 0 ? MerchantMP.Palette.danger : MerchantMP.Palette.success
     }
 }
