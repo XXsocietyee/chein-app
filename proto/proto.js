@@ -361,7 +361,7 @@
   const sheetStack = []; // ghost layers holding the moved DOM of covered sheets
   function closeOverlays() {
     sheetStack.splice(0).forEach((g) => g.remove());
-    scrim.classList.remove('on'); sheetEl.classList.remove('on', 'full', 'cover', 'large'); sheetEl.style.removeProperty('--ct'); asheetEl.classList.remove('on'); dialogEl.classList.remove('on'); statusPop.classList.remove('on');
+    scrim.classList.remove('on'); sheetEl.classList.remove('on', 'full', 'cover', 'large', 'pop'); sheetEl.style.removeProperty('--ct'); asheetEl.classList.remove('on'); dialogEl.classList.remove('on'); statusPop.classList.remove('on');
   }
   function closeTop() {
     if (dialogEl.classList.contains('on') || asheetEl.classList.contains('on')) { dialogEl.classList.remove('on'); asheetEl.classList.remove('on'); if (!sheetEl.classList.contains('on')) scrim.classList.remove('on'); return; }
@@ -374,7 +374,7 @@
     closeOverlays();
   }
   P.closeTop = closeTop;
-  function openSheet(name, full, cover) {
+  function openSheet(name, full, cover, pop) {
     const top = stack[stack.length - 1]; const def = top && P.pages[top.id];
     const fn = (def && def.sheets && def.sheets[name]) || (P.sheets && P.sheets[name]);
     if (!fn) { toast('未定义的弹层：' + name); return; }
@@ -391,6 +391,7 @@
     sheetEl.innerHTML = isCover ? `<button class="glass-btn cover-x" data-close aria-label="关闭">${P.icon('xmark', 18)}</button>${html}` : `<div class="grab" role="button" aria-label="调整高度"></div>${ownClose ? '' : `<button class="sh-x" data-close aria-label="关闭">${P.icon('xmark', 16)}</button>`}${html}`;
     sheetEl.classList.toggle('full', !!(full || (res && res.full)));
     sheetEl.classList.toggle('cover', isCover);
+    sheetEl.classList.toggle('pop', !!(pop || (res && res.pop)));
     sheetEl.scrollTop = 0;
     initControls(sheetEl); progressive(sheetEl); bindCreateTheme(sheetEl);
     scrim.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => sheetEl.classList.add('on')));

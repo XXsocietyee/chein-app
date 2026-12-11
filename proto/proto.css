@@ -618,3 +618,14 @@ html{--ts:1}
 .screen[data-page="home"]::before{content:"";position:sticky;top:0;display:block;height:0;z-index:30}
 .screen[data-page="home"].scrolled .home-c::before{content:"";position:fixed;left:0;right:0;top:0;height:64px;background:linear-gradient(rgba(0,0,0,.75),rgba(0,0,0,0));z-index:20;pointer-events:none}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-property:opacity!important;transition-duration:.2s!important}}
+/* embedded original games */
+.gm-wrap{position:absolute;inset:0;background:#000}
+.gm-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#000}
+.gm-back{position:absolute;left:12px;bottom:28px;z-index:5;background:rgba(20,20,24,.55)}
+.phone.gm-on .status,.phone.gm-on .island{opacity:0;pointer-events:none}
+
+/* centred pop-up card (game screens: owner rule — pop-ups in play are centred, no outline) */
+.sheet.pop{left:14px;right:14px;top:50%;bottom:auto;max-height:82%;border-radius:32px;border:0;transform:translateY(-50%) scale(.6);opacity:0;transition:transform .5s cubic-bezier(.3,1.25,.5,1),opacity .2s;padding-top:0}
+.sheet.pop.on{transform:translateY(-50%) scale(1);opacity:1}
+.sheet.pop .grab{display:none}
+.sheet.pop .sh-x{top:12px;left:auto;right:12px}

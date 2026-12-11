@@ -377,8 +377,8 @@
         });
       }
       const ring = () => { const n = FE.done.size, total = FE.nodes.length; const r = root.querySelector('[data-fe-ring]'); if (!r) return; r.querySelector('svg').outerHTML = feRing(n, total); root.querySelector('[data-fe-n]').textContent = `${n}/${total}`; if (S.active) S.active.progress = n / total; };
-      grid.addEventListener('click', (e) => { const t = e.target.closest('[data-fe-tile]'); if (!t) return; e.stopPropagation(); P.feNode = t.dataset.feTile; P.openSheet('feStation'); });
-      if (st === 'station' || st === 'station-done') { P.feNode = 'n1'; setTimeout(() => { if (root.isConnected) P.openSheet('feStation'); }, 450); }
+      grid.addEventListener('click', (e) => { const t = e.target.closest('[data-fe-tile]'); if (!t) return; e.stopPropagation(); P.feNode = t.dataset.feTile; P.openSheet('feStation', false, false, true); });
+      if (st === 'station' || st === 'station-done') { P.feNode = 'n1'; setTimeout(() => { if (root.isConnected) P.openSheet('feStation', false, false, true); }, 450); }
       const fin = root.querySelector('[data-fe-finish]');
       if (fin) fin.addEventListener('click', () => { P.play.finish({ km: 2.6, line: `${FE.nodes.length} 家全部体验 · 集满 ${FE.nodes.length} 枚印章`, stamps: FE.nodes.length }); P.nav.push('play-recap', {}, 'explore'); });
       // a station task is finished from its sheet (outside this screen's DOM)

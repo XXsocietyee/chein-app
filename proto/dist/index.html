@@ -621,6 +621,17 @@ html{--ts:1}
 .screen[data-page="home"]::before{content:"";position:sticky;top:0;display:block;height:0;z-index:30}
 .screen[data-page="home"].scrolled .home-c::before{content:"";position:fixed;left:0;right:0;top:0;height:64px;background:linear-gradient(rgba(0,0,0,.75),rgba(0,0,0,0));z-index:20;pointer-events:none}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-property:opacity!important;transition-duration:.2s!important}}
+/* embedded original games */
+.gm-wrap{position:absolute;inset:0;background:#000}
+.gm-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#000}
+.gm-back{position:absolute;left:12px;bottom:28px;z-index:5;background:rgba(20,20,24,.55)}
+.phone.gm-on .status,.phone.gm-on .island{opacity:0;pointer-events:none}
+
+/* centred pop-up card (game screens: owner rule — pop-ups in play are centred, no outline) */
+.sheet.pop{left:14px;right:14px;top:50%;bottom:auto;max-height:82%;border-radius:32px;border:0;transform:translateY(-50%) scale(.6);opacity:0;transition:transform .5s cubic-bezier(.3,1.25,.5,1),opacity .2s;padding-top:0}
+.sheet.pop.on{transform:translateY(-50%) scale(1);opacity:1}
+.sheet.pop .grab{display:none}
+.sheet.pop .sh-x{top:12px;left:auto;right:12px}
 
 </style>
 
@@ -1057,7 +1068,7 @@ html{--ts:1}
   const sheetStack = []; // ghost layers holding the moved DOM of covered sheets
   function closeOverlays() {
     sheetStack.splice(0).forEach((g) => g.remove());
-    scrim.classList.remove('on'); sheetEl.classList.remove('on', 'full', 'cover', 'large'); sheetEl.style.removeProperty('--ct'); asheetEl.classList.remove('on'); dialogEl.classList.remove('on'); statusPop.classList.remove('on');
+    scrim.classList.remove('on'); sheetEl.classList.remove('on', 'full', 'cover', 'large', 'pop'); sheetEl.style.removeProperty('--ct'); asheetEl.classList.remove('on'); dialogEl.classList.remove('on'); statusPop.classList.remove('on');
   }
   function closeTop() {
     if (dialogEl.classList.contains('on') || asheetEl.classList.contains('on')) { dialogEl.classList.remove('on'); asheetEl.classList.remove('on'); if (!sheetEl.classList.contains('on')) scrim.classList.remove('on'); return; }
@@ -1070,7 +1081,7 @@ html{--ts:1}
     closeOverlays();
   }
   P.closeTop = closeTop;
-  function openSheet(name, full, cover) {
+  function openSheet(name, full, cover, pop) {
     const top = stack[stack.length - 1]; const def = top && P.pages[top.id];
     const fn = (def && def.sheets && def.sheets[name]) || (P.sheets && P.sheets[name]);
     if (!fn) { toast('未定义的弹层：' + name); return; }
@@ -1087,6 +1098,7 @@ html{--ts:1}
     sheetEl.innerHTML = isCover ? `<button class="glass-btn cover-x" data-close aria-label="关闭">${P.icon('xmark', 18)}</button>${html}` : `<div class="grab" role="button" aria-label="调整高度"></div>${ownClose ? '' : `<button class="sh-x" data-close aria-label="关闭">${P.icon('xmark', 16)}</button>`}${html}`;
     sheetEl.classList.toggle('full', !!(full || (res && res.full)));
     sheetEl.classList.toggle('cover', isCover);
+    sheetEl.classList.toggle('pop', !!(pop || (res && res.pop)));
     sheetEl.scrollTop = 0;
     initControls(sheetEl); progressive(sheetEl); bindCreateTheme(sheetEl);
     scrim.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => sheetEl.classList.add('on')));
@@ -1720,6 +1732,47 @@ window.__EN={"A.points = 320; // 100 积分 = ¥1": "A.points = 320; // 100 poin
     if (go.demo === 'seal' && P.seal) setTimeout(() => P.seal({ glyph: '探', title: '一只猫咖啡', sub: '自由探索 · 第 1 站' }), 900);
     else if (go.demo && P.island) setTimeout(() => P.island.demo(go.demo), 900);
   });
+})(window.Proto);
+
+;
+/* pages/core/zz-games.js */
+/* The three finished games are the owner's existing builds, embedded unchanged (owner 12-12: "no need to do them all over again"):
+   城市大富翁 · 试玩 (artifact 3b143cde), 城瘾 迷雾 · 试玩 (05ffd88a), 城瘾 App theme world with 城市定向 (ff192e6c).
+   They live in games/ and open full screen from the play platform; the prototype only adds a back button and the session link. */
+(function (P) {
+  const GAMES = {
+    monopoly: { src: 'games/monopoly.html', title: '城市大富翁', mode: 'monopoly', sub: '徐汇梧桐区' },
+    mist: { src: 'games/mist.html', title: '城市迷雾', mode: 'roam', sub: '迷雾漫游' },
+    orient: { src: 'games/world/index.html', title: '城市定向', mode: 'orient', sub: '主题路线' },
+  };
+  const frame = (g) => `<div class="gm-wrap"><iframe class="gm-frame" src="${g.src}" title="${g.title}" allow="autoplay; fullscreen; clipboard-write" loading="eager"></iframe>
+    <button class="glass-btn gm-back" data-back aria-label="返回">${P.icon('back', 20)}</button></div>`;
+  function def(id, key, extra) {
+    const g = GAMES[key];
+    const base = { id, title: g.title, area: '玩法', route: null, nav: false, large: false, states: ['normal'], render: () => frame(g),
+      bind: () => { if (P.play && P.play.start && (!P.play.active || P.play.active.mode !== g.mode)) P.play.start(g.mode, { title: g.title, chapter: g.sub, progress: 0.1 }); } };
+    if (P.pages[id]) Object.assign(P.pages[id], base, extra || {}); else P.page(Object.assign(base, extra || {}));
+  }
+  // replace the re-created versions with the originals — after every lane has registered its pages
+  const start = P.start;
+  P.start = function () {
+    def('monopoly', 'monopoly');
+    def('city-fog', 'mist', { title: '城市迷雾' });
+    def('orient-world', 'orient');
+    return start.apply(this, arguments);
+  };
+  // routes into the games
+  const _push = P.nav.push;
+  const REDIRECT = { 'play-session': 'orient-world', orienteering: 'orient-world', 'roam-start': 'city-fog' };
+  P.nav.push = function (id, params, state) {
+    const top = document.querySelector('#stack > .screen:last-child');
+    const fromHub = top && /play-hub|roam|topic-detail|fe-play/.test(top.dataset.page || '');
+    if (REDIRECT[id] && fromHub && (!state || state === 'normal' || state === 'leg')) id = REDIRECT[id];
+    return _push(id, params, state);
+  };
+  document.getElementById('phone').classList.add('gm-ready');
+  new MutationObserver(() => { const t = document.querySelector('#stack > .screen:last-child'); document.getElementById('phone').classList.toggle('gm-on', !!(t && t.querySelector('.gm-frame'))); })
+    .observe(document.getElementById('stack'), { childList: true });
 })(window.Proto);
 
 ;
@@ -10654,8 +10707,8 @@ textarea.gameplay-input{height:96px;padding:12px 14px;resize:none}
         });
       }
       const ring = () => { const n = FE.done.size, total = FE.nodes.length; const r = root.querySelector('[data-fe-ring]'); if (!r) return; r.querySelector('svg').outerHTML = feRing(n, total); root.querySelector('[data-fe-n]').textContent = `${n}/${total}`; if (S.active) S.active.progress = n / total; };
-      grid.addEventListener('click', (e) => { const t = e.target.closest('[data-fe-tile]'); if (!t) return; e.stopPropagation(); P.feNode = t.dataset.feTile; P.openSheet('feStation'); });
-      if (st === 'station' || st === 'station-done') { P.feNode = 'n1'; setTimeout(() => { if (root.isConnected) P.openSheet('feStation'); }, 450); }
+      grid.addEventListener('click', (e) => { const t = e.target.closest('[data-fe-tile]'); if (!t) return; e.stopPropagation(); P.feNode = t.dataset.feTile; P.openSheet('feStation', false, false, true); });
+      if (st === 'station' || st === 'station-done') { P.feNode = 'n1'; setTimeout(() => { if (root.isConnected) P.openSheet('feStation', false, false, true); }, 450); }
       const fin = root.querySelector('[data-fe-finish]');
       if (fin) fin.addEventListener('click', () => { P.play.finish({ km: 2.6, line: `${FE.nodes.length} 家全部体验 · 集满 ${FE.nodes.length} 枚印章`, stamps: FE.nodes.length }); P.nav.push('play-recap', {}, 'explore'); });
       // a station task is finished from its sheet (outside this screen's DOM)
