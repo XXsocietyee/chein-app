@@ -42,7 +42,7 @@ import UIKit
             }
         }
         .privacySensitive()
-        // MP .mp: #0D0E12 page floor, the same as the play page's bar.
+        // MP .mp: hex 0D0E12 page floor, the same as the play page's bar.
         .background(SDMP.page)
         .modifier(PlayStoreDayTitle(hero: model.phase == .loaded && model.node != nil, name: model.node?.name, scrolledAway: heroScrolledAway))
         .task(id: model.nodeID) { await model.load() }
@@ -234,7 +234,7 @@ import UIKit
                            startPoint: .top, endPoint: .bottom)
                 .allowsHitTesting(false)
         }
-        // MP .mp-hero: 660 rpx tall, 52 rpx bottom corners, #1A1D24 under the art.
+        // MP .mp-hero: 660 rpx tall, 52 rpx bottom corners, hex 1A1D24 under the art.
         .frame(maxWidth: .infinity).frame(height: SDMP.rpx(660))
         .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: SDMP.rpx(52), bottomTrailingRadius: SDMP.rpx(52), style: .continuous))
         .accessibilityHidden(true)
@@ -603,7 +603,7 @@ import UIKit
             .accessibilityAddTraits(.isStaticText)
             .accessibilityIdentifier("storeDayPage.perk.blocked")
     }
-    /// MP .mp-cta__main.is-dead: #1A1C22 tile, #5C636E semibold label, play-line hairline.
+    /// MP .mp-cta__main.is-dead: hex 1A1C22 tile, hex 5C636E semibold label, play-line hairline.
     private func deadTile(_ text: String) -> some View {
         Text(verbatim: text)
             .cyText(.button, weight: .semibold)
@@ -630,7 +630,7 @@ import UIKit
             model.arriveLocationFailed(denied: error as? RoamActionFailure == .locationDenied)
         }
     }
-    /// MP .mp-cta__main: 100 rpx white tile, radius-lg, #101828 bold button-size label; disabled at 58 %.
+    /// MP .mp-cta__main: 100 rpx white tile, radius-lg, hex 101828 bold button-size label; disabled at 58 %.
     private func primary(_ title: String, disabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(verbatim: title)
@@ -865,17 +865,17 @@ fileprivate enum SDMP {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let w = scenes.first.map { min($0.screen.bounds.width, $0.screen.bounds.height) } ?? 375
         return (w > 0 ? w : 375) / 750 } }
-    /// `.mp` page floor #0D0E12.
+    /// `.mp` page floor hex 0D0E12.
     static let page = Color(white: 0.055)
-    /// `.mp-hero` fill under the cover #1A1D24.
+    /// `.mp-hero` fill under the cover hex 1A1D24.
     static let heroFill = Color(white: 0.11)
-    /// `--cy-color-play-surface-solid` #101010 (cards, ghost keys, sheets).
+    /// `--cy-color-play-surface-solid` hex 101010 (cards, ghost keys, sheets).
     static let surface = Color(white: 0.063)
     /// `--cy-color-play-line` rgba(255,255,255,.22).
     static let line = Color.white.opacity(0.22)
-    /// `.mp-cta__main` label #101828 on white.
+    /// `.mp-cta__main` label hex 101828 on white.
     static let mainInk = Color(white: 0.09)
-    /// `.mp-cta__main.is-dead` #1A1C22 fill and #5C636E label.
+    /// `.mp-cta__main.is-dead` hex 1A1C22 fill and hex 5C636E label.
     static let deadFill = Color(white: 0.105)
     static let deadInk = Color(white: 0.39)
     /// `--cy-radius-lg` 32 rpx / `--cy-radius-md` 24 rpx / option + input 18 rpx.

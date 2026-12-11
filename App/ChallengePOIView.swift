@@ -237,7 +237,7 @@ import QuestifyCore
         return VStack(spacing: 0) {
             CYMedalFace(item: item, side: POIMP.rpx(288))
                 .padding(.top, POIMP.rpx(96))
-            // MP .mname: 29 rpx bold name, 23 rpx #8E8E93 place under it.
+            // MP .mname: 29 rpx bold name, 23 rpx hex 8E8E93 place under it.
             VStack(spacing: POIMP.rpx(6)) {
                 Text(verbatim: name).cyText(.label, weight: .bold).foregroundStyle(palette.textPrimary)
                 if !place.isEmpty, place != name {
@@ -248,7 +248,7 @@ import QuestifyCore
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
             .padding(.top, POIMP.rpx(36))
-            // MP .md__txt: 50 rpx bold headline, 25 rpx #8E8E93 line (勋章已放进徽章墙 / 再完成一次不会重复发放).
+            // MP .md__txt: 50 rpx bold headline, 25 rpx hex 8E8E93 line (勋章已放进徽章墙 / 再完成一次不会重复发放).
             VStack(spacing: POIMP.rpx(12)) {
                 Text(LocalizedStringKey(coordinator.alreadyClaimed ? "playx.poi.alreadyClaimed" : "playx.poi.medalDone"))
                     .cyText(.pageTitle).foregroundStyle(palette.textPrimary)
@@ -510,7 +510,7 @@ private struct ChallengePOIDoneActions: View {
     let onWriteCitySlip: (() -> Void)?
     let onOpenBadgeWall: (() -> Void)?
 
-    /// MP `.md__btns`: one row, 19 rpx apart; `.pill` 96 rpx tall, 31 rpx semibold; `.pill--s` #2C2C2E, `.pill--w` white.
+    /// MP `.md__btns`: one row, 19 rpx apart; `.pill` 96 rpx tall, 31 rpx semibold; `.pill--s` hex 2C2C2E, `.pill--w` white.
     var body: some View {
         HStack(spacing: POIMP.rpx(19)) {
             if let onOpenBadgeWall {
@@ -579,9 +579,9 @@ fileprivate enum POIMP {
         return (w > 0 ? w : 375) / 750 } }
     /// `--gk-tile` (no look): rgba(255,255,255,.09).
     static let tile = Color.white.opacity(0.09)
-    /// `--gk-on` #0B0B0F, ink on the white selected row / white pill.
+    /// `--gk-on` hex 0B0B0F, ink on the white selected row / white pill.
     static let optionOnInk = Color(white: 0.045)
-    /// `--cy-color-play-elevated` #181818.
+    /// `--cy-color-play-elevated` hex 181818.
     static let elevated = Color(white: 0.094)
     /// `--gk-tr` 31 rpx.
     static var optionRadius: CGFloat { rpx(31) }

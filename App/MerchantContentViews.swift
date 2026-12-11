@@ -753,8 +753,6 @@ enum MerchantContentEnumCopy {
             .accessibilityIdentifier("merchant.project.host.head")
         }
     }
-    private var hostPaidCount: Int { value["host"]["players"]["paidCount"].integer ?? 0 }
-    private var hostArrivedCount: Int { value["host"]["players"]["arrivedCount"].integer ?? 0 }
     /// MP formatShortDate over topic startDate / endDate; nil when either is missing.
     private var hostSchedule: String? {
         guard let start = Self.chinaDay(value["topic"]["startDate"].text), let end = Self.chinaDay(value["topic"]["endDate"].text) else { return nil }
@@ -974,6 +972,16 @@ private struct MerchantChapterReplacementContextKey: EnvironmentKey {
             let captured = service.scope; snapshot = nil; error = false
             do { let result = try await service.load(.applications); guard !Task.isCancelled, captured == service.scope else { return }; snapshot = result }
             catch { if !Task.isCancelled, captured == service.scope { self.error = true } }
+        }
+    }
+}
+/// vf 12-11: the MP overlay `cy-nav-bar` over the merchantinfo hero carries no title (iOS 18+; earlier keeps it).
+private struct MerchantInfoHiddenBarTitle: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 18, *) {
+            content.toolbar(removing: .title)
+        } else {
+            content
         }
     }
 }

@@ -845,7 +845,7 @@ struct MerchantInfoTimeline: View {
     let onAction: (MerchantInfoAction) -> Void
     @Environment(\.cyPalette) private var palette
 
-    /// MP `#E5338F` progress magenta (owner reference video). No semantic token carries it; the nearest palette
+    /// MP progress magenta (`.pg-dot--done`, owner reference video). No semantic token carries it; the nearest palette
     /// colour is the sticker play-kit pink.
     private var magenta: Color { palette.playkitSticker }
 
@@ -1041,26 +1041,26 @@ struct MerchantInfoCardLink<RowLabel: View>: View {
 /// MP `.bottom-bar` content padding / `.foot-space`, exposed for the document's scroll page.
 enum MerchantInfoPageMetrics {
     /// `--cy-page-x` 32rpx.
-    @MainActor static var pageX: CGFloat { MIParityMP.rpx(32) }
+    static var pageX: CGFloat { MIParityMP.rpx(32) }
     /// `.page-pad` + spacing under the last section.
-    @MainActor static var footPad: CGFloat { MIParityMP.rpx(48) }
+    static var footPad: CGFloat { MIParityMP.rpx(48) }
     /// `.card-cover` 296rpx.
-    @MainActor static var assignedCoverHeight: CGFloat { MIParityMP.rpx(296) }
+    static var assignedCoverHeight: CGFloat { MIParityMP.rpx(296) }
     /// `.card-hr` / `.prep-hint` 20rpx gaps.
-    @MainActor static var hairlineGap: CGFloat { MIParityMP.rpx(20) }
+    static var hairlineGap: CGFloat { MIParityMP.rpx(20) }
     /// `.game-img` 160rpx.
-    @MainActor static var playImage: CGFloat { MIParityMP.rpx(160) }
+    static var playImage: CGFloat { MIParityMP.rpx(160) }
     /// `.reward` / `.creator` 20rpx padding and gap.
-    @MainActor static var rewardGap: CGFloat { MIParityMP.rpx(20) }
+    static var rewardGap: CGFloat { MIParityMP.rpx(20) }
     /// `.todo-box` 36rpx, `--cy-radius-sm` corner.
-    @MainActor static var todoBox: CGFloat { MIParityMP.rpx(36) }
-    @MainActor static var todoRadius: CGFloat { MIParityMP.rpx(8) }
+    static var todoBox: CGFloat { MIParityMP.rpx(36) }
+    static var todoRadius: CGFloat { MIParityMP.rpx(8) }
     /// `.contact-host` 96rpx pill.
-    @MainActor static var contactHeight: CGFloat { MIParityMP.rpx(96) }
+    static var contactHeight: CGFloat { MIParityMP.rpx(96) }
     /// `.bottom-bar` bottom padding (`--cy-space-3` over the safe area).
-    @MainActor static var barBottom: CGFloat { MIParityMP.rpx(24) }
+    static var barBottom: CGFloat { MIParityMP.rpx(24) }
     /// `.rules` min height 88rpx.
-    @MainActor static var rulesHeight: CGFloat { MIParityMP.rpx(88) }
+    static var rulesHeight: CGFloat { MIParityMP.rpx(88) }
 }
 
 /// Three-up MP `.metrics` / `.cs-sum` figures (number over label).

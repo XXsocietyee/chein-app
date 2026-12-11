@@ -585,7 +585,7 @@ struct TopicXcxLineup: View {
             .accessibilityHidden(true)
     }
 
-    /// vf 12-11 (MP `.topic .lineup-card`): one brand per row — avatar, name 29rpx/600 white, role 23rpx #8E8E93,
+    /// vf 12-11 (MP `.topic .lineup-card`): one brand per row — avatar, name 29rpx/600 white, role 23rpx grey,
     /// 23rpx vertical padding and a white .08 hairline under each row.
     private func partnerCard(_ member: TopicXcxFacts.LineupMember) -> some View {
         HStack(alignment: .center, spacing: TopicXcxMP.rpx(23)) {
@@ -1565,7 +1565,7 @@ struct TopicMerchantCardsBlock: View {
                         .accessibilityIdentifier("topic.route.merchants")
                 }
             }
-                // vf 12-11 (MP `.topic .det-type`): 33rpx/600 #ddd section heading, 31rpx page gutter.
+                // vf 12-11 (MP `.topic .det-type`): 33rpx/600 light grey section heading, 31rpx page gutter.
                 .cyText(.cardTitle, weight: .semibold)
                 .foregroundStyle(CYDS.Tone.text.opacity(0.87))
                 .padding(.horizontal, TopicXcxMP.rpx(31))
